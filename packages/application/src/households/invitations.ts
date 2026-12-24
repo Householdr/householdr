@@ -222,6 +222,8 @@ type AcceptInvitationResult =
   | { ok: false; error: 'expired' }
   /** The account already has a profile in that household (§5). */
   | { ok: false; error: 'member' }
+  /** A child's own account, for a profile that is an adult's (§7, clarification). */
+  | { ok: false; error: 'for-an-adult' }
   /** The account's e-mail address isn't confirmed, which joining a household needs (§1). */
   | { ok: false; error: 'not-allowed' };
 
@@ -237,10 +239,12 @@ export async function acceptInvitation(
   token: unknown,
 ): Promise<AcceptInvitationResult> {
   const [account] = await context.db
-    .select({ verified: accounts.emailVerified })
+    .select({ verified: accounts.emailVerified, birthDate: accounts.birthDate })
     .from(accounts)
     .where(eq(accounts.id, accountId));
   if (!account?.verified) return { ok: false, error: 'not-allowed' };
+  // Only a child's has one, also once they took it over, and every link is for an adult's profile.
+  if (account.birthDate !== null) return { ok: false, error: 'for-an-adult' };
   const found = await findInvitation(context, token);
   if (!found) return { ok: false, error: 'expired' };
   return inHousehold(context.db, found.householdId, async (tx) => {

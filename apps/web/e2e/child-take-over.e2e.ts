@@ -33,6 +33,12 @@ const fits = async (shown: Page, state: string) => {
   }
 };
 
+/** Goes on from the ten recovery codes that come with the first way in (ADR-0030 §1). */
+const showsCodes = async (shown: Page) => {
+  await expect(shown.getByRole('listitem')).toHaveCount(10);
+  await shown.getByRole('link', { name: 'Continue' }).click();
+};
+
 for (const javaScriptEnabled of [true, false]) {
   test.describe(javaScriptEnabled ? 'with JavaScript' : 'without JavaScript (CODE-13)', () => {
     test.use({ javaScriptEnabled });
@@ -88,6 +94,8 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(theirs).toHaveTitle('Make this account your own · Householdr');
       await expect(theirs.getByRole('main')).toContainText(`with ${own} as its address`);
       await checked(theirs, 'confirming it');
+      await expect(theirs.getByRole('main')).toContainText('Heads of your household can see');
+      await theirs.getByLabel('I accept the terms').check();
       const confirm = theirs.getByRole('button', { name: 'Make it my own' });
       await confirm.focus();
       await theirs.keyboard.press('Enter');
@@ -97,6 +105,7 @@ for (const javaScriptEnabled of [true, false]) {
       await checked(theirs, 'choosing how to sign in');
       if (javaScriptEnabled) {
         await theirs.getByRole('button', { name: 'Add a new passkey' }).click();
+        await showsCodes(theirs);
         await expect(theirs).toHaveURL('/sign-in?passkey=added');
         await theirs.getByRole('button', { name: 'Sign in with a passkey' }).click();
         await expect(theirs).not.toHaveURL('/sign-in?passkey=added');
@@ -107,6 +116,7 @@ for (const javaScriptEnabled of [true, false]) {
         const password = 'a password of my own';
         await theirs.getByLabel('New password').fill(password);
         await theirs.getByRole('button', { name: 'Save the new password' }).click();
+        await showsCodes(theirs);
         await expect(theirs).toHaveURL('/sign-in?password=changed');
         await signInWithForm(theirs, { email: own, password });
       }

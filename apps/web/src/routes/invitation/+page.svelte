@@ -19,6 +19,7 @@
     if (form?.error === 'member') {
       return m['invitation.member']({ household: data.invitation.household });
     }
+    if (form?.error === 'for-an-adult') return m['invitation.for-an-adult']();
     if (form?.error === 'not-allowed') return m['invitation.not-allowed']();
     return undefined;
   });

@@ -388,9 +388,18 @@ A child can take part in three ways, in increasing independence:
   >   says what changed, without the address ([ADR-0014](0014-notifications-and-reminders.md) §2).
   >   They stay the guardians of the child's **profiles** (§10, clarification).
   > - **Every session ends and every passkey goes.** The child then makes one new way to sign in, a
-  >   passkey or a password, as with a reset link (§8).
+  >   passkey or a password, as with a reset link (§8), and gets **ten recovery codes** with it, as
+  >   the guardians are no longer the way back ([ADR-0030](0030-recovery-codes-for-every-account.md)
+  >   §1).
+  > - The child accepts the instance's **terms**, as someone who joins by an invitation does (§1).
+  > - The page says that the **heads** of the household see the address, as they do every member's
+  >   ([ADR-0012](0012-privacy-and-data-protection.md) §3).
   > - The notification choices stay as they were, now the child's to change; what only heads get
   >   follows an adult's defaults. The consent records and the birth date stay as well.
+  >
+  > The account stays a child's while it has a birth date: it can't start a household (§1), nor accept
+  > an invitation to an **adult's** profile (§5). When a head removes the child from a household, the
+  > guardians of the **profile** are told (§10).
 
 - At **18**, the member's role changes from `child` to `adult` in each household, and heads are told.
   Their share has already reached 1.0 on the age curve

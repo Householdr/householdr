@@ -23,11 +23,12 @@ import { CodeUsed, redeemCode, undoRecovery } from './code-recovery';
 import { AccountGone, holdAccount } from './holds';
 import { codeLinkId, passwordResetInTheMaking, resetLinkId } from './links';
 import { passwordBreached, passwordLengthProblem } from './new-password';
-import type { NewCodes } from './recovery-codes';
+import { giveRecoveryCodes, type NewCodes } from './recovery-codes';
 import type { Client, SignInContext } from './sign-in';
 import { knowOnlyThisBrowser } from './known-browsers';
 import { checkOwnCode } from './two-factor-codes';
 import { countCodeAttempt, eitherCode, twoFactorOn } from './two-factor-sign-in';
+import { hasNoWayIn } from './ways-in';
 
 /** What resetting a password needs from the app. */
 export interface PasswordResetContext extends SignInContext {
@@ -194,7 +195,8 @@ export type NewPasswordResult =
  * of the account and a change of its address under way, uses up the recovery code that came in the
  * link's place (ADR-0030 §1), forgets the failed sign-ins of its e-mail
  * address and the wrong codes of the account, and e-mails the member that the password was changed.
- * A link by e-mail also undoes a recovery with a code of the last 7 days (§2).
+ * A link by e-mail also undoes a recovery with a code of the last 7 days (§2). An account's first way
+ * in comes with its ten recovery codes (§1).
  * All but the forgetting is one change: if it fails, the old password, the link and the sessions stay.
  */
 export async function setNewPassword(
@@ -227,6 +229,7 @@ export async function setNewPassword(
       await forgetEmailChanges(tx, accountId);
       // From here on no session starts, and a change that puts one in place of another is done.
       await holdAccount(tx, accountId);
+      const first = await hasNoWayIn(tx, accountId);
       // The library works through this transaction too, and ends every session as it writes the
       // password. A link that is gone undoes all of it.
       const auth = createAuth({ db: tx, ...librarySettings(context.auth), clearExpired: false });
@@ -251,7 +254,7 @@ export async function setNewPassword(
       );
       // Signing in here next brings no second e-mail (ADR-0010 §2, clarification).
       await knowOnlyThisBrowser({ ...context, db: tx }, accountId, client);
-      return codes;
+      return first ? { recoveryCodes: await giveRecoveryCodes(tx, accountId) } : codes;
     });
     newCodes = { ...newCodes, ...given };
   } catch (error) {

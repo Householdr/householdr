@@ -1154,6 +1154,10 @@
     "note": "Why accepting didn't work: the account's e-mail address isn't confirmed yet.",
     "needsReview": ["nl"]
   },
+  "invitation.for-an-adult": {
+    "note": "Why accepting didn't work: a child's own account, for a profile that is an adult's.",
+    "needsReview": ["nl"]
+  },
   "invitation.expired": {
     "note": "Shown when the link has expired, was used, revoked or replaced.",
     "needsReview": ["nl"]
@@ -5826,6 +5830,10 @@
     "note": "In the list of what changes.",
     "needsReview": ["nl"]
   },
+  "take-over.heads": {
+    "note": "In the list of what changes, after take-over.guardians. A parent is often a head too.",
+    "needsReview": ["nl"]
+  },
   "take-over.signed-out": {
     "note": "In the list of what changes.",
     "needsReview": ["nl"]
@@ -5836,6 +5844,14 @@
   },
   "take-over.submit": {
     "note": "Button that makes the change.",
+    "needsReview": ["nl"]
+  },
+  "take-over.failed": {
+    "note": "Heading of the problem when the child can't go on yet.",
+    "needsReview": ["nl"]
+  },
+  "take-over.invalid-terms": {
+    "note": "The problem beside the box with household-setup.terms, left empty.",
     "needsReview": ["nl"]
   },
   "take-over.taken": {

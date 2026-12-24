@@ -26,6 +26,7 @@ import {
 import { checkFactor, type Factor } from './factor';
 import { AccountGone, holdAccount } from './holds';
 import { addingConfirmationsOf, approvedByGuardian } from './passkeys';
+import type { Terms } from './passkey-sign-up';
 import type { Session } from './sessions';
 import { signUpRequest } from './sign-up';
 import { holdSuspension } from './suspension';
@@ -57,7 +58,13 @@ export async function requestTakeOver(
 
 type TakeOverResult =
   /** Done: a token to make the way to sign in with, as that of a reset link (ADR-0010 §8). */
-  { ok: true; token: string } | Extract<EmailChangeResult, { ok: false }>;
+  | { ok: true; token: string }
+  /** The child has to accept the instance's terms; the link still works. */
+  | { ok: false; error: 'terms' }
+  | Extract<EmailChangeResult, { ok: false }>;
+
+/** What confirming needs besides: the instance's terms, which the child accepts, if it has them. */
+type TakeOverContext = EmailChangeContext & { terms: Terms | null };
 
 /** The link no longer fits the account, thrown so that nothing is kept. */
 class NotTakenOver extends Error {}
@@ -68,16 +75,19 @@ class NotTakenOver extends Error {}
  * are each e-mailed. Every passkey and session goes, this one too, so nobody has a way in but the
  * child, who makes one with the token this gives, or later with a reset link to the address. A link
  * that was used, or that no longer fits the account, changes nothing: the account isn't managed any
- * more, is gone or suspended, or its child isn't of the consent age.
+ * more, is gone or suspended, or its child isn't of the consent age. The child accepts the terms, as
+ * whoever makes an account does (§1, clarification), and the account keeps which version, and when.
  */
 export async function takeOver(
-  context: EmailChangeContext,
+  context: TakeOverContext,
   session: Session,
   token: string | undefined,
+  { terms = false }: { terms?: boolean } = {},
 ): Promise<TakeOverResult> {
   const link = await emailChangeLink(context, token);
   if (!link) return { ok: false, error: 'expired' };
   if (link.accountId !== session.accountId) return { ok: false, error: 'other-account' };
+  if (context.terms && !terms) return { ok: false, error: 'terms' };
   try {
     return { ok: true, token: await taken(context, session, link) };
   } catch (error) {
@@ -92,7 +102,7 @@ export async function takeOver(
 
 /** Takes the account over in one transaction, and gives the token to make a way to sign in with. */
 function taken(
-  { auth, db, clock, queue }: EmailChangeContext,
+  { auth, db, clock, queue, terms }: TakeOverContext,
   { id: sessionId, accountId }: Session,
   link: { id: string; email: string },
 ): Promise<string> {
@@ -120,13 +130,15 @@ function taken(
       (await mayTakeOver({ db: tx, clock }, accountId));
     if (!allowed) throw new NotTakenOver();
     const guardians = await endGuardianship(tx, accountId);
+    const now = new Date(clock.now().epochMilliseconds);
     await tx
       .update(accounts)
       .set({
         managed: false,
         email: link.email,
         emailVerified: true,
-        updatedAt: new Date(clock.now().epochMilliseconds),
+        ...(terms && { termsVersion: terms.version, termsAcceptedAt: now }),
+        updatedAt: now,
       })
       .where(eq(accounts.id, accountId));
     await tx.delete(passkeys).where(eq(passkeys.userId, accountId));

@@ -28,6 +28,8 @@ export const load: PageServerLoad = async ({ locals, cookies }) => {
   return {
     managed,
     address: works ? link.email : null,
+    // The instance's terms, which a child who takes the account over accepts (§1, clarification).
+    terms: (managed && context.terms?.url) || null,
     otherAccount: !link.ok && link.error === 'other-account',
   };
 };
@@ -35,12 +37,15 @@ export const load: PageServerLoad = async ({ locals, cookies }) => {
 export const actions = {
   // Makes the link's address the account's, once (ADR-0010 §1, §2). A child who takes the account
   // over is signed out everywhere, and goes on to choose how they sign in (§7, §8).
-  default: async ({ locals, cookies }) => {
+  default: async ({ locals, request, cookies }) => {
     const session = confirmingSession(locals);
     const context = await authContext();
     const token = cookies.get(emailChangeCookie.name);
     if (await takesOver(locals, context, session)) {
-      const taken = await takeOver(context, session, token);
+      const terms = (await request.formData()).get('terms') === 'on';
+      const taken = await takeOver(context, session, token, { terms });
+      // The link still works, once the box is ticked.
+      if (!taken.ok && taken.error === 'terms') return fail(400, { error: taken.error });
       cookies.delete(emailChangeCookie.name, emailChangeCookie.options);
       if (!taken.ok) return fail(400, { error: taken.error });
       cookies.set(resetCookie.name, taken.token, resetCookie.options);

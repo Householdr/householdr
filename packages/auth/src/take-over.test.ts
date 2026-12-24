@@ -19,6 +19,7 @@ import {
   passkeys,
   profileGuardians,
   rateLimits,
+  recoveryCodes,
   sessions,
   suspensions,
   type JobQueue,
@@ -62,11 +63,11 @@ import type { TwoFactorContext } from './two-factor';
 
 let test: Awaited<ReturnType<typeof testSignInContext>>;
 let queue: JobQueue;
-let context: TwoFactorContext;
+let context: TwoFactorContext & { terms: null };
 beforeAll(async () => {
   test = await testSignInContext();
   queue = await startTestQueue(test.context.db);
-  context = { ...test.context, queue, logger: recordingLogger() };
+  context = { ...test.context, queue, logger: recordingLogger(), terms: null };
 });
 afterAll(async () => {
   await queue.stop({ graceful: false });
@@ -81,6 +82,8 @@ const noFactor = { headers: new Headers(), client };
 const password = 'correct horse battery staple';
 const notAllowed = { ok: false, error: 'not-allowed' };
 const expired = { ok: false, error: 'expired' };
+/** The ten recovery codes that come with the first way in (ADR-0030 §1). */
+const tenCodes = expect.toSatisfy((codes: string[]) => new Set(codes).size === 10) as string[];
 let next = 0;
 const newAddress = () => `mia-${String(++next)}@example.org`;
 
@@ -237,6 +240,25 @@ describe('a child who takes over their account (ADR-0010 §7)', () => {
     }
   });
 
+  it('accepts the instance’s terms, where it has them (§1, clarification)', async () => {
+    const child = await mia();
+    const { token } = await linkFor(child.session);
+    const terms = { url: 'https://householdr.example.org/terms', version: '2026-10-01' };
+    const withTerms = { ...context, terms };
+    const before = await stateOf(child.id);
+    expect(await takeOver(withTerms, child.session, token)).toEqual({ ok: false, error: 'terms' });
+    expect(await stateOf(child.id)).toEqual(before);
+    // The link still works.
+    const taken = await takeOver(withTerms, child.session, token, { terms: true });
+    expect(taken).toMatchObject({ ok: true });
+    const [accepted] = await context.db
+      .select({ version: accounts.termsVersion, at: accounts.termsAcceptedAt })
+      .from(accounts)
+      .where(eq(accounts.id, child.id));
+    const at = new Date(context.clock.now().epochMilliseconds);
+    expect(accepted).toEqual({ version: terms.version, at });
+  });
+
   it('leaves the profile, its guardians and the consents as they were (§9, §10)', async () => {
     const child = await mia();
     const [household = ''] = child.households;
@@ -260,7 +282,7 @@ describe('a child who takes over their account (ADR-0010 §7)', () => {
     if (!taken.ok) throw new Error('Not taken over');
     expect(await makesFirstWayIn(context, taken.token)).toBe(true);
     const made = await setNewPassword(context, { token: taken.token, password });
-    expect(made).toEqual({ ok: true });
+    expect(made).toEqual({ ok: true, recoveryCodes: tenCodes });
     expect(await signInWithPassword(context, { email, password }, client)).toMatchObject({
       ok: true,
     });
@@ -285,8 +307,9 @@ describe('a child who takes over their account (ADR-0010 §7)', () => {
         .join('; '),
     });
     const made = await recoverWithPasskey(context, taken.token, headers, { response }, client);
-    expect(made).toEqual({ ok: true });
+    expect(made).toEqual({ ok: true, recoveryCodes: tenCodes });
     expect(await stateOf(child.id)).toMatchObject({ passkeys: 1, sessions: 0 });
+    expect(await context.db.$count(recoveryCodes, eq(recoveryCodes.accountId, child.id))).toBe(10);
   });
 
   it('keeps what they get notifications of, and chooses it from then on (ADR-0014 §3)', async () => {

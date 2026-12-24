@@ -87,8 +87,8 @@ messages, re-engagement nudges ("we miss you"), and promotional **push** notific
 > needn't be in that household, nor in any ([ADR-0018](0018-household-safety.md) §6); a link leads to
 > the page with their children's devices.
 
-> **Not built yet (2026-12-24):** the push message that a child was removed from a household. Its
-> e-mail is built.
+> **Not built yet (2026-12-24):** the push messages that a child was removed from a household, and that
+> a child took their account over. Their e-mails are built.
 
 > **Clarification (2026-12-22):** *Your plan changed* goes to each member who is given an
 > occurrence in a published plan: by a **re-allocation** after "I can't today" or after a head

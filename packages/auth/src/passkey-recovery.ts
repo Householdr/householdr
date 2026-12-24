@@ -1,4 +1,4 @@
-import { accounts, credentials, passkeys, sessions, withdrawAttempt } from '@householdr/db';
+import { accounts, passkeys, sessions, withdrawAttempt } from '@householdr/db';
 import { isAPIError } from 'better-auth/api';
 import { eq } from 'drizzle-orm';
 import * as v from 'valibot';
@@ -13,9 +13,10 @@ import { accountRecovering, hashOf, resetLinkId } from './links';
 import { challengeHeaders } from './passkey-sign-up';
 import type { PasskeysContext } from './passkeys';
 import { checkLinkCode, linkAccount, linkCode, type LinkCodeFailure } from './password-reset';
-import type { NewCodes } from './recovery-codes';
+import { giveRecoveryCodes, type NewCodes } from './recovery-codes';
 import type { Client, SignInContext } from './sign-in';
 import { knowOnlyThisBrowser } from './known-browsers';
+import { hasNoWayIn, waysIn } from './ways-in';
 
 /**
  * Whether the reset link with `token` can also register a new passkey: it still works, and its
@@ -36,31 +37,12 @@ export async function makesFirstWayIn(
   token: string | undefined,
 ): Promise<boolean> {
   const link = await linkAccount(context, token);
-  if (!link) return false;
-  return (
-    !(await hasPasskey(context, link.accountId)) && !(await hasPassword(context, link.accountId))
-  );
+  return link !== null && (await hasNoWayIn(context.db, link.accountId));
 }
 
-const mayRegister = async (context: Pick<SignInContext, 'db'>, accountId: string) =>
-  (await hasPasskey(context, accountId)) || !(await hasPassword(context, accountId));
-
-async function hasPassword({ db }: Pick<SignInContext, 'db'>, accountId: string) {
-  const [password] = await db
-    .select({ id: credentials.id })
-    .from(credentials)
-    .where(eq(credentials.userId, accountId))
-    .limit(1);
-  return password !== undefined;
-}
-
-async function hasPasskey({ db }: Pick<SignInContext, 'db'>, accountId: string) {
-  const [passkey] = await db
-    .select({ id: passkeys.id })
-    .from(passkeys)
-    .where(eq(passkeys.userId, accountId))
-    .limit(1);
-  return passkey !== undefined;
+async function mayRegister({ db }: Pick<SignInContext, 'db'>, accountId: string) {
+  const { passkey, password } = await waysIn(db, accountId);
+  return passkey || !password;
 }
 
 /** How long a challenge for the new passkey works: as long as the library's own. */
@@ -157,7 +139,8 @@ class NotRecovered extends Error {
  * reset link, or the recovery code in its place (ADR-0030 §1), which it uses up (ADR-0010 §8). It
  * ends every session of the account and a change of its address under way, and e-mails the member,
  * as a new password does; nobody is signed in by it. A link by e-mail also undoes a recovery with a
- * code of the last 7 days (ADR-0030 §2). It is all one change: if it fails, the link and the
+ * code of the last 7 days (ADR-0030 §2). An account's first way in comes with its ten recovery codes
+ * (§1). It is all one change: if it fails, the link and the
  * sessions stay, and no passkey is kept.
  */
 export async function recoverWithPasskey(
@@ -189,6 +172,7 @@ export async function recoverWithPasskey(
       // From here on no session starts, and a change that puts one in place of another is done.
       const { totp } = await holdAccount(tx, accountId);
       if (totp && !withCode) throw new NotRecovered('needs-code');
+      const first = await hasNoWayIn(tx, accountId);
       // The library works through this transaction too.
       const auth = createAuth({ db: tx, ...librarySettings(context.auth), clearExpired: false });
       const codes = byCode
@@ -219,7 +203,7 @@ export async function recoverWithPasskey(
       );
       // Signing in here next brings no second e-mail (ADR-0010 §2, clarification).
       await knowOnlyThisBrowser({ ...context, db: tx }, accountId, client);
-      return codes;
+      return first ? { recoveryCodes: await giveRecoveryCodes(tx, accountId) } : codes;
     });
   } catch (error) {
     if (error instanceof NotRecovered) return { ok: false, error: error.reason };

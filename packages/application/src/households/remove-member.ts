@@ -3,6 +3,7 @@ import {
   households,
   inHousehold,
   members,
+  profileGuardians,
   type JobQueue,
   type Transaction,
 } from '@householdr/db';
@@ -99,7 +100,7 @@ type RemoveMemberResult =
  * shown in the activity log once the household has started (ADR-0018 §5). The other heads see in
  * their lists that the member is no longer in the household (ADR-0014 §2, clarification). A
  * child's account, its guardians and its other households stay as they are (ADR-0010 §10), and the
- * guardians of a managed account are e-mailed, also those outside the household (ADR-0014 §2).
+ * guardians of a child with an account are e-mailed, also those outside the household (ADR-0014 §2).
  */
 export async function removeMember(
   context: RemovingContext & { queue: JobQueue },
@@ -131,12 +132,23 @@ export async function removeMember(
   });
 }
 
-/** E-mails the guardians that member `memberId`, a child, is removed, if their account is managed. */
+/**
+ * E-mails the guardians of member `memberId`, a child with an account, that the child is removed: the
+ * account's own while it is managed, and the profile's once it is the child's own (ADR-0010 §7, §10).
+ */
 async function tellGuardians(tx: Transaction, queue: JobQueue, memberId: string) {
   const [child] = await tx
-    .select({ id: accounts.id })
+    .select({ id: accounts.id, managed: accounts.managed })
     .from(members)
     .innerJoin(accounts, eq(accounts.id, members.accountId))
-    .where(and(eq(members.id, memberId), accounts.managed));
-  if (child) await queueAccountEmail(tx, queue, child.id, 'child-removed');
+    .where(eq(members.id, memberId));
+  if (!child) return;
+  // The worker passes it on to the account's guardians.
+  if (child.managed) return queueAccountEmail(tx, queue, child.id, 'child-removed');
+  const guardians = await tx
+    .select({ id: profileGuardians.accountId })
+    .from(profileGuardians)
+    .where(eq(profileGuardians.memberId, memberId))
+    .orderBy(profileGuardians.accountId);
+  for (const { id } of guardians) await queueAccountEmail(tx, queue, id, 'child-removed');
 }

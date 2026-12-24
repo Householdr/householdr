@@ -366,7 +366,9 @@ describe('choosing a new password (ADR-0010 §2, §8)', () => {
       holding.release(true);
     }
     const results = await both;
-    expect(results).toContainEqual({ ok: true });
+    // With the recovery codes that come with the first way in (ADR-0030 §1).
+    const recoveryCodes = expect.any(Array) as string[];
+    expect(results).toContainEqual({ ok: true, recoveryCodes });
     expect(results).toContainEqual({ ok: false, error: 'expired' });
     const set = results.findIndex(({ ok }) => ok);
     expect(await signIn(account.email, passwords[set] ?? '')).toMatchObject({ ok: true });

@@ -252,6 +252,22 @@ describe('acceptInvitation (ADR-0010 §5)', () => {
     });
   });
 
+  it('turns away a child’s own account, as every link is for an adult (ADR-0010 §7)', async () => {
+    const { head, kim } = await household();
+    const { token } = await linkFor(head, kim);
+    const child = await newAccount();
+    await db.update(accounts).set({ birthDate: '2012-03-02' }).where(eq(accounts.id, child.id));
+    expect(await acceptInvitation({ db, clock: head.clock, queue }, child.id, token)).toEqual({
+      ok: false,
+      error: 'for-an-adult',
+    });
+    // Nobody joined, and the link still works for the adult it is for.
+    const sam = await newAccount();
+    expect(await acceptInvitation({ db, clock: head.clock, queue }, sam.id, token)).toMatchObject({
+      ok: true,
+    });
+  });
+
   it('turns away an expired link, and lets only one of two people accepting at once in', async () => {
     const { head, kim, clock } = await household();
     const { token } = await linkFor(head, kim);

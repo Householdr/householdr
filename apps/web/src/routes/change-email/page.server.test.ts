@@ -23,7 +23,8 @@ import { actions, load } from './+page.server';
 
 let test: Awaited<ReturnType<typeof testSignInContext>>;
 let queue: JobQueue;
-const context = () => ({ ...test.context, queue, logger: recordingLogger() });
+let terms: { url: string; version: string } | null = null;
+const context = () => ({ ...test.context, queue, logger: recordingLogger(), terms });
 vi.mock('#lib/server/auth.js', () => ({ authContext: () => Promise.resolve(context()) }));
 
 beforeAll(async () => {
@@ -101,11 +102,17 @@ const opened = async (token: string | undefined, session: Session | null, flags 
   }
 };
 
-const confirmed = async (token: string | undefined, session: Session | null, flags = on) => {
+const confirmed = async (
+  token: string | undefined,
+  session: Session | null,
+  flags = on,
+  sent: Record<string, string> = {},
+) => {
   const remove = vi.fn();
   const set = vi.fn();
   const event = {
     locals: { session, flags },
+    request: { formData: () => Promise.resolve(new Map(Object.entries(sent))) },
     cookies: cookiesWith(token, remove, set),
   } as unknown as Parameters<typeof actions.default>[0];
   try {
@@ -122,6 +129,7 @@ describe('the page that confirms a new address (ADR-0010 §1, §2)', () => {
       address: to,
       otherAccount: false,
       managed: false,
+      terms: null,
     });
     expect(await addressOf(id)).not.toBe(to);
   });
@@ -138,6 +146,7 @@ describe('the page that confirms a new address (ADR-0010 §1, §2)', () => {
       address: null,
       otherAccount: false,
       managed: false,
+      terms: null,
     });
   });
 
@@ -147,6 +156,7 @@ describe('the page that confirms a new address (ADR-0010 §1, §2)', () => {
       address: null,
       otherAccount: false,
       managed: false,
+      terms: null,
     });
     const { returned } = await confirmed('not-a-token', session);
     expect(isActionFailure(returned) && [returned.status, returned.data]).toEqual([
@@ -163,6 +173,7 @@ describe('the page that confirms a new address (ADR-0010 §1, §2)', () => {
       address: null,
       otherAccount: true,
       managed: false,
+      terms: null,
     });
     const { returned } = await confirmed(token, other.session);
     expect(isActionFailure(returned) && returned.data).toEqual({ error: 'other-account' });
@@ -203,6 +214,7 @@ describe('the page that has a child take over their account (ADR-0010 §7)', () 
       address: to,
       otherAccount: false,
       managed: true,
+      terms: null,
     });
     const { thrown, remove, set } = await confirmed(token, session);
     expect(isRedirect(thrown) && thrown.location).toBe('/reset-password');
@@ -215,6 +227,23 @@ describe('the page that has a child take over their account (ADR-0010 §7)', () 
     expect(await addressOf(id)).toBe(to);
     const { returned } = await confirmed(token, session);
     expect(isActionFailure(returned) && returned.data).toEqual({ error: 'expired' });
+  });
+
+  it('asks to accept the instance’s terms, and keeps the link until they are (§1, clarification)', async () => {
+    terms = { url: 'https://householdr.example.org/terms', version: '2026-10-01' };
+    try {
+      const { id, session, to, token } = await asked();
+      expect((await opened(token, session)).returned).toMatchObject({ terms: terms.url });
+      const { returned, remove } = await confirmed(token, session);
+      expect(isActionFailure(returned) && returned.data).toEqual({ error: 'terms' });
+      expect(remove).not.toHaveBeenCalled();
+      expect(await addressOf(id)).not.toBe(to);
+      const { thrown } = await confirmed(token, session, on, { terms: 'on' });
+      expect(isRedirect(thrown) && thrown.location).toBe('/reset-password');
+      expect(await addressOf(id)).toBe(to);
+    } finally {
+      terms = null;
+    }
   });
 
   it('changes nothing while either isn’t released (CODE-20)', async () => {
