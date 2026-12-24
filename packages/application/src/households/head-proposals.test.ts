@@ -7,7 +7,7 @@ import {
   passkeys,
   type Database,
 } from '@householdr/db';
-import { testDatabase } from '@householdr/db/testing';
+import { idleQueue, testDatabase } from '@householdr/db/testing';
 import { eq, isNull } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { closedQuestions } from '../notifications/about';
@@ -41,7 +41,11 @@ beforeAll(async () => {
 afterAll(() => close());
 
 /** Signed in in the last 10 minutes, or not. */
-const recently = (context: HouseholdContext, recentSignIn = true) => ({ ...context, recentSignIn });
+const recently = (context: HouseholdContext, recentSignIn = true) => ({
+  ...context,
+  queue: idleQueue,
+  recentSignIn,
+});
 
 /** Gives `account` a passkey, so two factors, and returns its id. */
 const addPasskey = async (account: string) => {

@@ -141,8 +141,8 @@ describe('deleting a profile (ADR-0012 §6)', () => {
 
   it('goes back to the balances after a former member’s, who isn’t named (§6, clarification)', async () => {
     const { locals, householdId } = await founded();
-    const { db, clock } = test.context;
-    const context = { db, clock, ...locals.membership, recentSignIn: true };
+    const { db, clock, queue } = test.context;
+    const context = { db, clock, queue, ...locals.membership, recentSignIn: true };
     const kim = await addChild(
       { ...context, consentText: { text: 'I agree.', language: 'en' } },
       { name: 'Kim', birthDate: '2016-03-01', consent: true },

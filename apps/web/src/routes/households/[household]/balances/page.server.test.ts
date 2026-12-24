@@ -9,7 +9,12 @@ import {
   settlePlanWeek,
 } from '@householdr/application';
 import { settableClock } from '@householdr/application/testing';
-import { createTestAccount, startTestHousehold, testSignInContext } from '@householdr/auth/testing';
+import {
+  createTestAccount,
+  idleQueue,
+  startTestHousehold,
+  testSignInContext,
+} from '@householdr/auth/testing';
 import { isHttpError } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { load } from './+page.server';
@@ -71,7 +76,10 @@ const settled = async ({ sam = false } = {}) => {
   clock.advance({ hours: 11 * 24 });
   await settlePlanWeek(scheduler, { week: '2026-10-12' });
   if (added?.ok) {
-    await removeMember({ db, clock, ...head, recentSignIn: true }, { member: added.memberId });
+    await removeMember(
+      { db, clock, queue: idleQueue, ...head, recentSignIn: true },
+      { member: added.memberId },
+    );
   }
   return { ...head, sam: added?.ok ? added.memberId : null };
 };

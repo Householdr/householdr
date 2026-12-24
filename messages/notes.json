@@ -5729,5 +5729,61 @@
   "notification-settings.push-unavailable-child": {
     "note": "As notification-settings.push-unavailable, for a child, who gets no e-mail.",
     "needsReview": ["nl"]
+  },
+  "email.child-device-approved.subject": {
+    "note": "Subject of the e-mail to every parent or guardian of a child after one of them approved a device for the child. It never says which child.",
+    "needsReview": ["nl"]
+  },
+  "email.child-device-approved.done": {
+    "note": "What happened, in that e-mail.",
+    "needsReview": ["nl"]
+  },
+  "email.child-passkey-added.subject": {
+    "note": "Subject of the e-mail to a child's guardians. It never says which child.",
+    "needsReview": ["nl"]
+  },
+  "email.child-passkey-added.done": {
+    "note": "What happened, in that e-mail.",
+    "needsReview": ["nl"]
+  },
+  "email.child-passkey-removed.subject": {
+    "note": "Subject of the e-mail to a child's guardians. It never says which child.",
+    "needsReview": ["nl"]
+  },
+  "email.child-passkey-removed.done": {
+    "note": "What happened, in that e-mail.",
+    "needsReview": ["nl"]
+  },
+  "email.child-new-browser.subject": {
+    "note": "Subject of the e-mail to a child's guardians, after a sign-in with a passkey in a browser the account doesn't know. It never says which child.",
+    "needsReview": ["nl"]
+  },
+  "email.child-new-browser.done": {
+    "note": "What happened, in that e-mail.",
+    "needsReview": ["nl"]
+  },
+  "email.child-unlinked.subject": {
+    "note": "Subject of the e-mail to a child's guardians. It names neither the child nor the household.",
+    "needsReview": ["nl"]
+  },
+  "email.child-unlinked.done": {
+    "note": "What happened, in that e-mail.",
+    "needsReview": ["nl"]
+  },
+  "email.child-removed.subject": {
+    "note": "Subject of the e-mail to a child's guardians, also those outside the household. It names neither the child nor the household.",
+    "needsReview": ["nl"]
+  },
+  "email.child-removed.done": {
+    "note": "What happened, in that e-mail.",
+    "needsReview": ["nl"]
+  },
+  "email.child.not-you": {
+    "note": "What to do then, in the e-mails to a child's guardians about devices and passkeys, above a link to children.title.",
+    "needsReview": ["nl"]
+  },
+  "email.child.stays": {
+    "note": "In the e-mails to a child's guardians after the child was unlinked or removed, above a link to children.title.",
+    "needsReview": ["nl"]
   }
 }

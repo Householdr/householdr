@@ -30,7 +30,7 @@ import {
   type Database,
 } from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
-import { eq, sql } from 'drizzle-orm';
+import { eq, sql, isNull } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { completeOccurrence } from '../completions/complete-occurrence';
 import { deleteClosedHouseholds } from '../households/closed-households';
@@ -483,6 +483,27 @@ describe('the account in its export (ADR-0012 §6, clarification)', () => {
       guardianOf: [],
     });
     expect(JSON.stringify(own)).not.toContain('.invalid');
+  });
+
+  it('leaves out where a guardian was when they approved a child’s device (ADR-0010 §4)', async () => {
+    const h = await plannedHousehold(db);
+    const alex = await accountOf(h, h.alex);
+    const mia = await managedTestAccount(db, { guardians: [alex] });
+    const approval = {
+      ...{ accountId: mia, kind: 'device-approval' as const, ipAddress: '192.0.2.44' },
+      ...{ occurredAt: new Date('2026-10-05T09:00:00Z'), browser: 'Firefox', system: 'Android' },
+    };
+    // The second guardian's account is gone since.
+    await db.insert(securityRecords).values([{ ...approval, approvedBy: alex }, approval]);
+    const shown = { browser: 'Firefox', system: 'Android', ipAddress: null };
+    expect((await exported(h, mia)).deviceApprovals).toMatchObject([shown, shown]);
+    await db.delete(securityRecords).where(isNull(securityRecords.approvedBy));
+    // The account is the child's own now, and the approval still a guardian's.
+    await db
+      .update(accounts)
+      .set({ managed: false, email: `${mia}@example.org` })
+      .where(eq(accounts.id, mia));
+    expect((await exported(h, mia)).deviceApprovals).toMatchObject([shown]);
   });
 
   it('is nothing for an account that is gone', async () => {

@@ -1953,5 +1953,19 @@
   "children.notifications-title": "Notifications for {name}",
   "children.notifications-intro": "Choose what Householdr sends to your child’s devices. Push also has to be turned on on each device itself, under “Notification settings”. Your child’s other parents or guardians can change this too.",
   "notification-settings.by-guardian": "A parent or guardian chooses what you get notifications of. You can turn push on or off for this device.",
-  "notification-settings.push-unavailable-child": "Push notifications aren’t set up on this server. You’ll find your notifications in the app."
+  "notification-settings.push-unavailable-child": "Push notifications aren’t set up on this server. You’ll find your notifications in the app.",
+  "email.child-device-approved.subject": "A new device can sign in to your child’s Householdr account",
+  "email.child-device-approved.done": "You or another parent or guardian just approved a new device for a child whose Householdr account you look after.",
+  "email.child-passkey-added.subject": "A passkey was added to your child’s Householdr account",
+  "email.child-passkey-added.done": "A passkey was just added to the Householdr account of a child you look after. The device it is on can sign in with it by itself.",
+  "email.child-passkey-removed.subject": "A passkey was removed from your child’s Householdr account",
+  "email.child-passkey-removed.done": "A passkey was just removed from the Householdr account of a child you look after. It no longer signs in.",
+  "email.child-new-browser.subject": "New sign-in to your child’s Householdr account",
+  "email.child-new-browser.done": "Someone just signed in with a passkey to the Householdr account of a child you look after, in a browser we don’t recognise. A private window, or a browser whose cookies were cleared, counts as new too.",
+  "email.child-unlinked.subject": "Your child’s Householdr account was unlinked from a household",
+  "email.child-unlinked.done": "The account of a child you look after was just unlinked from the child’s profile in a household. The child no longer sees that household.",
+  "email.child-removed.subject": "Your child was removed from a household in Householdr",
+  "email.child-removed.done": "A head of a household just removed a child whose Householdr account you look after. The child no longer sees that household.",
+  "email.child.not-you": "Was it neither you nor another parent or guardian, nor your child? Then sign out the devices you don’t recognise and remove their passkeys.",
+  "email.child.stays": "The child’s account, devices and other households stay as they are."
 }

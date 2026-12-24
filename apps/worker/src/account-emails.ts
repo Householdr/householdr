@@ -1,6 +1,7 @@
-import type { Mail, Mailer } from '@householdr/application';
+import type { JobQueue, Mail, Mailer } from '@householdr/application';
 import {
   forgetAccountEmail,
+  passToGuardians,
   prepareAccountEmail,
   type AccountEmail,
   type AccountEmailContext,
@@ -20,17 +21,19 @@ export interface DeliveryContext extends AccountEmailContext {
 
 /**
  * Sends the account e-mail of the row `id`, with a fresh link, and deletes the row (ADR-0014 §7,
- * clarification). Nothing happens for a row that is gone. One whose preparing or sending fails is
+ * clarification). One about a child's managed account goes to its guardians instead, each with a row
+ * of their own. Nothing happens for a row that is gone. One whose preparing or sending fails is
  * kept for the job to try again, unless that was its `last` try: then it goes too, since what it
  * holds is kept only until it is sent (ADR-0012 §5, clarification). Either way the job fails
  * with the error.
  */
 export async function deliverAccountEmail(
-  context: DeliveryContext,
+  context: DeliveryContext & { queue: JobQueue },
   id: string,
   { last = false } = {},
 ) {
   try {
+    await passToGuardians(context, id);
     const email = await prepareAccountEmail(context, id);
     if (!email) return;
     await context.mailer.send(written(email, context.reportContact ?? null));
@@ -155,6 +158,49 @@ const notices = {
 } as const;
 
 /**
+ * What happened to a child's managed account, for its guardians (ADR-0014 §2): the subject, what
+ * happened, the link to their children's devices, and what to do if it wasn't one of them. None says
+ * which child or household, as a guardian may not know the household (ADR-0018 §6).
+ */
+const aboutChildren = {
+  'child-device-approved': [
+    m['email.child-device-approved.subject'],
+    m['email.child-device-approved.done'],
+    m['email.child.not-you'],
+  ],
+  'child-passkey-added': [
+    m['email.child-passkey-added.subject'],
+    m['email.child-passkey-added.done'],
+    m['email.child.not-you'],
+  ],
+  'child-passkey-removed': [
+    m['email.child-passkey-removed.subject'],
+    m['email.child-passkey-removed.done'],
+    m['email.child.not-you'],
+  ],
+  'child-new-browser': [
+    m['email.child-new-browser.subject'],
+    m['email.child-new-browser.done'],
+    m['email.child.not-you'],
+  ],
+  'child-unlinked': [
+    m['email.child-unlinked.subject'],
+    m['email.child-unlinked.done'],
+    m['email.child.stays'],
+  ],
+  'child-removed': [
+    m['email.child-removed.subject'],
+    m['email.child-removed.done'],
+    m['email.child.stays'],
+  ],
+} as const;
+
+const isAboutChild = (
+  email: AccountEmail,
+): email is Extract<AccountEmail, { kind: keyof typeof aboutChildren }> =>
+  email.kind in aboutChildren;
+
+/**
  * For a head who can't sign in after the address changed: they report it to whoever runs the
  * instance, with the account's id as `reference` (ADR-0028 §2, clarification), at the `contact` it
  * takes reports at, when it has one (ADR-0018 §8, clarification).
@@ -178,6 +224,17 @@ function wayToOwnData(contact: string | null, say: { locale: Locale }) {
 /** What each account e-mail says, in `locale`, with where the instance takes reports, if it says. */
 function content(email: AccountEmail, locale: Locale, contact: string | null): Content {
   const say = { locale };
+  if (isAboutChild(email)) {
+    const [subject, done, next] = aboutChildren[email.kind];
+    return {
+      subject: subject({}, say),
+      paragraphs: [
+        done({}, say),
+        next({}, say),
+        { text: m['children.title']({}, say), link: email.link },
+      ],
+    };
+  }
   if ('link' in email) {
     const [subject, request, action, expiry, notYou] = links[email.kind];
     return {

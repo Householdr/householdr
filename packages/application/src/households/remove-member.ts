@@ -1,4 +1,13 @@
-import { households, inHousehold, members, type Transaction } from '@householdr/db';
+import {
+  accountEmails,
+  accounts,
+  households,
+  inHousehold,
+  members,
+  queueJob,
+  type JobQueue,
+  type Transaction,
+} from '@householdr/db';
 import { can, type Role } from '@householdr/domain';
 import { and, eq } from 'drizzle-orm';
 import * as v from 'valibot';
@@ -90,10 +99,11 @@ type RemoveMemberResult =
  * choose otherwise (ADR-0018 §2, clarification). It needs a recent sign-in (ADR-0010 §6), and is
  * shown in the activity log once the household has started (ADR-0018 §5). The other heads see in
  * their lists that the member is no longer in the household (ADR-0014 §2, clarification). A
- * child's account, its guardians and its other households stay as they are (ADR-0010 §10).
+ * child's account, its guardians and its other households stay as they are (ADR-0010 §10), and the
+ * guardians of a managed account are e-mailed, also those outside the household (ADR-0014 §2).
  */
 export async function removeMember(
-  context: RemovingContext,
+  context: RemovingContext & { queue: JobQueue },
   input: unknown,
 ): Promise<RemoveMemberResult> {
   const parsed = v.safeParse(whom, input);
@@ -111,6 +121,7 @@ export async function removeMember(
     if (!context.recentSignIn) return { ok: false, error: 'not-recent' };
     // Logged first, while the profile is there to be named.
     await log('member.removed', row.id);
+    await tellGuardians(tx, context.queue, row.id);
     const now = context.clock.now();
     await endMembership(tx, { householdId, planning, now }, row.id, {
       showsName: false,
@@ -119,4 +130,21 @@ export async function removeMember(
     await notifyMembershipEnded(tx, { householdId, at: now, actor: context.member.id }, row.id);
     return { ok: true };
   });
+}
+
+/** E-mails the guardians that member `memberId`, a child, is removed, if their account is managed. */
+async function tellGuardians(tx: Transaction, queue: JobQueue, memberId: string) {
+  const [child] = await tx
+    .select({ id: accounts.id })
+    .from(members)
+    .innerJoin(accounts, eq(accounts.id, members.accountId))
+    .where(and(eq(members.id, memberId), accounts.managed));
+  if (!child) return;
+  // To the child's account, which the worker passes on to its guardians.
+  const [email] = await tx
+    .insert(accountEmails)
+    .values({ kind: 'child-removed', accountId: child.id })
+    .returning({ id: accountEmails.id });
+  if (!email) throw new Error('No account e-mail was written.');
+  await queueJob(queue, tx, 'account-email', { id: email.id });
 }

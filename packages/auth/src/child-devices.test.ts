@@ -212,7 +212,7 @@ describe('setting up a child’s first device (ADR-0010 §7, §9)', () => {
     ]);
   });
 
-  it('records which guardian approved it, and e-mails nobody (§4)', async () => {
+  it('records which guardian approved it, and has every guardian e-mailed (§4, ADR-0018 §6)', async () => {
     const { robin, child } = await withTablet();
     const records = await context.db
       .select()
@@ -221,7 +221,11 @@ describe('setting up a child’s first device (ADR-0010 §7, §9)', () => {
     expect(records).toMatchObject([
       { kind: 'device-approval', approvedBy: robin.id, browser: 'Firefox' },
     ]);
-    expect(await context.db.$count(accountEmails, eq(accountEmails.accountId, child))).toBe(0);
+    const mails = await context.db
+      .select({ kind: accountEmails.kind })
+      .from(accountEmails)
+      .where(eq(accountEmails.accountId, child));
+    expect(mails).toEqual([{ kind: 'device-approved' }]);
   });
 
   it('needs someone chosen, and the consent', async () => {

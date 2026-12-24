@@ -1,5 +1,9 @@
 import { askDataExport, dataExportOf } from '@householdr/application';
-import { recordingMailer, settableFlags } from '@householdr/application/testing';
+import {
+  managedTestAccount,
+  recordingMailer,
+  settableFlags,
+} from '@householdr/application/testing';
 import {
   createTestAccount,
   testSignInContext,
@@ -12,7 +16,10 @@ import { workQueues, type WorkerContext } from './index';
 // Account e-mails from the queue to the mailer (ADR-0014 §6, §7), on a real database (TEST-11).
 
 let test: Awaited<ReturnType<typeof testSignInContext>>;
-let context: WorkerContext & { mailer: ReturnType<typeof recordingMailer> };
+let context: WorkerContext &
+  Pick<typeof test.context, 'queue'> & {
+    mailer: ReturnType<typeof recordingMailer>;
+  };
 beforeAll(async () => {
   test = await testSignInContext();
   context = {
@@ -106,6 +113,51 @@ describe('the password-set e-mail (ADR-0010 §2, ADR-0014 §2)', () => {
     expect(text).toContain('sign out all other devices');
     expect(text).not.toContain('every device was signed out');
     expect(html).not.toContain('<a ');
+  });
+});
+
+describe('the e-mails to a child’s guardians (ADR-0014 §2, ADR-0018 §6)', () => {
+  const link = 'https://householdr.example.org/children';
+  const to = 'robin@example.org';
+
+  it.each([
+    ['child-device-approved', 'approved a new device', 'sign out the devices'],
+    ['child-passkey-added', 'A passkey was just added', 'sign out the devices'],
+    ['child-passkey-removed', 'A passkey was just removed', 'sign out the devices'],
+    ['child-new-browser', 'just signed in with a passkey', 'sign out the devices'],
+    ['child-unlinked', 'just unlinked', 'stay as they are'],
+    ['child-removed', 'just removed a child', 'stay as they are'],
+  ] as const)('%s: says what happened, and links to their devices', (kind, done, next) => {
+    const { subject, text, html } = written({ kind, to, link });
+    expect(subject).toContain('child');
+    expect(text).toContain(done);
+    expect(text).toContain(next);
+    expect(html).toContain(`<a href="${link}">`);
+  });
+
+  it('go to each guardian, in place of the child', async () => {
+    const { db } = test.context;
+    const guardians = [await newAccount(), await newAccount()];
+    const child = await managedTestAccount(db, { guardians: guardians.map(({ id }) => id) });
+    const { rows } = await db.$client.query<{ id: string }>(
+      `insert into auth.account_emails (kind, account_id) values ('child-removed', $1) returning id`,
+      [child],
+    );
+    await deliverAccountEmail(context, rows[0]?.id ?? '');
+    expect(context.mailer.sent).toEqual([]);
+    for (const { id, email } of guardians) {
+      const theirs = await db.$client.query<{ id: string }>(
+        'select id from auth.account_emails where account_id = $1',
+        [id],
+      );
+      expect(theirs.rows).toHaveLength(1);
+      await deliverAccountEmail(context, theirs.rows[0]?.id ?? '');
+      const [mail] = context.mailer.sent.splice(0);
+      expect(mail).toMatchObject({
+        to: email,
+        subject: 'Your child was removed from a household in Householdr',
+      });
+    }
   });
 });
 

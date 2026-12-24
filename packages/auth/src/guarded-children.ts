@@ -1,7 +1,8 @@
 import { canForGuarded, managedChildrenOf } from '@householdr/application';
-import { passkeys, sessions, type Transaction } from '@householdr/db';
+import { passkeys, sessions, type JobQueue, type Transaction } from '@householdr/db';
 import { and, desc, eq, gt } from 'drizzle-orm';
 import * as v from 'valibot';
+import { queueAccountEmail } from './account-emails';
 import { AccountGone, holdAccount } from './holds';
 import { passkeyToRemove } from './passkeys';
 import { deviceToSignOut, type SessionsContext } from './sessions';
@@ -127,10 +128,10 @@ export async function signOutChildsDevice(
 /**
  * Removes a child's passkey, for one of their guardians. It asks for no factor, as a managed
  * account's sign-in methods are its guardians' (ADR-0028 §3), and it only takes a way in away:
- * a guardian approves a device to give one back (ADR-0010 §7).
+ * a guardian approves a device to give one back (ADR-0010 §7). Every guardian is e-mailed.
  */
 export async function removeChildsPasskey(
-  context: SessionsContext,
+  context: SessionsContext & { queue: JobQueue },
   guardian: string,
   input: unknown,
 ): Promise<GuardedChangeResult> {
@@ -141,6 +142,8 @@ export async function removeChildsPasskey(
       .delete(passkeys)
       .where(and(eq(passkeys.id, parsed.output.passkey), eq(passkeys.userId, child)))
       .returning({ id: passkeys.id });
-    return removed.length > 0;
+    if (removed.length === 0) return false;
+    await queueAccountEmail(tx, context.queue, child, 'passkey-removed');
+    return true;
   });
 }

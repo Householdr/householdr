@@ -14,7 +14,7 @@ import {
   type Database,
 } from '@householdr/db';
 import { hasTwoFactors } from '@householdr/domain';
-import { and, asc, eq, gt, isNotNull, like } from 'drizzle-orm';
+import { and, asc, eq, gt, isNotNull, like, sql } from 'drizzle-orm';
 import { savedOf } from '../notifications/preferences';
 import type { Clock } from '../ports';
 import { householdExport, type TemplateName } from './export-household';
@@ -148,11 +148,16 @@ async function aboutAccount(db: Database, account: string, now: Date) {
       .from(securityRecords)
       .where(and(eq(securityRecords.accountId, account), eq(securityRecords.kind, 'sign-in')))
       .orderBy(asc(securityRecords.occurredAt)),
-    // From where each was given, and to which device (ADR-0010 §4).
+    // From where each was given, and to which device (ADR-0010 §4), without where a guardian was, who
+    // gives every approval of a managed account.
     deviceApprovals: await db
       .select({
         at: securityRecords.occurredAt,
-        ipAddress: securityRecords.ipAddress,
+        ipAddress: row.managed
+          ? sql<string | null>`null`
+          : sql<
+              string | null
+            >`case when ${securityRecords.approvedBy} is null then ${securityRecords.ipAddress} end`,
         browser: securityRecords.browser,
         system: securityRecords.system,
       })

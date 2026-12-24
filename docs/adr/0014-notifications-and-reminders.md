@@ -79,6 +79,16 @@ messages, re-engagement nudges ("we miss you"), and promotional **push** notific
 > the scheduler or by starting now ([ADR-0007](0007-onboarding.md) §3); a head drafting it again
 > tells nobody, since the heads know about that draft already.
 
+> **Clarification (2026-12-24):** a child's **managed account** has no address, so its security
+> e-mails go to **every guardian** of the account: a device approved, a passkey added or removed, a
+> sign-in in a new browser, and the account unlinked from a profile. Each guardian gets them, and the
+> e-mail that the child was removed from a household, also the one who did it: they are account
+> messages. They say what happened, but never **which child or which household**, since a guardian
+> needn't be in that household, nor in any ([ADR-0018](0018-household-safety.md) §6); a link leads to
+> the page with their children's devices.
+>
+> The push message that a child was removed isn't built yet; the e-mail is.
+
 > **Clarification (2026-12-22):** *Your plan changed* goes to each member who is given an
 > occurrence in a published plan: by a **re-allocation** after "I can't today" or after a head
 > removes a member ([ADR-0005](0005-membership-and-availability.md) §3–§4), or when a **one-off

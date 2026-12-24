@@ -12,7 +12,9 @@ import {
   tasks,
   temporaryShares,
   type Database,
+  type JobQueue,
 } from '@householdr/db';
+import { idleQueue } from '@householdr/db/testing';
 import { eq, sql } from 'drizzle-orm';
 import { accountOf } from '../accounts/account';
 import { createHousehold } from '../households/create-household';
@@ -87,11 +89,13 @@ export async function plannedHousehold(
     if (started) await tx.update(households).set({ firstPlanWeek: started, startedNow });
   });
   const clock = settableClock(Temporal.Instant.from('2026-10-08T08:00:00Z'));
-  const as = async (accountId: string): Promise<HouseholdContext & InvitingContext> => {
+  const as = async (
+    accountId: string,
+  ): Promise<HouseholdContext & InvitingContext & { queue: JobQueue }> => {
     const member = await membership({ db, clock }, accountId, householdId);
     if (!member) throw new Error('Not a member');
     const counterKey = (kind: string, household: string) => `${kind} ${household}`;
-    return { db, clock, householdId, member, counterKey };
+    return { db, clock, householdId, member, counterKey, queue: idleQueue };
   };
   const head = await as(robin);
   const adult = await as(alex);

@@ -443,7 +443,18 @@ export type AccountEmailKind =
   | 'account-unlinked'
   | 'data-export-ready'
   | 'device-approved'
-  | 'new-browser';
+  | 'new-browser'
+  /** To a guardian, about what happened to a child's managed account (ADR-0014 §2). */
+  | GuardianEmailKind;
+
+/** What a guardian is e-mailed about a child's managed account (ADR-0014 §2, clarification). */
+export type GuardianEmailKind =
+  | 'child-device-approved'
+  | 'child-passkey-added'
+  | 'child-passkey-removed'
+  | 'child-new-browser'
+  | 'child-unlinked'
+  | 'child-removed';
 
 /** The account e-mails with a token link, which `auth.verifications` marks by purpose. */
 export type LinkKind = Extract<AccountEmailKind, 'sign-up' | 'password-reset' | 'email-change'>;
@@ -465,7 +476,7 @@ export const accountEmails = auth.table(
   (t) => [
     check(
       'account_emails_kind',
-      sql`${t.kind} in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'email-change', 'email-changed', 'passkey-added', 'passkey-recovered', 'recovered-with-code', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed', 'account-unlinked', 'data-export-ready', 'device-approved', 'new-browser')`,
+      sql`${t.kind} in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'email-change', 'email-changed', 'passkey-added', 'passkey-recovered', 'recovered-with-code', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed', 'account-unlinked', 'data-export-ready', 'device-approved', 'new-browser', 'child-device-approved', 'child-passkey-added', 'child-passkey-removed', 'child-new-browser', 'child-unlinked', 'child-removed')`,
     ),
     // A sign-up's goes to an address, every other one to an account. A change of address is the
     // account's and holds the address it goes to: the new one to confirm, or the previous one to
