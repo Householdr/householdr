@@ -92,8 +92,8 @@ docker run --rm ghcr.io/householdr/householdr-web:X.Y.Z -e "
 
 Put both lines in `.env`, with `VAPID_SUBJECT` set to an address where push services can reach you,
 such as `mailto:admin@example.org`. Keep the same keys for as long as the instance runs, unless the
-private one may have got out: with new keys, push notifications reach no device until its holder turns
-them off and on again there.
+private one may have got out: with new keys, push shows as off on every device and nothing arrives
+until its holder turns it on there again.
 
 ## 3. Start it
 
@@ -327,7 +327,7 @@ In this order:
      everyone's codes keep working. If you remove the old one, everyone who set two-factor up with it
      can't sign in with their password any more, only with a passkey or by a recovery code.
    - The VAPID keys: [a new pair](#vapid-keys-for-push-notifications). Push notifications then reach
-     no device until its holder turns them on, off and on again there.
+     no device until its holder turns them on there again.
 3. **Sign everyone out**: `sign-out-everyone --confirm`, as above.
 4. **Tell everyone** to choose a new password, remove passkeys they don't recognise and make new
    recovery codes. Whoever has two-factor on turns it off and on again: until then, their app keeps
