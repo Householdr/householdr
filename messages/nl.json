@@ -1681,7 +1681,7 @@
   "device.intro": "Heb je een telefoon, tablet of computer waarop je al bent ingelogd bij Householdr? Keur dit apparaat daar goed, zonder wachtwoord.",
   "device.show-code": "Een code tonen",
   "device.step-scan": "Scan de QR-code met de camera van je ingelogde apparaat. Of open daar de beveiligingspagina, kies “Een nieuw apparaat laten inloggen” en typ de code.",
-  "device.step-approve": "Daar wordt gecontroleerd of de code dezelfde is, en dan wordt dit apparaat goedgekeurd.",
+  "device.step-approve": "Beide apparaten moeten dezelfde code tonen voordat dit apparaat wordt goedgekeurd.",
   "device.qr": "QR-code met de link om dit apparaat goed te keuren",
   "device.code": "Code",
   "device.valid": "De code werkt 10 minuten. Deze pagina gaat vanzelf verder zodra het apparaat is goedgekeurd.",
@@ -1690,7 +1690,7 @@
   "device.other-way": "Op een andere manier inloggen",
   "device.failed": "Nog niet ingelogd",
   "device.limit": "Je hebt veel codes gevraagd. Probeer het over een uur opnieuw of log op een andere manier in.",
-  "device.waiting": "Dit apparaat is nog niet goedgekeurd. Dat gebeurt eerst op het andere apparaat.",
+  "device.waiting": "Dit apparaat is nog niet goedgekeurd. Dat moet eerst op het andere apparaat gebeuren.",
   "device.expired": "Deze code werkt niet meer. Toon een nieuwe.",
   "device.child-page-title": "Vraag het aan een ouder · Householdr",
   "device.child-title": "Vraag het aan een ouder",
@@ -1929,5 +1929,5 @@
   "how-it-works.child-privacy": "De app bewaart dingen zoals je naam, je verjaardag, je taken en je antwoorden. Iedereen thuis kan de planning zien en wat jij deed. Er is geen reclame.",
   "how-it-works.child-install": "Wil je herinneringen? Vraag een volwassene om Householdr op je beginscherm te zetten.",
   "approve-device.no-consent": "Vink het vakje aan om akkoord te gaan met een eigen apparaat en account voor het kind. Anders kan het apparaat niet worden goedgekeurd.",
-  "approve-device.childs": "Dit apparaat heeft een ouder gevraagd om een kind te laten inloggen. Een ouder of voogd van dat kind in Householdr keurt het goed. Iemand anders kan het niet laten inloggen, ook niet op een eigen account."
+  "approve-device.childs": "Dit apparaat vroeg om een ouder, om een kind te laten inloggen. Alleen een ouder of voogd van dat kind in Householdr kan het goedkeuren. Is het je eigen apparaat? Kies er dan “Inloggen met een ander apparaat” op."
 }

@@ -263,12 +263,16 @@ describe('signing in a new device from another one (ADR-0010 §4)', () => {
     const sent = { device: id, account: 'own' };
     expect(await outcome(() => actions.approve(adult.event('/approve-device', sent)))).toBe(403);
     expect(await polled(tablet.device)).toBe('waiting');
-    // The tablet's page stays a child's, and shows no code that was asked for an adult.
-    expect(await waiting(tablet.device.event('/sign-in/device'))).toMatchObject({ child: true });
-    await outcome(() => ask.ask(tablet.device.event('/sign-in/device', {})));
-    expect(await waiting(tablet.device.event('/sign-in/device?child'))).toEqual({
-      ...{ child: true, asked: null },
-    });
+  });
+
+  it('shows a device only a code of the kind its page asks for, so either way leads back', async () => {
+    const { device } = await laptop({ child: true });
+    const shown = (path: string) => waiting(device.event(path));
+    expect(await shown('/sign-in/device?child')).toMatchObject({ child: true, asked: {} });
+    expect(await shown('/sign-in/device')).toEqual({ child: false, asked: null });
+    await outcome(() => ask.ask(device.event('/sign-in/device', {})));
+    expect(await shown('/sign-in/device')).toMatchObject({ child: false, asked: {} });
+    expect(await shown('/sign-in/device?child')).toEqual({ child: true, asked: null });
   });
 
   it('asks for a parent on a child’s device, once that is released', async () => {

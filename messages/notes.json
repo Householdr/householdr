@@ -5667,7 +5667,7 @@
     "needsReview": ["nl"]
   },
   "approve-device.childs": {
-    "note": "In place of the button that approves, for someone who can approve for no child, when a child's device asked (ADR-0010 §4).",
+    "note": "In place of the button that approves, for someone who can approve for no child, when a child's device asked (ADR-0010 §4). The quoted words are those of the link on the sign-in page.",
     "needsReview": ["nl"]
   }
 }

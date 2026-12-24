@@ -13,9 +13,9 @@ const isChilds = (locals: App.Locals, url: URL) =>
 export const load = (async ({ locals, cookies, url }) => {
   needsDeviceSignIn(locals);
   const asked = await askedToSignIn(await authContext(), cookies.get(deviceCookie));
-  const child = isChilds(locals, url) || (asked?.forChild ?? false);
-  // A code asked for before, for an adult's account, isn't one for a child.
-  if (!asked || (child && !asked.forChild)) return { child, asked: null };
+  const child = isChilds(locals, url);
+  // The address alone says which: a code for a child isn't one for an adult, nor the other way.
+  if (asked?.forChild !== child) return { child, asked: null };
   const link = new URL(`/approve-device/${asked.code}`, url).href;
   return { child, asked: { code: asked.code, qr: qrCode(link) } };
 }) satisfies PageServerLoad;

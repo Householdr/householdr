@@ -106,7 +106,7 @@ test('someone who guards no child can’t approve a child’s device, and reads 
   await page.goto('/approve-device');
   await page.getByLabel('Code on the new device').fill(code);
   await page.getByRole('button', { name: 'Continue' }).click();
-  await expect(page.getByText('A parent or guardian of that child')).toBeVisible();
+  await expect(page.getByText('Only a parent or guardian of that child')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Approve this device' })).toHaveCount(0);
   await expect(page.getByText(account.email)).toHaveCount(0);
   await expectAccessible(page, 'for someone who guards no child');
