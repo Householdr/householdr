@@ -271,7 +271,12 @@ export function useLiveUpdates(household: () => string) {
 
     // Dragging ends the pointer's own events, though its button is still down.
     listen('dragstart', () => (dragging = true));
-    listen('dragend', () => (dragging = false));
+    // Nor does `dragend` come when what was dragged left the page: the next move tells it is over.
+    for (const type of ['dragend', 'pointermove']) {
+      listen(type, () => {
+        dragging = false;
+      });
+    }
 
     if (document.hidden) hiddenAt = Date.now() - minute;
     else connect();

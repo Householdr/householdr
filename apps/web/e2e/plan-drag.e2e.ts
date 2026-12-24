@@ -15,7 +15,7 @@ const nextWeek = (page: Page) => page.getByRole('region', { name: /^Next week: /
 const listOf = (page: Page, name: string) => nextWeek(page).getByRole('region', { name });
 const tasksOf = (page: Page, name: string) => listOf(page, name).getByRole('listitem');
 const handles = (page: Page) => page.locator('[data-drag]');
-const hint = (page: Page) => page.getByText(/^You can also drag a task by its dots/);
+const hint = (page: Page) => page.getByText(/^With a mouse, you can also drag a task by its dots/);
 const hasMouse = (page: Page) =>
   page.evaluate(() => matchMedia('(hover: hover) and (pointer: fine)').matches);
 
@@ -76,6 +76,11 @@ test.describe('a draft with Robin, a head, and Alex', () => {
     await expect(listOf(page, 'Robin (you)')).toHaveCSS('outline-style', 'none');
     await page.mouse.up();
     await expect(listOf(page, 'Alex')).toHaveCSS('outline-style', 'none');
+    await holdOver(page, robins, listOf(page, 'Alex'));
+    await page.keyboard.press('Escape');
+    await expect(listOf(page, 'Alex')).toHaveCSS('outline-style', 'none');
+    await page.mouse.up();
+    await expect(robins).toHaveCount(1);
     expect(sent).toEqual([]);
 
     await holdOver(page, robins, listOf(page, 'Alex'));
@@ -145,6 +150,31 @@ test.describe('a draft with Robin, a head, and Alex', () => {
     await page.mouse.up();
     await expect(thisWeek).toBeVisible();
     await expect(page.getByRole('button', { name: 'Load again' })).toHaveCount(0);
+  });
+
+  test('a drag whose task leaves the page is over with the next move', async ({
+    page,
+    accounts,
+  }) => {
+    await accounts.draftNextWeek(id);
+    const stream = page.waitForResponse((response) => response.url().endsWith('/live'));
+    await page.goto(`/households/${id}/plan`);
+    await stream;
+    if (!(await hasMouse(page))) return;
+    await handles(page).hover();
+    await page.mouse.down();
+    await page.mouse.move(5, 300, { steps: 5 });
+    await expect(listOf(page, 'Alex')).toHaveCSS('outline-style', 'dashed');
+    // Its `dragend` then goes to an element that is no longer on the page.
+    await handles(page).evaluate((handle) => {
+      handle.remove();
+    });
+    await page.mouse.up();
+    await page.mouse.move(8, 310, { steps: 2 });
+    await expect(listOf(page, 'Alex')).toHaveCSS('outline-style', 'none');
+    // And the page follows what changes again.
+    await accounts.publishThisWeek(id);
+    await expect(page.getByRole('region', { name: /^This week: / })).toBeVisible();
   });
 });
 

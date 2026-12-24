@@ -50,7 +50,7 @@
 
 <li class="flex flex-col gap-2 p-4">
   <div class="flex items-start justify-between gap-3">
-    <span class="font-medium wrap-break-word">{item.task}</span>
+    <span class="min-w-0 font-medium wrap-break-word">{item.task}</span>
     {#if item.check && submit}
       {@const check = item.check}
       <form

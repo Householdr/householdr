@@ -27,7 +27,12 @@ export function useTaskDrag(on: () => boolean) {
     mouse = matchMedia('(hover: hover) and (pointer: fine)').matches;
   });
 
+  /**
+   * Ends the drag: on `dragend`, or on the next `pointermove`, which no browser sends during a drag,
+   * as `dragend` never comes when the task left the page meanwhile.
+   */
   const stop = () => {
+    document.removeEventListener('pointermove', stop);
     clearTimeout(starting);
     dragged = undefined;
     over = undefined;
@@ -75,6 +80,7 @@ export function useTaskDrag(on: () => boolean) {
             form = document.querySelector(`#${CSS.escape(moveFormId(key))}`);
             const members = move.choices.filter(({ checked }) => !checked).map((c) => c.id);
             // Once the drag has begun: changing the page before may end it.
+            document.addEventListener('pointermove', stop);
             starting = setTimeout(() => (dragged = { week, members }));
           },
           { signal },
