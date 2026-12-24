@@ -81,7 +81,7 @@ for (const javaScriptEnabled of [true, false]) {
           await own(child, task)
             .getByRole('checkbox', { name: /^Done: / })
             .click();
-          await expect(own(child, task)).toContainText('Waiting for approval by a head.');
+          await expect(own(child, task)).toContainText('This counts once a head approves it.');
         }
         await expect(child.getByRole('link', { name: 'Approval of children’s tasks' })).toHaveCount(
           0,
@@ -90,7 +90,7 @@ for (const javaScriptEnabled of [true, false]) {
 
         // The head sees it in the plan, which leads to where they approve it.
         await page.goto(`/households/${id}/plan`);
-        await expect(page.getByText('Waiting for approval by a head.')).toHaveCount(2);
+        await expect(page.getByText('This counts once a head approves it.')).toHaveCount(2);
         await page.getByRole('link', { name: 'Approval of children’s tasks' }).click();
         const list = page.getByRole('list', { name: 'Waiting for approval' });
         await expect(list.getByRole('listitem')).toHaveCount(2);
@@ -110,7 +110,7 @@ for (const javaScriptEnabled of [true, false]) {
 
         await child.goto(`/households/${id}/plan`);
         await expect(own(child, 'Dishes')).toContainText('Done today');
-        await expect(child.getByText('Waiting for approval by a head.')).toHaveCount(0);
+        await expect(child.getByText('This counts once a head approves it.')).toHaveCount(0);
         await expect(
           own(child, 'Laundry').getByRole('checkbox', { name: /^Done: / }),
         ).not.toBeChecked();

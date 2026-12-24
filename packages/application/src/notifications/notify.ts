@@ -17,7 +17,6 @@ import {
 } from '@householdr/domain';
 import { and, desc, eq, inArray, min } from 'drizzle-orm';
 import { hasHeadPowers } from '../households/sign-in-methods';
-import type { Clock } from '../ports';
 
 /** A notification about a plan: what happened, to the plan of which week, and in which swap. */
 interface PlanNotification {
@@ -223,18 +222,18 @@ export async function notifyHeadRole(
 }
 
 /**
- * Writes inside `tx` that something a child did now waits for approval (ADR-0014 §2, ADR-0006 §4,
+ * Writes inside `tx` that something a child did waits for approval (ADR-0014 §2, ADR-0006 §4,
  * clarifications): to the heads who can approve it, whose account has a head's powers (ADR-0010 §3),
  * never `actor`, who logged it. What comes within an hour of a head's last such notification is
  * gathered in that one, whose push goes out when the hour is over. It says only that something
- * waits; the page it leads to shows what. Its caller holds the household's planning lock, so two at
- * the same moment make one.
+ * waits; the page it leads to shows what. `at` is the completion's own moment, by which
+ * `closedQuestions` finds what a notification told of. Its caller holds the household's planning
+ * lock, so two at the same moment make one.
  */
 export async function notifyWaiting(
   tx: Transaction,
-  { householdId, clock, actor }: { householdId: string; clock: Clock; actor: string },
+  { householdId, at, actor }: { householdId: string; at: Temporal.Instant; actor: string },
 ) {
-  const at = clock.now();
   const told = recipients({ kind: 'completion.waiting' }, await notifiable(tx), actor);
   if (told.length === 0) return;
   const heads = await tx
@@ -243,7 +242,8 @@ export async function notifyWaiting(
     .where(inArray(members.id, told));
   const due = new Date(gatheredAt('completion.waiting', at).epochMilliseconds);
   for (const { id, account } of heads) {
-    if (account === null || !(await hasHeadPowers({ db: tx, clock }, account))) continue;
+    if (account === null || !(await hasHeadPowers({ db: tx, clock: { now: () => at } }, account)))
+      continue;
     const [last] = await tx
       .select({ at: notifications.at })
       .from(notifications)

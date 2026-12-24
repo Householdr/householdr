@@ -193,7 +193,7 @@ export async function completeOccurrence(
       await tx.insert(activityLog).values(entries.map((entry) => ({ householdId, at, ...entry })));
     }
     if (waits.size > 0) {
-      await notifyWaiting(tx, { householdId, clock: context.clock, actor: actor.id });
+      await notifyWaiting(tx, { householdId, at: now, actor: actor.id });
     }
     await announceChange(tx, 'completion', actor.id);
     return { ok: true, completionId: completion.id };

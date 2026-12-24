@@ -613,6 +613,26 @@ describe('the notification that something waits (ADR-0014 §2, clarification)', 
     expect(await closed()).toBe(2);
   });
 
+  it('stays to be sent while the task it is about waits, however long logging that takes', async () => {
+    const h = await household();
+    // As a real clock does, it moves on between any two readings.
+    const clock = {
+      now: () => {
+        h.clock.advance({ milliseconds: 5 });
+        return h.clock.now();
+      },
+    };
+    await done(h, { ...h.child, clock });
+    const closed = await h.inIt(async (tx) =>
+      closedQuestions(
+        tx,
+        await tx.select().from(notifications).where(eq(notifications.kind, 'completion.waiting')),
+      ),
+    );
+    expect(await told(h)).toHaveLength(1);
+    expect(closed.size).toBe(0);
+  });
+
   it('is in the list once it is released (CODE-20)', async () => {
     const h = await household();
     await done(h, h.child);
