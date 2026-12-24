@@ -22,7 +22,7 @@ import { linkConsents, type ConsentingContext } from './parental-consent';
 import { hasHeadPowers } from './sign-in-methods';
 
 /** The children whose devices an account may sign in (ADR-0010 §4, §7), by name. */
-export interface ChildrenToSignIn {
+interface ChildrenToSignIn {
   /** Those with a managed account it guards. */
   accounts: ChildOfHouseholds[];
   /** Those with only a profile, whose account the first approval makes (`setUpManagedAccount`). */

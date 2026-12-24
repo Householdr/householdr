@@ -175,7 +175,6 @@ export {
   managedChildrenInHouseholds,
   managedChildrenOf,
   setUpManagedAccount,
-  type ChildrenToSignIn,
   type ManagedAccountContext,
 } from './households/child-devices';
 export { accountDetailsOf, changeAccountName, type AccountDetails } from './accounts/details';
