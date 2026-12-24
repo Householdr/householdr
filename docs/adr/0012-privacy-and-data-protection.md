@@ -494,6 +494,15 @@ by the fewest people possible, and every such access is logged with its reason.
 > the weeks they were in are settled. A **consent record** about them then keeps the name and birth
 > date, and its year starts.
 
+> **Clarification (2026-12-24):** a **former child's profile** is kept, with its name and birth date,
+> while a guardian still decides about it: one with a say in it
+> ([ADR-0029](0029-guardians-approve-changes-to-a-childs-profile.md)), other than the head who
+> removed the child, or any of them if the activity log doesn't say who that was. It goes within a day
+> once no such guardian is left, as when they leave the household or delete their account, or when the
+> child turns 18. Until then a guardian who wants it deleted asks the operator, as ADR-0029 says for a
+> former member's profile. When the child's own account is deleted, its former profiles still go at
+> once.
+
 Deletion jobs run in the worker like any other scheduled job ([ADR-0008](0008-tech-stack.md) §10).
 
 ### 6. People's rights, built into the product
@@ -526,6 +535,9 @@ Self-service wherever possible, so exercising a right never needs an e-mail to u
   > child's households share one consent age and one 18th birthday
   > ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §1, clarification). Heads keep
   > the birth date of a profile without an account, and the role as before.
+
+  > **Clarification (2026-12-24):** once a child's account is their **own**, nobody changes its birth
+  > date in the app. The child asks the operator, who looks at a document that shows it.
 
   > **Clarification (2026-12-23):** a head can also delete the profile of a **former member who never
   > had an account** (§2, clarification), from that former member's balance. It works as for a
@@ -638,6 +650,13 @@ Self-service wherever possible, so exercising a right never needs an e-mail to u
 >   guardian"**, without a name. So is whoever's account is deleted.
 > - A household the account never was a member of has **no name**. Neither has one that keeps no
 >   membership of theirs any more.
+
+> **Clarification (2026-12-24):** what a guardian **asked or agreed to** about a child, while it isn't
+> over, names the child in the guardian's file, as the page where they decide does
+> ([ADR-0029](0029-guardians-approve-changes-to-a-childs-profile.md)): also a child whose profile
+> is in a household they aren't in, as an exception to the clarification of 2026-12-23. Children
+> have accounts by now, and the file names those children to the guardians of the account, as that
+> clarification says.
 
 > **Clarification (2026-12-22):** **deleting a household** goes in steps:
 >

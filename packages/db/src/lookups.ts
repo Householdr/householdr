@@ -1,4 +1,4 @@
-import { sql, type SQL } from 'drizzle-orm';
+import { eq, sql, type SQL } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import { accounts } from './auth-schema';
 import type { Database, Transaction } from './connection';
@@ -118,6 +118,15 @@ export async function openHouseholds(db: Database | Transaction): Promise<string
 /** Whether the operator suspended the account in `column`, in a query (ADR-0018 §8, clarifications). */
 export const accountSuspended = (column: PgColumn): SQL<boolean> =>
   sql<boolean>`account_suspended(${column})`;
+
+/** Whether account `accountId` is suspended; not one that is gone (ADR-0018 §8, clarifications). */
+export async function isSuspended(db: Database | Transaction, accountId: string): Promise<boolean> {
+  const [account] = await db
+    .select({ suspended: accountSuspended(accounts.id) })
+    .from(accounts)
+    .where(eq(accounts.id, accountId));
+  return account?.suspended ?? false;
+}
 
 /**
  * The account's own e-mail address, in a query of `accounts`; null for a managed account, whose

@@ -11,10 +11,10 @@ import {
   type Clock,
   type TemplateName,
 } from '@householdr/application';
-import { accountHouseholds, type Database, type JobQueue } from '@householdr/db';
+import { accountHouseholds, isSuspended, type Database, type JobQueue } from '@householdr/db';
 import * as v from 'valibot';
 import { holdForDeletion } from './account-deletion';
-import { isSuspended, theAccount } from './suspension';
+import { theAccount } from './suspension';
 
 // What the operator does for someone whose account is suspended, once it is certain who asks: leave a
 // household, delete the account, or get its data (ADR-0018 §2, clarification), by the use cases the

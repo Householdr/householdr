@@ -15,7 +15,7 @@ import {
 import { error, fail, redirect } from '@sveltejs/kit';
 import { daysSince } from '#lib/server/days-since.js';
 import { guardian } from '#lib/server/guardian.js';
-import { recoveryWaitDays } from '#lib/server/recovery-wait.js';
+import { daysUntil, recoveryWaitDays } from '#lib/server/recovery-wait.js';
 import type { Actions, PageServerLoad } from './$types';
 
 /** What the pages about one child say here once it is done. */
@@ -56,7 +56,7 @@ export const load = (async ({ locals, url }) => {
     // ADR-0033).
     requests: requests.map(({ until, ...request }) => ({
       ...request,
-      daysLeft: Math.ceil(now.until(until).total('hours') / 24),
+      daysLeft: daysUntil(now, until),
     })),
     // What was done on a page about one of them that led here.
     changed: changes.find((change) => change === url.searchParams.get('changed')) ?? null,

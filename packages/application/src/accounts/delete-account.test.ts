@@ -794,6 +794,22 @@ describe('deleting a child’s account (ADR-0010 §10, clarification, ADR-0033)'
     );
   });
 
+  it('empties the child’s former profiles at once, and no other child’s (ADR-0012 §5, clarification)', async () => {
+    const h = await published();
+    const [robin, alex] = [await accountOf(h, h.robin), await accountOf(h, h.alex)];
+    const { account, member } = await mia(h, [robin]);
+    const noa = await add(h, 'Noa', null, true);
+    await h.inIt((tx) => tx.update(members).set({ hadAccount: true }).where(eq(members.id, noa)));
+    const head = { ...h.head, queue, recentSignIn: true };
+    for (const child of [member, noa]) {
+      await guards(h, child, alex);
+      expect(await removeMember(head, { member: child })).toEqual({ ok: true });
+    }
+    expect(await eraseFor(robin, account)).toEqual({ ok: true });
+    expect(await memberOf(h, member)).toMatchObject({ name: '', birthDate: null });
+    expect(await memberOf(h, noa)).toMatchObject({ name: 'Noa', birthDate: '2016-03-01' });
+  });
+
   it('is refused to anyone but its sole guardian with two factors, not in a recovery’s wait', async () => {
     const [h, other] = [await published(), await published()];
     const [robin, alex] = [await accountOf(h, h.robin), await accountOf(h, h.alex)];

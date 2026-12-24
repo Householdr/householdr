@@ -1,14 +1,14 @@
-import { managedChildrenOf, notificationPreferencesOf } from '@householdr/application';
+import { notificationPreferencesOf } from '@householdr/application';
 import { managedCategories } from '@householdr/domain';
 import { error } from '@sveltejs/kit';
-import { guardian } from '#lib/server/guardian.js';
+import { guardedChild, guardian } from '#lib/server/guardian.js';
 import { formValues, offeredNow, savePreferences } from '#lib/server/notification-form.js';
 import type { Actions, PageServerLoad } from './$types';
 
 /** The child of the address, for a guardian of theirs; anyone else finds no such page. */
 async function childOf(locals: App.Locals, id: string) {
   const { context, account } = await guardian(locals);
-  const child = (await managedChildrenOf(context, account)).find((guarded) => guarded.id === id);
+  const child = await guardedChild(context, account, id);
   if (!child) error(404);
   const { db, clock } = context;
   return { child, context: { db, clock, guardian: account, account: child.id } };

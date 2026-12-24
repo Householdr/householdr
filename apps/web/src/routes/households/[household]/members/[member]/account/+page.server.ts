@@ -16,9 +16,10 @@ export const load = (async ({ locals, params }) => {
   const children = locals.flags['children-accounts'];
   const result = await accountToUnlink({ ...context, children }, { member: params.member });
   if (!result.ok) error(result.error === 'not-found' ? 404 : 403);
-  const { household, name, account, invitable, invitationExpiresAt, confirm, logged } = result;
+  const { invitationExpiresAt, household, name, account, confirm, logged } = result;
+  const { invitable, managedChild } = result;
   const invited = invitationExpiresAt !== null;
-  return { household, name, account, invitable, invited, confirm, logged };
+  return { household, name, account, invitable, managedChild, invited, confirm, logged };
 }) satisfies PageServerLoad;
 
 /**

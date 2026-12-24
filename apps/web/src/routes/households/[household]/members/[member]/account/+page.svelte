@@ -14,6 +14,14 @@
     if (form?.later) return m['household.invite-later']();
     return form?.revoked ? m['unlink.revoked']() : '';
   });
+
+  /** Who learns of it: a managed account has no mailbox, so a child's guardians do (ADR-0010 §7). */
+  const told = $derived.by(() => {
+    if (data.managedChild) {
+      return data.logged ? m['unlink.logged-child']() : m['unlink.told-child']();
+    }
+    return data.logged ? m['unlink.logged']() : m['unlink.told']();
+  });
 </script>
 
 <svelte:head>
@@ -32,7 +40,7 @@
   <!-- What both do (ADR-0030 §3). -->
   <p>{m['unlink.stays']({ name: data.name })}</p>
   <p>{m['unlink.goes']()}</p>
-  <p>{data.logged ? m['unlink.logged']() : m['unlink.told']()}</p>
+  <p>{told}</p>
 
   {#if data.confirm}
     <!-- Both need a recent sign-in (ADR-0010 §6); the security page says so. -->
@@ -78,8 +86,14 @@
     {/if}
 
     <section aria-labelledby="unlink" class="flex flex-col gap-4">
-      <h2 id="unlink" class="text-lg font-semibold">{m['unlink.now-title']()}</h2>
-      <p>{m['unlink.now']({ name: data.name })}</p>
+      <h2 id="unlink" class="text-lg font-semibold">
+        {data.managedChild ? m['unlink.child-title']() : m['unlink.now-title']()}
+      </h2>
+      <p>
+        {data.managedChild === 'device'
+          ? m['unlink.child']({ name: data.name })
+          : m['unlink.now']({ name: data.name })}
+      </p>
       <form method="POST" action="?/unlink" use:enhance>
         <Button type="submit" variant="destructive" class="w-full">{m['unlink.submit']()}</Button>
       </form>

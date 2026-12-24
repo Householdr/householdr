@@ -251,6 +251,17 @@ describe('signing in a new device from another one (ADR-0010 §4)', () => {
     );
     const consents = { rows: [{ text: m['approve-device.consent'](), language: 'en' }] };
     expect(results).toMatchObject([{}, {}, consents, {}]);
+    // Once a head unlinks that account, it is told apart from the profile, which is offered again.
+    await context.db.$client.query(
+      `begin; select set_config('householdr.household_id', '${householdId}', true);
+       update members set account_id = null where id = '${mia}'; commit`,
+    );
+    expect(await outcome(() => load(device.event('/approve-device')))).toMatchObject({
+      children: {
+        accounts: [{ name: 'Mia', household: 'In no household with you' }],
+        profiles: [{ value, name: 'Mia', household: 'Ash Lane' }],
+      },
+    });
   });
 
   it('offers someone who guards no child nothing for a device that asked for a parent (§4)', async () => {
