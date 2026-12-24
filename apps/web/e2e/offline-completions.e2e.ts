@@ -37,6 +37,11 @@ test('a task marked done without a connection is sent once there is one', async 
     page.getByRole('status').filter({ hasText: /^Dishes isn’t marked done yet/ }),
   ).toBeVisible();
   await expectAccessible(page, 'a task that waits to be sent');
+  // At 320 px nothing sticks out of the page (UI-7).
+  const size = page.viewportSize();
+  await page.setViewportSize({ width: 320, height: 640 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  if (size) await page.setViewportSize(size);
 
   // The other one, marked and taken back.
   await box(page, 'Vacuum').click();
