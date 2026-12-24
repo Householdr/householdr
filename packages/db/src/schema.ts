@@ -1259,6 +1259,11 @@ export const assignments = pgTable(
     memberId: uuid(),
     /** Points: the task's minutes times the member's burden (ADR-0001 §5). */
     cost: doublePrecision(),
+    /**
+     * Once swapped, the cost it had before its first swap, which is still what the week's settlement
+     * charges: swaps don't change what anyone owes (ADR-0002 §1, §5). Shown to nobody.
+     */
+    chargedCost: doublePrecision(),
     reason: text().$type<Reason>(),
     unassignedCause: text().$type<UnassignedCause>(),
     /**
@@ -1307,6 +1312,7 @@ export const assignments = pgTable(
           and ${t.unassignedCause} is not null)`,
     ),
     check('assignments_cost', sql`${t.cost} >= 0`),
+    check('assignments_charged_cost', sql`${t.chargedCost} >= 0`),
     check(
       'assignments_reason',
       sql`${t.reason} in ('bound', 'assigned by head', 'linked', 'only eligible member',

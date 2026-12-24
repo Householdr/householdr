@@ -2034,7 +2034,7 @@
   "restore-household.page-title": "{household} is closed · Householdr",
   "restore-household.title": "{household} is closed",
   "restore-household.intro": "Its heads agreed to delete it. It is deleted with everything in it on {day}. Until then, you can restore it.",
-  "restore-household.after": "Restored, it is open to its members again, as it was. The days it was closed count as the household being away, so nobody owes anything for them. The other heads are told, by push and e-mail, and the activity log shows that you restored it.",
+  "restore-household.after": "Restored, it is open to its members again, as it was. The days it was closed count as the household being away, so nobody owes anything for them. If you restore it on a later day than it closed, a week without a published plan isn't planned any more. The other heads are told, by push and e-mail, and the activity log shows that you restored it.",
   "restore-household.submit": "Restore the household",
   "restore-household.two-factors": "Restoring a household needs an account that signs in with two factors. Set that up on the security page first, then come back here.",
   "household.restored": "The household is restored.",

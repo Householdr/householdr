@@ -256,6 +256,13 @@ touches it, and how people exercise their rights.
 > marker goes away on every device. It is account data on the basis of the contract (b), shown to
 > nobody else, and kept while the account exists.
 
+> **Clarification (2026-12-24):** an **assignment** that was swapped also keeps **what it cost before
+> its first swap**, which the week's settlement charges, as a swap doesn't change what anyone owes
+> ([ADR-0002](0002-balance-ledger.md) §5). It is a chore record on the same basis, kept with the
+> assignment, and forgotten when the assignment goes to someone else than by a swap. It is shown to
+> nobody, and as an exception to §6, it isn't in *Download my data*: it is about whoever had the task
+> before, not about the member who has it.
+
 What is deliberately **not** stored:
 
 - **No reasons**: not for a reduced share, not for an absence, not for sudden unavailability. "I can't
@@ -527,11 +534,19 @@ Self-service wherever possible, so exercising a right never needs an e-mail to u
 >   deletion is **cancelled**, and the other heads can start again.
 > - In a household that has **closed**, nobody becomes head when a membership ends, and the 14 days
 >   run on.
-> - Once every head who can **restore** it is suspended, the 14 days stand still until one of them can
->   act as head again, or the operator closes it for good, as a paused household (ADR-0030 §4): it is
->   deleted 14 days later. Restoring needs two factors, and waits after a recovery with a code too.
 > - The activity log shows only a head's own starting, confirming, cancelling and restoring. A
 >   deletion that ends in another way gives no entry.
+
+> **Clarification (2026-12-24):** what follows for **restoring** a household:
+>
+> - It needs two factors, and waits after a recovery with a code
+>   ([ADR-0030](0030-recovery-codes-for-every-account.md) §2).
+> - Restored on the day it closed, it goes on where it was. After longer, a week without a published
+>   plan isn't planned any more, as after a pause ([ADR-0018](0018-household-safety.md) §8,
+>   clarification).
+> - Once every head who can restore it is suspended, the 14 days stand still until one of them can act
+>   as head again, or the operator closes it for good, as a paused household
+>   ([ADR-0030](0030-recovery-codes-for-every-account.md) §4): it is deleted 14 days later.
 
 ### 7. Children
 
