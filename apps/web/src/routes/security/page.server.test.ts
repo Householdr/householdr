@@ -79,6 +79,7 @@ const on = {
   'two-factor': false,
   walkthrough: false,
   'child-approval': false,
+  'offline-completions': false,
   'live-updates': true,
   'push-notifications': true,
   'morning-email': true,
