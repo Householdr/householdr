@@ -166,7 +166,8 @@ test('nothing takes the plan away silently while a task waits', async ({
   await page.goto(`/households/${id}/plan`);
   await box(page, 'Vacuum').click();
   await expect(itemOf(page, 'Vacuum')).toContainText(/Done today .*by you/);
-  await context.setOffline(true);
+  // No answer comes, though the browser thinks there is a connection.
+  await page.route(/\/plan\?\/(complete|undo)$/, (route) => route.abort());
   await box(page, 'Dishes').click();
   await expect(itemOf(page, 'Dishes')).toContainText(waits);
 
@@ -175,6 +176,11 @@ test('nothing takes the plan away silently while a task waits', async ({
   await expect(page.getByRole('region', { name: 'That may not have gone through' })).toBeFocused();
   await expect(box(page, 'Vacuum')).toBeChecked();
   await expect(itemOf(page, 'Dishes')).toContainText(waits);
+
+  // Without a connection it isn’t even sent.
+  await context.setOffline(true);
+  await box(page, 'Vacuum').click();
+  await expect(page.getByText('There’s no connection, so this wasn’t sent.')).toBeInViewport();
 
   // A link in the app: it asks first, and staying keeps the task.
   const asked: string[] = [];
@@ -188,6 +194,7 @@ test('nothing takes the plan away silently while a task waits', async ({
   await expect(itemOf(page, 'Dishes')).toContainText(waits);
 
   // Once it is sent, nothing is asked any more.
+  await page.unroute(/\/plan\?\/(complete|undo)$/);
   await context.setOffline(false);
   await expect(page.getByText('Sent and marked done: Dishes.')).toBeVisible();
   await back.click();
