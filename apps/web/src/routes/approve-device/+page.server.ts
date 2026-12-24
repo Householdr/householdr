@@ -8,6 +8,7 @@ import {
   type Session,
 } from '@householdr/auth';
 import { error, fail, redirect, type RequestEvent } from '@sveltejs/kit';
+import { listOf } from '#lib/intl.js';
 import { m } from '#lib/paraglide/messages.js';
 import { getLocale } from '#lib/paraglide/runtime.js';
 import { authContext } from '#lib/server/auth.js';
@@ -38,7 +39,9 @@ async function childrenOf(locals: App.Locals, { accountId }: Session) {
   const names = ofAge.map(({ name }) => name);
   if (accounts.length + profiles.length === 0) return { children: null, ofAge: names };
   const children = {
-    accounts: accounts.map(({ id, name }) => ({ value: `child:${id}`, name })),
+    accounts: accounts.map(({ id, name, households }) => ({
+      ...{ value: `child:${id}`, name, household: listOf(households, getLocale()) },
+    })),
     // These get their account with it, with the approver's consent (ADR-0010 §9).
     profiles: profiles.map(({ household, householdName, member, name }) => ({
       ...{ value: `profile:${household}:${member}`, name, household: householdName },

@@ -23,11 +23,19 @@ import { hasHeadPowers } from './sign-in-methods';
 /** The children whose devices an account may sign in (ADR-0010 §4, §7), by name. */
 export interface ChildrenToSignIn {
   /** Those with a managed account it guards. */
-  accounts: { id: string; name: string }[];
+  accounts: ChildOfHouseholds[];
   /** Those with only a profile, whose account the first approval makes (`setUpManagedAccount`). */
   profiles: ChildProfile[];
   /** Those with only a profile who have the consent age, so nobody makes an account for them (§9). */
   ofAge: ChildProfile[];
+}
+
+/** A child's managed account, with what tells it from another of the same name. */
+export interface ChildOfHouseholds {
+  id: string;
+  name: string;
+  /** The names of the households the child is in with the guardian, by name. */
+  households: string[];
 }
 
 interface ChildProfile {
@@ -61,6 +69,35 @@ export async function managedChildrenOf(
   return children.sort(byName);
 }
 
+/**
+ * The children `managedChildrenOf` gives, with the names of the households they are in together
+ * with `account`. One it isn't in stays out (ADR-0010 §7, clarification).
+ */
+export async function managedChildrenInHouseholds(
+  context: Pick<HouseholdsContext, 'db'>,
+  account: string,
+): Promise<ChildOfHouseholds[]> {
+  const children = await managedChildrenOf(context, account);
+  if (children.length === 0) return [];
+  const ids = children.map(({ id }) => id);
+  const found = await Promise.all(
+    (await accountHouseholds(context.db, account)).map((household) =>
+      inHousehold(context.db, household, (tx) =>
+        tx
+          .select({ child: members.accountId, name: households.name })
+          .from(members)
+          .innerJoin(households, eq(households.id, members.householdId))
+          .where(and(inArray(members.accountId, ids), isCurrentMember)),
+      ),
+    ),
+  );
+  const shared = found.flat().sort(byName);
+  return children.map((child) => ({
+    ...child,
+    households: shared.filter((row) => row.child === child.id).map(({ name }) => name),
+  }));
+}
+
 const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
 
 /**
@@ -72,7 +109,7 @@ export async function childrenToSignIn(
   account: string,
 ): Promise<ChildrenToSignIn> {
   if (!(await hasHeadPowers(context, account))) return { accounts: [], profiles: [], ofAge: [] };
-  const guarded = await managedChildrenOf(context, account);
+  const guarded = await managedChildrenInHouseholds(context, account);
   const found = await Promise.all(
     (await accountHouseholds(context.db, account)).map((household) =>
       inHousehold(context.db, household, async (tx) => {

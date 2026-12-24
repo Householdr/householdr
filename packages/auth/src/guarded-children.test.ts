@@ -1,5 +1,14 @@
+import { accountOf, createHousehold } from '@householdr/application';
 import { lockWaits, managedTestAccount } from '@householdr/application/testing';
-import { accountEmails, accountGuardians, accounts, passkeys, sessions } from '@householdr/db';
+import {
+  accountEmails,
+  accountGuardians,
+  accounts,
+  inHousehold,
+  members,
+  passkeys,
+  sessions,
+} from '@householdr/db';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -68,7 +77,7 @@ describe('guardedChildren (ADR-0010 §7, ADR-0018 §6)', () => {
     const now = test.context.clock.now();
     const expected = [
       {
-        ...{ id: child, name: 'Mia' },
+        ...{ id: child, name: 'Mia', households: [] },
         devices: [
           {
             ...{ id: session, browser: 'Firefox', system: 'Android' },
@@ -119,6 +128,53 @@ describe('guardedChildren (ADR-0010 §7, ADR-0018 §6)', () => {
       [second.child, 1],
       [first.child, 0],
     ]);
+  });
+
+  it('names the households they share with the child, and no other', async () => {
+    const { db } = test.context;
+    const [robin, alex] = [await adult(), await adult()];
+    const child = await managedTestAccount(db, { guardians: [robin, alex] });
+    const other = await managedTestAccount(db, { guardians: [robin] });
+    const add = async (name: string, people: string[]) => {
+      const [head = '', ...others] = people;
+      const actor = { account: head, twoFactor: true };
+      const created = await createHousehold(
+        { db, actor, account: await accountOf(db, head) },
+        {
+          ...{ name, headName: 'Head', country: 'BE', timeZone: 'Europe/Brussels' },
+          ...{ language: 'en', weekStartDay: 1, adult: true },
+        },
+      );
+      if (!created.ok) throw new Error('No household');
+      const { householdId } = created;
+      await inHousehold(db, householdId, (tx) =>
+        tx.insert(members).values(
+          others.map((accountId) => ({
+            householdId,
+            name: 'x',
+            role: 'adult' as const,
+            accountId,
+          })),
+        ),
+      );
+    };
+    await add('Oak Road', [robin, child]);
+    await add('Ash Lane', [robin, child, alex]);
+    await add('Elm Street', [alex, child]);
+    const seen = async (guardian: string) =>
+      new Map(
+        (await guardedChildren(test.context, guardian)).map(({ id, households }) => [
+          id,
+          households,
+        ]),
+      );
+    expect(await seen(robin)).toEqual(
+      new Map([
+        [child, ['Ash Lane', 'Oak Road']],
+        [other, []],
+      ]),
+    );
+    expect(await seen(alex)).toEqual(new Map([[child, ['Ash Lane', 'Elm Street']]]));
   });
 
   it('shows nothing without two factors, nor of a child who took their account over (§3)', async () => {
