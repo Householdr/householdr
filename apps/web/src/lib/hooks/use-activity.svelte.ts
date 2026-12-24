@@ -93,6 +93,8 @@ export function useActivity(data: () => { locale: string; entries: ActivityEntry
         return m['activity.deletion-confirmed']({ who, actor });
       case 'deletion.cancelled':
         return m['activity.deletion-cancelled']({ who, actor });
+      case 'deletion.restored':
+        return m['activity.deletion-restored']({ who, actor });
       case 'member.removed':
         return m['activity.member-removed'](toWhom);
       // Never whose (ADR-0012 §6, clarification).

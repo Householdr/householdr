@@ -548,6 +548,17 @@ Self-service wherever possible, so exercising a right never needs an e-mail to u
 > - The activity log shows only a head's own starting, confirming, cancelling and restoring. A
 >   deletion that ends in another way gives no entry.
 
+> **Clarification (2026-12-24):** what follows for **restoring** a household:
+>
+> - It needs two factors, and waits after a recovery with a code
+>   ([ADR-0030](0030-recovery-codes-for-every-account.md) §2).
+> - Restored on the day it closed, it goes on where it was. After longer, a week without a published
+>   plan isn't planned any more, as after a pause ([ADR-0018](0018-household-safety.md) §8,
+>   clarification).
+> - Once every head who can restore it is suspended, the 14 days stand still until one of them can act
+>   as head again, or the operator closes it for good, as a paused household
+>   ([ADR-0030](0030-recovery-codes-for-every-account.md) §4): it is deleted 14 days later.
+
 ### 7. Children
 
 - The least data of anyone: a name or nickname, a birth date, and their chore records.

@@ -1,6 +1,15 @@
-import { assignments, households, members, occurrences, type Transaction } from '@householdr/db';
-import { and, eq, isNotNull, isNull } from 'drizzle-orm';
+import {
+  assignments,
+  households,
+  members,
+  occurrences,
+  suspensions,
+  type Transaction,
+} from '@householdr/db';
+import { and, eq, isNotNull, isNull, max } from 'drizzle-orm';
+import type { Clock } from '../ports';
 import { isCurrentMember } from './former-members';
+import { hasHeadPowers } from './sign-in-methods';
 
 // How a household closes, and the one rule for deleting it (ADR-0012 §6, clarification): each of its
 // heads agreed or didn't, the first to do so started it, and it closes once every head it has now
@@ -42,13 +51,79 @@ export async function cancelDeletion(tx: Transaction) {
   return agreed.length > 0;
 }
 
+/** How long a household is kept once it is closed (ADR-0012 §6, ADR-0018 §2, clarifications). */
+const kept = Temporal.Duration.from({ hours: 14 * 24 });
+
+/** When a household closed, and how its days until it is deleted stood still, or do. */
+interface Closing {
+  closedAt: Date;
+  /** Since when they stand still, as last noted; null if they run. */
+  stoppedAt: Date | null;
+  /** For how many seconds they stood still before. */
+  stoodStill: number;
+}
+
+/** When the household closed, with how its days stand; null if it is open. */
+export async function closingOf(tx: Transaction): Promise<Closing | null> {
+  const [row] = await tx
+    .select({
+      closedAt: households.closedAt,
+      stoppedAt: households.deletionStoppedAt,
+      stoodStill: households.deletionStoodStill,
+    })
+    .from(households);
+  return row?.closedAt ? { ...row, closedAt: row.closedAt } : null;
+}
+
+/** For how many seconds the days of a closed household stood still, if they go on from `now`. */
+export const stoodStillAt = ({ stoppedAt, stoodStill }: Closing, now: Temporal.Instant) =>
+  stoppedAt
+    ? stoodStill + Math.ceil((now.epochMilliseconds - stoppedAt.getTime()) / 1000)
+    : stoodStill;
+
+/** When a closed household is deleted, if its days go on from `now`. */
+export const deletedAt = (closing: Closing, now: Temporal.Instant) =>
+  Temporal.Instant.fromEpochMilliseconds(closing.closedAt.getTime())
+    .add(kept)
+    .add({ seconds: stoodStillAt(closing, now) });
+
 /** Whether the household is closed. */
-export async function isClosed(tx: Transaction) {
-  const [closed] = await tx
-    .select({ id: households.id })
-    .from(households)
-    .where(isNotNull(households.closedAt));
-  return closed !== undefined;
+export const isClosed = async (tx: Transaction) => (await closingOf(tx)) !== null;
+
+/**
+ * Since when the 14 days of a closed household stand still, null if they run (ADR-0012 §6,
+ * clarifications): from when every head who agreed to delete it, and so can restore it, was
+ * suspended or had left, until one of them can act as head again. Without any such head, they run.
+ */
+export async function standsStillSince(
+  tx: Transaction,
+  clock: Clock,
+  { stoppedAt, closedAt }: Closing,
+): Promise<Date | null> {
+  const heads = await tx
+    .select({ account: members.accountId, suspendedAt: suspensions.suspendedAt })
+    .from(members)
+    .leftJoin(
+      suspensions,
+      and(eq(suspensions.accountId, members.accountId), isNull(suspensions.endedAt)),
+    )
+    .where(and(eq(members.agreedToDelete, true), isCurrentMember));
+  if (heads.length === 0) return null;
+  if (stoppedAt === null) {
+    const since = heads.map(({ suspendedAt }) => suspendedAt?.getTime());
+    if (since.includes(undefined)) return null;
+    // A head who left since could restore it until then.
+    const [left] = await tx
+      .select({ at: max(members.leftAt) })
+      .from(members)
+      .where(eq(members.role, 'head'));
+    const times = [closedAt.getTime(), left?.at?.getTime(), ...since];
+    return new Date(Math.max(...times.map((at) => at ?? 0)));
+  }
+  for (const { account, suspendedAt } of heads) {
+    if (account && !suspendedAt && (await hasHeadPowers({ db: tx, clock }, account))) return null;
+  }
+  return stoppedAt;
 }
 
 /**

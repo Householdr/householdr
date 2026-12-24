@@ -98,6 +98,12 @@ export const households = pgTable(
      * clarifications). None while it is open.
      */
     closedAt: timestamp({ withTimezone: true }),
+    /**
+     * Since when the 14 days until it is deleted stand still, as every head who can restore it was
+     * suspended, and for how many seconds they stood still before (ADR-0012 §6, clarifications).
+     */
+    deletionStoppedAt: timestamp({ withTimezone: true }),
+    deletionStoodStill: integer().notNull().default(0),
     /** When plans are drafted and published: hours before the week starts (ADR-0006 §2). */
     draftHours: smallint().notNull().default(defaultPlanTimings.draft),
     publishHours: smallint().notNull().default(defaultPlanTimings.publish),
@@ -587,10 +593,11 @@ export type ActivityAction =
   | 'swap.proposed'
   /** A head accepted or declined a swap for its subject, a profile without an account. */
   | 'swap.answered'
-  /** A head started deleting the household, confirmed it, or cancelled it (ADR-0012 §6). */
+  /** A head started deleting the household, confirmed or cancelled it, or restored it (ADR-0012 §6). */
   | 'deletion.started'
   | 'deletion.confirmed'
-  | 'deletion.cancelled';
+  | 'deletion.cancelled'
+  | 'deletion.restored';
 
 /** The actions whose entries name the task they were about, by its name (ADR-0018 §5). */
 const aboutTask = sql.raw(`'one-off.added', 'one-off.removed', 'assignment.given',
@@ -713,8 +720,8 @@ export const activityLog = pgTable(
         'one-off.removed', 'assignment.given', 'assignment.taken', 'swap.proposed',
         'swap.answered', 'profile.corrected', 'member.promoted',
         'profile.deleted', 'account.unlinked', 'member.succeeded', 'balance.corrected',
-        'deletion.started', 'deletion.confirmed', 'deletion.cancelled', 'approval.changed',
-        'pattern.changed')`,
+        'deletion.started', 'deletion.confirmed', 'deletion.cancelled',
+        'deletion.restored', 'approval.changed', 'pattern.changed')`,
     ),
     // The actions about a task name it, and only they.
     check(
@@ -1737,7 +1744,7 @@ export const notifications = pgTable(
       .where(sql`${t.sameDayAfter} is not null`),
     check(
       'notifications_kind',
-      sql`${t.kind} in ('plan.drafted', 'plan.published', 'plan.changed', 'swap.proposed', 'swap.accepted', 'swap.declined', 'swap.closed', 'membership.ended', 'head.named', 'head.proposed', 'guardianship.ended', 'member.came-of-age', 'deletion.started', 'reminder.due')`,
+      sql`${t.kind} in ('plan.drafted', 'plan.published', 'plan.changed', 'swap.proposed', 'swap.accepted', 'swap.declined', 'swap.closed', 'membership.ended', 'head.named', 'head.proposed', 'guardianship.ended', 'member.came-of-age', 'deletion.started', 'deletion.restored', 'reminder.due')`,
     ),
     // The notifications about a plan, and only they, name its week; a swap's, and only they, name
     // the swap; a changed plan's, and only they, the assignments. Both sides are true or false,
