@@ -274,6 +274,13 @@ touches it, and how people exercise their rights.
 > ([ADR-0006](0006-plan-lifecycle-and-completion.md) §4, clarification). They are membership data and
 > chore records, and in the child's export. Who approved one, and when, isn't kept.
 
+> **Clarification (2026-12-24):** to warn of deleting what is inactive (§5), an **account** and a
+> **household** also keep the day the warning was last queued, and the account and each **head's**
+> record the day its e-mail said the deletion is. An account e-mail about a household keeps which one
+> while it waits. All of it is on the basis of the contract (b), for this alone. It is shown to nobody,
+> and forgotten as soon as the account is used or the household opened. As an exception to §6, it isn't
+> in *Download my data*: asking for that uses the account, and the e-mail itself told them.
+
 What is deliberately **not** stored:
 
 - **No reasons**: not for a reduced share, not for an absence, not for sudden unavailability. "I can't
@@ -407,6 +414,20 @@ by the fewest people possible, and every such access is logged with its reason.
 > periods stand still meanwhile ([ADR-0018](0018-household-safety.md) §8, clarification): the 24
 > months never count a day on which nobody could sign in or open the household. **Restoring** a
 > household counts as opening it.
+
+> **Clarification (2026-12-24):** how what is **inactive** is warned of and deleted:
+>
+> - The e-mail names the **day** of the deletion: the first one after 30 whole days, in UTC. The job
+>   runs after noon in UTC, when that day has begun in every time zone. The day
+>   counts only once the e-mail was handed over to be sent. Nothing is deleted without one, however
+>   long that takes: a warning that wasn't sent is tried again after a week, with its own 30 days, and
+>   the operator's log says how many weren't, never whose.
+> - A **household** is deleted when a head it has **then** was warned, on the last day any of its heads
+>   was told. When the head role passed to someone else meanwhile, the new head is warned first.
+> - A **paused** or **closed** household and a **suspended** account are neither warned of nor deleted
+>   this way.
+> - A **child's own account** isn't yet either: deleting one isn't built yet
+>   ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §10).
 
 > **Clarification (2026-12-24):** a **session** is deleted once it has expired, as nobody can use it any
 > more.

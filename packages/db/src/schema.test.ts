@@ -88,6 +88,7 @@ describe('households', () => {
       deletionStoppedAt: null,
       deletionStoodStill: 0,
       lastOpenedOn: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) as string,
+      warningQueuedOn: null,
       draftHours: 48,
       publishHours: 12,
       rebalance: 'normal',

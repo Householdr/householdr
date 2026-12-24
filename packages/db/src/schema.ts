@@ -112,6 +112,11 @@ export const households = pgTable(
     lastOpenedOn: date()
       .notNull()
       .default(sql`(now() at time zone 'utc')::date`),
+    /**
+     * The day the e-mail that warns its heads of its deletion was last queued (ADR-0012 §5,
+     * clarification). It goes when the household is opened.
+     */
+    warningQueuedOn: date(),
     /** When plans are drafted and published: hours before the week starts (ADR-0006 §2). */
     draftHours: smallint().notNull().default(defaultPlanTimings.draft),
     publishHours: smallint().notNull().default(defaultPlanTimings.publish),
@@ -245,6 +250,11 @@ export const members = pgTable(
     firstRoundOver: boolean().notNull().default(false),
     /** Whether a child's completions wait for a head to approve them (ADR-0006 §4). */
     needsApproval: boolean().notNull().default(false),
+    /**
+     * The day a head was told, by an e-mail that was sent, that the household is deleted as nobody
+     * opens it (ADR-0012 §5, clarification). It goes when the household is opened.
+     */
+    deletionDay: date(),
     /** For versioned updates (CODE-14, ADR-0023 §1). */
     version: integer().notNull().default(1),
   },

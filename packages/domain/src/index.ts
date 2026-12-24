@@ -78,6 +78,7 @@ export {
   timeZonesOf,
   type Country,
 } from './households/countries';
+export { inactivityDays } from './households/inactivity';
 export { householdDate } from './households/date';
 export { supportServiceIn, type SupportService } from './households/support-services';
 export { isAdultOn } from './members/age';

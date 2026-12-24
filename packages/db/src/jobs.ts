@@ -30,6 +30,11 @@ export interface Jobs {
    */
   'closed-households': Record<string, never>;
   /**
+   * Warns of deleting the accounts and households nobody used for 24 months, and deletes those
+   * warned of 30 days ago, every day: carries nothing (ADR-0012 §5, clarifications).
+   */
+  inactivity: Record<string, never>;
+  /**
    * Makes an adult of the children who are 18, every hour, as midnight comes at another hour in
    * each time zone: carries nothing (ADR-0010 §7, clarification).
    */
@@ -143,6 +148,7 @@ const queues: Record<QueueName, Parameters<PgBoss['createQueue']>[1]> = {
   'expired-notifications': { retryLimit: 0 },
   'expired-consents': { retryLimit: 0 },
   'closed-households': { retryLimit: 0 },
+  inactivity: { retryLimit: 0 },
   'coming-of-age': { retryLimit: 0 },
   'expired-pushes': { retryLimit: 0 },
   'expired-account-emails': { retryLimit: 0 },
@@ -202,6 +208,9 @@ const schedules: Partial<Record<QueueName, string>> = {
   'expired-consents': '11 4 * * *',
   // Every night, off the other deletions.
   'closed-households': '29 4 * * *',
+  // Every day just after noon in UTC, not at night: only then has the day that the warnings name begun
+  // in every time zone, so nobody who still has until that day finds everything gone (ADR-0012 §5).
+  inactivity: '7 12 * * *',
   // Every hour, just after it begins, so soon after midnight in most time zones.
   'coming-of-age': '3 * * * *',
   // Every night, off the other deletions.
