@@ -1965,5 +1965,68 @@
   "whats-new.title": "Wat is er nieuw",
   "whats-new.page-title": "Wat is er nieuw · Householdr",
   "whats-new.marker": "Nieuw",
-  "whats-new.unread": "(nog niet gelezen)"
+  "whats-new.unread": "(nog niet gelezen)",
+  "settings.delete": "Het huishouden verwijderen",
+  "household-deletion.page-title": "{household} verwijderen · Householdr",
+  "household-deletion.title": "{household} verwijderen",
+  "household-deletion.intro": "Het huishouden wordt voor elk lid gesloten: niemand kan het nog openen, en er wordt niets meer voor gepland. Ieders eigen account blijft bestaan.",
+  "household-deletion.after": "Daarna kunnen de hoofden het nog 14 dagen herstellen zoals het was. Dan wordt het verwijderd met alles erin: de taken, de planningen, de saldo’s en de geschiedenis. Alleen een akkoord dat iemand voor een kind gaf, bewaren we nog een jaar als bewijs.",
+  "household-deletion.only-head": "Je bent het enige hoofd, dus het huishouden wordt meteen gesloten.",
+  "household-deletion.last-to-agree": "Alle andere hoofden gaan akkoord, dus het huishouden wordt gesloten zodra jij ook akkoord gaat.",
+  "household-deletion.others": "Het wordt pas gesloten als alle andere hoofden ook akkoord gaan. Dat zijn: {heads}. Tot dan werkt het huishouden zoals voorheen, en elk hoofd kan dit annuleren.",
+  "household-deletion.asked": "Een hoofd is begonnen met het verwijderen van het huishouden. Het wordt gesloten als jij akkoord gaat, en ook elk hoofd dat dat nog niet deed. Behalve jij zijn dat: {heads}. Tot dan werkt het huishouden zoals voorheen, en elk hoofd kan dit annuleren.",
+  "household-deletion.waits": "Je gaat akkoord. Het huishouden wordt gesloten als alle andere hoofden ook akkoord gaan. Nog niet akkoord: {heads}. Tot dan werkt het zoals voorheen, en elk hoofd kan dit annuleren.",
+  "household-deletion.told": "De andere hoofden krijgen er een pushmelding en een e-mail over. Andere leden niet, maar het activiteitenlogboek toont elk lid dat jij ermee begonnen bent.",
+  "household-deletion.untold": "Andere leden krijgen er geen bericht over.",
+  "household-deletion.start": "Beginnen met het huishouden te verwijderen",
+  "household-deletion.start-closes": "Het huishouden verwijderen",
+  "household-deletion.confirm": "Akkoord met het verwijderen",
+  "household-deletion.confirm-closes": "Akkoord, sluit het huishouden",
+  "household-deletion.cancel": "Het verwijderen annuleren",
+  "household-deletion.agreed": "Je gaat akkoord met het verwijderen van het huishouden.",
+  "household-deletion.cancelled": "Het verwijderen is geannuleerd. Het huishouden gaat door.",
+  "household-deletion.failed": "Er is niets gedaan",
+  "household-deletion.changed": "Er is iets veranderd sinds je deze pagina opende: een ander hoofd deed iets met het verwijderen, of het huishouden heeft andere hoofden. Deze pagina klopt nu weer. Kijk ze na voor je verdergaat.",
+  "household.deletion-title": "Het huishouden wordt verwijderd",
+  "household.deletion-asked": "Een hoofd is begonnen met het verwijderen van het huishouden. Het wordt pas gesloten als elk hoofd akkoord gaat. Jij hebt dat nog niet gedaan.",
+  "household.deletion-agreed": "Je gaat akkoord. Het wordt gesloten als alle andere hoofden dat ook doen.",
+  "household.deletion-link": "Akkoord gaan of annuleren",
+  "home.closed": "Het huishouden is gesloten. De hoofden kunnen het nog 14 dagen herstellen.",
+  "leave.intro-agreed": "Je vertrekt meteen, zonder een reden te geven. Alle andere hoofden gaan akkoord met het verwijderen van het huishouden, dus het wordt gesloten als je vertrekt: niemand kan het nog openen, en 14 dagen later wordt het verwijderd, tenzij een van die hoofden het herstelt. De geschiedenis toont je dan zoals je hier kiest.",
+  "step-down.closes": "Alle andere hoofden gaan akkoord met het verwijderen van het huishouden, dus het wordt gesloten als je stopt: niemand kan het nog openen, en 14 dagen later wordt het verwijderd, tenzij een van die hoofden het herstelt. Wil je dat niet, annuleer dan eerst het verwijderen op de pagina van het huishouden.",
+  "step-down.submit-closes": "Stoppen en het huishouden sluiten",
+  "account-deletion.agreed": "Je verlaat {household}, en het wordt gesloten, want alle andere hoofden gaan akkoord met het verwijderen: niemand kan het nog openen, en 14 dagen later wordt het verwijderd, tenzij een van die hoofden het herstelt.",
+  "notifications.deletion-started": "Een hoofd is begonnen met het verwijderen van het huishouden. Het wordt pas gesloten als elk hoofd akkoord gaat, en elk hoofd kan het annuleren.",
+  "activity.deletion-started": [
+    {
+      "declarations": ["input who", "input actor"],
+      "selectors": ["who"],
+      "match": {
+        "who=you": "Je bent begonnen met het verwijderen van het huishouden.",
+        "who=*": "{actor} is begonnen met het verwijderen van het huishouden."
+      }
+    }
+  ],
+  "activity.deletion-confirmed": [
+    {
+      "declarations": ["input who", "input actor"],
+      "selectors": ["who"],
+      "match": {
+        "who=you": "Je bent akkoord gegaan met het verwijderen van het huishouden.",
+        "who=*": "{actor} is akkoord gegaan met het verwijderen van het huishouden."
+      }
+    }
+  ],
+  "activity.deletion-cancelled": [
+    {
+      "declarations": ["input who", "input actor"],
+      "selectors": ["who"],
+      "match": {
+        "who=you": "Je hebt het verwijderen van het huishouden geannuleerd.",
+        "who=*": "{actor} heeft het verwijderen van het huishouden geannuleerd."
+      }
+    }
+  ],
+  "security.confirm-intro-household": "Een huishouden verwijderen kan alleen als je in de laatste 10 minuten bent ingelogd. Bevestig hier dat jij het bent en ga dan terug naar je huishouden.",
+  "security.confirmed-household": "Bevestigd. De komende 10 minuten kun je akkoord gaan met het verwijderen van een huishouden zonder opnieuw te bevestigen. Ga daarvoor terug naar je huishouden."
 }
