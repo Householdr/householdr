@@ -246,29 +246,38 @@ describe('the plans’ jobs (ADR-0006 §2, ADR-0008 §10)', () => {
 });
 
 describe('deleting expired notifications (ADR-0014 §7, clarification)', () => {
-  /** How many notifications household `householdId` keeps, read under its row-level security. */
-  const kept = async (householdId: string) => {
+  /** How many rows one statement touches under the row-level security of household `householdId`. */
+  const inIt = async (householdId: string, statement: string) => {
     const client = await test.context.db.$client.connect();
     try {
       await client.query('begin');
       await client.query("select set_config('householdr.household_id', $1, true)", [householdId]);
-      const { rows } = await client.query<{ count: number }>(
-        'select count(*)::int as count from notifications',
-      );
+      const { rowCount } = await client.query(statement);
       await client.query('commit');
-      return rows[0]?.count;
+      return rowCount;
     } finally {
       client.release();
     }
   };
+  const kept = (householdId: string) => inIt(householdId, 'select 1 from notifications');
 
-  it('is what the worker does with the scheduled job, whatever the flags', async () => {
+  it('is what the worker does with the scheduled job, whatever the flags, as well as forgetting what a list left out', async () => {
     const clock = settableClock(Temporal.Instant.from(draftTime));
-    const { householdId } = await started(test.context.db, clock);
+    const { householdId, head } = await started(test.context.db, clock);
+    await addTask(head, {
+      name: 'Vacuum',
+      duration: 30,
+      frequency: 'weekly',
+      start: '2026-10-14',
+      onMiss: 'roll over',
+    });
     const context = { ...test.context, clock };
     // Robin hears that the scheduler's draft is ready.
     await draftScheduledPlan(context, { household: householdId, week: '2026-10-12' });
     expect(await kept(householdId)).toBe(1);
+    // The morning e-mail of Wednesday had no room for the vacuuming (ADR-0014 §5, clarification).
+    const leftOut = (statement: string) => inIt(householdId, statement);
+    expect(await leftOut("update assignments set unlisted_on = '2026-10-14'")).toBe(1);
     clock.advance({ hours: 91 * 24 });
     const queue = await workQueues({
       ...context,
@@ -282,6 +291,7 @@ describe('deleting expired notifications (ADR-0014 §7, clarification)', () => {
       // Draining runs the queue's jobs at once, without waiting out the worker's polls (TEST-2).
       expect(await queue.drain('expired-notifications')).toMatchObject({ failed: 0 });
       expect(await kept(householdId)).toBe(0);
+      expect(await leftOut('select 1 from assignments where unlisted_on is not null')).toBe(0);
     } finally {
       await queue.stop({ graceful: false });
     }

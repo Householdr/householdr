@@ -8,10 +8,11 @@ import {
   verifications,
   type JobQueue,
 } from '@householdr/db';
-import { eq, sql } from 'drizzle-orm';
+import { eq, like, or, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { prepareAccountEmail, queueAccountEmail } from './account-emails';
 import type { Cookie } from './cookies';
+import { requestEmailChange } from './email-change';
 import { passkeyChallenge, signInWithPasskey } from './passkey-sign-in';
 import { requestPasswordReset } from './password-reset';
 import { currentSession, sessionCookie } from './sessions';
@@ -89,15 +90,23 @@ const logOf = (id: string) =>
 describe('suspending an account (ADR-0018 §8, clarifications)', () => {
   it('ends its sessions, its links, its unsent e-mails and its data export', async () => {
     const { id, email } = await newAccount();
-    await signedIn(email);
+    const { session } = await signedIn(email);
     await requestPasswordReset(context, { email });
-    const [waiting] = await context.db
+    const change = { email: `new-${String(++next)}@example.org` };
+    await requestEmailChange(context, session, change, testPasswordFactor(password));
+    const waiting = await context.db
       .select({ id: accountEmails.id })
       .from(accountEmails)
-      .where(eq(accountEmails.kind, 'password-reset'));
-    expect(await prepareAccountEmail(context, waiting?.id ?? '')).not.toBeNull();
-    const links = () => context.db.select().from(verifications).where(eq(verifications.value, id));
-    expect(await links()).toHaveLength(1);
+      .where(eq(accountEmails.accountId, id));
+    for (const row of waiting) expect(await prepareAccountEmail(context, row.id)).not.toBeNull();
+    const links = async () =>
+      (
+        await context.db
+          .select({ purpose: verifications.purpose })
+          .from(verifications)
+          .where(or(eq(verifications.value, id), like(verifications.value, `${id} %`)))
+      ).map(({ purpose }) => purpose);
+    expect((await links()).sort()).toEqual(['email-change', 'password-reset']);
     const expiresAt = new Date(context.clock.now().add({ hours: 24 }).epochMilliseconds);
     await context.db.insert(dataExports).values({ accountId: id, file: '{}', expiresAt });
     expect(await suspend(email)).toEqual({ ok: true, accountId: id, effects: [] });
@@ -235,6 +244,15 @@ describe('lifting a suspension', () => {
     // It can be suspended again, as a case of its own.
     expect(await suspend(email)).toMatchObject({ ok: true });
     expect(await logOf(id)).toHaveLength(2);
+  });
+
+  it('leaves no session behind, whenever it started', async () => {
+    const { id, email } = await newAccount();
+    await suspend(email);
+    await context.auth.api.signInEmail({ body: { email, password } });
+    expect(await sessionsOf(id)).toHaveLength(1);
+    expect(await liftSuspension(context, { email })).toMatchObject({ ok: true });
+    expect(await sessionsOf(id)).toEqual([]);
   });
 
   it('refuses an account that isn’t suspended, or isn’t there', async () => {
