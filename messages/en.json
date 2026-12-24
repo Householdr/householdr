@@ -1373,6 +1373,7 @@
   "plan.move-to": "Who does it?",
   "plan.move-button": "Move",
   "plan.move-label": "Move: {task}, {day}",
+  "plan.drag": "With a mouse, you can also drag a task by its dots to someone else’s list, instead of “{move}”.",
   "plan.moved": "{task} is moved.",
   "plan.move-failed": "Moving it didn’t work",
   "plan.move-changed": "{task} changed since you opened the plan. The plan shows it as it is now.",

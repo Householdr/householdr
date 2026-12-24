@@ -51,6 +51,7 @@ const on = {
   walkthrough: false,
   'offline-completions': false,
   'live-updates': true,
+  'drag-in-draft': false,
 };
 let next = 0;
 

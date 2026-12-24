@@ -12,6 +12,7 @@ describe('withForcedFlags (ADR-0015 §10)', () => {
     'child-approval': false,
     'offline-completions': false,
     'live-updates': true,
+    'drag-in-draft': false,
     'push-notifications': true,
     'morning-email': true,
     reminders: true,
