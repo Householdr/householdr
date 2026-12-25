@@ -12,7 +12,7 @@ import {
   type Transaction,
 } from '@householdr/db';
 import { can, householdDate, swapEffect, wholePoints, type Member } from '@householdr/domain';
-import { and, eq, inArray, or, sql } from 'drizzle-orm';
+import { and, eq, getTableColumns, gt, inArray, or, sql } from 'drizzle-orm';
 import * as v from 'valibot';
 import { isCurrentMember } from '../households/former-members';
 import type { HouseholdContext } from '../households/membership';
@@ -362,16 +362,23 @@ export interface PendingSwap {
 
 /**
  * The swaps waiting for an answer that the member viewing is in, or may act in for a profile
- * without an account, with what accepting would do to their own balance (ADR-0002 §5,
- * clarification): what they have now at the cost stored with it, as doing it credits them, and what
- * they would get at their own burden as of `today`, as accepting stores it.
+ * without an account, but not once their week is over, on `today` (ADR-0002 §5, clarification), with
+ * what accepting would do to their own balance: what they have now at the cost stored with it, as
+ * doing it credits them, and what they would get at their own burden as of `today`, as accepting
+ * stores it.
  */
 export async function pendingSwaps(
   tx: Transaction,
   viewer: Member,
   today: Temporal.PlainDate,
 ): Promise<PendingSwap[]> {
-  const rows = await tx.select().from(swaps).where(eq(swaps.status, 'pending'));
+  const rows = await tx
+    .select(getTableColumns(swaps))
+    .from(swaps)
+    .innerJoin(assignments, eq(assignments.id, swaps.give))
+    .innerJoin(plans, eq(plans.id, assignments.planId))
+    // Both its occurrences are in one plan.
+    .where(and(eq(swaps.status, 'pending'), gt(plans.weekEnd, today.toString())));
   if (rows.length === 0) return [];
   const people = new Map(
     (
