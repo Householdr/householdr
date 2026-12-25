@@ -197,7 +197,9 @@ test('the links to a household’s other pages are all easy to tap (UI-8)', asyn
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   await signIn(page, account, `/households/${id}`);
-  const links = page.getByRole('navigation', { name: 'More about the household' }).getByRole('link');
+  const links = page
+    .getByRole('navigation', { name: 'More about the household' })
+    .getByRole('link');
   await expect(links.filter({ hasText: 'How it works' })).toBeVisible();
   const small = await links.evaluateAll((all) =>
     all
