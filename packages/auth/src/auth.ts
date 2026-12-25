@@ -24,6 +24,7 @@ import {
   linkInTheMaking,
   passwordResetInTheMaking,
 } from './links';
+import { hashPassword, verifyPassword } from './slow-hash';
 import type { TotpKeys } from './totp-keys';
 
 export interface AuthSettings {
@@ -123,6 +124,7 @@ export function createAuth({ db, baseUrl, secret, totpKeys, clearExpired = true 
       enabled: true,
       // At least 12 characters, and no rules about what they are (ADR-0010 §2).
       minPasswordLength: 12,
+      password: { hash: hashPassword, verify: verifyPassword },
       // Accounts are made from a confirmed address; one that isn't confirmed can't sign in.
       requireEmailVerification: true,
       // A reset link lasts 30 minutes (ADR-0010 §8). The worker sends it, so the library only

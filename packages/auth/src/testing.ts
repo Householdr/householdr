@@ -61,8 +61,7 @@ import { cookiesFrom, type Cookie } from './cookies';
 import { counterKeys } from './counter-keys';
 import { factorChallenge, type Factor, type FactorChange } from './factor';
 import { addPasskey, confirmAddingPasskey, passkeyOptions, type PasskeysContext } from './passkeys';
-import { hashOf } from './links';
-import { giveRecoveryCodes } from './recovery-codes';
+import { codeHash, giveRecoveryCodes } from './recovery-codes';
 import { currentSession, sessionCookie, type Session } from './sessions';
 import { signInWithPassword, type Client, type SignInContext } from './sign-in';
 import { suspendAccount } from './suspension';
@@ -694,9 +693,28 @@ export async function testSignInContext() {
   return { context, url, close, secret, totpKeys };
 }
 
+/** Turns push on in `session`, for the browser that `endpoint` reaches. */
+export const addTestPush = (
+  db: Database,
+  { id, accountId }: Session,
+  endpoint = `https://push.example.org/${id}`,
+) =>
+  db
+    .insert(pushSubscriptions)
+    .values({ accountId, sessionId: id, endpoint, p256dh: 'key', auth: 'secret' });
+
+/** The browsers that get a push for the account of `session`, each with the session it is for. */
+export const testPushes = (db: Database, { accountId }: Session) =>
+  db
+    .select({ session: pushSubscriptions.sessionId, endpoint: pushSubscriptions.endpoint })
+    .from(pushSubscriptions)
+    .where(eq(pushSubscriptions.accountId, accountId))
+    .orderBy(pushSubscriptions.endpoint);
+
 /**
  * A browser signed in to `account`, or to a new one, which is signed in on another device too, and
- * has push on on both. `left` says which of the two sessions are left, and which still get a push.
+ * has push on on both. `left` says which of the two sessions are left, and which devices still get a
+ * push, for whichever session.
  */
 export async function signedInBrowser(
   context: SignInContext & { queue: JobQueue },
@@ -716,24 +734,22 @@ export async function signedInBrowser(
       .join('; ');
     const { session } = await currentSession(context.auth, new Headers({ cookie }));
     if (!session) throw new Error('No session');
-    await context.db.insert(pushSubscriptions).values({
-      ...{ accountId: session.accountId, sessionId: session.id, p256dh: 'key', auth: 'secret' },
-      endpoint: `https://push.example.org/${mark}-${device}`,
-    });
-    return { device, session };
+    const endpoint = `https://push.example.org/${mark}-${device}`;
+    await addTestPush(context.db, session, endpoint);
+    return { device, session, endpoint };
   };
   const here = await signIn('here');
   const devices = [here, await signIn('elsewhere')];
+  const nameOf = ({ device }: { device: string }) => device;
   const left = async () => {
     const rows = await context.db.select({ id: sessions.id }).from(sessions);
     const pushes = await context.db
-      .select({ id: pushSubscriptions.sessionId })
+      .select({ endpoint: pushSubscriptions.endpoint })
       .from(pushSubscriptions);
-    const among = (found: { id: string }[]) =>
-      devices
-        .filter(({ session }) => found.some(({ id }) => id === session.id))
-        .map(({ device }) => device);
-    return { signedIn: among(rows), pushed: among(pushes) };
+    return {
+      signedIn: devices.filter((d) => rows.some(({ id }) => id === d.session.id)).map(nameOf),
+      pushed: devices.filter((d) => pushes.some((p) => p.endpoint === d.endpoint)).map(nameOf),
+    };
   };
   return { session: here.session, left };
 }
@@ -786,9 +802,10 @@ export async function lastTestRecoveryCode(
   accountId: string,
   [last = '']: string[],
 ) {
+  const kept = await codeHash(accountId, last);
   await db
     .delete(recoveryCodes)
-    .where(and(eq(recoveryCodes.accountId, accountId), ne(recoveryCodes.hash, hashOf(last))));
+    .where(and(eq(recoveryCodes.accountId, accountId), ne(recoveryCodes.hash, kept)));
   return last;
 }
 

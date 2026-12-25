@@ -1,5 +1,5 @@
 import { managedTestAccount, recordingLogger } from '@householdr/application/testing';
-import { accountGuardians, accounts, sessions } from '@householdr/db';
+import { accountGuardians, accounts, pushSubscriptions, sessions } from '@householdr/db';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Cookie } from './cookies';
@@ -133,6 +133,24 @@ describe('makeWay (ADR-0010 §6, §7, clarifications)', () => {
     await tablet.start(await signIn(mia));
     expect(await tablet.names()).toEqual({ using: 'Mia', resting: [] });
     expect(await exists(first)).toBe(false);
+  });
+
+  it('keeps push on for a child who is put on it again (ADR-0014 §7, clarification)', async () => {
+    const tablet = new Tablet();
+    const mia = await child('Mia');
+    const first = await tablet.start(await signIn(mia));
+    const endpoint = `https://push.example.org/${first.id}`;
+    const keys = { p256dh: 'key', auth: 'secret' };
+    await context.db
+      .insert(pushSubscriptions)
+      .values({ accountId: mia, sessionId: first.id, endpoint, ...keys });
+    await tablet.start(await signIn(await child('Kim')));
+    const again = await tablet.start(await signIn(mia));
+    const kept = await context.db
+      .select({ session: pushSubscriptions.sessionId })
+      .from(pushSubscriptions)
+      .where(eq(pushSubscriptions.endpoint, endpoint));
+    expect(kept).toEqual([{ session: again.id }]);
   });
 
   it('ends the session of who rested longest once it is full, and never refuses a sign-in', async () => {

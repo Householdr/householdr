@@ -255,13 +255,8 @@
               {device.current ? m['security.this-device']() : lastUsed(device.daysSinceUse)}
             </p>
           </div>
-          {#if device.current}
-            <form method="POST" action="?/signOut" data-send-anyway use:enhance>
-              <Button type="submit" variant="outline" aria-describedby="device-{device.id}">
-                {m['security.sign-out']()}
-              </Button>
-            </form>
-          {:else}
+          <!-- This device signs out below, as on every page (ADR-0010 §6, clarification). -->
+          {#if !device.current}
             <form method="POST" action="?/signOutDevice" data-send-anyway use:enhance={keepFocus}>
               <input type="hidden" name="session" value={device.id} />
               <Button type="submit" variant="outline" aria-describedby="device-{device.id}">

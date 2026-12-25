@@ -3,7 +3,7 @@ import { and, eq, inArray } from 'drizzle-orm';
 import * as v from 'valibot';
 import type { Cookie } from './cookies';
 import { forgetAddingConfirmation } from './passkeys';
-import { sessionCookie, type Session, type SessionsContext } from './sessions';
+import { replaceSession, sessionCookie, type Session, type SessionsContext } from './sessions';
 import type { SignInContext } from './sign-in';
 
 // Several children on one device (ADR-0010 §7, clarification). A guardian's approval puts a child on
@@ -130,8 +130,8 @@ async function allResting(context: SharedDeviceContext, { session, using, restin
 /**
  * Makes way in the browser for a session that just `started` there. A child on the device rests, and
  * the others go on resting; any other session it had ends (ADR-0010 §6, §7, clarifications). A child
- * is on it once: the older session of one who is put on it again ends, and so does that of whoever
- * rested longest when it is full. Returns the cookie to set, if any.
+ * is on it once: the new session takes the place of the older one of a child who is put on it again.
+ * When it is full, the session of whoever rested longest ends. Returns the cookie to set, if any.
  */
 export async function makeWay(
   context: SharedDeviceContext,
@@ -140,16 +140,16 @@ export async function makeWay(
 ): Promise<Cookie | null> {
   const { db } = context;
   const { child, resting } = await allResting(context, browser);
-  if (browser.session && !child) {
-    await db.delete(sessions).where(eq(sessions.id, browser.session.id));
-  }
+  if (browser.session && !child) await replaceSession(context, browser.session, started);
   if (resting.length === 0) return null;
   const value = started.find(({ name }) => name === sessionCookie)?.value;
   const id = value === undefined ? undefined : await sessionOf(context, value);
   const [put] = id === undefined ? [] : await onDevice(context, [id]);
   const others = resting.filter(({ accountId }) => accountId !== put?.accountId);
   const kept = others.slice(0, mostOnDevice - 1);
-  const ended = resting.filter((one) => !kept.includes(one)).map((one) => one.id);
+  const again = resting.find(({ accountId }) => accountId === put?.accountId);
+  if (again) await replaceSession(context, again, started);
+  const ended = others.filter((one) => !kept.includes(one)).map(({ id }) => id);
   if (ended.length > 0) await db.delete(sessions).where(inArray(sessions.id, ended));
   return cookieOf(kept);
 }

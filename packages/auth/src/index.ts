@@ -114,6 +114,7 @@ export {
   currentSession,
   deleteExpiredSessions,
   deviceToSignOut,
+  replaceSession,
   sessionCookie,
   signedInDevices,
   signOut,

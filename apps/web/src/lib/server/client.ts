@@ -50,8 +50,9 @@ export const browserOf = ({
 
 /**
  * Signs this browser in with the new session's cookies, however it signed in. The session it had
- * until then ends, whichever account it is of, since nothing holds it any more (ADR-0010 §6,
- * clarification); only that of a child on the device rests, with the others there (§7, clarification).
+ * until then ends, whichever account it is of, since nothing holds it any more; push on this device
+ * stays on for the same account (ADR-0010 §6, clarification). Only that of a child on the device
+ * rests, with the others there (§7, clarification).
  */
 export async function startSession(
   { cookies, locals }: Pick<RequestEvent, 'cookies' | 'locals'>,

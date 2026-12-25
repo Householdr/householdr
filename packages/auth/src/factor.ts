@@ -3,7 +3,7 @@ import { sessions, verifications } from '@householdr/db';
 import { eq, like } from 'drizzle-orm';
 import * as v from 'valibot';
 import { accountAddress } from './account';
-import type { Cookie } from './cookies';
+import { cookieHeader, type Cookie } from './cookies';
 import { passkeyChallenge, passkeyVerified, signedChallenge } from './passkey-sign-in';
 import { currentSession, type Session } from './sessions';
 import { passwordSession, type Client, type SignInContext } from './sign-in';
@@ -272,10 +272,6 @@ export async function signInAgain(
   if (coded.error === 'last-code') return { ok: false, error: 'last-code' };
   return { ok: false, error: 'incorrect-code' };
 }
-
-/** `cookies` as a request's `cookie` header carries them. */
-const cookieHeader = (cookies: Cookie[]) =>
-  cookies.map(({ name, value }) => `${name}=${encodeURIComponent(value)}`).join('; ');
 
 /** Ends the session whose cookie is among `cookies`. */
 async function endSession(context: SignInContext, cookies: Cookie[]) {

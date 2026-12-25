@@ -608,7 +608,8 @@ export const notificationPreferences = auth.table(
  * A browser's push subscription (ADR-0014 §7, clarification): its endpoint on a known push service
  * (ADR-0017 §6) and the keys its pushes are encrypted with (RFC 8291). It belongs to the account
  * and to the session of the device it was made on, and goes when that session ends, so signing a
- * device out stops its pushes (ADR-0018 §2, ADR-0012 §2).
+ * device out stops its pushes (ADR-0018 §2, ADR-0012 §2). One that takes the session's place for the
+ * same account takes it over.
  */
 export const pushSubscriptions = auth.table(
   'push_subscriptions',

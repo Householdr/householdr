@@ -409,6 +409,43 @@ test('a task is sent soon, also when the first try after the connection is back 
   await expect(page.getByText('Sent and marked done: Dishes.')).toBeVisible();
 });
 
+test('signing out from the plan asks first while a task still waits to be sent', async ({
+  page,
+  accounts,
+  account,
+}) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
+  await accounts.publishThisWeek(id);
+  await signIn(page, account, `/households/${id}`);
+  await open(page, `/households/${id}/plan`);
+  await page.route('**/plan?/complete', (route) => route.abort());
+  await box(page, 'Dishes').click();
+  await expect(itemOf(page, 'Dishes')).toContainText(waits);
+
+  const asked: string[] = [];
+  let agrees = false;
+  page.on('dialog', (dialog) => {
+    asked.push(dialog.message());
+    void (agrees ? dialog.accept() : dialog.dismiss());
+  });
+  const signOut = page.getByRole('button', { name: 'Sign out' });
+  await signOut.click();
+  await expect.poll(() => asked).toEqual([expect.stringContaining('isn’t all sent yet')]);
+  await expect(itemOf(page, 'Dishes')).toContainText(waits);
+  // Nothing was sent: this device is still signed in.
+  const device = await page.context().newPage();
+  await device.goto('/security');
+  await expect(device).toHaveURL('/security');
+
+  // Asked once more, and not again as the page is left.
+  agrees = true;
+  await signOut.click();
+  await expect(page).toHaveURL('/sign-in');
+  expect(asked).toHaveLength(2);
+});
+
 test('live updates load the plan only once nothing waits to be sent any more', async ({
   page,
   browser,
@@ -563,7 +600,7 @@ test('signing out is never held back, and forms are sent as ever without the fea
 
   for (const from of ['/security', '/signed-in']) {
     await page.goto(from);
-    await page.getByRole('button', { name: 'Sign out', exact: true }).first().click();
+    await page.getByRole('button', { name: 'Sign out', exact: true }).click();
     await expect(page).toHaveURL(/\/sign-in/);
     if (from === '/security') await signIn(page, account, `/households/${id}`);
   }
