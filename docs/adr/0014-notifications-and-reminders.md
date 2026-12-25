@@ -451,6 +451,11 @@ home screen) at the moments it would have helped, at most once a week.
 > ([ADR-0017](0017-security-baseline.md) §7); an instance without them offers no push, and its
 > members get e-mail as members without push do (§5).
 
+> **Clarification (2026-12-25):** push on a device ends when the person signs out there, not when one
+> session takes another's place for the same account in the same browser: by confirming it's you
+> ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §6), turning two-factor on or
+> signing in again. It then goes on with the new session.
+
 ### 8. Promotional communication: product news and offers
 
 The platform needs a way to tell people about new features and about offers such as a discount on

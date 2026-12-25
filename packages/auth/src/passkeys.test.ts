@@ -18,6 +18,8 @@ import { currentSession, type Session } from './sessions';
 import { signInWithPassword } from './sign-in';
 import { householdPasskeyOptions } from './household-sign-up';
 import {
+  addTestPush,
+  testPushes,
   addTestPasskey,
   createTestAccount,
   meetingMidway,
@@ -714,6 +716,9 @@ describe('confirming it is you (ADR-0010 §6)', () => {
     expect(
       await confirmWithPassword(context, person.session, { password: 'not the password' }, client),
     ).toEqual({ ok: false, error: 'incorrect' });
+    const other = await signedInAgain(person.email);
+    await addTestPush(test.context.db, person.session, 'https://push.example.org/a-here');
+    await addTestPush(test.context.db, other.session, 'https://push.example.org/b-other');
     const confirmed = await confirmWithPassword(context, person.session, { password }, client);
     if (!confirmed.ok) throw new Error(`Not confirmed: ${confirmed.error}`);
     const [cookie] = confirmed.cookies;
@@ -726,6 +731,11 @@ describe('confirming it is you (ADR-0010 §6)', () => {
     expect(
       await test.context.db.select().from(sessions).where(eq(sessions.id, person.session.id)),
     ).toEqual([]);
+    // Push stays on on this device, for the new session (ADR-0014 §7, clarification).
+    expect(await testPushes(test.context.db, session)).toEqual([
+      { session: session.id, endpoint: 'https://push.example.org/a-here' },
+      { session: other.session.id, endpoint: 'https://push.example.org/b-other' },
+    ]);
     expect(await added({ session, cookie })).toEqual({ ok: true });
   });
 });

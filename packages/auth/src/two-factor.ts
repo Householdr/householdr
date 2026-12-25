@@ -8,12 +8,12 @@ import * as v from 'valibot';
 import { accountHasPassword } from './account';
 import { queueAccountEmail } from './account-emails';
 import { authWithin, type Auth } from './auth';
-import { cookiesFrom, type Cookie } from './cookies';
+import { cookieHeader, cookiesFrom, type Cookie } from './cookies';
 import { checkFactor, type Factor, type FactorFailure } from './factor';
 import { holdAccount, whileSignedIn } from './holds';
 import type { PasskeysContext } from './passkeys';
 import { giveRecoveryCodes } from './recovery-codes';
-import { currentSession, type Session } from './sessions';
+import { currentSession, replacing, type Session } from './sessions';
 import { appCode, useAppCode } from './two-factor-sign-in';
 
 /**
@@ -238,6 +238,7 @@ export async function finishTwoFactor(
     // was marked already.
     const used = await useAppCode({ ...context, db: tx }, session.accountId, code.output);
     if (!used) return { ok: false, error: 'setup-code', setup: held } as const;
+    const replacedBy = await replacing(tx, session);
     let set: Headers;
     try {
       ({ headers: set } = await auth.api.verifyTOTP({
@@ -254,13 +255,9 @@ export async function finishTwoFactor(
       throw error;
     }
     const cookies = cookiesFrom(set);
-    const replaced = await currentSession(
-      auth,
-      new Headers({
-        cookie: cookies.map(({ name, value }) => `${name}=${encodeURIComponent(value)}`).join('; '),
-      }),
-    );
+    const replaced = await currentSession(auth, new Headers({ cookie: cookieHeader(cookies) }));
     if (!replaced.session) throw new Error('The library started no session in place of this one.');
+    await replacedBy(replaced.session);
     await queueAccountEmail(tx, context.queue, session.accountId, 'two-factor-on');
     return { ok: true, session: replaced.session, cookies } as const;
   });

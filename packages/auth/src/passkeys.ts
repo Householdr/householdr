@@ -13,7 +13,7 @@ import { checkFactor, signInAgain, type Factor, type FactorFailure } from './fac
 import { holdAccount, whileSignedIn } from './holds';
 import { hashOf } from './links';
 import type { PasswordResetContext } from './password-reset';
-import type { Session } from './sessions';
+import { replaceSession, type Session } from './sessions';
 import type { Client } from './sign-in';
 import { appCode } from './two-factor-sign-in';
 
@@ -96,7 +96,7 @@ export async function confirmWithPassword(
   if (!signedIn.ok && signedIn.error === 'last-code')
     throw new Error('Only the app’s codes are taken.');
   if (!signedIn.ok) return signedIn;
-  await context.db.delete(sessions).where(eq(sessions.id, session.id));
+  await replaceSession(context, session, signedIn.cookies);
   return { ok: true, cookies: signedIn.cookies };
 }
 
