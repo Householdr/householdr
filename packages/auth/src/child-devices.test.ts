@@ -151,8 +151,8 @@ const family = async (born: Temporal.DurationLike = { years: 9 }) => {
 };
 
 /** The tablet asks for a parent: its secret, and the request as `session` finds it. */
-const ask = async (session: Session) => {
-  const asked = await askToSignIn(context, undefined, tablet, { forChild: true });
+const ask = async (session: Session, children: string[] = []) => {
+  const asked = await askToSignIn(context, undefined, tablet, { forChild: true, children });
   if (!asked.ok) throw new Error('Not asked');
   const secret = asked.cookie.value;
   const found = await findAskingDevice(
@@ -162,7 +162,7 @@ const ask = async (session: Session) => {
   );
   if (!found.ok) throw new Error('Not found');
   expect(found.device.forChild).toBe(true);
-  return { secret, device: found.device.id };
+  return { secret, device: found.device.id, shared: found.device.shared };
 };
 
 const childrenOf = (guardian: string) =>
@@ -195,7 +195,8 @@ const collect = async (secret: string) => {
 describe('setting up a child’s first device (ADR-0010 §7, §9)', () => {
   it('makes the child’s account, with its guardians and consents, and signs the device in', async () => {
     const { robin, householdId, memberId, birthDate, secret, child } = await withTablet();
-    expect((await collect(secret)).session.accountId).toBe(child);
+    // Known to be managed with the session, unlike their guardian's.
+    expect((await collect(secret)).session).toMatchObject({ accountId: child, managed: true });
     const [account] = await context.db.select().from(accounts).where(eq(accounts.id, child));
     expect(account).toMatchObject({
       ...{ name: 'Mia', managed: true, birthDate, culture: 'en-BE' },
@@ -538,5 +539,42 @@ describe('a device other children use already (ADR-0010 §7, clarification)', ()
     expect(await approveDevice(context, robin.session, input, phone)).toEqual({ ok: true });
     const others = [await another()];
     expect(await collectSession(context, secret, tablet, { others })).toMatchObject({ ok: true });
+  });
+
+  /** The session of another child on the tablet, with `guardians`. */
+  const there = async (...guardians: string[]) =>
+    (await testSessionOf(context.auth, await another(...guardians))).session.id;
+
+  it('says so to a guardian of all of them, who can put one more on it', async () => {
+    const { robin, mia } = await family();
+    expect((await ask(robin.session)).shared).toBe('no');
+    const { device, secret, shared } = await ask(robin.session, [
+      await there(robin.id),
+      await there(robin.id),
+    ]);
+    expect(shared).toBe('guards-all');
+    const input = { device, account: mia, consent };
+    expect(await approveDevice(context, robin.session, input, phone)).toEqual({ ok: true });
+    expect(await collectSession(context, secret, tablet)).toMatchObject({ ok: true });
+  });
+
+  it('is approved for no other child by someone who isn’t, until those children are signed out', async () => {
+    const { robin, mia } = await family();
+    const elsewhere = await there((await adult()).id);
+    const { device, secret, shared } = await ask(robin.session, [await there(robin.id), elsewhere]);
+    expect(shared).toBe('not-allowed');
+    const input = { device, account: mia, consent };
+    const refused = await approveDevice(context, robin.session, input, phone);
+    expect(refused).toEqual({ ok: false, error: 'others' });
+    // Nothing was approved, and no account made.
+    expect(await collectSession(context, secret, tablet)).toEqual({ ok: false, error: 'waiting' });
+    expect(await childrenOf(robin.id)).toHaveLength(1);
+    await context.db.delete(sessions).where(eq(sessions.id, elsewhere));
+    expect(await approveDevice(context, robin.session, input, phone)).toEqual({ ok: true });
+  });
+
+  it('is approved for no other child while someone who turned 18 is on it (§7, clarifications)', async () => {
+    const { robin } = await family();
+    expect((await ask(robin.session, [await there()])).shared).toBe('not-allowed');
   });
 });

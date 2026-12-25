@@ -48,6 +48,9 @@
     <h2 id="push" class="text-lg font-semibold">{m['notification-settings.push-title']()}</h2>
     <p>{m['notification-settings.push-intro']()}</p>
     {#if data.push}
+      {#if data.shares}
+        <p>{m['notification-settings.push-shared']()}</p>
+      {/if}
       <p role="status">{pushSaid[push.state]()}</p>
       {#if push.state === 'off' || push.state === 'failed'}
         <Button type="button" variant="outline" disabled={push.busy} onclick={push.turnOn}>

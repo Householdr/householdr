@@ -93,6 +93,7 @@ const loadFor = (locals: Partial<Locals>, address = 'https://householdr.example.
   load({
     locals: { flags: on, session: null, ...locals },
     url: new URL(address),
+    cookies: { get: () => undefined },
   } as unknown as Parameters<typeof load>[0]);
 
 /**
@@ -1102,6 +1103,19 @@ describe('a child who takes over their account on the security page (ADR-0010 §
       [session.accountId],
     );
     expect(await offered(session)).toEqual({ by: 'adult', approved: true });
+  });
+
+  it('is told what signing out here takes, unlike someone with an account of their own', async () => {
+    const said = async (session: Locals['session']) =>
+      (await loadFor({ session, flags: released })).signingOut;
+    const session = await child('2016-01-01');
+    expect(await said(session)).toBe('child');
+    await test.context.db.$client.query(
+      'update auth.accounts set birth_date = null where id = $1',
+      [session.accountId],
+    );
+    expect(await said(session)).toBe('adult');
+    expect(await said(await signedIn())).toBeNull();
   });
 
   it('sends the link, or says why not', async () => {

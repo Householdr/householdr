@@ -1,4 +1,4 @@
-import { guardianRequestsFor, managedChildrenOf } from '@householdr/application';
+import { guardianRequestsFor, managedChildrenOf, mayTakeOver } from '@householdr/application';
 import {
   accountAddress,
   accountHasPassword,
@@ -33,6 +33,7 @@ import { daysSince } from '#lib/server/days-since.js';
 import { factorFailed, factorOf, factorProblem } from '#lib/server/factor.js';
 import { passkeysSession } from '#lib/server/passkeys.js';
 import { qrCode } from '#lib/server/qr-code.js';
+import { sharesDevice } from '#lib/server/children-on-device.js';
 import { recoveryWaitDays } from '#lib/server/recovery-wait.js';
 import { takesOver } from '#lib/server/take-over.js';
 import type { Actions, PageServerLoad } from './$types';
@@ -90,7 +91,7 @@ const confirmingFor = [
   'delete-household',
 ] as const;
 
-export const load = (async ({ locals, url }) => {
+export const load = (async ({ cookies, locals, url }) => {
   const session = signedIn(locals);
   const context = await authContext();
   const now = context.clock.now();
@@ -105,6 +106,7 @@ export const load = (async ({ locals, url }) => {
   // The address the account signs in with and gets its e-mails at (ADR-0010 §1, §2).
   const address = await accountAddress(context, session);
   const takingOver = await takesOver(locals, context, session);
+  const mayApprove = await mayApproveDevices(context, session);
   // Whether there is something to decide with a child's other guardians (ADR-0029).
   const decides = async () => {
     const { requests, held } = await guardianRequestsFor(context, session.accountId);
@@ -119,7 +121,16 @@ export const load = (async ({ locals, url }) => {
     })),
     passkeys,
     // A managed account's guardians approve its devices (ADR-0010 §7).
-    mayApprove: await mayApproveDevices(context, session),
+    mayApprove,
+    // Who can't come back with a password after signing out here, and is told so: a child, or someone
+    // who turned 18 with an account that is still managed (§7).
+    signingOut: mayApprove
+      ? null
+      : (await mayTakeOver(context, session.accountId)) === 'adult'
+        ? ('adult' as const)
+        : ('child' as const),
+    // Whether other children can open the account on this device (§7, clarification).
+    shares: await sharesDevice({ cookies, locals }),
     // Whether they guard children with an account, whose devices have a page of their own, which
     // also shows what guardians decide together.
     guards:

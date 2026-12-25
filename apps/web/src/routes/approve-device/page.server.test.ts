@@ -157,16 +157,29 @@ const testPasskey = (account: string, credential: string) =>
   );
 
 /** A laptop that shows a code, or a child's tablet that asks for a parent. */
-const laptop = async ({ child = false } = {}) => {
+const laptop = async ({
+  child = false,
+  before,
+}: { child?: boolean; before?: (device: Device) => Promise<void> } = {}) => {
   const flags = { ...on, 'children-accounts': child };
   const device = new Device(child ? '203.0.113.9' : '198.51.100.7', null, flags);
   const path = child ? '/sign-in/device?child' : '/sign-in/device';
+  await before?.(device);
   expect(await outcome(() => ask.ask(device.event(path, {})))).toBe(path);
   const shown = (await waiting(device.event(path))) as {
     asked: { code: string; qr: { size: number } } | null;
   };
   if (!shown.asked) throw new Error('No code.');
   return { device, code: shown.asked.code, qr: shown.asked.qr };
+};
+
+/** Puts a child with `guardians` on `asking`: one using it, or resting there. */
+const put = async (asking: Device, guardians: string[], resting: boolean) => {
+  const child = await managedTestAccount(context.db, { guardians });
+  const { session, headers } = await testSessionOf(context.auth, child);
+  const [, value = ''] = (headers.get('cookie') ?? '').split('=');
+  asking.jar.set(resting ? restingCookie : sessionCookie, decodeURIComponent(value));
+  if (!resting) asking.session = session;
 };
 
 const polled = async (device: Device) => {
@@ -290,14 +303,6 @@ describe('signing in a new device from another one (ADR-0010 §4)', () => {
       const sent = { device: id, account, consent: 'on' };
       await outcome(() => actions.approve(device.event('/approve-device', sent)));
     };
-    /** A child on `asking`, using it or resting there. */
-    const put = async (asking: Device, guardians: string[], resting: boolean) => {
-      const child = await managedTestAccount(context.db, { guardians });
-      const { session, headers } = await testSessionOf(context.auth, child);
-      const [, value = ''] = (headers.get('cookie') ?? '').split('=');
-      asking.jar.set(resting ? restingCookie : sessionCookie, decodeURIComponent(value));
-      if (!resting) asking.session = session;
-    };
     for (const resting of [true, false]) {
       const refused = await laptop({ child: true });
       await put(refused.device, [], resting);
@@ -308,6 +313,50 @@ describe('signing in a new device from another one (ADR-0010 §4)', () => {
       await approved(taken);
       expect(await polled(taken.device)).toBe('signed-in');
     }
+  });
+
+  it('says before approving that children use the device, and offers none to who may not (§7)', async () => {
+    const guardian = await phone();
+    const flags = { ...on, 'children-accounts': true };
+    const own = guardian.device.session;
+    if (!own) throw new Error('Not signed in.');
+    const { householdId, mia } = await childOf({ email: guardian.email, session: own });
+    const device = new Device('192.0.2.1', own, flags);
+    /** What the page shows for a tablet with a child of `guardians` on it. */
+    const shown = async (guardians: string[], resting: boolean) => {
+      const { code } = await laptop({
+        child: true,
+        before: (asking) => put(asking, guardians, resting),
+      });
+      await outcome(() => link(device.event(`/approve-device/${code}`)));
+      return outcome(() => load(device.event('/approve-device')));
+    };
+    for (const resting of [true, false]) {
+      expect(await shown([own.accountId], resting)).toMatchObject({
+        ...{ refused: false, shared: true },
+        children: { profiles: [{ name: 'Mia' }] },
+      });
+      const page = await shown([], resting);
+      expect(page).toMatchObject({ refused: true, shared: false, children: null, ofAge: [] });
+      // Sent all the same, it leads back to the page that says so.
+      const { id } = (page as { device: { id: string } }).device;
+      const sent = { device: id, account: `profile:${householdId}:${mia}`, consent: 'on' };
+      const answer = await outcome(() => actions.approve(device.event('/approve-device', sent)));
+      expect(answer).toBe('/approve-device');
+      expect(await outcome(() => load(device.event('/approve-device')))).toMatchObject({
+        refused: true,
+      });
+    }
+  });
+
+  it('says nothing of the children on a device to someone who guards none (§7)', async () => {
+    const { device } = await phone();
+    const adult = new Device('192.0.2.1', device.session, { ...on, 'children-accounts': true });
+    const { code } = await laptop({ before: (asking) => put(asking, [], true) });
+    await outcome(() => link(adult.event(`/approve-device/${code}`)));
+    const page = await outcome(() => load(adult.event('/approve-device')));
+    expect(page).toMatchObject({ refused: false, shared: false, device: { code } });
+    expect(JSON.stringify(page)).not.toContain('not-allowed');
   });
 
   it('offers someone who guards no child nothing for a device that asked for a parent (§4)', async () => {
@@ -333,10 +382,14 @@ describe('signing in a new device from another one (ADR-0010 §4)', () => {
     const { device } = await laptop({ child: true });
     const shown = (path: string) => waiting(device.event(path));
     expect(await shown('/sign-in/device?child')).toMatchObject({ child: true, asked: {} });
-    expect(await shown('/sign-in/device')).toEqual({ child: false, asked: null });
+    expect(await shown('/sign-in/device')).toEqual({ child: false, using: false, asked: null });
     await outcome(() => ask.ask(device.event('/sign-in/device', {})));
     expect(await shown('/sign-in/device')).toMatchObject({ child: false, asked: {} });
-    expect(await shown('/sign-in/device?child')).toEqual({ child: true, asked: null });
+    expect(await shown('/sign-in/device?child')).toEqual({
+      child: true,
+      using: false,
+      asked: null,
+    });
   });
 
   it('asks for a parent on a child’s device, once that is released', async () => {
@@ -348,11 +401,11 @@ describe('signing in a new device from another one (ADR-0010 §4)', () => {
       ]);
     };
     expect(await at({ ...on, 'children-accounts': true })).toEqual([
-      { child: true, asked: null },
+      { child: true, using: false, asked: null },
       '/sign-in/device?child',
     ]);
     expect(await at({ ...on, 'children-accounts': false })).toEqual([
-      { child: false, asked: null },
+      { child: false, using: false, asked: null },
       '/sign-in/device',
     ]);
   });
@@ -451,6 +504,7 @@ describe('signing in a new device from another one (ADR-0010 §4)', () => {
     const device = new Device('198.51.100.7');
     expect(await outcome(() => waiting(device.event('/sign-in/device')))).toEqual({
       child: false,
+      using: false,
       asked: null,
     });
     expect(await polled(device)).toBe('expired');

@@ -243,6 +243,11 @@ touches it, and how people exercise their rights.
 > value, for an hour. It ties the request to that browser and counts its requests
 > ([ADR-0017](0017-security-baseline.md) §5, clarification). We keep only a keyed hash of it.
 
+> **Clarification (2026-12-25):** that request also keeps which **sessions of children** the device
+> has ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §7, clarification), to tell
+> whoever approves it that children use it. The approver doesn't see who they are. It goes with the
+> request (§5).
+
 > **Clarification (2026-12-23):** for each **browser that signed in** to an account
 > ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §2, clarification) we keep a keyed
 > hash of its cookie and the account together, and when it last signed in, on the basis of legitimate

@@ -188,6 +188,7 @@ describe('approving a device (ADR-0010 §4)', () => {
           system: 'Linux',
           askedAt: context.clock.now(),
           forChild: false,
+          shared: 'no',
         },
       });
     }

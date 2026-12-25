@@ -9,12 +9,14 @@ import type { LayoutServerLoad } from './$types';
 //
 // `signOut` is whether the page ends with a button to sign out: every page that needs a session does
 // (ADR-0010 §6, clarification), but for the one that asks whether this is your account, which has
-// its own. A page that anyone may open isn't about the account signed in, such as a step of signing in.
+// its own. A child whose account is managed has it only on the security page, which says that a
+// guardian then approves the device again (§7, clarification). A page that anyone may open isn't about the account signed in, such as a step of signing in.
 export const load: LayoutServerLoad = ({ locals, route }) => ({
   flags: locals.flags,
   locale: formattingLocale(getLocale(), locals.session?.culture ?? null),
   signOut:
     locals.session !== null &&
+    (!locals.session.managed || route.id === '/security') &&
     route.id !== null &&
     route.id !== '/signed-in' &&
     !openRoutes.has(route.id),

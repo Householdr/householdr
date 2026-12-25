@@ -122,6 +122,12 @@
         {data.children ? m['approve-device.warning-chosen']() : m['approve-device.warning']()}
       </p>
     {/if}
+    {#if data.refused}
+      <p>{m['approve-device.others']()}</p>
+    {:else if data.shared}
+      <!-- What the guardian accepts with it (ADR-0010 §7, clarification). -->
+      <p>{m['approve-device.shared']()}</p>
+    {/if}
     {#if data.children || data.device.forChild}
       <!-- Why a child isn't among the choices below (ADR-0010 §9). -->
       {#each data.ofAge as name, index (index)}
@@ -133,7 +139,7 @@
       <p>{m['recovery-wait.action']({ count: data.waitDays })}</p>
     {:else if !data.children && !ownOffered}
       <!-- It asked for a child, so it never signs in to the approver's own account (ADR-0010 §4). -->
-      {#if data.ofAge.length === 0}
+      {#if data.ofAge.length === 0 && !data.refused}
         <p>{m['approve-device.childs']()}</p>
       {/if}
     {:else if data.confirm}

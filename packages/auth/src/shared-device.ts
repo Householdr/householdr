@@ -1,4 +1,4 @@
-import { accounts, sessions } from '@householdr/db';
+import { accounts, sessions, type Database, type Transaction } from '@householdr/db';
 import { and, eq, inArray } from 'drizzle-orm';
 import * as v from 'valibot';
 import type { Cookie } from './cookies';
@@ -52,7 +52,7 @@ interface Resting extends ChildOnDevice {
  * Which of `ids` are sessions of children on a device: a managed account's, that a guardian
  * approved. Whoever signed in there another way isn't on it, so nobody opens their account.
  */
-async function onDevice({ db }: Pick<SessionsContext, 'db'>, ids: string[]) {
+export async function onDevice({ db }: { db: Database | Transaction }, ids: string[]) {
   if (ids.length === 0) return [];
   return db
     .select({

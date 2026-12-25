@@ -75,7 +75,7 @@ test('works with the keyboard only, and fits 320 px, also with text at 200% (UI-
   await accounts.addChildAccount(account.email, ['Firefox']);
   await signIn(page, account, '/');
   await page.goto('/children');
-  const signOut = page.getByRole('button', { name: 'Sign out' });
+  const signOut = page.getByRole('main').getByRole('button', { name: 'Sign out' });
   await expect(signOut).toBeVisible();
   for (const size of ['100%', '200%']) {
     const [content, width] = await page.evaluate((fontSize) => {
@@ -114,7 +114,7 @@ test('signing a child’s device out is never held back, unlike removing its pas
   await page.getByRole('button', { name: 'Remove' }).click();
   await expect(page.getByText('There’s no connection, so this wasn’t sent.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Remove' })).toBeVisible();
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.getByRole('main').getByRole('button', { name: 'Sign out' }).click();
   await expect(page.getByText('Not signed in on any device.')).toBeVisible();
 });
 

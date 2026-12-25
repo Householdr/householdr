@@ -9,6 +9,23 @@ export interface ChildHere {
   name: string;
 }
 
+/** The children on this device, the one using it first, if any (ADR-0010 §7, clarification). */
+export async function everyChildHere({
+  cookies,
+  locals,
+}: Pick<RequestEvent, 'cookies' | 'locals'>) {
+  const context = await authContext();
+  const using = await childUsing(context, locals.session);
+  const resting = await restingOnDevice(context, browserOf({ cookies, locals }));
+  return [...(using ? [using] : []), ...resting];
+}
+
+/** Whether a child is using this device and others are on it too, while that is released. */
+export async function sharesDevice(event: Pick<RequestEvent, 'cookies' | 'locals'>) {
+  const { using, resting } = await childrenOnDevice(event);
+  return using !== null && resting.length > 0;
+}
+
 /**
  * The children on this device while children's accounts are released (CODE-20): who is using it, null
  * for nobody or someone who isn't on it, and those who rest (ADR-0010 §7, clarification).

@@ -4,7 +4,7 @@ import { load } from './+layout.server';
 const loaded = (locals: object, route: string | null = '/security') =>
   load({ locals, route: { id: route } } as unknown as Parameters<typeof load>[0]);
 const flags = { 'sign-in': true };
-const session = { id: 'session', accountId: 'account', culture: 'nl-BE' };
+const session = { id: 'session', accountId: 'account', culture: 'nl-BE', managed: false };
 
 // Every page is in English for now (ADR-0016 §1).
 describe('the layout data', () => {
@@ -18,6 +18,14 @@ describe('the layout data', () => {
 
   it('writes values in the page’s language with the account’s conventions (ADR-0008 §6)', async () => {
     expect(await loaded({ flags, session })).toMatchObject({ locale: 'en-BE' });
+  });
+
+  it('has it only on the security page for a managed account, which says what it takes (§7)', async () => {
+    const at = async (route: string) =>
+      loaded({ flags, session: { ...session, managed: true } }, route);
+    expect(await at('/security')).toMatchObject({ signOut: true });
+    for (const route of ['/', '/change-child', '/households/[household]/plan', '/paused'])
+      expect(await at(route), route).toMatchObject({ signOut: false });
   });
 
   it('has a page that needs a session end with a button to sign out (ADR-0010 §6)', async () => {
