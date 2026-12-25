@@ -55,6 +55,11 @@
   </form>
 
   {#if data.flags['sign-in']}
-    <p><a href={resolve('/sign-in')} class="underline">{m['sign-up.have-account']()}</a></p>
+    <a
+      href={resolve('/sign-in')}
+      class="flex min-h-11 items-center self-start underline underline-offset-4"
+    >
+      {m['sign-up.have-account']()}
+    </a>
   {/if}
 </main>
