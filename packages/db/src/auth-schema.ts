@@ -220,6 +220,11 @@ export const sessions = auth.table(
     system: text(),
     /** Whether another device approved it: it is then no recent sign-in (ADR-0010 §4). */
     approved: boolean().notNull().default(false),
+    /**
+     * Whether it was opened by a tap, on a device several children use: a guardian's approval then
+     * says nothing any more about who is using it (ADR-0010 §7, clarification).
+     */
+    tapped: boolean().notNull().default(false),
     userId: uuid()
       .notNull()
       .references(() => accounts.id, { onDelete: 'cascade' }),

@@ -2,6 +2,7 @@ import { signInWithPassword } from '@householdr/auth';
 import { error, fail, redirect } from '@sveltejs/kit';
 import { afterSignIn } from '#lib/after-sign-in.js';
 import { authContext } from '#lib/server/auth.js';
+import { childrenOnDevice } from '#lib/server/children-on-device.js';
 import { clientOf, startSession } from '#lib/server/client.js';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -10,7 +11,7 @@ function needsFlag(locals: App.Locals) {
   if (!locals.flags['sign-in']) error(404);
 }
 
-export const load: PageServerLoad = ({ locals, url }) => {
+export const load: PageServerLoad = async ({ cookies, locals, url }) => {
   needsFlag(locals);
   // After a new password was saved through a reset link (ADR-0010 §8).
   return {
@@ -19,6 +20,10 @@ export const load: PageServerLoad = ({ locals, url }) => {
     passkeyAdded: url.searchParams.get('passkey') === 'added',
     // Or after someone deleted their account (ADR-0010 §10).
     accountDeleted: url.searchParams.get('account') === 'deleted',
+    // The children on this device, whom a tap signs in while nobody else is (ADR-0010 §7).
+    children: locals.session ? [] : (await childrenOnDevice({ cookies, locals })).resting,
+    // Right after a tap on one who is signed out here meanwhile.
+    childGone: url.searchParams.get('child') === 'gone',
   };
 };
 

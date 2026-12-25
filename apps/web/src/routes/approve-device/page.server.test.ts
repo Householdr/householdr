@@ -5,10 +5,12 @@ import {
   membership,
   type JobQueue,
 } from '@householdr/application';
-import { recordingLogger } from '@householdr/application/testing';
+import { managedTestAccount, recordingLogger } from '@householdr/application/testing';
 import {
   currentSession,
   deviceCookie,
+  restingCookie,
+  sessionCookie,
   signInWithPassword,
   type PasskeysContext,
   type Session,
@@ -19,6 +21,7 @@ import {
   onlyElsewhere,
   signedInBrowser,
   startTestQueue,
+  testSessionOf,
   testSignInContext,
 } from '@householdr/auth/testing';
 import { isActionFailure, isHttpError, isRedirect } from '@sveltejs/kit';
@@ -269,6 +272,42 @@ describe('signing in a new device from another one (ADR-0010 §4)', () => {
         profiles: [{ value, name: 'Mia', household: 'Ash Lane' }],
       },
     });
+  });
+
+  it('signs in no child whose guardian doesn’t look after those on the device (§7, clarification)', async () => {
+    const guardian = await phone();
+    const flags = { ...on, 'children-accounts': true };
+    const own = guardian.device.session;
+    if (!own) throw new Error('Not signed in.');
+    const { householdId, mia } = await childOf({ email: guardian.email, session: own });
+    const device = new Device('192.0.2.1', own, flags);
+    const approved = async (asking: Awaited<ReturnType<typeof laptop>>) => {
+      await outcome(() => link(device.event(`/approve-device/${asking.code}`)));
+      const page = await outcome(() => load(device.event('/approve-device')));
+      const { id } = (page as { device: { id: string } }).device;
+      const { children } = page as { children: { accounts: { value: string }[] } };
+      const account = children.accounts[0]?.value ?? `profile:${householdId}:${mia}`;
+      const sent = { device: id, account, consent: 'on' };
+      await outcome(() => actions.approve(device.event('/approve-device', sent)));
+    };
+    /** A child on `asking`, using it or resting there. */
+    const put = async (asking: Device, guardians: string[], resting: boolean) => {
+      const child = await managedTestAccount(context.db, { guardians });
+      const { session, headers } = await testSessionOf(context.auth, child);
+      const [, value = ''] = (headers.get('cookie') ?? '').split('=');
+      asking.jar.set(resting ? restingCookie : sessionCookie, decodeURIComponent(value));
+      if (!resting) asking.session = session;
+    };
+    for (const resting of [true, false]) {
+      const refused = await laptop({ child: true });
+      await put(refused.device, [], resting);
+      await approved(refused);
+      expect(await polled(refused.device)).toBe('others');
+      const taken = await laptop({ child: true });
+      await put(taken.device, [own.accountId], resting);
+      await approved(taken);
+      expect(await polled(taken.device)).toBe('signed-in');
+    }
   });
 
   it('offers someone who guards no child nothing for a device that asked for a parent (§4)', async () => {

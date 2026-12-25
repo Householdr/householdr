@@ -95,6 +95,7 @@ describe('the page of a closed household (ADR-0012 §6, clarifications)', () => 
       .toString();
     expect(await startPage(locals)).toEqual({
       households: [],
+      mayChangeChild: false,
       mayStart: true,
       restorable: [{ id, name: 'Ash Lane', deletedOn }],
       left: false,

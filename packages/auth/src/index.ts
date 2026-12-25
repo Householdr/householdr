@@ -124,6 +124,16 @@ export {
   type SessionsContext,
   type SignOutDeviceResult,
 } from './sessions';
+export {
+  changeChild,
+  childUsing,
+  makeWay,
+  restingCookie,
+  restingOnDevice,
+  type Browser,
+  type ChangeChildResult,
+  type ChildOnDevice,
+} from './shared-device';
 export { signOutEveryone } from './sign-out-everyone';
 export { deleteByOperator, exportByOperator, leaveForSuspended } from './suspended-rights';
 export { deleteOldSuspensions, liftSuspension, suspendAccount, useAccount } from './suspension';

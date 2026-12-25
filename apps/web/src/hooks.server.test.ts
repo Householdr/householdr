@@ -465,6 +465,7 @@ describe('the guard (ADR-0017 §2)', () => {
       '/sign-in/two-factor',
       '/sign-in/device',
       '/sign-in/device/session',
+      '/change-child',
       '/suspended',
       '/approve-device/[code]',
       '/forgot-password',

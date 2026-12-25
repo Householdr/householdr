@@ -4,6 +4,7 @@
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import { afterSignIn } from '#lib/after-sign-in.js';
+  import ChildrenHere from '#lib/components/ChildrenHere.svelte';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { Input } from '#lib/components/ui/input/index.js';
@@ -56,6 +57,8 @@
     <p role="status">{m['sign-in.passkey-added']()}</p>
   {:else if data.accountDeleted && !form}
     <p role="status">{m['sign-in.account-deleted']()}</p>
+  {:else if data.childGone && !form}
+    <p role="status">{m['change-child.gone']()}</p>
   {/if}
 
   <!-- A new summary for every attempt, so it takes the focus again. -->
@@ -66,6 +69,14 @@
       {/if}
     {/key}
   {/key}
+
+  {#if data.children.length > 0}
+    <!-- Whoever holds the device sees these names (ADR-0010 §7, clarification). -->
+    <section aria-labelledby="children-here" class="flex flex-col gap-3 rounded-lg border p-4">
+      <h2 id="children-here" class="font-semibold">{m['change-child.title']()}</h2>
+      <ChildrenHere resting={data.children} />
+    </section>
+  {/if}
 
   <!-- Passkeys first, where the browser has them (ADR-0010 §1, ADR-0011 §6). -->
   {#if data.flags.passkeys && passkeys.supported}

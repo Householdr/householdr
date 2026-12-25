@@ -81,6 +81,7 @@ describe('the start page (ADR-0005 §1)', () => {
     const birch = await household(robin, 'Birch Court');
     const ash = await household(robin, 'Ash Lane');
     expect(await opened(robin)).toEqual({
+      mayChangeChild: false,
       households: [
         { id: ash, name: 'Ash Lane', role: 'head', settingUp: true },
         { id: birch, name: 'Birch Court', role: 'head', settingUp: true },
@@ -91,6 +92,7 @@ describe('the start page (ADR-0005 §1)', () => {
       closed: false,
     });
     expect(await opened(await newAccount())).toEqual({
+      mayChangeChild: false,
       households: [],
       mayStart: true,
       restorable: [],
@@ -127,6 +129,7 @@ describe('the start page (ADR-0005 §1)', () => {
     const robin = await newAccount();
     const id = await household(robin, 'Ash Lane');
     expect(await opened(robin, true, '?left')).toEqual({
+      mayChangeChild: false,
       households: [{ id, name: 'Ash Lane', role: 'head', settingUp: true }],
       mayStart: true,
       restorable: [],
@@ -139,6 +142,7 @@ describe('the start page (ADR-0005 §1)', () => {
     const robin = await newAccount();
     const id = await household(robin, 'Ash Lane');
     expect(await opened(robin, true, '?closed')).toEqual({
+      mayChangeChild: false,
       households: [{ id, name: 'Ash Lane', role: 'head', settingUp: true }],
       mayStart: true,
       restorable: [],

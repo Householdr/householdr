@@ -6,7 +6,7 @@ import {
   membership,
   unlinkAccount,
 } from '@householdr/application';
-import { recordingLogger } from '@householdr/application/testing';
+import { managedTestAccount, recordingLogger } from '@householdr/application/testing';
 import {
   accountEmails,
   accountGuardians,
@@ -504,5 +504,39 @@ describe('a child’s device once it is signed in', () => {
     expect(await confirmAddingPasskey(context, approved, factor)).toEqual(needsFactor);
     const wrong = testPasswordFactor('not the password');
     expect(await confirmAddingPasskey(context, approved, wrong)).toMatchObject({ ok: false });
+  });
+});
+
+describe('a device other children use already (ADR-0010 §7, clarification)', () => {
+  /** Another child's managed account, with `guardians`. */
+  const another = (...guardians: string[]) => managedTestAccount(context.db, { guardians });
+
+  it('takes a child whose guardian looks after all of them', async () => {
+    const { robin, secret, child } = await withTablet();
+    const others = [await another(robin.id), await another(robin.id), child];
+    const result = await collectSession(context, secret, tablet, { others });
+    expect(result).toMatchObject({ ok: true });
+  });
+
+  it('takes none whose guardian doesn’t look after one of them, and uses the approval up', async () => {
+    const { robin, secret } = await withTablet();
+    const others = [await another(robin.id), await another((await adult()).id)];
+    const refused = await collectSession(context, secret, tablet, { others });
+    expect(refused).toEqual({ ok: false, error: 'others' });
+    expect(await collectSession(context, secret, tablet)).toEqual({ ok: false, error: 'expired' });
+  });
+
+  it('asks nothing of an adult who signs in to their own account', async () => {
+    const robin = await adult();
+    const asked = await askToSignIn(context, undefined, tablet);
+    if (!asked.ok) throw new Error('Not asked');
+    const secret = asked.cookie.value;
+    const code = (await askedToSignIn(context, secret))?.code;
+    const found = await findAskingDevice(context, robin.session, code);
+    if (!found.ok) throw new Error('Not found');
+    const input = { device: found.device.id, account: 'own' };
+    expect(await approveDevice(context, robin.session, input, phone)).toEqual({ ok: true });
+    const others = [await another()];
+    expect(await collectSession(context, secret, tablet, { others })).toMatchObject({ ok: true });
   });
 });

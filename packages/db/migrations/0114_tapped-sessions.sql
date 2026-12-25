@@ -1,0 +1,1 @@
+ALTER TABLE "auth"."sessions" ADD COLUMN "tapped" boolean DEFAULT false NOT NULL;

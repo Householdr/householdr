@@ -68,6 +68,13 @@ touches it, and how people exercise their rights.
   > ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §2, clarification). It protects
   > the account, so it is strictly necessary. It holds a random value and lasts **a year** from the
   > last sign-in.
+
+  > **Clarification (2026-12-25):** a device that several children use
+  > ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §7, clarification) has one more,
+  > with the **sessions** of the children who aren't using it at the moment. It is a session cookie
+  > like the other, and lasts as long as they can: **90 days**. The names it lets the sign-in page show
+  > are read on the server each time, never kept on the device. With a session is kept whether it was
+  > **opened by a tap**, as that says a guardian's approval no longer counts there.
 - **Data stays in the EU/EEA.** The hosting ADR picks a provider within that constraint.
 
 ### 2. What is stored, why, and on what basis
