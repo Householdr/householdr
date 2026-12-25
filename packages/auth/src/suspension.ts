@@ -9,6 +9,7 @@ import {
 } from '@householdr/application';
 import {
   accountEmails,
+  accountPushes,
   accounts,
   accountSuspended,
   dataExports,
@@ -93,6 +94,7 @@ export async function suspendAccount(
       await forgetEmailChanges(tx, accountId);
       await tx.delete(accountEmails).where(eq(accountEmails.accountId, accountId));
       await holdAccount(tx, accountId);
+      await tx.delete(accountPushes).where(eq(accountPushes.accountId, accountId));
       await tx
         .delete(verifications)
         .where(

@@ -3,6 +3,7 @@ import {
   guardiansOf,
   householdWarned,
   householdWarning,
+  tellGuardian,
   type Clock,
 } from '@householdr/application';
 import {
@@ -141,6 +142,7 @@ export function queueAccountEmail(
     | 'email-changed'
     | 'household-inactive'
     | 'child-inactive'
+    | 'child-took-over'
     | GuardianEmailKind
   >,
 ) {
@@ -286,7 +288,7 @@ const isGuardianEmail = (kind: AccountEmailKind): kind is GuardianEmailKind =>
  * over is the child's, and stays.
  */
 export async function passToGuardians(
-  { db, queue }: { db: Database; queue: JobQueue },
+  { db, queue, clock }: { db: Database; queue: JobQueue; clock: Clock },
   id: string,
 ): Promise<void> {
   await db.transaction(async (tx) => {
@@ -311,6 +313,10 @@ export async function passToGuardians(
           .orderBy(accountGuardians.guardianId)
       : [];
     for (const guardian of guardians) {
+      if (kind === 'child-removed') {
+        await tellGuardian(tx, { queue, clock }, guardian.id, kind);
+        continue;
+      }
       // Only the warning needs to know which child it is about, to say when and whether it still is.
       const about = kind === 'child-inactive' ? { childId: row.child } : {};
       if (kind) await queueEmail(tx, queue, { kind, accountId: guardian.id, ...about });

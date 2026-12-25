@@ -303,7 +303,7 @@ describe('an unused account of a child (ADR-0033, ADR-0010 §10)', () => {
   /** Sends what waits as the worker does, each about a managed account to its guardians. */
   const deliver = async ({ arrives = true } = {}) => {
     for (const { id } of await context.db.select({ id: accountEmails.id }).from(accountEmails)) {
-      await passToGuardians({ db: context.db, queue }, id);
+      await passToGuardians({ ...context, queue }, id);
     }
     return mail({ arrives });
   };
@@ -356,7 +356,7 @@ describe('an unused account of a child (ADR-0033, ADR-0010 §10)', () => {
     const child = await mia([robin]);
     await night();
     const [{ id: waits } = { id: '' }] = await context.db.select().from(accountEmails);
-    await passToGuardians({ db: context.db, queue }, waits);
+    await passToGuardians({ ...context, queue }, waits);
     const [row] = await context.db.select().from(accountEmails);
     const email = await prepareAccountEmail(context, row?.id ?? '');
     if (!email) throw new Error('No e-mail');
@@ -411,7 +411,7 @@ describe('an unused account of a child (ADR-0033, ADR-0010 §10)', () => {
     pass(7);
     await night();
     const [row] = await context.db.select().from(accountEmails);
-    await passToGuardians({ db: context.db, queue }, row?.id ?? '');
+    await passToGuardians({ ...context, queue }, row?.id ?? '');
     await context.db.delete(accountGuardians).where(eq(accountGuardians.childId, child));
     expect(await mail()).toEqual([]);
   });

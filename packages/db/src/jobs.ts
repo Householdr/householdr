@@ -67,6 +67,8 @@ export interface Jobs {
   'push-tick': Record<string, never>;
   /** A notification's push: its household's id, and its own (ADR-0014 §7). */
   'notification-push': { household: string; notification: string };
+  /** The push of an account message: the ID of its row in `auth.account_pushes` (ADR-0014 §2). */
+  'account-push': { id: string };
   /**
    * Queues the morning and same-day e-mails that are due, household by household: carries nothing
    * (ADR-0014 §5).
@@ -166,6 +168,8 @@ const queues: Record<QueueName, Parameters<PgBoss['createQueue']>[1]> = {
   // One job for a notification's push at a time, by its key (ADR-0014 §7); one that fails is
   // queued again by a later tick, while it is still due.
   'notification-push': { policy: 'exclusive', retryLimit: 0, deleteAfterSeconds: sentJobsKept },
+  // The same for an account message's.
+  'account-push': { policy: 'exclusive', retryLimit: 0, deleteAfterSeconds: sentJobsKept },
   // One tick at a time; a failed one waits for the next.
   'email-tick': { policy: 'exclusive', retryLimit: 0 },
   // One job for a member's morning e-mail at a time, by its key; one that fails is queued again by
@@ -194,7 +198,7 @@ const queues: Record<QueueName, Parameters<PgBoss['createQueue']>[1]> = {
 /**
  * What a job of the queues with one is known by while it waits or runs, so it is never queued twice
  * (ADR-0008 §10, ADR-0014 §7): the household, the week and, by its queue, the step; the
- * notification, for its push or its same-day e-mail; or the member, for their morning e-mail.
+ * notification, for its push or its same-day e-mail; an account message's push; or the member, for their morning e-mail.
  */
 const keys: { [Q in QueueName]?: (data: Jobs[Q]) => string } = {
   'plan-draft': ({ household, week }) => `${household}/${week}`,
@@ -202,6 +206,7 @@ const keys: { [Q in QueueName]?: (data: Jobs[Q]) => string } = {
   'plan-close': ({ household, week }) => `${household}/${week}`,
   'plan-settle': ({ household, week }) => `${household}/${week}`,
   'notification-push': ({ notification }) => notification,
+  'account-push': ({ id }) => id,
   'morning-email': ({ member }) => member,
   'same-day-email': ({ notification }) => notification,
 };

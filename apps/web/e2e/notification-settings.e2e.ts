@@ -170,3 +170,26 @@ test('the list of notifications leads to the settings', async ({ page, accounts,
   await page.getByRole('link', { name: 'Choose how you get notifications' }).click();
   await expect(page).toHaveURL('/notification-settings');
 });
+
+test('what a guardian is always told of a child shows as a locked row, once children have accounts', async ({
+  page,
+  context,
+  baseURL,
+  accounts,
+  account,
+}) => {
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await signIn(page, account, `/households/${id}`);
+  const name = 'Your child was removed from a household, or now runs their own account';
+  await page.goto('/notification-settings');
+  await expect(page.getByText('Always by e-mail')).toBeVisible();
+  await expect(page.getByText(name)).toHaveCount(0);
+  await forceFlags(context, baseURL, { ...flags, 'children-accounts': true });
+  await page.reload();
+  await expect(page.getByText(name)).toBeVisible();
+  await expect(page.getByText('Always by push and e-mail')).toBeVisible();
+  // Unlike what the page says of everything else (ADR-0014 §2, clarification).
+  await expect(page.getByText('it isn’t in a household’s notifications')).toBeVisible();
+  await expect(page.getByLabel(name)).toHaveCount(0);
+  await expectAccessible(page, 'the locked row about a child');
+});

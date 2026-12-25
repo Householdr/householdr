@@ -629,6 +629,33 @@ export const pushSubscriptions = auth.table(
   ],
 );
 
+/** What a guardian is pushed, besides its e-mail (ADR-0014 §2). */
+export type AccountPushKind = Extract<AccountEmailKind, 'child-removed' | 'child-took-over'>;
+
+/**
+ * The push of an account message that comes from no household (ADR-0014 §2, clarification): to a
+ * guardian, besides its e-mail. Like the e-mail's row, it says neither which child nor which household,
+ * and is deleted once it is sent, or a day on.
+ */
+export const accountPushes = auth.table(
+  'account_pushes',
+  {
+    id: key(),
+    kind: text().$type<AccountPushKind>().notNull(),
+    accountId: uuid()
+      .notNull()
+      .references(() => accounts.id, { onDelete: 'cascade' }),
+    /** When it was written, with the change that caused it. */
+    at: timestamp({ withTimezone: true }).notNull(),
+    /** When it is due: at once, after quiet hours, or tried again; empty while it is being sent. */
+    pushAfter: timestamp({ withTimezone: true }),
+  },
+  (t) => [
+    index('account_pushes_account').on(t.accountId),
+    check('account_pushes_kind', sql`${t.kind} in ('child-removed', 'child-took-over')`),
+  ],
+);
+
 /**
  * When a push or a same-day e-mail to an account took its place in the daily ceiling, just before
  * it was sent, counted across its households (ADR-0014 §4–§5, clarifications): nothing about what

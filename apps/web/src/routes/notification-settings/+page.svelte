@@ -32,6 +32,7 @@
       offered={data.offered}
       {form}
       locale={data.locale}
+      children={data.flags['children-accounts']}
     />
   {:else}
     <p>

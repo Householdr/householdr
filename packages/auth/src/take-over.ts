@@ -4,6 +4,7 @@ import {
   lockHouseholdsOf,
   mayTakeOver,
   resumeInHouseholds,
+  tellGuardian,
 } from '@householdr/application';
 import {
   accountEmails,
@@ -16,7 +17,7 @@ import {
 } from '@householdr/db';
 import { eq } from 'drizzle-orm';
 import * as v from 'valibot';
-import { forgetEmailChanges, queueAccountEmail, resetToken } from './account-emails';
+import { forgetEmailChanges, resetToken } from './account-emails';
 import {
   emailChangeLink,
   sendAddressLink,
@@ -149,7 +150,7 @@ function taken(
     else await makeOwn();
     await tx.delete(passkeys).where(eq(passkeys.userId, accountId));
     for (const guardian of guardians) {
-      await queueAccountEmail(tx, queue, guardian, 'child-took-over');
+      await tellGuardian(tx, { queue, clock }, guardian, 'child-took-over');
     }
     return resetToken(tx, auth, link.email);
   });

@@ -2954,6 +2954,18 @@
     "note": "Why notification-settings.guardianship-ended can't be changed.",
     "needsReview": ["nl"]
   },
+  "notification-settings.child-account": {
+    "note": "Name of a fixed row, about push.child-removed and push.child-took-over, which have no choice (ADR-0014 §2, §3).",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.child-account-channel": {
+    "note": "How notification-settings.child-account comes, which can’t be changed.",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.child-account-why": {
+    "note": "Why notification-settings.child-account can’t be changed.",
+    "needsReview": ["nl"]
+  },
   "notification-settings.came-of-age": {
     "note": "A category of notification the account chooses a channel for: notifications.came-of-age (ADR-0014 §2, §3).",
     "needsReview": ["nl"]
@@ -6222,6 +6234,10 @@
     "note": "In the e-mails to a child's guardians after the child was unlinked, above a link to children.title, or removed, without a link.",
     "needsReview": ["nl"]
   },
+  "push.child-removed": {
+    "note": "A push to a child’s parent or guardian, titled Householdr. Like the e-mail, it never says which child or which household.",
+    "needsReview": ["nl"]
+  },
   "take-over.page-title": {
     "note": "Title of the page where a child confirms taking over the account their parents or guardians ran.",
     "needsReview": ["nl"]
@@ -6316,6 +6332,10 @@
   },
   "email.child-took-over.not-you": {
     "note": "What to do if it wasn’t the child. A link to report it can follow.",
+    "needsReview": ["nl"]
+  },
+  "push.child-took-over": {
+    "note": "A push to a child’s parent or guardian, titled Householdr. Like the e-mail, it never says which child.",
     "needsReview": ["nl"]
   },
   "live.done": {

@@ -15,7 +15,7 @@ import {
 import { can, type Role } from '@householdr/domain';
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import * as v from 'valibot';
-import { queueAccountEmail } from '../accounts/account-email';
+import { tellGuardian } from '../accounts/account-email';
 import { planningOf } from '../plans/planning';
 import type { Clock } from '../ports';
 import { endAccountLink } from './account-link';
@@ -358,7 +358,7 @@ export async function acceptInvitation(
       }
       await linkConsents(tx, profile.id, accountId);
       for (const guardian of guardians) {
-        await queueAccountEmail(tx, context.queue, guardian, 'child-took-over');
+        await tellGuardian(tx, context, guardian, 'child-took-over');
       }
     }
     // They are its head from now on; another suspended one no longer is (ADR-0018 §8).

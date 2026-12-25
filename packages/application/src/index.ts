@@ -236,6 +236,14 @@ export {
   queueDuePushes,
   type PreparedPush,
 } from './notifications/push-delivery';
+export {
+  accountPushSent,
+  deleteOldAccountPushes,
+  prepareAccountPush,
+  queueDueAccountPushes,
+  type PreparedAccountPush,
+} from './notifications/account-push';
+export { tellGuardian } from './accounts/account-email';
 export type { PushDeliveryContext } from './notifications/push-context';
 export { queueDueReminders } from './notifications/reminders';
 export {

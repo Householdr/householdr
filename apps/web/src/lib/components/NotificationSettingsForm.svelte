@@ -38,9 +38,18 @@
     locale: string;
     /** For a child's managed account, by a guardian: push or only the app, no e-mail (ADR-0014 §3). */
     child?: boolean;
+    /** Whether children's accounts are released, with what their guardians are told (CODE-20). */
+    children?: boolean;
   }
 
-  let { preferences, offered: offeredNow, form, locale, child = false }: Props = $props();
+  let {
+    preferences,
+    offered: offeredNow,
+    form,
+    locale,
+    child = false,
+    children = false,
+  }: Props = $props();
   /** What the form shows: what was chosen when saving didn't work, the saved preferences otherwise. */
   const values = $derived(form?.values ?? preferences);
   // The locale is the account's, which doesn't change while the page is open.
@@ -164,6 +173,18 @@
           {m['notification-settings.guardianship-ended-why']()}
         </p>
       </div>
+      {#if children}
+        <div class="flex flex-col gap-1">
+          <p class="text-sm font-medium">{m['notification-settings.child-account']()}</p>
+          <p class="text-sm text-muted-foreground">
+            {m['notification-settings.guardianship-ended-who']()}
+          </p>
+          <p>{m['notification-settings.child-account-channel']()}</p>
+          <p class="text-sm text-muted-foreground">
+            {m['notification-settings.child-account-why']()}
+          </p>
+        </div>
+      {/if}
       <div class="flex flex-col gap-1">
         <p class="text-sm font-medium">{m['notification-settings.security']()}</p>
         <p>{m['notification-settings.security-channel']()}</p>

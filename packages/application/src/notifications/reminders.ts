@@ -297,33 +297,43 @@ export async function reminderRoom(
   job: { household: string; notification: string },
   now: Temporal.Instant,
 ): Promise<Temporal.Instant[]> {
-  const { db, flags } = context;
-  if (!context.pushOffered || !flags.isOn('push-notifications')) return [];
-  if (!isReleased('reminder.due', flags)) return [];
-  const account = await inHousehold(db, job.household, async (tx) => {
+  const account = await inHousehold(context.db, job.household, async (tx) => {
     const [row] = await tx
       .select({
         kind: notifications.kind,
         pushCounted: notifications.pushCounted,
         emailCounted: notifications.emailCounted,
         account: members.accountId,
-        role: members.role,
       })
       .from(notifications)
       .innerJoin(members, eq(members.id, notifications.memberId))
       .where(eq(notifications.id, job.notification));
     if (!row?.account || row.kind === 'reminder.due') return null;
-    if (row.pushCounted || row.emailCounted) return null;
-    const { channels, emailFallback } = await savedOf(tx, row.account);
+    return row.pushCounted || row.emailCounted ? null : row.account;
+  });
+  return account === null ? [] : remindersToPush(context, account, now);
+}
+
+/** The same for `account`, whatever is about to be pushed to it. */
+export async function remindersToPush(
+  { db, flags, pushOffered }: PushDeliveryContext,
+  account: string,
+  now: Temporal.Instant,
+): Promise<Temporal.Instant[]> {
+  if (!pushOffered || !flags.isOn('push-notifications')) return [];
+  if (!isReleased('reminder.due', flags)) return [];
+  const pushed = await db.transaction(async (tx) => {
+    const { channels, emailFallback } = await savedOf(tx, account);
     const { push } = channelsFor('reminder.due', {
       choice: channels.reminders,
-      child: row.role === 'child',
-      hasPush: (await workingPush(tx, row.account, now)).length > 0,
+      // Only its e-mail depends on that.
+      child: false,
+      hasPush: (await workingPush(tx, account, now)).length > 0,
       emailFallback,
     });
-    return push ? row.account : null;
+    return push;
   });
-  if (!account) return [];
+  if (!pushed) return [];
   const times: Temporal.Instant[] = [];
   for (const household of await accountHouseholds(db, account)) {
     await inHousehold(db, household, async (tx) => {

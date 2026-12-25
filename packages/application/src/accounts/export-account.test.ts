@@ -157,6 +157,10 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
     out: 'id kind account_id email household_id child_id created_at',
     why: 'e-mails on their way, deleted once they are sent',
   },
+  'auth.account_pushes': {
+    out: 'id kind account_id at push_after',
+    why: 'pushes on their way, deleted once they are sent',
+  },
   'auth.rate_limits': {
     out: 'key count changed_at expires_at',
     why: 'counts under keyed hashes, which name nobody',
