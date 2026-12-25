@@ -2,6 +2,7 @@ import { accounts, sessions } from '@householdr/db';
 import { and, eq, inArray } from 'drizzle-orm';
 import * as v from 'valibot';
 import type { Cookie } from './cookies';
+import { forgetAddingConfirmation } from './passkeys';
 import { sessionCookie, type Session, type SessionsContext } from './sessions';
 import type { SignInContext } from './sign-in';
 
@@ -164,7 +165,8 @@ export type ChangeChildResult =
 /**
  * Lets the child with session `input.child` use the device, and the one using it rest (ADR-0010 §7,
  * clarification). A tap proves nothing about who taps, which is kept with the session: a guardian's
- * approval no longer stands in for one of the account's passkeys there.
+ * approval no longer stands in for one of the account's passkeys there. What was confirmed in it
+ * before ends too.
  */
 export async function changeChild(
   context: SharedDeviceContext,
@@ -183,6 +185,7 @@ export async function changeChild(
     .returning({ id: sessions.id });
   // Signed out elsewhere just now.
   if (opened.length === 0) return { ok: false, error: 'not-found' };
+  await forgetAddingConfirmation(context, next);
   const left = next.expiresAt.getTime() - context.clock.now().epochMilliseconds;
   const using = {
     name: sessionCookie,

@@ -384,14 +384,17 @@ A child can take part in three ways, in increasing independence:
   >   by a guardian (above), takes only that child off the device. So does whatever else ends the
   >   session, such as taking the account over (below).
   > - Whoever approves a child for a device that others use must be a guardian of **every** child on it,
-  >   as they can open each other's account from then on. Otherwise that child isn't signed in.
+  >   as they can open each other's account from then on. Otherwise that child isn't signed in. That is
+  >   looked at when a child is **put on the device**: if someone else becomes or stops being a child's
+  >   guardian later, nobody is signed out. A guardian can sign their child out there (above).
   > - Someone who signs in **another way**, such as an adult or a child with a passkey, isn't on the
   >   device: nobody opens their account with a tap, and they open nobody's.
   > - With nobody signed in, the sign-in page shows the **names** of the children on the device, and a
   >   tap goes on as one of them. That is what the guardian accepts for a device at home: whoever holds
   >   it sees those names and can open those accounts, until the child is signed out there.
   > - The 10 minutes after an approval, in which a passkey can be added or the account taken over (below)
-  >   without another factor, end for a child once a tap opens their account.
+  >   without another factor, end for a child once a tap opens their account. So does a confirmation to
+  >   add a passkey that wasn't finished.
   > - Someone who turns **18** stays on the device as they were, until they give the account an address
   >   (below), which ends every session.
   > - A device holds at most **10** children. Beyond that, the one who hasn't used it for longest is

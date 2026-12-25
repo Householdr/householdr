@@ -1,9 +1,9 @@
-import { managedTestAccount } from '@householdr/application/testing';
+import { managedTestAccount, recordingLogger } from '@householdr/application/testing';
 import { accountGuardians, accounts, sessions } from '@householdr/db';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Cookie } from './cookies';
-import { approvedByGuardian } from './passkeys';
+import { approvedByGuardian, confirmAddingPasskey, passkeyOptions } from './passkeys';
 import { sessionCookie, type Session } from './sessions';
 import {
   changeChild,
@@ -242,6 +242,25 @@ describe('changeChild (ADR-0010 §7, clarification)', () => {
     expect(await approvedByGuardian(context, mia)).toBe(false);
     await tablet.tap('Kim');
     expect(await approvedByGuardian(context, kim)).toBe(false);
+  });
+
+  it('ends a confirmation to add a passkey that wasn’t finished', async () => {
+    const tablet = new Tablet();
+    const mia = await tablet.start(await signIn(await child('Mia')));
+    const confirming = { ...context, logger: recordingLogger() };
+    const client = { address: '198.51.100.7', userAgent: null };
+    // The guardian's approval just now stands in for one.
+    const factor = { headers: new Headers(), client };
+    const confirmed = await confirmAddingPasskey(confirming, mia, factor);
+    if (!confirmed.ok) throw new Error('Not confirmed');
+    const options = () => {
+      const cookie = `${sessionCookie}=${encodeURIComponent(tablet.using ?? '')}`;
+      return passkeyOptions(context, mia, confirmed.token, new Headers({ cookie }));
+    };
+    expect(await options()).toMatchObject({ ok: true });
+    await tablet.start(await signIn(await child('Kim')));
+    await tablet.tap('Mia');
+    expect(await options()).toEqual({ ok: false, error: 'factor' });
   });
 
   it('isn’t for someone who isn’t on the device, whose session goes on', async () => {

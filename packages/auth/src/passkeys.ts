@@ -137,7 +137,7 @@ const startingLifetime = Temporal.Duration.from({ minutes: 5 });
 const makingLifetime = Temporal.Duration.from({ minutes: 5 });
 
 /** How the library's table knows that a session confirmed adding a passkey: by it, hashed. */
-const addingId = (session: Session) => `add-passkey:${session.id}`;
+const addingId = (session: Pick<Session, 'id'>) => `add-passkey:${session.id}`;
 
 /** What every confirmation to add a passkey to the account holds first, to find them all by. */
 const addingValue = (accountId: string) => `add-passkey ${accountId} `;
@@ -218,6 +218,15 @@ async function useAddingConfirmation(
   const used = await internal.internalAdapter.consumeVerificationValue(addingId(session));
   // Looked at again: a newer one may have replaced it.
   return used !== null && confirmedWith(used.value, session, token);
+}
+
+/** Forgets the session's confirmation to add a passkey, if there is one. */
+export async function forgetAddingConfirmation(
+  { auth }: Pick<PasskeysContext, 'auth'>,
+  session: Pick<Session, 'id'>,
+) {
+  const internal = await auth.$context;
+  await internal.internalAdapter.deleteVerificationByIdentifier(addingId(session));
 }
 
 /** Which rows of the library's table are confirmations to add a passkey to the account. */
