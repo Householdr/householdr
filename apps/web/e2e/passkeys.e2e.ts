@@ -134,17 +134,19 @@ test('says when a passkey doesn’t sign in, and keeps the password', async ({ p
 });
 
 // Two of what still asks for a recent sign-in (ADR-0010 §6).
-for (const { what, confirmFor, allowed } of [
+for (const { what, confirmFor, allowed, back } of [
   {
     what: 'removing a member',
     confirmFor: 'remove-member',
     allowed: 'remove the member without confirming again. Go back to remove them.',
+    back: { name: 'Back to your households', url: '/' },
   },
   {
     what: 'a copy of the account’s data',
     confirmFor: 'data-export',
     allowed:
       'ask for a copy of your data and download it without confirming again. Go back to your account to do that.',
+    back: { name: 'Back to your account', url: '/account' },
   },
 ]) {
   test(`confirms it’s you with a passkey for ${what}, once the sign-in is 10 minutes old`, async ({
@@ -163,6 +165,7 @@ for (const { what, confirmFor, allowed } of [
     await expect(
       page.getByRole('status').filter({ hasText: 'Confirmed. For the next 10 minutes' }),
     ).toHaveText(`Confirmed. For the next 10 minutes, you can ${allowed}`);
+    await expect(page.getByRole('link', { name: back.name })).toHaveAttribute('href', back.url);
   });
 }
 

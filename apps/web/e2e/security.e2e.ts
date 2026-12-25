@@ -153,9 +153,10 @@ test.describe('an account with only a passkey', () => {
     page,
     context,
     browser,
+    accounts,
   }) => {
     await withAuthenticator(page);
-    await openSignUpLink(page);
+    const { email: address } = await openSignUpLink(page);
     await fillIn(page);
     await create(page).click();
     await goToNewHousehold(page);
@@ -167,6 +168,12 @@ test.describe('an account with only a passkey', () => {
     const email = page.getByRole('region', { name: 'E-mail address', exact: true });
     await expect(email.getByRole('button', { name: 'Send the link' })).toBeVisible();
     await expect(page.getByText(why)).toHaveCount(0);
+    // So does confirming it's them, which asks for no password (ADR-0010 §6).
+    await accounts.signedInLongAgo(address);
+    await page.goto('/security?confirm=remove-member');
+    const confirm = page.getByRole('region', { name: 'Confirm it’s you' });
+    await expect(confirm.getByRole('button')).toHaveText(['Confirm with a passkey']);
+    await expect(confirm.getByLabel('Password')).toHaveCount(0);
 
     // A browser without WebAuthn's JSON form.
     await page.addInitScript(() => {
@@ -175,6 +182,8 @@ test.describe('an account with only a passkey', () => {
     await page.reload();
     const fields = email.getByRole('group', { name: 'One of your passkeys' });
     await expect(fields.getByText(why)).toBeVisible();
+    await expect(confirm.getByText(why)).toBeVisible();
+    await expect(confirm.getByRole('button')).toHaveCount(0);
     await expect(email.getByRole('button', { name: 'Send the link' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Remove', exact: true }).click();
     const removing = page.getByRole('form', { name: /^Remove the passkey on / });

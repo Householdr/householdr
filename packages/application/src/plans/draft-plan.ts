@@ -19,6 +19,7 @@ import {
   planWeek,
   rebalanceRates,
   weekOccurrences,
+  windowLeft,
   type PlannedOccurrence,
   type PlanTask,
   type PlanWeek,
@@ -288,7 +289,11 @@ export async function draftWeek(tx: Transaction, draft: Draft): Promise<string |
       rules,
       burdenOf,
     ),
-    occurrences: weekResult.occurrences,
+    // Who can do one goes by what is left of its window (ADR-0007 §3, clarification).
+    occurrences: weekResult.occurrences.map((o) => ({
+      ...o,
+      window: windowLeft(o.window, draft.now, calendar) ?? o.window,
+    })),
     // Those still in the week, for members who are still in the allocation.
     preAssigned: new Map(
       [...(draft.preAssigned ?? [])].filter(

@@ -14,7 +14,10 @@ import type { Actions, PageServerLoad } from './$types';
  */
 export const load = (async ({ locals, cookies }) => {
   const context = await authContext();
-  const found = await openInvitation(context, cookies.get(invitationCookie.name));
+  const link = cookies.get(invitationCookie.name);
+  // Joining forgets the link: loading the page again after it leads on, to the start page.
+  if (link === undefined && locals.session) redirect(303, '/');
+  const found = await openInvitation(context, link);
   // A link that no longer works is forgotten.
   if (!found) cookies.delete(invitationCookie.name, invitationCookie.options);
   const invitation = found && { household: found.household, profile: found.profile };

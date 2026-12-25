@@ -101,5 +101,13 @@
       {m['invitation.title-expired']()}
     </h1>
     <p>{m['invitation.expired']()}</p>
+    {#if data.signedIn}
+      <a
+        href={resolve('/')}
+        class="flex min-h-11 items-center self-start underline underline-offset-4"
+      >
+        {m['error.start']()}
+      </a>
+    {/if}
   {/if}
 </main>

@@ -294,6 +294,11 @@ test('someone new creates an account with a passkey from the link, and joins', a
   await invitee.getByRole('button', { name: 'Create my account with a passkey and join' }).click();
   await expect(invitee.getByRole('list', { name: 'Your recovery codes' })).toBeVisible();
   await expectAccessible(invitee, 'recovery codes');
+  // Loading the page again would lead on without them, to the household.
+  const again = await invitee.context().newPage();
+  await again.goto('/invitation');
+  await expect(again).toHaveURL(`/households/${id}`);
+  await again.close();
   await passRecoveryCodes(invitee);
   // How the app works comes first (ADR-0007 §5).
   await expect(invitee).toHaveURL('/how-it-works');
