@@ -1,6 +1,7 @@
 import {
   accountEmails,
   accountGuardians,
+  accountPushes,
   guardianRequests,
   accounts,
   households,
@@ -183,6 +184,11 @@ describe('inviting a child (ADR-0010 §1, §5)', () => {
     expect(kept.consents).toEqual([{ child: mia }]);
     for (const guardian of [h.account, alex]) {
       expect(await mailsTo(guardian)).toEqual(['child-took-over']);
+      const pushes = await db
+        .select({ kind: accountPushes.kind })
+        .from(accountPushes)
+        .where(eq(accountPushes.accountId, guardian));
+      expect(pushes).toEqual([{ kind: 'child-took-over' }]);
     }
     expect(await mailsTo(mia)).toEqual([]);
     expect(await openInvitation(h.head, token)).toBeNull();

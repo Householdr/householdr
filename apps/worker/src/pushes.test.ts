@@ -9,6 +9,7 @@ import {
   type Database,
 } from '@householdr/application';
 import {
+  managedTestAccount,
   recordingMailer,
   recordingPush,
   settableClock,
@@ -23,7 +24,7 @@ import {
 } from '@householdr/auth/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { workQueues } from './index';
-import { deliverPush, pushContent } from './pushes';
+import { accountPushContent, deliverPush, pushContent } from './pushes';
 import type { PreparedPush } from '@householdr/application';
 
 // A notification's push, from the tick to the push port (ADR-0014 §6, §7), on a real database and
@@ -97,7 +98,7 @@ const household = async (
     flags: settableFlags(),
   });
   if (!notification) throw new Error('No notification');
-  return { householdId, endpoint, notification };
+  return { householdId, account, endpoint, notification };
 };
 
 const notificationsOf = async (context: Parameters<typeof householdNotifications>[0]) => {
@@ -286,6 +287,21 @@ describe('pushContent (ADR-0014 §6, clarification)', () => {
   });
 });
 
+describe('accountPushContent (ADR-0014 §2, clarification)', () => {
+  it('says what happened to a guardian’s child, not which child or household', () => {
+    expect(accountPushContent('child-removed')).toEqual({
+      title: 'Householdr',
+      body: 'Your child was removed from a household. We’ve sent you an e-mail about it.',
+      path: '/',
+    });
+    expect(accountPushContent('child-took-over')).toEqual({
+      title: 'Householdr',
+      body: 'Your child now runs their own account. We’ve sent you an e-mail about it.',
+      path: '/',
+    });
+  });
+});
+
 describe('pushContent for a reminder (ADR-0014 §4, §6)', () => {
   it('names each task and by when, on the household’s clock, as its member’s account writes them', () => {
     const push = {
@@ -319,7 +335,7 @@ describe('pushContent for a reminder (ADR-0014 §4, §6)', () => {
 });
 
 describe('forgetting when pushes were sent (ADR-0012 §2, clarification)', () => {
-  it('is what the worker does with the scheduled job, two days on', async () => {
+  it('is what the worker does with the scheduled job, two days on, and with those too late to send', async () => {
     const { db } = test.context;
     const clock = settableClock(Temporal.Instant.from('2026-10-08T08:00:00Z'));
     const account = await createTestAccount(test.context.auth, {
@@ -331,6 +347,12 @@ describe('forgetting when pushes were sent (ADR-0012 §2, clarification)', () =>
         account,
         at,
       ]);
+    }
+    for (const at of ['2026-10-07T07:59:00Z', '2026-10-07T08:00:00Z']) {
+      await db.$client.query(
+        `insert into auth.account_pushes (kind, account_id, at) values ('child-removed', $1, $2)`,
+        [account, at],
+      );
     }
     const queue = await workQueues({
       ...test.context,
@@ -346,11 +368,15 @@ describe('forgetting when pushes were sent (ADR-0012 §2, clarification)', () =>
     } finally {
       await queue.stop({ graceful: false });
     }
-    const { rows } = await db.$client.query(
-      'select sent_at as at from auth.sent_pushes where account_id = $1',
-      [account],
-    );
-    expect(rows).toEqual([{ at: new Date('2026-10-06T08:00:00Z') }]);
+    const kept = async (table: string, column: string) => {
+      const { rows } = await db.$client.query<{ at: Date }>(
+        `select ${column} as at from auth.${table} where account_id = $1`,
+        [account],
+      );
+      return rows.map(({ at }) => at.toISOString());
+    };
+    expect(await kept('sent_pushes', 'sent_at')).toEqual(['2026-10-06T08:00:00.000Z']);
+    expect(await kept('account_pushes', 'at')).toEqual(['2026-10-07T08:00:00.000Z']);
   });
 });
 
@@ -456,6 +482,45 @@ describe('the pushes’ jobs (ADR-0014 §7)', () => {
       expect(failed.map(({ output }) => output)).toContainEqual({ name: 'JobFailed' });
     } finally {
       await zone('Europe/Brussels');
+      await queue.stop({ graceful: false });
+    }
+  }, 30_000);
+
+  it('push to a guardian that a child was removed, passed on with its e-mail, once', async () => {
+    const clock = settableClock(Temporal.Instant.from('2026-10-08T08:00:00Z'));
+    const [push, mailer] = [recordingPush(), recordingMailer()];
+    const context = {
+      ...{ ...test.context, clock, mailer, push, flags: settableFlags() },
+      origin: 'https://householdr.example.org',
+    };
+    const { db } = context;
+    const { account, endpoint } = await household(db, clock);
+    const child = await managedTestAccount(db, { guardians: [account] });
+    const { rows } = await db.$client.query<{ id: string }>(
+      `insert into auth.account_emails (kind, account_id) values ('child-removed', $1) returning id`,
+      [child],
+    );
+    const queue = await workQueues(context);
+    const tick = async () => {
+      await queue.drain('push-tick');
+      await queue.send('push-tick', {});
+      await queue.drain('push-tick');
+      await queue.drain('account-push');
+    };
+    const sent = () =>
+      push.sent.filter(({ to, content }) => to.endpoint === endpoint && content.path === '/');
+    try {
+      await queue.send('account-email', { id: rows[0]?.id ?? '' });
+      await queue.drain('account-email');
+      await queue.drain('account-email');
+      await tick();
+      expect(mailer.sent.map(({ subject }) => subject)).toContain(
+        'Your child was removed from a household in Householdr',
+      );
+      expect(sent().map(({ content }) => content)).toEqual([accountPushContent('child-removed')]);
+      await tick();
+      expect(sent()).toHaveLength(1);
+    } finally {
       await queue.stop({ graceful: false });
     }
   }, 30_000);

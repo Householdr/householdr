@@ -1,6 +1,7 @@
 import { managedTestAccount, recordingLogger } from '@householdr/application/testing';
 import {
   accountEmails,
+  accountPushes,
   accounts,
   deviceRequests,
   type AccountEmailKind,
@@ -171,6 +172,33 @@ describe('a managed account (ADR-0010 §7)', () => {
         await db.delete(accountEmails).where(eq(accountEmails.accountId, to));
       }
     }
+  });
+
+  it('has its guardians told by push too that it was removed from a household, once (ADR-0014 §2)', async () => {
+    const { db, auth } = context;
+    const guardian = () =>
+      createTestAccount(auth, {
+        email: `guardian-${crypto.randomUUID()}@example.org`,
+        password: 'correct horse battery staple',
+      });
+    const guardians = [await guardian(), await guardian()];
+    const id = await managedTestAccount(db, { guardians });
+    const [email] = await db
+      .insert(accountEmails)
+      .values({ kind: 'child-removed', accountId: id })
+      .returning({ id: accountEmails.id });
+    if (!email) throw new Error('No e-mail');
+    await passToGuardians(context, email.id);
+    await passToGuardians(context, email.id);
+    for (const to of guardians) {
+      const mails = await db.select().from(accountEmails).where(eq(accountEmails.accountId, to));
+      expect(mails).toMatchObject([{ kind: 'child-removed', childId: null }]);
+      const pushes = await db.select().from(accountPushes).where(eq(accountPushes.accountId, to));
+      expect(pushes).toMatchObject([{ kind: 'child-removed' }]);
+      expect(pushes[0]?.pushAfter).toEqual(pushes[0]?.at);
+    }
+    expect(await emailsTo(id)).toBe(0);
+    expect(await db.$count(accountPushes, eq(accountPushes.accountId, id))).toBe(0);
   });
 
   it('passes on nothing that isn’t about a managed account, nor what guardians don’t get', async () => {

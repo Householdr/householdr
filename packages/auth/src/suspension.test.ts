@@ -1,6 +1,7 @@
 import { recordingLogger, settableClock } from '@householdr/application/testing';
 import {
   accountEmails,
+  accountPushes,
   accounts,
   dataExports,
   isSuspended,
@@ -83,7 +84,7 @@ const logOf = (id: string) =>
   context.db.select().from(suspensions).where(eq(suspensions.accountId, id));
 
 describe('suspending an account (ADR-0018 §8, clarifications)', () => {
-  it('ends its sessions, its links, its unsent e-mails and its data export', async () => {
+  it('ends its sessions, its links, its unsent e-mails and pushes, and its data export', async () => {
     const { id, email } = await newAccount();
     const { session } = await signedIn(email);
     await requestPasswordReset(context, { email });
@@ -104,6 +105,8 @@ describe('suspending an account (ADR-0018 §8, clarifications)', () => {
     expect((await links()).sort()).toEqual(['email-change', 'password-reset']);
     const expiresAt = new Date(context.clock.now().add({ hours: 24 }).epochMilliseconds);
     await context.db.insert(dataExports).values({ accountId: id, file: '{}', expiresAt });
+    const push = { kind: 'child-removed' as const, accountId: id, at: new Date() };
+    await context.db.insert(accountPushes).values(push);
     expect(await suspend(email)).toEqual({
       ok: true,
       accountId: id,
@@ -117,6 +120,7 @@ describe('suspending an account (ADR-0018 §8, clarifications)', () => {
       await context.db.select().from(accountEmails).where(eq(accountEmails.accountId, id)),
     ).toEqual([]);
     expect(await context.db.$count(dataExports, eq(dataExports.accountId, id))).toBe(0);
+    expect(await context.db.$count(accountPushes, eq(accountPushes.accountId, id))).toBe(0);
     expect(await logOf(id)).toMatchObject([
       { reason: 'taken-over', caseNumber: '2026-1', endedAt: null },
     ]);

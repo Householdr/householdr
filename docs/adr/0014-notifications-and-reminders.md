@@ -100,8 +100,14 @@ messages, re-engagement nudges ("we miss you"), and promotional **push** notific
 > **steps down** ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §9), every guardian
 > gets an e-mail in that way, whoever did it too: who it is, is only in the app.
 
-> **Not built yet (2026-12-24):** the push messages that a child was removed from a household, and that
-> a child took their account over. Their e-mails are built.
+> **Clarification (2026-12-25):** the **push** that a child was removed from a household, or took
+> their account over, goes to whoever gets the e-mail about it, whatever they chose. It says what
+> happened and that there is an e-mail about it, never which child or household; its title is the
+> app's name, and it opens the start page. It comes from no household, so it is in no household's
+> list (§7): the e-mail is what stays. Otherwise it is a push like any other (§4): it waits for quiet
+> hours to end, counts in the day's ceiling, leaves room for reminders and is dropped after a day.
+> The quiet hours and the day are read in the time zone of a household the guardian is in, or in UTC
+> if they are in none. The settings page shows it as a locked row (§3).
 
 > **Clarification (2026-12-22):** *Your plan changed* goes to each member who is given an
 > occurrence in a published plan: by a **re-allocation** after "I can't today" or after a head

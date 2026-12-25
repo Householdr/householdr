@@ -10,10 +10,11 @@ import {
 import { can, type Role } from '@householdr/domain';
 import { and, eq } from 'drizzle-orm';
 import * as v from 'valibot';
-import { queueAccountEmail } from '../accounts/account-email';
+import { queueAccountEmail, tellGuardian } from '../accounts/account-email';
 import { asMember, profile } from '../availability/whose';
 import { notifyMembershipEnded } from '../notifications/notify';
 import { planningOf } from '../plans/planning';
+import type { Clock } from '../ports';
 import { changeLog } from './change-log';
 import type { HouseholdContext } from './context';
 import { endMembership } from './end-membership';
@@ -121,7 +122,7 @@ export async function removeMember(
     if (!context.recentSignIn) return { ok: false, error: 'not-recent' };
     // Logged first, while the profile is there to be named.
     await log('member.removed', row.id);
-    await tellGuardians(tx, context.queue, row.id);
+    await tellGuardians(tx, context, row.id);
     const now = context.clock.now();
     await endMembership(tx, { householdId, planning, now }, row.id, {
       showsName: false,
@@ -133,10 +134,14 @@ export async function removeMember(
 }
 
 /**
- * E-mails the guardians of member `memberId`, a child with an account, that the child is removed: the
+ * Tells the guardians of member `memberId`, a child with an account, that the child is removed: the
  * account's own while it is managed, and the profile's once it is the child's own (ADR-0010 §7, §10).
  */
-async function tellGuardians(tx: Transaction, queue: JobQueue, memberId: string) {
+async function tellGuardians(
+  tx: Transaction,
+  context: { queue: JobQueue; clock: Clock },
+  memberId: string,
+) {
   const [child] = await tx
     .select({ id: accounts.id, managed: accounts.managed })
     .from(members)
@@ -144,11 +149,11 @@ async function tellGuardians(tx: Transaction, queue: JobQueue, memberId: string)
     .where(eq(members.id, memberId));
   if (!child) return;
   // The worker passes it on to the account's guardians.
-  if (child.managed) return queueAccountEmail(tx, queue, child.id, 'child-removed');
+  if (child.managed) return queueAccountEmail(tx, context.queue, child.id, 'child-removed');
   const guardians = await tx
     .select({ id: profileGuardians.accountId })
     .from(profileGuardians)
     .where(eq(profileGuardians.memberId, memberId))
     .orderBy(profileGuardians.accountId);
-  for (const { id } of guardians) await queueAccountEmail(tx, queue, id, 'child-removed');
+  for (const { id } of guardians) await tellGuardian(tx, context, id, 'child-removed');
 }

@@ -1,5 +1,6 @@
 import { createECDH, randomBytes } from 'node:crypto';
 import {
+  accountPushes,
   accounts,
   assignments,
   households,
@@ -31,6 +32,7 @@ import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
 import { addTask } from '../tasks/add-task';
 import { removeTask } from '../tasks/remove-task';
 import { lockWaits, recordingLogger, settableFlags } from '../testing';
+import { prepareAccountPush } from './account-push';
 import { householdNotifications } from './household-notifications';
 import { preparePush, pushSent } from './push-delivery';
 import { queueDueReminders } from './reminders';
@@ -716,6 +718,22 @@ describe('the daily ceiling’s room for reminders (ADR-0014 §4, clarification)
         sentAt: new Date(h.clock.now().epochMilliseconds),
       })),
     );
+
+  it('leaves it when a guardian is told of a child too, whose push comes from no household (§2)', async () => {
+    const pushed = async (before: number) => {
+      const { h, account, context } = await household();
+      goTo(h, at('2026-10-12T08:00:00Z'));
+      await sent(account, h, before);
+      const now = new Date(h.clock.now().epochMilliseconds);
+      const [row] = await db
+        .insert(accountPushes)
+        .values({ kind: 'child-removed', accountId: account, at: now, pushAfter: now })
+        .returning({ id: accountPushes.id });
+      if (!row) throw new Error('No push');
+      return (await prepareAccountPush(context, row)) !== null;
+    };
+    expect([await pushed(2), await pushed(3)]).toEqual([true, false]);
+  });
 
   it('leaves it for the day’s reminders still to come, which then go', async () => {
     const { h, account, context } = await household();

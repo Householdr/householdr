@@ -12,6 +12,7 @@ import {
 import { lockWaits, managedTestAccount, recordingLogger } from '@householdr/application/testing';
 import {
   accountEmails,
+  accountPushes,
   accountGuardians,
   accounts,
   guardianRequests,
@@ -260,6 +261,11 @@ describe('a child who takes over their account (ADR-0010 §7)', () => {
       const prepared = await prepareAccountEmail(context, mails[0]?.id ?? '');
       expect(prepared).toMatchObject({ kind: 'child-took-over' });
       expect(JSON.stringify(prepared)).not.toContain(email);
+      const pushes = await context.db
+        .select({ kind: accountPushes.kind })
+        .from(accountPushes)
+        .where(eq(accountPushes.accountId, guardian));
+      expect(pushes).toEqual([{ kind: 'child-took-over' }]);
     }
   });
 

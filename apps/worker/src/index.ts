@@ -53,6 +53,7 @@ import {
   type PlansContext,
 } from './plans';
 import {
+  deliverAccountPush,
   deliverPush,
   forgetSentPushes,
   tickPushes,
@@ -264,6 +265,9 @@ export async function workQueues(context: WorkerContext) {
   );
   await queue.work<Jobs['notification-push']>('notification-push', promptly, async (jobs) => {
     for (const job of jobs) await deliverPush(context, job.data);
+  });
+  await queue.work<Jobs['account-push']>('account-push', promptly, async (jobs) => {
+    for (const job of jobs) await deliverAccountPush(context, job.data);
   });
   await queue.work<Jobs['email-tick']>('email-tick', async () => {
     const work = { ...context, queue, logger: stdoutLogger() };

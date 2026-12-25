@@ -1,5 +1,6 @@
 import {
   accountEmails,
+  accountPushes,
   accounts,
   activityLog,
   assignments,
@@ -310,9 +311,10 @@ describe('removeMember (ADR-0005 §4, ADR-0018 §4)', () => {
     expect(await removeMember(recently(h.head), { member: kim })).toEqual({ ok: true });
     // The worker passes it on to the child's guardians.
     expect(await mails()).toEqual([{ kind: 'child-removed', to: child }]);
+    expect(await db.$count(accountPushes, eq(accountPushes.accountId, child))).toBe(0);
   });
 
-  it('e-mails every guardian of the profile once the account is the child’s own, also who removes them (ADR-0010 §7, §10)', async () => {
+  it('tells every guardian of the profile, by e-mail and push, once the account is the child’s own, also who removes them (ADR-0010 §7, §10)', async () => {
     const h = await started();
     const child = await managedTestAccount(db);
     const own = { managed: false, email: `${child}@example.org`, emailVerified: true };
@@ -340,6 +342,12 @@ describe('removeMember (ADR-0005 §4, ADR-0018 §4)', () => {
       .where(inArray(accountEmails.accountId, [child, ...guardians]))
       .orderBy(accountEmails.accountId);
     expect(mails).toEqual(guardians.map((to) => ({ kind: 'child-removed', to })));
+    const pushes = await db
+      .select({ kind: accountPushes.kind, to: accountPushes.accountId })
+      .from(accountPushes)
+      .where(inArray(accountPushes.accountId, [child, ...guardians]))
+      .orderBy(accountPushes.accountId);
+    expect(pushes).toEqual(mails);
   });
 
   it('keeps the record of a guardian of a child with an account, who has nothing else to keep', async () => {
