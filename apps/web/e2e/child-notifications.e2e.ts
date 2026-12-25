@@ -75,4 +75,5 @@ test('works with the keyboard only, and fits 320 px, also with text at 200% (UI-
   await save.focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('status').first()).toHaveText('The settings are saved.');
+  await expect(save).toBeFocused();
 });

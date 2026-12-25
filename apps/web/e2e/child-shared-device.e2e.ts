@@ -214,6 +214,47 @@ for (const javaScriptEnabled of [true, false]) {
   test.describe(javaScriptEnabled ? 'with JavaScript' : 'without JavaScript (CODE-13)', () => {
     test.use({ javaScriptEnabled });
 
+    test('a tap on a child who was signed out elsewhere says so, with the focus there (UI-7)', async ({
+      page,
+      context,
+      baseURL,
+      browser,
+      accounts,
+      account,
+    }) => {
+      await forceFlags(context, baseURL, flags);
+      await accounts.addSecondFactor(account.email);
+      const id = await accounts.addHousehold(account.email, 'Ash Lane');
+      const names = ['Mia', 'Kim', 'Lee'];
+      for (const name of names) await accounts.addChild(id, name, nineYearsAgo, account.email);
+      await signIn(page, account, `/households/${id}`);
+      const tablet = await deviceOf(browser, 'tablet', flags, { javaScriptEnabled });
+      const theirs = await tablet.newPage();
+      for (const name of names) await putOn(theirs, page, name, javaScriptEnabled);
+      const signOut = async (name: string) => {
+        await page.goto('/children');
+        const child = page.getByRole('region', { name });
+        await child.getByRole('button', { name: 'Sign out' }).click();
+        await expect(child.getByText('Not signed in on any device.')).toBeVisible();
+      };
+      const gone = theirs.getByRole('region', { name: 'Signing in didn’t work' });
+
+      // Lee is using it, and then nobody is.
+      await theirs.goto('/change-child');
+      await signOut('Mia');
+      await goOnAs(theirs, 'Mia').click();
+      await expect(gone).toContainText('They aren’t signed in on this device any more.');
+      await expect(gone).toBeFocused();
+      if (javaScriptEnabled) await expectAccessible(theirs, 'a child who is gone');
+      await signOut('Lee');
+      await theirs.goto('/sign-in');
+      await signOut('Kim');
+      await goOnAs(theirs, 'Kim').click();
+      await expect(theirs).toHaveURL('/sign-in?child=gone');
+      await expect(gone).toBeFocused();
+      await tablet.close();
+    });
+
     test('a child whose guardian doesn’t look after the others isn’t put on the tablet', async ({
       page,
       context,

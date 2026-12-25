@@ -209,6 +209,7 @@ test('works with the keyboard only, and fits 320 px, also with text at 200% (UI-
   await fits(asking, 'asking a parent');
   await asking.getByRole('button', { name: 'Show a code' }).press('Enter');
   const code = (await asking.getByRole('code').textContent()) ?? '';
+  await expect(asking.getByRole('heading', { level: 1 })).toBeFocused();
   await fits(asking, 'the code');
 
   await signIn(page, account, `/households/${id}`);
@@ -216,6 +217,10 @@ test('works with the keyboard only, and fits 320 px, also with text at 200% (UI-
   await fits(page, 'asking for the code');
   await page.getByLabel('Code on the new device').fill(code);
   await page.keyboard.press('Enter');
+  // Each step's own heading, rather than the top of the page.
+  const heading = page.getByRole('heading', { level: 1 });
+  await expect(heading).toHaveText('Approve this device?');
+  await expect(heading).toBeFocused();
   await expect(page.getByRole('radio', { name: 'Me' })).toHaveCount(0);
   await page.getByRole('radio', { name: 'Mia' }).focus();
   await page.keyboard.press('Space');
@@ -233,6 +238,8 @@ test('works with the keyboard only, and fits 320 px, also with text at 200% (UI-
   await page.keyboard.press('Tab');
   await page.keyboard.press('Enter');
   await expect(page.getByText('shows the child’s name')).toBeVisible();
+  await expect(heading).toHaveText('Device approved');
+  await expect(heading).toBeFocused();
   await fits(page, 'approved');
   await expect(asking.getByText('the account of Mia')).toBeVisible({ timeout: 15_000 });
   await fits(asking, 'signed in');
