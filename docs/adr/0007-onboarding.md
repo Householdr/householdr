@@ -81,6 +81,10 @@ The target is a first plan in **under five minutes** when the head accepts the d
 > from their defaults. After that it works as when adding tasks later, also while the household is
 > still in setup: the answers only filter it, and nothing is pre-selected.
 
+> **Clarification (2026-12-25):** a household **starts once it has a task**, from the catalogue or
+> their own: skipping step 4 leaves the pre-selection, never nothing. Until then the household's page
+> doesn't offer to start it, and the start page leads to the catalogue.
+
 **Members (step 2):**
 
 - Creating a **child's profile** is for someone with parental responsibility: they confirm it and
@@ -157,6 +161,14 @@ Week start may be days away. At step 7 the head chooses:
 > schedule's next date in the days left is planned as usual. Unlike household-away days, the days
 > before today don't pause a "since last done" schedule
 > ([ADR-0004](0004-recurrence-schedules.md) §8).
+
+> **Clarification (2026-12-25):** nor is an occurrence whose window **closed earlier today**, before
+> the plan is made: nobody can do it any more, so it can't count as missed either. One that is still
+> open is planned, for someone who is here during any part of **what is left** of its window. The
+> same goes for any plan made once its week has begun, by a head or by the scheduler, and for a
+> one-off task whose deadline has passed, which stays in the list of tasks, where it can get a new
+> date. What an earlier week left open follows its on-miss policy, as always
+> ([ADR-0002](0002-balance-ledger.md) §2).
 
 ### 4. Cold start for burden
 

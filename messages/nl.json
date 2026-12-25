@@ -138,7 +138,7 @@
   "security.two-factor-unavailable": "Tweestapsverificatie staat al aan.",
   "security.two-factor-head": "Als hoofd van een huishouden, of als ouder of voogd van een kind, heb je twee factoren nodig om in te loggen. Voeg eerst een passkey toe, daarna kun je tweestapsverificatie uitzetten.",
   "recovery-codes.title": "Je herstelcodes",
-  "recovery-codes.intro": "Ben je je apparaat, je wachtwoord of je authenticator-app kwijt, dan kom je met een van deze codes weer in je account. Elke code werkt één keer. Bewaar ze waar alleen jij erbij kunt, zoals in je wachtwoordbeheerder: je ziet ze alleen nu.",
+  "recovery-codes.intro": "Ben je je apparaat, je wachtwoord of je authenticator-app kwijt, dan kom je met een van deze codes weer in je account. Elke code werkt één keer. Bewaar ze waar alleen jij erbij kunt, zoals in je wachtwoordbeheerder: je ziet ze alleen nu. Ben je ze kwijt, maak er dan tien nieuwe op de beveiligingspagina.",
   "recovery-codes.copy": "De codes kopiëren",
   "recovery-codes.copied": "De codes zijn gekopieerd.",
   "recovery-codes.download": "De codes downloaden",
@@ -747,6 +747,8 @@
   "start.failed": "Starten is niet gelukt",
   "start.invalid": "Kies wanneer je wilt starten.",
   "start.already-started": "Iemand anders heeft het huishouden net gestart, dus er is niets veranderd.",
+  "start.tasks-gone": "Het huishouden heeft geen taken meer, dus er is niets veranderd.",
+  "start.no-tasks": "Je huishouden heeft minstens één taak nodig voor het kan starten.",
   "start.started": "Je huishouden is gestart.",
   "activity.completion-logged": [
     {
@@ -1853,6 +1855,7 @@
   "security.confirm-intro-device": "Een nieuw apparaat goedkeuren kan alleen als je in de laatste 10 minuten bent ingelogd. Bevestig hier dat jij het bent en ga dan terug om het goed te keuren.",
   "security.confirmed-device": "Bevestigd. De komende 10 minuten kun je een apparaat goedkeuren zonder opnieuw te bevestigen.",
   "security.back-to-device": "Terug naar het nieuwe apparaat",
+  "security.back-to-account": "Terug naar je account",
   "household.propose-head": "{name} voorstellen als hoofd",
   "household.head-proposed": "Gevraagd om hoofd te worden. Het antwoord komt nog.",
   "household.head-proposed-steps-down": "Het hoofd dat dit vroeg, is geen hoofd meer zodra dit lid accepteert.",

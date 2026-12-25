@@ -185,6 +185,16 @@ describe('the invitation page (ADR-0010 §5)', () => {
     }
   });
 
+  it('leads someone signed in without a link on to the start page', async () => {
+    const accountId = await newAccount();
+    expect(await opened(request(undefined, accountId).event)).toBe('→ /');
+    // A link that doesn't work says so, whoever opens it.
+    expect(await opened(request('not-a-link', accountId).event)).toMatchObject({
+      invitation: null,
+      signedIn: true,
+    });
+  });
+
   it('sends someone signed out to sign in, and back here afterwards', async () => {
     const { token } = await invited();
     expect(await accepted(request(token).event)).toBe('→ /sign-in?next=invitation');

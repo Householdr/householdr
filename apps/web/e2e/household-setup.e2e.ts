@@ -62,7 +62,9 @@ test.describe('with JavaScript and passkeys', () => {
     const file = await (await downloading).createReadStream();
     expect(await text(file)).toBe((await codes.allTextContents()).join('\n'));
     await expectAccessible(page, 'recovery codes');
-    await passRecoveryCodes(page);
+    await expect(page.getByText('make ten new ones on the security page')).toBeVisible();
+    // Loading the page again leaves them behind, and leads on to the household.
+    await page.reload();
     await expect(page).toHaveURL(household);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ash Lane');
     await expect(page.getByRole('list', { name: 'Members' }).getByRole('listitem')).toHaveText([
@@ -85,7 +87,10 @@ test.describe('with JavaScript and passkeys', () => {
     await page.getByRole('button', { name: 'Sign in with a passkey' }).click();
     await expect(page).toHaveURL(household);
 
-    // The link is used up (ADR-0010 §1, clarification).
+    // The link is used up (ADR-0010 §1, clarification): it leads on while they are signed in.
+    await page.goto(link);
+    await expect(page).toHaveURL(household);
+    await page.context().clearCookies({ name: /session/ });
     await page.goto(link);
     await expect(page.getByText('This link has expired or was used already.')).toBeVisible();
   });

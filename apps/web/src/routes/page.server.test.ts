@@ -1,10 +1,5 @@
-import {
-  agreeToDeletion,
-  createHousehold,
-  membership,
-  startHousehold,
-} from '@householdr/application';
-import { managedTestAccount } from '@householdr/application/testing';
+import { agreeToDeletion, createHousehold, membership } from '@householdr/application';
+import { managedTestAccount, startWithTask } from '@householdr/application/testing';
 import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
 import { isRedirect } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -72,7 +67,7 @@ describe('the start page (ADR-0005 §1)', () => {
     const member = await membership(test.context, robin, id);
     if (!member) throw new Error('Not a member');
     const head = { db, clock, householdId: id, member: { ...member, twoFactor: true } };
-    expect(await startHousehold(head, { when: 'now' })).toMatchObject({ ok: true });
+    expect(await startWithTask(head, 'now')).toMatchObject({ ok: true });
     expect(await opened(robin)).toBe(`→ /households/${id}`);
   });
 

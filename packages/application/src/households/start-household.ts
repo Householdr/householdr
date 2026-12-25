@@ -23,6 +23,7 @@ import * as v from 'valibot';
 import { notify } from '../notifications/notify';
 import { draftWeek } from '../plans/draft-plan';
 import { planningOf } from '../plans/planning';
+import { hasTasks } from '../tasks/has-tasks';
 import type { HouseholdContext } from './membership';
 
 /** What starting sends (CODE-12): when the household starts. */
@@ -55,7 +56,9 @@ type StartOptionsResult =
   /** Only heads start the household, once signed in with two factors. */
   | { ok: false; error: 'not-allowed' }
   /** It is no longer in setup (ADR-0007 §2). */
-  | { ok: false; error: 'already-started' };
+  | { ok: false; error: 'already-started' }
+  /** It has no task yet (ADR-0007 §2, clarification). */
+  | { ok: false; error: 'no-tasks' };
 
 /**
  * What a head chooses between to start the household, while it is in setup (ADR-0007 §2 step 7,
@@ -66,6 +69,7 @@ export async function startOptions(context: HouseholdContext): Promise<StartOpti
   return inHousehold(context.db, context.householdId, async (tx): Promise<StartOptionsResult> => {
     const planning = await planningOf(tx);
     if (planning.firstWeek) return { ok: false, error: 'already-started' };
+    if (!(await hasTasks(tx))) return { ok: false, error: 'no-tasks' };
     const now = context.clock.now();
     const { calendar, timings } = planning;
     const { timeZone } = calendar;
@@ -102,7 +106,9 @@ type StartHouseholdResult =
   /** Neither now nor on the week start day. */
   | { ok: false; error: 'invalid' }
   /** It was started already, by this head or another: it starts once (ADR-0007 §2). */
-  | { ok: false; error: 'already-started' };
+  | { ok: false; error: 'already-started' }
+  /** It has no task yet, so there is nothing to plan (ADR-0007 §2, clarification). */
+  | { ok: false; error: 'no-tasks' };
 
 /**
  * Starts the household, which ends setting it up (ADR-0007 §2 step 7, §3), by a head. It records
@@ -125,6 +131,7 @@ export async function startHousehold(
     // Locked, so a household starts once however many heads start it at the same moment.
     const planning = await planningOf(tx, { lock: true });
     if (planning.firstWeek) return { ok: false, error: 'already-started' };
+    if (!(await hasTasks(tx))) return { ok: false, error: 'no-tasks' };
     const now = context.clock.now();
     const week = firstPlanWeek(when, now, planning.calendar);
     await tx

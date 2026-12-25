@@ -5,8 +5,8 @@ import {
   householdSettings,
   membership,
   removeMember,
-  startHousehold,
 } from '@householdr/application';
+import { startWithTask } from '@householdr/application/testing';
 import { signOut, suspendAccount } from '@householdr/auth';
 import {
   addTestChild,
@@ -176,7 +176,7 @@ describe('what an open page hears (ADR-0019 §1, clarification)', () => {
   it('is a draft for a head who may see drafts, and for nobody else (ADR-0006 §2)', async () => {
     const h = await household();
     const [robin, mia] = [await opened(h.robin), await opened(h.mia)];
-    expect(await startHousehold(h.context, { when: 'now' })).toMatchObject({ drafted: true });
+    expect(await startWithTask(h.context, 'now')).toMatchObject({ drafted: true });
     await robin.until('event: draft\n');
     // Announced after the draft, so by then the draft would have come.
     await rename(h, 'Elm Lane');
@@ -190,7 +190,7 @@ describe('what an open page hears (ADR-0019 §1, clarification)', () => {
     const { householdId, member } = h.mia.membership;
     const head = { ...member, role: 'head', twoFactor: true };
     const mia = await opened({ ...h.mia, membership: { householdId, member: head } });
-    expect(await startHousehold(h.context, { when: 'now' })).toMatchObject({ drafted: true });
+    expect(await startWithTask(h.context, 'now')).toMatchObject({ drafted: true });
     await mia.until('event: household\n');
     nextCheck();
     expect(await mia.until('\n\n:\n\n')).not.toContain('draft');

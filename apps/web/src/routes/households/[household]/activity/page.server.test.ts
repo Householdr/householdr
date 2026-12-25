@@ -12,7 +12,7 @@ import {
   startHousehold,
   viewPlan,
 } from '@householdr/application';
-import { followTemplate } from '@householdr/application/testing';
+import { followTemplate, startWithTask } from '@householdr/application/testing';
 import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
 import { isHttpError } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -94,7 +94,7 @@ describe('the activity page (ADR-0018 §5)', () => {
     });
     // Starting it lists what was set for others before, by name: nothing here (ADR-0007 §2).
     test.context.clock.advance({ hours: 1 });
-    await startHousehold({ ...test.context, ...head }, { when: 'week start' });
+    await startWithTask({ ...test.context, ...head }, 'week start');
     expect(await opened({ membership: head })).toMatchObject({
       entries: [
         {
@@ -141,7 +141,7 @@ describe('the activity page (ADR-0018 §5)', () => {
     const context = { ...test.context, ...head };
     const sam = await addAdult(context, { name: 'Sam' });
     if (!sam.ok) throw new Error('No profile');
-    await startHousehold(context, { when: 'week start' });
+    await startWithTask(context, 'week start');
     test.context.clock.advance({ hours: 1 });
     await changeShare(context, { member: sam.memberId, percent: 50, version: 1 });
     test.context.clock.advance({ hours: 1 });
