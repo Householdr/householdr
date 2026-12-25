@@ -215,7 +215,7 @@ for (const javaScriptEnabled of [true, false]) {
       await theirs.goto('/sign-in/device?child');
       await theirs.getByRole('button', { name: 'Show a code' }).click();
       await findsIt(other, theirs);
-      await expect(other.getByText('They have to sign out there first.')).toBeVisible();
+      await expect(other.getByText('They first have to sign out there')).toBeVisible();
       await expect(other.getByRole('radio')).toHaveCount(0);
       if (javaScriptEnabled) await expectAccessible(other, 'refused');
 

@@ -83,7 +83,7 @@ export const load = (async (event) => {
   const { device: found, problem } = await asking(event);
   const { children, ofAge } = await childrenOf(event.locals, session);
   // Someone else guards a child on it, so nobody is offered for it (§7, clarification).
-  const refused = found?.shared === 'not-allowed' && (found.forChild || children !== null);
+  const refused = found?.shared === 'not-allowed' && children !== null;
   // That children use it is only for who could put one on it.
   const shared = found?.shared === 'guards-all' && children !== null;
   const device = found && { ...found, shared: undefined };

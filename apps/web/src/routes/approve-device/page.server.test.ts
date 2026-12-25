@@ -352,11 +352,13 @@ describe('signing in a new device from another one (ADR-0010 §4)', () => {
   it('says nothing of the children on a device to someone who guards none (§7)', async () => {
     const { device } = await phone();
     const adult = new Device('192.0.2.1', device.session, { ...on, 'children-accounts': true });
-    const { code } = await laptop({ before: (asking) => put(asking, [], true) });
-    await outcome(() => link(adult.event(`/approve-device/${code}`)));
-    const page = await outcome(() => load(adult.event('/approve-device')));
-    expect(page).toMatchObject({ refused: false, shared: false, device: { code } });
-    expect(JSON.stringify(page)).not.toContain('not-allowed');
+    for (const child of [false, true]) {
+      const { code } = await laptop({ child, before: (asking) => put(asking, [], true) });
+      await outcome(() => link(adult.event(`/approve-device/${code}`)));
+      const page = await outcome(() => load(adult.event('/approve-device')));
+      expect(page).toMatchObject({ refused: false, shared: false, device: { code } });
+      expect(JSON.stringify(page)).not.toContain('not-allowed');
+    }
   });
 
   it('offers someone who guards no child nothing for a device that asked for a parent (§4)', async () => {
