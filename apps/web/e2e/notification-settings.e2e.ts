@@ -188,6 +188,8 @@ test('what a guardian is always told of a child shows as a locked row, once chil
   await page.reload();
   await expect(page.getByText(name)).toBeVisible();
   await expect(page.getByText('Always by push and e-mail')).toBeVisible();
+  // Unlike what the page says of everything else (ADR-0014 §2, clarification).
+  await expect(page.getByText('it isn’t in a household’s notifications')).toBeVisible();
   await expect(page.getByLabel(name)).toHaveCount(0);
   await expectAccessible(page, 'the locked row about a child');
 });

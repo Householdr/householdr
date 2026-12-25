@@ -1033,7 +1033,7 @@
   "notification-settings.guardianship-ended-why": "Je hoeft niets te doen, dus het wordt nooit gepusht of gemaild.",
   "notification-settings.child-account": "Je kind is uit een huishouden verwijderd of beheert het eigen account nu zelf",
   "notification-settings.child-account-channel": "Altijd per push en e-mail",
-  "notification-settings.child-account-why": "Zodat je het altijd hoort, wat je hier ook kiest.",
+  "notification-settings.child-account-why": "Zodat je het altijd hoort, wat je hier ook kiest. Je kunt het teruglezen in de e-mail: het staat niet bij de meldingen van een huishouden.",
   "notification-settings.came-of-age": "Een kind is 18 geworden",
   "notification-settings.came-of-age-who": "Voor hoofden. Wie anders het ouderlijk gezag over het kind heeft, ziet het alleen in de app.",
   "notification-settings.security": "Berichten over beveiliging en je account",

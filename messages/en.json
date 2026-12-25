@@ -1033,7 +1033,7 @@
   "notification-settings.guardianship-ended-why": "There’s nothing to do, so it’s never pushed or e-mailed.",
   "notification-settings.child-account": "Your child was removed from a household, or now runs their own account",
   "notification-settings.child-account-channel": "Always by push and e-mail",
-  "notification-settings.child-account-why": "So you always hear of it, whatever you choose here.",
+  "notification-settings.child-account-why": "So you always hear of it, whatever you choose here. The e-mail is what you can read again: it isn’t in a household’s notifications.",
   "notification-settings.came-of-age": "A child turned 18",
   "notification-settings.came-of-age-who": "For heads. Anyone else with parental responsibility for the child sees it only in the app.",
   "notification-settings.security": "Security and account messages",
