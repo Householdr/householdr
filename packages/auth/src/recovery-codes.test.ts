@@ -4,7 +4,7 @@ import { and, eq } from 'drizzle-orm';
 import * as v from 'valibot';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Cookie } from './cookies';
-import { recoveryCode, recoveryCodesLeft, useRecoveryCode } from './recovery-codes';
+import { codeHash, recoveryCode, recoveryCodesLeft, useRecoveryCode } from './recovery-codes';
 import { currentSession } from './sessions';
 import { signInWithPassword } from './sign-in';
 import {
@@ -60,7 +60,8 @@ describe('recovery codes (ADR-0030 §1)', () => {
     expect(new Set(codes).size).toBe(10);
     for (const code of codes) expect(code).toMatch(/^[A-Z2-9]{4}(-[A-Z2-9]{4}){3}$/);
     const rows = await stored(id);
-    expect(rows).toHaveLength(10);
+    const hashes = await Promise.all(codes.map((code) => codeHash(id, code)));
+    expect(rows.map(({ hash }) => hash).sort()).toEqual(hashes.sort());
     for (const code of codes) expect(JSON.stringify(rows)).not.toContain(code);
   });
 
