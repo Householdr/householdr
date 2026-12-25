@@ -114,6 +114,16 @@ describe('makeWay (ADR-0010 §6, §7, clarifications)', () => {
     expect(await exists(robin)).toBe(false);
   });
 
+  it('forgets the children once a guardian signed every one of them out elsewhere', async () => {
+    const tablet = new Tablet();
+    const mia = await tablet.start(await signIn(await child('Mia')));
+    await tablet.start(await signIn(await adult(), { approved: false }));
+    expect(tablet.resting).toBeDefined();
+    await context.db.delete(sessions).where(eq(sessions.id, mia.id));
+    await tablet.start(await signIn(await adult(), { approved: false }));
+    expect(tablet.resting).toBeUndefined();
+  });
+
   it('puts nobody on it who signed in another way, nor anyone with an account of their own', async () => {
     const tablet = new Tablet();
     const passkey = await tablet.start(await signIn(await child('Mia'), { approved: false }));

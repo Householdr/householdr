@@ -132,6 +132,8 @@ for (const javaScriptEnabled of [true, false]) {
       await theirs.goto('/signed-in');
       await expect(theirs.getByRole('button', { name: 'Sign out' })).toHaveCount(0);
       await expect(theirs.getByText('Add a passkey')).toHaveCount(0);
+      const security = theirs.getByRole('link', { name: 'Security', exact: true });
+      await expect(security).toHaveAttribute('href', '/security');
       await checked(theirs, 'who is signed in on the tablet');
 
       // Their parent signs in on it, reads that they stay, and leaves it to them.

@@ -141,7 +141,8 @@ export async function makeWay(
   const { db } = context;
   const { child, resting } = await allResting(context, browser);
   if (browser.session && !child) await replaceSession(context, browser.session, started);
-  if (resting.length === 0) return null;
+  // None left, so a cookie that still holds some says so no longer.
+  if (resting.length === 0) return browser.resting ? cookieOf([]) : null;
   const value = started.find(({ name }) => name === sessionCookie)?.value;
   const id = value === undefined ? undefined : await sessionOf(context, value);
   const [put] = id === undefined ? [] : await onDevice(context, [id]);

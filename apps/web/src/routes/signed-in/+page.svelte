@@ -27,6 +27,12 @@
     >
       {m['change-child.title']()}
     </a>
+    <a
+      href={resolve('/security')}
+      class="flex min-h-11 items-center self-start underline underline-offset-4"
+    >
+      {m['security.title']()}
+    </a>
   {:else}
     <section aria-labelledby="not-you" class="flex flex-col gap-4">
       <h2 id="not-you" class="text-lg font-semibold">{m['signed-in.not-you']()}</h2>
