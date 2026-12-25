@@ -1,5 +1,5 @@
 import { scrypt } from 'node:crypto';
-import { recoveryCodes } from '@householdr/db';
+import { credentials, recoveryCodes } from '@householdr/db';
 import { idleQueue } from '@householdr/db/testing';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -58,10 +58,15 @@ describe('hashing (ADR-0010 §2, ADR-0030 §1)', () => {
   it('takes one hash to sign in, with or without an account at the address', async () => {
     const email = 'robin@example.org';
     await createTestAccount(test.context.auth, { email, password });
+    // As after signing up with a passkey.
+    const passkeysOnly = 'sam@example.org';
+    const id = await createTestAccount(test.context.auth, { email: passkeysOnly, password });
+    await test.context.db.delete(credentials).where(eq(credentials.userId, id));
     const context = { ...test.context, queue: idleQueue };
     for (const [address, typed, ok] of [
       [email, password, true],
       [email, 'not the right password', false],
+      [passkeysOnly, password, false],
       ['nobody@example.org', password, false],
     ] as const) {
       vi.mocked(scrypt).mockClear();

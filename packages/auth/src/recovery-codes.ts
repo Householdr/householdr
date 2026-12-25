@@ -34,15 +34,25 @@ export const recoveryCode = v.pipe(
  */
 export const codeHash = (accountId: string, code: string) => slowHash(code, accountId);
 
-/**
- * Gives the account ten new recovery codes in place of any it has, inside `tx`, which holds the
- * account or creates it (ADR-0030 §1). They are returned to be shown once: only hashes are stored.
- */
-export async function giveRecoveryCodes(tx: Transaction, accountId: string): Promise<string[]> {
+/** Ten new codes for the account and what each is stored as, to make before a transaction. */
+export async function newRecoveryCodes(accountId: string) {
   const codes = Array.from({ length: 10 }, newCode);
   const rows = await Promise.all(
     codes.map(async (code) => ({ accountId, hash: await codeHash(accountId, code) })),
   );
+  return { codes, rows };
+}
+
+/**
+ * Gives the account ten new recovery codes in place of any it has, inside `tx`, which holds the
+ * account or creates it (ADR-0030 §1). They are returned to be shown once: only hashes are stored.
+ */
+export async function giveRecoveryCodes(
+  tx: Transaction,
+  accountId: string,
+  made?: Awaited<ReturnType<typeof newRecoveryCodes>>,
+): Promise<string[]> {
+  const { codes, rows } = made ?? (await newRecoveryCodes(accountId));
   await tx.delete(recoveryCodes).where(eq(recoveryCodes.accountId, accountId));
   await tx.insert(recoveryCodes).values(rows);
   return codes;
@@ -116,7 +126,7 @@ export async function useRecoveryCodeOf(
  * nobody runs out (ADR-0030 §1); where those can't be shown, `keepLast` refuses it instead.
  */
 export async function useRecoveryCode(
-  { db }: { db: Database | Transaction },
+  { db }: { db: Database },
   accountId: string,
   code: string,
   options?: UseOptions,
