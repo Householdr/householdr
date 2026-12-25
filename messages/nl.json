@@ -740,6 +740,8 @@
   "start.failed": "Starten is niet gelukt",
   "start.invalid": "Kies wanneer je wilt starten.",
   "start.already-started": "Iemand anders heeft het huishouden net gestart, dus er is niets veranderd.",
+  "start.tasks-gone": "Het huishouden heeft geen taken meer, dus er is niets veranderd.",
+  "start.no-tasks": "Je huishouden heeft minstens één taak nodig voor het kan starten.",
   "start.started": "Je huishouden is gestart.",
   "activity.completion-logged": [
     {

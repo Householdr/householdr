@@ -237,7 +237,8 @@ interface Draft {
  * Gathers the week's tasks, members and occurrences, runs the domain over them, and stores the
  * plan; or, for a week the household is away for entirely, removes any draft of it. Returns the
  * plan's id, if it has one. A week drafted once it has begun, as when a household starts now, is
- * planned for the days left: the days already gone count as days away (ADR-0007 §3).
+ * planned for the time left: the days already gone count as days away, and what closed earlier today
+ * is left out (ADR-0007 §3).
  */
 export async function draftWeek(tx: Transaction, draft: Draft): Promise<string | undefined> {
   const { householdId, planning, week } = draft;
@@ -264,7 +265,7 @@ export async function draftWeek(tx: Transaction, draft: Draft): Promise<string |
     // Days away since a "since last done" clock started don't count towards it (§8): those periods
     // too, which end before the week and change nothing else about it.
     away: await awaySince(tx, clocksFrom(household) ?? week.start, week),
-    today,
+    now: draft.now,
   });
   if (!weekResult.planned) {
     if (draft.replacing) await removeDraft(tx, draft.replacing);

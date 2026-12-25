@@ -1,4 +1,5 @@
-import { createHousehold, membership, startHousehold } from '@householdr/application';
+import { createHousehold, membership } from '@householdr/application';
+import { startWithTask } from '@householdr/application/testing';
 import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
 import { isHttpError, isRedirect } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -97,7 +98,7 @@ describe('setting up a household, step by step (ADR-0007 §2, clarification)', (
   it('is over once the household has started', async () => {
     const locals = await inSetup();
     const { db, clock } = test.context;
-    await startHousehold({ db, clock, ...locals.membership }, { when: 'week start' });
+    await startWithTask({ db, clock, ...locals.membership }, 'week start');
     expect(await resumed(locals)).toBe('…');
     expect(await finished(locals, '4')).toBe('…');
     expect(await shown(locals)).toEqual({ setup: null });

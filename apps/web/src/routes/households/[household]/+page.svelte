@@ -264,8 +264,9 @@
     </section>
   {/if}
 
-  <!-- The last step of setting up, for heads, until the household has started (ADR-0007 §2). -->
-  {#if data.mayStart}
+  <!-- The last step of setting up, for heads, once there is a task and until the household has
+       started (ADR-0007 §2, clarification). -->
+  {#if data.mayStart && data.hasTasks}
     <section aria-labelledby="start" class="flex flex-col gap-4 rounded-lg border p-4">
       <h2 id="start" class="text-lg font-semibold">{m['household.start-title']()}</h2>
       <p>{m['household.start-intro']()}</p>

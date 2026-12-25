@@ -740,6 +740,8 @@
   "start.failed": "Starting didn’t work",
   "start.invalid": "Choose when to start.",
   "start.already-started": "Someone else started the household just now, so nothing changed.",
+  "start.tasks-gone": "The household has no tasks any more, so nothing changed.",
+  "start.no-tasks": "Your household needs at least one task before it can start.",
   "start.started": "Your household has started.",
   "activity.completion-logged": [
     {

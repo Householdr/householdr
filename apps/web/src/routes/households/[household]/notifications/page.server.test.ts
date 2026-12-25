@@ -10,9 +10,13 @@ import {
   membership,
   publishPlan,
   queueDueReminders,
-  startHousehold,
 } from '@householdr/application';
-import { recordingLogger, settableClock, settableFlags } from '@householdr/application/testing';
+import {
+  recordingLogger,
+  settableClock,
+  settableFlags,
+  startWithTask,
+} from '@householdr/application/testing';
 import { createTestAccount, startTestQueue, testSignInContext } from '@householdr/auth/testing';
 import { isHttpError } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -69,7 +73,7 @@ const household = async () => {
   const member = await membership(test.context, accountId, created.householdId);
   if (!member) throw new Error('Not a member');
   const head = { householdId: created.householdId, member: { ...member, twoFactor: true } };
-  await startHousehold({ ...test.context, ...head }, { when: 'week start' });
+  await startWithTask({ ...test.context, ...head }, 'week start');
   return head;
 };
 
