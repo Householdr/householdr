@@ -231,7 +231,7 @@ describe('weekOccurrences, household away (ADR-0005 §5, clarification)', () => 
       tasks: [dishes, vacuum, bins],
       away: [away('2026-10-12', '2026-10-14')],
     });
-    expect(result.skipped).toEqual([
+    expect(result.skipped.map((o) => o.id)).toEqual([
       'bins@2026-10-13',
       'dishes@2026-10-12',
       'dishes@2026-10-13',
