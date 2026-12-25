@@ -16,6 +16,7 @@ import { error, fail } from '@sveltejs/kit';
 import { m } from '#lib/paraglide/messages.js';
 import { getLocale } from '#lib/paraglide/runtime.js';
 import { authContext } from '#lib/server/auth.js';
+import { mayChangeChild } from '#lib/server/children-on-device.js';
 import { qrCode } from '#lib/server/qr-code.js';
 import { daysUntil, recoveryWaitDays } from '#lib/server/recovery-wait.js';
 import { newestOf, whatsNewEntries } from '#lib/server/whats-new.js';
@@ -101,6 +102,8 @@ export const load = (async ({ locals, url, cookies }) => {
     restored: url.searchParams.has('restored'),
     you: context.member.id,
     firstRound: rounds.offered,
+    // Whether another child may go on here, on a device several use (ADR-0010 §7).
+    mayChangeChild: await mayChangeChild(locals),
     // Null for a child, and without entries: the page then has no link to them (ADR-0032).
     whatsNew:
       locals.session &&

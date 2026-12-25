@@ -1,5 +1,12 @@
 import { randomBytes } from 'node:crypto';
-import { signOut, type Cookie, type SessionsContext } from '@householdr/auth';
+import {
+  makeWay,
+  restingCookie,
+  sessionCookie,
+  type Browser,
+  type Cookie,
+  type SignInContext,
+} from '@householdr/auth';
 import type { Cookies, RequestEvent } from '@sveltejs/kit';
 
 /**
@@ -31,18 +38,29 @@ export function keepBrowser(cookies: Cookies, { browser }: { browser: string }) 
   cookies.set(browserCookie.name, browser, browserCookie.options);
 }
 
+/** Who is signed in on this browser, and the children resting there (ADR-0010 §7, clarification). */
+export const browserOf = ({
+  cookies,
+  locals,
+}: Pick<RequestEvent, 'cookies' | 'locals'>): Browser => ({
+  session: locals.session,
+  using: cookies.get(sessionCookie),
+  resting: cookies.get(restingCookie),
+});
+
 /**
  * Signs this browser in with the new session's cookies, however it signed in. The session it had
  * until then ends, whichever account it is of, since nothing holds it any more (ADR-0010 §6,
- * clarification).
+ * clarification); only that of a child on the device rests, with the others there (§7, clarification).
  */
 export async function startSession(
   { cookies, locals }: Pick<RequestEvent, 'cookies' | 'locals'>,
-  context: SessionsContext,
+  context: Pick<SignInContext, 'auth' | 'db' | 'clock'>,
   started: Cookie[],
   client: { browser: string },
 ) {
-  if (locals.session) await signOut(context, locals.session);
-  for (const cookie of started) cookies.set(cookie.name, cookie.value, cookie.options);
+  const resting = await makeWay(context, browserOf({ cookies, locals }), started);
+  for (const cookie of [...started, ...(resting ? [resting] : [])])
+    cookies.set(cookie.name, cookie.value, cookie.options);
   keepBrowser(cookies, client);
 }

@@ -376,8 +376,26 @@ A child can take part in three ways, in increasing independence:
   them is a tap. By approving a shared device, the guardian accepts that the children on it can open
   each other's view; completions still record who logged them.
 
-  > **Not built yet (2026-12-24):** one device holds one session. To change to another child, the one
-  > who is signed in signs out, and the other signs in with their passkey or is approved again.
+  > **Clarification (2026-12-25):** one rule: a guardian's **approval** puts a child on the device, and
+  > a **tap** only changes which of those children is using it. A tap proves nothing about who taps.
+  >
+  > - Each child has a session of their own there. One is in use, and the others **rest**: someone who
+  >   signs in on the device ends no child's session (§6, clarification). Signing out, by the child or
+  >   by a guardian (above), takes only that child off the device. So does whatever else ends the
+  >   session, such as taking the account over (below).
+  > - Whoever approves a child for a device that others use must be a guardian of **every** child on it,
+  >   as they can open each other's account from then on. Otherwise that child isn't signed in.
+  > - Someone who signs in **another way**, such as an adult or a child with a passkey, isn't on the
+  >   device: nobody opens their account with a tap, and they open nobody's.
+  > - With nobody signed in, the sign-in page shows the **names** of the children on the device, and a
+  >   tap goes on as one of them. That is what the guardian accepts for a device at home: whoever holds
+  >   it sees those names and can open those accounts, until the child is signed out there.
+  > - The 10 minutes after an approval, in which a passkey can be added or the account taken over (below)
+  >   without another factor, end for a child once a tap opens their account.
+  > - Someone who turns **18** stays on the device as they were, until they give the account an address
+  >   (below), which ends every session.
+  > - A device holds at most **10** children. Beyond that, the one who hasn't used it for longest is
+  >   signed out.
 
 - Guardians see the child's devices and can sign any of them out. Two-factor is not offered: guardians
   are the recovery path.

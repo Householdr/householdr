@@ -392,19 +392,24 @@ export type CollectResult =
   /** Nobody approved it yet. */
   | { ok: false; error: 'waiting' }
   /** It expired or was used, its approval lapsed, or this browser never asked. */
-  | { ok: false; error: 'expired' };
+  | { ok: false; error: 'expired' }
+  /** Whoever approved it doesn't guard every other child on the device (§7, clarification). */
+  | { ok: false; error: 'others' };
 
 /**
  * Signs in the browser with `secret`, once, if its request was approved (ADR-0010 §4). The session
  * doesn't count as a recent sign-in (§4, clarification), and is recorded as from `client`
  * (ADR-0012 §2). The account is held first, so a recovery that ends every session either comes
  * before it, and the approval is gone, or after it, and ends this session too (§8). Whoever approved
- * a child's device must still be their guardian (§9).
+ * a child's device must still be their guardian (§9), and that of the accounts in `others`, the
+ * children on the device already, as they can open each other's from then on (§7, clarification). If
+ * they aren't, the approval is used up.
  */
 export async function collectSession(
   context: DeviceSignInContext,
   secret: string | undefined,
   client: Client,
+  { others = [] }: { others?: string[] } = {},
 ): Promise<CollectResult> {
   const own = usable(secret);
   const request = own && (await openRequest(context, own));
@@ -440,6 +445,15 @@ export async function collectSession(
         )
         .returning({ id: deviceRequests.id });
       if (used.length === 0) return { ok: false, error: 'expired' };
+      if (approver.account !== accountId) {
+        const guards = { db: tx, clock: context.clock };
+        for (const other of others) {
+          if (other === accountId) continue;
+          if (!(await canForGuarded(guards, approver.account, 'device.approve', other))) {
+            return { ok: false, error: 'others' };
+          }
+        }
+      }
       const auth = createAuth({ db: tx, ...librarySettings(context.auth), clearExpired: false });
       const { headers } = await auth.api.startApprovedSession({
         body: { accountId },

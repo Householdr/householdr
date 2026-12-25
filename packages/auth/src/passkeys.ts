@@ -118,6 +118,7 @@ export async function approvedByGuardian(
       and(
         eq(sessions.id, session.id),
         eq(sessions.approved, true),
+        eq(sessions.tapped, false),
         gt(sessions.createdAt, new Date(since.epochMilliseconds)),
         accounts.managed,
       ),

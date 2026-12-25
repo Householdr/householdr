@@ -16,12 +16,15 @@
     return data.child ? m['device.child-page-title']() : m['device.page-title']();
   });
 
+  /** Why a code ended without signing in, in words (CODE-13). */
+  const endings = { expired: m['device.expired'], others: m['device.others'] };
+
   /** The error code of what was asked, in words (CODE-13). */
   const problem = $derived.by(() => {
     if (form?.error === 'limit') return m['device.limit']();
     // Only while the code is there: once it expired, the page says that instead.
     if (form?.error === 'waiting' && data.asked) return m['device.waiting']();
-    if (form?.error === 'expired') return m['device.expired']();
+    if (form?.error === 'expired' || form?.error === 'others') return endings[form.error]();
     return undefined;
   });
 </script>
@@ -42,7 +45,7 @@
     {/if}
   {/key}
   <p role="status" class="empty:-mb-6">
-    {wait.expired && !problem ? m['device.expired']() : ''}
+    {wait.ended && !problem ? endings[wait.ended]() : ''}
   </p>
 
   {#if data.asked}

@@ -5186,6 +5186,34 @@
     "note": "Link on the sign-in page, on a child's own phone or tablet, to the page with a code a parent or guardian approves.",
     "needsReview": ["nl"]
   },
+  "change-child.page-title": {
+    "note": "Title of change-child.title’s page.",
+    "needsReview": ["nl"]
+  },
+  "change-child.title": {
+    "note": "Heading of the page where a child on a shared device, such as a tablet, changes to another; and above the children’s names on the sign-in page.",
+    "needsReview": ["nl"]
+  },
+  "change-child.now": {
+    "note": "Who is signed in, on change-child.title’s page.",
+    "needsReview": ["nl"]
+  },
+  "change-child.open": {
+    "note": "Button that opens the account of a child on this device. {name} is the child’s.",
+    "needsReview": ["nl"]
+  },
+  "change-child.nobody": {
+    "note": "On change-child.title’s page when no other child is on the device.",
+    "needsReview": ["nl"]
+  },
+  "change-child.gone": {
+    "note": "After change-child.open for a child whose session ended meanwhile.",
+    "needsReview": ["nl"]
+  },
+  "change-child.link": {
+    "note": "Link for a child on a device that several children use, to change-child.title’s page.",
+    "needsReview": ["nl"]
+  },
   "device.page-title": {
     "note": "Page title on the device that wants to sign in.",
     "needsReview": ["nl"]
@@ -5252,6 +5280,10 @@
   },
   "device.expired": {
     "note": "When the code is older than 10 minutes, was used, or its approval ended.",
+    "needsReview": ["nl"]
+  },
+  "device.others": {
+    "note": "Under device.failed, on a child’s device that other children use: whoever approved it can’t add a child there. It never says why.",
     "needsReview": ["nl"]
   },
   "device.child-page-title": {

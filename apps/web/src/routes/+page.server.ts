@@ -5,6 +5,7 @@ import {
 } from '@householdr/application';
 import { redirect } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
+import { mayChangeChild } from '#lib/server/children-on-device.js';
 import type { PageServerLoad } from './$types';
 
 /**
@@ -38,5 +39,7 @@ export const load = (async ({ locals, url }) => {
     })),
     left,
     closed,
+    // Whether another child may go on here, on a device several use (ADR-0010 §7).
+    mayChangeChild: await mayChangeChild(locals),
   };
 }) satisfies PageServerLoad;

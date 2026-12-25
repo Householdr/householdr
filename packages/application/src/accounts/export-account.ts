@@ -160,6 +160,7 @@ async function aboutAccount(db: Database, account: string, now: Date) {
         lastUsedAt: sessions.updatedAt,
         until: sessions.expiresAt,
         approvedOnOtherDevice: sessions.approved,
+        openedByTap: sessions.tapped,
       })
       .from(sessions)
       .where(eq(sessions.userId, account))

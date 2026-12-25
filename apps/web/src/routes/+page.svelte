@@ -88,4 +88,12 @@
     {m['account.title']()}
   </a>
   <a href={resolve('/security')} class="underline underline-offset-4">{m['security.title']()}</a>
+  {#if data.mayChangeChild}
+    <a
+      href={resolve('/change-child')}
+      class="flex min-h-11 items-center self-start underline underline-offset-4"
+    >
+      {m['change-child.link']()}
+    </a>
+  {/if}
 </main>
