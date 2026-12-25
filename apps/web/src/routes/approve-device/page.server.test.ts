@@ -13,7 +13,14 @@ import {
   type PasskeysContext,
   type Session,
 } from '@householdr/auth';
-import { createTestAccount, startTestQueue, testSignInContext } from '@householdr/auth/testing';
+import {
+  createTestAccount,
+  hereAndElsewhere,
+  onlyElsewhere,
+  signedInBrowser,
+  startTestQueue,
+  testSignInContext,
+} from '@householdr/auth/testing';
 import { isActionFailure, isHttpError, isRedirect } from '@sveltejs/kit';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { m } from '#lib/paraglide/messages.js';
@@ -309,6 +316,28 @@ describe('signing in a new device from another one (ADR-0010 §4)', () => {
       { child: false, asked: null },
       '/sign-in/device',
     ]);
+  });
+
+  it('ends the session the new device had once it is signed in, and no other (ADR-0010 §6)', async () => {
+    const signIns = [
+      (device: Device) => polled(device),
+      (device: Device) => outcome(() => ask.collect(device.event('/sign-in/device', {}))),
+    ];
+    for (const signIn of signIns) {
+      const [{ device: approver }, { device, code }] = [await phone(), await laptop()];
+      const { session, left } = await signedInBrowser(context);
+      device.session = session;
+      await signIn(device);
+      expect(await left()).toEqual(hereAndElsewhere);
+      await outcome(() => link(approver.event(`/approve-device/${code}`)));
+      const page = await outcome(() => load(approver.event('/approve-device')));
+      const { id } = (page as { device: { id: string } }).device;
+      await outcome(() =>
+        actions.approve(approver.event('/approve-device', { device: id, account: 'own' })),
+      );
+      expect(['signed-in', '/signed-in']).toContain(await signIn(device));
+      expect(await left()).toEqual(onlyElsewhere);
+    }
   });
 
   it('keeps the code while someone signs in first', async () => {

@@ -3,7 +3,7 @@ import type { ServerResponse } from 'node:http';
 import { stdoutLogger } from '@householdr/adapters';
 import { closedHouseholdOf, householdAccess } from '@householdr/application';
 import { currentSession, sessionCookie, useAccount } from '@householdr/auth';
-import { error, redirect } from '@sveltejs/kit';
+import { error, redirect, type RequestEvent } from '@sveltejs/kit';
 import {
   sequence,
   type Handle,
@@ -85,18 +85,38 @@ export const flag: Handle = ({ event, resolve }) => {
   return resolve(event);
 };
 
+/** Who the request is signed in as now, from its session cookie. */
+const signedInAs = async ({ cookies, request }: RequestEvent) => {
+  const context = await authContext();
+  const { session, cookies: changed } = await currentSession(context.auth, request.headers);
+  for (const cookie of changed) cookies.set(cookie.name, cookie.value, cookie.options);
+  // A suspended account can't be used (ADR-0018 §8, clarifications).
+  return session && (await useAccount(context, session.accountId)) ? session : null;
+};
+
+/**
+ * Waits until all of the request's body is in, which the route still reads itself. A body that is too
+ * large or breaks off is left to the route as well, which meets the same error when it reads it.
+ */
+const complete = (request: Request) =>
+  request
+    .clone()
+    .body?.pipeTo(new WritableStream())
+    .catch(() => undefined);
+
 /**
  * Who the request is signed in as, from its session cookie (ADR-0010 §6, ADR-0023 §2,
- * clarification). Only a request with the cookie needs the database.
+ * clarification). Only a request with the cookie needs the database. One with a body, such as a
+ * form, waits for it once signed in, so that who is asking is looked up when the request is complete.
  */
 export const authenticate: Handle = async ({ event, resolve }) => {
   event.locals.session = null;
   if (event.cookies.get(sessionCookie) !== undefined) {
-    const context = await authContext();
-    const { session, cookies } = await currentSession(context.auth, event.request.headers);
-    for (const cookie of cookies) event.cookies.set(cookie.name, cookie.value, cookie.options);
-    // A suspended account can't be used (ADR-0018 §8, clarifications).
-    if (session && (await useAccount(context, session.accountId))) event.locals.session = session;
+    event.locals.session = await signedInAs(event);
+    if (event.locals.session && event.request.body) {
+      await complete(event.request);
+      event.locals.session = await signedInAs(event);
+    }
   }
   return resolve(event);
 };

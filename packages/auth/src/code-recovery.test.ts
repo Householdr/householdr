@@ -439,10 +439,10 @@ describe('the 7 days after a recovery with a code (ADR-0030 §2)', () => {
   it('leave everything once they are over, as a link does for anyone', async () => {
     const { id, email } = await recovered();
     const token = await linkFor(id, email);
-    const now = Temporal.Now.instant();
+    const over = Temporal.Now.instant().subtract({ minutes: 1 });
     await context.db
       .update(accounts)
-      .set({ waitsUntil: new Date(now.epochMilliseconds) })
+      .set({ waitsUntil: new Date(over.epochMilliseconds) })
       .where(eq(accounts.id, id));
     expect(await resetLink(context, token)).toMatchObject({ undoes: false });
     expect(await setNewPassword(context, { token, password }, client)).toEqual({ ok: true });
