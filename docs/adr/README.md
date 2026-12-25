@@ -37,6 +37,7 @@
 | [0033](0033-ending-a-childs-managed-account.md) | Ending a child's managed account | Accepted |
 | [0034](0034-no-household-average.md) | No household average of how hard tasks are | Accepted |
 | [0035](0035-members-are-told-when-their-household-closes.md) | Members are told when their household closes | Accepted |
+| [0036](0036-a-household-of-one.md) | A household of one | Draft |
 
 ## Planned
 
