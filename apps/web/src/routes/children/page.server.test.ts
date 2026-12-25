@@ -66,7 +66,12 @@ const given = async (
   const url = new URL('https://householdr.example.org/children');
   const request = new Request(url, { method: 'POST', body });
   try {
-    return await route({ locals: { flags, session }, url, request } as never);
+    return await route({
+      locals: { flags, session },
+      url,
+      request,
+      cookies: { get: () => undefined },
+    } as never);
   } catch (thrown) {
     if (isHttpError(thrown)) return thrown.status;
     if (isRedirect(thrown)) return thrown.location;

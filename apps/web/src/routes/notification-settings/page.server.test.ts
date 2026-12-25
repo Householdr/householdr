@@ -37,7 +37,9 @@ const outcome = async <T>(work: () => Promise<T>) => {
 };
 
 const opened = (locals: object) =>
-  outcome(() => load({ locals } as unknown as Parameters<typeof load>[0]));
+  outcome(() =>
+    load({ locals, cookies: { get: () => undefined } } as unknown as Parameters<typeof load>[0]),
+  );
 
 const saved = (locals: object, fields: Record<string, string>) => {
   const body = new FormData();
@@ -88,6 +90,7 @@ describe('the notification settings page (ADR-0014 §3)', () => {
       // No reminders, as `on` leaves their switch out.
       offered: ['plan.published', 'plan.changed', 'swaps', 'plan.drafted', 'head', 'came-of-age'],
       // No push on an instance without a VAPID key (ADR-0014 §7, clarification).
+      shares: false,
       needsAddress: false,
       push: null,
     });
@@ -111,6 +114,7 @@ describe('the notification settings page (ADR-0014 §3)', () => {
         version: 2,
       },
       offered: ['plan.published', 'plan.changed', 'swaps', 'plan.drafted', 'head', 'came-of-age'],
+      shares: false,
       needsAddress: false,
       push: null,
     });

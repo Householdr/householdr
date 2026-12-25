@@ -258,6 +258,8 @@ describe('who a request is signed in as (ADR-0010 §6)', () => {
       id: expect.any(String) as string,
       accountId,
       culture: 'en-BE',
+      managed: false,
+      approved: false,
     });
   });
 

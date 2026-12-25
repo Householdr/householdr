@@ -487,6 +487,11 @@ home screen) at the moments it would have helped, at most once a week.
 > ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §6), turning two-factor on or
 > signing in again. It then goes on with the new session.
 
+> **Clarification (2026-12-25):** a browser has one push subscription. On a device that several
+> children use ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §7, clarification)
+> push therefore works for **one child at a time**: whoever turned it on last. Their pushes keep coming
+> while another child uses the device. The settings page says so there.
+
 ### 8. Promotional communication: product news and offers
 
 The platform needs a way to tell people about new features and about offers such as a discount on

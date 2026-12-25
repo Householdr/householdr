@@ -1,6 +1,7 @@
 import { askedToSignIn, askToSignIn, deviceCookie } from '@householdr/auth';
 import { fail, redirect } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
+import { everyChildHere } from '#lib/server/children-on-device.js';
 import { collect, needsDeviceSignIn } from '#lib/server/device-sign-in.js';
 import { qrCode } from '#lib/server/qr-code.js';
 import type { Actions, PageServerLoad } from './$types';
@@ -30,7 +31,9 @@ export const actions = {
     };
     const forChild = isChilds(locals, url);
     const secret = cookies.get(deviceCookie);
-    const result = await askToSignIn(await authContext(), secret, client, { forChild });
+    const children = (await everyChildHere({ cookies, locals })).map(({ id }) => id);
+    const asking = { forChild, children };
+    const result = await askToSignIn(await authContext(), secret, client, asking);
     if (!result.ok) return fail(429, { error: result.error });
     cookies.set(result.cookie.name, result.cookie.value, result.cookie.options);
     // Loads anew, so that sending the page again asks for no other code.

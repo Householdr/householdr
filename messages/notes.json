@@ -122,6 +122,18 @@
     "note": "Button at the end of every page that signs the member out on this device; also next to each other signed-in device, to sign that one out.",
     "needsReview": ["nl"]
   },
+  "security.sign-out-child": {
+    "note": "Beside the button that signs a child out of the device in hand.",
+    "needsReview": ["nl"]
+  },
+  "security.sign-out-adult": {
+    "note": "The same, for someone who turned 18 and has no parent or guardian in Householdr any more.",
+    "needsReview": ["nl"]
+  },
+  "security.children-stay": {
+    "note": "Beside the button to sign out, to an adult who signed in on a device that children share.",
+    "needsReview": ["nl"]
+  },
   "security.sign-out-others": {
     "note": "Button that signs out every device but the one in use.",
     "needsReview": ["nl"]
@@ -144,6 +156,10 @@
   },
   "security.passkeys-intro": {
     "note": "Explains what a passkey is, in one line.",
+    "needsReview": ["nl"]
+  },
+  "security.passkeys-shared": {
+    "note": "To a child on a device that several children use.",
     "needsReview": ["nl"]
   },
   "security.no-passkeys": {
@@ -3046,6 +3062,10 @@
     "note": "Under “Push on this device”: what push does, that it is per device, and that it goes with the device's session (ADR-0014 §7, clarification).",
     "needsReview": ["nl"]
   },
+  "notification-settings.push-shared": {
+    "note": "On a device that several children use.",
+    "needsReview": ["nl"]
+  },
   "notification-settings.push-on": {
     "note": "Status: this device receives push notifications.",
     "needsReview": ["nl"]
@@ -5214,12 +5234,16 @@
     "note": "On change-child.title’s page when no other child is on the device.",
     "needsReview": ["nl"]
   },
-  "change-child.gone": {
-    "note": "After change-child.open for a child whose session ended meanwhile.",
+  "change-child.add": {
+    "note": "A link on the page of the children on a device: a parent or guardian then approves the device for one more child.",
     "needsReview": ["nl"]
   },
-  "change-child.link": {
-    "note": "Link for a child on a device that several children use, to change-child.title’s page.",
+  "change-child.other": {
+    "note": "A link on the page of the children on a device, for an adult or anyone else with an account of their own.",
+    "needsReview": ["nl"]
+  },
+  "change-child.gone": {
+    "note": "After change-child.open for a child whose session ended meanwhile.",
     "needsReview": ["nl"]
   },
   "device.page-title": {
@@ -6162,6 +6186,14 @@
     "note": "In place of the button that approves, for someone who can approve for no child, when a child's device asked (ADR-0010 §4). The quoted words are those of the link on the sign-in page.",
     "needsReview": ["nl"]
   },
+  "approve-device.shared": {
+    "note": "To a parent or guardian who is about to put another child on a shared device.",
+    "needsReview": ["nl"]
+  },
+  "approve-device.others": {
+    "note": "To a parent or guardian who doesn’t look after every child on the device. Never say whose children they are.",
+    "needsReview": ["nl"]
+  },
   "children.page-title": {
     "note": "Page title of a guardian's page with their children's devices and passkeys.",
     "needsReview": ["nl"]
@@ -6924,6 +6956,10 @@
   },
   "take-over.intro-adult": {
     "note": "On the security page, instead of take-over.intro, for someone who turned 18 while a guardian still managed their account (ADR-0010 §7).",
+    "needsReview": ["nl"]
+  },
+  "take-over.shared": {
+    "note": "Follows take-over.intro-adult, for someone who turned 18 on a device that several children use.",
     "needsReview": ["nl"]
   },
   "take-over.no-passkey": {

@@ -407,6 +407,10 @@
       <p>
         {data.takeOver.by === 'adult' ? m['take-over.intro-adult']() : m['take-over.intro']()}
       </p>
+      {#if data.takeOver.by === 'adult' && data.shares}
+        <!-- As it was before they turned 18, until the account has an address (ADR-0010 §7). -->
+        <p>{m['take-over.shared']()}</p>
+      {/if}
       {#key form}
         {#key passkeys.attempts}
           {#if emailProblem}
@@ -623,6 +627,9 @@
         {m['security.passkeys']()}
       </h2>
       <p>{m['security.passkeys-intro']()}</p>
+      {#if data.shares}
+        <p>{m['security.passkeys-shared']()}</p>
+      {/if}
       {#key form}
         {#if passkeysProblem}
           <ErrorSummary heading={m['security.passkey-remove-failed']()} message={passkeysProblem} />
@@ -972,5 +979,15 @@
         {/if}
       {/if}
     </section>
+  {/if}
+
+  {#if data.signingOut}
+    <!-- Right before the button to sign out, which a managed account has only here: nobody comes back
+         by themselves with a password (ADR-0010 §7, clarification). -->
+    <p>
+      {data.signingOut === 'adult'
+        ? m['security.sign-out-adult']()
+        : m['security.sign-out-child']()}
+    </p>
   {/if}
 </main>

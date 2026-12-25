@@ -6,6 +6,7 @@ import {
 import { notificationCategories } from '@householdr/domain';
 import { error, redirect } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
+import { sharesDevice } from '#lib/server/children-on-device.js';
 import { formValues, offeredNow, savePreferences } from '#lib/server/notification-form.js';
 import { pushPublicKey } from '#lib/server/push.js';
 import type { Actions, PageServerLoad } from './$types';
@@ -20,7 +21,7 @@ async function accountContext(locals: App.Locals) {
   return { db, clock, account: locals.session.accountId, session: locals.session.id };
 }
 
-export const load = (async ({ locals }) => {
+export const load = (async ({ cookies, locals }) => {
   const context = await accountContext(locals);
   const result = await notificationPreferencesOf(context);
   // Whether this device has push on: the key to subscribe with, and what this session holds
@@ -33,6 +34,8 @@ export const load = (async ({ locals }) => {
     // Someone who turned 18 first gives the account an address of their own (ADR-0010 §7).
     needsAddress: !result.ok && (await mayTakeOver(context, context.account)) === 'adult',
     offered: offeredNow(locals, notificationCategories),
+    // Push reaches one child at a time on a device several use (ADR-0010 §7, clarification).
+    shares: await sharesDevice({ cookies, locals }),
     push: publicKey && device?.ok ? { publicKey, endpoints: device.endpoints } : null,
   };
 }) satisfies PageServerLoad;

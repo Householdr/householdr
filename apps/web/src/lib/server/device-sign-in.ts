@@ -1,7 +1,8 @@
-import { childUsing, collectSession, deviceCookie, restingOnDevice } from '@householdr/auth';
+import { collectSession, deviceCookie } from '@householdr/auth';
 import { error, type RequestEvent } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
-import { browserOf, clientOf, startSession } from '#lib/server/client.js';
+import { everyChildHere } from '#lib/server/children-on-device.js';
+import { clientOf, startSession } from '#lib/server/client.js';
 
 /** Signing in from another device exists while signing in is released (CODE-20). */
 export function needsDeviceSignIn(locals: App.Locals) {
@@ -17,10 +18,7 @@ export async function collect({
 }: Pick<RequestEvent, 'cookies' | 'getClientAddress' | 'locals' | 'request'>) {
   const context = await authContext();
   const client = clientOf({ request, cookies, getClientAddress });
-  const browser = browserOf({ cookies, locals });
-  const using = await childUsing(context, locals.session);
-  const children = [...(using ? [using] : []), ...(await restingOnDevice(context, browser))];
-  const others = children.map(({ accountId }) => accountId);
+  const others = (await everyChildHere({ cookies, locals })).map(({ accountId }) => accountId);
   const result = await collectSession(context, cookies.get(deviceCookie), client, { others });
   if (!result.ok) return result.error;
   await startSession({ cookies, locals }, context, result.cookies, client);

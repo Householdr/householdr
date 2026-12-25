@@ -1,11 +1,19 @@
 import type { Page } from '@playwright/test';
-import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import {
+  deviceOf,
+  expect,
+  expectAccessible,
+  forceFlags,
+  signIn,
+  signInWithForm,
+  test,
+} from './fixtures';
 
 // Two children on one tablet, put on it by their guardian: a tap changes who uses it (ADR-0010 §7,
 // clarification).
 
 const flags = {
-  ...{ 'sign-in': true, onboarding: true, 'offline-completions': true },
+  ...{ 'sign-in': true, onboarding: true, passkeys: true, 'offline-completions': true },
   'children-accounts': true,
 };
 
@@ -26,14 +34,25 @@ const fits = async (shown: Page, state: string) => {
   }
 };
 
+/** The guardian on `phone` types the code that `asking` shows. */
+const findsIt = async (phone: Page, asking: Page) => {
+  const code = (await asking.getByRole('code').textContent()) ?? '';
+  await phone.goto('/approve-device');
+  const typed = phone.getByLabel('Code on the new device');
+  // The page keeps a code it found before.
+  if (!(await typed.isVisible())) await phone.context().clearCookies({ name: /device-code/ });
+  await phone.goto('/approve-device');
+  await typed.fill(code);
+  await phone.getByRole('button', { name: 'Continue' }).click();
+};
+
 /** The guardian on `phone` approves the tablet for child `name`, which shows a code on `asking`. */
 const approve = async (asking: Page, phone: Page, name: string) => {
   await asking.goto('/sign-in/device?child');
-  await asking.getByRole('button', { name: 'Show a code' }).click();
-  const code = (await asking.getByRole('code').textContent()) ?? '';
-  await phone.goto('/approve-device');
-  await phone.getByLabel('Code on the new device').fill(code);
-  await phone.getByRole('button', { name: 'Continue' }).click();
+  // Unless it shows one already.
+  const show = asking.getByRole('button', { name: 'Show a code' });
+  if (await show.isVisible()) await show.click();
+  await findsIt(phone, asking);
   await phone.getByRole('radio', { name }).check();
   await phone.getByRole('checkbox', { name: 'I have parental responsibility' }).check();
   await phone.getByRole('button', { name: 'Approve this device' }).click();
@@ -74,7 +93,7 @@ for (const javaScriptEnabled of [true, false]) {
         await accounts.addChild(id, name, nineYearsAgo, account.email);
       }
       await signIn(page, account, `/households/${id}`);
-      await expect(page.getByRole('link', { name: 'Someone else' })).toHaveCount(0);
+      await expect(page.getByRole('link', { name: 'Who’s using this device?' })).toHaveCount(0);
 
       const tablet = await deviceOf(browser, 'tablet', flags, { javaScriptEnabled });
       const theirs = await tablet.newPage();
@@ -82,11 +101,27 @@ for (const javaScriptEnabled of [true, false]) {
       const members = theirs.getByRole('list', { name: 'Members' });
       await putOn(theirs, page, 'Mia', javaScriptEnabled);
       await theirs.goto(`/households/${id}`);
-      await theirs.getByRole('link', { name: 'Someone else' }).click();
+      // A tap out of curiosity would lock Mia out, so the button is only on the security page.
+      await expect(theirs.getByRole('button', { name: 'Sign out' })).toHaveCount(0);
+      await theirs.getByRole('link', { name: 'Who’s using this device?' }).click();
       await expect(theirs).toHaveTitle('Who’s using this device? · Householdr');
       await expect(theirs.getByText('Nobody else uses this device.')).toBeVisible();
 
+      // Their guardian puts Kim on it too, while Mia is signed in.
+      await theirs.getByRole('link', { name: 'Add a child' }).click();
+      await expect(theirs).toHaveTitle('Ask a parent · Householdr');
+      await expect(theirs.getByRole('link', { name: 'Who’s using this device?' })).toBeVisible();
+      await theirs.getByRole('button', { name: 'Show a code' }).click();
+      await findsIt(page, theirs);
+      await expect(page.getByText('can open each other’s account there')).toBeVisible();
+      await checked(page, 'approving a tablet that a child uses');
       await putOn(theirs, page, 'Kim', javaScriptEnabled);
+      await theirs.goto('/security');
+      await expect(theirs.getByText('Add a passkey that only you can use')).toBeVisible();
+      await expect(theirs.getByText('has to approve this device again')).toBeVisible();
+      await checked(theirs, 'the security page of a child on the tablet');
+      await theirs.goto('/notification-settings');
+      await expect(theirs.getByText('Push works here for one of you')).toBeVisible();
       await theirs.goto('/change-child');
       await expect(theirs.getByText('Kim is using it now.')).toBeVisible();
       await checked(theirs, 'the children on the tablet');
@@ -94,9 +129,30 @@ for (const javaScriptEnabled of [true, false]) {
       await goOnAs(theirs, 'Mia').press('Enter');
       await expect(members).toContainText('Mia (you)');
 
+      await theirs.goto('/signed-in');
+      await expect(theirs.getByRole('button', { name: 'Sign out' })).toHaveCount(0);
+      await expect(theirs.getByText('Add a passkey')).toHaveCount(0);
+      const security = theirs.getByRole('link', { name: 'Security', exact: true });
+      await expect(security).toHaveAttribute('href', '/security');
+      await checked(theirs, 'who is signed in on the tablet');
+
+      // Their parent signs in on it, reads that they stay, and leaves it to them.
+      await theirs.getByRole('link', { name: 'Who’s using this device?' }).click();
+      await theirs.getByRole('link', { name: 'Sign in as someone else' }).click();
+      await expect(theirs).toHaveURL('/sign-in');
+      // Whoever tapped it by mistake finds the way back.
+      await theirs.getByRole('link', { name: 'Who’s using this device?' }).click();
+      await expect(theirs).toHaveURL('/change-child');
+      await signInWithForm(theirs, account, `/households/${id}`);
+      await expect(theirs.getByText('Children use this device too.')).toBeVisible();
+      await checked(theirs, 'the household of a parent on the tablet');
+      await theirs.getByRole('button', { name: 'Sign out', exact: true }).click();
+      await goOnAs(theirs, 'Mia').click();
+      await expect(members).toContainText('Mia (you)');
+
       // Mia signs out, which leaves Kim on the tablet.
       await theirs.goto('/security');
-      await theirs.getByRole('button', { name: 'Sign out', exact: true }).first().click();
+      await theirs.getByRole('button', { name: 'Sign out', exact: true }).click();
       await expect(theirs.getByRole('heading', { name: 'Who’s using this device?' })).toBeVisible();
       await expect(goOnAs(theirs, 'Mia')).toHaveCount(0);
       await checked(theirs, 'the sign-in page of the tablet');
@@ -132,6 +188,7 @@ test('a task one child marked done without a connection never counts for another
 
   // Kim marks it done, but it doesn't get through; in another tab, Mia goes on.
   await first.goto(`/households/${id}/plan`);
+  await expect(first.getByRole('link', { name: 'Who’s using this device?' })).toBeVisible();
   const box = first.getByRole('checkbox', { name: /^Done: Dishes, / });
   const lost = (url: URL) => url.pathname.endsWith('/plan') && url.search.startsWith('?/complete');
   await first.route(lost, (route) => route.abort());
@@ -185,17 +242,59 @@ for (const javaScriptEnabled of [true, false]) {
       const phone = await deviceOf(browser, 'sam', flags, { javaScriptEnabled });
       const other = await phone.newPage();
       await signIn(other, sam, homes[1]);
-      await approve(theirs, other, 'Kim');
+      await theirs.goto('/sign-in/device?child');
+      await theirs.getByRole('button', { name: 'Show a code' }).click();
+      await findsIt(other, theirs);
+      await expect(
+        other.getByText('Ask someone who is a parent or guardian of all of them.'),
+      ).toBeVisible();
+      await expect(other.getByRole('radio')).toHaveCount(0);
+      if (javaScriptEnabled) await expectAccessible(other, 'refused');
+
+      // Once Mia signed out, the same code will do.
+      await theirs.goto('/security');
+      await theirs.getByRole('button', { name: 'Sign out', exact: true }).click();
+      await theirs.goto('/sign-in/device?child');
+      await other.reload();
+      await other.getByRole('radio', { name: 'Kim' }).check();
+      await other.getByRole('checkbox', { name: 'I have parental responsibility' }).check();
+      await other.getByRole('button', { name: 'Approve this device' }).click();
+      await expect(other.getByText('shows the child’s name')).toBeVisible();
       if (!javaScriptEnabled) await theirs.getByRole('button', { name: 'continue' }).click();
-      const why = theirs.getByText(
-        'The children already on this device have to sign out here first.',
-      );
-      await expect(why).toBeVisible({ timeout: 15_000 });
-      if (javaScriptEnabled) await expectAccessible(theirs, 'refused');
-      await theirs.goto('/change-child');
-      await expect(theirs.getByText('Mia is using it now.')).toBeVisible();
+      await expect(theirs.getByText('the account of Kim')).toBeVisible({ timeout: 15_000 });
       await phone.close();
       await tablet.close();
     });
   });
 }
+
+test('someone who turned 18 reads that the others can open their account there until it has an address', async ({
+  page,
+  context,
+  baseURL,
+  browser,
+  accounts,
+  account,
+}) => {
+  const released = { ...flags, 'password-reset': true };
+  await forceFlags(context, baseURL, released);
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  for (const name of ['Mia', 'Kim']) await accounts.addChild(id, name, nineYearsAgo, account.email);
+  await signIn(page, account, `/households/${id}`);
+  const tablet = await deviceOf(browser, 'tablet', released);
+  const theirs = await tablet.newPage();
+  await theirs.setViewportSize({ width: 320, height: 800 });
+  await putOn(theirs, page, 'Mia');
+  await putOn(theirs, page, 'Kim');
+  await accounts.turnEighteen(id, 'Kim');
+  await accounts.makeGrownAdults(id);
+  await theirs.goto('/security');
+  await expect(theirs.getByRole('region', { name: 'Make this account your own' })).toContainText(
+    'They can open your account here until you confirm that address.',
+  );
+  await expect(theirs.getByText('you need a passkey to sign in again')).toBeVisible();
+  await expectAccessible(theirs, 'the security page at 18, on a shared tablet');
+  await fits(theirs, 'the security page at 18, on a shared tablet');
+  await tablet.close();
+});

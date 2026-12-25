@@ -19,16 +19,32 @@
   <p class="wrap-anywhere">{m['signed-in.account']({ email: data.account })}</p>
   <Button href={resolve('/')} class="w-full">{m['signed-in.continue']()}</Button>
 
-  <section aria-labelledby="not-you" class="flex flex-col gap-4">
-    <h2 id="not-you" class="text-lg font-semibold">{m['signed-in.not-you']()}</h2>
-    <p>{m['signed-in.not-you-intro']()}</p>
-    <form method="POST" action={resolve('/security?/signOut')} data-send-anyway use:enhance>
-      <Button type="submit" variant="outline" class="w-full">{m['security.sign-out']()}</Button>
-    </form>
-  </section>
+  {#if data.mayChangeChild}
+    <!-- For another child: signing out would take a guardian's approval again (ADR-0010 §7). -->
+    <a
+      href={resolve('/change-child')}
+      class="flex min-h-11 items-center self-start underline underline-offset-4"
+    >
+      {m['change-child.title']()}
+    </a>
+    <a
+      href={resolve('/security')}
+      class="flex min-h-11 items-center self-start underline underline-offset-4"
+    >
+      {m['security.title']()}
+    </a>
+  {:else}
+    <section aria-labelledby="not-you" class="flex flex-col gap-4">
+      <h2 id="not-you" class="text-lg font-semibold">{m['signed-in.not-you']()}</h2>
+      <p>{m['signed-in.not-you-intro']()}</p>
+      <form method="POST" action={resolve('/security?/signOut')} data-send-anyway use:enhance>
+        <Button type="submit" variant="outline" class="w-full">{m['security.sign-out']()}</Button>
+      </form>
+    </section>
+  {/if}
 
   <!-- So the next sign-in here needs no second device (ADR-0010 §4), where the browser can. -->
-  {#if data.flags.passkeys && passkeys.supported}
+  {#if data.flags.passkeys && passkeys.supported && !data.shares}
     <section aria-labelledby="passkey" class="flex flex-col gap-4">
       <h2 id="passkey" class="text-lg font-semibold">{m['signed-in.passkey']()}</h2>
       <p>{m['signed-in.passkey-intro']()}</p>

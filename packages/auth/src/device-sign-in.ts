@@ -28,6 +28,7 @@ import { rememberBrowser } from './known-browsers';
 import { signedInRecently } from './passkeys';
 import { recordDeviceApproval, recordSignIn } from './security-records';
 import type { Session } from './sessions';
+import { onDevice } from './shared-device';
 import type { Client, SignInContext } from './sign-in';
 
 // Signing in a new device by approving it from one that is signed in (ADR-0010 §4), in the style of
@@ -91,13 +92,14 @@ export type AskResult =
 /**
  * Asks to be signed in from another device (ADR-0010 §4), from `client`, whose browser may have the
  * `secret` of an earlier request in its cookie. A new request replaces the one it hadn't finished.
- * One `forChild` is a child's device, which only a guardian can approve, for the child.
+ * One `forChild` is a child's device, which only a guardian can approve, for the child. `children` are
+ * the sessions of those on it already (§7, clarification).
  */
 export async function askToSignIn(
   context: Pick<DeviceSignInContext, 'db' | 'clock' | 'counterKey'>,
   secret: string | undefined,
   client: Client,
-  { forChild = false } = {},
+  { forChild = false, children = [] }: { forChild?: boolean; children?: string[] } = {},
 ): Promise<AskResult> {
   const { clock, counterKey } = context;
   const own = usable(secret) ?? randomBytes(32).toString('base64url');
@@ -122,6 +124,7 @@ export async function askToSignIn(
       deviceHash,
       codeHash: counterKey('device-sign-in:code', codeOf(own, id)),
       forChild,
+      children,
       ...deviceOf(client.userAgent),
       createdAt: asDate(now),
       expiresAt: asDate(now.add(requestLifetime)),
@@ -187,6 +190,37 @@ export interface AskingDevice extends DeviceNames {
   askedAt: Temporal.Instant;
   /** Whether it asked for a child, so the approver's own account isn't offered (§4). */
   forChild: boolean;
+  /** Whether children use it already, and the approver can put another on it. */
+  shared: Shared;
+}
+
+/**
+ * Whether children use the device that asks, by their sessions there. Only a guardian of all of them
+ * can approve it for another child, as they can open each other's account from then on (ADR-0010 §7,
+ * clarification).
+ */
+type Shared = 'no' | 'guards-all' | 'not-allowed';
+
+async function sharedFor(
+  context: Pick<DeviceSignInContext, 'clock'> & { db: Database | Transaction },
+  approver: string,
+  children: string[],
+): Promise<Shared> {
+  const there = (await onDevice(context, children)).map(({ accountId }) => accountId);
+  if (there.length === 0) return 'no';
+  return (await guardsAll(context, approver, there)) ? 'guards-all' : 'not-allowed';
+}
+
+/** Whether `approver` may approve the devices of every one of `accounts`, as their guardian. */
+async function guardsAll(
+  context: Pick<DeviceSignInContext, 'clock'> & { db: Database | Transaction },
+  approver: string,
+  accounts: string[],
+) {
+  for (const account of accounts) {
+    if (!(await canForGuarded(context, approver, 'device.approve', account))) return false;
+  }
+  return true;
 }
 
 export type FindDeviceResult =
@@ -235,6 +269,7 @@ export async function findAskingDevice(
       system: request.system,
       askedAt: asInstant(request.createdAt),
       forChild: request.forChild,
+      shared: await sharedFor(context, session.accountId, request.children),
     },
   };
 }
@@ -282,6 +317,8 @@ export type ApproveDeviceResult =
   /** The sign-in isn't recent: the person confirms it's them first (ADR-0010 §6). */
   | { ok: false; error: 'confirm' }
   | RecoveryWaits
+  /** Children use it already, and they aren't the guardian of all of them (§7, clarification). */
+  | { ok: false; error: 'others' }
   /** Nobody was chosen to sign it in for. */
   | { ok: false; error: 'account' }
   /** The child gets an account with it, which needs the guardian's consent (ADR-0010 §9). */
@@ -300,7 +337,7 @@ export const mayApproveDevices = (
 
 /** Why nothing is approved after all, thrown so that the transaction keeps nothing. */
 class NotApproved extends Error {
-  constructor(readonly reason: 'not-found' | 'not-allowed') {
+  constructor(readonly reason: 'not-found' | 'not-allowed' | 'others') {
     super(reason);
   }
 }
@@ -348,9 +385,17 @@ export async function approveDevice(
           browser: deviceRequests.browser,
           system: deviceRequests.system,
           forChild: deviceRequests.forChild,
+          children: deviceRequests.children,
         });
       if (!device) throw new NotApproved('not-found');
       if (own && device.forChild) throw new NotApproved('not-allowed');
+      const approving = { db: tx, clock: context.clock };
+      if (
+        !own &&
+        (await sharedFor(approving, session.accountId, device.children)) === 'not-allowed'
+      ) {
+        throw new NotApproved('others');
+      }
       const guardian = own ? null : session.accountId;
       const recording = { ...context, db: tx };
       await recordDeviceApproval(recording, accountId, client.address, device, guardian);
@@ -446,12 +491,9 @@ export async function collectSession(
         .returning({ id: deviceRequests.id });
       if (used.length === 0) return { ok: false, error: 'expired' };
       if (approver.account !== accountId) {
-        const guards = { db: tx, clock: context.clock };
-        for (const other of others) {
-          if (other === accountId) continue;
-          if (!(await canForGuarded(guards, approver.account, 'device.approve', other))) {
-            return { ok: false, error: 'others' };
-          }
+        const approving = { db: tx, clock: context.clock };
+        if (!(await guardsAll(approving, approver.account, others))) {
+          return { ok: false, error: 'others' };
         }
       }
       const auth = createAuth({ db: tx, ...librarySettings(context.auth), clearExpired: false });

@@ -20,6 +20,19 @@
   {:else}
     <p>{m['change-child.nobody']()}</p>
   {/if}
+  <!-- A guardian puts another child on the device, without anyone signing out (ADR-0010 §7). -->
+  <a
+    href={resolve('/sign-in/device?child')}
+    class="flex min-h-11 items-center self-start underline underline-offset-4"
+  >
+    {m['change-child.add']()}
+  </a>
+  <a
+    href={resolve('/sign-in')}
+    class="flex min-h-11 items-center self-start underline underline-offset-4"
+  >
+    {m['change-child.other']()}
+  </a>
   <a href={resolve('/')} class="flex min-h-11 items-center self-start underline underline-offset-4">
     {m['home.title']()}
   </a>

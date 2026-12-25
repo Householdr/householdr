@@ -23,6 +23,10 @@ export interface Session {
   accountId: string;
   /** The account's culture, such as `nl-BE`: how values are written for it (ADR-0008 §6). */
   culture: string;
+  /** Whether its guardians manage the account, as a child's (ADR-0010 §7). */
+  managed: boolean;
+  /** Whether another device approved it (ADR-0010 §4): a managed account's, by a guardian (§7). */
+  approved: boolean;
 }
 
 /**
@@ -44,6 +48,8 @@ export async function currentSession(
       id: response.session.id,
       accountId: response.user.id,
       culture: response.user.culture,
+      managed: response.user.managed === true,
+      approved: response.session.approved === true,
     },
     cookies: [...cookiesFrom(set), ...(longer ? cookiesFrom(longer.headers) : [])],
   };

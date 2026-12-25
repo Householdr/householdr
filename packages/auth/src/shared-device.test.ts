@@ -79,7 +79,7 @@ class Tablet {
     const result = await changeChild(context, this, { child: next?.id });
     if (result.ok && next) {
       this.take(result.cookies);
-      this.session = { ...next, culture: 'en-BE' };
+      this.session = { ...next, culture: 'en-BE', managed: true, approved: true };
     }
     return result.ok ? 'changed' : result.error;
   }
@@ -112,6 +112,16 @@ describe('makeWay (ADR-0010 §6, §7, clarifications)', () => {
     await tablet.start(await signIn(await adult(), { approved: false }));
     expect(await tablet.names()).toEqual({ using: null, resting: ['Kim', 'Mia'] });
     expect(await exists(robin)).toBe(false);
+  });
+
+  it('forgets the children once a guardian signed every one of them out elsewhere', async () => {
+    const tablet = new Tablet();
+    const mia = await tablet.start(await signIn(await child('Mia')));
+    await tablet.start(await signIn(await adult(), { approved: false }));
+    expect(tablet.resting).toBeDefined();
+    await context.db.delete(sessions).where(eq(sessions.id, mia.id));
+    await tablet.start(await signIn(await adult(), { approved: false }));
+    expect(tablet.resting).toBeUndefined();
   });
 
   it('puts nobody on it who signed in another way, nor anyone with an account of their own', async () => {

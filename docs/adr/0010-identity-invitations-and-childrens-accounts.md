@@ -394,9 +394,12 @@ A child can take part in three ways, in increasing independence:
   >   by a guardian (above), takes only that child off the device. So does whatever else ends the
   >   session, such as taking the account over (below).
   > - Whoever approves a child for a device that others use must be a guardian of **every** child on it,
-  >   as they can open each other's account from then on. Otherwise that child isn't signed in. That is
-  >   looked at when a child is **put on the device**: if someone else becomes or stops being a child's
-  >   guardian later, nobody is signed out. A guardian can sign their child out there (above).
+  >   as they can open each other's account from then on, which the approval page says. Otherwise the
+  >   page offers no child, and says only to ask a guardian of all of them, or to have the children on
+  >   the device sign out there first. The same goes while someone who turned 18 is on it, as they have
+  >   no guardian. This is checked when a child is **put on the device**: if someone becomes or stops
+  >   being a child's guardian later, nobody is signed out. A guardian can sign their child out there
+  >   (above).
   > - Someone who signs in **another way**, such as an adult or a child with a passkey, isn't on the
   >   device: nobody opens their account with a tap, and they open nobody's.
   > - With nobody signed in, the sign-in page shows the **names** of the children on the device, and a
@@ -406,7 +409,18 @@ A child can take part in three ways, in increasing independence:
   >   without another factor, end for a child once a tap opens their account. So does a confirmation to
   >   add a passkey that wasn't finished.
   > - Someone who turns **18** stays on the device as they were, until they give the account an address
-  >   (below), which ends every session.
+  >   (below), which ends every session. Their security page says that the others can open the account
+  >   until then.
+  > - A child on a device with others reads on the security page to add a **passkey** that only they can
+  >   use. **Push** works there for one child at a time ([ADR-0014](0014-notifications-and-reminders.md)
+  >   §7, clarification).
+  > - With a managed account, **signing out** takes a guardian's approval or a passkey to come back. So the
+  >   button for it is only on the security page, which says so, and not at the end of every page (§6,
+  >   clarification). For a child put on the device, the page a new device gets once it is signed in
+  >   has none beside the account's name either (§4): it leads to the children on the device and to the
+  >   security page.
+  > - A child finds who is on the device from the start page, the household's page and the plan. An adult
+  >   can sign in from there too, and reads beside the button to sign out that the children stay on it.
   > - A device holds at most **10** children. Beyond that, the one who hasn't used it for longest is
   >   signed out.
 

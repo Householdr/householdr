@@ -80,10 +80,17 @@ async function asking({ locals, cookies }: Pick<RequestEvent, 'locals' | 'cookie
  */
 export const load = (async (event) => {
   const { context, session } = await approver(event.locals);
+  const { device: found, problem } = await asking(event);
+  const { children, ofAge } = await childrenOf(event.locals, session);
+  // Someone else guards a child on it, so nobody is offered for it (§7, clarification).
+  const refused = found?.shared === 'not-allowed' && children !== null;
+  // That children use it is only for who could put one on it.
+  const shared = found?.shared === 'guards-all' && children !== null;
+  const device = found && { ...found, shared: undefined };
   return {
-    ...(await asking(event)),
+    ...{ device, problem, refused, shared },
     account: await accountLabel(context, session),
-    ...(await childrenOf(event.locals, session)),
+    ...(refused ? { children: null, ofAge: [] } : { children, ofAge }),
     // An older sign-in confirms it's you first (ADR-0010 §6).
     confirm: !(await signedInRecently(context, session)),
     waitDays: await recoveryWaitDays(event.locals),
@@ -122,6 +129,8 @@ export const actions = {
     const result = await approveDevice(context, session, input, client);
     // The page says to confirm it's them.
     if (!result.ok && result.error === 'confirm') redirect(303, '/approve-device');
+    // Or that the children on it sign out first (§7, clarification).
+    if (!result.ok && result.error === 'others') redirect(303, '/approve-device');
     // After a recovery with a code, it says from when it works (ADR-0030 §2).
     if (!result.ok && result.error === 'recovery-wait') redirect(303, '/approve-device');
     if (!result.ok && result.error === 'not-allowed') error(403);

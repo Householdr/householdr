@@ -65,7 +65,7 @@ for (const javaScriptEnabled of [true, false]) {
       await signIn(page, account, `/households/${id}`);
       await page.getByRole('link', { name: 'Correct Mia’s profile' }).click();
       await page.getByRole('link', { name: 'Set up a device for Mia' }).click();
-      await expect(page.getByText('For a child’s own device')).toBeVisible();
+      await expect(page.getByText('For a child’s device')).toBeVisible();
       if (javaScriptEnabled) await expectAccessible(page, 'asking for the code');
       await page.getByLabel('Code on the new device').fill(code);
       await page.getByRole('button', { name: 'Continue' }).click();
