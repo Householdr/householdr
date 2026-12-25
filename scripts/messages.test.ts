@@ -45,6 +45,23 @@ describe('checkMessages (ADR-0016 §4)', () => {
     ]);
   });
 
+  it('finds a straight apostrophe in any language, also in a message with variants', () => {
+    const { problems } = checkMessages(
+      { locale: 'en', messages: { ...en.messages, 'app.name': "Don't" } },
+      [
+        nl({
+          'app.name': 'Doe’t niet',
+          'plan.published.title': [{ match: { 'week=*': "Foto's van {week}" } }],
+        }),
+      ],
+      notes,
+    );
+    expect(problems).toEqual([
+      'en "app.name" has a straight apostrophe: use ’.',
+      'nl "plan.published.title" has a straight apostrophe: use ’.',
+    ]);
+  });
+
   it('wants a note for translators on every message', () => {
     const { problems } = checkMessages(en, [], { 'app.name': { note: 'The product name.' } });
     expect(problems).toEqual(['"plan.published.title" has no note for translators.']);
