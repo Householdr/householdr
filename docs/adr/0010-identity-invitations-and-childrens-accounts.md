@@ -296,8 +296,10 @@ Rules:
   > [ADR-0028](0028-one-way-e-mail-changes-and-sign-in-factors.md) §3 leaves this as it is: neither
   > changes how the account signs in.
 
-  > **Clarification (2026-12-25):** every page of a household ends with a button to sign out of this
-  > device, as the security page has.
+  > **Clarification (2026-12-25):** every page that needs a sign-in ends with a button to sign out of
+  > this device, so the list of devices on the security page has one only for the others. Two kinds
+  > don't: an error page, which leads to the start page, and the page a new device gets once it is
+  > signed in, which has its own beside the question whether it's your account (§4).
 
 ### 7. Children
 
