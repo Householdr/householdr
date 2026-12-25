@@ -412,6 +412,56 @@ describe('one-offs in the task list (ADR-0006 §3, clarification)', () => {
     expect(await listed(h.adult)).toEqual([]);
   });
 
+  /** A one-off for Monday or Tuesday, skipped in week 1's published plan: the household is away. */
+  const skipped = async (h: PlannedHousehold) => {
+    const taskId = await added(h.adult, { ...shelf, date: week1, deadline: '2026-10-13' });
+    await h.away(week1, '2026-10-14');
+    await draftPlan(h.scheduler, { week: week1 });
+    await publishPlan(h.scheduler, { week: week1 });
+    return taskId;
+  };
+  const week2 = '2026-10-19';
+
+  it('keeps one skipped while the household was away, until it is done on a new date (ADR-0005 §5)', async () => {
+    const h = await plannedHousehold(db);
+    const taskId = await skipped(h);
+    // Thursday 15 October, back home.
+    h.clock.advance({ hours: 7 * 24 });
+    const toDo = { name: 'Fix the shelf', done: false, mayChange: true };
+    expect(await listed(h.adult)).toEqual([toDo]);
+    const moved = { ...shelf, taskId, version: 1, date: '2026-10-21' };
+    expect(await editOneOff(h.adult, moved)).toEqual({ ok: true });
+    await draftPlan(h.scheduler, { week: week2 });
+    await publishPlan(h.scheduler, { week: week2 });
+    expect(await listed(h.adult)).toEqual([toDo]);
+    h.clock.advance({ hours: 6 * 24 });
+    const [row] = (await h.plan(week2))?.rows ?? [];
+    expect(row?.date).toBe('2026-10-21');
+    expect(await completeOccurrence(h.adult, { occurrence: row?.occurrence })).toMatchObject({
+      ok: true,
+    });
+    expect(await listed(h.adult)).toEqual([{ ...toDo, done: true, mayChange: false }]);
+    // The week after, it leaves the list as any done one-off does.
+    h.clock.advance({ hours: 7 * 24 });
+    expect(await listed(h.adult)).toEqual([]);
+  });
+
+  it('plans one skipped while the household was away again, once its deadline is later (ADR-0005 §5)', async () => {
+    const h = await plannedHousehold(db);
+    const taskId = await skipped(h);
+    h.clock.advance({ hours: 7 * 24 });
+    const later = { ...shelf, taskId, version: 1, date: week1, deadline: '2026-10-22' };
+    expect(await editOneOff(h.adult, later)).toEqual({ ok: true });
+    expect(await draftPlan(h.scheduler, { week: week2 })).toMatchObject({ planned: true });
+    expect((await h.plan(week2))?.rows).toEqual([
+      expect.objectContaining({ task: 'Fix the shelf', date: week1, status: 'open' }),
+    ]);
+    // The end of Thursday 22 October in Brussels.
+    expect(await h.occurrences()).toEqual([
+      expect.objectContaining({ closedByPlan: null, windowEnd: new Date('2026-10-22T22:00:00Z') }),
+    ]);
+  });
+
   it('leaves out a removed one-off', async () => {
     const h = await plannedHousehold(db);
     const taskId = await added(h.adult);

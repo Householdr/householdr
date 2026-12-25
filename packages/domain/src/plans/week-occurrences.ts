@@ -67,8 +67,11 @@ export interface WeekOccurrences {
    * ones a new occurrence of the same task replaces (ADR-0002 §2, clarifications).
    */
   missed: string[];
-  /** Occurrences whose whole window falls while the household is away: closed as away. */
-  skipped: string[];
+  /**
+   * Occurrences whose whole window falls while the household is away, each with that window: closed
+   * as away.
+   */
+  skipped: PlannedOccurrence[];
 }
 
 /**
@@ -110,10 +113,10 @@ export function weekOccurrences(input: WeekInput): WeekOccurrences {
 
   const due: PlannedOccurrence[] = [];
   const floating: PlannedOccurrence[] = [];
-  const skipped: string[] = [];
+  const skipped: PlannedOccurrence[] = [];
   const consider = (o: PlannedOccurrence) => {
     if (closed(o.window)) return;
-    if (windowAway(o.window)) skipped.push(o.id);
+    if (windowAway(o.window)) skipped.push(o);
     else due.push(o);
   };
   const float = (o: PlannedOccurrence) => {
@@ -208,12 +211,20 @@ export function weekOccurrences(input: WeekInput): WeekOccurrences {
     kept = kept.filter((b) => b.task !== o.task);
   }
 
-  const all = [...due, ...kept, ...placed].sort(
-    (a, b) =>
-      Temporal.ZonedDateTime.compare(a.window.start, b.window.start) ||
-      (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+  return {
+    planned: true,
+    occurrences: [...due, ...kept, ...placed].sort(byStart),
+    missed: missed.sort(),
+    skipped: skipped.sort(byStart),
+  };
+}
+
+// By window start, then id, so the same occurrences always come out in the same order.
+function byStart(a: PlannedOccurrence, b: PlannedOccurrence) {
+  return (
+    Temporal.ZonedDateTime.compare(a.window.start, b.window.start) ||
+    (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
   );
-  return { planned: true, occurrences: all, missed: missed.sort(), skipped: skipped.sort() };
 }
 
 /**
