@@ -330,6 +330,10 @@ describe('a swap proposed or answered (ADR-0014 §2, ADR-0006 §5, clarification
     // Monday after the week: nothing in it changed, only the week ended.
     const after = Temporal.Instant.from('2026-10-19T08:00:00Z');
     lapsed.h.clock.advance(lapsed.h.clock.now().until(after));
+    // Before anyone answers, its entry says it no longer applies (ADR-0002 §5, clarification).
+    expect(await listed(lapsed.h.head)).toMatchObject({
+      notifications: [{ about: { kind: 'swap.proposed', applies: false } }, {}, {}],
+    });
     expect(await answerSwap(lapsed.h.head, { swap: untouched.swapId, accept: true })).toEqual({
       ok: false,
       error: 'gone',
@@ -453,6 +457,18 @@ describe('a swap proposed or answered (ADR-0014 §2, ADR-0006 §5, clarification
     const [told] = list.notifications.map(({ about }) => about);
     expect(told).toMatchObject({ kind: 'swap.closed', give: { name: give.task } });
     expect(told).not.toHaveProperty('member');
+  });
+
+  it('tells nobody of a swap whose week was over as a head removes its member (ADR-0002 §5)', async () => {
+    const { h, give } = await swapping();
+    const kim = await withKim(h);
+    const proposed = await proposeSwap(h.adult, { from: h.alex, give: give.id, to: kim });
+    expect(proposed.ok).toBe(true);
+    // Monday after the week.
+    h.clock.advance(h.clock.now().until(Temporal.Instant.from('2026-10-19T08:00:00Z')));
+    const removing = { ...h.head, recentSignIn: true };
+    expect(await removeMember(removing, { member: kim })).toEqual({ ok: true });
+    expect((await swaps(h)).map(({ kind }) => kind)).toEqual(['swap.proposed']);
   });
 
   it('names a member who has since left as the household’s history does (ADR-0012 §6)', async () => {

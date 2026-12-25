@@ -380,7 +380,7 @@ export async function prepareMorningEmail(
         emailFallback: preferences.emailFallback,
       }).email;
     // A question answered since is left out, as its push would be.
-    const closed = await closedQuestions(tx, due);
+    const closed = await closedQuestions(tx, due, now);
     const told = due.filter(
       ({ id, kind, at }) =>
         !closed.has(id) &&
@@ -402,7 +402,7 @@ export async function prepareMorningEmail(
       timeZone: member.timeZone,
       day: now.toZonedDateTimeISO(member.timeZone).toPlainDate(),
       reminders: reminders.map(({ task }) => task),
-      notifications: (await aboutEach(tx, told)).map(({ about }) => about),
+      notifications: (await aboutEach(tx, told, now)).map(({ about }) => about),
       taken: told.map(({ id }) => id),
       listed: reminders.map(({ id }) => id),
       unsubscribe: await newUnsubscribeToken(tx, member.account, now),

@@ -63,7 +63,7 @@ export async function householdNotifications(
       .where(eq(notifications.memberId, context.member.id))
       .orderBy(desc(notifications.at), desc(notifications.id));
     const released = rows.filter(({ kind }) => isReleased(kind, context.flags));
-    const list = (await aboutEach(tx, released)).map(({ id, at, about }) => {
+    const list = (await aboutEach(tx, released, context.clock.now())).map(({ id, at, about }) => {
       const day = Temporal.Instant.fromEpochMilliseconds(at.getTime())
         .toZonedDateTimeISO(calendar.timeZone)
         .toPlainDate();

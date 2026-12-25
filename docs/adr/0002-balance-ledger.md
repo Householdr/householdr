@@ -186,6 +186,10 @@ The UI shows the effect on both balances before the other member accepts.
 >   words as when it can't go through for any other reason.
 > - A head acting for a profile without an account is told in that profile's place.
 
+> **Clarification (2026-12-25):** a swap nobody answered **lapses when its week ends**, as nothing in it
+> can change hands any more. The plan's page no longer shows it, and its notification says that the
+> offer no longer applies. Nobody is told.
+
 ### 6. Balances are visible to the whole household
 
 Every member sees every member's balance and its history (detailed history as far back as the
