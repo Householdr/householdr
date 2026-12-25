@@ -177,6 +177,21 @@ export async function expectAccessible(page: Page, state = 'page') {
 }
 
 /**
+ * The links on `page` that are lower than 44 px (UI-8). One within a sentence is left out, as it is
+ * as high as its line (WCAG 2.5.8).
+ */
+export const lowLinks = (page: Page) =>
+  page.locator('a').evaluateAll((all) =>
+    all
+      .filter((link) => {
+        const beside = [...(link.parentNode?.childNodes ?? [])];
+        const inSentence = beside.some((node) => node instanceof Text && node.data.trim() !== '');
+        return !inSentence && link.checkVisibility() && link.getBoundingClientRect().height < 44;
+      })
+      .map((link) => link.textContent.trim()),
+  );
+
+/**
  * Switches `page` to `colorScheme`, and ends the colour transitions this starts, so axe never
  * measures the contrast of a colour halfway.
  */
