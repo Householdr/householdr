@@ -185,3 +185,24 @@ test('a household is not found for anyone outside it', async ({
   expect((await page.goto(`/households/${theirs}`))?.status()).toBe(404);
   expect((await page.goto(`/households/${crypto.randomUUID()}`))?.status()).toBe(404);
 });
+
+test('the links to a household’s other pages are all easy to tap (UI-8)', async ({
+  page,
+  context,
+  baseURL,
+  accounts,
+  account,
+}) => {
+  await forceFlags(context, baseURL, { 'sign-in': true, onboarding: true, walkthrough: true });
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await signIn(page, account, `/households/${id}`);
+  const links = page.getByRole('navigation', { name: 'More about the household' }).getByRole('link');
+  await expect(links.filter({ hasText: 'How it works' })).toBeVisible();
+  const small = await links.evaluateAll((all) =>
+    all
+      .filter((link) => link.getBoundingClientRect().height < 44)
+      .map((link) => link.textContent.trim()),
+  );
+  expect(small).toEqual([]);
+});

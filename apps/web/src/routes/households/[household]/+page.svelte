@@ -530,7 +530,7 @@
     </a>
     <a
       href={resolve('/households/[household]/notifications', params)}
-      class="underline underline-offset-4"
+      class="flex min-h-11 items-center self-start underline underline-offset-4"
     >
       {m['household.notifications']()}
     </a>
@@ -546,14 +546,14 @@
     {#if data.mayChangeSettings}
       <a
         href={resolve('/households/[household]/settings', params)}
-        class="underline underline-offset-4"
+        class="flex min-h-11 items-center self-start underline underline-offset-4"
       >
         {m['household.settings']()}
       </a>
     {/if}
     <a
       href={resolve('/households/[household]/activity', params)}
-      class="underline underline-offset-4"
+      class="flex min-h-11 items-center self-start underline underline-offset-4"
     >
       {m['household.activity']()}
     </a>
@@ -565,32 +565,51 @@
     </a>
     <a
       href={resolve('/households/[household]/shares', params)}
-      class="underline underline-offset-4"
+      class="flex min-h-11 items-center self-start underline underline-offset-4"
     >
       {m['household.shares']()}
     </a>
-    <a href={resolve('/households/[household]/tasks', params)} class="underline underline-offset-4">
+    <a
+      href={resolve('/households/[household]/tasks', params)}
+      class="flex min-h-11 items-center self-start underline underline-offset-4"
+    >
       {m['tasks.title']()}
     </a>
     <a
       href={resolve('/households/[household]/comparisons', params)}
-      class="underline underline-offset-4"
+      class="flex min-h-11 items-center self-start underline underline-offset-4"
     >
       {m['comparisons.title']()}
     </a>
     <a
       href={resolve('/households/[household]/availability', params)}
-      class="underline underline-offset-4"
+      class="flex min-h-11 items-center self-start underline underline-offset-4"
     >
       {m['availability.title']()}
     </a>
-    <a href={resolve('/account')} class="underline underline-offset-4">{m['account.title']()}</a>
-    <a href={resolve('/security')} class="underline underline-offset-4">{m['security.title']()}</a>
-    <a href={resolve('/notification-settings')} class="underline underline-offset-4">
+    <a
+      href={resolve('/account')}
+      class="flex min-h-11 items-center self-start underline underline-offset-4"
+    >
+      {m['account.title']()}
+    </a>
+    <a
+      href={resolve('/security')}
+      class="flex min-h-11 items-center self-start underline underline-offset-4"
+    >
+      {m['security.title']()}
+    </a>
+    <a
+      href={resolve('/notification-settings')}
+      class="flex min-h-11 items-center self-start underline underline-offset-4"
+    >
       {m['household.notification-settings']()}
     </a>
     {#if data.flags.walkthrough}
-      <a href={resolve('/how-it-works')} class="underline underline-offset-4">
+      <a
+        href={resolve('/how-it-works')}
+        class="flex min-h-11 items-center self-start underline underline-offset-4"
+      >
         {m['how-it-works.link']()}
       </a>
     {/if}
@@ -616,7 +635,7 @@
     {#if data.mayStepDown}
       <a
         href={resolve('/households/[household]/step-down', params)}
-        class="underline underline-offset-4"
+        class="flex min-h-11 items-center self-start underline underline-offset-4"
       >
         {m['household.step-down']()}
       </a>
@@ -624,7 +643,7 @@
     {#if data.mayLeave}
       <a
         href={resolve('/households/[household]/leave', params)}
-        class="underline underline-offset-4"
+        class="flex min-h-11 items-center self-start underline underline-offset-4"
       >
         {m['household.leave']()}
       </a>

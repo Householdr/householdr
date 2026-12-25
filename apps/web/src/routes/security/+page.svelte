@@ -138,7 +138,9 @@
   /** Why confirming it's you didn't work, in words (CODE-13). */
   const confirmProblem = $derived.by(() => {
     if (passkeys.outcome === 'not-signed' && passkeys.failedChange === null) {
-      return m['security.passkey-confirm-failed']();
+      return data.password.set
+        ? m['security.passkey-confirm-failed']()
+        : m['security.factor-passkey-failed']();
     }
     if (!form?.confirm) return undefined;
     if (form.confirm === 'incorrect-code') return m['security.incorrect-code']();
@@ -207,6 +209,15 @@
     if (data.confirmFor === 'delete-household') return m['security.confirmed-household']();
     if (data.confirmFor === 'unlink-account') return m['security.confirmed-unlink']();
     return '';
+  });
+
+  /** Where what it was confirmed for is done: in the account, or in one of its households. */
+  const back = $derived.by(() => {
+    if (data.confirmFor === 'approve-device')
+      return { href: resolve('/approve-device'), text: m['security.back-to-device']() };
+    if (data.confirmFor === 'data-export' || data.confirmFor === 'delete-account')
+      return { href: resolve('/account'), text: m['security.back-to-account']() };
+    return { href: resolve('/'), text: m['notification-settings.back']() };
   });
 
   /** Confirms it's you with one of the account's passkeys, then shows the page again. */
@@ -280,11 +291,10 @@
   <p role="status" class="empty:-mb-6">
     {confirmedStatus}
   </p>
-  {#if data.confirmed && data.changeable && data.confirmFor === 'approve-device'}
-    <!-- A code works for minutes, so there is a way straight back (ADR-0010 §4). -->
-    <Button href={resolve('/approve-device')} class="self-start">
-      {m['security.back-to-device']()}
-    </Button>
+  {#if confirmedStatus}
+    <!-- A way straight back: a new device's code works for minutes (ADR-0010 §4), and confirming for
+         ten (§6). -->
+    <Button href={back.href} class="self-start">{back.text}</Button>
   {/if}
 
   {#if data.confirming}
@@ -323,38 +333,46 @@
           {m['security.confirm-passkey']()}
         </Button>
       {/if}
-      <!-- Keeps what it's for, should the page load again with a refusal. -->
-      <form
-        method="POST"
-        action={data.confirmFor ? `?/confirm&confirm=${data.confirmFor}` : '?/confirm'}
-        use:enhance={confirmWithPassword}
-        class="flex flex-col gap-4"
-      >
-        <div class="flex flex-col gap-2">
-          <Label for="confirm-password">{m['security.confirm-password']()}</Label>
-          <Input
-            id="confirm-password"
-            name="password"
-            type="password"
-            autocomplete="current-password"
-            required
-            aria-describedby="confirm-intro"
-          />
-        </div>
-        {#if data.confirmWithCode}
+      {#if data.password.set}
+        <!-- Keeps what it's for, should the page load again with a refusal. -->
+        <form
+          method="POST"
+          action={data.confirmFor ? `?/confirm&confirm=${data.confirmFor}` : '?/confirm'}
+          use:enhance={confirmWithPassword}
+          class="flex flex-col gap-4"
+        >
           <div class="flex flex-col gap-2">
-            <Label for="confirm-code">{m['security.confirm-code']()}</Label>
+            <Label for="confirm-password">{m['security.confirm-password']()}</Label>
             <Input
-              id="confirm-code"
-              name="code"
-              autocomplete="one-time-code"
-              inputmode="numeric"
+              id="confirm-password"
+              name="password"
+              type="password"
+              autocomplete="current-password"
               required
+              aria-describedby="confirm-intro"
             />
           </div>
+          {#if data.confirmWithCode}
+            <div class="flex flex-col gap-2">
+              <Label for="confirm-code">{m['security.confirm-code']()}</Label>
+              <Input
+                id="confirm-code"
+                name="code"
+                autocomplete="one-time-code"
+                inputmode="numeric"
+                required
+              />
+            </div>
+          {/if}
+          <Button type="submit">{m['security.confirm-submit']()}</Button>
+        </form>
+      {:else}
+        <!-- An account without a password has only its passkeys (ADR-0010 §2). -->
+        {#if passkeys.supported === false}
+          <p>{m['security.factor-passkey-unsupported']()}</p>
         {/if}
-        <Button type="submit">{m['security.confirm-submit']()}</Button>
-      </form>
+        <noscript><p>{m['security.factor-passkey-unsupported']()}</p></noscript>
+      {/if}
     </section>
   {/if}
 
