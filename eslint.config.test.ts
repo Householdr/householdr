@@ -69,6 +69,15 @@ describe('layer boundaries (CODE-4, CODE-5, CODE-26)', () => {
     expect(await ruleIds('packages/domain/src/x.ts', `${code};`)).toEqual([ruleId]);
   });
 
+  it.each([
+    ['{ take: { name: tasks.name } }', ['no-restricted-syntax']],
+    ['{ take: { id: tasks.id, name: tasks.name } }', []],
+    ['{ name: tasks.name }', []],
+  ])('a query with a left join selecting %s gives %j', async (columns, rules) => {
+    const query = `db.select(${columns}).from(swaps).innerJoin(plans, a).leftJoin(tasks, b).where(c);`;
+    expect(await ruleIds('packages/application/src/x.ts', query)).toEqual(rules);
+  });
+
   it('use cases cannot read the environment', async () => {
     expect(await ruleIds('packages/application/src/x.ts', 'process.env.X;')).toEqual([
       'no-restricted-globals',

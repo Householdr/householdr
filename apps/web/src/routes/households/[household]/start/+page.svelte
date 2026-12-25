@@ -16,6 +16,8 @@
   );
   /** The choice the form shows: what was sent when it was refused, Start now otherwise. */
   const chosen = $derived(form?.when ?? defaultStart);
+  /** Nothing to start with: from the beginning, or since the page was opened. */
+  const noTasks = $derived(data.noTasks || form?.problem === 'no-tasks');
 </script>
 
 <svelte:head>
@@ -37,7 +39,12 @@
 
   <!-- Started by someone else meanwhile: the summary says so, and there is nothing left to choose.
        Without JavaScript the page comes back without the choices already. -->
-  {#if start.options.length > 0 && form?.problem !== 'already-started'}
+  {#if noTasks}
+    <p>{m['start.no-tasks']()}</p>
+    <Button href={resolve('/households/[household]/tasks/catalogue', params)} class="w-full">
+      {m['household.tasks-link']()}
+    </Button>
+  {:else if start.options.length > 0 && form?.problem !== 'already-started'}
     <p>{m['start.intro']()}</p>
     <form method="POST" use:enhance class="flex flex-col gap-6">
       <fieldset class="flex min-w-0 flex-col gap-4">

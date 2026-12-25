@@ -1,7 +1,16 @@
-import { activityLog, households, members, type Database, type JobQueue } from '@householdr/db';
+import {
+  activityLog,
+  assignments,
+  households,
+  members,
+  taskConstraints,
+  tasks,
+  type Database,
+  type JobQueue,
+} from '@householdr/db';
 import { testDatabase, startTestQueue } from '@householdr/db/testing';
 import { catalogueAreas } from '@householdr/domain';
-import { eq } from 'drizzle-orm';
+import { eq, isNull } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { draftPlan } from '../plans/draft-plan';
 import { queueDuePlanSteps } from '../plans/plan-schedule';
@@ -10,6 +19,7 @@ import { publishPlan } from '../plans/publish-plan';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
 import { viewPlan } from '../plans/view-plan';
 import { addTemplates } from '../tasks/add-templates';
+import { removeTask } from '../tasks/remove-task';
 import { lockWaits, recordingLogger, settableClock } from '../testing';
 import { householdActivity } from './activity';
 import { correctProfile } from './correct-profile';
@@ -54,6 +64,24 @@ const inSetup = async ({ windows = false } = {}) => {
   await h.task('Fridge', 60, 'monthly', '2026-10-05');
   h.clock.advance({ hours: 72 });
   return h;
+};
+
+/** Adds a daily task from today for `from` to `to`, by Robin, and returns its id. */
+const daily = async (h: PlannedHousehold, name: string, from: string, to: string) => {
+  const id = await h.task(name, 5, 'daily', '2026-10-08', 'lapse');
+  await h.inIt((tx) =>
+    tx
+      .update(tasks)
+      .set({
+        timing: 'fixed',
+        windowFromDay: 0,
+        windowFromTime: from,
+        windowToDay: 0,
+        windowToTime: to,
+      })
+      .where(eq(tasks.id, id)),
+  );
+  return id;
 };
 
 const started = async (h: PlannedHousehold, when: string) => {
@@ -135,6 +163,64 @@ describe('startHousehold now (ADR-0007 §3)', () => {
     expect((await h.occurrences()).map((o) => [o.task, o.date])).toEqual(
       plan?.rows.map((row) => [row.task, row.date]),
     );
+  });
+
+  it('leaves out what can’t be done any more, and plans what still can today', async () => {
+    const h = await inSetup();
+    // Of today's windows, the bins closed at 07:00 and the plants still have until 12:00.
+    await daily(h, 'Bins', '05:00', '07:00');
+    await daily(h, 'Plants', '08:00', '12:00');
+    await h.oneOff('Parcel', 15, '2026-10-06', { deadline: '2026-10-07' });
+    await started(h, 'now');
+    const first = async (task: string) =>
+      (await rows(h, thisWeek)).filter((row) => row[0] === task)[0]?.[1];
+    expect(await first('Bins')).toBe('2026-10-09');
+    expect(await first('Plants')).toBe('2026-10-08');
+    expect(await first('Parcel')).toBeUndefined();
+    expect((await h.occurrences()).map((o) => o.status)).not.toContain('missed');
+    // Drafted again after 12:00, the plants of today are out too.
+    h.clock.advance({ hours: 3 });
+    await draftPlan(h.head, { week: thisWeek });
+    expect(await first('Plants')).toBe('2026-10-09');
+  });
+
+  it('gives what is still open today only to who is here for what is left of it', async () => {
+    const h = await inSetup();
+    // At 10:00 Alex, usually here until 09:00, was here for the first hour of today's window only.
+    await h.usually(
+      h.alex,
+      {
+        kind: 'days',
+        days: [1, 2, 3, 4, 5, 6, 7],
+        from: Temporal.PlainTime.from('06:00'),
+        to: Temporal.PlainTime.from('09:00'),
+      },
+      '2026-10-05',
+    );
+    const plants = await daily(h, 'Plants', '08:00', '12:00');
+    await h.inIt((tx) =>
+      tx.insert(taskConstraints).values({
+        householdId: h.householdId,
+        taskId: plants,
+        memberId: h.robin,
+        constraint: 'excluded',
+      }),
+    );
+    await started(h, 'now');
+    expect((await rows(h, thisWeek)).filter(([task]) => task === 'Plants')).toEqual([
+      ['Plants', '2026-10-08', null],
+      ['Plants', '2026-10-09', 'Alex'],
+      ['Plants', '2026-10-10', 'Alex'],
+      ['Plants', '2026-10-11', 'Alex'],
+    ]);
+    // The plan still shows the whole window.
+    const [today] = await h.inIt((tx) =>
+      tx
+        .select({ start: assignments.windowStart })
+        .from(assignments)
+        .where(isNull(assignments.memberId)),
+    );
+    expect(today?.start).toEqual(new Date('2026-10-08T06:00:00Z'));
   });
 
   it('plans a template’s copy last done long ago, overdue, in the days left (ADR-0004 §8, clarification)', async () => {
@@ -535,6 +621,27 @@ describe('startOptions (ADR-0007 §2 step 7)', () => {
     const h = await inSetup();
     await started(h, 'now');
     expect(await startOptions(h.head)).toEqual({ ok: false, error: 'already-started' });
+  });
+});
+
+describe('a household without tasks (ADR-0007 §2, clarification)', () => {
+  it('starts once it has one, and nothing of the start is kept before', async () => {
+    const h = await plannedHousehold(db, { started: null });
+    const noTasks = { ok: false, error: 'no-tasks' };
+    // One that was removed again counts for nothing.
+    const taskId = await h.task('Dishes', 20, 'daily', '2026-10-08');
+    expect(await removeTask(h.head, { taskId, version: 1 })).toEqual({ ok: true });
+    for (const when of ['now', 'week start'])
+      expect(await startHousehold(h.head, { when })).toEqual(noTasks);
+    expect(await startOptions(h.head)).toEqual(noTasks);
+    expect(await viewHousehold(h.head)).toMatchObject({ mayStart: true, hasTasks: false });
+    expect(await firstPlanWeek(h)).toBeNull();
+    expect(await entries(h)).toEqual([]);
+
+    await h.task('Dishes', 20, 'daily', '2026-10-08');
+    expect(await viewHousehold(h.head)).toMatchObject({ mayStart: true, hasTasks: true });
+    expect(await startOptions(h.head)).toMatchObject({ ok: true });
+    expect(await startHousehold(h.head, { when: 'now' })).toMatchObject({ ok: true });
   });
 });
 

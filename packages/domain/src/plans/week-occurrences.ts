@@ -1,4 +1,5 @@
 import type { PlannedOccurrence } from '../allocation/units';
+import { householdDate } from '../households/date';
 import {
   occurrences,
   oneOffOccurrence,
@@ -49,11 +50,11 @@ export interface WeekInput {
   placedEarlier: ReadonlySet<string>;
   away: readonly AwayPeriod[];
   /**
-   * The day the plan is made, in the household's time zone. A week planned once it has begun, as
-   * when a household starts now (ADR-0007 §3), has days already gone (`goneDays`); a week still to
-   * come has none.
+   * When the plan is made. A week planned once it has begun, as when a household starts now
+   * (ADR-0007 §3), has days already gone (`goneDays`), and windows of today that have closed; a week
+   * still to come has none.
    */
-  today?: Temporal.PlainDate;
+  now?: Temporal.Instant;
 }
 
 export interface WeekOccurrences {
@@ -66,8 +67,11 @@ export interface WeekOccurrences {
    * ones a new occurrence of the same task replaces (ADR-0002 §2, clarifications).
    */
   missed: string[];
-  /** Occurrences whose whole window falls while the household is away: closed as away. */
-  skipped: string[];
+  /**
+   * Occurrences whose whole window falls while the household is away, each with that window: closed
+   * as away.
+   */
+  skipped: PlannedOccurrence[];
 }
 
 /**
@@ -81,7 +85,8 @@ export function weekOccurrences(input: WeekInput): WeekOccurrences {
   // The days already gone count as days away (ADR-0007 §3): for whether the week gets a plan, and
   // for how far floating occurrences fill it. A schedule's dates on them aren't planned: its next
   // date is. They don't pause a "since last done" clock, which household-away days do.
-  const gone = input.today ? goneDays({ start, end }, input.today) : [];
+  const { now } = input;
+  const gone = now ? goneDays({ start, end }, householdDate(now, calendar.timeZone)) : [];
   const away = [...input.away, ...gone];
   const firstDay = gone[0]?.to.add({ days: 1 }) ?? start;
   const awayThrough = (from: Temporal.PlainDate, until: Temporal.PlainDate) =>
@@ -97,6 +102,9 @@ export function weekOccurrences(input: WeekInput): WeekOccurrences {
     date: o.date,
     window: o.window,
   });
+  // Nobody can do what closed before the plan is made (ADR-0007 §3, clarification).
+  const closed = (w: Window) =>
+    now !== undefined && Temporal.Instant.compare(w.end.toInstant(), now) <= 0;
   const windowAway = (w: Window) =>
     awayThrough(
       w.start.toPlainDate(),
@@ -105,9 +113,10 @@ export function weekOccurrences(input: WeekInput): WeekOccurrences {
 
   const due: PlannedOccurrence[] = [];
   const floating: PlannedOccurrence[] = [];
-  const skipped: string[] = [];
+  const skipped: PlannedOccurrence[] = [];
   const consider = (o: PlannedOccurrence) => {
-    if (windowAway(o.window)) skipped.push(o.id);
+    if (closed(o.window)) return;
+    if (windowAway(o.window)) skipped.push(o);
     else due.push(o);
   };
   const float = (o: PlannedOccurrence) => {
@@ -156,7 +165,7 @@ export function weekOccurrences(input: WeekInput): WeekOccurrences {
     const onMiss = policy.get(o.task);
     if (!onMiss) throw new RangeError(`Unknown task ${o.task}`);
     if (onMiss === 'lapse') {
-      if (compare(o.window.end, week.start) <= 0) missed.push(o.id);
+      if (compare(o.window.end, week.start) <= 0 || closed(o.window)) missed.push(o.id);
       else kept.push({ ...o, window: clip(o.window, week) });
     } else if (dueTasks.has(o.task)) {
       missed.push(o.id);
@@ -202,12 +211,20 @@ export function weekOccurrences(input: WeekInput): WeekOccurrences {
     kept = kept.filter((b) => b.task !== o.task);
   }
 
-  const all = [...due, ...kept, ...placed].sort(
-    (a, b) =>
-      Temporal.ZonedDateTime.compare(a.window.start, b.window.start) ||
-      (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+  return {
+    planned: true,
+    occurrences: [...due, ...kept, ...placed].sort(byStart),
+    missed: missed.sort(),
+    skipped: skipped.sort(byStart),
+  };
+}
+
+// By window start, then id, so the same occurrences always come out in the same order.
+function byStart(a: PlannedOccurrence, b: PlannedOccurrence) {
+  return (
+    Temporal.ZonedDateTime.compare(a.window.start, b.window.start) ||
+    (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
   );
-  return { planned: true, occurrences: all, missed: missed.sort(), skipped: skipped.sort() };
 }
 
 /**

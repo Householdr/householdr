@@ -5,9 +5,8 @@ import {
   invite,
   leaveHousehold,
   membership,
-  startHousehold,
 } from '@householdr/application';
-import { keptConsents } from '@householdr/application/testing';
+import { keptConsents, startWithTask } from '@householdr/application/testing';
 import { createAuth } from '@householdr/auth';
 import {
   createTestAccount,
@@ -163,6 +162,7 @@ describe('a household’s page (ADR-0007 §1)', () => {
       mayLeave: true,
       mayChangeSettings: false,
       mayStart: false,
+      hasTasks: false,
       namedHead: null,
       askedAsHead: null,
       deletion: null,
@@ -201,9 +201,9 @@ describe('a household’s page (ADR-0007 §1)', () => {
   it('lets a head start it while in setup, then says when the first plan comes (ADR-0007 §3)', async () => {
     const membership = withTwoFactor(await founded());
     const locals = { flags: { onboarding: true }, membership };
-    expect(await opened(locals)).toMatchObject({ mayStart: true, started: null });
+    expect(await opened(locals)).toMatchObject({ mayStart: true, hasTasks: false, started: null });
     const { db, clock } = test.context;
-    await startHousehold({ db, clock, ...membership }, { when: 'week start' });
+    await startWithTask({ db, clock, ...membership }, 'week start');
     // The test clock reads Thursday 8 October 2026: the first plan is for the week of 12 October,
     // drafted on Saturday 10 October at 00:00 and published on Sunday 11 October at 12:00.
     expect(

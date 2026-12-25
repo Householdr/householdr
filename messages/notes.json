@@ -2422,6 +2422,14 @@
     "note": "When another head started the household while this one was choosing. Calm: the household has started.",
     "needsReview": ["nl"]
   },
+  "start.tasks-gone": {
+    "note": "When the last task was removed while a head was choosing when to start.",
+    "needsReview": ["nl"]
+  },
+  "start.no-tasks": {
+    "note": "On the start page of a household without tasks; a button to choose tasks from the catalogue follows.",
+    "needsReview": ["nl"]
+  },
   "start.started": {
     "note": "On the Start page when it is opened after the household started.",
     "needsReview": ["nl"]
@@ -5476,6 +5484,10 @@
   },
   "security.confirmed-device": {
     "note": "After confirming it's you for approving a device.",
+    "needsReview": ["nl"]
+  },
+  "security.back-to-account": {
+    "note": "Button after confirming it’s you, back to the account page, for downloading data or deleting the account.",
     "needsReview": ["nl"]
   },
   "security.back-to-device": {

@@ -204,8 +204,8 @@ export async function listTasks(context: HouseholdContext): Promise<ListTasksRes
 /**
  * The household's one-off tasks as `member` sees them in the list on `today`, by date: those still
  * to do, and those done in this plan week, which stay, marked done, until the next one begins
- * (ADR-0006 §3, clarification). One that closed as missed, or was skipped while the household was
- * away, is no longer to do. One that is done, though another occurrence is still open after its
+ * (ADR-0006 §3, clarification). One skipped while the household was away is still to do, so it can
+ * get a new date (ADR-0005 §5, clarification); one that closed as missed isn't. One that is done, though another occurrence is still open after its
  * date changed, is done, as who may change it goes by.
  */
 async function oneOffsOf(
@@ -244,7 +244,10 @@ async function oneOffsOf(
     const doneThisWeek = occurrencesOf.some(
       ({ status, doneIn }) => status === 'done' && doneIn === thisWeek,
     );
-    const toDo = occurrencesOf.some(({ status }) => status === null || status === 'open');
+    // What was skipped as away counts only while nothing came of a later date.
+    const toDo =
+      occurrencesOf.some(({ status }) => status === null || status === 'open') ||
+      occurrencesOf.every(({ status }) => status === 'away');
     if (!toDo && !doneThisWeek) return [];
     return [
       {
