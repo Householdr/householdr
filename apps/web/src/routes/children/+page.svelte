@@ -37,7 +37,7 @@
       method="POST"
       {action}
       data-send-anyway={field === 'session' ? '' : undefined}
-      use:enhance={children.keepFocus(child)}
+      use:enhance={children.about(child)}
     >
       <input type="hidden" name="child" value={child} />
       <input type="hidden" name={field} value={id} />
@@ -49,19 +49,14 @@
 {/snippet}
 
 <main class="mx-auto flex w-full max-w-lg flex-col gap-6 px-4 py-12">
-  <h1 tabindex="-1" bind:this={children.headings['page']} class="text-2xl font-semibold">
+  <h1 class="text-2xl font-semibold">
     {m['children.title']()}
   </h1>
   <p role="status" class="empty:-mb-6">{children.statusOf() || children.statusOf('requests')}</p>
 
   {#if data.requests.length > 0}
     <section aria-labelledby="requests" class="flex flex-col gap-4">
-      <h2
-        id="requests"
-        tabindex="-1"
-        bind:this={children.headings['requests']}
-        class="text-lg font-semibold"
-      >
+      <h2 id="requests" class="text-lg font-semibold">
         {m['guardian-requests.title']()}
       </h2>
       <p>{m['guardian-requests.how']()}</p>
@@ -98,7 +93,7 @@
             <form
               method="POST"
               action={request.own ? '?/withdrawRequest' : '?/answerRequest'}
-              use:enhance={children.keepFocus('requests')}
+              use:enhance={children.about('requests')}
               class="flex flex-wrap gap-3"
             >
               <input type="hidden" name="request" value={request.id} />
@@ -163,12 +158,7 @@
 
   {#each data.children as child (child.id)}
     <section aria-labelledby="child-{child.id}" class="flex flex-col gap-4">
-      <h2
-        id="child-{child.id}"
-        tabindex="-1"
-        bind:this={children.headings[child.id]}
-        class="text-lg font-semibold wrap-anywhere"
-      >
+      <h2 id="child-{child.id}" class="text-lg font-semibold wrap-anywhere">
         {child.name}
         <!-- In the heading, which names what is below it: it tells two children of one name apart. -->
         {#if child.households.length > 0}

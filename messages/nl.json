@@ -1780,7 +1780,7 @@
   "change-child.nobody": "Niemand anders gebruikt dit apparaat.",
   "change-child.add": "Een kind toevoegen",
   "change-child.other": "Als iemand anders inloggen",
-  "change-child.gone": "Dat is niet gelukt: dit kind is niet meer ingelogd op dit apparaat.",
+  "change-child.gone": "Dit kind is niet meer ingelogd op dit apparaat.",
   "device.page-title": "Inloggen met een ander apparaat · Householdr",
   "device.code-page-title": "Je code om in te loggen · Householdr",
   "device.title": "Inloggen met een ander apparaat",

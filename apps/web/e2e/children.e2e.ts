@@ -230,6 +230,39 @@ test('deleting a child’s account asks to confirm it’s them after an old sign
   await expectAccessible(page, 'to confirm');
 });
 
+test('a form that asks to confirm it’s them first leaves the focus at the heading (UI-7)', async ({
+  page,
+  context,
+  baseURL,
+  accounts,
+  account,
+}) => {
+  await forceFlags(context, baseURL, flags);
+  await accounts.addSecondFactor(account.email);
+  await accounts.addChildAccount(account.email, []);
+  await signIn(page, account, '/');
+  // Open before the sign-in is an old one.
+  const deleting = await context.newPage();
+  for (const [shown, link] of [
+    [page, 'Change the birth date'],
+    [deleting, 'Delete the account'],
+  ] as const) {
+    await shown.goto('/children');
+    await shown.getByRole('link', { name: link }).click();
+    await expect(shown.getByRole('heading', { level: 1 })).toContainText('Mia');
+  }
+  await page.getByLabel('Birth date').fill('2013-03-02');
+  await accounts.signedInLongAgo(account.email);
+  for (const [shown, button] of [
+    [page, 'Save'],
+    [deleting, 'Delete Mia’s account'],
+  ] as const) {
+    await shown.getByRole('button', { name: button }).press('Enter');
+    await expect(shown.getByRole('link', { name: 'Confirm it’s you' })).toBeVisible();
+    await expect(shown.getByRole('heading', { level: 1 })).toBeFocused();
+  }
+});
+
 for (const javaScriptEnabled of [true, false]) {
   test.describe(`deciding together, ${javaScriptEnabled ? 'with' : 'without'} JavaScript`, () => {
     test.use({ javaScriptEnabled });

@@ -35,7 +35,7 @@
   /** The error code of a failed sign-in, in words (CODE-13). */
   const problem = $derived.by(() => {
     if (passkeys.outcome === 'not-signed') return m['sign-in.passkey-failed']();
-    if (!form) return undefined;
+    if (!form) return data.childGone ? m['change-child.gone']() : undefined;
     if (form.error === 'incorrect') return m['sign-in.incorrect']();
     if (form.error === 'unverified') return m['sign-in.unverified']();
     const seconds = form.seconds ?? 0;
@@ -58,8 +58,6 @@
     <p role="status">{m['sign-in.passkey-added']()}</p>
   {:else if data.accountDeleted && !form}
     <p role="status">{m['sign-in.account-deleted']()}</p>
-  {:else if data.childGone && !form}
-    <p role="status">{m['change-child.gone']()}</p>
   {/if}
 
   <!-- A new summary for every attempt, so it takes the focus again. -->

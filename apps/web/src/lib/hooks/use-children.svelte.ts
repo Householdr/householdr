@@ -22,29 +22,22 @@ const statuses = {
   'request-gone': m['guardian-requests.gone'],
 };
 
-/** The guardian's page of their children's devices: what a change did, and where the focus goes. */
+/** The guardian's page of their children's devices: what a change did. */
 export function useChildren(done: () => keyof typeof statuses | undefined) {
   /** Whose device or passkey the last change was about, where scripts run. */
   let changed = $state<string>();
-  const headings: Record<string, HTMLElement | undefined> = $state({});
 
-  /**
-   * The button that was pressed leaves with its device or passkey, so the focus goes to the child's
-   * heading rather than to the top of the page.
-   */
-  const keepFocus =
+  /** After a form about `child`, whose part of the page then says what it did. */
+  const about =
     (child: string): SubmitFunction =>
     () =>
-    async ({ update }) => {
+    ({ update }) => {
       changed = child;
       // Also after a refusal: another guardian may have signed the device out just before.
-      await update({ refreshAll: true });
-      // Or the page's own, when that part is gone too, as after the last request.
-      (headings[child] ?? headings['page'])?.focus();
+      return update({ refreshAll: true });
     };
 
   return {
-    headings,
     /** What a request asks, in words; never who asks (ADR-0018 §6). */
     asked: (
       {
@@ -107,7 +100,7 @@ export function useChildren(done: () => keyof typeof statuses | undefined) {
             ? m['guardian-requests.makes-adult']({ name: child })
             : m['guardian-requests.birth-date-counts']({ name: child })),
       ].filter((text) => text !== false),
-    keepFocus,
+    about,
     /** The status message of `child`'s part (UI-12), or without scripts the one above them all. */
     statusOf: (child?: string) => {
       const last = done();

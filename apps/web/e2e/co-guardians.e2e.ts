@@ -128,3 +128,28 @@ test('a guardian without two factors finds the way to step down', async ({
   const status = page.getByRole('status').filter({ hasText: /./ });
   await expect(status).toHaveText('You no longer look after the account.');
 });
+
+test('revoking the link, or being asked to confirm it’s you, leaves the focus there (UI-7)', async ({
+  page,
+  context,
+  baseURL,
+  accounts,
+  account,
+}) => {
+  await accounts.addSecondFactor(account.email);
+  await accounts.addChildAccount(account.email, []);
+  await forceFlags(context, baseURL, flags);
+  await signIn(page, account, '/');
+  await page.goto('/children');
+  await page.getByRole('link', { name: 'Invite a parent or guardian' }).click();
+  const heading = page.getByRole('heading', { name: 'Invite a parent or guardian' });
+  const make = page.getByRole('button', { name: 'Make an invitation link' });
+  await make.click();
+  await page.getByRole('button', { name: 'Revoke the link' }).press('Enter');
+  await expect(page.getByRole('status').filter({ hasText: /./ })).toBeVisible();
+  await expect(heading).toBeFocused();
+  await accounts.signedInLongAgo(account.email);
+  await make.press('Enter');
+  await expect(page.getByRole('link', { name: 'Confirm it’s you' })).toBeVisible();
+  await expect(heading).toBeFocused();
+});

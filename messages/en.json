@@ -1780,7 +1780,7 @@
   "change-child.nobody": "Nobody else uses this device.",
   "change-child.add": "Add a child",
   "change-child.other": "Sign in as someone else",
-  "change-child.gone": "That didn’t work: they aren’t signed in on this device any more.",
+  "change-child.gone": "They aren’t signed in on this device any more.",
   "device.page-title": "Sign in with another device · Householdr",
   "device.code-page-title": "Your code to sign in · Householdr",
   "device.title": "Sign in with another device",

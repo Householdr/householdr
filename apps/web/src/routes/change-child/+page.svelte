@@ -1,6 +1,7 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
   import ChildrenHere from '#lib/components/ChildrenHere.svelte';
+  import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import { m } from '#lib/paraglide/messages.js';
   import type { PageProps } from './$types';
 
@@ -13,7 +14,9 @@
 
 <main class="mx-auto flex w-full max-w-sm flex-col gap-6 px-4 py-12">
   <h1 class="text-2xl font-semibold">{m['change-child.title']()}</h1>
-  <p role="status" class="empty:-mb-6">{form?.gone ? m['change-child.gone']() : ''}</p>
+  {#if form?.gone}
+    <ErrorSummary heading={m['sign-in.failed']()} message={m['change-child.gone']()} />
+  {/if}
   <p class="wrap-anywhere">{m['change-child.now']({ name: data.using.name })}</p>
   {#if data.resting.length > 0}
     <ChildrenHere resting={data.resting} />
