@@ -296,6 +296,9 @@ Rules:
   > [ADR-0028](0028-one-way-e-mail-changes-and-sign-in-factors.md) §3 leaves this as it is: neither
   > changes how the account signs in.
 
+  > **Clarification (2026-12-25):** every page of a household ends with a button to sign out of this
+  > device, as the security page has.
+
 ### 7. Children
 
 A child can take part in three ways, in increasing independence:

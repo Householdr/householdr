@@ -136,9 +136,12 @@ for (const javaScriptEnabled of [true, false]) {
       await points.fill('5000');
       const next = page.getByRole('button', { name: 'See what it changes' });
       if (javaScriptEnabled) {
-        await page.locator('form').evaluate((form: HTMLFormElement) => {
-          form.noValidate = true;
-        });
+        await page
+          .getByRole('main')
+          .locator('form')
+          .evaluate((form: HTMLFormElement) => {
+            form.noValidate = true;
+          });
         await next.click();
         const summary = page.getByRole('region', { name: 'The balance isn’t corrected yet' });
         await expect(summary).toBeFocused();
