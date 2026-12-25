@@ -51,10 +51,10 @@ async function send({ action, body }: Waiting): Promise<ActionResult | null> {
 /**
  * Keeps the tasks someone marks done without a connection, and sends them once there is one
  * (ADR-0019 §7, clarification). They are only in the open page's memory: nothing is stored on the
- * device, and leaving the page forgets them, which it asks about first, as the browser does before
- * closing it, where it can. `page` is its data, as each load of it means that the server can be
- * reached. Live updates load the page only once they are sent, when it is free; it does so itself
- * only while they are off.
+ * device, and leaving the page or signing out forgets them, which it asks about first, as the browser
+ * does before closing it, where it can. `page` is its data, as each load of it means that the server
+ * can be reached. Live updates load the page only once they are sent, when it is free; it does so
+ * itself only while they are off.
  */
 export function useOfflineCompletions(
   page: () => {
@@ -143,6 +143,21 @@ export function useOfflineCompletions(
     };
     window.addEventListener('online', online, { signal });
     document.addEventListener('visibilitychange', () => void flush(), { signal });
+    // Signing out is sent before the page is left, so the question comes before that.
+    window.addEventListener(
+      'submit',
+      (event) => {
+        const signsOut = (event.target as HTMLElement).matches('form[action$="?/signOut"]');
+        if (!signsOut || !anyWaits()) return;
+        if (confirm(m['plan.leave']())) {
+          queue.clear();
+        } else {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+        }
+      },
+      { capture: true, signal },
+    );
     const trying = setInterval(() => void flush(), tryAgain);
     return () => {
       clearTimeout(again);
