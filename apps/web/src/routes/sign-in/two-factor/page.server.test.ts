@@ -9,7 +9,10 @@ import {
 } from '@householdr/auth';
 import {
   createTestAccount,
+  hereAndElsewhere,
   lastTestRecoveryCode,
+  onlyElsewhere,
+  signedInBrowser,
   testPasswordFactor,
   testSignInContext,
   totpCode,
@@ -93,11 +96,12 @@ const submit = async (
   cookie: string,
   fields: Record<string, string>,
   on = flags,
+  session?: Session,
 ) => {
   const body = new FormData();
   for (const [name, value] of Object.entries(fields)) body.set(name, value);
   const set = vi.fn();
-  const locals: { flags: typeof on; session?: Session } = { flags: on };
+  const locals: { flags: typeof on; session?: Session } = { flags: on, session };
   const event = {
     locals,
     request: new Request('https://householdr.example.org/sign-in/two-factor', {
@@ -176,6 +180,27 @@ describe('the code step (ADR-0010 §2)', () => {
       expect.anything(),
     );
     expect(locals.session?.accountId).toBe(accountId);
+  });
+
+  it('ends the session this browser had, and no other (ADR-0010 §6)', async () => {
+    const person = await withTwoFactor();
+    const { accountId } = person.session;
+    const last = await lastTestRecoveryCode(test.context, accountId, person.recoveryCodes);
+    const signIns = [
+      ['code', { code: totpCode(person.key) }],
+      // Which shows ten new ones, in the new session.
+      ['recoveryCode', { recoveryCode: last }],
+    ] as const;
+    for (const [action, fields] of signIns) {
+      const browser = await signedInBrowser(test.context);
+      const cookie = await step(person.email);
+      const wrong = { [action]: 'AAAA-AAAA-BBBB-BBBB' };
+      await submit(action, cookie, wrong, flags, browser.session);
+      expect(await browser.left()).toEqual(hereAndElsewhere);
+      const { set } = await submit(action, cookie, fields, flags, browser.session);
+      expect(set).toHaveBeenCalled();
+      expect(await browser.left()).toEqual(onlyElsewhere);
+    }
   });
 
   it('says which code was wrong, and never sends it back (ADR-0011 §6)', async () => {

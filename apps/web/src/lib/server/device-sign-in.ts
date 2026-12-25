@@ -1,7 +1,7 @@
 import { collectSession, deviceCookie } from '@householdr/auth';
 import { error, type RequestEvent } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
-import { clientOf, keepBrowser } from '#lib/server/client.js';
+import { clientOf, startSession } from '#lib/server/client.js';
 
 /** Signing in from another device exists while signing in is released (CODE-20). */
 export function needsDeviceSignIn(locals: App.Locals) {
@@ -12,12 +12,13 @@ export function needsDeviceSignIn(locals: App.Locals) {
 export async function collect({
   cookies,
   getClientAddress,
+  locals,
   request,
-}: Pick<RequestEvent, 'cookies' | 'getClientAddress' | 'request'>) {
+}: Pick<RequestEvent, 'cookies' | 'getClientAddress' | 'locals' | 'request'>) {
+  const context = await authContext();
   const client = clientOf({ request, cookies, getClientAddress });
-  const result = await collectSession(await authContext(), cookies.get(deviceCookie), client);
+  const result = await collectSession(context, cookies.get(deviceCookie), client);
   if (!result.ok) return result.error;
-  for (const cookie of result.cookies) cookies.set(cookie.name, cookie.value, cookie.options);
-  keepBrowser(cookies, client);
+  await startSession({ cookies, locals }, context, result.cookies, client);
   return 'signed-in';
 }
