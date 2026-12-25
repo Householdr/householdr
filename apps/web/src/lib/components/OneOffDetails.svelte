@@ -6,7 +6,7 @@
 
   /**
    * A one-off task in words (ADR-0004 §4): when, within the week of its date or up to its deadline,
-   * how long and what happens if it isn't done; `full`, with its name too, as its form has it.
+   * or that it is `notPlanned`, how long and what happens if it isn't done; `full`, with its name too, as its form has it.
    */
   let {
     oneOff,
@@ -20,6 +20,8 @@
       date: string;
       deadline?: string | undefined;
       onMiss: PlanTask['onMiss'];
+      /** No plan has it, nor will without a new day: its dates and on-miss policy say nothing more. */
+      notPlanned?: boolean;
     };
     full?: boolean;
     /** The locale values are written in: the page's language, the account's conventions (ADR-0008 §6). */
@@ -34,7 +36,9 @@
   {/if}
   <dt class="text-muted-foreground">{m['tasks.one-off-date']()}</dt>
   <dd>
-    {#if oneOff.deadline}
+    {#if oneOff.notPlanned}
+      {m['tasks.one-off-not-planned']()}
+    {:else if oneOff.deadline}
       {calendarDays(oneOff.date, oneOff.deadline, locale)}
     {:else}
       {m['tasks.one-off-week']({ day: dayText(oneOff.date, locale) })}
@@ -42,6 +46,8 @@
   </dd>
   <dt class="text-muted-foreground">{m['tasks.how-long']()}</dt>
   <dd>{minutesText(oneOff.duration, locale)}</dd>
-  <dt class="text-muted-foreground">{m['tasks.if-not-done']()}</dt>
-  <dd>{onMissWords[oneOff.onMiss]()}</dd>
+  {#if !oneOff.notPlanned}
+    <dt class="text-muted-foreground">{m['tasks.if-not-done']()}</dt>
+    <dd>{onMissWords[oneOff.onMiss]()}</dd>
+  {/if}
 </dl>

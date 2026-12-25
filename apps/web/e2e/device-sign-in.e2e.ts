@@ -105,6 +105,19 @@ test('a code replaced by a new one can’t be approved any more, and the page sa
   await laptop.close();
 });
 
+test('a code that stops working while the page is open takes no one back to the top (UI-7)', async ({
+  page,
+  context,
+}) => {
+  await showCode(page);
+  await page.getByRole('button', { name: 'Show a new code' }).focus();
+  // As after its 10 minutes: the browser no longer sends what it waits with.
+  await context.clearCookies({ name: /device/ });
+  const again = page.getByRole('button', { name: 'Show a code' });
+  await expect(again).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+});
+
 test.describe('without JavaScript (PRIN-5)', () => {
   test.use({ javaScriptEnabled: false });
 

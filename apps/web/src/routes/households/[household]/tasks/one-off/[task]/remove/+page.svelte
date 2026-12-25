@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { enhance } from '$app/forms';
   import { resolve } from '$app/paths';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import OneOffDetails from '#lib/components/OneOffDetails.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
+  import { enhance } from '#lib/enhance.js';
   import { m } from '#lib/paraglide/messages.js';
   import type { PageProps } from './$types';
 

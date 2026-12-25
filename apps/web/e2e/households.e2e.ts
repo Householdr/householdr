@@ -108,7 +108,11 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(form.getByLabel('Name')).toHaveValue('');
       await expect(form.getByLabel('Birth date')).toHaveValue('');
       await expect(consent).not.toBeChecked();
-      if (javaScriptEnabled) await expectAccessible(page, 'child added');
+      if (javaScriptEnabled) {
+        // The next Tab carries on from here, not from the top of the page (UI-7).
+        await expect(form.getByRole('button', { name: 'Add', exact: true })).toBeFocused();
+        await expectAccessible(page, 'child added');
+      }
     });
 
     test('says what a child’s profile needs, and keeps what was entered', async ({
@@ -150,6 +154,29 @@ for (const javaScriptEnabled of [true, false]) {
     });
   });
 }
+
+test('whoever goes on elsewhere while a form is on its way keeps the focus there (UI-7)', async ({
+  page,
+  accounts,
+  account,
+}) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await signIn(page, account, `/households/${id}`);
+  const answer = Promise.withResolvers<undefined>();
+  await page.route(/\?\/addAdult$/, async (route) => {
+    await answer.promise;
+    await route.continue();
+  });
+  const adult = page.getByRole('region', { name: 'Add an adult' });
+  await adult.getByLabel('Name').fill('Alex');
+  await adult.getByRole('button', { name: 'Add', exact: true }).click();
+  const next = page.getByRole('region', { name: 'Add a child' }).getByLabel('Name');
+  await next.focus();
+  answer.resolve(undefined);
+  await expect(adult.getByRole('status')).toContainText('Alex');
+  await expect(next).toBeFocused();
+});
 
 test('lists the households of an account in several', async ({ page, accounts, account }) => {
   const birch = await accounts.addHousehold(account.email, 'Birch Court');

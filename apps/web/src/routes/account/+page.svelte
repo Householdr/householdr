@@ -1,13 +1,12 @@
 <script lang="ts">
-  import { enhance, type SubmitFunction } from '$app/forms';
   import { resolve } from '$app/paths';
-  import { tick } from 'svelte';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
   import PrivacyLink from '#lib/components/PrivacyLink.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { Input } from '#lib/components/ui/input/index.js';
   import { Label } from '#lib/components/ui/label/index.js';
+  import { enhance } from '#lib/enhance.js';
   import { useFormerHouseholds } from '#lib/hooks/use-former-households.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
   import type { PageProps } from './$types';
@@ -22,18 +21,6 @@
     () => data,
     () => form?.shown,
   );
-
-  let dataHeading: HTMLHeadingElement | undefined = $state();
-  // Once a copy is asked for, its button leaves, so the focus goes to the section's heading, above
-  // what happens now (UI-7), also when it's to confirm it's them first. When it is refused, the
-  // error summary takes it.
-  const askExport: SubmitFunction =
-    () =>
-    async ({ result, update }) => {
-      await update();
-      await tick();
-      if (result.type === 'success' || result.type === 'redirect') dataHeading?.focus();
-    };
 </script>
 
 <svelte:head>
@@ -157,7 +144,7 @@
   {/if}
 
   <section aria-labelledby="data-title" class="flex flex-col gap-4">
-    <h2 id="data-title" tabindex="-1" bind:this={dataHeading} class="text-lg font-semibold">
+    <h2 id="data-title" class="text-lg font-semibold">
       {m['account.data-title']()}
     </h2>
     {#key form}
@@ -192,7 +179,7 @@
         </Button>
       {/if}
       {#if data.dataExport.state === 'none' || data.dataExport.state === 'downloaded'}
-        <form method="POST" action="?/export" use:enhance={askExport} class="flex flex-col">
+        <form method="POST" action="?/export" use:enhance class="flex flex-col">
           <Button type="submit" variant="outline">
             {data.dataExport.state === 'none' ? m['account.data-ask']() : m['account.data-again']()}
           </Button>

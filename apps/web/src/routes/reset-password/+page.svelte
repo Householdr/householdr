@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { enhance } from '$app/forms';
   import { resolve } from '$app/paths';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
@@ -7,6 +6,7 @@
   import { Button } from '#lib/components/ui/button/index.js';
   import { Input } from '#lib/components/ui/input/index.js';
   import { Label } from '#lib/components/ui/label/index.js';
+  import { enhance } from '#lib/enhance.js';
   import { useOneSubmit } from '#lib/hooks/use-one-submit.svelte.js';
   import { usePasskeyRecovery } from '#lib/hooks/use-passkey-recovery.svelte.js';
   import { m } from '#lib/paraglide/messages.js';

@@ -1326,6 +1326,7 @@
   "tasks.one-offs": "Eenmalige taken",
   "tasks.one-off-done": "Gedaan",
   "tasks.one-off-week": "In de week van {day}",
+  "tasks.one-off-not-planned": "Niet ingepland. Er is een nieuwe dag nodig.",
   "tasks.add-one-off": "Een eenmalige taak toevoegen",
   "tasks.add-one-off-intro": "Voor iets dat één keer moet gebeuren, zoals een plank repareren. Iedereen in het huishouden kan er een toevoegen.",
   "tasks.one-off-name-hint": "Bijvoorbeeld “De plank repareren”.",

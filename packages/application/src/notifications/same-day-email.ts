@@ -267,7 +267,8 @@ export async function prepareSameDayEmail(
       emailFallback: preferences.emailFallback,
     });
     const ready = readyAt(kind, asInstant(row.at));
-    if (!email || isTooLate(ready, now) || (await closedQuestions(tx, [row])).size > 0) return null;
+    if (!email || isTooLate(ready, now) || (await closedQuestions(tx, [row], now)).size > 0)
+      return null;
     const morning = emailTime(ready, preferences.quietHours, timeZone);
     // That e-mail is due by now, as after a worker outage: it takes the notification.
     if (Temporal.Instant.compare(morning, now) <= 0) return null;
@@ -286,7 +287,7 @@ export async function prepareSameDayEmail(
     const place = await takePlace(tx, 'email', { ...row, account }, now);
     if (!place) return null;
     await tx.update(notifications).set({ emailAfter: null }).where(eq(notifications.id, row.id));
-    const [described] = await aboutEach(tx, [row]);
+    const [described] = await aboutEach(tx, [row], now);
     if (!described) throw new Error('A notification without what it is about.');
     return {
       account,

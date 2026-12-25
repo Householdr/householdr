@@ -65,6 +65,10 @@ for (const javaScriptEnabled of [true, false]) {
         if (javaScriptEnabled) await expectAccessible(page, 'a swap to answer');
         await waiting(page).getByRole('button', { name: 'Accept' }).click();
         await expect(waiting(page).getByRole('status')).toHaveText('The swap is done.');
+        // The button left, so the focus goes to the heading it was under (UI-7).
+        if (javaScriptEnabled) {
+          await expect(waiting(page).getByRole('heading', { name: 'Swaps' })).toBeFocused();
+        }
         const robins = page.getByRole('region', { name: 'Robin (you)' }).getByRole('listitem');
         await expect(robins).toHaveCount(1);
         await expect(robins).toContainText('Dishes');

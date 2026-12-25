@@ -250,7 +250,10 @@ test('copies the link where the browser can', async ({ page, context, accounts, 
 async function confirmNewAddress(invitee: Page, link: string, email: string) {
   await forgetMail(email);
   await invitee.goto(link);
-  await invitee.getByRole('link', { name: 'New here? Create an account' }).click();
+  const newHere = invitee.getByRole('link', { name: 'New here? Create an account' });
+  // What most who are invited need, so as easy to tap as anything else (UI-8).
+  expect((await newHere.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  await newHere.click();
   await expect(invitee).toHaveURL('/sign-up');
   await invitee.getByLabel('E-mail address').fill(email);
   await invitee.getByRole('button', { name: 'Send the link' }).click();

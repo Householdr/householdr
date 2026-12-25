@@ -25,7 +25,7 @@ import {
   type ActivityAction,
   type Transaction,
 } from '@householdr/db';
-import { can, householdDate, type TemplateKey } from '@householdr/domain';
+import { can, householdDate, wholePoints, type TemplateKey } from '@householdr/domain';
 import { and, asc, eq, inArray, isNotNull, or } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { burdenTasks, memberBurdens } from '../burdens/household-burdens';
@@ -36,7 +36,8 @@ import { taskNameLogged, taskNameOf, type TaskName } from '../tasks/task-name';
 // What a household holds of one account, for its export (ADR-0012 §6, clarifications). Everyone else
 // appears by the name the household shows while the account is in it, and as a member once it isn't,
 // and by nothing else of theirs (ADR-0018 §1): neither a value of theirs, nor the exact time of
-// something they did, which only its day tells (§3).
+// something they did, which only its day tells (§3). Points are whole, as the app shows them (ADR-0002
+// §6, clarification).
 
 /**
  * Someone in the file: its owner, another member by name, or one who shows as a former member. In a
@@ -261,7 +262,7 @@ async function membershipExport(tx: Transaction, context: Household, member: Mem
         .orderBy(asc(ledgerEntries.at))
     ).map(({ kind, week, points, postedAt, correctedBy, reason }) => ({
       kind,
-      points,
+      points: wholePoints(points),
       postedAt: context.when(postedAt, false),
       ...(kind === 'correction' ? { by: context.person(correctedBy), reason } : { week }),
     })),
@@ -370,7 +371,7 @@ async function assignmentsOf(
   return rows.map(({ task, draftedAt, points, ...row }) => ({
     ...row,
     task: say(taskNameOf(task)),
-    points: isSinceUnlinked(draftedAt, unlinkedAt) ? points : null,
+    points: points !== null && isSinceUnlinked(draftedAt, unlinkedAt) ? wholePoints(points) : null,
   }));
 }
 
@@ -414,7 +415,7 @@ async function completionsOf(tx: Transaction, context: Household, { id, unlinked
       doneBy: credits.map(({ doer }) => context.person(doer)).sort(byShown),
       // Only their own: what it costs another tells how hard they find it (ADR-0003 §5), also
       // whoever's account was linked before (ADR-0030 §3).
-      points: own ? credit.points : null,
+      points: own ? wholePoints(credit.points) : null,
       // Of whatever this member is credited with, whichever account was linked then; never of what
       // is credited to others alone.
       waitsForApproval: credit ? credit.approval === 'pending' : null,

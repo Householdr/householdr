@@ -108,6 +108,8 @@ for (const javaScriptEnabled of [true, false]) {
       await open(page, 'When you’re usually here');
       await page.getByRole('radio', { name: kinds.fortnight }).check();
       await page.getByLabel('A date it starts on').fill(nextOn(5).add({ years: 1 }).toString());
+      // By way of a third shape, whose times don't stay.
+      await page.getByRole('radio', { name: kinds.days }).check();
       await page.getByRole('radio', { name: kinds.week }).check();
       await page.getByRole('button', { name: 'Save', exact: true }).click();
       await expect(now(page)).toContainText('Every week, from Friday 18:00 to Sunday 18:00.');
@@ -199,14 +201,13 @@ test('fits 320 pixels and text at 200%, and works with the keyboard (UI-7, UI-9)
   await expect(page.getByRole('checkbox', { name: 'Monday' })).toBeFocused();
   await page.keyboard.press('Space');
   await page.getByRole('button', { name: 'Show what this means' }).press('Enter');
-  await expect(preview(page)).toContainText(
-    'Every week on Monday, from 18:00 to 18:00 the next day.',
-  );
+  // The same days every week start as whole days.
+  await expect(preview(page)).toContainText('Every week on Monday, all day.');
   await expect(page.getByRole('button', { name: 'Show what this means' })).toBeFocused();
   // Enter in a field shows it too, and the focus stays there.
   await page.getByLabel('Until time').fill('17:00');
   await page.getByLabel('Until time').press('Enter');
-  await expect(preview(page)).toContainText('from 18:00 to 17:00 the next day.');
+  await expect(preview(page)).toContainText('Every week on Monday, from 00:00 to 17:00.');
   await expect(page.getByLabel('Until time')).toBeFocused();
   await expect(page.getByRole('checkbox', { name: 'Monday' })).toBeChecked();
   await page.evaluate(() => {

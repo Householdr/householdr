@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { enhance } from '$app/forms';
   import { resolve } from '$app/paths';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import OneOffDetails from '#lib/components/OneOffDetails.svelte';
@@ -10,6 +9,7 @@
   import TaskListItem from '#lib/components/TaskListItem.svelte';
   import TaskFields from '#lib/components/TaskFields.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
+  import { enhance } from '#lib/enhance.js';
   import { scheduleChanges } from '#lib/hooks/use-schedule-editor.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
   import { groupByArea } from '#lib/task-areas.js';
