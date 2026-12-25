@@ -483,6 +483,31 @@ describe('one-off tasks (ADR-0004 §4)', () => {
     ]);
   });
 
+  it('skips one whose whole window falls while the household is away (ADR-0005 §5)', async () => {
+    const h = await household();
+    await chores(h);
+    await h.oneOff('Post the parcel', 15, '2026-10-12', { deadline: '2026-10-13' });
+    await h.away('2026-10-12', '2026-10-14');
+    const planId = await drafted(h.scheduler);
+    const parcel = {
+      task: 'Post the parcel',
+      date: '2026-10-12',
+      status: 'away',
+      closedByPlan: planId,
+      // The end of Tuesday 13 October in Brussels.
+      windowEnd: new Date('2026-10-13T22:00:00Z'),
+    };
+    expect(await h.occurrences()).toContainEqual(expect.objectContaining(parcel));
+    const rows = (await h.plan(week1))?.rows ?? [];
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.map((row) => row.task)).not.toContain('Post the parcel');
+    // Drafted again, it is skipped once more.
+    await drafted(h.head);
+    expect((await h.occurrences()).filter((o) => o.task === 'Post the parcel')).toEqual([
+      expect.objectContaining(parcel),
+    ]);
+  });
+
   it('plans one whose date has passed no more once its window is over', async () => {
     const h = await household();
     await h.oneOff('Fix the shelf', 30, '2026-10-06', { onMiss: 'lapse' });
