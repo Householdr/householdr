@@ -130,8 +130,8 @@ async function swapsOf(tx: Transaction, ids: string[]): Promise<Map<string, Swap
       status: swaps.status,
       proposer: shownName(proposer),
       answerer: shownName(answerer),
-      give: { name: givenTask.name, template: givenTask.template },
-      take: { name: takenTask.name, template: takenTask.template },
+      give: { id: givenTask.id, name: givenTask.name, template: givenTask.template },
+      take: { id: takenTask.id, name: takenTask.name, template: takenTask.template },
     })
     .from(swaps)
     .innerJoin(proposer, eq(proposer.id, swaps.fromMember))
