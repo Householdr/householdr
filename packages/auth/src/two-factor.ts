@@ -12,7 +12,7 @@ import { cookieHeader, cookiesFrom, type Cookie } from './cookies';
 import { checkFactor, type Factor, type FactorFailure } from './factor';
 import { holdAccount, whileSignedIn } from './holds';
 import type { PasskeysContext } from './passkeys';
-import { giveRecoveryCodes } from './recovery-codes';
+import { giveRecoveryCodes, newRecoveryCodes } from './recovery-codes';
 import { currentSession, replacing, type Session } from './sessions';
 import { appCode, useAppCode } from './two-factor-sign-in';
 
@@ -317,10 +317,11 @@ export async function replaceRecoveryCodes(
 ): Promise<RecoveryCodesResult> {
   const checked = await checkFactor(context, session, 'recovery-codes', factor);
   if (!checked.ok) return checked;
+  const made = await newRecoveryCodes(session.accountId);
   return whileSignedIn(context, session, async (tx, hold) => {
     await holdAccount(tx, session.accountId);
     await hold();
-    const codes = await giveRecoveryCodes(tx, session.accountId);
+    const codes = await giveRecoveryCodes(tx, session.accountId, made);
     await queueAccountEmail(tx, context.queue, session.accountId, 'recovery-codes-changed');
     return { ok: true, recoveryCodes: codes } as const;
   });
