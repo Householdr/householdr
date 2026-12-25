@@ -167,6 +167,9 @@ test('signed in with a passkey, the activity log writes the exact day the accoun
   await page.getByRole('link', { name: 'Activity' }).click();
   const log = page.getByRole('list', { name: 'Activity' });
   await expect(log.getByRole('listitem')).toHaveText([renamed]);
+  // Any scroll closes a tooltip, and the browser reports the new page's jump to its top only as the
+  // transition between the pages goes on.
+  await expect(page.locator('html')).not.toHaveAttribute('data-transition');
   // The exact day, on focus, as the test accounts read it: English with Belgium's conventions, so
   // the day before the month, such as “Thursday, 8 October 2026”.
   const today = log.getByRole('button', { name: 'Today' });

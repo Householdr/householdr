@@ -280,8 +280,8 @@ Rules:
   but the current one.
 
   > **Clarification (2026-12-25):** a browser has one session at a time. Signing in on one that is
-  > still signed in, in whatever way and to whichever account, ends the session it had, with what
-  > belongs to it, such as push on that device
+  > still signed in, in whatever way and to whichever account, ends the session it had. Push on that
+  > device stays on for the same account, and ends for another
   > ([ADR-0014](0014-notifications-and-reminders.md) §7, clarification). A sign-in that fails, or
   > still waits for a code, ends nothing.
 - **Sensitive actions ask to confirm identity again** (passkey, or password and TOTP where required)
@@ -295,6 +295,9 @@ Rules:
   > account's page asks to confirm identity first, in the same way.
   > [ADR-0028](0028-one-way-e-mail-changes-and-sign-in-factors.md) §3 leaves this as it is: neither
   > changes how the account signs in.
+
+  > **Clarification (2026-12-25):** every page of a household ends with a button to sign out of this
+  > device, as the security page has.
 
 ### 7. Children
 
