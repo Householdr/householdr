@@ -181,6 +181,7 @@ describe('addChild (ADR-0007 §2, ADR-0010 §9)', () => {
       mayLeave: true,
       mayChangeSettings: true,
       mayStart: true,
+      hasTasks: false,
       namedHead: null,
       askedAsHead: null,
       deletion: null,

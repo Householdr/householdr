@@ -81,6 +81,10 @@ The target is a first plan in **under five minutes** when the head accepts the d
 > from their defaults. After that it works as when adding tasks later, also while the household is
 > still in setup: the answers only filter it, and nothing is pre-selected.
 
+> **Clarification (2026-12-25):** a household **starts once it has a task**, from the catalogue or
+> their own: skipping step 4 leaves the pre-selection, never nothing. Until then the household's page
+> doesn't offer to start it, and the start page leads to the catalogue.
+
 **Members (step 2):**
 
 - Creating a **child's profile** is for someone with parental responsibility: they confirm it and

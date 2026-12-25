@@ -17,6 +17,7 @@ import { publishPlan } from '../plans/publish-plan';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
 import { viewPlan } from '../plans/view-plan';
 import { addTemplates } from '../tasks/add-templates';
+import { removeTask } from '../tasks/remove-task';
 import { lockWaits, recordingLogger, settableClock } from '../testing';
 import { householdActivity } from './activity';
 import { correctProfile } from './correct-profile';
@@ -576,6 +577,27 @@ describe('startOptions (ADR-0007 §2 step 7)', () => {
     const h = await inSetup();
     await started(h, 'now');
     expect(await startOptions(h.head)).toEqual({ ok: false, error: 'already-started' });
+  });
+});
+
+describe('a household without tasks (ADR-0007 §2, clarification)', () => {
+  it('starts once it has one, and nothing of the start is kept before', async () => {
+    const h = await plannedHousehold(db, { started: null });
+    const noTasks = { ok: false, error: 'no-tasks' };
+    // One that was removed again counts for nothing.
+    const taskId = await h.task('Dishes', 20, 'daily', '2026-10-08');
+    expect(await removeTask(h.head, { taskId, version: 1 })).toEqual({ ok: true });
+    for (const when of ['now', 'week start'])
+      expect(await startHousehold(h.head, { when })).toEqual(noTasks);
+    expect(await startOptions(h.head)).toEqual(noTasks);
+    expect(await viewHousehold(h.head)).toMatchObject({ mayStart: true, hasTasks: false });
+    expect(await firstPlanWeek(h)).toBeNull();
+    expect(await entries(h)).toEqual([]);
+
+    await h.task('Dishes', 20, 'daily', '2026-10-08');
+    expect(await viewHousehold(h.head)).toMatchObject({ mayStart: true, hasTasks: true });
+    expect(await startOptions(h.head)).toMatchObject({ ok: true });
+    expect(await startHousehold(h.head, { when: 'now' })).toMatchObject({ ok: true });
   });
 });
 

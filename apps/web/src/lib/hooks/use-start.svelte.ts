@@ -18,18 +18,19 @@ export interface StartOption {
 }
 
 /** Why starting didn't go through, from the form action's error code. */
-type StartProblem = 'invalid' | 'already-started';
+type StartProblem = 'invalid' | 'already-started' | 'no-tasks';
 
 const problems: Record<StartProblem, () => string> = {
   invalid: m['start.invalid'],
   'already-started': m['start.already-started'],
+  'no-tasks': m['start.tasks-gone'],
 };
 
 /**
  * What the Start page needs besides its data (CODE-9): the two choices of ADR-0007 §3 in the
  * reader's words, with days in `locale`, the page's language with the account's conventions
  * (ADR-0008 §6), and times in the household's time zone (UI-22), and why starting didn't go through
- * (CODE-13). No choices once the household has started.
+ * (CODE-13). No choices once the household has started, or without a task.
  */
 export function useStart(data: () => StartData | null, locale: () => string) {
   const options = $derived.by((): StartOption[] => {
