@@ -158,6 +158,13 @@ Week start may be days away. At step 7 the head chooses:
 > before today don't pause a "since last done" schedule
 > ([ADR-0004](0004-recurrence-schedules.md) §8).
 
+> **Clarification (2026-12-25):** nor is an occurrence whose window **closed earlier today**, before
+> the plan is made: nobody can do it any more, so it can't count as missed either. One that is still
+> open is planned. The same goes for any plan made once its week has begun, by a head or by the
+> scheduler, and for a one-off task whose deadline has passed, which stays in the list of tasks,
+> where it can get a new date. What an earlier week left open follows its on-miss policy, as always
+> ([ADR-0002](0002-balance-ledger.md) §2).
+
 ### 4. Cold start for burden
 
 - Every task starts from its template's seed burden, or the neutral value for custom tasks
