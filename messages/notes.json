@@ -3802,6 +3802,10 @@
     "note": "When a one-off task without a deadline is done: any day of the plan week of its day. {day} is a date, such as “14 October 2026”.",
     "needsReview": ["nl"]
   },
+  "tasks.one-off-not-planned": {
+    "note": "Beside “When”, in place of the day, for a one-off task that is in no plan and won't be in one until it gets a new day: the household was away, or its last day passed before a plan was made. Whoever may change it has an Edit button below; others only read this.",
+    "needsReview": ["nl"]
+  },
   "tasks.add-one-off": {
     "note": "Heading of the form that adds a one-off task, which every member with an account sees, children included (ADR-0006 §3).",
     "needsReview": ["nl"]

@@ -12,6 +12,8 @@ import {
 import {
   can,
   dueness,
+  householdDate,
+  oneOffOccurrence,
   planWeek,
   scheduleDateRange,
   startRange,
@@ -68,6 +70,11 @@ export interface OneOffSummary {
   date: Temporal.PlainDate;
   deadline?: Temporal.PlainDate;
   onMiss: PlanTask['onMiss'];
+  /**
+   * Whether no plan has it, nor will without a new date or a later deadline: the household is away
+   * for all of its window, or that is over (ADR-0005 §5, ADR-0007 §3, clarifications).
+   */
+  notPlanned: boolean;
   /** Done this plan week: it stays in the list, marked done, until the next one begins. */
   done: boolean;
   /** Whether the member may change or remove it: who added it, until it is done, or a head. */
@@ -190,7 +197,7 @@ export async function listTasks(context: HouseholdContext): Promise<ListTasksRes
       ok: true as const,
       household: household.name,
       tasks: list,
-      oneOffs: await oneOffsOf(tx, context.member, today),
+      oneOffs: await oneOffsOf(tx, context.member, context.clock.now()),
       mayAddOneOffs: can(context.member, { action: 'oneOff.add' }),
       mayChangeTasks: can(context.member, { action: 'household.tasks' }),
       starts: startRange(today),
@@ -202,19 +209,20 @@ export async function listTasks(context: HouseholdContext): Promise<ListTasksRes
 }
 
 /**
- * The household's one-off tasks as `member` sees them in the list on `today`, by date: those still
+ * The household's one-off tasks as `member` sees them in the list at `now`, by date: those still
  * to do, and those done in this plan week, which stay, marked done, until the next one begins
  * (ADR-0006 §3, clarification). One skipped while the household was away is still to do, so it can
- * get a new date (ADR-0005 §5, clarification); one that closed as missed isn't. One that is done, though another occurrence is still open after its
- * date changed, is done, as who may change it goes by.
+ * get a new date (ADR-0005 §5, clarification); one that closed as missed isn't. One that is done,
+ * though another occurrence is still open after its date changed, is done, as who may change it goes
+ * by.
  */
 async function oneOffsOf(
   tx: Transaction,
   member: Member,
-  today: Temporal.PlainDate,
+  now: Temporal.Instant,
 ): Promise<OneOffSummary[]> {
   const { calendar } = await planningOf(tx);
-  const thisWeek = planWeek(today, calendar).start.toString();
+  const thisWeek = planWeek(householdDate(now, calendar.timeZone), calendar).start.toString();
   const rows = await tx
     .select({
       id: tasks.id,
@@ -225,6 +233,7 @@ async function oneOffsOf(
       onMiss: tasks.onMiss,
       addedBy: tasks.addedBy,
       status: occurrences.status,
+      windowEnd: occurrences.windowEnd,
       doneIn: plans.weekStart,
     })
     .from(tasks)
@@ -245,18 +254,27 @@ async function oneOffsOf(
       ({ status, doneIn }) => status === 'done' && doneIn === thisWeek,
     );
     // What was skipped as away counts only while nothing came of a later date.
-    const toDo =
-      occurrencesOf.some(({ status }) => status === null || status === 'open') ||
-      occurrencesOf.every(({ status }) => status === 'away');
+    const skipped = occurrencesOf.every(({ status }) => status === 'away');
+    const unplanned = occurrencesOf.every(({ status }) => status === null);
+    const toDo = skipped || unplanned || occurrencesOf.some(({ status }) => status === 'open');
     if (!toDo && !doneThisWeek) return [];
+    const date = Temporal.PlainDate.from(once);
+    const until = deadline === null ? undefined : Temporal.PlainDate.from(deadline);
+    const end = oneOffOccurrence(date, until, calendar).window.end.epochMilliseconds;
+    // One skipped may have got a new date or deadline since, which the next plan goes by.
+    const notPlanned =
+      (skipped || unplanned) &&
+      (end <= now.epochMilliseconds ||
+        occurrencesOf.some(({ windowEnd }) => windowEnd?.getTime() === end));
     return [
       {
         id,
         name,
         duration,
-        date: Temporal.PlainDate.from(once),
-        ...(deadline !== null && { deadline: Temporal.PlainDate.from(deadline) }),
+        date,
+        ...(until && { deadline: until }),
         onMiss,
+        notPlanned,
         done,
         mayChange: can(member, { action: 'oneOff.edit', addedBy, done }),
       },
