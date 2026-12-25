@@ -77,7 +77,12 @@
     </section>
   {:else if data.mayChangeChild}
     <!-- A child still using the device goes back to who is (ADR-0010 §7, clarification). -->
-    <p><a href={resolve('/change-child')} class="underline">{m['change-child.title']()}</a></p>
+    <a
+      href={resolve('/change-child')}
+      class="flex min-h-11 items-center self-start underline underline-offset-4"
+    >
+      {m['change-child.title']()}
+    </a>
   {/if}
 
   <!-- Passkeys first, where the browser has them (ADR-0010 §1, ADR-0011 §6). -->
@@ -115,9 +120,12 @@
 
   <p><a href={resolve('/sign-in/device')} class="underline">{m['sign-in.device']()}</a></p>
   {#if data.flags['children-accounts']}
-    <p>
-      <a href={resolve('/sign-in/device?child')} class="underline">{m['sign-in.child-device']()}</a>
-    </p>
+    <a
+      href={resolve('/sign-in/device?child')}
+      class="flex min-h-11 items-center self-start underline underline-offset-4"
+    >
+      {m['sign-in.child-device']()}
+    </a>
   {/if}
   {#if data.flags['password-reset']}
     <p>

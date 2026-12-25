@@ -74,7 +74,12 @@
 
   {#if data.mayChangeChild}
     <!-- A child on the device goes back to who is using it (ADR-0010 §7, clarification). -->
-    <p><a href={resolve('/change-child')} class="underline">{m['change-child.title']()}</a></p>
+    <a
+      href={resolve('/change-child')}
+      class="flex min-h-11 items-center self-start underline underline-offset-4"
+    >
+      {m['change-child.title']()}
+    </a>
   {:else}
     <p><a href={resolve('/sign-in')} class="underline">{m['device.other-way']()}</a></p>
   {/if}

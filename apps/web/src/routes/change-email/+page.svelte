@@ -107,7 +107,12 @@
             />
             {m['household-setup.terms']()}
           </label>
-          <a href={data.terms} target="_blank" rel="external noopener noreferrer" class="underline">
+          <a
+            href={data.terms}
+            target="_blank"
+            rel="external noopener noreferrer"
+            class="flex min-h-11 items-center self-start underline underline-offset-4"
+          >
             {m['household-setup.read-terms']()}
           </a>
           <FieldProblem id="terms-problem" problem={termsProblem} />
