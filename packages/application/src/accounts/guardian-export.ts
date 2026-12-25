@@ -1,4 +1,3 @@
-import { wholePoints } from '@householdr/domain';
 import { exportOf, type ExportContext } from './export-account';
 
 // The file about a child's managed account that a guardian asks the operator for (ADR-0012 §6,
@@ -7,7 +6,7 @@ import { exportOf, type ExportContext } from './export-account';
 
 /**
  * What of `T` goes in: of an object the fields named, of a list the same of each entry. A moment goes
- * in as its day, unless it says `exact`, and points can go in as `whole points`.
+ * in as its day, unless it says `exact`.
  */
 type Shown<T> = T extends readonly (infer Entry)[]
   ? Shown<Entry>
@@ -17,9 +16,7 @@ type Shown<T> = T extends readonly (infer Entry)[]
       ? 'day' | 'exact'
       : T extends object
         ? { [Field in keyof T]?: Shown<T[Field]> }
-        : T extends number
-          ? true | 'whole points'
-          : true;
+        : true;
 
 type AccountExport = NonNullable<Awaited<ReturnType<typeof exportOf>>>;
 
@@ -89,7 +86,7 @@ const shown: Shown<AccountExport> = {
       ledger: {
         kind: true,
         week: true,
-        points: 'whole points',
+        points: true,
         postedAt: 'day',
         by: person,
         reason: true,
@@ -110,7 +107,6 @@ const shown: Shown<AccountExport> = {
 function keep(value: unknown, spec: unknown): unknown {
   if (value === null || spec === true || spec === 'exact') return value;
   if (Array.isArray(value)) return value.map((entry) => keep(entry, spec));
-  if (spec === 'whole points') return wholePoints(value as number);
   if (spec === 'day') return value instanceof Date ? value.toISOString().slice(0, 10) : value;
   const from = value as Record<string, unknown>;
   return Object.fromEntries(
