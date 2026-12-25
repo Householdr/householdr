@@ -56,8 +56,7 @@ import type { Cookie } from './cookies';
 import { counterKeys } from './counter-keys';
 import { factorChallenge, type Factor, type FactorChange } from './factor';
 import { addPasskey, confirmAddingPasskey, passkeyOptions, type PasskeysContext } from './passkeys';
-import { hashOf } from './links';
-import { giveRecoveryCodes } from './recovery-codes';
+import { codeHash, giveRecoveryCodes } from './recovery-codes';
 import { sessionCookie, type Session } from './sessions';
 import type { Client, SignInContext } from './sign-in';
 import { suspendAccount } from './suspension';
@@ -648,9 +647,10 @@ export async function lastTestRecoveryCode(
   accountId: string,
   [last = '']: string[],
 ) {
+  const kept = await codeHash(accountId, last);
   await db
     .delete(recoveryCodes)
-    .where(and(eq(recoveryCodes.accountId, accountId), ne(recoveryCodes.hash, hashOf(last))));
+    .where(and(eq(recoveryCodes.accountId, accountId), ne(recoveryCodes.hash, kept)));
   return last;
 }
 

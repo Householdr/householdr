@@ -4,8 +4,8 @@ import { and, eq } from 'drizzle-orm';
 import * as v from 'valibot';
 import { queueAccountEmail } from './account-emails';
 import { AccountGone, holdAccount } from './holds';
-import { hashOf } from './links';
 import type { Session } from './sessions';
+import { slowHash } from './slow-hash';
 
 /** What codes are made of: capitals and digits, without those that look alike (I, L, O, 0 and 1). */
 const codeAlphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -29,13 +29,20 @@ export const recoveryCode = v.pipe(
 );
 
 /**
+ * What `code` of the account is stored as: its slow hash. The account's random ID is the salt, one
+ * for its ten codes, so that checking a code takes one hash.
+ */
+export const codeHash = (accountId: string, code: string) => slowHash(code, accountId);
+
+/**
  * Gives the account ten new recovery codes in place of any it has, inside `tx`, which holds the
  * account or creates it (ADR-0030 §1). They are returned to be shown once: only hashes are stored.
  */
 export async function giveRecoveryCodes(tx: Transaction, accountId: string): Promise<string[]> {
   const codes = Array.from({ length: 10 }, newCode);
-  // A fast hash is enough: 79 random bits can't be guessed, unlike a password.
-  const rows = codes.map((code) => ({ accountId, hash: hashOf(code) }));
+  const rows = await Promise.all(
+    codes.map(async (code) => ({ accountId, hash: await codeHash(accountId, code) })),
+  );
   await tx.delete(recoveryCodes).where(eq(recoveryCodes.accountId, accountId));
   await tx.insert(recoveryCodes).values(rows);
   return codes;
@@ -77,7 +84,7 @@ export async function unusedRecoveryCode(
   accountId: string,
   code: string,
 ): Promise<string | null> {
-  const hash = hashOf(code);
+  const hash = await codeHash(accountId, code);
   return (await db.$count(recoveryCodes, itself(accountId, hash))) === 1 ? hash : null;
 }
 
@@ -114,7 +121,7 @@ export async function useRecoveryCode(
   code: string,
   options?: UseOptions,
 ): Promise<UsedRecoveryCode> {
-  const hash = hashOf(code);
+  const hash = await codeHash(accountId, code);
   try {
     return await db.transaction(async (tx) => {
       // Two uses at once wait for each other, so only one of them is the last.
