@@ -86,7 +86,7 @@ for (const javaScriptEnabled of [true, false]) {
 
       // The new address signs in; this device stayed signed in until now.
       await page.goto('/security');
-      await page.getByRole('button', { name: 'Sign out' }).first().click();
+      await page.getByRole('contentinfo').getByRole('button', { name: 'Sign out' }).click();
       await expect(page).toHaveURL('/sign-in');
       await signInWithForm(page, { ...account, email: newAddress });
     });

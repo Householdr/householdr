@@ -53,6 +53,20 @@ export const boundaries = defineConfig(
     },
   },
   {
+    files: ['packages/{application,auth,db}/**'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            "CallExpression[callee.property.name='leftJoin'] CallExpression[callee.property.name=/^select/] > ObjectExpression > Property > ObjectExpression > Property:first-child:not([key.name='id'])",
+          message:
+            'Select the id first: Drizzle makes the whole object null when its first column is null, as if nothing was joined.',
+        },
+      ],
+    },
+  },
+  {
     files: ['packages/db/**'],
     rules: {
       'no-restricted-imports': [

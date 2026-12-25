@@ -238,6 +238,19 @@ describe('a swap proposed or answered (ADR-0014 §2, ADR-0006 §5, clarification
     });
   });
 
+  it('names tasks from the catalogue too, also the one asked for in return', async () => {
+    const { h, give, take } = await swapping();
+    await h.inIt((tx) => tx.update(tasks).set({ name: null, template: 'vacuum' }));
+    await proposeSwap(h.adult, { from: h.alex, give: give.id, to: h.robin, take: take.id });
+    expect(await listed(h.head)).toMatchObject({
+      notifications: [
+        { about: { give: { template: 'vacuum' }, take: { template: 'vacuum' } } },
+        {},
+        {},
+      ],
+    });
+  });
+
   it('tells its proposer once it is accepted or declined, never the one who answered', async () => {
     const accepted = await swapping();
     const proposed = await proposeSwap(accepted.h.adult, {
