@@ -126,6 +126,8 @@ test('a one-off task that was never planned says that it needs a new day (ADR-00
   await expectAccessible(page, 'one-off not planned');
 
   await list.getByRole('link', { name: 'Edit Fix the shelf' }).click();
+  // The tasks page has a “When” of its own.
+  await expect(page).toHaveTitle('Edit Fix the shelf · Ash Lane · Householdr');
   await page.getByLabel('When').fill(today);
   await page.getByRole('button', { name: 'Save the task' }).click();
   await expect(page.getByRole('status')).toHaveText('The task is saved.');
