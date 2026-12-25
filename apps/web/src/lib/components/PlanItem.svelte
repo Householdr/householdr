@@ -87,7 +87,7 @@
           aria-checked={check.checked}
           aria-label={check.label}
           disabled={check.action === null}
-          class="-ms-2 flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center gap-2 rounded-md px-2 text-sm focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:cursor-default disabled:opacity-70 @min-[14rem]:ms-0 @min-[14rem]:-me-2 @min-[14rem]:-mt-2.5"
+          class="-ms-2 flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center gap-2 rounded-md px-2 text-sm focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-hidden disabled:cursor-default disabled:opacity-70 @min-[14rem]:ms-0 @min-[14rem]:-me-2 @min-[14rem]:-mt-2.5"
         >
           {m['plan.done-button']()}
           <span

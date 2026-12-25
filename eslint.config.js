@@ -232,6 +232,23 @@ export default defineConfig(
     // The Svelte compiler's warnings, accessibility ones included, are errors (ADR-0011 §8).
     rules: { 'svelte/valid-compile': 'error' },
   },
+  // The focus ring is a shadow, which a contrast theme leaves out: `outline-hidden` draws an outline
+  // in its place there, but around whatever has it, focused or not (ADR-0011 §3, §4).
+  {
+    files: ['apps/web/**'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...['Literal[value=X]', 'SvelteLiteral[value=X]', 'TemplateElement[value.raw=X]'].map(
+          (selector) => ({
+            selector: selector.replace('X', '/outline-none|(?<!focus-visible:)outline-hidden/'),
+            message:
+              'Use `focus-visible:outline-hidden`: a contrast theme then shows the focus (ADR-0011 §4).',
+          }),
+        ),
+      ],
+    },
+  },
   // Disabling a rule inline needs a reason (CODE-24).
   {
     files: code,
