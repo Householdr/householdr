@@ -1,5 +1,6 @@
 import { goto, refreshAll } from '$app/navigation';
 import { resolve } from '$app/paths';
+import { keepingFocus } from '#lib/enhance.js';
 
 /** How long to wait between two times of asking: the interval of RFC 8628 (ADR-0010 §4). */
 const interval = 5000;
@@ -19,7 +20,8 @@ export function useDeviceWait(code: () => string | undefined) {
     if (state === 'signed-in') await goto(resolve('/signed-in'), { refreshAll: true });
     if (state === 'expired') {
       expired = true;
-      await refreshAll();
+      // It takes the buttons under the code with it (UI-7).
+      await keepingFocus(document.activeElement, refreshAll);
     }
   }
 

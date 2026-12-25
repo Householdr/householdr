@@ -1,8 +1,9 @@
 <script lang="ts">
-  import { enhance, type SubmitFunction } from '$app/forms';
+  import type { SubmitFunction } from '$app/forms';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import PlanItem from '#lib/components/PlanItem.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
+  import { enhance } from '#lib/enhance.js';
   import type { ShownItem, ShownWeek } from '#lib/hooks/use-plan.svelte.js';
   import type { TaskDrag } from '#lib/hooks/use-task-drag.svelte.js';
   import { m } from '#lib/paraglide/messages.js';

@@ -1,10 +1,11 @@
 <script lang="ts">
-  import { enhance, type SubmitFunction } from '$app/forms';
+  import type { SubmitFunction } from '$app/forms';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
   import { Label } from '#lib/components/ui/label/index.js';
   import { NativeSelect, NativeSelectOption } from '#lib/components/ui/native-select/index.js';
   import PastDay from '#lib/components/PastDay.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
+  import { enhance } from '#lib/enhance.js';
   import type { ShownItem } from '#lib/hooks/use-plan.svelte.js';
   import { moveFormId } from '#lib/hooks/use-task-drag.svelte.js';
   import { m } from '#lib/paraglide/messages.js';

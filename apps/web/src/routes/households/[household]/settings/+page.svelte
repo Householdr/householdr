@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { enhance } from '$app/forms';
   import { resolve } from '$app/paths';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
@@ -7,6 +6,7 @@
   import { Input } from '#lib/components/ui/input/index.js';
   import { Label } from '#lib/components/ui/label/index.js';
   import { NativeSelect, NativeSelectOption } from '#lib/components/ui/native-select/index.js';
+  import { enhance } from '#lib/enhance.js';
   import { useHouseholdSettings } from '#lib/hooks/use-household-settings.svelte.js';
   import { languageName } from '#lib/intl.js';
   import { m } from '#lib/paraglide/messages.js';

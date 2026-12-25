@@ -1,14 +1,11 @@
 <script lang="ts">
-  import { enhance, type SubmitFunction } from '$app/forms';
   import { resolve } from '$app/paths';
-  import { tick } from 'svelte';
   import { Button } from '#lib/components/ui/button/index.js';
+  import { enhance } from '#lib/enhance.js';
   import { m } from '#lib/paraglide/messages.js';
   import type { PageProps } from './$types';
 
   let { data, form }: PageProps = $props();
-
-  let heading: HTMLHeadingElement | undefined = $state();
 
   /** What became of the link: changed, or why not; nothing while it can still be used. */
   const outcome = $derived.by(() => {
@@ -33,16 +30,6 @@
         return '';
     }
   });
-
-  // The button leaves once it is pressed, so the focus goes to the heading above the outcome
-  // rather than to the top of the page (UI-7).
-  const keepFocus: SubmitFunction =
-    () =>
-    async ({ update }) => {
-      await update();
-      await tick();
-      heading?.focus();
-    };
 </script>
 
 <svelte:head>
@@ -50,7 +37,7 @@
 </svelte:head>
 
 <main class="mx-auto flex w-full max-w-sm flex-col gap-6 px-4 py-12">
-  <h1 tabindex="-1" bind:this={heading} class="text-2xl font-semibold">
+  <h1 class="text-2xl font-semibold">
     {m['change-email.title']()}
   </h1>
 
@@ -74,7 +61,7 @@
     </a>
   {:else}
     <p class="wrap-break-word">{m['change-email.intro']({ email: data.address ?? '' })}</p>
-    <form method="POST" use:enhance={keepFocus}>
+    <form method="POST" use:enhance>
       <Button type="submit">{m['change-email.confirm']()}</Button>
     </form>
   {/if}
