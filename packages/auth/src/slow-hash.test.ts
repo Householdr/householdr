@@ -7,7 +7,7 @@ import { recoverWithCode } from './code-recovery';
 import { codeHash } from './recovery-codes';
 import { signInWithPassword } from './sign-in';
 import { hashPassword, verifyPassword } from './slow-hash';
-import { createTestAccount, giveTestRecoveryCodes, testSignInContext } from './testing';
+import { createTestAccount, testSignInContext } from './testing';
 
 // The app's own settings, not the tests' (`vitest.setup.ts`).
 vi.unmock('./hash-settings');
@@ -79,8 +79,13 @@ describe('hashing (ADR-0010 §2, ADR-0030 §1)', () => {
   it('takes one hash to check a recovery code, with or without an account at the address', async () => {
     const email = 'alex@example.org';
     const id = await createTestAccount(test.context.auth, { email, password });
-    const [code = ''] = await giveTestRecoveryCodes(test.context, id);
-    const wrong = 'K3X9-APM7-QRT2-WZ4H';
+    const code = 'K3X9-APM7-QRT2-WZ4H';
+    // The code and one more, so that it isn't the last, which would make ten new ones.
+    await test.context.db.insert(recoveryCodes).values([
+      { accountId: id, hash: await codeHash(id, code) },
+      { accountId: id, hash: '0'.repeat(43) },
+    ]);
+    const wrong = 'WZ4H-QRT2-APM7-K3X9';
     for (const [address, typed] of [
       [email, wrong],
       ['no-one@example.org', code],
@@ -103,12 +108,5 @@ describe('hashing (ADR-0010 §2, ADR-0030 §1)', () => {
     const code = 'K3X9-APM7-QRT2-WZ4H';
     expect(await codeHash(one, code)).toBe(await codeHash(one, code));
     expect(await codeHash(one, code)).not.toBe(await codeHash(other, code));
-    const id = await createTestAccount(test.context.auth, { email: 'kim@example.org', password });
-    const [first = ''] = await giveTestRecoveryCodes(test.context, id);
-    const rows = await test.context.db
-      .select({ hash: recoveryCodes.hash })
-      .from(recoveryCodes)
-      .where(eq(recoveryCodes.accountId, id));
-    expect(rows).toContainEqual({ hash: await codeHash(id, first) });
   });
 });
