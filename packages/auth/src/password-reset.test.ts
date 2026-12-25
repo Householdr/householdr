@@ -437,6 +437,20 @@ describe('choosing a new password (ADR-0010 §2, §8)', () => {
     });
   });
 
+  it('refuses one of the most used passwords, whether or not breaches are checked', async () => {
+    const account = await newAccount();
+    const token = await linkFor(account.id, account.email);
+    for (const checkBreach of [undefined, () => Promise.resolve('not-breached' as const)]) {
+      const checking = { ...context, checkBreach };
+      for (const password of ['passwordpassword', 'PasswordPassword', '123456789012']) {
+        expect(await setNewPassword(checking, { token, password })).toEqual({
+          ok: false,
+          error: 'breached',
+        });
+      }
+    }
+  });
+
   it('refuses a breached password, and accepts one it couldn’t check, logging only that', async () => {
     const account = await newAccount();
     const token = await linkFor(account.id, account.email);

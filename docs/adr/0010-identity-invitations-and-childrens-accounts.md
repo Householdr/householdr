@@ -106,6 +106,11 @@ set no lower age. Below that age, a person with parental responsibility has to c
 > length rule is accepted, and the missed check is logged without the account or anything about the
 > password. An outage never blocks signing up or a reset.
 
+> **Clarification (2026-12-25):** before that, a new password is checked against a short list of the
+> most used passwords of at least 12 characters, which comes with the app. Capitals make no
+> difference. The list works without a connection, also on an instance that turned Have I Been Pwned
+> off, and it doesn't replace it. A password on it is refused with the same message.
+
 > **Clarification (2026-12-23):** a passkey is two factors because the device also checks who holds
 > it, with a fingerprint, a face, a PIN or its screen lock. So a passkey always verifies the person:
 > when it is added, at sign-up, at sign-in and as a factor
