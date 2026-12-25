@@ -1,3 +1,4 @@
+import { lockWaits } from '@householdr/application/testing';
 import { accounts, pushSubscriptions, sessions } from '@householdr/db';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -5,6 +6,7 @@ import type { Cookie } from './cookies';
 import {
   currentSession,
   deleteExpiredSessions,
+  replaceSession,
   sessionCookie,
   sessionStands,
   signedInDevices,
@@ -15,7 +17,7 @@ import {
 } from './sessions';
 import { signInWithPassword } from './sign-in';
 import { suspendAccount } from './suspension';
-import { createTestAccount, testSignInContext } from './testing';
+import { addTestPush, createTestAccount, testPushes, testSignInContext } from './testing';
 
 // The sessions of an account, as the request hook and the security page use them (ADR-0010 §6), on
 // a real database (TEST-11).
@@ -59,6 +61,44 @@ const signIn = async (email: string, userAgent = firefox) => {
 
 const exists = async (session: Session) =>
   (await test.context.db.select().from(sessions).where(eq(sessions.id, session.id))).length > 0;
+
+describe('replaceSession (ADR-0014 §7, clarification)', () => {
+  it('waits for a reset that ends every session, and leaves nothing of either', async () => {
+    const email = await newAccount();
+    const { session: old } = await signIn(email);
+    const { session: started, cookies } = await signIn(email);
+    await addTestPush(test.context.db, old);
+    // A reset holds the account and ends all its sessions, as the new one is about to take over.
+    const reset = await test.context.db.$client.connect();
+    let replacing;
+    try {
+      await reset.query('begin');
+      await reset.query('select from auth.accounts where id = $1 for update', [old.accountId]);
+      replacing = replaceSession(test.context, old, cookies);
+      await expect.poll(() => lockWaits(test.context.db), { timeout: 4_000 }).toBe(1);
+      await reset.query('delete from auth.sessions where user_id = $1', [old.accountId]);
+      await reset.query('commit');
+    } finally {
+      // Never back into the pool, in case its transaction is still open.
+      reset.release(true);
+    }
+    await replacing;
+    expect(await exists(old)).toBe(false);
+    expect(await exists(started)).toBe(false);
+    expect(await testPushes(test.context.db, old)).toEqual([]);
+  });
+
+  it('ends push with the old session if the new one ended already', async () => {
+    const email = await newAccount();
+    const { session: old } = await signIn(email);
+    const { session: started, cookies } = await signIn(email);
+    await addTestPush(test.context.db, old);
+    await signOut(test.context, started);
+    await replaceSession(test.context, old, cookies);
+    expect(await exists(old)).toBe(false);
+    expect(await testPushes(test.context.db, old)).toEqual([]);
+  });
+});
 
 describe('sessionStands (ADR-0019 §1)', () => {
   /** When the session ends, which looking never moves. */

@@ -18,6 +18,8 @@ import { accountPasskeys, removePasskey } from './passkeys';
 import { currentSession, sessionCookie, type Session } from './sessions';
 import { signInWithPassword } from './sign-in';
 import {
+  addTestPush,
+  testPushes,
   addTestPasskey,
   createTestAccount,
   meetingMidway,
@@ -195,6 +197,35 @@ describe('turning two-factor on (ADR-0010 §2)', () => {
     if (!finished.ok) throw new Error(finished.error);
     expect(await accountTwoFactor(context, person.session)).toEqual({ on: true });
     expect(await waiting(person.session.accountId)).toEqual(['two-factor-on']);
+  });
+
+  it('leaves push on on this device, also after a wrong code (ADR-0014 §7)', async () => {
+    const person = await signedIn();
+    const endpoint = `https://push.example.org/${person.session.id}`;
+    await addTestPush(test.context.db, person.session);
+    const started = await startTwoFactor(context, person.session);
+    if (!started.ok) throw new Error(started.error);
+    const { key } = started.setup;
+    const finish = (code: string) =>
+      finishTwoFactor(
+        context,
+        person.session,
+        headersWith(person.cookie),
+        { key, code },
+        testPasswordFactor(password),
+      );
+    const right = totpCode(key);
+    const wrong = String((Number(right) + 1) % 1_000_000).padStart(6, '0');
+    expect((await finish(wrong)).ok).toBe(false);
+    expect(await testPushes(test.context.db, person.session)).toEqual([
+      { session: person.session.id, endpoint },
+    ]);
+    const finished = await finish(right);
+    if (!finished.ok) throw new Error(finished.error);
+    expect(finished.session.id).not.toBe(person.session.id);
+    expect(await testPushes(test.context.db, person.session)).toEqual([
+      { session: finished.session.id, endpoint },
+    ]);
   });
 
   it('uses up the code that finishes it: signing in needs the next one', async () => {

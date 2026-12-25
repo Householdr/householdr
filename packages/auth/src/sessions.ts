@@ -1,9 +1,17 @@
 import type { Clock } from '@householdr/application';
-import { accountSuspended, deviceRequests, sessions, type Database } from '@householdr/db';
+import {
+  accounts,
+  accountSuspended,
+  deviceRequests,
+  pushSubscriptions,
+  sessions,
+  type Database,
+  type Transaction,
+} from '@householdr/db';
 import { and, eq, gt, isNull, lte, ne } from 'drizzle-orm';
 import * as v from 'valibot';
 import type { Auth } from './auth';
-import { cookiesFrom, type Cookie } from './cookies';
+import { cookieHeader, cookiesFrom, type Cookie } from './cookies';
 import { holdAccount } from './holds';
 
 /** The session's cookie (ADR-0017 §4): a request without it has no session to look up. */
@@ -143,6 +151,49 @@ export async function signOutOtherDevices(context: SessionsContext, session: Ses
       .delete(sessions)
       .where(and(eq(sessions.userId, session.accountId), ne(sessions.id, session.id)));
   });
+}
+
+/**
+ * Starts putting another session in the place of `old`, in the browser that has it: the result does
+ * so, given the new one. For the same account, push stays on on this device (ADR-0014 §7,
+ * clarification); for another, it ends with the old session. An approval that a new device hasn't
+ * collected yet ends with it either way (ADR-0010 §4). In two steps, since the library may end the
+ * old session as it starts the new one. The account is held first, in the order of `holds.ts`, so
+ * whatever ends all its sessions meanwhile, such as a reset, comes before or after.
+ */
+export async function replacing(tx: Transaction, old: Session) {
+  await tx
+    .select({ id: accounts.id })
+    .from(accounts)
+    .where(eq(accounts.id, old.accountId))
+    .for('key share');
+  const pushes = await tx
+    .select()
+    .from(pushSubscriptions)
+    .where(eq(pushSubscriptions.sessionId, old.id));
+  return async (started: Session | null) => {
+    await tx.delete(sessions).where(eq(sessions.id, old.id));
+    if (!started || pushes.length === 0) return;
+    const [stands] = await tx
+      .select({ id: sessions.id })
+      .from(sessions)
+      .where(and(eq(sessions.id, started.id), eq(sessions.userId, old.accountId)))
+      .for('key share');
+    if (!stands) return;
+    await tx
+      .insert(pushSubscriptions)
+      .values(pushes.map((push) => ({ ...push, sessionId: started.id })));
+  };
+}
+
+/** Puts the session that `cookies` start in the place of `old`, in the browser that has it. */
+export async function replaceSession(
+  { auth, db }: { auth: Auth; db: Database },
+  old: Session,
+  cookies: Cookie[],
+) {
+  const { session } = await currentSession(auth, new Headers({ cookie: cookieHeader(cookies) }));
+  await db.transaction(async (tx) => (await replacing(tx, old))(session));
 }
 
 /** Signs this device out, and returns the cookie that clears its session. */

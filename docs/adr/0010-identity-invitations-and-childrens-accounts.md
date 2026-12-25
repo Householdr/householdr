@@ -280,8 +280,8 @@ Rules:
   but the current one.
 
   > **Clarification (2026-12-25):** a browser has one session at a time. Signing in on one that is
-  > still signed in, in whatever way and to whichever account, ends the session it had, with what
-  > belongs to it, such as push on that device
+  > still signed in, in whatever way and to whichever account, ends the session it had. Push on that
+  > device stays on for the same account, and ends for another
   > ([ADR-0014](0014-notifications-and-reminders.md) §7, clarification). A sign-in that fails, or
   > still waits for a code, ends nothing.
 - **Sensitive actions ask to confirm identity again** (passkey, or password and TOTP where required)
