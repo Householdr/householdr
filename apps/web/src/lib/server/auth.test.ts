@@ -1,6 +1,6 @@
 import { breakConnections, serverDatabase } from '@householdr/auth/testing';
 import { describe, expect, it, vi } from 'vitest';
-import { authContext, checkSessionSecret } from './auth';
+import { authContext, checkOrigin, checkSessionSecret } from './auth';
 
 describe('authContext (ADR-0008 §13)', () => {
   it('names a missing setting, and tries again on the next request', async () => {
@@ -8,6 +8,24 @@ describe('authContext (ADR-0008 §13)', () => {
     await expect(authContext({ DATABASE_URL: 'postgres://localhost/householdr' })).rejects.toThrow(
       'Set ORIGIN',
     );
+  });
+
+  it('refuses an origin with anything after the host, at the start too', async () => {
+    const settings = {
+      DATABASE_URL: 'postgres://localhost/householdr',
+      ORIGIN: 'https://householdr.example.org/',
+      SESSION_SECRET: 'a-secret-of-at-least-32-characters',
+    };
+    const refused = 'Set ORIGIN to an address with nothing after the host';
+    // With only one of the terms' settings, so that it never connects, whatever it says of these.
+    await expect(authContext({ ...settings, TERMS_VERSION: '2026-10-01' })).rejects.toThrow(
+      refused,
+    );
+    expect(() => {
+      checkOrigin(settings);
+    }).toThrow(refused);
+    // Without one, the app starts: what needs it says so (CODE-20).
+    checkOrigin({});
   });
 
   it('refuses a session secret that is too short, at the start too (SEC-1)', async () => {

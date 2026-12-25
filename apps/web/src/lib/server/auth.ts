@@ -8,6 +8,7 @@ import { connect, jobQueue, logQueueErrors, type Random } from '@householdr/appl
 import {
   counterKeys,
   createAuth,
+  instanceOrigin,
   sessionSecret,
   totpKeys,
   type HouseholdSignUpContext,
@@ -47,6 +48,11 @@ export function authContext(env: Environment = process.env): Promise<AuthContext
  */
 export function checkSessionSecret(env: Environment = process.env) {
   if (env.SESSION_SECRET) sessionSecret(env.SESSION_SECRET);
+}
+
+/** Refuses an origin with anything after the host as the server starts, as `checkSessionSecret` does. */
+export function checkOrigin(env: Environment = process.env) {
+  if (env.ORIGIN) instanceOrigin(env.ORIGIN);
 }
 
 /**
@@ -92,6 +98,7 @@ async function start(env: Environment): Promise<AuthContext> {
     if (!value) throw new Error(`Set ${name} (.env.example).`);
     return value;
   }) as [string, string, string];
+  instanceOrigin(baseUrl);
   sessionSecret(secret);
   const terms = termsOf(env);
   const keys = totpKeysOf(env);

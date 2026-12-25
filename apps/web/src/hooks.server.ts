@@ -11,7 +11,7 @@ import {
   type ServerInit,
 } from '@sveltejs/kit/hooks';
 import { paraglideMiddleware } from './lib/paraglide/server.js';
-import { authContext, checkSessionSecret, checkTotpKeys } from './lib/server/auth';
+import { authContext, checkOrigin, checkSessionSecret, checkTotpKeys } from './lib/server/auth';
 import { currentFlags } from './lib/server/current-flags';
 import { openRoutes } from './lib/server/open-routes';
 import { reportContact } from './lib/server/report-contact';
@@ -31,6 +31,7 @@ const harden = (message: unknown) => {
 export const init: ServerInit = () => {
   // Node announces here every request its server takes.
   subscribe('http.server.request.start', harden);
+  checkOrigin();
   checkSessionSecret();
   checkTotpKeys();
   reportContact();
