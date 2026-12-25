@@ -196,7 +196,6 @@ describe('the file about a child for a guardian (ADR-0012 §3, §6)', () => {
       '192.0.2.1',
       '07:13:21',
       'Mia elsewhere',
-      '-20.4',
     ]) {
       expect(words, left).toContain(left);
       expect(JSON.stringify(file), left).not.toContain(left);

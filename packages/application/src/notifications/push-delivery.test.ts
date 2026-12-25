@@ -319,6 +319,30 @@ describe('preparePush (ADR-0014 §3–§5, §7)', () => {
     expect(await dueAt(h, row.id)).toBeNull();
   });
 
+  it('drops a push held in quiet hours for an offer whose week ended overnight (ADR-0002 §5, clarification)', async () => {
+    const { h, context } = await household();
+    await publishPlan(h.scheduler, { week });
+    // Sunday 18 October, 22:00 in Brussels, the week's last evening.
+    h.clock.advance(h.clock.now().until(Temporal.Instant.from('2026-10-18T20:00:00Z')));
+    const [first] = await alexs(h);
+    if (!first) throw new Error('Alex has nothing');
+    const proposed = await proposeSwap(h.adult, { from: h.alex, give: first.id, to: h.robin });
+    if (!proposed.ok) throw new Error(proposed.error);
+    const [row] = await h.inIt((tx) =>
+      tx
+        .select({ id: notifications.id })
+        .from(notifications)
+        .where(eq(notifications.swapId, proposed.swapId)),
+    );
+    if (!row) throw new Error('No notification');
+    const job = { household: h.householdId, notification: row.id };
+    expect(await preparePush(context, job)).toBeNull();
+    expect(await dueAt(h, row.id)).toBe('2026-10-19T05:30:00.000Z');
+    h.clock.advance(h.clock.now().until(Temporal.Instant.from('2026-10-19T05:30:00Z')));
+    expect(await preparePush(context, job)).toBeNull();
+    expect(await dueAt(h, row.id)).toBeNull();
+  });
+
   it('holds an offer’s push that failed just before quiet hours, as only reminders go just into them (clarification)', async () => {
     const { h, account, context } = await household();
     await publishPlan(h.scheduler, { week });

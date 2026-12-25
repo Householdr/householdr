@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { enhance } from '$app/forms';
   import { resolve } from '$app/paths';
   import { Button } from '#lib/components/ui/button/index.js';
   import { deviceName } from '#lib/device-name.js';
+  import { enhance } from '#lib/enhance.js';
   import { useChildren } from '#lib/hooks/use-children.svelte.js';
   import { listOf } from '#lib/intl.js';
   import { m } from '#lib/paraglide/messages.js';

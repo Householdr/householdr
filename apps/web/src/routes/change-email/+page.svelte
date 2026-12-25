@@ -1,16 +1,13 @@
 <script lang="ts">
-  import { enhance, type SubmitFunction } from '$app/forms';
   import { resolve } from '$app/paths';
-  import { tick } from 'svelte';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
+  import { enhance } from '#lib/enhance.js';
   import { m } from '#lib/paraglide/messages.js';
   import type { PageProps } from './$types';
 
   let { data, form }: PageProps = $props();
-
-  let heading: HTMLHeadingElement | undefined = $state();
 
   /** What became of the link: changed, or why not; nothing while it can still be used. */
   const outcome = $derived.by(() => {
@@ -43,16 +40,6 @@
 
   /** What the page is for: a new address, or a child who takes the account over (ADR-0010 §7). */
   const title = $derived(data.managed ? m['take-over.title']() : m['change-email.title']());
-
-  // The button leaves once it is pressed, so the focus goes to the heading above the outcome
-  // rather than to the top of the page (UI-7). With the button still there, the problem takes it.
-  const keepFocus: SubmitFunction =
-    () =>
-    async ({ update }) => {
-      await update();
-      await tick();
-      if (!termsProblem) heading?.focus();
-    };
 </script>
 
 <svelte:head>
@@ -62,7 +49,7 @@
 </svelte:head>
 
 <main class="mx-auto flex w-full max-w-sm flex-col gap-6 px-4 py-12">
-  <h1 tabindex="-1" bind:this={heading} class="text-2xl font-semibold">
+  <h1 class="text-2xl font-semibold">
     {title}
   </h1>
 
@@ -104,7 +91,7 @@
         />
       {/if}
     {/key}
-    <form method="POST" use:enhance={keepFocus} class="flex flex-col items-start gap-4">
+    <form method="POST" use:enhance class="flex flex-col items-start gap-4">
       {#if data.terms}
         <!-- As for whoever creates an account (ADR-0010 §1, clarification). -->
         <div class="flex flex-col gap-1">
@@ -130,7 +117,7 @@
     </form>
   {:else}
     <p class="wrap-break-word">{m['change-email.intro']({ email: data.address ?? '' })}</p>
-    <form method="POST" use:enhance={keepFocus}>
+    <form method="POST" use:enhance>
       <Button type="submit">{m['change-email.confirm']()}</Button>
     </form>
   {/if}

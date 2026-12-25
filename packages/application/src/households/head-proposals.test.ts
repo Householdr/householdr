@@ -401,7 +401,7 @@ describe('a proposal that no longer holds (ADR-0010 §3, clarification)', () => 
           .select()
           .from(notifications)
           .where(eq(notifications.kind, 'head.proposed'));
-        return (await closedQuestions(tx, rows)).size;
+        return (await closedQuestions(tx, rows, h.clock.now())).size;
       });
     expect(await closed()).toBe(0);
     await withdrawHeadProposal(h.head, { proposal });

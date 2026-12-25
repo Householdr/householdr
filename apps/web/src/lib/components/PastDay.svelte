@@ -49,7 +49,7 @@
     type="button"
     {tether}
     bind:ref={trigger}
-    class="relative cursor-help rounded-sm underline decoration-dotted underline-offset-4 outline-none before:absolute before:top-1/2 before:left-1/2 before:h-11 before:w-[max(100%,2.75rem)] before:-translate-x-1/2 before:-translate-y-1/2 before:content-[''] focus-visible:ring-3 focus-visible:ring-ring"
+    class="relative cursor-help rounded-sm underline decoration-dotted underline-offset-4 before:absolute before:top-1/2 before:left-1/2 before:h-11 before:w-[max(100%,2.75rem)] before:-translate-x-1/2 before:-translate-y-1/2 before:content-[''] focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-hidden"
     onpointerdown={(event: PointerEvent) => {
       touch = event.pointerType === 'touch';
     }}

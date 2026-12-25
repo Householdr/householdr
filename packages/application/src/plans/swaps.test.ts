@@ -271,6 +271,28 @@ describe('swaps (ADR-0002 §5)', () => {
     });
   });
 
+  it('shows a swap nobody answered until its week is over (ADR-0002 §5, clarification)', async () => {
+    const h = await published();
+    const { robin, alex } = await assigned(h);
+    const [give] = alex;
+    const [take] = robin;
+    if (!give || !take) throw new Error('Not both have one');
+    const input = { from: h.alex, give: give.id, to: h.robin, take: take.id };
+    const proposed = await proposeSwap(h.adult, input);
+    if (!proposed.ok) throw new Error(proposed.error);
+    const shown = async (context: PlannedHousehold['head']) => {
+      const view = await viewPlan(context);
+      if (!view.ok) throw new Error('Not viewed');
+      return view.swaps.map(({ id }) => id);
+    };
+    // Sunday 18 October, 23:59 in Brussels, and a minute later.
+    h.clock.advance(h.clock.now().until(Temporal.Instant.from('2026-10-18T21:59:00Z')));
+    for (const context of [h.head, h.adult])
+      expect(await shown(context)).toEqual([proposed.swapId]);
+    h.clock.advance({ minutes: 1 });
+    for (const context of [h.head, h.adult]) expect(await shown(context)).toEqual([]);
+  });
+
   it('is for the members themselves, or a head for a profile, which is logged (ADR-0018 §5)', async () => {
     const h = await published();
     const { robin, alex } = await assigned(h);

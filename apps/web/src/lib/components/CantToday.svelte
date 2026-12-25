@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { enhance } from '$app/forms';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { Label } from '#lib/components/ui/label/index.js';
   import { NativeSelect, NativeSelectOption } from '#lib/components/ui/native-select/index.js';
+  import { enhance } from '#lib/enhance.js';
   import { useAbsences } from '#lib/hooks/use-absences.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
 

@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { enhance } from '$app/forms';
   import { resolve } from '$app/paths';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import PlanWeek from '#lib/components/PlanWeek.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
+  import { enhance } from '#lib/enhance.js';
   import { useOfflineCompletions } from '#lib/hooks/use-offline-completions.svelte.js';
   import { usePlan } from '#lib/hooks/use-plan.svelte.js';
   import { useTaskDrag } from '#lib/hooks/use-task-drag.svelte.js';

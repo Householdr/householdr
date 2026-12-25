@@ -2,6 +2,7 @@
   import { resolve } from '$app/paths';
   import NotificationSettingsForm from '#lib/components/NotificationSettingsForm.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
+  import { keepingFocus } from '#lib/enhance.js';
   import { usePush, type PushState } from '#lib/hooks/use-push.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
   import type { PageProps } from './$types';
@@ -17,6 +18,10 @@
     on: m['notification-settings.push-on'],
     failed: m['notification-settings.push-failed'],
   };
+
+  /** Turning push on or off puts another button in place of the one pressed (UI-7). */
+  const keeping = (act: () => Promise<void>) => (event: { currentTarget: Element }) =>
+    keepingFocus(event.currentTarget, act);
 </script>
 
 <svelte:head>
@@ -53,11 +58,16 @@
       {/if}
       <p role="status">{pushSaid[push.state]()}</p>
       {#if push.state === 'off' || push.state === 'failed'}
-        <Button type="button" variant="outline" disabled={push.busy} onclick={push.turnOn}>
+        <Button type="button" variant="outline" disabled={push.busy} onclick={keeping(push.turnOn)}>
           {m['notification-settings.push-turn-on']()}
         </Button>
       {:else if push.state === 'on'}
-        <Button type="button" variant="outline" disabled={push.busy} onclick={push.turnOff}>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={push.busy}
+          onclick={keeping(push.turnOff)}
+        >
           {m['notification-settings.push-turn-off']()}
         </Button>
       {/if}

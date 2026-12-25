@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { enhance } from '$app/forms';
   import { resolve } from '$app/paths';
   import InvitationLink from '#lib/components/InvitationLink.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
+  import { enhance } from '#lib/enhance.js';
   import { memberLink } from '#lib/invitation-words.js';
   import { m } from '#lib/paraglide/messages.js';
   import type { PageProps } from './$types';

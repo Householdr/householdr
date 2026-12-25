@@ -36,11 +36,13 @@ import { keepShareChange } from '../shares/share-changes';
  * Tells the proposer of each of `closed`, swaps proposed to a member a head removed, that it no
  * longer applies, in the neutral words of any swap that closes (ADR-0019 §6; ADR-0014 §2,
  * clarification). The member a swap from the removed member was offered to is told nothing new:
- * their entry says it no longer applies.
+ * their entry says it no longer applies. Nor is anyone told of a swap whose week is over by now: it
+ * lapsed with it (ADR-0002 §5, clarification).
  */
 async function tellClosed(
   tx: Transaction,
-  { householdId, now, actor }: { householdId: string; now: Temporal.Instant; actor: string },
+  { householdId, planning, now }: Ending,
+  actor: string,
   closed: readonly { id: string; give: string; from: string }[],
 ) {
   if (closed.length === 0) return;
@@ -49,15 +51,18 @@ async function tellClosed(
     .from(assignments)
     .innerJoin(plans, eq(plans.id, assignments.planId))
     .where(
-      inArray(
-        assignments.id,
-        closed.map(({ give }) => give),
+      and(
+        inArray(
+          assignments.id,
+          closed.map(({ give }) => give),
+        ),
+        gt(plans.weekEnd, householdDate(now, planning.calendar.timeZone).toString()),
       ),
     );
   const weekOf = new Map(weeks.map(({ id, weekStart }) => [id, weekStart]));
   for (const swap of closed) {
     const weekStart = weekOf.get(swap.give);
-    if (weekStart === undefined) throw new Error('A swap’s occurrence without its plan.');
+    if (weekStart === undefined) continue;
     await notify(tx, householdId, now, actor, {
       event: { kind: 'swap.closed', from: swap.from },
       week: Temporal.PlainDate.from(weekStart),
@@ -142,7 +147,8 @@ export async function endMembership(
   if (removedBy !== undefined) {
     await tellClosed(
       tx,
-      { householdId, now, actor: removedBy },
+      { householdId, planning, now },
+      removedBy,
       closed.filter(({ to }) => to === memberId),
     );
   }

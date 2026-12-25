@@ -45,6 +45,7 @@ import {
   queueJob,
   recoveryCodes,
   sessions,
+  tasks,
   type Database,
   type JobQueue,
 } from '@householdr/db';
@@ -363,6 +364,12 @@ export async function testAccounts(url: string) {
         }),
       });
       if (!result.ok) throw new Error(`No task: ${result.error}`);
+    },
+    /** Moves the one-off task `name` of household `householdId` to a week long over, never planned. */
+    letOneOffPass: async (householdId: string, name: string) => {
+      await inHousehold(db, householdId, (tx) =>
+        tx.update(tasks).set({ once: '2026-01-05', deadline: null }).where(eq(tasks.name, name)),
+      );
     },
     /**
      * Plans an absence for the account at `email` in household `householdId`, both days included,

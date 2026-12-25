@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { enhance } from '$app/forms';
   import { resolve } from '$app/paths';
   import AskGuardians from '#lib/components/AskGuardians.svelte';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
@@ -7,6 +6,7 @@
   import { Button } from '#lib/components/ui/button/index.js';
   import { Input } from '#lib/components/ui/input/index.js';
   import { Label } from '#lib/components/ui/label/index.js';
+  import { enhance } from '#lib/enhance.js';
   import { dayText } from '#lib/intl.js';
   import { m } from '#lib/paraglide/messages.js';
   import type { ProfileProblem } from '@householdr/application';
