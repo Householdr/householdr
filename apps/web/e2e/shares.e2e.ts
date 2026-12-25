@@ -222,6 +222,7 @@ test('after the start, the activity log says whose share a head changed, never t
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   await accounts.addProfile(id, 'Sam');
+  await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'daily' });
   await signIn(page, account, `/households/${id}`);
   const ready = page.getByRole('region', { name: 'Ready to start?' });
   await ready.getByRole('link', { name: 'Start the household' }).click();

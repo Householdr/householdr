@@ -6,7 +6,7 @@ import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
 import { addTemplates } from '../tasks/add-templates';
 import { accountHouseholdList } from './membership';
 import { finishSetupStep, setupProgress } from './setup-steps';
-import { startHousehold } from './start-household';
+import { startWithTask } from '../testing';
 
 // Setting up resumes where the head left off (ADR-0007 §2, clarification), on a real database
 // (TEST-11).
@@ -101,7 +101,7 @@ describe('the steps of setting up (ADR-0007 §2, clarification)', () => {
 
   it('ends with the start, after which nothing is kept', async () => {
     const h = await inSetup();
-    expect(await startHousehold(h.head, { when: 'now' })).toMatchObject({ ok: true });
+    expect(await startWithTask(h.head, 'now')).toMatchObject({ ok: true });
     expect(await next(h)).toBe('already-started');
     expect(await finish(h, 2)).toBe('already-started');
     expect(await choose(h, 'cook-dinner')).toMatchObject({ ok: true });

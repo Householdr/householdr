@@ -209,6 +209,7 @@ test('a profile corrected before the start is listed when the household starts (
   account,
 }) => {
   const id = await household(accounts, account.email);
+  await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'daily' });
   await signIn(page, account, `/households/${id}`);
   await page.getByRole('link', { name: 'Correct Sam’s profile' }).click();
   await expect(page).toHaveTitle('Correct Sam · Ash Lane · Householdr');

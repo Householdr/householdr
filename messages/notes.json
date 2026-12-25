@@ -119,7 +119,7 @@
     "needsReview": ["nl"]
   },
   "security.sign-out": {
-    "note": "Button next to each signed-in device that signs it out; next to this device, it signs the member out here.",
+    "note": "Button at the end of every page that signs the member out on this device; also next to each other signed-in device, to sign that one out.",
     "needsReview": ["nl"]
   },
   "security.sign-out-others": {
@@ -2404,6 +2404,14 @@
   },
   "start.already-started": {
     "note": "When another head started the household while this one was choosing. Calm: the household has started.",
+    "needsReview": ["nl"]
+  },
+  "start.tasks-gone": {
+    "note": "When the last task was removed while a head was choosing when to start.",
+    "needsReview": ["nl"]
+  },
+  "start.no-tasks": {
+    "note": "On the start page of a household without tasks; a button to choose tasks from the catalogue follows.",
     "needsReview": ["nl"]
   },
   "start.started": {

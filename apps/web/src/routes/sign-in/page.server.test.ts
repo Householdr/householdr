@@ -1,8 +1,11 @@
 import { type JobQueue } from '@householdr/application';
 import { recordingLogger } from '@householdr/application/testing';
-import { currentSession, signInWithPassword, suspendAccount } from '@householdr/auth';
+import { currentSession, signInWithPassword, suspendAccount, type Session } from '@householdr/auth';
 import {
   createTestAccount,
+  hereAndElsewhere,
+  onlyElsewhere,
+  signedInBrowser,
   testPasswordFactor,
   testSignInContext,
   turnOnTestTwoFactor,
@@ -43,11 +46,13 @@ const newAccount = async () => {
 const submit = async (
   fields: Record<string, string>,
   address = 'https://householdr.example.org/sign-in',
+  session: Session | null = null,
 ) => {
   const body = new FormData();
   for (const [name, value] of Object.entries(fields)) body.set(name, value);
   const set = vi.fn();
   const event = {
+    locals: { session },
     request: new Request(address, { method: 'POST', body }),
     url: new URL(address),
     cookies: { get: () => undefined, set },
@@ -110,6 +115,27 @@ describe('the sign-in page (ADR-0010 §2)', () => {
     );
   });
 
+  it('ends the session this browser had, and no other (ADR-0010 §6)', async () => {
+    const email = await newAccount();
+    const again = (session: Session) => submit({ email, password }, undefined, session);
+    const others = await signedInBrowser(test.context);
+    const { thrown } = await again(others.session);
+    expect(isRedirect(thrown) && thrown.location).toBe('/');
+    expect(await others.left()).toEqual(onlyElsewhere);
+    // The same account's ends too, but push stays on for it (ADR-0014 §7, clarification).
+    const own = await signedInBrowser(test.context, { email, password });
+    await again(own.session);
+    expect(await own.left()).toEqual({ signedIn: ['elsewhere'], pushed: ['here', 'elsewhere'] });
+  });
+
+  it('ends nothing when signing in fails', async () => {
+    const email = await newAccount();
+    const browser = await signedInBrowser(test.context, { email, password });
+    const wrong = { email, password: 'not the password' };
+    await submit(wrong, undefined, browser.session);
+    expect(await browser.left()).toEqual(hereAndElsewhere);
+  });
+
   it('goes back to the invitation it came from, and nowhere else (ADR-0010 §5)', async () => {
     const email = await newAccount();
     const at = (next: string) =>
@@ -168,7 +194,8 @@ describe('the sign-in page with two-factor on (ADR-0010 §2)', () => {
     const context = { ...test.context, queue, logger: recordingLogger() };
     await turnOnTestTwoFactor(context, session, cookie, testPasswordFactor(password));
 
-    const { thrown, set } = await submit({ email, password });
+    const browser = await signedInBrowser(test.context);
+    const { thrown, set } = await submit({ email, password }, undefined, browser.session);
     expect(isRedirect(thrown) && thrown).toMatchObject({
       status: 303,
       location: '/sign-in/two-factor',
@@ -178,9 +205,10 @@ describe('the sign-in page with two-factor on (ADR-0010 §2)', () => {
       expect.stringMatching(/.+/),
       expect.objectContaining({ path: '/', secure: true, httpOnly: true, maxAge: 600 }),
     );
-    // Any session cookie it sets is one that ends a session, never one that starts it.
-    for (const [name, value] of set.mock.calls as [string, string][]) {
-      if (name === '__Host-householdr.session_token') expect(value).toBe('');
-    }
+    // The session this browser had stands, with its cookie, until the code is right.
+    expect((set.mock.calls as [string][]).map(([name]) => name)).not.toContain(
+      '__Host-householdr.session_token',
+    );
+    expect(await browser.left()).toEqual(hereAndElsewhere);
   });
 });

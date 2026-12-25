@@ -41,7 +41,10 @@ for (const javaScriptEnabled of [true, false]) {
       await signInToSecurity(page, account);
 
       const devices = page.getByRole('list', { name: 'Signed-in devices' });
-      await expect(devices.getByRole('listitem').first()).toContainText('This device');
+      const here = devices.getByRole('listitem').first();
+      await expect(here).toContainText('This device');
+      // It signs out at the end of the page, as on every page (ADR-0010 §6, clarification).
+      await expect(here.getByRole('button')).toHaveCount(0);
       const other = devices.getByRole('listitem').filter({ hasText: 'Firefox on Linux' });
       await expect(other).toContainText('Used in the last 24 hours');
       if (javaScriptEnabled) await expectAccessible(page);
@@ -75,11 +78,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(other).toHaveCount(1);
 
       // It signs itself out while this page is open.
-      await elsewhere
-        .getByRole('listitem')
-        .filter({ hasText: 'This device' })
-        .getByRole('button', { name: 'Sign out' })
-        .click();
+      await elsewhere.getByRole('contentinfo').getByRole('button', { name: 'Sign out' }).click();
       await expect(elsewhere).toHaveURL('/sign-in');
 
       await other.getByRole('button', { name: 'Sign out' }).click();
@@ -95,17 +94,36 @@ for (const javaScriptEnabled of [true, false]) {
 
     test('signs this device out', async ({ page, account }) => {
       await signInToSecurity(page, account);
-      await page
-        .getByRole('listitem')
-        .filter({ hasText: 'This device' })
-        .getByRole('button', { name: 'Sign out' })
-        .click();
+      await page.getByRole('contentinfo').getByRole('button', { name: 'Sign out' }).click();
       await expect(page).toHaveURL('/sign-in');
       await page.goto('/security');
       await expect(page).toHaveURL('/sign-in');
     });
   });
 }
+
+test('signing in again leaves one session on this device, and the other devices’ (ADR-0010 §6)', async ({
+  page,
+  context,
+  browser,
+  account,
+}) => {
+  const laptop = await deviceOf(browser, 'laptop', { userAgent: firefoxOnLinux });
+  await signInToSecurity(await laptop.newPage(), account);
+  await signInToSecurity(page, account);
+  const tab = await context.newPage();
+  await tab.goto('/security');
+  await expect(tab.getByRole('listitem')).toHaveCount(2);
+
+  await signInToSecurity(page, account);
+  await expect(page.getByRole('listitem')).toHaveCount(2);
+  await expect(page.getByRole('listitem').filter({ hasText: 'This device' })).toHaveCount(1);
+  await expect(page.getByRole('listitem').filter({ hasText: 'Firefox on Linux' })).toHaveCount(1);
+  // Another tab goes on with the new session.
+  await tab.reload();
+  await expect(tab.getByRole('listitem').filter({ hasText: 'This device' })).toHaveCount(1);
+  await laptop.close();
+});
 
 test('signs every other device out at once', async ({ page, browser, account }) => {
   const laptop = await deviceOf(browser, 'laptop', { userAgent: firefoxOnLinux });

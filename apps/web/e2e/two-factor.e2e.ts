@@ -51,12 +51,7 @@ async function turnOn(page: Page, password: string) {
 
 /** Signs this device out from the security page, back to the sign-in page. */
 async function signOut(page: Page) {
-  await page
-    .getByRole('list', { name: 'Signed-in devices' })
-    .getByRole('listitem')
-    .filter({ hasText: 'This device' })
-    .getByRole('button', { name: 'Sign out' })
-    .click();
+  await page.getByRole('contentinfo').getByRole('button', { name: 'Sign out' }).click();
   await expect(page).toHaveURL('/sign-in');
 }
 

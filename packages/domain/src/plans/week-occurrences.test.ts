@@ -13,6 +13,7 @@ import {
 const date = (iso: string) => Temporal.PlainDate.from(iso);
 const time = (iso: string) => Temporal.PlainTime.from(iso);
 const at = (iso: string) => Temporal.ZonedDateTime.from(`${iso}[Europe/Brussels]`);
+const instant = (iso: string) => at(iso).toInstant();
 const brussels: HouseholdCalendar = { timeZone: 'Europe/Brussels', weekStartDay: 1 };
 
 const flexible: Timing = { kind: 'flexible' };
@@ -253,10 +254,10 @@ describe('weekOccurrences, household away (ADR-0005 §5, clarification)', () => 
 
 describe('weekOccurrences, a week planned once it has begun (ADR-0007 §3)', () => {
   // Thursday 15 October: Monday to Wednesday are gone, as for a household that starts now.
-  const today = date('2026-10-15');
+  const now = instant('2026-10-15T00:00');
 
   it('plans none of a schedule’s dates already gone, unlike days the household is away', () => {
-    const result = plan({ tasks: [dishes, vacuum, bins], today });
+    const result = plan({ tasks: [dishes, vacuum, bins], now });
     expect(result.occurrences.map((o) => o.id)).toEqual([
       'dishes@2026-10-15',
       'dishes@2026-10-16',
@@ -272,15 +273,15 @@ describe('weekOccurrences, a week planned once it has begun (ADR-0007 §3)', () 
 
   it('fills the days left with floating work up to the average times the days left ÷ 7', () => {
     // Four days of dishes, 120 minutes, against about 224 × 4 / 7 ≈ 128.
-    expect(ids({ tasks: [dishes, fridge], today })).toContain('fridge@2026-10-01');
+    expect(ids({ tasks: [dishes, fridge], now })).toContain('fridge@2026-10-01');
     // With an hour of painting it is 180, over the target, so the fridge waits for a later week.
-    expect(ids({ tasks: [dishes, fridge, oneOff('paint', '2026-10-16')], today })).not.toContain(
+    expect(ids({ tasks: [dishes, fridge, oneOff('paint', '2026-10-16')], now })).not.toContain(
       'fridge@2026-10-01',
     );
   });
 
   it('keeps a one-off task, and a "since last done" chore whose clock gone days don’t pause', () => {
-    expect(ids({ tasks: [oneOff('shelf', '2026-10-13'), oven('2026-09-02')], today })).toEqual([
+    expect(ids({ tasks: [oneOff('shelf', '2026-10-13'), oven('2026-09-02')], now })).toEqual([
       'oven@2026-10-14',
       'shelf@2026-10-13',
     ]);
@@ -293,14 +294,46 @@ describe('weekOccurrences, a week planned once it has begun (ADR-0007 §3)', () 
   it('plans a week as usual on its first day, or before it', () => {
     const tasks = [dishes, vacuum, bins, fridge];
     const usual = ids({ tasks });
-    expect(ids({ tasks, today: date('2026-10-12') })).toEqual(usual);
-    expect(ids({ tasks, today: date('2026-10-01') })).toEqual(usual);
+    expect(ids({ tasks, now: instant('2026-10-12T00:00') })).toEqual(usual);
+    expect(ids({ tasks, now: instant('2026-10-01T00:00') })).toEqual(usual);
+  });
+
+  it('leaves out what closed before it is made, and keeps a window that is still open', () => {
+    const daily = task('bins', 5, 'FREQ=DAILY', binOut);
+    const tasks = [daily, dishes, vacuum, oven('2026-09-02')];
+    const from = (moment: string) => ids({ tasks, now: instant(moment) });
+    const rest = ['oven@2026-10-14', 'bins@2026-10-16', 'dishes@2026-10-15'];
+    expect(from('2026-10-15T06:59')).toEqual(expect.arrayContaining(['bins@2026-10-15', ...rest]));
+    expect(from('2026-10-15T07:00')).toEqual(expect.arrayContaining(rest));
+    expect(from('2026-10-15T07:00')).not.toContain('bins@2026-10-15');
+    // Also on the week's first day, when no day is gone. What can be done all week stays.
+    expect(from('2026-10-12T22:00')).toEqual(expect.arrayContaining(['vacuum@2026-10-14']));
+    expect(from('2026-10-12T22:00')).not.toContain('dishes@2026-10-12');
+    expect(plan({ tasks: [daily], now })).toMatchObject({ missed: [], skipped: [] });
+  });
+
+  it('leaves out a one-off task whose deadline has passed', () => {
+    const tasks = [oneOff('parcel', '2026-10-13', '2026-10-14')];
+    expect(ids({ tasks, now: instant('2026-10-14T23:59') })).toEqual(['parcel@2026-10-13']);
+    expect(plan({ tasks, now })).toMatchObject({ occurrences: [], missed: [], skipped: [] });
+  });
+
+  it('closes a lapsing occurrence of the week before once its window has ended', () => {
+    const open = [
+      {
+        ...rolled('bins@2026-10-11', 'bins', '2026-10-11'),
+        window: { start: at('2026-10-11T18:00'), end: at('2026-10-12T12:00') },
+      },
+    ];
+    const on = (moment: string) => plan({ tasks: [bins], open, now: instant(moment) }).missed;
+    expect(on('2026-10-12T11:59')).toEqual([]);
+    expect(on('2026-10-12T12:00')).toEqual(['bins@2026-10-11']);
   });
 
   it('plans nothing when the household is away for the days left, or the week is over', () => {
     const awayLeft = [away('2026-10-15', '2026-10-20')];
-    expect(plan({ tasks: [dishes], today, away: awayLeft }).planned).toBe(false);
-    expect(plan({ tasks: [dishes], today: date('2026-10-19') }).planned).toBe(false);
+    expect(plan({ tasks: [dishes], now, away: awayLeft }).planned).toBe(false);
+    expect(plan({ tasks: [dishes], now: instant('2026-10-19T00:00') }).planned).toBe(false);
   });
 });
 

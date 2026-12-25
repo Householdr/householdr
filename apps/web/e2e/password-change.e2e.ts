@@ -53,7 +53,7 @@ for (const javaScriptEnabled of [true, false]) {
       expect(mail).toContain('sign out all other devices');
 
       // The old password no longer signs in; the new one does.
-      await page.getByRole('button', { name: 'Sign out' }).first().click();
+      await page.getByRole('contentinfo').getByRole('button', { name: 'Sign out' }).click();
       await expect(page).toHaveURL('/sign-in');
       await page.getByLabel('E-mail address').fill(account.email);
       await page.getByLabel('Password').fill(account.password);
@@ -101,7 +101,7 @@ for (const javaScriptEnabled of [true, false]) {
         'The password is incorrect.',
       );
       // The old password still signs in.
-      await page.getByRole('button', { name: 'Sign out' }).first().click();
+      await page.getByRole('contentinfo').getByRole('button', { name: 'Sign out' }).click();
       await expect(page).toHaveURL('/sign-in');
       await signInToSecurity(page, account);
     });
@@ -141,10 +141,7 @@ test.describe('an account with only a passkey', () => {
     );
     await expect(section).toContainText('Your password signs in with your e-mail address.');
 
-    await page
-      .getByRole('list', { name: 'Signed-in devices' })
-      .getByRole('button', { name: 'Sign out' })
-      .click();
+    await page.getByRole('contentinfo').getByRole('button', { name: 'Sign out' }).click();
     await expect(page).toHaveURL('/sign-in');
     await signInWithForm(page, { email, password }, home);
   });

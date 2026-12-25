@@ -30,7 +30,9 @@
 
 <div class="flex flex-col gap-2">
   <Label for="link-{id}">{m['household.link']({ name })}</Label>
-  <Input id="link-{id}" readonly value={link} aria-describedby="link-help-{id}" />
+  <!-- The new link takes the focus, so a screen reader reads it out and the next Tab carries on from
+       there (UI-7). SvelteKit looks for `autofocus` after a form that went through. -->
+  <Input id="link-{id}" readonly value={link} aria-describedby="link-help-{id}" autofocus />
   <p id="link-help-{id}" class="text-sm text-muted-foreground">
     {m['household.link-help']({ name })}
   </p>

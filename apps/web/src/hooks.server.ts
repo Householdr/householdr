@@ -3,7 +3,7 @@ import type { ServerResponse } from 'node:http';
 import { stdoutLogger } from '@householdr/adapters';
 import { closedHouseholdOf, householdAccess } from '@householdr/application';
 import { currentSession, sessionCookie, useAccount } from '@householdr/auth';
-import { error, redirect } from '@sveltejs/kit';
+import { error, redirect, type RequestEvent } from '@sveltejs/kit';
 import {
   sequence,
   type Handle,
@@ -13,6 +13,7 @@ import {
 import { paraglideMiddleware } from './lib/paraglide/server.js';
 import { authContext, checkSettings } from './lib/server/auth';
 import { currentFlags } from './lib/server/current-flags';
+import { openRoutes } from './lib/server/open-routes';
 import { reportContact } from './lib/server/report-contact';
 import { securityHeaders } from './security';
 
@@ -82,56 +83,41 @@ export const flag: Handle = ({ event, resolve }) => {
   return resolve(event);
 };
 
+/** Who the request is signed in as now, from its session cookie. */
+const signedInAs = async ({ cookies, request }: RequestEvent) => {
+  const context = await authContext();
+  const { session, cookies: changed } = await currentSession(context.auth, request.headers);
+  for (const cookie of changed) cookies.set(cookie.name, cookie.value, cookie.options);
+  // A suspended account can't be used (ADR-0018 §8, clarifications).
+  return session && (await useAccount(context, session.accountId)) ? session : null;
+};
+
+/**
+ * Waits until all of the request's body is in, which the route still reads itself. A body that is too
+ * large or breaks off is left to the route as well, which meets the same error when it reads it.
+ */
+const complete = (request: Request) =>
+  request
+    .clone()
+    .body?.pipeTo(new WritableStream())
+    .catch(() => undefined);
+
 /**
  * Who the request is signed in as, from its session cookie (ADR-0010 §6, ADR-0023 §2,
- * clarification). Only a request with the cookie needs the database.
+ * clarification). Only a request with the cookie needs the database. One with a body, such as a
+ * form, waits for it once signed in, so that who is asking is looked up when the request is complete.
  */
 export const authenticate: Handle = async ({ event, resolve }) => {
   event.locals.session = null;
   if (event.cookies.get(sessionCookie) !== undefined) {
-    const context = await authContext();
-    const { session, cookies } = await currentSession(context.auth, event.request.headers);
-    for (const cookie of cookies) event.cookies.set(cookie.name, cookie.value, cookie.options);
-    // A suspended account can't be used (ADR-0018 §8, clarifications).
-    if (session && (await useAccount(context, session.accountId))) event.locals.session = session;
+    event.locals.session = await signedInAs(event);
+    if (event.locals.session && event.request.body) {
+      await complete(event.request);
+      event.locals.session = await signedInAs(event);
+    }
   }
   return resolve(event);
 };
-
-/** The routes anyone may open; every other one needs a session (ADR-0017 §2). */
-const open = new Set([
-  '/sign-in',
-  '/sign-in/passkey/options',
-  '/sign-in/passkey',
-  '/sign-in/two-factor',
-  '/sign-in/device',
-  '/sign-in/device/session',
-  // Where signing in to a suspended account leads; it says nothing of whose it is (ADR-0018 §8).
-  '/suspended',
-  // The link in a waiting device's QR code; the page it leads to needs a session (ADR-0010 §4).
-  '/approve-device/[code]',
-  '/forgot-password',
-  '/recovery-code',
-  '/reset-password',
-  '/reset-password/passkey/options',
-  '/reset-password/passkey',
-  '/reset-password/[token]',
-  '/sign-up',
-  '/sign-up/[token]',
-  '/sign-up/household',
-  '/sign-up/household/passkey/options',
-  '/sign-up/household/passkey',
-  '/invitations/[token]',
-  '/invitation',
-  '/invitation/passkey/options',
-  '/invitation/passkey',
-  '/health',
-  // An e-mail's one-click unsubscribe works without signing in (ADR-0014 §6, clarification).
-  '/unsubscribe/[token]',
-  '/unsubscribe',
-  // How to report a vulnerability, for anyone (ADR-0017 §11).
-  '/.well-known/security.txt',
-]);
 
 /**
  * One guard, deny by default: without a session, a route sends to the sign-in page, and a route in a
@@ -141,7 +127,7 @@ const open = new Set([
 export const guard: Handle = async ({ event, resolve }) => {
   const route = event.route.id;
   const { session } = event.locals;
-  if (route !== null && !open.has(route) && !session) redirect(303, '/sign-in');
+  if (route !== null && !openRoutes.has(route) && !session) redirect(303, '/sign-in');
   event.locals.membership = null;
   const householdId = event.params.household;
   if (householdId !== undefined) {

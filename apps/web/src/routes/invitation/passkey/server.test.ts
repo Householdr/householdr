@@ -1,7 +1,10 @@
 import { addAdult, createHousehold, invite, membership } from '@householdr/application';
-import type { InvitationSignUpContext } from '@householdr/auth';
+import type { InvitationSignUpContext, Session } from '@householdr/auth';
 import {
   createTestAccount,
+  hereAndElsewhere,
+  onlyElsewhere,
+  signedInBrowser,
   signUpLinkTo,
   startTestQueue,
   testAuthenticator,
@@ -43,7 +46,7 @@ type Sent = { name: string; value: string };
 /** Calls `endpoint` from `origin` with `cookies` and `body`, and returns what came of it. */
 const call = async (
   endpoint: typeof start | typeof join,
-  { origin = site, cookies = [] as Sent[], body = {} } = {},
+  { origin = site, cookies = [] as Sent[], body = {}, session = null as Session | null } = {},
 ) => {
   const set = vi.fn();
   const deleted = vi.fn();
@@ -55,6 +58,7 @@ const call = async (
     cookie: cookies.map(({ name, value }) => `${name}=${encodeURIComponent(value)}`).join('; '),
   });
   const event = {
+    locals: { session },
     request: new Request(`${site}${path}`, { method: 'POST', headers, body: JSON.stringify(body) }),
     url: new URL(`${site}${path}`),
     getClientAddress: () => '192.0.2.1',
@@ -152,6 +156,24 @@ describe('joining with a new account through the endpoints', () => {
       signUpCookie,
       invitationCookie,
     ]);
+  });
+
+  it('end the session this browser had once joined, and no other (ADR-0010 §6)', async () => {
+    const { cookies } = await links();
+    const { session, left } = await signedInBrowser(test.context);
+    const started = await call(start, { cookies, session, body: fields });
+    await call(join, { cookies, session, body: { ...fields, response: 'not a passkey' } });
+    expect(await left()).toEqual(hereAndElsewhere);
+    const options = (await started.response?.json()) as Parameters<
+      TestAuthenticator['register']
+    >[0];
+    const [[name, value]] = started.set.mock.calls as [[string, string, unknown]];
+    const joined = await call(join, {
+      ...{ session, cookies: [...cookies, { name, value }] },
+      body: { ...fields, response: testAuthenticator().register(options, site) },
+    });
+    expect(joined.response?.status).toBe(200);
+    expect(await left()).toEqual(onlyElsewhere);
   });
 
   it('say which fields aren’t valid, and which link no longer works', async () => {

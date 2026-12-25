@@ -323,6 +323,108 @@ describe('who a request is signed in as (ADR-0010 §6)', () => {
     expect(locals.session).toBeNull();
   });
 
+  describe('with a body', () => {
+    /** A post with `cookie` whose body the test sends, and what the route it reaches makes of it. */
+    const posting = (cookie: Cookie, read = true) => {
+      let body!: ReadableStreamDefaultController<Uint8Array>;
+      const request = new Request('https://householdr.example.org/', {
+        method: 'POST',
+        headers: {
+          cookie: sent(cookie),
+          'content-type': 'application/x-www-form-urlencoded',
+        },
+        body: new ReadableStream<Uint8Array>({ start: (controller) => void (body = controller) }),
+        duplex: 'half',
+      } as RequestInit);
+      const set = vi.fn();
+      const route = vi.fn(async ({ request: received }: RequestEvent) => {
+        if (!read) return new Response('unread');
+        return new Response((await received.formData()).get('name') as string);
+      });
+      const event = {
+        request,
+        locals: {},
+        cookies: { get: () => cookie.value, set },
+      } as unknown as RequestEvent;
+      return {
+        event,
+        set,
+        route,
+        answer: Promise.resolve(authenticate({ event, resolve: route })),
+        send: (part: string) => {
+          body.enqueue(new TextEncoder().encode(part));
+        },
+        end: () => {
+          body.close();
+        },
+        fail: (error: Error) => {
+          body.error(error);
+        },
+      };
+    };
+
+    /** Someone signed in, and a way to say their session was last extended two days ago. */
+    const signedIn = async (name: string) => {
+      const [email, password] = [`${name}@example.org`, 'correct horse battery staple'];
+      const accountId = await createTestAccount(test.context.auth, { email, password });
+      const client = { address: '192.0.2.1', userAgent: null };
+      const result = await signInWithPassword(test.context, { email, password }, client);
+      const cookie = result.ok ? result.cookies[0] : undefined;
+      if (!cookie) throw new Error('Not signed in');
+      const daysAgo = () =>
+        test.context.db.$client.query(
+          "update auth.sessions set expires_at = expires_at - interval '2 days' where user_id = $1",
+          [accountId],
+        );
+      return { accountId, cookie, daysAgo };
+    };
+
+    /** Long enough for a request that waits for nothing to have reached its route. */
+    const aMoment = () => new Promise((resolve) => setTimeout(resolve, 300));
+
+    it('is looked up when the request is complete, and the route still reads the form', async () => {
+      const { accountId, cookie, daysAgo } = await signedIn('body-whole');
+      const { event, set, route, answer, send, end } = posting(cookie);
+      send('name=Ash');
+      await aMoment();
+      expect(route).not.toHaveBeenCalled();
+      expect(set).not.toHaveBeenCalled();
+      await daysAgo();
+      send('+Lane');
+      end();
+      expect(await (await answer).text()).toBe('Ash Lane');
+      expect(event.locals.session).toMatchObject({ accountId });
+      // Only a lookup after that extends the session, and sends its cookie again.
+      expect(set).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves a body that is too large or breaks off to the route, as it is', async () => {
+      const { cookie } = await signedIn('body-broken');
+      const error = Object.assign(new Error('Payload Too Large'), { status: 413 });
+      const form = posting(cookie);
+      form.send('name=');
+      form.fail(error);
+      await expect(form.answer).rejects.toBe(error);
+      const unread = posting(cookie, false);
+      unread.fail(error);
+      expect(await (await unread.answer).text()).toBe('unread');
+    });
+
+    it('waits for no body with a cookie that isn’t a session', async () => {
+      const { event, route, answer, end } = posting({
+        name: sessionCookie,
+        value: 'forged.forged',
+        options: { path: '/' },
+      });
+      await vi.waitFor(() => {
+        expect(route).toHaveBeenCalled();
+      });
+      expect(event.locals.session).toBeNull();
+      end();
+      await answer;
+    });
+  });
+
   it('is no one without a cookie, or with one that isn’t a session', async () => {
     const locals = {} as App.Locals;
     await respond(authenticate, {}, locals);

@@ -74,10 +74,7 @@ test.describe('with JavaScript and passkeys', () => {
     expect(await subjectsTo(email)).toEqual(['Confirm your e-mail address for Householdr']);
 
     // Signed out, the passkey signs in again.
-    await page
-      .getByRole('list', { name: 'Signed-in devices' })
-      .getByRole('button', { name: 'Sign out' })
-      .click();
+    await page.getByRole('contentinfo').getByRole('button', { name: 'Sign out' }).click();
     await expect(page).toHaveURL('/sign-in');
     await page.getByRole('button', { name: 'Sign in with a passkey' }).click();
     await expect(page).toHaveURL(household);

@@ -139,6 +139,33 @@ test('push from before the instance got new keys is off, and turning it on works
   await expect(status).toHaveText('Push is on for this device.');
 });
 
+test('push stays on after confirming it’s you and signing in again (ADR-0014 §7)', async ({
+  page,
+  accounts,
+  account,
+}, testInfo) => {
+  await withPushService(page, `https://fcm.googleapis.com/fcm/send/${testInfo.testId}`);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await signIn(page, account, `/households/${id}`);
+  await page.goto('/notification-settings');
+  const status = section(page).getByRole('status');
+  await section(page).getByRole('button', { name: 'Turn on push for this device' }).click();
+  await expect(status).toHaveText('Push is on for this device.');
+
+  await accounts.signedInLongAgo(account.email);
+  await page.goto('/security?confirm=data-export');
+  const confirm = page.getByRole('region', { name: 'Confirm it’s you' });
+  await confirm.getByLabel('Password').fill(account.password);
+  await confirm.getByRole('button', { name: 'Confirm' }).click();
+  await expect(page).toHaveURL('/security?confirm=data-export&confirmed');
+  await page.goto('/notification-settings');
+  await expect(status).toHaveText('Push is on for this device.');
+
+  await signIn(page, account, `/households/${id}`);
+  await page.goto('/notification-settings');
+  await expect(status).toHaveText('Push is on for this device.');
+});
+
 test('push on this device is off for another account signed in on it later', async ({
   page,
   accounts,

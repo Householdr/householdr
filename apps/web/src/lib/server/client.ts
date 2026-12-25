@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { replaceSession, type Cookie } from '@householdr/auth';
 import type { Cookies, RequestEvent } from '@sveltejs/kit';
 
 /**
@@ -28,4 +29,20 @@ export function clientOf({
 /** Keeps the browser's cookie for another year, once it signed in or recovered an account. */
 export function keepBrowser(cookies: Cookies, { browser }: { browser: string }) {
   cookies.set(browserCookie.name, browser, browserCookie.options);
+}
+
+/**
+ * Signs this browser in with the new session's cookies, however it signed in. The session it had
+ * until then ends, whichever account it is of, since nothing holds it any more; push on this device
+ * stays on for the same account (ADR-0010 §6, clarification).
+ */
+export async function startSession(
+  { cookies, locals }: Pick<RequestEvent, 'cookies' | 'locals'>,
+  context: Parameters<typeof replaceSession>[0],
+  started: Cookie[],
+  client: { browser: string },
+) {
+  if (locals.session) await replaceSession(context, locals.session, started);
+  for (const cookie of started) cookies.set(cookie.name, cookie.value, cookie.options);
+  keepBrowser(cookies, client);
 }

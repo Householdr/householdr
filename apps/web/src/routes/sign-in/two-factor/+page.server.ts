@@ -1,7 +1,7 @@
 import { codeAwaited, currentSession, signInWithCode } from '@householdr/auth';
 import { fail, redirect, type RequestEvent } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
-import { clientOf, keepBrowser } from '#lib/server/client.js';
+import { clientOf, startSession } from '#lib/server/client.js';
 import type { Actions, PageServerLoad } from './$types';
 
 /** The step after a right password, for an account with two-factor on (ADR-0010 §2). */
@@ -33,8 +33,7 @@ async function signInWith(
     client,
   );
   if (result.ok) {
-    for (const cookie of result.cookies) cookies.set(cookie.name, cookie.value, cookie.options);
-    keepBrowser(cookies, client);
+    await startSession({ cookies, locals }, context, result.cookies, client);
     if (result.recoveryCodes) {
       // The last one was used, so ten new ones come first (ADR-0030 §1), on a page of this session.
       const cookie = result.cookies

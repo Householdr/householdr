@@ -23,6 +23,7 @@ import { and, eq, isNull } from 'drizzle-orm';
 import * as v from 'valibot';
 import { planningOf, type Planning } from '../plans/planning';
 import type { Clock } from '../ports';
+import { hasTasks } from '../tasks/has-tasks';
 import { headsOf } from './closing';
 import type { HouseholdContext, HouseholdsContext } from './context';
 import { isCurrentMember } from './former-members';
@@ -216,6 +217,8 @@ type ViewHouseholdResult =
       mayChangeSettings: boolean;
       /** Whether they may start it: a head, while it is in setup (ADR-0007 §2 step 7). */
       mayStart: boolean;
+      /** Whether it has a task, which it needs to start (ADR-0007 §2, clarification). */
+      hasTasks: boolean;
       /**
        * If the household's last head named them head as they left, and they haven't said yet
        * whether they take it on: whether they may decline it, which the only adult with an account
@@ -347,6 +350,7 @@ export async function viewHousehold(context: HouseholdContext): Promise<ViewHous
       mayChangeSettings,
       // Starting is a setting of the household's, which only heads change (ADR-0007 §2).
       mayStart: mayChangeSettings && !planning.firstWeek,
+      hasTasks: await hasTasks(tx),
       namedHead,
       askedAsHead: asked
         ? {

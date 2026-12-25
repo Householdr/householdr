@@ -5,11 +5,15 @@ import {
   sessionCookie,
   signInWithPassword,
   type PasskeysContext,
+  type Session,
   suspendAccount,
 } from '@householdr/auth';
 import {
   addTestPasskey,
   createTestAccount,
+  hereAndElsewhere,
+  onlyElsewhere,
+  signedInBrowser,
   testAuthenticator,
   type TestAuthenticator,
   testPasswordFactor,
@@ -74,7 +78,7 @@ const withPasskey = async () => {
 /** Calls `endpoint` from `origin` with `cookies` and `body`, and returns what came of it. */
 const call = async (
   endpoint: typeof start | typeof verify,
-  { origin = site, cookies = [] as Sent[], body = {} } = {},
+  { origin = site, cookies = [] as Sent[], body = {}, session = null as Session | null } = {},
 ) => {
   const set = vi.fn();
   const path = endpoint === start ? '/sign-in/passkey/options' : '/sign-in/passkey';
@@ -85,6 +89,7 @@ const call = async (
     cookie: cookies.map(({ name, value }) => `${name}=${encodeURIComponent(value)}`).join('; '),
   });
   const event = {
+    locals: { session },
     request: new Request(`${site}${path}`, { method: 'POST', headers, body: JSON.stringify(body) }),
     url: new URL(`${site}${path}`),
     cookies: { get: () => undefined, set },
@@ -136,6 +141,21 @@ describe('signing in with a passkey through the endpoints', () => {
       expect.any(String),
       expect.objectContaining({ path: '/', secure: true, httpOnly: true, sameSite: 'lax' }),
     );
+  });
+
+  it('end the session this browser had once signed in, and no other (ADR-0010 §6)', async () => {
+    const person = await withPasskey();
+    const { session, left } = await signedInBrowser(test.context);
+    const started = await call(start, { session });
+    await call(verify, { session, body: { response: 'not a passkey' } });
+    expect(await left()).toEqual(hereAndElsewhere);
+    const options = (await started.response?.json()) as Options;
+    const { response } = await call(verify, {
+      ...{ session, cookies: sent(started.set) },
+      body: { response: person.authenticator.authenticate(options, site) },
+    });
+    expect(response?.status).toBe(200);
+    expect(await left()).toEqual(onlyElsewhere);
   });
 
   it('say that the account is suspended, and set no cookie (ADR-0018 §8)', async () => {

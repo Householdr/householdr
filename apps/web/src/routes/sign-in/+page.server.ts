@@ -2,7 +2,7 @@ import { signInWithPassword } from '@householdr/auth';
 import { fail, redirect } from '@sveltejs/kit';
 import { afterSignIn } from '#lib/after-sign-in.js';
 import { authContext } from '#lib/server/auth.js';
-import { clientOf, keepBrowser } from '#lib/server/client.js';
+import { clientOf, startSession } from '#lib/server/client.js';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = ({ url }) => {
@@ -18,7 +18,7 @@ export const load: PageServerLoad = ({ url }) => {
 
 export const actions = {
   // Signs in with an e-mail address and a password (ADR-0010 §2).
-  default: async ({ request, cookies, getClientAddress, url }) => {
+  default: async ({ locals, request, cookies, getClientAddress, url }) => {
     const form = await request.formData();
     const email = form.get('email');
     const context = await authContext();
@@ -29,8 +29,7 @@ export const actions = {
       client,
     );
     if (result.ok) {
-      for (const cookie of result.cookies) cookies.set(cookie.name, cookie.value, cookie.options);
-      keepBrowser(cookies, client);
+      await startSession({ cookies, locals }, context, result.cookies, client);
       redirect(303, afterSignIn(url));
     }
     // The password was right, and two-factor is on: a code comes next (ADR-0010 §2).

@@ -37,6 +37,7 @@ import {
   passkeys,
   plans,
   profileGuardians,
+  pushSubscriptions,
   queueJob,
   recoveryCodes,
   sessions,
@@ -56,10 +57,9 @@ import type { Cookie } from './cookies';
 import { counterKeys } from './counter-keys';
 import { factorChallenge, type Factor, type FactorChange } from './factor';
 import { addPasskey, confirmAddingPasskey, passkeyOptions, type PasskeysContext } from './passkeys';
-import { hashOf } from './links';
-import { giveRecoveryCodes } from './recovery-codes';
-import { sessionCookie, type Session } from './sessions';
-import type { Client, SignInContext } from './sign-in';
+import { codeHash, giveRecoveryCodes } from './recovery-codes';
+import { currentSession, sessionCookie, type Session } from './sessions';
+import { signInWithPassword, type Client, type SignInContext } from './sign-in';
 import { suspendAccount } from './suspension';
 import type { TotpKeys } from './totp-keys';
 import { finishTwoFactor, startTwoFactor, type TwoFactorContext } from './two-factor';
@@ -609,6 +609,76 @@ export async function testSignInContext() {
   return { context, url, close, secret, totpKeys };
 }
 
+/** Turns push on in `session`, for the browser that `endpoint` reaches. */
+export const addTestPush = (
+  db: Database,
+  { id, accountId }: Session,
+  endpoint = `https://push.example.org/${id}`,
+) =>
+  db
+    .insert(pushSubscriptions)
+    .values({ accountId, sessionId: id, endpoint, p256dh: 'key', auth: 'secret' });
+
+/** The browsers that get a push for the account of `session`, each with the session it is for. */
+export const testPushes = (db: Database, { accountId }: Session) =>
+  db
+    .select({ session: pushSubscriptions.sessionId, endpoint: pushSubscriptions.endpoint })
+    .from(pushSubscriptions)
+    .where(eq(pushSubscriptions.accountId, accountId))
+    .orderBy(pushSubscriptions.endpoint);
+
+/**
+ * A browser signed in to `account`, or to a new one, which is signed in on another device too, and
+ * has push on on both. `left` says which of the two sessions are left, and which devices still get a
+ * push, for whichever session.
+ */
+export async function signedInBrowser(
+  context: SignInContext & { queue: JobQueue },
+  account?: TestAccount,
+) {
+  const mark = randomBytes(8).toString('hex');
+  const { email, password } = account ?? {
+    email: `browser-${mark}@example.org`,
+    password: 'correct horse battery staple',
+  };
+  if (!account) await createTestAccount(context.auth, { email, password });
+  const signIn = async (device: string) => {
+    const result = await signInWithPassword(context, { email, password }, testClient);
+    if (!result.ok) throw new Error(`Not signed in: ${result.error}`);
+    const cookie = result.cookies
+      .map(({ name, value }) => `${name}=${encodeURIComponent(value)}`)
+      .join('; ');
+    const { session } = await currentSession(context.auth, new Headers({ cookie }));
+    if (!session) throw new Error('No session');
+    const endpoint = `https://push.example.org/${mark}-${device}`;
+    await addTestPush(context.db, session, endpoint);
+    return { device, session, endpoint };
+  };
+  const here = await signIn('here');
+  const devices = [here, await signIn('elsewhere')];
+  const nameOf = ({ device }: { device: string }) => device;
+  const left = async () => {
+    const rows = await context.db.select({ id: sessions.id }).from(sessions);
+    const pushes = await context.db
+      .select({ endpoint: pushSubscriptions.endpoint })
+      .from(pushSubscriptions);
+    return {
+      signedIn: devices.filter((d) => rows.some(({ id }) => id === d.session.id)).map(nameOf),
+      pushed: devices.filter((d) => pushes.some((p) => p.endpoint === d.endpoint)).map(nameOf),
+    };
+  };
+  return { session: here.session, left };
+}
+
+/** What a browser that signs in again leaves: its earlier session has ended, and nothing else. */
+export const onlyElsewhere = { signedIn: ['elsewhere'], pushed: ['elsewhere'] };
+
+/** What a sign-in that fails, or isn't finished, leaves: everything. */
+export const hereAndElsewhere = {
+  signedIn: ['here', 'elsewhere'],
+  pushed: ['here', 'elsewhere'],
+};
+
 /** The bytes of a key in base 32 (RFC 4648), as authenticator apps take it. */
 function fromBase32(key: string) {
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
@@ -648,9 +718,10 @@ export async function lastTestRecoveryCode(
   accountId: string,
   [last = '']: string[],
 ) {
+  const kept = await codeHash(accountId, last);
   await db
     .delete(recoveryCodes)
-    .where(and(eq(recoveryCodes.accountId, accountId), ne(recoveryCodes.hash, hashOf(last))));
+    .where(and(eq(recoveryCodes.accountId, accountId), ne(recoveryCodes.hash, kept)));
   return last;
 }
 

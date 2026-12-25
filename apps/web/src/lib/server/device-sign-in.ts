@@ -1,18 +1,19 @@
 import { collectSession, deviceCookie } from '@householdr/auth';
 import type { RequestEvent } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
-import { clientOf, keepBrowser } from '#lib/server/client.js';
+import { clientOf, startSession } from '#lib/server/client.js';
 
 /** Signs this browser in if its request was approved (ADR-0010 §4), and sets its session's cookie. */
 export async function collect({
   cookies,
   getClientAddress,
+  locals,
   request,
-}: Pick<RequestEvent, 'cookies' | 'getClientAddress' | 'request'>) {
+}: Pick<RequestEvent, 'cookies' | 'getClientAddress' | 'locals' | 'request'>) {
+  const context = await authContext();
   const client = clientOf({ request, cookies, getClientAddress });
-  const result = await collectSession(await authContext(), cookies.get(deviceCookie), client);
+  const result = await collectSession(context, cookies.get(deviceCookie), client);
   if (!result.ok) return result.error;
-  for (const cookie of result.cookies) cookies.set(cookie.name, cookie.value, cookie.options);
-  keepBrowser(cookies, client);
+  await startSession({ cookies, locals }, context, result.cookies, client);
   return 'signed-in';
 }

@@ -70,7 +70,9 @@ Householdr is **source-available, not open source**. It is published under the
   service.
 - Each release becomes available under Apache 2.0 two years after it is published.
 
-The name "Householdr" and its logo are not covered by the licence.
+The name "Householdr" and its logo are not covered by the licence. The list of the most used passwords
+([`common-passwords.ts`](packages/auth/src/common-passwords.ts)) comes from
+[SecLists](https://github.com/danielmiessler/SecLists), under the MIT licence.
 
 ## Contributing
 
