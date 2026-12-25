@@ -76,6 +76,9 @@
       <h2 id="children-here" class="font-semibold">{m['change-child.title']()}</h2>
       <ChildrenHere resting={data.children} />
     </section>
+  {:else if data.mayChangeChild}
+    <!-- A child still using the device goes back to who is (ADR-0010 §7, clarification). -->
+    <p><a href={resolve('/change-child')} class="underline">{m['change-child.title']()}</a></p>
   {/if}
 
   <!-- Passkeys first, where the browser has them (ADR-0010 §1, ADR-0011 §6). -->

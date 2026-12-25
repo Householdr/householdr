@@ -138,6 +138,9 @@ for (const javaScriptEnabled of [true, false]) {
       await theirs.getByRole('link', { name: 'Who’s using this device?' }).click();
       await theirs.getByRole('link', { name: 'Sign in as someone else' }).click();
       await expect(theirs).toHaveURL('/sign-in');
+      // Whoever tapped it by mistake finds the way back.
+      await theirs.getByRole('link', { name: 'Who’s using this device?' }).click();
+      await expect(theirs).toHaveURL('/change-child');
       await signInWithForm(theirs, account, `/households/${id}`);
       await expect(theirs.getByText('Children use this device too.')).toBeVisible();
       await checked(theirs, 'the household of a parent on the tablet');
