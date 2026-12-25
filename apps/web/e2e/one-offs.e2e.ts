@@ -103,6 +103,36 @@ for (const javaScriptEnabled of [true, false]) {
   });
 }
 
+test('a one-off task that was never planned says that it needs a new day (ADR-0007 §3)', async ({
+  page,
+  accounts,
+  account,
+}) => {
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await signIn(page, account, `/households/${id}`);
+  await page.goto(`/households/${id}/tasks`);
+  await adding(page).getByLabel('What needs doing').fill('Fix the shelf');
+  await adding(page).getByLabel('How long it takes, in minutes').fill('30');
+  const today = await adding(page).getByLabel('When').inputValue();
+  await page.getByRole('button', { name: 'Add one-off task' }).click();
+  await expect(adding(page).getByRole('status')).toHaveText('Fix the shelf is added.');
+  await accounts.letOneOffPass(id, 'Fix the shelf');
+
+  await page.goto(`/households/${id}/tasks`);
+  const list = page.getByRole('list', { name: 'One-off tasks' });
+  await expect(list.getByRole('listitem')).toHaveText([
+    /^\s*Fix the shelf\s*When\s*Not planned\. It needs a new day\.\s*How long\s*30 minutes\s*Edit\s*$/,
+  ]);
+  await expectAccessible(page, 'one-off not planned');
+
+  await list.getByRole('link', { name: 'Edit Fix the shelf' }).click();
+  await page.getByLabel('When').fill(today);
+  await page.getByRole('button', { name: 'Save the task' }).click();
+  await expect(page.getByRole('status')).toHaveText('The task is saved.');
+  await page.goto(`/households/${id}/tasks`);
+  await expect(list.getByRole('listitem')).toContainText(['In the week of']);
+});
+
 test('the plan leads to adding a one-off task for this week (ADR-0006 §3)', async ({
   page,
   accounts,

@@ -462,6 +462,52 @@ describe('one-offs in the task list (ADR-0006 §3, clarification)', () => {
     ]);
   });
 
+  /** Whether each one-off in the list is said not to be planned. */
+  const notPlanned = async (h: PlannedHousehold) => {
+    const result = await listTasks(h.adult);
+    if (!result.ok) throw new Error(`Not listed: ${result.error}`);
+    return result.oneOffs.map((oneOff) => oneOff.notPlanned);
+  };
+
+  it('says one skipped while the household was away isn’t planned, until it gets a new day (ADR-0005 §5)', async () => {
+    for (const change of [{ date: '2026-10-21' }, { date: week1, deadline: '2026-10-22' }]) {
+      const h = await plannedHousehold(db);
+      const taskId = await skipped(h);
+      // Thursday 8 October, before the household is away, and Thursday 15 October, back home.
+      expect(await notPlanned(h)).toEqual([true]);
+      h.clock.advance({ hours: 7 * 24 });
+      expect(await notPlanned(h)).toEqual([true]);
+      expect(await editOneOff(h.adult, { ...shelf, taskId, version: 1, ...change })).toEqual({
+        ok: true,
+      });
+      // Before the next plan is made, and once it is.
+      expect(await notPlanned(h)).toEqual([false]);
+      await draftPlan(h.scheduler, { week: week2 });
+      expect(await notPlanned(h)).toEqual([false]);
+    }
+  });
+
+  it('says one whose last day passed before a plan was made isn’t planned (ADR-0007 §3)', async () => {
+    const h = await plannedHousehold(db);
+    await added(h.adult, { ...shelf, date: week1, deadline: '2026-10-13' });
+    // Tuesday 13 October, 23:00 in Brussels, and an hour later.
+    h.clock.advance(h.clock.now().until(Temporal.Instant.from('2026-10-13T21:00:00Z')));
+    expect(await notPlanned(h)).toEqual([false]);
+    h.clock.advance({ hours: 1 });
+    expect(await notPlanned(h)).toEqual([true]);
+    await draftPlan(h.scheduler, { week: week1 });
+    expect(await notPlanned(h)).toEqual([true]);
+  });
+
+  it('doesn’t say so of one that is planned and moves on once its week is over', async () => {
+    const h = await plannedHousehold(db);
+    await added(h.adult);
+    await draftPlan(h.scheduler, { week: week1 });
+    await publishPlan(h.scheduler, { week: week1 });
+    h.clock.advance({ hours: 11 * 24 });
+    expect(await notPlanned(h)).toEqual([false]);
+  });
+
   it('leaves out a removed one-off', async () => {
     const h = await plannedHousehold(db);
     const taskId = await added(h.adult);

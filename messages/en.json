@@ -1326,6 +1326,7 @@
   "tasks.one-offs": "One-off tasks",
   "tasks.one-off-done": "Done",
   "tasks.one-off-week": "In the week of {day}",
+  "tasks.one-off-not-planned": "Not planned. It needs a new day.",
   "tasks.add-one-off": "Add a one-off task",
   "tasks.add-one-off-intro": "For something that needs doing once, such as fixing a shelf. Everyone in the household can add one.",
   "tasks.one-off-name-hint": "For example, “Fix the shelf”.",
