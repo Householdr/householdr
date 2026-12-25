@@ -1,10 +1,11 @@
 <script lang="ts">
-  import { enhance, type SubmitFunction } from '$app/forms';
+  import type { SubmitFunction } from '$app/forms';
   import { resolve } from '$app/paths';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import InvitationSignUp from '#lib/components/InvitationSignUp.svelte';
   import RecoveryCodes from '#lib/components/RecoveryCodes.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
+  import { enhance } from '#lib/enhance.js';
   import type { Joined } from '#lib/hooks/use-invitation-sign-up.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
   import type { PageProps } from './$types';

@@ -1,11 +1,11 @@
 <script lang="ts">
-  import { enhance } from '$app/forms';
   import { resolve } from '$app/paths';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import PrivacyLink from '#lib/components/PrivacyLink.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { Input } from '#lib/components/ui/input/index.js';
   import { Label } from '#lib/components/ui/label/index.js';
+  import { enhance } from '#lib/enhance.js';
   import { m } from '#lib/paraglide/messages.js';
   import type { PageProps } from './$types';
 

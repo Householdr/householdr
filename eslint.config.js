@@ -177,6 +177,13 @@ export const boundaries = defineConfig(
       'no-restricted-imports': [
         'error',
         {
+          paths: [
+            {
+              name: '$app/forms',
+              importNames: ['enhance'],
+              message: "Use `enhance` from '#lib/enhance.js', which keeps the focus (UI-7).",
+            },
+          ],
           patterns: [
             {
               group: [

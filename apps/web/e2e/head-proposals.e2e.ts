@@ -59,6 +59,10 @@ for (const javaScriptEnabled of [true, false]) {
         'You’re head now.',
       );
       await expect(question).toHaveCount(0);
+      // The whole question left, so the focus goes to the page's own heading (UI-7).
+      if (javaScriptEnabled) {
+        await expect(other.getByRole('heading', { level: 1 })).toBeFocused();
+      }
       await device.close();
 
       await page.goto(`/households/${id}`);

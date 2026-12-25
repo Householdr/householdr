@@ -96,6 +96,8 @@ test('a member turns push on for this device, and off again', async ({
   await expectAccessible(page, 'push off');
   await push.getByRole('button', { name: 'Turn on push for this device' }).click();
   await expect(push.getByRole('status')).toHaveText('Push is on for this device.');
+  // Another button took its place, so the focus goes to the heading (UI-7).
+  await expect(push.getByRole('heading')).toBeFocused();
   // Our own service worker, and nothing else, now runs for the site.
   await expect
     .poll(() =>

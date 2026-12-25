@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { enhance, type SubmitFunction } from '$app/forms';
+  import type { SubmitFunction } from '$app/forms';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { tick } from 'svelte';
@@ -12,13 +12,13 @@
   import { Input } from '#lib/components/ui/input/index.js';
   import { Label } from '#lib/components/ui/label/index.js';
   import { deviceName } from '#lib/device-name.js';
+  import { enhance } from '#lib/enhance.js';
   import { useFactor, waitFor } from '#lib/hooks/use-factor.svelte.js';
   import { usePasskeys } from '#lib/hooks/use-passkeys.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
   import type { PageProps } from './$types';
 
   let { data, form }: PageProps = $props();
-  let heading = $state<HTMLElement>();
   let passkeysHeading = $state<HTMLElement>();
   let removeHeading = $state<HTMLElement>();
   let addHeading = $state<HTMLElement>();
@@ -181,15 +181,13 @@
     data.twoFactor?.on ? m['security.two-factor-on']() : m['security.two-factor-off'](),
   );
 
-  // The button that was pressed leaves with its device, so the focus goes to the list's heading
-  // rather than to the top of the page. The list is loaded again also after a refusal: the device
-  // was signed out already, so the page is behind.
-  const keepFocus: SubmitFunction =
+  // The list is loaded again also after a refusal: the device was signed out already, so the page is
+  // behind.
+  const endSession: SubmitFunction =
     () =>
     async ({ update }) => {
       passkeys.clear();
       await update({ refreshAll: true });
-      heading?.focus();
     };
 
   /** Confirms `change` with a passkey, sending its form with the passkey's answer. */
@@ -248,7 +246,7 @@
   {/if}
 
   <section aria-labelledby="devices" class="flex flex-col gap-4">
-    <h2 id="devices" tabindex="-1" bind:this={heading} class="text-lg font-semibold">
+    <h2 id="devices" class="text-lg font-semibold">
       {m['security.devices']()}
     </h2>
     <ul aria-labelledby="devices" class="flex flex-col divide-y rounded-lg border">
@@ -262,7 +260,7 @@
           </div>
           <!-- This device signs out below, as on every page (ADR-0010 §6, clarification). -->
           {#if !device.current}
-            <form method="POST" action="?/signOutDevice" data-send-anyway use:enhance={keepFocus}>
+            <form method="POST" action="?/signOutDevice" data-send-anyway use:enhance={endSession}>
               <input type="hidden" name="session" value={device.id} />
               <Button type="submit" variant="outline" aria-describedby="device-{device.id}">
                 {m['security.sign-out']()}
@@ -273,7 +271,7 @@
       {/each}
     </ul>
     {#if data.devices.some((device) => !device.current)}
-      <form method="POST" action="?/signOutOthers" data-send-anyway use:enhance={keepFocus}>
+      <form method="POST" action="?/signOutOthers" data-send-anyway use:enhance={endSession}>
         <Button type="submit" variant="outline">{m['security.sign-out-others']()}</Button>
       </form>
     {/if}

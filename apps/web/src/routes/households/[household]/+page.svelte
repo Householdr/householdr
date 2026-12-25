@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { enhance, type SubmitFunction } from '$app/forms';
+  import type { SubmitFunction } from '$app/forms';
   import { resolve } from '$app/paths';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
@@ -9,6 +9,7 @@
   import { Button } from '#lib/components/ui/button/index.js';
   import { Input } from '#lib/components/ui/input/index.js';
   import { Label } from '#lib/components/ui/label/index.js';
+  import { enhance } from '#lib/enhance.js';
   import { useHeadProposals } from '#lib/hooks/use-head-proposals.svelte.js';
   import { dayAndTime, weekDay } from '#lib/intl.js';
   import { m } from '#lib/paraglide/messages.js';
@@ -42,15 +43,12 @@
     return '';
   });
 
-  let membersHeading = $state<HTMLElement>();
   // After a refusal the page loads again, as without JavaScript (CODE-13): the member may have joined
-  // in the meantime. The button is gone then, so the focus goes to the list's heading (UI-7).
+  // in the meantime.
   const invite: SubmitFunction =
     () =>
-    async ({ result, update }) => {
-      await update({ refreshAll: true });
-      if (result.status === 404) membersHeading?.focus();
-    };
+    ({ update }) =>
+      update({ refreshAll: true });
 
   const proposals = useHeadProposals(
     () => ({ ...data, form }),
@@ -277,7 +275,7 @@
   {/if}
 
   <section aria-labelledby="members" class="flex flex-col gap-4">
-    <h2 id="members" tabindex="-1" bind:this={membersHeading} class="text-lg font-semibold">
+    <h2 id="members" class="text-lg font-semibold">
       {m['household.members']()}
     </h2>
     <p role="status" class="wrap-break-word empty:hidden">{invitationStatus}</p>
