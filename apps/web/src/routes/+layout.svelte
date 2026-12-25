@@ -1,13 +1,15 @@
 <script lang="ts">
   import '../app.css';
-  import type { Snippet } from 'svelte';
+  import { page } from '$app/state';
   import OfflineForms from '#lib/components/OfflineForms.svelte';
+  import SignOut from '#lib/components/SignOut.svelte';
   import { useHydrationMark } from '#lib/hooks/use-hydration-mark.svelte.js';
   import { useOfflineForms } from '#lib/hooks/use-offline-forms.svelte.js';
   import { usePageTransitions } from '#lib/hooks/use-page-transitions.svelte.js';
   import { m } from '../lib/paraglide/messages.js';
+  import type { LayoutProps } from './$types';
 
-  let { children }: { children: Snippet } = $props();
+  let { children, data }: LayoutProps = $props();
 
   usePageTransitions();
   useHydrationMark();
@@ -19,5 +21,10 @@
 </svelte:head>
 
 {@render children()}
+
+<!-- An error page leads to the start page, which has it. -->
+{#if data.signOut && !page.error}
+  <SignOut />
+{/if}
 
 <OfflineForms stopped={forms.stopped} />

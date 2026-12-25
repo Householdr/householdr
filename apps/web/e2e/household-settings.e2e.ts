@@ -155,10 +155,7 @@ test('signed in with a passkey, the activity log writes the exact day the accoun
   await page.getByRole('button', { name: 'Save the settings' }).click();
   await expect(page.getByRole('status')).toHaveText('The settings are saved.');
   await page.goto('/security');
-  await page
-    .getByRole('list', { name: 'Signed-in devices' })
-    .getByRole('button', { name: 'Sign out' })
-    .click();
+  await page.getByRole('contentinfo').getByRole('button', { name: 'Sign out' }).click();
   await expect(page).toHaveURL('/sign-in');
 
   // Signing in without a form, the pages still learn who is signed in now.

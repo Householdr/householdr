@@ -600,7 +600,7 @@ test('signing out is never held back, and forms are sent as ever without the fea
 
   for (const from of ['/security', '/signed-in']) {
     await page.goto(from);
-    await page.getByRole('button', { name: 'Sign out', exact: true }).first().click();
+    await page.getByRole('button', { name: 'Sign out', exact: true }).click();
     await expect(page).toHaveURL(/\/sign-in/);
     if (from === '/security') await signIn(page, account, `/households/${id}`);
   }
