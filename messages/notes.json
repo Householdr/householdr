@@ -5358,6 +5358,10 @@
     "note": "After confirming it's you for approving a device.",
     "needsReview": ["nl"]
   },
+  "security.back-to-account": {
+    "note": "Button after confirming it’s you, back to the account page, for downloading data or deleting the account.",
+    "needsReview": ["nl"]
+  },
   "security.back-to-device": {
     "note": "Button back to approving the device.",
     "needsReview": ["nl"]
