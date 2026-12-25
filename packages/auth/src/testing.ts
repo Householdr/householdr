@@ -37,6 +37,7 @@ import {
   passkeys,
   plans,
   profileGuardians,
+  pushSubscriptions,
   queueJob,
   recoveryCodes,
   sessions,
@@ -57,8 +58,8 @@ import { counterKeys } from './counter-keys';
 import { factorChallenge, type Factor, type FactorChange } from './factor';
 import { addPasskey, confirmAddingPasskey, passkeyOptions, type PasskeysContext } from './passkeys';
 import { codeHash, giveRecoveryCodes } from './recovery-codes';
-import { sessionCookie, type Session } from './sessions';
-import type { Client, SignInContext } from './sign-in';
+import { currentSession, sessionCookie, type Session } from './sessions';
+import { signInWithPassword, type Client, type SignInContext } from './sign-in';
 import { suspendAccount } from './suspension';
 import type { TotpKeys } from './totp-keys';
 import { finishTwoFactor, startTwoFactor, type TwoFactorContext } from './two-factor';
@@ -607,6 +608,59 @@ export async function testSignInContext() {
   } satisfies SignInContext & { queue: JobQueue };
   return { context, url, close, secret, totpKeys };
 }
+
+/**
+ * A browser signed in to `account`, or to a new one, which is signed in on another device too, and
+ * has push on on both. `left` says which of the two sessions are left, and which still get a push.
+ */
+export async function signedInBrowser(
+  context: SignInContext & { queue: JobQueue },
+  account?: TestAccount,
+) {
+  const mark = randomBytes(8).toString('hex');
+  const { email, password } = account ?? {
+    email: `browser-${mark}@example.org`,
+    password: 'correct horse battery staple',
+  };
+  if (!account) await createTestAccount(context.auth, { email, password });
+  const signIn = async (device: string) => {
+    const result = await signInWithPassword(context, { email, password }, testClient);
+    if (!result.ok) throw new Error(`Not signed in: ${result.error}`);
+    const cookie = result.cookies
+      .map(({ name, value }) => `${name}=${encodeURIComponent(value)}`)
+      .join('; ');
+    const { session } = await currentSession(context.auth, new Headers({ cookie }));
+    if (!session) throw new Error('No session');
+    await context.db.insert(pushSubscriptions).values({
+      ...{ accountId: session.accountId, sessionId: session.id, p256dh: 'key', auth: 'secret' },
+      endpoint: `https://push.example.org/${mark}-${device}`,
+    });
+    return { device, session };
+  };
+  const here = await signIn('here');
+  const devices = [here, await signIn('elsewhere')];
+  const left = async () => {
+    const rows = await context.db.select({ id: sessions.id }).from(sessions);
+    const pushes = await context.db
+      .select({ id: pushSubscriptions.sessionId })
+      .from(pushSubscriptions);
+    const among = (found: { id: string }[]) =>
+      devices
+        .filter(({ session }) => found.some(({ id }) => id === session.id))
+        .map(({ device }) => device);
+    return { signedIn: among(rows), pushed: among(pushes) };
+  };
+  return { session: here.session, left };
+}
+
+/** What a browser that signs in again leaves: its earlier session has ended, and nothing else. */
+export const onlyElsewhere = { signedIn: ['elsewhere'], pushed: ['elsewhere'] };
+
+/** What a sign-in that fails, or isn't finished, leaves: everything. */
+export const hereAndElsewhere = {
+  signedIn: ['here', 'elsewhere'],
+  pushed: ['here', 'elsewhere'],
+};
 
 /** The bytes of a key in base 32 (RFC 4648), as authenticator apps take it. */
 function fromBase32(key: string) {

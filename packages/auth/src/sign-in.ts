@@ -12,6 +12,7 @@ import type { Auth } from './auth';
 import { cookiesFrom, type Cookie } from './cookies';
 import { addressPrefix, type CounterKey } from './counter-keys';
 import { finishSignIn } from './known-browsers';
+import { sessionCookie } from './sessions';
 import { passwordHashAt, settledPasswordHashAt } from './stored-password';
 import { bindStep } from './two-factor-step';
 import { forgetFailuresAfter, signInWaits, waitAfter } from './waits';
@@ -138,7 +139,9 @@ export async function passwordSession(
     if ('twoFactorRedirect' in response) {
       await withdrawAttempt(context.db, attempt.counted, emailKey);
       await withdrawAttempt(context.db, attempt.counted, addressKey);
-      const cookies = cookiesFrom(headers);
+      // The library clears the session's cookie here, but whoever is signed in on this browser stays
+      // so until the code is right (§6, clarification).
+      const cookies = cookiesFrom(headers).filter(({ name }) => name !== sessionCookie);
       await bindStep(context, cookies, hash);
       return { ok: false, error: 'needs-code', cookies };
     }

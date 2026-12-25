@@ -373,6 +373,19 @@ describe('changePassword (ADR-0010 §2, ADR-0028 §3)', () => {
     expect(await waiting(session.accountId)).toEqual([]);
   });
 
+  it('refuses one of the most used passwords, whether or not breaches are checked', async () => {
+    const { session } = await signedIn();
+    for (const checkBreach of [undefined, () => Promise.resolve('not-breached' as const)]) {
+      const checking = { ...context, checkBreach };
+      for (const password of ['passwordpassword', 'PasswordPassword', '123456789012']) {
+        expect(await changePassword(checking, session, { password }, factor)).toEqual({
+          ok: false,
+          error: 'breached',
+        });
+      }
+    }
+  });
+
   it('refuses a breached password, and accepts one it couldn’t check, logging only that', async () => {
     const { session, email } = await signedIn();
     breach = 'breached';

@@ -114,6 +114,29 @@ for (const javaScriptEnabled of [true, false]) {
   });
 }
 
+test('signing in again leaves one session on this device, and the other devices’ (ADR-0010 §6)', async ({
+  page,
+  context,
+  browser,
+  account,
+}) => {
+  const laptop = await deviceOf(browser, 'laptop', flags, { userAgent: firefoxOnLinux });
+  await signInWithForm(await laptop.newPage(), account);
+  await signInWithForm(page, account);
+  const tab = await context.newPage();
+  await tab.goto('/security');
+  await expect(tab.getByRole('listitem')).toHaveCount(2);
+
+  await signInWithForm(page, account);
+  await expect(page.getByRole('listitem')).toHaveCount(2);
+  await expect(page.getByRole('listitem').filter({ hasText: 'This device' })).toHaveCount(1);
+  await expect(page.getByRole('listitem').filter({ hasText: 'Firefox on Linux' })).toHaveCount(1);
+  // Another tab goes on with the new session.
+  await tab.reload();
+  await expect(tab.getByRole('listitem').filter({ hasText: 'This device' })).toHaveCount(1);
+  await laptop.close();
+});
+
 test('signs every other device out at once', async ({ page, browser, account }) => {
   const laptop = await deviceOf(browser, 'laptop', flags, { userAgent: firefoxOnLinux });
   const phone = await deviceOf(browser, 'phone', flags, { userAgent: safariOnIphone });
