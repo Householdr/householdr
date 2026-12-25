@@ -36,6 +36,15 @@ const blank: PatternValues = {
   to: '18:00',
 };
 
+/**
+ * The form's times once shape `kind` is chosen: whole days for the same days every week and evening to
+ * evening for the others, unless they were changed from what the other shape starts with.
+ */
+export function timesFor(kind: string, { from, to }: Pick<PatternValues, 'from' | 'to'>) {
+  const [start, others] = kind === 'days' ? ['00:00', '18:00'] : ['18:00', '00:00'];
+  return from === others && to === others ? { from: start, to: start } : { from, to };
+}
+
 const time = (at: Temporal.PlainTime) => at.toString({ smallestUnit: 'minute' });
 
 /** The form's values for `pattern`, or for a first one. */
