@@ -228,6 +228,7 @@ describe('signing in a new device from another one (ADR-0010 §4)', () => {
     asking.device.session = session;
     expect(await outcome(() => signedInAs(asking.device.event('/signed-in')))).toEqual({
       account: email,
+      shares: false,
     });
     expect(await polled(asking.device)).toBe('expired');
   });
@@ -384,12 +385,11 @@ describe('signing in a new device from another one (ADR-0010 §4)', () => {
     const { device } = await laptop({ child: true });
     const shown = (path: string) => waiting(device.event(path));
     expect(await shown('/sign-in/device?child')).toMatchObject({ child: true, asked: {} });
-    expect(await shown('/sign-in/device')).toEqual({ child: false, using: false, asked: null });
+    expect(await shown('/sign-in/device')).toEqual({ child: false, asked: null });
     await outcome(() => ask.ask(device.event('/sign-in/device', {})));
     expect(await shown('/sign-in/device')).toMatchObject({ child: false, asked: {} });
     expect(await shown('/sign-in/device?child')).toEqual({
       child: true,
-      using: false,
       asked: null,
     });
   });
@@ -403,11 +403,11 @@ describe('signing in a new device from another one (ADR-0010 §4)', () => {
       ]);
     };
     expect(await at({ ...on, 'children-accounts': true })).toEqual([
-      { child: true, using: false, asked: null },
+      { child: true, asked: null },
       '/sign-in/device?child',
     ]);
     expect(await at({ ...on, 'children-accounts': false })).toEqual([
-      { child: false, using: false, asked: null },
+      { child: false, asked: null },
       '/sign-in/device',
     ]);
   });
@@ -506,7 +506,6 @@ describe('signing in a new device from another one (ADR-0010 §4)', () => {
     const device = new Device('198.51.100.7');
     expect(await outcome(() => waiting(device.event('/sign-in/device')))).toEqual({
       child: false,
-      using: false,
       asked: null,
     });
     expect(await polled(device)).toBe('expired');

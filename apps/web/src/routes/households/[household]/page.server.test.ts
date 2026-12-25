@@ -140,7 +140,6 @@ describe('a household’s page (ADR-0007 §1)', () => {
     const flags = { onboarding: true, 'two-factor': false };
     expect(await opened({ flags, membership })).toEqual({
       live: ['household'],
-      mayChangeChild: false,
       name: 'Ash Lane',
       members: [
         {

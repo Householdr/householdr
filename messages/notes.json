@@ -130,6 +130,10 @@
     "note": "The same, for someone who turned 18 and has no parent or guardian in Householdr any more.",
     "needsReview": ["nl"]
   },
+  "security.children-stay": {
+    "note": "Beside the button to sign out, to an adult who signed in on a device that children share.",
+    "needsReview": ["nl"]
+  },
   "security.sign-out-others": {
     "note": "Button that signs out every device but the one in use.",
     "needsReview": ["nl"]
@@ -5234,12 +5238,12 @@
     "note": "A link on the page of the children on a device: a parent or guardian then approves the device for one more child.",
     "needsReview": ["nl"]
   },
-  "change-child.gone": {
-    "note": "After change-child.open for a child whose session ended meanwhile.",
+  "change-child.other": {
+    "note": "A link on the page of the children on a device, for an adult or anyone else with an account of their own.",
     "needsReview": ["nl"]
   },
-  "change-child.link": {
-    "note": "Link for a child on a device that several children use, to change-child.title’s page.",
+  "change-child.gone": {
+    "note": "After change-child.open for a child whose session ended meanwhile.",
     "needsReview": ["nl"]
   },
   "device.page-title": {

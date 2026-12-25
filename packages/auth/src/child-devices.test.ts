@@ -196,7 +196,9 @@ describe('setting up a child’s first device (ADR-0010 §7, §9)', () => {
   it('makes the child’s account, with its guardians and consents, and signs the device in', async () => {
     const { robin, householdId, memberId, birthDate, secret, child } = await withTablet();
     // Known to be managed with the session, unlike their guardian's.
-    expect((await collect(secret)).session).toMatchObject({ accountId: child, managed: true });
+    expect((await collect(secret)).session).toMatchObject({
+      ...{ accountId: child, managed: true, approved: true },
+    });
     const [account] = await context.db.select().from(accounts).where(eq(accounts.id, child));
     expect(account).toMatchObject({
       ...{ name: 'Mia', managed: true, birthDate, culture: 'en-BE' },

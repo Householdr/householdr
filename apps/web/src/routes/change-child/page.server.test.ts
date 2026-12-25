@@ -13,6 +13,7 @@ import { mayChangeChild } from '#lib/server/children-on-device.js';
 import { startSession } from '#lib/server/client.js';
 import { load as notificationSettings } from '../notification-settings/+page.server';
 import { load as security } from '../security/+page.server';
+import { load as signedIn } from '../signed-in/+page.server';
 import { load as signInPage } from '../sign-in/+page.server';
 import { actions, load } from './+page.server';
 
@@ -159,7 +160,7 @@ describe('the page to change to another child (ADR-0010 §7, clarification)', ()
 
   it('isn’t for an adult on the device, whose sign-in leaves the children there', async () => {
     const { browser } = await shared();
-    expect(await mayChangeChild(browser.locals())).toBe(true);
+    expect(mayChangeChild(browser.locals())).toBe(true);
     const robin = await createTestAccount(test.context.auth, {
       email: `robin-${crypto.randomUUID()}@example.org`,
       password: 'correct horse battery staple',
@@ -168,7 +169,7 @@ describe('the page to change to another child (ADR-0010 §7, clarification)', ()
     expect(await outcome(() => load(browser.event('/change-child')))).toBe(404);
     const tap = browser.event('/change-child', { child: crypto.randomUUID() });
     expect(await outcome(() => actions.default(tap))).toBe(403);
-    expect(await mayChangeChild(browser.locals())).toBe(false);
+    expect(mayChangeChild(browser.locals())).toBe(false);
     browser.nobody();
     expect(await offered(browser, 'sign-in')).toHaveLength(2);
   });
@@ -177,16 +178,16 @@ describe('the page to change to another child (ADR-0010 §7, clarification)', ()
     const { browser } = await shared();
     const said = async (flags: object = released) =>
       Promise.all(
-        [security, notificationSettings].map(async (page) => {
+        [security, notificationSettings, signedIn].map(async (page) => {
           const data = await outcome(() => page(browser.event('/security', {}, flags)));
           return (data as { shares: boolean }).shares;
         }),
       );
-    expect(await said()).toEqual([true, true]);
-    expect(await said({ 'sign-in': true })).toEqual([false, false]);
+    expect(await said()).toEqual([true, true, true]);
+    expect(await said({ 'sign-in': true })).toEqual([false, false, false]);
     const resting = browser.jar.get(restingCookie) ?? '';
     browser.jar.delete(restingCookie);
-    expect(await said()).toEqual([false, false]);
+    expect(await said()).toEqual([false, false, false]);
     // Nor to an adult who signed in there: nobody opens their account with a tap.
     browser.jar.set(restingCookie, resting);
     const robin = await createTestAccount(test.context.auth, {
@@ -194,19 +195,19 @@ describe('the page to change to another child (ADR-0010 §7, clarification)', ()
       password: 'correct horse battery staple',
     });
     await browser.signIn(robin);
-    expect(await said()).toEqual([false, false]);
+    expect(await said()).toEqual([false, false, false]);
   });
 
   it('doesn’t exist while children’s accounts aren’t released (CODE-20)', async () => {
     const { browser, kim } = await shared();
     const [mia] = await offered(browser, 'change');
-    const off = { 'sign-in': true };
+    const off = { 'sign-in': true, 'children-accounts': false };
     const at = (fields = {}) => browser.event('/change-child', fields, off);
     expect(await outcome(() => load(at()))).toBe(404);
     expect(await outcome(() => actions.default(at({ child: mia?.id ?? '' })))).toBe(404);
     await browser.request();
     expect(browser.account()).toBe(kim);
-    expect(await mayChangeChild(browser.locals(off))).toBeFalsy();
+    expect(mayChangeChild(browser.locals(off))).toBe(false);
     browser.nobody();
     expect(await outcome(() => signInPage(at()))).toMatchObject({ children: [] });
     expect(browser.jar.has(restingCookie)).toBe(true);

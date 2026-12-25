@@ -1,5 +1,6 @@
 import { formattingLocale } from '#lib/intl.js';
 import { getLocale } from '#lib/paraglide/runtime.js';
+import { childrenStay, mayChangeChild } from '#lib/server/children-on-device.js';
 import { openRoutes } from '#lib/server/open-routes.js';
 import type { LayoutServerLoad } from './$types';
 
@@ -11,7 +12,7 @@ import type { LayoutServerLoad } from './$types';
 // (ADR-0010 §6, clarification), but for the one that asks whether this is your account, which has
 // its own. A child whose account is managed has it only on the security page, which says that a
 // guardian then approves the device again (§7, clarification). A page that anyone may open isn't about the account signed in, such as a step of signing in.
-export const load: LayoutServerLoad = ({ locals, route }) => ({
+export const load: LayoutServerLoad = ({ cookies, locals, route }) => ({
   flags: locals.flags,
   locale: formattingLocale(getLocale(), locals.session?.culture ?? null),
   signOut:
@@ -20,4 +21,8 @@ export const load: LayoutServerLoad = ({ locals, route }) => ({
     route.id !== null &&
     route.id !== '/signed-in' &&
     !openRoutes.has(route.id),
+  // Whether another child may go on here, on a device several use (ADR-0010 §7, clarification).
+  mayChangeChild: mayChangeChild(locals),
+  // Said beside that button to an adult who signed in on one, who should use it.
+  childrenStay: childrenStay({ cookies, locals }),
 });

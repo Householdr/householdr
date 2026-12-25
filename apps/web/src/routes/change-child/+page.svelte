@@ -27,6 +27,12 @@
   >
     {m['change-child.add']()}
   </a>
+  <a
+    href={resolve('/sign-in')}
+    class="flex min-h-11 items-center self-start underline underline-offset-4"
+  >
+    {m['change-child.other']()}
+  </a>
   <a href={resolve('/')} class="flex min-h-11 items-center self-start underline underline-offset-4">
     {m['home.title']()}
   </a>

@@ -55,6 +55,16 @@
     <p>{m['plan.intro']()}</p>
   </div>
 
+  {#if data.mayChangeChild}
+    <!-- What children who share a device do every day (ADR-0010 §7, clarification). -->
+    <a
+      href={resolve('/change-child')}
+      class="flex min-h-11 items-center self-start underline underline-offset-4"
+    >
+      {m['change-child.title']()}
+    </a>
+  {/if}
+
   {#if plan.weeks.length > 0}
     <p>{m['plan.any-time']()}</p>
   {:else}

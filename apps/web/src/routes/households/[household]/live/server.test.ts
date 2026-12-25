@@ -60,7 +60,7 @@ afterAll(async () => {
 const signedIn = async (accountId: string) => {
   const { internalAdapter } = await test.context.auth.$context;
   const { id } = await internalAdapter.createSession(accountId);
-  return { id, accountId, culture: 'en-BE', managed: false };
+  return { id, accountId, culture: 'en-BE', managed: false, approved: false };
 };
 
 /** Ash Lane with Robin, its head, signed in with two factors, and Mia, a child with an account. */

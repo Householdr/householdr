@@ -72,7 +72,7 @@
     </form>
   {/if}
 
-  {#if data.using}
+  {#if data.mayChangeChild}
     <!-- A child on the device goes back to who is using it (ADR-0010 §7, clarification). -->
     <p><a href={resolve('/change-child')} class="underline">{m['change-child.title']()}</a></p>
   {:else}

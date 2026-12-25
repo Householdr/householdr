@@ -1,7 +1,7 @@
 import { askedToSignIn, askToSignIn, deviceCookie } from '@householdr/auth';
 import { fail, redirect } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
-import { everyChildHere, mayChangeChild } from '#lib/server/children-on-device.js';
+import { everyChildHere } from '#lib/server/children-on-device.js';
 import { collect, needsDeviceSignIn } from '#lib/server/device-sign-in.js';
 import { qrCode } from '#lib/server/qr-code.js';
 import type { Actions, PageServerLoad } from './$types';
@@ -16,10 +16,9 @@ export const load = (async ({ locals, cookies, url }) => {
   const asked = await askedToSignIn(await authContext(), cookies.get(deviceCookie));
   const child = isChilds(locals, url);
   // The address alone says which: a code for a child isn't one for an adult, nor the other way.
-  const using = await mayChangeChild(locals);
-  if (asked?.forChild !== child) return { child, using, asked: null };
+  if (asked?.forChild !== child) return { child, asked: null };
   const link = new URL(`/approve-device/${asked.code}`, url).href;
-  return { child, using, asked: { code: asked.code, qr: qrCode(link) } };
+  return { child, asked: { code: asked.code, qr: qrCode(link) } };
 }) satisfies PageServerLoad;
 
 export const actions = {

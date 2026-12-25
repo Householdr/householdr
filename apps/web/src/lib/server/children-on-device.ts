@@ -44,8 +44,16 @@ export async function childrenOnDevice({
   };
 }
 
-/** Whether a child on this device is using it, who can let another use it. */
-export async function mayChangeChild({ flags, session }: App.Locals): Promise<boolean> {
-  if (!flags['children-accounts']) return false;
-  return (await childUsing(await authContext(), session)) !== null;
-}
+/** Whether a child on this device is using it, who can let another use it. The session says so. */
+export const mayChangeChild = ({ flags, session }: App.Locals): boolean =>
+  flags['children-accounts'] && session !== null && session.managed && session.approved;
+
+/**
+ * Whether an adult signed in on a device that children use, and who go on resting there (ADR-0010
+ * §7, clarification). By the cookie alone, which signing in brought up to date.
+ */
+export const childrenStay = ({ cookies, locals }: Pick<RequestEvent, 'cookies' | 'locals'>) =>
+  locals.flags['children-accounts'] &&
+  locals.session !== null &&
+  !mayChangeChild(locals) &&
+  Boolean(browserOf({ cookies, locals }).resting);

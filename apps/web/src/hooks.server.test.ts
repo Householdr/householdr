@@ -259,6 +259,7 @@ describe('who a request is signed in as (ADR-0010 §6)', () => {
       accountId,
       culture: 'en-BE',
       managed: false,
+      approved: false,
     });
   });
 

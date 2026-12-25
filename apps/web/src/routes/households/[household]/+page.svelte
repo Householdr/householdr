@@ -103,6 +103,16 @@
 <main class="mx-auto flex w-full max-w-lg flex-col gap-6 px-4 py-12">
   <h1 class="text-2xl font-semibold wrap-break-word">{data.name}</h1>
 
+  {#if data.mayChangeChild}
+    <!-- What children who share a device do every day (ADR-0010 §7, clarification). -->
+    <a
+      href={resolve('/change-child')}
+      class="flex min-h-11 items-center self-start underline underline-offset-4"
+    >
+      {m['change-child.title']()}
+    </a>
+  {/if}
+
   <p role="status" class="wrap-break-word empty:hidden">{started}</p>
 
   <p role="status" class="wrap-break-word empty:hidden">{headStatus}</p>
@@ -601,14 +611,6 @@
     >
       {m['security.title']()}
     </a>
-    {#if data.mayChangeChild}
-      <a
-        href={resolve('/change-child')}
-        class="flex min-h-11 items-center self-start underline underline-offset-4"
-      >
-        {m['change-child.link']()}
-      </a>
-    {/if}
     <a
       href={resolve('/notification-settings')}
       class="flex min-h-11 items-center self-start underline underline-offset-4"

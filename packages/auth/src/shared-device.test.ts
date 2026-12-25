@@ -79,7 +79,7 @@ class Tablet {
     const result = await changeChild(context, this, { child: next?.id });
     if (result.ok && next) {
       this.take(result.cookies);
-      this.session = { ...next, culture: 'en-BE', managed: true };
+      this.session = { ...next, culture: 'en-BE', managed: true, approved: true };
     }
     return result.ok ? 'changed' : result.error;
   }

@@ -1,5 +1,13 @@
 import type { Page } from '@playwright/test';
-import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import {
+  deviceOf,
+  expect,
+  expectAccessible,
+  forceFlags,
+  signIn,
+  signInWithForm,
+  test,
+} from './fixtures';
 
 // Two children on one tablet, put on it by their guardian: a tap changes who uses it (ADR-0010 §7,
 // clarification).
@@ -85,7 +93,7 @@ for (const javaScriptEnabled of [true, false]) {
         await accounts.addChild(id, name, nineYearsAgo, account.email);
       }
       await signIn(page, account, `/households/${id}`);
-      await expect(page.getByRole('link', { name: 'Someone else' })).toHaveCount(0);
+      await expect(page.getByRole('link', { name: 'Who’s using this device?' })).toHaveCount(0);
 
       const tablet = await deviceOf(browser, 'tablet', flags, { javaScriptEnabled });
       const theirs = await tablet.newPage();
@@ -95,7 +103,7 @@ for (const javaScriptEnabled of [true, false]) {
       await theirs.goto(`/households/${id}`);
       // A tap out of curiosity would lock Mia out, so the button is only on the security page.
       await expect(theirs.getByRole('button', { name: 'Sign out' })).toHaveCount(0);
-      await theirs.getByRole('link', { name: 'Someone else' }).click();
+      await theirs.getByRole('link', { name: 'Who’s using this device?' }).click();
       await expect(theirs).toHaveTitle('Who’s using this device? · Householdr');
       await expect(theirs.getByText('Nobody else uses this device.')).toBeVisible();
 
@@ -119,6 +127,22 @@ for (const javaScriptEnabled of [true, false]) {
       await checked(theirs, 'the children on the tablet');
       // With the keyboard only (UI-7).
       await goOnAs(theirs, 'Mia').press('Enter');
+      await expect(members).toContainText('Mia (you)');
+
+      await theirs.goto('/signed-in');
+      await expect(theirs.getByRole('button', { name: 'Sign out' })).toHaveCount(0);
+      await expect(theirs.getByText('Add a passkey')).toHaveCount(0);
+      await checked(theirs, 'who is signed in on the tablet');
+
+      // Their parent signs in on it, reads that they stay, and leaves it to them.
+      await theirs.getByRole('link', { name: 'Who’s using this device?' }).click();
+      await theirs.getByRole('link', { name: 'Sign in as someone else' }).click();
+      await expect(theirs).toHaveURL('/sign-in');
+      await signInWithForm(theirs, account, `/households/${id}`);
+      await expect(theirs.getByText('Children use this device too.')).toBeVisible();
+      await checked(theirs, 'the household of a parent on the tablet');
+      await theirs.getByRole('button', { name: 'Sign out', exact: true }).click();
+      await goOnAs(theirs, 'Mia').click();
       await expect(members).toContainText('Mia (you)');
 
       // Mia signs out, which leaves Kim on the tablet.
@@ -159,6 +183,7 @@ test('a task one child marked done without a connection never counts for another
 
   // Kim marks it done, but it doesn't get through; in another tab, Mia goes on.
   await first.goto(`/households/${id}/plan`);
+  await expect(first.getByRole('link', { name: 'Who’s using this device?' })).toBeVisible();
   const box = first.getByRole('checkbox', { name: /^Done: Dishes, / });
   const lost = (url: URL) => url.pathname.endsWith('/plan') && url.search.startsWith('?/complete');
   await first.route(lost, (route) => route.abort());
@@ -215,7 +240,9 @@ for (const javaScriptEnabled of [true, false]) {
       await theirs.goto('/sign-in/device?child');
       await theirs.getByRole('button', { name: 'Show a code' }).click();
       await findsIt(other, theirs);
-      await expect(other.getByText('They first have to sign out there')).toBeVisible();
+      await expect(
+        other.getByText('Ask someone who is a parent or guardian of all of them.'),
+      ).toBeVisible();
       await expect(other.getByRole('radio')).toHaveCount(0);
       if (javaScriptEnabled) await expectAccessible(other, 'refused');
 
