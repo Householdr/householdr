@@ -15,17 +15,19 @@ async function householdContext(locals: App.Locals) {
 
 /**
  * The two ways to start the household (ADR-0007 §2 step 7, §3), while it is in setup; none once it
- * has started.
+ * has started, or while it has no task yet (§2, clarification).
  */
 export const load = (async ({ locals }) => {
   const context = await householdContext(locals);
   const result = await startOptions(context);
   if (!result.ok) {
-    if (result.error === 'already-started') return { options: null };
+    if (result.error === 'already-started') return { options: null, noTasks: false };
+    if (result.error === 'no-tasks') return { options: null, noTasks: true };
     error(403);
   }
   const { timeZone, now, weekStart } = result;
   return {
+    noTasks: false,
     options: {
       timeZone,
       now: { today: now.today.toString(), last: now.last.toString() },

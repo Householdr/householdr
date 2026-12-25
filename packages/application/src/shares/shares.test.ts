@@ -14,8 +14,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { householdActivity } from '../households/activity';
 import { createHousehold } from '../households/create-household';
 import { membership, type HouseholdContext } from '../households/membership';
-import { startHousehold } from '../households/start-household';
-import { settableClock } from '../testing';
+import { settableClock, startWithTask } from '../testing';
 import { changeShare, householdShares } from './shares';
 import { addTemporaryShare, removeTemporaryShare } from './temporary-shares';
 
@@ -513,7 +512,7 @@ describe('addTemporaryShare and removeTemporaryShare (ADR-0001 §4, clarificatio
 
 /** Starts the household on the week start day, by Robin (ADR-0007 §2 step 7). */
 const start = async (head: HouseholdContext) => {
-  const result = await startHousehold(head, { when: 'week start' });
+  const result = await startWithTask(head, 'week start');
   if (!result.ok) throw new Error(`Not started: ${result.error}`);
 };
 
