@@ -273,6 +273,12 @@ Rules:
   guardian.
 - The security page lists every active session (device, last used) and can end any of them, or all
   but the current one.
+
+  > **Clarification (2026-12-25):** a browser has one session at a time. Signing in on one that is
+  > still signed in, in whatever way and to whichever account, ends the session it had, with what
+  > belongs to it, such as push on that device
+  > ([ADR-0014](0014-notifications-and-reminders.md) §7, clarification). A sign-in that fails, or
+  > still waits for a code, ends nothing.
 - **Sensitive actions ask to confirm identity again** (passkey, or password and TOTP where required)
   if the last sign-in is more than 10 minutes old: changing e-mail, password, passkeys or two-factor
   settings, deleting the account, approving a device (§4), and, for heads, removing a member or

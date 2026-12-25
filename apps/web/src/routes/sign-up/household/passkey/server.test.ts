@@ -1,5 +1,8 @@
-import type { HouseholdSignUpContext } from '@householdr/auth';
+import type { HouseholdSignUpContext, Session } from '@householdr/auth';
 import {
+  hereAndElsewhere,
+  onlyElsewhere,
+  signedInBrowser,
   signUpLinkTo,
   testAuthenticator,
   testSignInContext,
@@ -51,7 +54,13 @@ type Sent = { name: string; value: string };
 /** Calls `endpoint` from `origin` with `cookies` and `body`, and returns what came of it. */
 const call = async (
   endpoint: typeof start | typeof create,
-  { origin = site, cookies = [] as Sent[], body = {}, flags = on } = {},
+  {
+    origin = site,
+    cookies = [] as Sent[],
+    body = {},
+    flags = on,
+    session = null as Session | null,
+  } = {},
 ) => {
   const set = vi.fn();
   const deleted = vi.fn();
@@ -64,7 +73,7 @@ const call = async (
     cookie: cookies.map(({ name, value }) => `${name}=${encodeURIComponent(value)}`).join('; '),
   });
   const event = {
-    locals: { flags, session: null },
+    locals: { flags, session },
     request: new Request(`${site}${path}`, { method: 'POST', headers, body: JSON.stringify(body) }),
     url: new URL(`${site}${path}`),
     getClientAddress: () => '192.0.2.1',
@@ -136,6 +145,25 @@ describe('creating a household through the endpoints', () => {
       sameSite: 'lax',
       maxAge: 30 * 60,
     });
+  });
+
+  it('end the session this browser had once created, and no other (ADR-0010 §6)', async () => {
+    const link = await linkCookie();
+    const { session, left } = await signedInBrowser(test.context);
+    const started = await call(start, { cookies: [link], session, body: fields });
+    const refused = { ...fields, response: 'not a passkey' };
+    await call(create, { cookies: [link], session, body: refused });
+    expect(await left()).toEqual(hereAndElsewhere);
+    const options = (await started.response?.json()) as Parameters<
+      TestAuthenticator['register']
+    >[0];
+    const [[name, value]] = started.set.mock.calls as [[string, string, unknown]];
+    const created = await call(create, {
+      ...{ session, cookies: [link, { name, value }] },
+      body: { ...fields, response: testAuthenticator().register(options, site) },
+    });
+    expect(created.response?.status).toBe(200);
+    expect(await left()).toEqual(onlyElsewhere);
   });
 
   it('say which fields aren’t valid, and when the link no longer works', async () => {
