@@ -101,6 +101,31 @@ test.describe('a draft with Robin, a head, and Alex', () => {
     await expect(hint(page)).toHaveCount(0);
   });
 
+  test('“Publish now” stays where it is when dragging is there', async ({
+    page,
+    accounts,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'Only a mouse drags.');
+    await accounts.draftNextWeek(id);
+    // Its code comes later than the page, as on a slow connection.
+    let go = () => {};
+    const held = new Promise<void>((resolve) => (go = resolve));
+    await page.route(/\/_app\/immutable\/.*\.js$/, async (route) => {
+      const response = await route.fetch();
+      if ((await response.text()).includes('application/x-householdr-task')) await held;
+      await route.fulfill({ response });
+    });
+    await page.goto(`/households/${id}/plan`);
+    const publish = nextWeek(page).getByRole('button', { name: 'Publish now' });
+    await expect(publish).toBeVisible();
+    await expect(hint(page)).toBeHidden();
+    const before = await publish.boundingBox();
+    go();
+    await expect(hint(page)).toBeVisible();
+    expect((await publish.boundingBox())?.y).toBe(before?.y);
+  });
+
   test('a head drags a task to a list that is folded (ADR-0011 §2)', async ({
     page,
     accounts,
