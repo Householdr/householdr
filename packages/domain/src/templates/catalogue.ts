@@ -2,24 +2,7 @@ import type { PlanTask } from '../plans/week-occurrences';
 import { defaultTiming, type Frequency } from '../schedules/frequency';
 import type { Timing } from '../schedules/occurrence';
 import type { Interval } from '../schedules/since-last-done';
-
-/** What setup asks about the home, which pre-selects templates (ADR-0007 §2 step 3). */
-export const homeFeatures = ['garden', 'pets', 'car', 'children', 'dishwasher'] as const;
-export type HomeFeature = (typeof homeFeatures)[number];
-
-/** The areas of the catalogue, which become a household's areas as it adds templates (§6). */
-export const catalogueAreas = [
-  'kitchen',
-  'bathroom',
-  'living-spaces',
-  'bedrooms',
-  'laundry',
-  'waste',
-  'outdoor',
-  'pets',
-  'admin',
-] as const;
-export type CatalogueArea = (typeof catalogueAreas)[number];
+import { homeFeatures, type CatalogueArea, type HomeFeature } from './lists';
 
 /**
  * A template's default schedule: a simple frequency with its timing and on-miss policy, or an
