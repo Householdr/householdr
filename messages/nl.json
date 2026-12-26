@@ -1307,6 +1307,7 @@
   "tasks.invalid-shared-with": "Kies een taak met een schema om de datums mee te delen.",
   "task.who": "Wie doet het",
   "task.who-hint": "Alleen hoofden zien wat je hier instelt. Wijzig je het voor iemand, dan ziet iedereen dat in het activiteitenlogboek, maar niet om welke taak het gaat of wat je hebt ingesteld. Een wijziging telt vanaf de volgende planning. “Doet het nooit” en de minimumleeftijd tellen ook meteen, als een taak in een planning die er al is naar iemand anders gaat.",
+  "task.no-reason": "Niemand hoeft te zeggen waarom.",
   "task.minimum-age": "Minimumleeftijd, in jaren",
   "task.minimum-age-hint": "Laat het leeg voor elke leeftijd. Kinderen eronder krijgen de taak niet, tenzij je het hieronder toestaat.",
   "task.constraint-none": "Geen regel",

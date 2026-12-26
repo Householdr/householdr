@@ -1307,6 +1307,7 @@
   "tasks.invalid-shared-with": "Choose a task on a schedule whose dates it shares.",
   "task.who": "Who does it",
   "task.who-hint": "Only heads see what you set here. If you change it for someone, the activity log shows everyone that you did, but not the task or what you set. A change counts from the next plan. “Never theirs” and the minimum age also count straight away, when a task in a plan already made goes to someone else.",
+  "task.no-reason": "Nobody has to say why.",
   "task.minimum-age": "Minimum age, in years",
   "task.minimum-age-hint": "Leave it empty for any age. Children below it don’t get the task, unless you allow it below.",
   "task.constraint-none": "Anyone who fits",

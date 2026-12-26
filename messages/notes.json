@@ -1583,7 +1583,7 @@
     "needsReview": ["nl"]
   },
   "tasks.private-hint": {
-    "note": "Follows the hint at a task’s name, for tasks and one-off tasks, and the hint at who does a task: every member sees a task’s name.",
+    "note": "Follows the hint at a task’s name, for tasks and one-off tasks: every member sees a task’s name.",
     "needsReview": ["nl"]
   },
   "tasks.name-hint": {
@@ -3676,6 +3676,10 @@
   },
   "task.who-hint": {
     "note": "Who does a task, on the task's page, which only heads see (ADR-0001 §3). Hint under the legend. A task goes to someone else when it is swapped, picked up or moved. “Never theirs” is the text of 'task.constraint-excluded'.",
+    "needsReview": ["nl"]
+  },
+  "task.no-reason": {
+    "note": "Follows task.who-hint: a head sets that a task is always or never someone’s without giving a reason, as the app never asks for one (ADR-0012 §2).",
     "needsReview": ["nl"]
   },
   "task.minimum-age": {

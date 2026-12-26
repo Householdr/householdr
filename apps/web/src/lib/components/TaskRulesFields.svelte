@@ -34,7 +34,7 @@
   <legend class="mb-1 text-sm font-medium">{m['task.who']()}</legend>
   <p id="who-hint" class="text-sm text-muted-foreground">
     {m['task.who-hint']()}
-    {m['tasks.private-hint']()}
+    {m['task.no-reason']()}
   </p>
   <div class="flex flex-col gap-2">
     <Label for="minimumAge">{m['task.minimum-age']()}</Label>
