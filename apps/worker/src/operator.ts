@@ -129,7 +129,7 @@ async function close(
   };
 }
 
-/** Deletes the profile of someone who never had an account and objects to it (ADR-0012 §6). */
+/** Deletes the profile of someone who has no account and objects to it (ADR-0012 §6). */
 async function deleteProfile(
   context: OperatorContext,
   { household, member, confirm }: { household?: string; member?: string; confirm: boolean },
@@ -140,12 +140,12 @@ async function deleteProfile(
     { preview: !confirm },
   );
   if (!result.ok) return refused(`Refused: ${result.error}`);
-  const { former, consents, guardians } = result;
+  const { former, hadAccount, consents, guardians } = result;
   return {
     ok: true,
     lines: [
       `${confirm ? 'Deleted' : 'Would delete'}: profile ${String(member)}`,
-      `- ${String(household)}: ${former ? 'former' : 'current'} member`,
+      `- ${String(household)}: ${former ? 'former' : 'current'} member${hadAccount ? ', had an account before' : ''}`,
       ...(consents > 0 ? [`Consent records kept for a year: ${String(consents)}`] : []),
       ...(guardians.length > 0 ? [`Guardians with a say: ${guardians.join(' ')}`] : []),
       ...(confirm ? [] : ['Nothing has changed. Add --confirm to do it.']),

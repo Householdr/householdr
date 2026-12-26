@@ -309,21 +309,22 @@ to the account's address, and then delete it.
 
 ## Deleting the profile of someone without an account
 
-Heads can add people without an account. If one of them objects to that, a head can delete the profile
-in the app, or you can ([ADR-0012](adr/0012-privacy-and-data-protection.md) §6). Do it once you are
-certain who asks, within a month. For a child, a guardian asks. Until you are certain, don't say
-whether there is a profile.
+Someone in a household may have no account: a head added them without one, or their account was
+unlinked or deleted. If they object to their profile, you can delete it
+([ADR-0012](adr/0012-privacy-and-data-protection.md) §6). So can a head in the app, if it never had an
+account. Do it once you are certain who asks, within a month. For a child, a guardian asks. Until you
+are certain, don't say whether there is a profile.
 
 Ask for the name they go by in the household and the e-mail address of a member who has an account.
 This lists the profiles that could be theirs, former members' included:
 
 ```sh
 docker compose exec postgres psql --username postgres --dbname householdr --command "
-  select m.household_id as household, m.id as member, m.name, m.role, m.left_at
+  select m.household_id as household, m.id as member, m.name, m.role, m.left_at, m.had_account
   from members m join members other on other.household_id = m.household_id
   join auth.accounts a on a.id = other.account_id
   where a.email = 'person@example.org' and m.name ilike '%Sam%'
-  and m.name <> '' and not m.had_account and m.account_id is null"
+  and m.name <> '' and m.account_id is null and m.former_account_id is null"
 ```
 
 This only shows what deleting it would do, in ids and counts:
@@ -332,6 +333,10 @@ This only shows what deleting it would do, in ids and counts:
 docker compose exec worker /nodejs/bin/node build/operator.js delete-profile --household <id> --member <id>
 ```
 
+- **`had an account before`**: a head may have unlinked it, for instance because the wrong person had
+  accepted the invitation. So having had the account isn't enough. Be as sure as you can that you are
+  talking to the person the profile is about: by something only they know, and by the address of that
+  account. Its holder got an e-mail when it was unlinked. The app doesn't keep which account it was.
 - **`Consent records kept for a year`**: the proof that a guardian agreed to the use of a child's data,
   with the child's name and birth date.
 - **`Guardians with a say`**: the accounts of a child's guardians. If one of them may disagree with
@@ -343,7 +348,10 @@ the household, and their name is gone from it. What they did stays as a former m
 others' balances depend on it. If they were still a member, the heads see in the app that a membership
 ended, not why. Nobody gets an e-mail about it, so tell them when it is done.
 
-It refuses a profile that has or ever had an account (`had-account`).
+It refuses a profile that an account is linked to (`has-account`), also a former member's whose account
+is still there. Its holder does this in the app: they leave the household,
+choose to show as “Former member” or delete their account. When
+the account is suspended, use `leave` or `delete`, [as above](#suspending-an-account).
 
 ## Signing everyone out
 

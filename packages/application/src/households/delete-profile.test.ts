@@ -663,6 +663,7 @@ describe('deleteProfileByOperator, for whoever objects (ADR-0012 §6, clarificat
     expect(await byOperator(h, sam)).toEqual({
       ok: true,
       former: false,
+      hadAccount: false,
       consents: 0,
       guardians: [],
     });
@@ -704,7 +705,7 @@ describe('deleteProfileByOperator, for whoever objects (ADR-0012 §6, clarificat
     const h = await started();
     const robin = (await row(h, h.robin))?.accountId;
     const before = await everything(h);
-    const says = { ok: true, former: false, consents: 1, guardians: [robin] };
+    const says = { ok: true, former: false, hadAccount: false, consents: 1, guardians: [robin] };
     expect(await byOperator(h, h.kim, { preview: true })).toEqual(says);
     expect(await everything(h)).toEqual(before);
     expect(await byOperator(h, h.kim)).toEqual(says);
@@ -719,22 +720,76 @@ describe('deleteProfileByOperator, for whoever objects (ADR-0012 §6, clarificat
     expect(await byOperator(h, h.kim, { preview: true })).toMatchObject({ guardians: [] });
   });
 
-  it('refuses a profile that has or ever had an account, of a current or former member', async () => {
+  it('refuses a profile an account is linked to, also of a former member whose account is still there (ADR-0018 §2)', async () => {
     const h = await started();
-    const refusal = { ok: false, error: 'had-account' };
-    const before = await everything(h);
-    for (const preview of [true, false]) {
-      expect(await byOperator(h, h.robin, { preview })).toEqual(refusal);
-      expect(await byOperator(h, h.alex, { preview })).toEqual(refusal);
-    }
-    expect(await everything(h)).toEqual(before);
+    const refusal = { ok: false, error: 'has-account' };
+    const refuses = async (member: string) => {
+      const before = await everything(h);
+      for (const preview of [true, false]) {
+        expect(await byOperator(h, member, { preview })).toEqual(refusal);
+      }
+      expect(await everything(h)).toEqual(before);
+    };
+    await refuses(h.robin);
+    await refuses(h.alex);
+    // Their account's own pages still list the household, and change how it shows them.
+    expect(await removeMember(recently(h.head), { member: h.alex })).toEqual({ ok: true });
+    await refuses(h.alex);
+  });
+
+  it('deletes that of a current member whose account was unlinked, and leaves the account its own', async () => {
+    const h = await started();
+    const { householdId } = h;
+    const alex = (await row(h, h.alex))?.accountId ?? '';
+    // Alex is Kim's guardian, and gave the consent.
+    await onlyGuardian(db, { householdId, child: h.kim, account: alex });
+    await h.inIt((tx) => tx.update(parentalConsents).set({ givenBy: alex }));
     expect(await unlinkAccount({ ...recently(h.head), queue }, { member: h.alex })).toEqual({
       ok: true,
     });
-    expect(await byOperator(h, h.alex)).toEqual(refusal);
-    expect(await removeMember(recently(h.head), { member: h.alex })).toEqual({ ok: true });
-    expect(await byOperator(h, h.alex)).toEqual(refusal);
-    expect(await row(h, h.alex)).toMatchObject({ name: 'Alex' });
+    const says = { ok: true, former: false, hadAccount: true, consents: 0, guardians: [] };
+    expect(await byOperator(h, h.alex, { preview: true })).toEqual(says);
+    expect(await byOperator(h, h.alex)).toEqual(says);
+    expect(await row(h, h.alex)).toMatchObject({
+      name: '',
+      showsName: false,
+      accountId: null,
+      formerAccountId: null,
+      leftAt: new Date('2026-10-08T08:00:00Z'),
+    });
+    expect(await storedWith(h, 'Alex')).toEqual([]);
+    // The unlinking stays in the log, of a former member now.
+    const log = await householdActivity(h.head);
+    expect(log.ok && log.entries.map((e) => [e.action, e.actor, e.subject])).toEqual([
+      ['account.unlinked', 'Robin', null],
+    ]);
+    // What was the account's, not the profile's: Alex still guards Kim, with a say, and gave the
+    // consent, for which the account's download has the household.
+    expect(await accountDataHouseholds(db, alex)).toEqual([householdId]);
+    expect(await h.inIt((tx) => tx.select().from(parentalConsents))).toMatchObject([
+      { memberId: h.kim, givenBy: alex, childName: null },
+    ]);
+    expect(await byOperator(h, h.kim, { preview: true })).toMatchObject({ guardians: [alex] });
+  });
+
+  it('deletes that of a former member who shows by name, once their account is gone', async () => {
+    const h = await started();
+    const alex = (await row(h, h.alex))?.accountId ?? '';
+    expect(await leaveHousehold(h.adult, { shownAs: 'name' })).toMatchObject({ ok: true });
+    await db.delete(accounts).where(eq(accounts.id, alex));
+    expect(JSON.stringify(await householdBalances(h.head))).toContain('Alex');
+    const left = (await row(h, h.alex))?.leftAt;
+    h.clock.advance({ hours: 24 });
+    expect(await byOperator(h, h.alex)).toEqual({
+      ok: true,
+      former: true,
+      hadAccount: true,
+      consents: 0,
+      guardians: [],
+    });
+    expect(await row(h, h.alex)).toMatchObject({ name: '', showsName: false, leftAt: left });
+    expect(await storedWith(h, 'Alex')).toEqual([]);
+    expect(JSON.stringify(await householdBalances(h.head))).not.toContain('Alex');
   });
 
   it('finds no profile in another household, nor by what isn’t an id (ADR-0017 §2, TEST-4)', async () => {

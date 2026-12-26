@@ -477,10 +477,16 @@ Self-service wherever possible, so exercising a right never needs an e-mail to u
 
   > **Clarification (2026-12-26):** someone **without an account** who objects to their profile can
   > have the operator delete it, once it is certain who asks; for a child, a guardian asks. The
-  > operator does it with a command, which first shows what it would do. As for a head (below), it is
-  > only for a profile that **never had an account**, of a current or a former member. The same is
-  > left: the nameless record the others' balances depend on, and a child's consent record for its
-  > year (§5). It is the person's own wish, so it goes as leaving does
+  > operator does it with a command, which first shows what it would do, for a current or a former
+  > member. The same is left as when a head deletes a profile (below): the nameless record the
+  > others' balances depend on, and a child's consent record for its year (§5). Unlike a head, the
+  > operator also deletes a profile that **had an account before**. A head can't, as how the history
+  > shows someone is that person's choice; here that person asks, and has no other way. While an
+  > account is linked, its holder does this in the app instead; that of a former member stays linked
+  > until it is deleted ([ADR-0018](0018-household-safety.md) §2, clarification). An account that was
+  > unlinked may have been the wrong person's
+  > ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §5, clarification), so having had
+  > it isn't enough to be certain who asks. It is the person's own wish, so it goes as leaving does
   > ([ADR-0018](0018-household-safety.md) §2, §8): the heads are told in the app that a membership
   > ended, nobody is told about a former member, and the activity log has no entry. The command names
   > the guardians who have a say in a child's profile

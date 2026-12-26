@@ -34,6 +34,7 @@ async function lockedProfile(tx: Transaction, id: string, which: SQL | undefined
     .select({
       ...shareColumns,
       hadAccount: members.hadAccount,
+      formerAccountId: members.formerAccountId,
       former: sql<boolean>`${members.leftAt} is not null`,
     })
     .from(members)
@@ -208,6 +209,8 @@ type DeleteByOperatorResult =
       ok: true;
       /** Whether it is a former member's. */
       former: boolean;
+      /** Whether an account was linked to it before. */
+      hadAccount: boolean;
       /** How many parental consent records are kept for a year after (ADR-0012 §5). */
       consents: number;
       /** The accounts of the child's guardians with a say (ADR-0029), for the operator to hear. */
@@ -215,15 +218,18 @@ type DeleteByOperatorResult =
     }
   /** No such profile in that household, or one that is deleted already. */
   | { ok: false; error: 'not-found' }
-  /** It has or had an account, so it isn't deleted (ADR-0012 §6, clarification). */
-  | { ok: false; error: 'had-account' };
+  /**
+   * An account is linked to it, so its holder does this in the app: a member's, or a former member's
+   * that is still there, and has the choice how the household shows them (ADR-0018 §2).
+   */
+  | { ok: false; error: 'has-account' };
 
 /**
- * The operator deletes the profile of someone who never had an account and objects to it (ADR-0012
- * §6, clarification): what is left is what a head's deleting leaves. As it is their own wish, it
- * goes as leaving does (ADR-0018 §2, §8): the heads are told that a membership ended, and nothing is
- * logged. Whether a guardian disagrees is the operator's to find out. It changes nothing with
- * `preview`.
+ * The operator deletes the profile of someone who has no account and objects to it (ADR-0012 §6,
+ * clarification): what is left is what a head's deleting leaves. It may have had an account, unlike
+ * one that a head deletes, as it is the person's own wish. So it goes as leaving does (ADR-0018 §2,
+ * §8): the heads are told that a membership ended, and nothing is logged. Whether a guardian
+ * disagrees is the operator's to find out. It changes nothing with `preview`.
  */
 export async function deleteProfileByOperator(
   context: { db: Database; clock: Clock },
@@ -240,7 +246,9 @@ export async function deleteProfileByOperator(
     // One that is deleted already has no name.
     const row = await lockedProfile(tx, member, ne(members.name, ''));
     if (!row) return { ok: false, error: 'not-found' };
-    if (row.hadAccount || row.accountId !== null) return { ok: false, error: 'had-account' };
+    if (row.accountId !== null || row.formerAccountId !== null) {
+      return { ok: false, error: 'has-account' };
+    }
     const consents = await tx.$count(parentalConsents, eq(parentalConsents.memberId, row.id));
     const guardians = (await guardiansWithASay(tx, row.id)).map(({ account }) => account);
     if (!preview) {
@@ -249,6 +257,7 @@ export async function deleteProfileByOperator(
       // In one closed already, this clears what closing clears, and keeps the moment it closed.
       if (await isClosed(tx)) await closeHousehold(tx, now, null);
     }
-    return { ok: true, former: row.former, consents, guardians };
+    const { former, hadAccount } = row;
+    return { ok: true, former, hadAccount, consents, guardians };
   });
 }

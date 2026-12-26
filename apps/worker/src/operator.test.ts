@@ -49,6 +49,20 @@ const head = async () => {
   return { email, id, household: made.householdId };
 };
 
+/** Runs one statement under the row-level security of `household`. */
+const inHousehold = async (household: string, statement: string, values: unknown[]) => {
+  const client = await test.context.db.$client.connect();
+  try {
+    await client.query('begin');
+    await client.query("select set_config('householdr.household_id', $1, true)", [household]);
+    const { rows } = await client.query<{ kept: boolean }>(statement, values);
+    await client.query('commit');
+    return rows;
+  } finally {
+    client.release();
+  }
+};
+
 describe('the operator’s commands', () => {
   it('show first what suspending does, in ids and counts, and do it once confirmed', async () => {
     const { email, id, household } = await head();
@@ -234,19 +248,8 @@ describe('the operator’s commands', () => {
   ])('%s in the household’s history (ADR-0012 §6)', async (_, flag, kept) => {
     const { id, household } = await head();
     const alex = await head();
-    /** Runs one statement under the household's row-level security. */
-    const inIt = async (statement: string, values: unknown[]) => {
-      const client = await test.context.db.$client.connect();
-      try {
-        await client.query('begin');
-        await client.query("select set_config('householdr.household_id', $1, true)", [household]);
-        const { rows } = await client.query<{ kept: boolean }>(statement, values);
-        await client.query('commit');
-        return rows;
-      } finally {
-        client.release();
-      }
-    };
+    const inIt = (statement: string, values: unknown[]) =>
+      inHousehold(household, statement, values);
     const [robin] = await inIt('select id, shows_name as kept from members', []);
     await inIt(
       "insert into members (household_id, account_id, name, role) values ($1, $2, 'Alex', 'head')",
@@ -297,12 +300,14 @@ describe('the operator’s commands', () => {
         ],
       });
     }
+    await inHousehold(household, 'update members set had_account = true where id = $1', [kim]);
+    what[0] = `- ${household}: current member, had an account before`;
     expect(await run(`${deleting} --confirm`)).toEqual({
       ok: true,
       lines: [`Deleted: profile ${kim}`, ...what],
     });
-    const gone = `delete-profile --household ${household} --member ${member.id} --confirm`;
-    expect(await run(gone)).toEqual({ ok: false, lines: ['Refused: had-account'] });
+    const linked = `delete-profile --household ${household} --member ${member.id} --confirm`;
+    expect(await run(linked)).toEqual({ ok: false, lines: ['Refused: has-account'] });
     for (const line of ['delete-profile', `delete-profile --member ${member.id}`]) {
       expect(await run(line)).toEqual({ ok: false, lines: ['Refused: not-found'] });
     }
