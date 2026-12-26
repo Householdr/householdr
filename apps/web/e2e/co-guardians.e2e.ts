@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { expect, expectAccessible, forceFlags, lowLinks, signIn, test } from './fixtures';
 
 // Inviting a co-guardian, who accepts, and stepping down (ADR-0010 §9, ADR-0018 §6).
 
@@ -8,7 +8,10 @@ const flags = {
   'children-accounts': true,
 };
 
-/** The page fits 320 px, also with text at 200% (UI-16), and has no accessibility problems. */
+/**
+ * The page fits 320 px, also with text at 200% (UI-16), its links are easy to tap (UI-8), and it has
+ * no accessibility problems.
+ */
 async function expectFits(page: Page, state: string) {
   await expectAccessible(page, state);
   for (const size of ['200%', '100%']) {
@@ -19,6 +22,7 @@ async function expectFits(page: Page, state: string) {
     }, size);
     expect(scrollWidth, `${state}, text at ${size}`).toBe(clientWidth);
   }
+  expect(await lowLinks(page), `${state}, links`).toEqual([]);
 }
 
 for (const javaScriptEnabled of [true, false]) {

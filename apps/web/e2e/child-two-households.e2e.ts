@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { deviceOf, expect, expectAccessible, forceFlags, lowLinks, signIn, test } from './fixtures';
 
 // A child's account in the households of both parents (ADR-0010 §9, ADR-0018 §6): each parent and the
 // child have a browser of their own.
@@ -13,7 +13,10 @@ const flags = {
 const nineYearsAgo = (days = 0) =>
   Temporal.Now.plainDateISO().subtract({ years: 9 }).add({ days }).toString();
 
-/** The page fits 320 px, also with text at 200% (UI-16), and has no accessibility problems. */
+/**
+ * The page fits 320 px, also with text at 200% (UI-16), its links are easy to tap (UI-8), and it has
+ * no accessibility problems.
+ */
 async function expectFits(page: Page, state: string) {
   await expectAccessible(page, state);
   for (const size of ['200%', '100%']) {
@@ -24,6 +27,7 @@ async function expectFits(page: Page, state: string) {
     }, size);
     expect(scrollWidth, `${state}, text at ${size}`).toBe(clientWidth);
   }
+  expect(await lowLinks(page), `${state}, links`).toEqual([]);
 }
 
 const status = (page: Page) => page.getByRole('status').filter({ hasText: /./ });

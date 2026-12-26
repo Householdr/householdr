@@ -4,6 +4,7 @@ import {
   expect,
   expectAccessible,
   forceFlags,
+  lowLinks,
   signIn,
   signInWithForm,
   test,
@@ -19,7 +20,10 @@ const flags = {
   ...{ 'children-accounts': true, 'password-reset': true },
 };
 
-/** Whether nothing sticks out of the right side of `shown`, with text at both sizes. */
+/**
+ * Whether nothing sticks out of the right side of `shown`, with text at both sizes, and its links are
+ * easy to tap (UI-8).
+ */
 const fits = async (shown: Page, state: string) => {
   for (const size of ['100%', '200%']) {
     const [content, width] = await shown.evaluate((fontSize) => {
@@ -31,6 +35,7 @@ const fits = async (shown: Page, state: string) => {
     }, size);
     expect(content, `${state}, text at ${size}`).toBeLessThanOrEqual(width);
   }
+  expect(await lowLinks(shown), `${state}, links`).toEqual([]);
 };
 
 /** Goes on from the ten recovery codes that come with the first way in (ADR-0030 §1). */

@@ -4,6 +4,7 @@ import {
   expect,
   expectAccessible,
   forceFlags,
+  lowLinks,
   signIn,
   signInWithForm,
   test,
@@ -20,7 +21,10 @@ const flags = {
 /** The birth date of a child below every country's consent age. */
 const nineYearsAgo = Temporal.Now.plainDateISO().subtract({ years: 9 }).toString();
 
-/** Whether nothing sticks out of the right side of `shown`, with text at both sizes. */
+/**
+ * Whether nothing sticks out of the right side of `shown`, with text at both sizes, and its links are
+ * easy to tap (UI-8).
+ */
 const fits = async (shown: Page, state: string) => {
   for (const size of ['100%', '200%']) {
     const [content, width] = await shown.evaluate((fontSize) => {
@@ -32,6 +36,7 @@ const fits = async (shown: Page, state: string) => {
     }, size);
     expect(content, `${state}, text at ${size}`).toBeLessThanOrEqual(width);
   }
+  expect(await lowLinks(shown), `${state}, links`).toEqual([]);
 };
 
 /** The guardian on `phone` types the code that `asking` shows. */
