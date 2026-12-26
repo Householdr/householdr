@@ -90,6 +90,11 @@ describe('the start of the server', () => {
     vi.unstubAllEnvs();
   });
 
+  it('stops on an origin with anything after the host', () => {
+    vi.stubEnv('ORIGIN', 'https://householdr.example.org/');
+    expect(() => init()).toThrow('Set ORIGIN to an address with nothing after the host');
+  });
+
   it('stops on a session secret that is too short (SEC-1)', () => {
     vi.stubEnv('SESSION_SECRET', 'too short');
     expect(() => init()).toThrow('Set SESSION_SECRET to at least 32 characters');
