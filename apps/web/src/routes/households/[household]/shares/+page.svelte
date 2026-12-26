@@ -8,9 +8,10 @@
   import { Input } from '#lib/components/ui/input/index.js';
   import { Label } from '#lib/components/ui/label/index.js';
   import { enhance } from '#lib/enhance.js';
-  import { calendarDay, calendarDays, percentage } from '#lib/intl.js';
+  import { calendarDay, calendarDays, listOf, percentage } from '#lib/intl.js';
   import { m } from '#lib/paraglide/messages.js';
   import type { MemberShare, Role, TemporaryShareField } from '@householdr/application';
+  import type { Constraint } from '@householdr/domain';
   import type { PageProps } from './$types';
 
   let { data, form, params }: PageProps = $props();
@@ -20,6 +21,13 @@
     head: m['household.head'],
     adult: m['household.adult'],
     child: m['household.child'],
+  };
+
+  /** Tasks by what a head set for a member on them, in words (ADR-0001 §3). */
+  const limitWords: Record<Constraint, (inputs: { tasks: string }) => string> = {
+    bound: m['shares.limits-bound'],
+    excluded: m['shares.limits-excluded'],
+    allowed: m['shares.limits-allowed'],
   };
 
   /** A share this week in words, and where it comes from (ADR-0001 §4). */
@@ -225,6 +233,22 @@
               </li>
             {/each}
           </ul>
+        {/if}
+
+        <!-- The reader's own and their children's only (ADR-0039 §1). -->
+        {#if loaded.limits.length > 0}
+          <div class="flex flex-col gap-1">
+            <p id="limits-{share.id}" class="text-sm text-muted-foreground">
+              {m['shares.limits']({ name: share.name })}
+            </p>
+            <ul aria-labelledby="limits-{share.id}" class="flex flex-col gap-1">
+              {#each loaded.limits as { constraint, tasks } (constraint)}
+                <li class="wrap-break-word">
+                  {limitWords[constraint]({ tasks: listOf(tasks, data.locale) })}
+                </li>
+              {/each}
+            </ul>
+          </div>
         {/if}
 
         {#if data.mayChange}

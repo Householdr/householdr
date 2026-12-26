@@ -1178,7 +1178,8 @@ export const availabilityPatterns = pgTable(
 /**
  * A head's setting for one task and one member (ADR-0001 §1, §3 with its clarification): always
  * theirs, never theirs, or allowed below the task's minimum age, the domain's `Constraint`. A member
- * without one takes the task if they fit. Only heads see them. It goes with the task or the member.
+ * without one takes the task if they fit. Only the heads, the member themselves and a child's
+ * guardians see them (ADR-0039 §1). It goes with the task or the member.
  */
 export const taskConstraints = pgTable(
   'task_constraints',

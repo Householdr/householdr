@@ -40,6 +40,11 @@ alone.** In three places:
   passkey can still turn two-factor off, to move to another app for instance: their powers wait until it
   is on again, and the page says so first.
 
+> **Clarification (2026-12-26):** two factors count for every session. Turning two-factor on signs out
+> the account's other devices, and a device sign-in (ADR-0010 §4) that was approved but not collected
+> yet lapses. The device it is turned on with stays signed in, and its year goes on (§2). The page says
+> so first. The devices of children whose guardian turns it on stay signed in.
+
 For everyone else a password alone still signs in; two-factor stays their choice (ADR-0010 §2).
 
 What this asks of people:
