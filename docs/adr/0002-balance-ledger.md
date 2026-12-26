@@ -1,6 +1,8 @@
 # ADR-0002: Balance ledger — deficits, credit and swaps
 
-- **Status:** Accepted
+- **Status:** Accepted; in §4 and §5 (clarifications of 2026-12-23), that only heads see
+  constraints, not the refusals it explains, is superseded by
+  [ADR-0039](0039-what-our-policies-promise.md) §1
 - **Date:** 2026-10-03
 - **Deciders:** Jens
 - **Related:** [ADR-0001](0001-domain-model-and-weekly-allocation.md)
