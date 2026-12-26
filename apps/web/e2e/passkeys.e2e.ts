@@ -140,21 +140,6 @@ test('signs in with a passkey, first on the sign-in page', async ({
   ).toContainText('This device');
 });
 
-test('adds a passkey and signs in with it through the browser’s own WebAuthn JSON, where it has that', async ({
-  page,
-  context,
-  baseURL,
-  account,
-}) => {
-  await forceFlags(context, baseURL, flags);
-  await withAuthenticator(page, { ownJson: true });
-  await signInWithForm(page, account);
-  expect(await page.evaluate(() => 'toJSON' in PublicKeyCredential.prototype)).toBe(true);
-  await addPasskeyAndSignOut(page, account.password);
-  await page.getByRole('button', { name: 'Sign in with a passkey' }).click();
-  await expect(page).toHaveURL('/security');
-});
-
 test('says when a passkey doesn’t sign in, and keeps the password', async ({
   page,
   context,

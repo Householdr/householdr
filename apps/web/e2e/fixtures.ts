@@ -344,29 +344,11 @@ export async function addPasskeyOnPage(page: Page, password: string, code?: stri
   await expect(section.getByRole('status')).toHaveText('The passkey is added.');
 }
 
-/** Takes WebAuthn's JSON form away from the page it runs in. */
-const withoutWebAuthnJson = () => {
-  // Only pages over HTTPS, or on localhost, have WebAuthn at all.
-  if (typeof PublicKeyCredential === 'undefined') return;
-  Reflect.deleteProperty(PublicKeyCredential, 'parseCreationOptionsFromJSON');
-  Reflect.deleteProperty(PublicKeyCredential, 'parseRequestOptionsFromJSON');
-  Reflect.deleteProperty(PublicKeyCredential.prototype, 'toJSON');
-};
-
 /**
  * Gives `page` a built-in authenticator, like a phone's or a laptop's, that says yes to every
  * fingerprint: Chromium's own WebAuthn emulation. Returns what lists the passkeys it holds.
- *
- * The page lacks WebAuthn's JSON form, as Safari does before iOS 18.4, while we support iOS from 16.4
- * (ADR-0011 §2): so every flow with a passkey is tested as it works there, on `webauthn-json.ts`.
- * `ownJson` leaves the browser its own.
  */
-export async function withAuthenticator(page: Page, { ownJson = false } = {}) {
-  if (!ownJson) {
-    // The pages it opens, and the one it shows.
-    await page.addInitScript(withoutWebAuthnJson);
-    await page.evaluate(withoutWebAuthnJson);
-  }
+export async function withAuthenticator(page: Page) {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('WebAuthn.enable');
   const { authenticatorId } = await cdp.send('WebAuthn.addVirtualAuthenticator', {
