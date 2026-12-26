@@ -33,6 +33,13 @@ const settled = (page: Page) => page.waitForTimeout(300);
 /** What the page tells whoever hears it. */
 const said = (page: Page) => page.locator('[aria-live="polite"].sr-only');
 
+/** `task` in this week's plan: from Saturday on, a head sees next week's draft as well (ADR-0006 §2). */
+const itemOf = (page: Page, task: string) =>
+  page
+    .getByRole('region', { name: /^This week: / })
+    .getByRole('listitem')
+    .filter({ hasText: task });
+
 /** Marks the page as loaded, so a test can tell that it was never loaded anew. */
 const mark = (page: Page) => page.evaluate(() => (document.body.dataset.kept = 'yes'));
 const expectKept = (page: Page) => expect(page.locator('body')).toHaveAttribute('data-kept', 'yes');
@@ -75,7 +82,7 @@ test('a plan shows what another member does, as it happens', async ({
     // Where it is on the screen: the page above it gets shorter, as a done task has less to offer.
     const place = () => back.evaluate((link) => Math.round(link.getBoundingClientRect().top));
     const before = await place();
-    const dishes = page.getByRole('listitem').filter({ hasText: 'Dishes' });
+    const dishes = itemOf(page, 'Dishes');
     await dishes.getByText('Someone did it?').click();
     const who = dishes.getByRole('group', { name: 'Who did it?' });
     await who.getByRole('checkbox', { name: 'Alex' }).check();
@@ -89,7 +96,7 @@ test('a plan shows what another member does, as it happens', async ({
     await expect(said(page)).toBeEmpty();
 
     // The head gives Alex's other task to themselves: only that the plan changed is said.
-    const vacuum = page.getByRole('listitem').filter({ hasText: 'Vacuum' });
+    const vacuum = itemOf(page, 'Vacuum');
     await vacuum.getByText('Move to someone else').click();
     await vacuum.getByRole('radio', { name: 'Robin (you)' }).check();
     await vacuum.getByRole('button', { name: /^Move: Vacuum/ }).click();
@@ -456,7 +463,7 @@ test('the bar stays under a mouse that goes from the list to it', async ({
   await openLive(page, `/households/${id}/plan`);
   await first;
   await mark(page);
-  await page.getByRole('listitem').filter({ hasText: 'Dishes' }).hover();
+  await itemOf(page, 'Dishes').hover();
   await accounts.draftNextWeek(id);
   const load = page.getByRole('button', { name: 'Load again' });
   await expect(load).toBeVisible();
@@ -509,7 +516,7 @@ test('a page opened from data that was loaded before a change shows that change'
   await early;
   await accounts.publishThisWeek(id);
   await link.click();
-  await expect(page.getByRole('listitem').filter({ hasText: 'Dishes' })).toHaveCount(1);
+  await expect(itemOf(page, 'Dishes')).toHaveCount(1);
 });
 
 test('“Load again” never sends a form again that the page came from', async ({
@@ -572,7 +579,7 @@ test('a choice someone has open stays open, and the plan follows once they close
   const loading = page.waitForRequest('**/__data.json*');
   await page.goto(`/households/${id}/plan`);
   await loading;
-  const vacuum = page.getByRole('listitem').filter({ hasText: 'Vacuum' });
+  const vacuum = itemOf(page, 'Vacuum');
   const summary = vacuum.getByText('Move to someone else');
   const choice = vacuum.getByRole('group', { name: 'Who does it?' });
   await summary.click();
@@ -589,7 +596,7 @@ test('a choice someone has open stays open, and the plan follows once they close
     await expect(other.getByRole('checkbox', { name: /^Done: Dishes, / })).toBeChecked();
 
     // Alex did the other task: Robin's choice stays as it is, with a message.
-    const dishes = page.getByRole('listitem').filter({ hasText: 'Dishes' });
+    const dishes = itemOf(page, 'Dishes');
     await expect(page.getByRole('button', { name: 'Load again' })).toBeVisible();
     await expect(choice).toBeVisible();
     await expect(dishes).not.toContainText('Done today');
@@ -621,7 +628,7 @@ test('a change between loading the page and following it isn’t missed', async 
     await route.continue();
   });
   await page.goto(`/households/${id}/plan`);
-  await expect(page.getByRole('listitem').filter({ hasText: 'Dishes' })).toHaveCount(1);
+  await expect(itemOf(page, 'Dishes')).toHaveCount(1);
   // With one load more than the page's own.
   expect(loads).toBe(1);
 });

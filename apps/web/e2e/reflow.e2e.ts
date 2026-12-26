@@ -1,10 +1,10 @@
 import type { Page } from '@playwright/test';
-import { expect, forceFlags, signIn, test } from './fixtures';
+import { expect, forceFlags, lowLinks, signIn, test } from './fixtures';
 import { forgetMail, resetLink } from './mail';
 import { openSignUpLink } from './sign-up';
 
 // Pages reflow in every language: Dutch has longer words than English, so it shows what English
-// doesn't (UI-16, ADR-0016 §3).
+// doesn't (UI-16, ADR-0016 §3). As this comes past every kind of page, it also measures their links.
 
 /** Every release flag: add a new one here, so its pages are checked too. */
 const flags = {
@@ -22,7 +22,7 @@ const kindOf = (path: string) => path.replaceAll(/[0-9a-f-]{36}/g, '…');
 
 /**
  * Opens every kind of page that `from` and the pages they link to lead to, once each, at 320 px and
- * in `locale`, and returns which.
+ * in `locale`, where their links are easy to tap too, and returns which.
  */
 async function expectAllFit(page: Page, locale: string, from: string[]) {
   await page.setViewportSize({ width: 320, height: 800 });
@@ -45,6 +45,7 @@ async function expectAllFit(page: Page, locale: string, from: string[]) {
         return { scrollWidth: root.scrollWidth, clientWidth: root.clientWidth };
       }, size);
       expect.soft(scrollWidth, `${kindOf(path)}, text at ${size}`).toBe(clientWidth);
+      expect.soft(await lowLinks(page), `${kindOf(path)}, links at ${size}`).toEqual([]);
     }
     const links = await page
       .locator('a[href^="/"]:not([download])')

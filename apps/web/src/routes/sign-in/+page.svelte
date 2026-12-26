@@ -101,9 +101,22 @@
     <Button type="submit" class="mt-2 w-full">{m['sign-in.submit']()}</Button>
   </form>
 
-  <p><a href={resolve('/sign-in/device')} class="underline">{m['sign-in.device']()}</a></p>
-  <p>
-    <a href={resolve('/forgot-password')} class="underline">{m['sign-in.forgot-password']()}</a>
-  </p>
-  <p><a href={resolve('/sign-up')} class="underline">{m['sign-in.create-household']()}</a></p>
+  <a
+    href={resolve('/sign-in/device')}
+    class="flex min-h-11 items-center self-start underline underline-offset-4"
+  >
+    {m['sign-in.device']()}
+  </a>
+  <a
+    href={resolve('/forgot-password')}
+    class="flex min-h-11 items-center self-start underline underline-offset-4"
+  >
+    {m['sign-in.forgot-password']()}
+  </a>
+  <a
+    href={resolve('/sign-up')}
+    class="flex min-h-11 items-center self-start underline underline-offset-4"
+  >
+    {m['sign-in.create-household']()}
+  </a>
 </main>

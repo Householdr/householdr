@@ -10,6 +10,22 @@ describe('authContext (ADR-0008 §13)', () => {
     );
   });
 
+  it('refuses an origin with anything after the host, at the start too', async () => {
+    const settings = {
+      DATABASE_URL: 'postgres://localhost/householdr',
+      ORIGIN: 'https://householdr.example.org/',
+      SESSION_SECRET: 'a-secret-of-at-least-32-characters',
+    };
+    const refused = 'Set ORIGIN to an address with nothing after the host';
+    // With only one of the terms' settings, so that it never connects, whatever it says of these.
+    await expect(authContext({ ...settings, TERMS_VERSION: '2026-10-01' })).rejects.toThrow(
+      refused,
+    );
+    expect(() => {
+      checkSettings(settings);
+    }).toThrow(refused);
+  });
+
   it('refuses a session secret that is too short (SEC-1)', async () => {
     const settings = {
       DATABASE_URL: 'postgres://localhost/householdr',

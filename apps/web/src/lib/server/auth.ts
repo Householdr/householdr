@@ -8,6 +8,7 @@ import { connect, jobQueue, logQueueErrors, type Random } from '@householdr/appl
 import {
   counterKeys,
   createAuth,
+  instanceOrigin,
   sessionSecret,
   totpKeys,
   type HouseholdSignUpContext,
@@ -47,6 +48,7 @@ function settingsOf(env: Environment) {
     if (!value) throw new Error(`Set ${name} (.env.example).`);
     return value;
   }) as [string, string, string];
+  instanceOrigin(baseUrl);
   sessionSecret(secret);
   return { url, baseUrl, secret, terms: termsOf(env), totpKeys: totpKeysOf(env) };
 }

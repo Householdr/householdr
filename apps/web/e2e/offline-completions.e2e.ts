@@ -11,7 +11,12 @@ test.beforeEach(async ({ context, baseURL }) => {
 
 const box = (page: Page, task: string) =>
   page.getByRole('checkbox', { name: new RegExp(`^Done: ${task}, `) });
-const itemOf = (page: Page, task: string) => page.getByRole('listitem').filter({ hasText: task });
+/** `task` in this week's plan: from Saturday on, a head sees next week's draft as well (ADR-0006 §2). */
+const itemOf = (page: Page, task: string) =>
+  page
+    .getByRole('region', { name: /^This week: / })
+    .getByRole('listitem')
+    .filter({ hasText: task });
 const waits = 'Not sent yet. Keep this page open until it’s sent.';
 
 /**

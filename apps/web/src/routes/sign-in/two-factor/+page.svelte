@@ -62,7 +62,12 @@
     {/key}
 
     {#if form?.error === 'expired'}
-      <p><a href={resolve('/sign-in')} class="underline">{m['sign-in-code.start-again']()}</a></p>
+      <a
+        href={resolve('/sign-in')}
+        class="flex min-h-11 items-center self-start underline underline-offset-4"
+      >
+        {m['sign-in-code.start-again']()}
+      </a>
     {:else}
       <p id="code-intro">{m['sign-in-code.intro']()}</p>
       <form method="POST" action="?/code" use:enhance={signIn} class="flex flex-col gap-4">
@@ -121,7 +126,12 @@
         </form>
       </details>
 
-      <p><a href={resolve('/sign-in')} class="underline">{m['sign-in-code.start-again']()}</a></p>
+      <a
+        href={resolve('/sign-in')}
+        class="flex min-h-11 items-center self-start underline underline-offset-4"
+      >
+        {m['sign-in-code.start-again']()}
+      </a>
     {/if}
   {/if}
 </main>

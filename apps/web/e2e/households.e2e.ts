@@ -1,4 +1,4 @@
-import { expect, expectAccessible, signIn, test } from './fixtures';
+import { expect, expectAccessible, lowLinks, signIn, test } from './fixtures';
 
 // Where a signed-in account starts: its household, or the list of them (ADR-0005 §1), and a
 // household's page, for its members only (ADR-0017 §2).
@@ -138,6 +138,7 @@ for (const javaScriptEnabled of [true, false]) {
         'Enter their name, up to 100 characters.',
         'They’re 18 or older: add them as an adult instead.',
       ]);
+      expect(await lowLinks(page)).toEqual([]);
       const birthDate = form.getByLabel('Birth date');
       await expect(form.getByLabel('Name')).toHaveAttribute('aria-invalid', 'true');
       await expect(birthDate).toHaveAttribute('aria-invalid', 'true');
