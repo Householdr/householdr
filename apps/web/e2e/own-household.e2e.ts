@@ -1,3 +1,4 @@
+import { totpCode } from '@householdr/auth/testing';
 import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 import { household } from './sign-up';
 
@@ -129,6 +130,19 @@ for (const javaScriptEnabled of [true, false]) {
       if (javaScriptEnabled) await expectAccessible(page);
       await page.getByRole('link', { name: 'Go to the security page' }).click();
       await expect(page).toHaveURL('/security');
+
+      // Once it is on, the way back leads to the household's form.
+      const twoFactor = page.getByRole('region', { name: 'Two-factor authentication' });
+      await twoFactor.getByRole('button', { name: 'Turn on two-factor authentication' }).click();
+      const key = ((await twoFactor.getByRole('code').textContent()) ?? '').replaceAll(' ', '');
+      await twoFactor.getByLabel('Code from the app').fill(totpCode(key));
+      await twoFactor.getByLabel('Your current password').fill(account.password);
+      await twoFactor.getByRole('button', { name: 'Turn on', exact: true }).click();
+      await expect(twoFactor.getByRole('status')).toHaveText('Two-factor authentication is on.');
+      await page.getByRole('link', { name: 'Back to your households' }).click();
+      await expect(page).toHaveURL('/');
+      await page.getByRole('link', { name: 'Start a household' }).click();
+      await expect(page.getByRole('button', { name: 'Create the household' })).toBeVisible();
     });
   });
 }

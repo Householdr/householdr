@@ -165,6 +165,10 @@ releases and title checks (about 230 once on Pro). Not requiring branches to be 
 > which a public repository doesn't pay for ([ADR-0024](0024-public-core-from-stage-0.md)); one job
 > had come close to its time limit.
 
+> **Clarification (2026-12-26):** each of the two is split again, into **halves of the test files**, so
+> four jobs run side by side. One job came close to its limit of 15 minutes, which stays as it is.
+> Every test still runs on every pull request that ran them before.
+
 Private repositories also have limited artifact and package **storage** (500 MB on Free), so the build
 artifact is kept for **one day**, and old container image versions are pruned to the last few
 releases.
