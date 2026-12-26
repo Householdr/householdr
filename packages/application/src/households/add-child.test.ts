@@ -47,7 +47,7 @@ const addPasskey = (userId: string) =>
   });
 
 const consentText = {
-  text: 'I have parental responsibility for this child, and I agree to them using Householdr.',
+  text: 'I have parental responsibility for this child, and I want to add a profile for them.',
   language: 'en',
 };
 
@@ -132,7 +132,7 @@ describe('addChild (ADR-0007 §2, ADR-0010 §9)', () => {
 
   it('keeps the consent in the words and language the head was shown', async () => {
     const shown = {
-      text: 'Ik heb het ouderlijk gezag over dit kind, en ik ga ermee akkoord dat het Householdr gebruikt.',
+      text: 'Ik heb het ouderlijk gezag over dit kind, en ik wil er een profiel voor toevoegen.',
       language: 'nl',
     };
     const head = await founded();
