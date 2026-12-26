@@ -33,7 +33,7 @@ type HouseholdSharesResult =
       shares: MemberShare[];
       /**
        * The reader's own constraints and those of the children they are a guardian of, by task;
-       * nobody else's (ADR-0001 §3, ADR-0012 §3, clarifications).
+       * nobody else's (ADR-0039 §1).
        */
       limits: MemberLimit[];
       /** Whether the reader may change them, which only heads do (ADR-0001 §4). */

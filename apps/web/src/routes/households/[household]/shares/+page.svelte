@@ -235,7 +235,7 @@
           </ul>
         {/if}
 
-        <!-- The reader's own and their children's only (ADR-0001 §3, clarification). -->
+        <!-- The reader's own and their children's only (ADR-0039 §1). -->
         {#if loaded.limits.length > 0}
           <div class="flex flex-col gap-1">
             <p id="limits-{share.id}" class="text-sm text-muted-foreground">

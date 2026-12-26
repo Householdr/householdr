@@ -26,7 +26,7 @@ const constraints: readonly Constraint[] = ['bound', 'excluded', 'allowed'];
 
 /**
  * The shares the member may see, and whether they may change them (ADR-0018 §4), with their own
- * constraints and their children's, by the tasks' names (ADR-0001 §3, clarification).
+ * constraints and their children's, by the tasks' names (ADR-0039 §1).
  */
 export const load = (async ({ locals }) => {
   const context = await sharesContext(locals);

@@ -289,7 +289,7 @@ test('a guardian also sees their own child’s share, which they can’t change'
   await expectAccessible(page);
 });
 
-test('a member sees which tasks are always or never theirs, and nobody else’s (ADR-0001 §3)', async ({
+test('a member sees which tasks are always or never theirs, and nobody else’s (ADR-0039 §1)', async ({
   page,
   browser,
   accounts,

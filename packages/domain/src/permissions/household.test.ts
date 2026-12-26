@@ -42,7 +42,7 @@ const memberMatrix: Record<MemberAction, Record<ActorKind, string>> = {
   },
   // ADR-0018 §4.
   'share.view': { head: 'YYYYYY', pendingHead: 'Y.....', adult: 'Y.....', child: 'Y.....' },
-  // ADR-0001 §3, ADR-0012 §3: heads have them on the task's page, so no one else's here.
+  // ADR-0039 §1: heads have them on the task's page, so no one else's here.
   'limits.view': { head: 'Y.....', pendingHead: 'Y.....', adult: 'Y.....', child: 'Y.....' },
   // ADR-0001 §4; their own included (ADR-0018 §4).
   'share.edit': { head: 'YYYYYY', pendingHead: '......', adult: '......', child: '......' },

@@ -214,7 +214,7 @@ describe('householdShares (ADR-0001 §4, ADR-0018 §4)', () => {
     expect(result.mayChange).toBe(false);
   });
 
-  it('shows each member their own constraints, and a guardian their child’s, never another’s (ADR-0001 §3, ADR-0012 §3)', async () => {
+  it('shows each member their own constraints, and a guardian their child’s, never another’s (ADR-0039 §1)', async () => {
     const { head, adult, robin, alex, sam, kim } = await household();
     const add = async (name: string, constraints: [string, Constraint][]) => {
       const fields = { name, duration: 10, frequency: 'weekly', onMiss: 'roll over' };

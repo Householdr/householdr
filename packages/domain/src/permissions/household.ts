@@ -20,7 +20,7 @@ export type MemberAction =
   | 'availability.manage'
   /** ADR-0018 §4. */
   | 'share.view'
-  /** Constraints, away from a task's own page, which heads have (ADR-0001 §3, ADR-0012 §3). */
+  /** Constraints, away from a task's own page, which heads have (ADR-0001 §3, ADR-0039 §1). */
   | 'limits.view'
   /** ADR-0001 §4, ADR-0018 §4. */
   | 'share.edit'

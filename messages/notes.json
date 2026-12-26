@@ -1399,7 +1399,7 @@
     "needsReview": ["nl"]
   },
   "shares.limits": {
-    "note": "Label, on the shares page, of what a head set for {name} on some tasks; the member sees their own, and a child's parents the child's (ADR-0001 §3, clarification).",
+    "note": "Label, on the shares page, of what a head set for {name} on some tasks; the member sees their own, and a child's parents the child's (ADR-0039 §1).",
     "needsReview": ["nl"]
   },
   "shares.limits-bound": {
