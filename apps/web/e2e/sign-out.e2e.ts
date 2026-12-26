@@ -4,35 +4,42 @@ import { expect, expectAccessible, forceFlags, signIn, signInWithForm, test } fr
 
 const flags = { 'sign-in': true, onboarding: true, walkthrough: true };
 
+/** Two tests, as each page takes a sign-in of its own. */
+const pages = {
+  'in a household': ['', '/plan', '/tasks', '/balances', '/settings', '/availability'].map(
+    (path) => `/households/[household]${path}`,
+  ),
+  'outside one': [
+    ...['/', '/account', '/account/delete', '/security', '/notification-settings'],
+    ...['/how-it-works', '/households/new', '/approve-device', '/paused'],
+  ],
+};
+
 for (const javaScriptEnabled of [true, false]) {
   test.describe(javaScriptEnabled ? 'with JavaScript' : 'without JavaScript (CODE-13)', () => {
     test.use({ javaScriptEnabled });
 
-    test('signs out from any page that needs a sign-in', async ({
-      page,
-      context,
-      baseURL,
-      accounts,
-      account,
-    }) => {
-      await forceFlags(context, baseURL, flags);
-      await accounts.addSecondFactor(account.email);
-      const id = await accounts.addHousehold(account.email, 'Ash Lane');
-      const household = ['', '/plan', '/tasks', '/balances', '/settings', '/availability'];
-      const pages = [
-        ...household.map((path) => `/households/${id}${path}`),
-        ...['/', '/account', '/account/delete', '/security', '/notification-settings'],
-        ...['/how-it-works', '/households/new', '/approve-device', '/paused'],
-      ];
-      for (const path of pages) {
-        await signIn(page, account, `/households/${id}`);
-        await page.goto(path);
-        await page.getByRole('button', { name: 'Sign out', exact: true }).click();
-        await expect(page).toHaveURL('/sign-in');
-        await page.goto(`/households/${id}`);
-        await expect(page).toHaveURL('/sign-in');
-      }
-    });
+    for (const [where, paths] of Object.entries(pages)) {
+      test(`signs out from any page that needs a sign-in, ${where}`, async ({
+        page,
+        context,
+        baseURL,
+        accounts,
+        account,
+      }) => {
+        await forceFlags(context, baseURL, flags);
+        await accounts.addSecondFactor(account.email);
+        const id = await accounts.addHousehold(account.email, 'Ash Lane');
+        for (const path of paths) {
+          await signIn(page, account, `/households/${id}`);
+          await page.goto(path.replace('[household]', id));
+          await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+          await expect(page).toHaveURL('/sign-in');
+          await page.goto(`/households/${id}`);
+          await expect(page).toHaveURL('/sign-in');
+        }
+      });
+    }
   });
 }
 
