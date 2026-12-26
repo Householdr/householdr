@@ -13,7 +13,7 @@ import { checkFactor, type Factor, type FactorFailure } from './factor';
 import { holdAccount, whileSignedIn } from './holds';
 import type { PasskeysContext } from './passkeys';
 import { giveRecoveryCodes, newRecoveryCodes } from './recovery-codes';
-import { currentSession, replacing, type Session } from './sessions';
+import { currentSession, endOtherSessions, replacing, type Session } from './sessions';
 import { appCode, useAppCode } from './two-factor-sign-in';
 
 /**
@@ -207,8 +207,9 @@ type FinishResult =
  * Finishes turning two-factor on, with one of the account's factors (ADR-0028 §3), the key of the
  * setup the page showed, and a code from the app that was set up with it, which the library checks:
  * from then on, a password sign-in asks for a code too, and the library starts a new session in
- * place of this one. The code works once, as one at sign-in does. It e-mails the member that
- * two-factor was turned on, in the same change (ADR-0010 §2, ADR-0014 §2, §7).
+ * place of this one. The code works once, as one at sign-in does. The account's other devices are
+ * signed out (ADR-0037 §1, clarification), and the member is e-mailed that two-factor was turned on,
+ * in the same change (ADR-0010 §2, ADR-0014 §2, §7).
  */
 export async function finishTwoFactor(
   context: TwoFactorContext,
@@ -258,6 +259,7 @@ export async function finishTwoFactor(
     const replaced = await currentSession(auth, new Headers({ cookie: cookieHeader(cookies) }));
     if (!replaced.session) throw new Error('The library started no session in place of this one.');
     await replacedBy(replaced.session);
+    await endOtherSessions(tx, replaced.session);
     await queueAccountEmail(tx, context.queue, session.accountId, 'two-factor-on');
     return { ok: true, session: replaced.session, cookies } as const;
   });

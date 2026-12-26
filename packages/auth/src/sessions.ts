@@ -186,13 +186,21 @@ export async function signOutDevice(
 export async function signOutOtherDevices(context: SessionsContext, session: Session) {
   await context.db.transaction(async (tx) => {
     await holdAccount(tx, session.accountId);
-    await tx
-      .delete(deviceRequests)
-      .where(and(eq(deviceRequests.accountId, session.accountId), isNull(deviceRequests.usedAt)));
-    await tx
-      .delete(sessions)
-      .where(and(eq(sessions.userId, session.accountId), ne(sessions.id, session.id)));
+    await endOtherSessions(tx, session);
   });
+}
+
+/**
+ * The same within the change `tx`, which holds the account already: turning two-factor on does it too,
+ * so that two factors count for every session (ADR-0037 §1, clarification).
+ */
+export async function endOtherSessions(tx: Transaction, session: Session) {
+  await tx
+    .delete(deviceRequests)
+    .where(and(eq(deviceRequests.accountId, session.accountId), isNull(deviceRequests.usedAt)));
+  await tx
+    .delete(sessions)
+    .where(and(eq(sessions.userId, session.accountId), ne(sessions.id, session.id)));
 }
 
 /**

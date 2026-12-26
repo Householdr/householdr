@@ -334,6 +334,10 @@
     "note": "After security.two-factor-intro, whose subject 'it' is; also what someone reads before turning it off (ADR-0037 §1). Only shown to accounts with a password.",
     "needsReview": ["nl"]
   },
+  "security.two-factor-signs-out": {
+    "note": "After security.two-factor-powers, only while it is off: 'it' is two-factor authentication. What someone reads before turning it on (ADR-0037 §1, clarification).",
+    "needsReview": ["nl"]
+  },
   "security.two-factor-on": {
     "note": "The section's state, and the status message once it was turned on.",
     "needsReview": ["nl"]
@@ -1415,11 +1419,27 @@
     "needsReview": ["nl"]
   },
   "shares.private": {
-    "note": "Shown to members who aren't heads: who sees their share (ADR-0018 §4).",
+    "note": "Shown to members who aren't heads: who sees their share (ADR-0018 §4) and what a head set for them on tasks (ADR-0039 §1).",
     "needsReview": ["nl"]
   },
   "shares.private-child": {
-    "note": "Shown to children: who sees their share (ADR-0018 §4, ADR-0012 §3). 'Parents' are the members with parental responsibility for the child.",
+    "note": "Shown to children: who sees their share (ADR-0018 §4, ADR-0012 §3) and what a head set for them on tasks, the three of 'shares.limits' (ADR-0039 §1). 'Parents' are the members with parental responsibility for the child.",
+    "needsReview": ["nl"]
+  },
+  "shares.limits": {
+    "note": "Label, on the shares page, of what a head set for {name} on some tasks; the member sees their own, and a child's parents the child's (ADR-0039 §1).",
+    "needsReview": ["nl"]
+  },
+  "shares.limits-bound": {
+    "note": "{tasks} is a list of task names. The words of 'task.constraint-bound'.",
+    "needsReview": ["nl"]
+  },
+  "shares.limits-excluded": {
+    "note": "{tasks} is a list of task names. The words of 'task.constraint-excluded'.",
+    "needsReview": ["nl"]
+  },
+  "shares.limits-allowed": {
+    "note": "{tasks} is a list of task names a child may do below their minimum age. The words of 'task.constraint-allowed'.",
     "needsReview": ["nl"]
   },
   "shares.default": {
