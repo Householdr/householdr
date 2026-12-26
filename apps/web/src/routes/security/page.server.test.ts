@@ -11,6 +11,7 @@ import {
 import {
   addTestPasskey,
   createTestAccount,
+  giveTestRecoveryCodes,
   lastTestRecoveryCode,
   testAuthenticator,
   testPasskeyFactor,
@@ -323,6 +324,10 @@ describe('the security page’s passkeys (ADR-0010 §2, §6)', () => {
     ]);
   };
 
+  /** One of ten new recovery codes of the session's account. */
+  const codeOf = async ({ accountId }: { accountId: string }) =>
+    (await giveTestRecoveryCodes(context, accountId))[0] ?? '';
+
   it('lists the passkeys, named after their device, while changes are open', async () => {
     const { session, cookie } = await signedInHere();
     expect(
@@ -349,7 +354,11 @@ describe('the security page’s passkeys (ADR-0010 §2, §6)', () => {
     expect(isActionFailure(asked.returned) && [asked.returned.status, asked.returned.data]).toEqual(
       [400, { change: 'remove-passkey', factor: 'factor', passkey: id }],
     );
-    const wrong = { passkey: id, 'factor-password': 'not the password' };
+    const wrong = {
+      passkey: id,
+      'factor-password': 'not the password',
+      'factor-code': await codeOf(session),
+    };
     const refused = await submit('removePasskey', session, wrong);
     expect(isActionFailure(refused.returned) && refused.returned).toMatchObject({
       status: 403,
@@ -359,7 +368,15 @@ describe('the security page’s passkeys (ADR-0010 §2, §6)', () => {
     expect(JSON.stringify(refused.returned)).not.toContain('not the password');
     expect((await loadFor({ session })).passkeys).toHaveLength(1);
 
-    const removed = await submit('removePasskey', session, { passkey: id, ...factor });
+    // The password needs a recovery code too, as the account has a passkey (ADR-0037 §1).
+    const withPassword = { passkey: id, ...factor };
+    const coded = await submit('removePasskey', session, withPassword);
+    expect(isActionFailure(coded.returned) && coded.returned).toMatchObject({
+      status: 403,
+      data: { change: 'remove-passkey', factor: 'incorrect-code' },
+    });
+    const both = { ...withPassword, 'factor-code': await codeOf(session) };
+    const removed = await submit('removePasskey', session, both);
     expect(removed.returned).toEqual({ done: 'passkey-removed' });
     const again = await submit('removePasskey', session, { passkey: id, ...factor });
     expect(isActionFailure(again.returned) && again.returned).toMatchObject({
@@ -379,9 +396,10 @@ describe('the security page’s passkeys (ADR-0010 §2, §6)', () => {
       testPasswordFactor(password),
       authenticator,
     );
-    await addTestPasskey(context, session, cookie, client, testPasswordFactor(password));
+    const withCode = testPasswordFactor(password, await codeOf(session));
+    await addTestPasskey(context, session, cookie, client, withCode);
     const loaded = await loadFor({ session });
-    expect(loaded.factor).toEqual({ password: true, code: false, passkey: true });
+    expect(loaded.factor).toEqual({ password: true, code: 'recovery', passkey: true });
     const id = loaded.passkeys[1]?.id ?? '';
     const answer = await testPasskeyFactor(
       context,
@@ -422,7 +440,11 @@ describe('the security page’s passkeys (ADR-0010 §2, §6)', () => {
     );
     expect(created.ok).toBe(true);
     const id = (await loadFor({ session })).passkeys[0]?.id ?? '';
-    const refused = await submit('removePasskey', session, { passkey: id, ...factor });
+    const refused = await submit('removePasskey', session, {
+      passkey: id,
+      ...factor,
+      'factor-code': await codeOf(session),
+    });
     expect(isActionFailure(refused.returned) && refused.returned).toMatchObject({
       status: 403,
       data: { passkeys: 'head' },
@@ -458,7 +480,11 @@ describe('the security page’s passkeys (ADR-0010 §2, §6)', () => {
     expect(loaded).toMatchObject({ changeable: false, confirming: false, confirmFor: null });
     // Removing one asks for a factor instead, however old the sign-in (ADR-0028 §3).
     const id = loaded.passkeys[0]?.id ?? '';
-    const removed = await submit('removePasskey', session, { passkey: id, ...factor });
+    const removed = await submit('removePasskey', session, {
+      passkey: id,
+      ...factor,
+      'factor-code': await codeOf(session),
+    });
     expect(removed.returned).toEqual({ done: 'passkey-removed' });
 
     const wrong = await submit('confirm', session, { password: 'not the password' });
@@ -567,8 +593,11 @@ describe('the security page’s two-factor (ADR-0010 §2, §3, §6)', () => {
   it('isn’t there without TOTP keys, for an account that has it off', async () => {
     const person = await signedInHere();
     const locals = { session: person.session };
+    expect((await loadFor(locals)).twoFactorOffered).toBe(true);
     const loaded = await withoutKeys(() => loadFor(locals));
-    expect(loaded).toMatchObject({ twoFactor: null, factor: { password: true, code: false } });
+    expect(loaded).toMatchObject({ twoFactor: null, factor: { password: true, code: null } });
+    // So the page says beforehand what a password means for heads and guardians (ADR-0037 §1).
+    expect(loaded.twoFactorOffered).toBe(false);
     for (const action of ['startTwoFactor', 'finishTwoFactor'] as const) {
       const { thrown } = await withoutKeys(() => send(action, person, factor));
       expect([action, isHttpError(thrown, 404)]).toEqual([action, true]);
@@ -586,7 +615,7 @@ describe('the security page’s two-factor (ADR-0010 §2, §3, §6)', () => {
     const locals = { session: on.session };
     expect(await withoutKeys(() => loadFor(locals))).toMatchObject({
       twoFactor: { on: true },
-      factor: { code: true },
+      factor: { code: 'either' },
       confirmWithCode: true,
     });
   });
@@ -706,7 +735,7 @@ describe('the security page’s two-factor (ADR-0010 §2, §3, §6)', () => {
     expect(loaded).toMatchObject({
       changeable: false,
       confirmWithCode: true,
-      factor: { password: true, code: true, passkey: false },
+      factor: { password: true, code: 'either', passkey: false },
     });
     const withoutCode = await send('confirm', on, { password });
     expect(isActionFailure(withoutCode.returned) && withoutCode.returned).toMatchObject({

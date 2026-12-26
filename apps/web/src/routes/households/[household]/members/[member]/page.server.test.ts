@@ -113,7 +113,7 @@ describe('correcting a profile (ADR-0012 §6)', () => {
     });
     expect(await keptConsents(test.context.db, householdId)).toMatchObject([
       {
-        text: 'I have parental responsibility for this child, and I agree to them using Householdr.',
+        text: 'I have parental responsibility for this child, and I want them to have a child’s profile.',
         language: 'en',
       },
     ]);

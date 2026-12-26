@@ -8,14 +8,18 @@ import {
   type Database,
   type Transaction,
 } from '@householdr/db';
+import { parseCookies } from 'better-auth/cookies';
 import { and, eq, gt, isNull, lte, ne } from 'drizzle-orm';
 import * as v from 'valibot';
-import type { Auth } from './auth';
+import { sessionYearEnds, unusedSessionEnds, type Auth } from './auth';
 import { cookieHeader, cookiesFrom, type Cookie } from './cookies';
 import { holdAccount } from './holds';
 
 /** The session's cookie (ADR-0017 §4): a request without it has no session to look up. */
 export const sessionCookie = '__Host-householdr.session_token';
+
+/** How the session's cookie is set, as the library sets it on signing in (`auth.ts`). */
+const cookieOptions = { path: '/', secure: true, httpOnly: true, sameSite: 'lax' } as const;
 
 /** Who a request is signed in as, and in which session. */
 export interface Session {
@@ -25,23 +29,61 @@ export interface Session {
   culture: string;
 }
 
+const day = Temporal.Duration.from({ hours: 24 });
+
+/**
+ * When a session used `now` ends: 30 days later (ADR-0010 §6), and at most a year after it was
+ * started (ADR-0037 §2). Null while that needs no writing: it was used in the last day.
+ */
+function extendedTo(
+  { createdAt, updatedAt, expiresAt }: { createdAt: Date; updatedAt: Date; expiresAt: Date },
+  now: Temporal.Instant,
+): Temporal.Instant | null {
+  const instant = (date: Date) => Temporal.Instant.fromEpochMilliseconds(date.getTime());
+  const unused = now.add(unusedSessionEnds);
+  const last = sessionYearEnds(createdAt);
+  const ends = Temporal.Instant.compare(unused, last) < 0 ? unused : last;
+  const dayLater = (from: Date, to: Temporal.Instant) =>
+    Temporal.Instant.compare(instant(from).add(day), to) <= 0;
+  // The day it was last used is kept too, also once it can't last any longer.
+  return dayLater(expiresAt, ends) || dayLater(updatedAt, now) ? ends : null;
+}
+
 /**
  * The session the request's cookies belong to, if it is still valid, and the cookies to set with
- * the response: a session in use is extended once a day, and one that ended is cleared
- * (ADR-0010 §6). The account's culture comes with the account the library looks up anyway.
+ * the response: a session in use is extended once a day (`extendedTo`), with a cookie that lasts as
+ * long, and one that ended is cleared (ADR-0010 §6). The account's culture comes with the account
+ * the library looks up anyway.
  */
 export async function currentSession(
   auth: Auth,
   headers: Headers,
 ): Promise<{ session: Session | null; cookies: Cookie[] }> {
   const { headers: set, response } = await auth.api.getSession({ headers, returnHeaders: true });
+  const cookies = cookiesFrom(set);
+  if (!response) return { session: null, cookies };
+  // The library dates and ends sessions by the real time, so this does too.
+  const now = Temporal.Now.instant();
+  const ends = extendedTo(response.session, now);
+  if (ends) {
+    const { internalAdapter } = await auth.$context;
+    const extended = await internalAdapter.updateSession(response.session.token, {
+      expiresAt: new Date(ends.epochMilliseconds),
+      updatedAt: new Date(now.epochMilliseconds),
+    });
+    // Signed out in the meantime.
+    if (!extended) return { session: null, cookies };
+    const value = parseCookies(headers.get('cookie') ?? '').get(sessionCookie) ?? '';
+    const maxAge = Math.floor(ends.since(now).total('seconds'));
+    cookies.push({ name: sessionCookie, value, options: { ...cookieOptions, maxAge } });
+  }
   return {
-    session: response && {
+    session: {
       id: response.session.id,
       accountId: response.user.id,
       culture: response.user.culture,
     },
-    cookies: cookiesFrom(set),
+    cookies,
   };
 }
 
@@ -144,13 +186,21 @@ export async function signOutDevice(
 export async function signOutOtherDevices(context: SessionsContext, session: Session) {
   await context.db.transaction(async (tx) => {
     await holdAccount(tx, session.accountId);
-    await tx
-      .delete(deviceRequests)
-      .where(and(eq(deviceRequests.accountId, session.accountId), isNull(deviceRequests.usedAt)));
-    await tx
-      .delete(sessions)
-      .where(and(eq(sessions.userId, session.accountId), ne(sessions.id, session.id)));
+    await endOtherSessions(tx, session);
   });
+}
+
+/**
+ * The same within the change `tx`, which holds the account already: turning two-factor on does it too,
+ * so that two factors count for every session (ADR-0037 §1, clarification).
+ */
+export async function endOtherSessions(tx: Transaction, session: Session) {
+  await tx
+    .delete(deviceRequests)
+    .where(and(eq(deviceRequests.accountId, session.accountId), isNull(deviceRequests.usedAt)));
+  await tx
+    .delete(sessions)
+    .where(and(eq(sessions.userId, session.accountId), ne(sessions.id, session.id)));
 }
 
 /**
@@ -203,7 +253,7 @@ export async function signOut(context: SessionsContext, session: Session): Promi
     {
       name: sessionCookie,
       value: '',
-      options: { path: '/', maxAge: 0, secure: true, httpOnly: true, sameSite: 'lax' },
+      options: { ...cookieOptions, maxAge: 0 },
     },
   ];
 }

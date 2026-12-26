@@ -55,7 +55,9 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page.getByRole('radio', { name: 'Adult' })).toBeChecked();
       // Only a child has these.
       const birthDate = page.getByLabel('Birth date');
-      const consent = page.getByRole('checkbox', { name: 'I have parental responsibility' });
+      const consent = page.getByRole('checkbox', {
+        name: 'I have parental responsibility for this child, and I want them to have a child’s profile.',
+      });
       await expect(birthDate).toBeHidden();
       await expect(consent).toBeHidden();
       if (javaScriptEnabled) await expectAccessible(page, 'an adult’s profile');
@@ -69,7 +71,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(summary).toBeFocused();
       await expect(summary.getByRole('link')).toHaveText([
         'Enter their birth date, no later than today.',
-        'To make them a child, confirm that you have parental responsibility for them and agree to them using Householdr.',
+        'To make them a child, confirm that you have parental responsibility for them and want them to have a child’s profile.',
       ]);
       // What was entered stays (UI-10).
       await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue('Sammy');
@@ -157,7 +159,9 @@ test('a child’s form can still be saved after another device made them an adul
   const id = await household(accounts, account.email);
   await signIn(page, account, `/households/${id}`);
   await page.getByRole('link', { name: 'Correct Sam’s profile' }).click();
-  const consent = page.getByRole('checkbox', { name: 'I have parental responsibility' });
+  const consent = page.getByRole('checkbox', {
+    name: 'I have parental responsibility for this child, and I want them to have a child’s profile.',
+  });
   await page.getByRole('radio', { name: 'Child' }).check();
   await expect(page.getByText('their invitation link stops working')).toBeVisible();
   await page.getByLabel('Birth date').fill('2016-03-01');
@@ -194,7 +198,7 @@ test('a child’s form can still be saved after another device made them an adul
   await expect(
     page.getByRole('region', { name: 'Saving didn’t work' }).getByRole('link'),
   ).toHaveText([
-    'To make them a child, confirm that you have parental responsibility for them and agree to them using Householdr.',
+    'To make them a child, confirm that you have parental responsibility for them and want them to have a child’s profile.',
   ]);
   await entered();
   await consent.check();

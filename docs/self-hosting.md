@@ -25,7 +25,9 @@ instance stores and for how long is in [ADR-0012](adr/0012-privacy-and-data-prot
 and who receives data in §8. An instance connects out to three parties only: your SMTP provider, the
 browser push services your members' devices use, and Have I Been Pwned for the breached-password
 check (`BREACHED_PASSWORD_CHECK`), which gets the first five characters of a password's hash. Set
-`PRIVACY_URL` to your notice's address, and the app links to it.
+`PRIVACY_URL` to your notice's address, and the app links to it. Heads are asked to pass that link on
+to people they add, who may have no account, so give your notice a section for them: "If someone added
+you".
 
 ## What you need
 
@@ -65,7 +67,8 @@ Every setting is explained in the file itself. With Compose, set at least:
 - **`TOTP_ENCRYPTION_KEYS`** and **`TOTP_ENCRYPTION_KEY_CURRENT`**, for two-factor authentication:
   `1:` followed by a key from `openssl rand -base64 32`, and `1`. With a key of fewer than 43
   characters, `web` doesn't start. Leave both empty for an instance without two-factor: it isn't
-  offered then, and heads secure their account with a passkey. Once someone has two-factor on, keep
+  offered then, and only heads without a password, who sign in with a passkey, can do what heads do.
+  Once someone has two-factor on, keep
   the keys, and a copy of them: see [Backups](#backups). To change one later, see
   [Changing a two-factor key](#changing-a-two-factor-key).
 - **`SMTP_HOST`**, **`SMTP_PORT`**, **`SMTP_USER`**, **`SMTP_PASSWORD`** and **`MAIL_FROM`**.
@@ -96,6 +99,10 @@ Put both lines in `.env`, with `VAPID_SUBJECT` set to an address where push serv
 such as `mailto:admin@example.org`. Keep the same keys for as long as the instance runs, unless the
 private one may have got out: with new keys, push shows as off on every device and nothing arrives
 until its holder turns it on there again.
+
+The app asks people to agree before push goes on for a device, and says through which companies messages
+go and what the risk is ([ADR-0014](adr/0014-notifications-and-reminders.md) §7). Your privacy notice has
+to say the same. Without the keys, push isn't offered.
 
 ## 3. Start it
 
@@ -144,7 +151,8 @@ Then run `docker compose up -d`, and keep a copy of both: see [Backups](#backups
 From then on, the new key encrypts what is saved. What the old key encrypted stays as it is, so keep
 the old key: without it, the codes of everyone who set two-factor up with it can't be checked. A
 member's authenticator app moves to the new key only when they turn two-factor off and on again. A head
-without a passkey adds one first, because they can't turn two-factor off without it.
+without a passkey adds one first, because they can't turn two-factor off without it. While it is off,
+what only heads and guardians can do waits for them.
 
 This counts the accounts that still need each version:
 
@@ -235,6 +243,10 @@ until a year after the suspension ended.
   you lift the suspension.
 - **`only guardian of`**: profiles of children without another guardian.
 
+For `misuse`, write to the account's address yourself, as the app sends it nothing: what happened, which
+rule it is about, how long it lasts and how to object, never who reported it. After a take-over or lost
+access, send nothing ([ADR-0039](adr/0039-what-our-policies-promise.md) §4).
+
 `suspend`, `lift` and `invite-head` take the account by its address, with `--email`, or by its id, with
 `--account <id>`. `suspend` prints the id, and the list of suspensions below shows it. An address can
 change; the id doesn't. Neither is proof of who someone is.
@@ -319,6 +331,52 @@ account get one, a day later: that the household has closed, not who closed it o
 
 The file holds everything about the account. Hand it over in a way only they can open, not by e-mail
 to the account's address, and then delete it.
+
+## Deleting the profile of someone without an account
+
+Someone in a household may have no account: a head added them without one, or their account was
+unlinked or deleted. If they object to their profile, you can delete it
+([ADR-0012](adr/0012-privacy-and-data-protection.md) §6). So can a head in the app, if it never had an
+account. Do it once you are certain who asks, within a month. For a child, a guardian asks. Until you
+are certain, don't say whether there is a profile.
+
+Ask for the name they go by in the household and the e-mail address of a member who has an account.
+This lists the profiles that could be theirs, former members' included:
+
+```sh
+docker compose exec postgres psql --username postgres --dbname householdr --command "
+  select m.household_id as household, m.id as member, m.name, m.role, m.left_at, m.had_account
+  from members m join members other on other.household_id = m.household_id
+  join auth.accounts a on a.id = other.account_id
+  where a.email = 'person@example.org' and m.name ilike '%Sam%'
+  and m.name <> '' and m.account_id is null and m.former_account_id is null"
+```
+
+This only shows what deleting it would do, in ids and counts:
+
+```sh
+docker compose exec worker /nodejs/bin/node build/operator.js delete-profile --household <id> --member <id>
+```
+
+- **`had an account before`**: a head may have unlinked it, for instance because the wrong person had
+  accepted the invitation. So having had the account isn't enough. Be as sure as you can that you are
+  talking to the person the profile is about: by something only they know, and by the address of that
+  account. Its holder got an e-mail when it was unlinked. The app doesn't keep which account it was.
+- **`Consent records kept for a year`**: the proof that a guardian agreed to the use of a child's data,
+  with the child's name and birth date.
+- **`Guardians with a say`**: the accounts of a child's guardians. If one of them may disagree with
+  whoever asks, settle that first: the command doesn't
+  ([ADR-0029](adr/0029-guardians-approve-changes-to-a-childs-profile.md)).
+
+Tell the person that first, and that it can't be undone. Add `--confirm` to do it. They are no longer in
+the household, and their name is gone from it. What they did stays as a former member's, because the
+others' balances depend on it. If they were still a member, the heads see in the app that a membership
+ended, not why. Nobody gets an e-mail about it, so tell them when it is done.
+
+It refuses a profile that an account is linked to (`has-account`), also a former member's whose account
+is still there. Its holder does this in the app: they leave the household,
+choose to show as “Former member” or delete their account. When
+the account is suspended, use `leave` or `delete`, [as above](#suspending-an-account).
 
 ## Signing everyone out
 
@@ -493,4 +551,6 @@ cause, such as a damaged or incomplete dump, and run the same commands again: th
 database and creates it anew each time.
 
 A dump also brings back the sessions that were in it: after restoring one from before you
-[signed everyone out](#signing-everyone-out), do that again.
+[signed everyone out](#signing-everyone-out), do that again. The same goes for what you did by hand
+since the dump, such as suspending or deleting an account or changing who guards a child: go through
+your notes.

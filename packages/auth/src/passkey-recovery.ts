@@ -12,7 +12,13 @@ import { AccountGone, holdAccount } from './holds';
 import { accountRecovering, hashOf, resetLinkId } from './links';
 import { challengeHeaders } from './passkey-sign-up';
 import type { PasskeysContext } from './passkeys';
-import { checkLinkCode, linkAccount, linkCode, type LinkCodeFailure } from './password-reset';
+import {
+  checkLinkCode,
+  codeForLink,
+  linkAccount,
+  linkCode,
+  type LinkCodeFailure,
+} from './password-reset';
 import type { NewCodes } from './recovery-codes';
 import type { Client, SignInContext } from './sign-in';
 import { knowOnlyThisBrowser } from './known-browsers';
@@ -58,8 +64,8 @@ type RecoveryOptionsResult =
 /**
  * Starts registering a new passkey with the token of a reset link, for someone who lost theirs
  * (ADR-0010 §8): a challenge for the browser, which works once and for five minutes, and only with
- * this link. If the account has two-factor on, it needs a code from the app or a recovery code
- * first, as a new password does, checked and counted in the same way. The link stays as it is.
+ * this link. It needs a code from the app or a recovery code first where a new password does
+ * (ADR-0037 §1), checked and counted in the same way. The link stays as it is.
  */
 export async function recoveryPasskeyOptions(
   context: PasskeysContext,
@@ -114,7 +120,7 @@ type RecoverResult =
   | ({ ok: true } & NewCodes)
   /** The link was used already, has expired, or never was one. */
   | { ok: false; error: 'expired' }
-  /** Two-factor was turned on since the challenge was given, so a code is needed now. */
+  /** The link came to need a code since the challenge was given (`codeForLink`). */
   | { ok: false; error: 'needs-code' }
   /** Not a passkey made for the challenge this link was given, or the challenge expired. */
   | { ok: false; error: 'failed' };
@@ -161,8 +167,10 @@ export async function recoverWithPasskey(
     newCodes = await context.db.transaction(async (tx) => {
       await forgetEmailChanges(tx, accountId);
       // From here on no session starts, and a change that puts one in place of another is done.
-      const { totp } = await holdAccount(tx, accountId);
-      if (totp && !withCode) throw new NotRecovered('needs-code');
+      await holdAccount(tx, accountId);
+      if (!withCode && (await codeForLink({ db: tx, clock: context.clock }, link))) {
+        throw new NotRecovered('needs-code');
+      }
       // The library works through this transaction too.
       const auth = createAuth({ db: tx, ...librarySettings(context.auth), clearExpired: false });
       const codes = byCode

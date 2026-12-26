@@ -48,7 +48,7 @@ describe('the page for getting back in with a recovery code (ADR-0030 §1)', () 
     });
     const [[name, token]] = set.mock.calls as [[string, string]];
     expect(name).toBe('__Host-householdr.reset');
-    expect(await resetLink(test.context, token)).toEqual({ email, code: false, undoes: false });
+    expect(await resetLink(test.context, token)).toEqual({ email, code: null, undoes: false });
   });
 
   it('goes to the page that says the account is suspended, after a right code (ADR-0018 §8)', async () => {

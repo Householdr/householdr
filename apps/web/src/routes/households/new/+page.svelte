@@ -53,14 +53,16 @@
     <p>
       {data.twoFactorOffered
         ? m['new-household.two-factors']()
-        : m['new-household.two-factors-passkey']()}
+        : m['new-household.two-factors-not-offered']()}
     </p>
-    <a
-      href={resolve('/security')}
-      class="flex min-h-11 items-center self-start underline underline-offset-4"
-    >
-      {m['household.two-factors-link']()}
-    </a>
+    {#if data.twoFactorOffered}
+      <a
+        href={resolve('/security')}
+        class="flex min-h-11 items-center self-start underline underline-offset-4"
+      >
+        {m['household.two-factors-link']()}
+      </a>
+    {/if}
   {/if}
 
   <a href={resolve('/')} class="flex min-h-11 items-center self-start underline underline-offset-4">

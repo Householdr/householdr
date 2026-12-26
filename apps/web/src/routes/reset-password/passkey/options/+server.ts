@@ -5,8 +5,8 @@ import { requireSameOrigin } from '#lib/server/same-origin.js';
 import type { RequestHandler } from './$types';
 
 /**
- * Starts registering a new passkey with a reset link (ADR-0010 §8), with a code while two-factor is
- * on: what the browser needs to make it, in WebAuthn's JSON form. A WebAuthn step needs JavaScript
+ * Starts registering a new passkey with a reset link (ADR-0010 §8), with a code as a new
+ * password (ADR-0037 §1): what the browser needs to make it, in WebAuthn's JSON form. A WebAuthn step needs JavaScript
  * anyway, so it is an endpoint rather than a form action (ADR-0023 §2, clarification).
  */
 export const POST: RequestHandler = async ({ request, url, cookies }) => {

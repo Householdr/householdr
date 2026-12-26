@@ -159,6 +159,7 @@ describe('a household’s page (ADR-0007 §1)', () => {
         },
       ],
       mayAddMembers: false,
+      privacy: null,
       mayLeave: true,
       mayChangeSettings: false,
       mayStart: false,
@@ -194,7 +195,17 @@ describe('a household’s page (ADR-0007 §1)', () => {
     const membership = withTwoFactor(await founded());
     expect(await opened({ membership })).toMatchObject({
       mayAddMembers: true,
+      privacy: null,
     });
+  });
+
+  it('has the privacy policy for a head to pass on, where there is one (ADR-0012 §9)', async () => {
+    const membership = withTwoFactor(await founded());
+    vi.stubEnv('PRIVACY_URL', 'https://householdr.example.org/privacy');
+    expect(await opened({ flags: { onboarding: true }, membership })).toMatchObject({
+      privacy: 'https://householdr.example.org/privacy',
+    });
+    vi.unstubAllEnvs();
   });
 
   it('lets a head start it while in setup, then says when the first plan comes (ADR-0007 §3)', async () => {
@@ -274,7 +285,7 @@ describe('a household’s page (ADR-0007 §1)', () => {
       },
     ]);
     expect(m['household.child-consent']()).toBe(
-      'I have parental responsibility for this child, and I agree to them using Householdr.',
+      'I have parental responsibility for this child, and I want to add a profile for them.',
     );
   });
 

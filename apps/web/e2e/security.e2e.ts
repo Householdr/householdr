@@ -253,6 +253,7 @@ test('adding a passkey and setting up two-factor fit 320 px, also with text at 2
   await twoFactor.getByRole('button', { name: 'Turn on two-factor authentication' }).click();
   await twoFactor.getByLabel('Code from the app').fill('123456');
   await twoFactor.getByLabel('Your current password').fill('not the password');
+  await twoFactor.getByLabel('One of your recovery codes').fill('AAAA-AAAA-AAAA-AAAA');
   await fits('setting up two-factor');
   await twoFactor.getByRole('button', { name: 'Turn on', exact: true }).click();
   await expect(twoFactor.getByRole('region')).toBeVisible();

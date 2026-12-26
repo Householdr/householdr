@@ -38,12 +38,19 @@
     if (form?.error === 'breached') return m['reset.breached']();
     return undefined;
   });
-  /** Why the code wasn't taken, in words, when two-factor is on (ADR-0010 §8). */
-  const codeProblem = $derived.by(() => {
-    if (form?.error === 'needs-code') return m['reset.needs-code']();
-    if (form?.error === 'incorrect-code') return m['reset.incorrect-code']();
+  /** Whether only a recovery code is taken: the account has a passkey but no two-factor (ADR-0037 §1). */
+  const recoveryOnly = $derived(data.code === 'recovery');
+  /** Why a code wasn't taken, in words. */
+  const codeProblemOf = (error: string | undefined) => {
+    if (error === 'needs-code') {
+      return recoveryOnly ? m['reset.needs-recovery-code']() : m['reset.needs-code']();
+    }
+    if (error === 'incorrect-code') {
+      return recoveryOnly ? m['sign-in-code.incorrect-recovery']() : m['reset.incorrect-code']();
+    }
     return undefined;
-  });
+  };
+  const codeProblem = $derived(codeProblemOf(form?.error));
   /** After repeated wrong codes, how long until the next try (ADR-0010 §2, clarification). */
   const waitFor = (seconds: number) =>
     seconds < 60
@@ -53,15 +60,11 @@
   const expired = $derived(
     data.account === null || form?.error === 'expired' || passkey.problem?.error === 'expired',
   );
-  // Also when two-factor was turned on after the page was opened.
-  const asksCode = $derived(data.code || codeProblem !== undefined || wait !== undefined);
+  // Also when the link came to need one after the page was opened.
+  const asksCode = $derived(data.code !== null || codeProblem !== undefined || wait !== undefined);
 
   /** Why the code for the passkey wasn't taken, in words. */
-  const passkeyCodeProblem = $derived.by(() => {
-    if (passkey.problem?.error === 'needs-code') return m['reset.needs-code']();
-    if (passkey.problem?.error === 'incorrect-code') return m['reset.incorrect-code']();
-    return undefined;
-  });
+  const passkeyCodeProblem = $derived(codeProblemOf(passkey.problem?.error));
   /** Why no passkey was added, in words (CODE-13). */
   const passkeyProblem = $derived.by(() => {
     if (!passkey.problem) return undefined;
@@ -70,6 +73,12 @@
     if (passkey.problem.error === 'unsure') return m['reset.passkey-unsure']();
     return passkeyCodeProblem ?? m['reset.passkey-not-added']();
   });
+  const codeLabel = $derived(recoveryOnly ? m['sign-in-code.recovery-code']() : m['reset.code']());
+  const codeHint = $derived(
+    recoveryOnly
+      ? m['sign-in-code.recovery-code-hint']()
+      : `${m['sign-in-code.intro']()} ${m['reset.recovery-code-hint']()}`,
+  );
   // Not again once the server took one, while only the passkey is left to make.
   const passkeyAsksCode = $derived(!passkey.started && (asksCode || passkey.codeAsked));
 </script>
@@ -100,6 +109,9 @@
       <p class="wrap-break-word">{m['reset.account']({ email: data.account ?? '' })}</p>
       {#if data.undoes}
         <p>{m['reset.undoes']()}</p>
+      {/if}
+      {#if asksCode || passkeyAsksCode}
+        <p>{m['reset.no-codes']()}</p>
       {/if}
       {#key sent}
         {#if problem}
@@ -137,7 +149,7 @@
         {#if asksCode}
           <!-- One field for either code, told apart by its shape (ADR-0010 §2, §8). -->
           <div class="flex flex-col gap-2">
-            <Label for="code">{m['reset.code']()}</Label>
+            <Label for="code">{codeLabel}</Label>
             <Input
               id="code"
               name="code"
@@ -149,8 +161,7 @@
               aria-describedby={codeProblem ? 'code-hint code-problem' : 'code-hint'}
             />
             <p id="code-hint" class="text-sm text-muted-foreground">
-              {m['sign-in-code.intro']()}
-              {m['reset.recovery-code-hint']()}
+              {codeHint}
             </p>
             <FieldProblem id="code-problem" problem={codeProblem} />
           </div>
@@ -189,7 +200,7 @@
           {/if}
           {#if passkeyAsksCode}
             <div class="flex flex-col gap-2">
-              <Label for="passkey-code">{m['reset.code']()}</Label>
+              <Label for="passkey-code">{codeLabel}</Label>
               <Input
                 id="passkey-code"
                 bind:value={passkey.code}
@@ -203,8 +214,7 @@
                   : 'passkey-code-hint'}
               />
               <p id="passkey-code-hint" class="text-sm text-muted-foreground">
-                {m['sign-in-code.intro']()}
-                {m['reset.recovery-code-hint']()}
+                {codeHint}
               </p>
               <FieldProblem id="passkey-code-problem" problem={passkeyCodeProblem} />
             </div>

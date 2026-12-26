@@ -78,7 +78,7 @@ for (const javaScriptEnabled of [true, false]) {
       const name = adding(page).getByLabel('What needs doing');
       await expect(name).toHaveAttribute('aria-invalid', 'true');
       await expect(name).toHaveAccessibleDescription(
-        'For example, “Vacuum the living room”. Enter what needs doing, up to 100 characters.',
+        'For example, “Vacuum the living room”. Leave out health and other private information. Enter what needs doing, up to 100 characters.',
       );
       await expect(name).toHaveValue('   ');
       await expect(adding(page).getByLabel('How long it takes, in minutes')).toHaveValue('45');

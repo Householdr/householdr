@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, expectAccessible, signIn, test } from './fixtures';
+import { deviceOf, expect, expectAccessible, signIn, test } from './fixtures';
 
 // Heads set members' shares (ADR-0001 §4), which only they and the member see (ADR-0018 §4), from
 // the version they saw (ADR-0019 §5); once the household has started, the activity log shows whose
@@ -258,7 +258,9 @@ test('without head powers, a member sees only their own share', async ({
   await signIn(page, account, `/households/${id}`);
   await page.getByRole('link', { name: 'Shares' }).click();
   await expect(items(page)).toHaveText([/Robin \(you\).*100% this week, the default/]);
-  await expect(page.getByText('Only you and the household’s heads see your share.')).toBeVisible();
+  await expect(
+    page.getByText(/^Only you and the household’s heads see your share, and which tasks /),
+  ).toBeVisible();
   await expect(page.getByRole('textbox')).toHaveCount(0);
   await expect(page.getByRole('spinbutton')).toHaveCount(0);
   await expectAccessible(page);
@@ -281,4 +283,57 @@ test('a guardian also sees their own child’s share, which they can’t change'
   await expect(items(page)).toHaveText([/^Alex \(you\)/, /^Kim.*this week, by age/]);
   await expect(page.getByRole('spinbutton')).toHaveCount(0);
   await expectAccessible(page);
+});
+
+test('a member sees which tasks are always or never theirs, and nobody else’s (ADR-0039 §1)', async ({
+  page,
+  browser,
+  accounts,
+  account,
+}, testInfo) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  const alex = { email: `${testInfo.testId}-alex@example.org`, password: account.password };
+  await accounts.add(alex);
+  await accounts.addMember(alex.email, id, 'Alex');
+  for (const name of ['Dishes', 'Windows', 'Bins']) {
+    await accounts.addTask(id, { name, duration: 20, frequency: 'weekly' });
+  }
+  await signIn(page, account, `/households/${id}`);
+  const set = async (task: string, limits: Record<string, string>) => {
+    await page.goto(`/households/${id}/tasks`);
+    await page.getByRole('link', { name: `Edit ${task}` }).click();
+    const who = page.getByRole('group', { name: 'Who does it' });
+    for (const [member, label] of Object.entries(limits)) {
+      await who.getByLabel(member, { exact: true }).selectOption({ label });
+    }
+    await page.getByRole('button', { name: 'Save the task' }).click();
+    await expect(page.getByRole('status')).toHaveText('The task is saved.');
+  };
+  await set('Dishes', { Alex: 'Never theirs', Robin: 'Always theirs' });
+  await set('Windows', { Alex: 'Never theirs' });
+  await set('Bins', { Alex: 'Always theirs' });
+
+  const theirs = await deviceOf(browser, 'alex');
+  try {
+    const other = await theirs.newPage();
+    await signIn(other, alex, `/households/${id}`);
+    await other.goto(`/households/${id}/shares`);
+    await expect(items(other)).toHaveCount(1);
+    await expect(
+      other.getByRole('list', { name: 'Set by a head for Alex' }).getByRole('listitem'),
+    ).toHaveText([/^\s*Always theirs: Bins\s*$/, /^\s*Never theirs: Dishes and Windows\s*$/]);
+    await expect(other.getByRole('main')).not.toContainText('Robin');
+    // Read only.
+    await expect(other.getByRole('main').getByRole('button')).toHaveCount(0);
+    await expectAccessible(other, 'own limits');
+  } finally {
+    await theirs.close();
+  }
+  // A head's own, here; everyone's is on the tasks' pages.
+  await page.goto(`/households/${id}/shares`);
+  await expect(page.getByRole('list', { name: 'Set by a head for Robin' })).toContainText(
+    'Always theirs: Dishes',
+  );
+  await expect(page.getByText('Set by a head for Alex')).toHaveCount(0);
 });

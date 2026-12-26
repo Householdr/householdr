@@ -6,6 +6,7 @@ import {
   households,
   inHousehold,
   members,
+  taskConstraints,
   temporaryShares,
   type SetBeforeStart,
   type Transaction,
@@ -169,8 +170,10 @@ export async function startHousehold(
  * What heads set before the household started (ADR-0007 §2, ADR-0018 §5, clarifications): whose
  * share was set, as a share of their own or a temporary one, which only heads set (ADR-0001 §4),
  * the starting head's own included (ADR-0018 §4); which profiles without an account have days
- * away, which only a head acting for them plans (ADR-0018 §4); and whose profile a head corrected
- * (ADR-0012 §6), whose marks it clears. Ids only, in a fixed order.
+ * away, which only a head acting for them plans (ADR-0018 §4); whose profile a head corrected
+ * (ADR-0012 §6), whose marks it clears; and for whom a task has a constraint, which goes
+ * with a task removed since (ADR-0001 §3).
+ * Ids only, in a fixed order.
  */
 async function setBeforeStart(tx: Transaction): Promise<SetBeforeStart> {
   const temporaryShare = tx
@@ -205,9 +208,14 @@ async function setBeforeStart(tx: Transaction): Promise<SetBeforeStart> {
     .where(eq(members.correctedBeforeStart, true))
     .returning({ id: members.id, leftAt: members.leftAt });
   const profiles = corrected.filter((row) => row.leftAt === null).map((row) => row.id);
+  const limited = await tx
+    .selectDistinct({ id: taskConstraints.memberId })
+    .from(taskConstraints)
+    .orderBy(asc(taskConstraints.memberId));
   return {
     shares: shares.map((row) => row.id),
     daysAway: daysAway.map((row) => row.id),
     profiles: profiles.toSorted(),
+    limits: limited.map((row) => row.id),
   };
 }

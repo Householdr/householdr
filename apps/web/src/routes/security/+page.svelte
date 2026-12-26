@@ -50,7 +50,12 @@
     asking,
     afterChange,
   } = useFactor(
-    () => ({ form, password: data.factor.password, waitDays: data.waitDays }),
+    () => ({
+      form,
+      password: data.factor.password,
+      code: data.factor.code,
+      waitDays: data.waitDays,
+    }),
     passkeys,
   );
 
@@ -443,6 +448,12 @@
       {m['security.password']()}
     </h2>
     <p>{data.password.set ? m['security.password-intro']() : m['security.no-password']()}</p>
+    <!-- What a password means for a head's and a guardian's powers, before one is added (ADR-0037 §1). -->
+    {#if !data.twoFactorOffered}
+      <p>{m['security.password-no-two-factor']()}</p>
+    {:else if !data.password.set}
+      <p>{m['security.password-powers']()}</p>
+    {/if}
     {#key form}
       {#key passkeys.attempts}
         {#if passwordProblem}
@@ -641,7 +652,10 @@
       <h2 id="two-factor" tabindex="-1" bind:this={twoFactorHeading} class="text-lg font-semibold">
         {m['security.two-factor']()}
       </h2>
-      <p>{m['security.two-factor-intro']()}</p>
+      <p>{m['security.two-factor-intro']()} {m['security.two-factor-powers']()}</p>
+      {#if !data.twoFactor.on}
+        <p>{m['security.two-factor-signs-out']()}</p>
+      {/if}
       <p role="status">{twoFactorStatus}</p>
       {#key form}
         {#key passkeys.attempts}
