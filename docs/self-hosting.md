@@ -480,4 +480,6 @@ cause, such as a damaged or incomplete dump, and run the same commands again: th
 database and creates it anew each time.
 
 A dump also brings back the sessions that were in it: after restoring one from before you
-[signed everyone out](#signing-everyone-out), do that again.
+[signed everyone out](#signing-everyone-out), do that again. The same goes for what you did by hand
+since the dump, such as suspending or deleting an account or changing who guards a child: go through
+your notes.
