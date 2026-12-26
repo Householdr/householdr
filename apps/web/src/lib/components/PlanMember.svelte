@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { SubmitFunction } from '$app/forms';
+  import { snapshot } from '$app/navigation';
   import PlanItem from '#lib/components/PlanItem.svelte';
   import type { ShownItem, ShownMember } from '#lib/hooks/use-plan.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
@@ -34,6 +35,14 @@
   // Only how it starts: from then on it is open or not as its reader leaves it, whatever is sent or
   // loaded (ADR-0019 §4).
   let open = $state(untrack(() => member.startsOpen));
+  // Also after going to another page and back.
+  snapshot({
+    id: untrack(() => `list-${id}`),
+    capture: () => open,
+    restore: (was) => {
+      open = was;
+    },
+  });
 </script>
 
 {#if member.items.length > 0}

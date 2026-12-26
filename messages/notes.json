@@ -2543,7 +2543,11 @@
     "needsReview": ["nl"]
   },
   "plan.someone-else": {
-    "note": "Under a task of the plan: opens what involves someone else: who did it (plan.done-with-others, plan.mark-done), moving it to someone (plan.move) and offering it in a swap (plan.swap).",
+    "note": "Under a task of the reader's own in the plan: opens what involves someone else: who did it (plan.done-with-others, plan.mark-done), moving it to someone (plan.move) and offering it in a swap (plan.swap).",
+    "needsReview": ["nl"]
+  },
+  "plan.choose-who": {
+    "note": "As plan.someone-else, under a task of someone else's or that nobody has.",
     "needsReview": ["nl"]
   },
   "plan.mark-done": {

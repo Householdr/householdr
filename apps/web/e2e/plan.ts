@@ -11,7 +11,10 @@ export const unfold = async (list: Locator) => {
   await expect(list.getByRole('list')).toBeVisible();
 };
 
+/** What opens them, on the reader's own task and on any other. */
+const choices = /^\s*(Someone else\?|Choose who does it or did it)\s*$/;
+
 /** Opens or closes what involves someone else in `task`, folded as there is more than one choice. */
 export const toggleChoices = async (task: Locator) => {
-  await task.getByText('Someone else?', { exact: true }).click();
+  await task.getByText(choices).click();
 };

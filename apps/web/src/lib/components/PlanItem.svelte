@@ -106,13 +106,15 @@
       {@const check = item.check}
       <form
         method="POST"
-        action={check.action === 'undo' ? '?/undo' : '?/complete'}
+        action={check.action === 'undo' ? '?/undo' : check.doer ? '?/completeBy' : '?/complete'}
         data-send-anyway={check.action === 'undo' ? undefined : ''}
         use:enhance={submit(...(check.action === 'undo' ? afterUndo : afterDone))}
       >
         <input type="hidden" name="occurrence" value={item.occurrence} />
         {#if check.completion}
           <input type="hidden" name="completion" value={check.completion} />
+        {:else if check.doer}
+          <input type="hidden" name="doer" value={check.doer} />
         {/if}
         <!--
           A button announced as a checkbox, as a native one can't send its form without JavaScript
@@ -262,7 +264,7 @@
   {#if submit && several}
     <details bind:open={opened} class="print:hidden">
       <summary id="{key}-choices" class="min-h-11 cursor-pointer py-3 text-sm wrap-break-word">
-        {m['plan.someone-else']()}
+        {item.choices}
       </summary>
       <div class="flex flex-col ps-3">
         {@render folded(submit)}

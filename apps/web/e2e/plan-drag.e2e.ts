@@ -57,7 +57,7 @@ test.describe('a draft with Robin, a head, and Alex', () => {
     if (isMobile) {
       await expect(robins.getByText('Move to someone else')).toBeVisible();
       await expect(handles(page)).toHaveCount(0);
-      await expect(hint(page)).toHaveCount(0);
+      await expect(hint(page)).toBeHidden();
       return;
     }
     await expect(hint(page)).toBeVisible();

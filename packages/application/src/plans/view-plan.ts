@@ -116,6 +116,8 @@ export interface MemberPlan {
   id: string;
   name: string;
   role: Role;
+  /** Whether the member viewing acts for them, as a head does for a profile without an account. */
+  actsFor: boolean;
   /** In the order they can be done. */
   assignments: PlannedAssignment[];
 }
@@ -369,6 +371,9 @@ export async function viewPlan(context: HouseholdContext): Promise<ViewPlanResul
             id,
             name,
             role,
+            actsFor:
+              id !== context.member.id &&
+              can(context.member, { action: 'swaps.act', member: asMember(id) }),
             assignments: own
               .filter((row) => row.memberId === id)
               .map((row) => {

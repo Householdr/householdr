@@ -163,6 +163,7 @@
         takeBack={plan.takeBack}
         skipFeedback={plan.skipFeedback}
         drag={drag.current}
+        mayDrag={data.flags['drag-in-draft']}
       />
     </section>
   {/each}

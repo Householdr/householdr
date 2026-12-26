@@ -27,6 +27,7 @@
     takeBack,
     skipFeedback,
     drag,
+    mayDrag,
     heading = $bindable(),
   }: {
     week: ShownWeek;
@@ -54,6 +55,8 @@
     skipFeedback: (completion: string, ...targets: string[]) => void;
     /** Dragging a draft's tasks to other members, for whoever can. */
     drag: TaskDrag | undefined;
+    /** Whether whoever has a mouse can, once its code is there. */
+    mayDrag: boolean;
     /** The week's heading, which takes the focus once publishing takes its button with it. */
     heading?: HTMLElement;
   } = $props();
@@ -78,8 +81,16 @@
   {#if week.draft}
     <div class="flex flex-col gap-2 rounded-lg border p-4">
       <p>{week.draft}</p>
-      {#if dragging}
-        <p>{m['plan.drag']({ move: m['plan.move']() })}</p>
+      {#if mayDrag}
+        <!-- Its place is there from the start, so that nothing below it moves under a pointer. -->
+        <p
+          class={[
+            'hidden [@media(hover:hover)_and_(pointer:fine)]:block',
+            !dragging && 'invisible',
+          ]}
+        >
+          {m['plan.drag']({ move: m['plan.move']() })}
+        </p>
       {/if}
     </div>
   {/if}

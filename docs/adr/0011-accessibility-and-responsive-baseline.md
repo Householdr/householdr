@@ -71,6 +71,12 @@ task (marking a chore done, signing in, accepting a swap) is a release blocker.
 >   on a head's device. Pages outside a household, such as signing in, an invitation and the
 >   account's own, don't have it either.
 
+> **Clarification (2026-12-26):** the **plan** can be taken in at a glance. The reader's own tasks
+> are open; everyone else's are folded to the member's name and how far they are, and open in place.
+> What someone has to act on is never only in a folded list: tasks nobody has, swaps that wait for an
+> answer, and that tasks wait for approval, with the way there. In a wide window the lists stand
+> beside each other. On paper every list is open.
+
 ### 3. Respecting the user's settings
 
 | Setting | What we do |

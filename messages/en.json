@@ -810,6 +810,7 @@
   "plan.done-label": "Done: {task}, {day}",
   "plan.done-with-others": "Done together, or by someone else?",
   "plan.someone-else": "Someone else?",
+  "plan.choose-who": "Choose who does it or did it",
   "plan.mark-done": "Someone did it?",
   "plan.who": "Who did it?",
   "plan.mark-done-button": "Mark as done",

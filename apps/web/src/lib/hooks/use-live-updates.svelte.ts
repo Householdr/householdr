@@ -138,8 +138,8 @@ export function useLiveUpdates(household: () => string) {
       sent?.isConnected === true ||
       // Only a form that shows: a choice may have others folded in it. The plan's lists are open to be
       // read, not to choose in.
-      [...document.querySelectorAll('main details[open]:not([data-list]) form')].some((form) =>
-        form.checkVisibility(),
+      [...document.querySelectorAll('main details[open]:not([data-list]) form')].some(
+        (form) => !form.closest('details:not([open])'),
       ) ||
       // A load that fails would lose what waits to be sent (ADR-0019 §7).
       document.querySelector('main[data-unsent]') !== null ||

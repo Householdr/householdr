@@ -82,6 +82,8 @@ export interface WeekData {
   members: {
     id: string;
     name: string;
+    /** Whether the reader, a head, acts for them, as they have no account. */
+    actsFor: boolean;
     assignments: (ItemData & { cost: number | null; reason: Reason })[];
   }[];
   unassigned: (ItemData & { cause: UnassignedCause })[];
@@ -125,7 +127,8 @@ export interface ShownItem {
   /** Right after the reader did it, now and then: how it was for them (ADR-0003 §3b). */
   feedback: { completion: string; question: string } | null;
   /**
-   * On the reader's own task, while it can be marked done or once it is: the box that says whether
+   * On the reader's own task, and for a head on one of a member they act for or that nobody has,
+   * while it can be marked done or once it is: the box that says whether
    * it is, which ticks it with one tap or unticks it to undo it, when the reader may (ADR-0006 §4).
    */
   check: {
@@ -134,9 +137,13 @@ export interface ShownItem {
     label: string;
     /** What ticking or unticking it sends; none when the reader may not undo it. */
     action: 'complete' | 'undo' | null;
+    /** Who did it, when that isn't the reader: the member they mark it done for. */
+    doer: string | null;
     /** The completion unticking it undoes. */
     completion: string | null;
   } | null;
+  /** What opens the choices that involve someone else, where there is more than one. */
+  choices: string;
   /**
    * Marked done here without a connection (ADR-0019 §7), until the plan shows it: whether it was
    * sent since, and how to take it back, when no box does.
@@ -336,7 +343,7 @@ export function usePlan(
       id: member,
       name: member === you ? m['household.you']({ name }) : name,
     }));
-    const item = (row: ItemData, assignee: string | null) => {
+    const item = (row: ItemData, assignee: string | null, actsFor: boolean) => {
       // A task from an earlier week, carried over or floating on, can be done any day of this one:
       // its own date, in a week gone by, would only confuse (ADR-0002 §2, ADR-0004 §4).
       const earlier = row.date < week.start;
@@ -351,7 +358,11 @@ export function usePlan(
       const kept = !row.completion && offline.has(row.occurrence);
       const offer = row.swappable && data().swaps.find((swap) => swap.give === row.id);
       const offeredTo = offer && people.find((person) => person.id === offer.to.id);
-      const check: ShownItem['check'] = !own
+      // One tap for the reader's own, and for a head also for someone who can't do it themselves, and
+      // to pick up what nobody has (ADR-0006 §4).
+      const direct = own || actsFor;
+      const doer = own ? null : assignee;
+      const check: ShownItem['check'] = !direct
         ? null
         : row.completion
           ? {
@@ -359,9 +370,10 @@ export function usePlan(
               label,
               action: row.completion.mayUndo ? 'undo' : null,
               completion: row.completion.id,
+              doer,
             }
           : row.completable
-            ? { checked: kept, label, action: 'complete', completion: null }
+            ? { checked: kept, label, action: 'complete', completion: null, doer }
             : null;
       return {
         id: row.id,
@@ -384,6 +396,7 @@ export function usePlan(
               }
             : null,
         check,
+        choices: own ? m['plan.someone-else']() : m['plan.choose-who'](),
         waiting: kept
           ? {
               sent: !offline.waits(row.occurrence),
@@ -393,7 +406,7 @@ export function usePlan(
         complete:
           row.completable && !kept
             ? {
-                summary: own ? m['plan.done-with-others']() : m['plan.mark-done'](),
+                summary: direct ? m['plan.done-with-others']() : m['plan.mark-done'](),
                 label: m['plan.mark-done-label']({ task: row.task, day }),
                 choices: people.map((person) => ({
                   ...person,
@@ -496,14 +509,14 @@ export function usePlan(
               last?.assignment ? a.id === last.assignment : a.occurrence === last?.occurrence,
             ),
           items: member.assignments.map((a) => ({
-            ...item(a, member.id),
+            ...item(a, member.id, member.actsFor),
             points: a.cost === null ? null : m['plan.points']({ count: Math.round(a.cost) }),
             why: yours ? reasons[a.reason].you() : reasons[a.reason].other(member.name),
           })),
         };
       }),
       unassigned: week.unassigned.map((u) => ({
-        ...item(u, null),
+        ...item(u, null, true),
         points: null,
         why: causes[u.cause](),
       })),
