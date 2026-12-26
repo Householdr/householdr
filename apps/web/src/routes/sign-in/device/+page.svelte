@@ -81,6 +81,11 @@
       {m['change-child.title']()}
     </a>
   {:else}
-    <p><a href={resolve('/sign-in')} class="underline">{m['device.other-way']()}</a></p>
+    <a
+      href={resolve('/sign-in')}
+      class="flex min-h-11 items-center self-start underline underline-offset-4"
+    >
+      {m['device.other-way']()}
+    </a>
   {/if}
 </main>

@@ -96,7 +96,12 @@
 
     {#if expired}
       <p>{m['reset.expired']()}</p>
-      <p><a href={resolve('/forgot-password')} class="underline">{m['reset.ask-again']()}</a></p>
+      <a
+        href={resolve('/forgot-password')}
+        class="flex min-h-11 items-center self-start underline underline-offset-4"
+      >
+        {m['reset.ask-again']()}
+      </a>
     {:else}
       <p class="wrap-break-word">{m['reset.account']({ email: data.account ?? '' })}</p>
       {#if data.first}

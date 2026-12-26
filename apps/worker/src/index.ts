@@ -38,6 +38,7 @@ import {
   deleteOldSuspensions,
   forgetOldBrowsers,
   deleteOldAccountEmails,
+  instanceOrigin,
   sessionSecret,
 } from '@householdr/auth';
 import { deliverAccountEmail, type DeliveryContext } from './account-emails';
@@ -98,7 +99,7 @@ export async function startWorker(env: Environment = process.env) {
   const settings = {
     database: setting('DATABASE_URL'),
     healthPort: Number(setting('WORKER_HEALTH_PORT')),
-    origin: setting('ORIGIN'),
+    origin: instanceOrigin(setting('ORIGIN')),
     secret: sessionSecret(setting('SESSION_SECRET')),
     smtp: {
       host: setting('SMTP_HOST'),

@@ -36,7 +36,7 @@
               { household: household.id },
             )}
             data-sveltekit-reload={household.settingUp || undefined}
-            class="font-medium underline underline-offset-4"
+            class="flex min-h-11 items-center self-start font-medium wrap-anywhere underline underline-offset-4"
           >
             {household.name}
           </a>
@@ -59,7 +59,7 @@
           <li class="flex flex-col gap-1 p-4">
             <a
               href={resolve('/closed-households/[id]', { id: household.id })}
-              class="font-medium wrap-break-word underline underline-offset-4"
+              class="flex min-h-11 items-center self-start font-medium wrap-anywhere underline underline-offset-4"
             >
               {household.name}
             </a>
@@ -87,7 +87,12 @@
   >
     {m['account.title']()}
   </a>
-  <a href={resolve('/security')} class="underline underline-offset-4">{m['security.title']()}</a>
+  <a
+    href={resolve('/security')}
+    class="flex min-h-11 items-center self-start underline underline-offset-4"
+  >
+    {m['security.title']()}
+  </a>
   {#if data.mayChangeChild}
     <a
       href={resolve('/change-child')}

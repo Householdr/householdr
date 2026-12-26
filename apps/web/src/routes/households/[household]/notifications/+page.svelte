@@ -22,7 +22,10 @@
 <main class="mx-auto flex w-full max-w-lg flex-col gap-6 px-4 py-12">
   <h1 id="notifications" class="text-2xl font-semibold">{m['notifications.title']()}</h1>
   <p class="wrap-break-word">{m['notifications.intro']({ household: data.household })}</p>
-  <a href={resolve('/notification-settings')} class="self-start underline underline-offset-4">
+  <a
+    href={resolve('/notification-settings')}
+    class="flex min-h-11 items-center self-start underline underline-offset-4"
+  >
     {m['notifications.settings']()}
   </a>
 
@@ -46,7 +49,10 @@
     <p>{m['notifications.none']()}</p>
   {/if}
 
-  <a href={resolve('/households/[household]', params)} class="underline underline-offset-4">
+  <a
+    href={resolve('/households/[household]', params)}
+    class="flex min-h-11 items-center self-start underline underline-offset-4"
+  >
     {m['settings.back']()}
   </a>
 </main>
