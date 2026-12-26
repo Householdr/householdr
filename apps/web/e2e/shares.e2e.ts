@@ -264,7 +264,9 @@ test('without head powers, a member sees only their own share', async ({
   await signIn(page, account, `/households/${id}`);
   await page.getByRole('link', { name: 'Shares' }).click();
   await expect(items(page)).toHaveText([/Robin \(you\).*100% this week, the default/]);
-  await expect(page.getByText('Only you and the household’s heads see your share.')).toBeVisible();
+  await expect(
+    page.getByText(/^Only you and the household’s heads see your share, and which tasks /),
+  ).toBeVisible();
   await expect(page.getByRole('textbox')).toHaveCount(0);
   await expect(page.getByRole('spinbutton')).toHaveCount(0);
   await expectAccessible(page);
