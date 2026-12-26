@@ -46,6 +46,11 @@ export function weekdayName(day: number, locale: string) {
   return new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: 'UTC' }).format(date);
 }
 
+/** The day of the week of a day of the calendar, `YYYY-MM-DD`, in `locale`, such as “Monday”. */
+export function weekdayOn(day: string, locale: string) {
+  return new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: 'UTC' }).format(utc(day));
+}
+
 /** The month `month`, 1 for January to 12 for December, in `locale`. */
 export function monthName(month: number, locale: string) {
   const date = Date.UTC(2026, month - 1, 1);
