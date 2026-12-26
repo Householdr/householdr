@@ -128,7 +128,7 @@ test('a member hears of a swap offered to them, and its proposer of the answer',
     await other.goto(`/households/${id}/plan`);
     const swap = other.locator('details').filter({ hasText: 'Swap or hand off' }).first();
     await swap.getByText('Swap or hand off').click();
-    await swap.getByLabel('Offer it to').selectOption({ label: 'Robin, for nothing in return' });
+    await swap.getByLabel('Offer it for').selectOption({ label: 'Nothing in return, to Robin' });
     await swap.getByRole('button', { name: /^Offer: Dishes/ }).click();
     await expect(other.getByText('Dishes is offered. It moves once they accept.')).toBeVisible();
 

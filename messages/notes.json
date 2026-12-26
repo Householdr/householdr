@@ -3991,15 +3991,15 @@
     "needsReview": ["nl"]
   },
   "plan.swap-with": {
-    "note": "Label of the choice of whom to offer it to, and for what.",
+    "note": "Label of the choice of what to offer it for, and to whom: “Offer it for” followed by plan.swap-hand-off or plan.swap-trade.",
     "needsReview": ["nl"]
   },
   "plan.swap-hand-off": {
-    "note": "A choice: offer it to {name} for nothing in return (a hand-off).",
+    "note": "A choice under “Offer it for”: offer it to {name} for nothing in return (a hand-off). The name comes last, as it may be cut off on a phone.",
     "needsReview": ["nl"]
   },
   "plan.swap-trade": {
-    "note": "A choice: offer it to {name} for their task {task} on {day} (a trade). {day} is a weekday or 'any day this week'.",
+    "note": "A choice under “Offer it for”: offer it to {name} for their task {task} on {day} (a trade). {day} is a weekday or 'any day this week'. The name comes last, as it may be cut off on a phone.",
     "needsReview": ["nl"]
   },
   "plan.swap-button": {
@@ -4012,6 +4012,10 @@
   },
   "plan.swap-proposed": {
     "note": "Status once a task is offered: it moves only once the other accepts.",
+    "needsReview": ["nl"]
+  },
+  "plan.swap-offered": {
+    "note": "In a task's place in the plan, once the reader offered it in a swap, until it is answered. {name} is whom it is offered to.",
     "needsReview": ["nl"]
   },
   "plan.swaps": {
