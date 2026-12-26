@@ -7,17 +7,16 @@
   import { Button } from '#lib/components/ui/button/index.js';
   import { enhance } from '#lib/enhance.js';
   import type { ShownItem } from '#lib/hooks/use-plan.svelte.js';
-  import { moveFormId } from '#lib/hooks/use-task-drag.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
   import type { Attachment } from 'svelte/attachments';
 
   /**
    * A task in a week's plan: its day, its points for the reader, and why (ADR-0007 §5); once done,
-   * by whom, on which day, whether it waits for approval, and undoing it; while it can be, choosing
-   * who did it (ADR-0006 §4). The reader's own task has a box at the end of its name that ticks it
-   * done with one tap, or unticks it to undo it. A head can give it to someone else while it can be
-   * moved (ADR-0006 §2–§3), and whoever may offers it in a swap (ADR-0002 §5). In a draft, a
-   * head can drag it by its dots too.
+   * by whom, on which day, whether it waits for approval, and undoing it. The reader's own task has a
+   * box at the end of its name that ticks it done with one tap, or unticks it to undo it. What else
+   * can be done with it is folded, in one part when there is more than one: choosing who did it
+   * (ADR-0006 §4), giving it to someone else, for a head (ADR-0006 §2–§3), and offering it in a swap
+   * (ADR-0002 §5). In a draft, a head can drag it by its dots too.
    */
   let {
     item,
@@ -47,33 +46,75 @@
   let choosing = $derived(choiceProblem);
   const moveWarning = $derived(Boolean(item.move?.warning));
   let moving = $derived(moveWarning);
-  /** Once it is done: the box, Undo, or what says who did it. Once undone: the box, or the choice. */
+  const { complete, move, swap } = $derived(item);
+  /** Whether there is more than one such choice, so that they are folded together. */
+  const several = $derived([complete, move, swap].filter(Boolean).length > 1);
+  // Once done it is gone, so it is closed again when that is undone.
+  let opened = $derived(several && (choiceProblem || moveWarning));
+  /** What opens them, whichever there are. */
+  const choices = $derived([
+    `${key}-choices`,
+    `${key}-summary`,
+    `${key}-move-summary`,
+    `${key}-swap-summary`,
+  ]);
+  /** Once it is done: the box, Undo, or what says who did it. Once undone: the box, or the choices. */
   const afterDone = $derived([`${key}-check`, `${key}-undo`, `${key}-done`]);
-  const afterUndo = $derived([`${key}-check`, `${key}-summary`]);
-  /** Once moved, it is under its new member, with the choice closed again. */
-  const afterMove = $derived([`${key}-move-summary`]);
-  /** Once offered, what says so, or the choice again if it was answered at once. */
-  const afterSwap = $derived([`${key}-offered`, `${key}-swap-summary`]);
+  const afterUndo = $derived([`${key}-check`, ...choices]);
+  /** Once moved, it is under its new member, with the choices closed again. */
+  const afterMove = $derived(choices);
+  /** Once offered, what says so, or the choices if it was answered at once. */
+  const afterSwap = $derived([`${key}-offered`, ...choices]);
 </script>
 
-<li class="@container flex flex-col gap-2 p-4">
+<li class="@container flex flex-col px-4 pt-2 pb-1">
   <!-- Side by side only where there is room: with large text on a small screen, the button goes below
-       the name, and each value below its label (UI-16). -->
+       the name (UI-16). -->
   <div
     class="flex flex-col @min-[14rem]:flex-row @min-[14rem]:items-start @min-[14rem]:justify-between @min-[14rem]:gap-3"
   >
-    <span class="min-w-0 font-medium wrap-break-word">{item.task}</span>
+    <div class="flex min-w-0 flex-col">
+      <span class="font-medium wrap-break-word">{item.task}</span>
+      <!-- On one line where they fit; each says what it is without its label. -->
+      <dl class="flex flex-wrap gap-x-3 text-sm">
+        <div>
+          <dt class="sr-only">{m['plan.day']()}</dt>
+          <dd>
+            {#if item.anyDay}
+              {item.day}
+            {:else}
+              <time datetime={item.date}>{item.day}</time>
+            {/if}
+          </dd>
+        </div>
+        {#if item.times}
+          <!-- Set times, which everyone sees (ADR-0004 §4, ADR-0018 §3). -->
+          <div>
+            <dt class="sr-only">{m['plan.times-label']()}</dt>
+            <dd>{m['plan.times'](item.times)}</dd>
+          </div>
+        {/if}
+        {#if item.points !== null}
+          <div>
+            <dt class="sr-only">{m['plan.points-label']()}</dt>
+            <dd>{item.points}</dd>
+          </div>
+        {/if}
+      </dl>
+    </div>
     {#if item.check && submit}
       {@const check = item.check}
       <form
         method="POST"
-        action={check.action === 'undo' ? '?/undo' : '?/complete'}
+        action={check.action === 'undo' ? '?/undo' : check.doer ? '?/completeBy' : '?/complete'}
         data-send-anyway={check.action === 'undo' ? undefined : ''}
         use:enhance={submit(...(check.action === 'undo' ? afterUndo : afterDone))}
       >
         <input type="hidden" name="occurrence" value={item.occurrence} />
         {#if check.completion}
           <input type="hidden" name="completion" value={check.completion} />
+        {:else if check.doer}
+          <input type="hidden" name="doer" value={check.doer} />
         {/if}
         <!--
           A button announced as a checkbox, as a native one can't send its form without JavaScript
@@ -88,7 +129,7 @@
           aria-checked={check.checked}
           aria-label={check.label}
           disabled={check.action === null}
-          class="-ms-2 flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center gap-2 rounded-md px-2 text-sm focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-hidden disabled:cursor-default disabled:opacity-70 @min-[14rem]:ms-0 @min-[14rem]:-me-2 @min-[14rem]:-mt-2.5"
+          class="-ms-2 flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center gap-2 rounded-md px-2 text-sm focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-hidden disabled:cursor-default disabled:opacity-70 @min-[14rem]:ms-0 @min-[14rem]:-me-2"
         >
           {m['plan.done-button']()}
           <span
@@ -120,7 +161,7 @@
         draggable="true"
         aria-hidden="true"
         data-drag
-        class="-ms-3 flex size-11 shrink-0 cursor-grab items-center justify-center text-muted-foreground @min-[14rem]:ms-0 @min-[14rem]:-me-2 @min-[14rem]:-mt-2.5"
+        class="-ms-3 flex size-11 shrink-0 cursor-grab items-center justify-center text-muted-foreground @min-[14rem]:ms-0 @min-[14rem]:-me-2"
       >
         <svg viewBox="0 0 16 16" class="size-5" fill="currentColor">
           {#each [4, 8, 12] as y (y)}
@@ -131,27 +172,10 @@
       </span>
     {/if}
   </div>
-  <dl class="grid grid-cols-1 gap-x-3 gap-y-1 text-sm @min-[14rem]:grid-cols-[auto_minmax(0,1fr)]">
-    <dt class="text-muted-foreground">{m['plan.day']()}</dt>
-    <dd>
-      {#if item.anyDay}
-        {item.day}
-      {:else}
-        <time datetime={item.date}>{item.day}</time>
-      {/if}
-    </dd>
-    {#if item.times}
-      <!-- Set times, which everyone sees (ADR-0004 §4, ADR-0018 §3). -->
-      <dt class="text-muted-foreground">{m['plan.times-label']()}</dt>
-      <dd>{m['plan.times'](item.times)}</dd>
-    {/if}
-    {#if item.points !== null}
-      <dt class="text-muted-foreground">{m['plan.points-label']()}</dt>
-      <dd>{item.points}</dd>
-    {/if}
-    <dt class="text-muted-foreground">{m['plan.why']()}</dt>
-    <dd class="wrap-break-word">{item.why}</dd>
-  </dl>
+  <p class="pb-1 text-sm wrap-break-word text-muted-foreground">
+    <span class="sr-only">{m['plan.why']()}</span>
+    {item.why}
+  </p>
 
   {#if item.done}
     <!-- The day only for others, the time too for those it credits (ADR-0018 §3). -->
@@ -233,12 +257,33 @@
     </div>
   {/if}
 
-  {#if item.complete && submit}
+  {#if item.offered}
+    <p id="{key}-offered" tabindex="-1" class="font-medium wrap-break-word">{item.offered}</p>
+  {/if}
+
+  {#if submit && several}
+    <details bind:open={opened} class="print:hidden">
+      <summary id="{key}-choices" class="min-h-11 cursor-pointer py-3 text-sm wrap-break-word">
+        {item.choices}
+      </summary>
+      <div class="flex flex-col ps-3">
+        {@render folded(submit)}
+      </div>
+    </details>
+  {:else if submit}
+    <div class="print:hidden">
+      {@render folded(submit)}
+    </div>
+  {/if}
+</li>
+
+{#snippet folded(submit: (...targets: string[]) => SubmitFunction)}
+  {#if complete}
     <!-- Open when the choice needs changing, so the problem shows next to it (UI-10). -->
     <details bind:open={choosing}>
       <!-- Its own marker shows it opens, not leaves, and the padding makes it 44 px high (UI-8). -->
-      <summary id="{key}-summary" class="min-h-11 cursor-pointer py-2.5 wrap-break-word">
-        {item.complete.summary}
+      <summary id="{key}-summary" class="min-h-11 cursor-pointer py-3 text-sm wrap-break-word">
+        {complete.summary}
       </summary>
       <form
         method="POST"
@@ -251,12 +296,12 @@
         <fieldset
           id="{key}-who"
           tabindex="-1"
-          aria-describedby={item.complete.problem ? `${key}-who-problem` : undefined}
+          aria-describedby={complete.problem ? `${key}-who-problem` : undefined}
           class="flex min-w-0 flex-col"
         >
           <legend class="mb-1 font-semibold">{m['plan.who']()}</legend>
-          <FieldProblem id="{key}-who-problem" problem={item.complete.problem ?? undefined} />
-          {#each item.complete.choices as choice (choice.id)}
+          <FieldProblem id="{key}-who-problem" problem={complete.problem ?? undefined} />
+          {#each complete.choices as choice (choice.id)}
             <!-- The label around the box makes the whole line its target (UI-8). -->
             <label class="flex min-h-11 items-center gap-3">
               <input
@@ -270,19 +315,19 @@
             </label>
           {/each}
         </fieldset>
-        <Button type="submit" variant="outline" class="w-full" aria-label={item.complete.label}>
+        <Button type="submit" variant="outline" class="w-full" aria-label={complete.label}>
           {m['plan.mark-done-button']()}
         </Button>
       </form>
     </details>
   {/if}
 
-  {#if item.move && submit}
-    {@const { warning } = item.move}
+  {#if move}
+    {@const { warning } = move}
     <!-- Open with the warning, so going ahead is next to it (UI-10). -->
     <details bind:open={moving}>
       <!-- Its own marker shows it opens, not leaves, and the padding makes it 44 px high (UI-8). -->
-      <summary id="{key}-move-summary" class="min-h-11 cursor-pointer py-2.5 wrap-break-word">
+      <summary id="{key}-move-summary" class="min-h-11 cursor-pointer py-3 text-sm wrap-break-word">
         {m['plan.move']()}
       </summary>
       {#if warning}
@@ -296,7 +341,7 @@
           <p id="{key}-move-warning" class="wrap-break-word">{warning.said}</p>
           <input type="hidden" name="occurrence" value={item.occurrence} />
           <input type="hidden" name="assignment" value={item.id} />
-          <input type="hidden" name="version" value={item.move.version} />
+          <input type="hidden" name="version" value={move.version} />
           <input type="hidden" name="member" value={warning.member} />
           <input type="hidden" name="despiteRule" value="true" />
           <Button
@@ -311,20 +356,20 @@
           </Button>
         </form>
       {/if}
-      <!-- Dropping the task on a member's list sends this form too (`useTaskDrag`). -->
+      <!-- Dropping the task on a member's list sends this form too (`taskDrag`). -->
       <form
-        id={moveFormId(key)}
         method="POST"
         action="?/move"
+        data-move
         use:enhance={submit(...afterMove)}
         class="flex flex-col gap-4 pt-2"
       >
         <input type="hidden" name="occurrence" value={item.occurrence} />
         <input type="hidden" name="assignment" value={item.id} />
-        <input type="hidden" name="version" value={item.move.version} />
+        <input type="hidden" name="version" value={move.version} />
         <fieldset class="flex min-w-0 flex-col">
           <legend class="mb-1 font-semibold">{m['plan.move-to']()}</legend>
-          {#each item.move.choices as choice (choice.id)}
+          {#each move.choices as choice (choice.id)}
             <!-- The label around the button makes the whole line its target (UI-8). -->
             <label class="flex min-h-11 items-center gap-3">
               <input
@@ -339,21 +384,17 @@
             </label>
           {/each}
         </fieldset>
-        <Button type="submit" variant="outline" class="w-full" aria-label={item.move.label}>
+        <Button type="submit" variant="outline" class="w-full" aria-label={move.label}>
           {m['plan.move-button']()}
         </Button>
       </form>
     </details>
   {/if}
 
-  {#if item.offered}
-    <p id="{key}-offered" tabindex="-1" class="font-medium wrap-break-word">{item.offered}</p>
-  {/if}
-
-  {#if item.swap && submit}
+  {#if swap}
     <details>
       <!-- Its own marker shows it opens, not leaves, and the padding makes it 44 px high (UI-8). -->
-      <summary id="{key}-swap-summary" class="min-h-11 cursor-pointer py-2.5 wrap-break-word">
+      <summary id="{key}-swap-summary" class="min-h-11 cursor-pointer py-3 text-sm wrap-break-word">
         {m['plan.swap']()}
       </summary>
       <!-- Without JavaScript, the page that answers opens at the task, once it is offered. -->
@@ -365,11 +406,11 @@
       >
         <input type="hidden" name="occurrence" value={item.occurrence} />
         <input type="hidden" name="give" value={item.id} />
-        <input type="hidden" name="from" value={item.swap.from} />
+        <input type="hidden" name="from" value={swap.from} />
         <div class="flex flex-col gap-2">
           <Label for="{key}-swap-choice">{m['plan.swap-with']()}</Label>
           <NativeSelect id="{key}-swap-choice" name="choice" class="w-full" required>
-            {#each item.swap.members as member (member.id)}
+            {#each swap.members as member (member.id)}
               <optgroup label={member.name}>
                 {#each member.choices as choice (choice.value)}
                   <NativeSelectOption value={choice.value}>{choice.label}</NativeSelectOption>
@@ -378,10 +419,10 @@
             {/each}
           </NativeSelect>
         </div>
-        <Button type="submit" variant="outline" class="w-full" aria-label={item.swap.label}>
+        <Button type="submit" variant="outline" class="w-full" aria-label={swap.label}>
           {m['plan.swap-button']()}
         </Button>
       </form>
     </details>
   {/if}
-</li>
+{/snippet}

@@ -686,11 +686,30 @@
   "plan.gone": "There’s no draft to publish any more.",
   "plan.any-time": "Each task can be done any day of its week.",
   "plan.day": "Day",
+  "plan.next-draft": "Next week’s draft",
   "plan.any-day-this-week": "Any day this week",
   "plan.any-day-next-week": "Any day next week",
   "plan.points-label": "Points",
   "plan.why": "Why",
   "plan.nothing": "Nothing this week.",
+  "plan.list-waits": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} waits for approval",
+        "countPlural=other": "{count} wait for approval"
+      }
+    }
+  ],
+  "plan.list-tasks": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "{count} task", "countPlural=other": "{count} tasks" }
+    }
+  ],
+  "plan.list-done": "{done} of {count} done",
   "plan.unassigned": "Not given to anyone",
   "plan.unassigned-intro": "If one is still not given to anyone when the plan is published, it moves on to the next week or is dropped, as its task says. Nobody’s balance is charged for it.",
   "plan.reason.lowest-relative-load": "{name} had the least to do so far, for their share.",
@@ -790,6 +809,8 @@
   "plan.done-button": "Done",
   "plan.done-label": "Done: {task}, {day}",
   "plan.done-with-others": "Done together, or by someone else?",
+  "plan.someone-else": "Someone else?",
+  "plan.choose-who": "Choose who does it or did it",
   "plan.mark-done": "Someone did it?",
   "plan.who": "Who did it?",
   "plan.mark-done-button": "Mark as done",

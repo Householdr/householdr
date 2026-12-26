@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { toggleChoices } from './plan';
 
 // Swaps on the plan's page: a task handed off or traded for another, each member seeing what it does
 // to their own balance alone before they answer (ADR-0002 §5, clarification). `notifications.e2e.ts`
@@ -21,6 +22,7 @@ const offer = async (page: Page, task: string, to: string, choice: string | RegE
     .filter({ has: page.getByText('Swap or hand off') })
     .filter({ hasText: task })
     .first();
+  await toggleChoices(item);
   await item.getByText('Swap or hand off').click();
   // What it is for comes before whom, by member, so a long name cuts off neither.
   const option = item
@@ -181,6 +183,7 @@ for (const [size, viewport] of [
     await signIn(page, account, `/households/${id}`);
     await page.goto(`/households/${id}/plan`);
     const task = page.getByRole('listitem').filter({ hasText: 'Dishes' });
+    await toggleChoices(task);
     await task.getByText('Swap or hand off').click();
     await task.getByRole('button', { name: 'Offer: Dishes' }).dblclick();
 

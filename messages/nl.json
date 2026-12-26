@@ -686,11 +686,30 @@
   "plan.gone": "Er is geen concept meer om te publiceren.",
   "plan.any-time": "Elke taak kan op elke dag van de week waarin die staat.",
   "plan.day": "Dag",
+  "plan.next-draft": "Concept van volgende week",
   "plan.any-day-this-week": "Een dag naar keuze deze week",
   "plan.any-day-next-week": "Een dag naar keuze volgende week",
   "plan.points-label": "Punten",
   "plan.why": "Waarom",
   "plan.nothing": "Niets deze week.",
+  "plan.list-waits": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} wacht op goedkeuring",
+        "countPlural=other": "{count} wachten op goedkeuring"
+      }
+    }
+  ],
+  "plan.list-tasks": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "{count} taak", "countPlural=other": "{count} taken" }
+    }
+  ],
+  "plan.list-done": "{done} van {count} gedaan",
   "plan.unassigned": "Nog niet toegewezen",
   "plan.unassigned-intro": "Is een taak bij het publiceren nog niet toegewezen, dan schuift die door naar de volgende week of vervalt die, zoals de taak zegt. Dat telt bij niemand mee in het saldo.",
   "plan.reason.lowest-relative-load": "{name} had tot nu toe het minst te doen, naar verhouding.",
@@ -790,6 +809,8 @@
   "plan.done-button": "Gedaan",
   "plan.done-label": "Gedaan: {task}, {day}",
   "plan.done-with-others": "Samen gedaan, of door iemand anders?",
+  "plan.someone-else": "Iemand anders?",
+  "plan.choose-who": "Kies wie het doet of deed",
   "plan.mark-done": "Heeft iemand het gedaan?",
   "plan.who": "Wie deed het?",
   "plan.mark-done-button": "Afvinken",

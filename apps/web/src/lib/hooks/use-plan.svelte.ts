@@ -82,6 +82,8 @@ export interface WeekData {
   members: {
     id: string;
     name: string;
+    /** Whether the reader, a head, acts for them, as they have no account. */
+    actsFor: boolean;
     assignments: (ItemData & { cost: number | null; reason: Reason })[];
   }[];
   unassigned: (ItemData & { cause: UnassignedCause })[];
@@ -125,7 +127,8 @@ export interface ShownItem {
   /** Right after the reader did it, now and then: how it was for them (ADR-0003 §3b). */
   feedback: { completion: string; question: string } | null;
   /**
-   * On the reader's own task, while it can be marked done or once it is: the box that says whether
+   * On the reader's own task, and for a head on one of a member they act for or that nobody has,
+   * while it can be marked done or once it is: the box that says whether
    * it is, which ticks it with one tap or unticks it to undo it, when the reader may (ADR-0006 §4).
    */
   check: {
@@ -134,9 +137,13 @@ export interface ShownItem {
     label: string;
     /** What ticking or unticking it sends; none when the reader may not undo it. */
     action: 'complete' | 'undo' | null;
+    /** Who did it, when that isn't the reader: the member they mark it done for. */
+    doer: string | null;
     /** The completion unticking it undoes. */
     completion: string | null;
   } | null;
+  /** What opens the choices that involve someone else, where there is more than one. */
+  choices: string;
   /**
    * Marked done here without a connection (ADR-0019 §7), until the plan shows it: whether it was
    * sent since, and how to take it back, when no box does.
@@ -194,8 +201,23 @@ export interface ShownWeek {
    * clarification; ADR-0006 §2).
    */
   redraft: { said: string; week: string } | null;
-  members: { id: string; heading: string; items: ShownItem[] }[];
+  members: ShownMember[];
   unassigned: ShownItem[];
+}
+
+/** What a member does in a week's plan, as the page shows it. */
+export interface ShownMember {
+  id: string;
+  heading: string;
+  /** Whether they are the reader, whose own list is open and comes first. */
+  yours: boolean;
+  /** How many of their tasks are done, or in a draft, how many they have. */
+  progress: string;
+  /** How many of them wait for approval, as far as the reader may know (ADR-0006 §4). */
+  waits: string | null;
+  /** Whether their list is open to begin with: the reader's, and one a form was just sent from. */
+  startsOpen: boolean;
+  items: ShownItem[];
 }
 
 /** Why an occurrence went to someone else, and to the reader (ADR-0001 §7, ADR-0007 §5). */
@@ -321,7 +343,7 @@ export function usePlan(
       id: member,
       name: member === you ? m['household.you']({ name }) : name,
     }));
-    const item = (row: ItemData, assignee: string | null) => {
+    const item = (row: ItemData, assignee: string | null, actsFor: boolean) => {
       // A task from an earlier week, carried over or floating on, can be done any day of this one:
       // its own date, in a week gone by, would only confuse (ADR-0002 §2, ADR-0004 §4).
       const earlier = row.date < week.start;
@@ -336,7 +358,11 @@ export function usePlan(
       const kept = !row.completion && offline.has(row.occurrence);
       const offer = row.swappable && data().swaps.find((swap) => swap.give === row.id);
       const offeredTo = offer && people.find((person) => person.id === offer.to.id);
-      const check: ShownItem['check'] = !own
+      // One tap for the reader's own, and for a head also for someone who can't do it themselves, and
+      // to pick up what nobody has (ADR-0006 §4).
+      const direct = own || actsFor;
+      const doer = own ? null : assignee;
+      const check: ShownItem['check'] = !direct
         ? null
         : row.completion
           ? {
@@ -344,9 +370,10 @@ export function usePlan(
               label,
               action: row.completion.mayUndo ? 'undo' : null,
               completion: row.completion.id,
+              doer,
             }
           : row.completable
-            ? { checked: kept, label, action: 'complete', completion: null }
+            ? { checked: kept, label, action: 'complete', completion: null, doer }
             : null;
       return {
         id: row.id,
@@ -369,6 +396,7 @@ export function usePlan(
               }
             : null,
         check,
+        choices: own ? m['plan.someone-else']() : m['plan.choose-who'](),
         waiting: kept
           ? {
               sent: !offline.waits(row.occurrence),
@@ -378,7 +406,7 @@ export function usePlan(
         complete:
           row.completable && !kept
             ? {
-                summary: own ? m['plan.done-with-others']() : m['plan.mark-done'](),
+                summary: direct ? m['plan.done-with-others']() : m['plan.mark-done'](),
                 label: m['plan.mark-done-label']({ task: row.task, day }),
                 choices: people.map((person) => ({
                   ...person,
@@ -462,18 +490,33 @@ export function usePlan(
           : null,
       members: week.members.map((member) => {
         const yours = member.id === you;
+        const last = outcome();
+        const { length: count } = member.assignments;
+        const completions = member.assignments.flatMap(({ completion }) => completion ?? []);
+        const waiting = completions.filter(({ waits }) => waits).length;
         return {
           id: member.id,
           heading: yours ? m['household.you']({ name: member.name }) : member.name,
+          yours,
+          progress: draft
+            ? m['plan.list-tasks']({ count })
+            : m['plan.list-done']({ done: completions.length, count }),
+          waits: waiting > 0 ? m['plan.list-waits']({ count: waiting }) : null,
+          // Without JavaScript the page is another one after each form, which shows what it did.
+          startsOpen:
+            yours ||
+            member.assignments.some((a) =>
+              last?.assignment ? a.id === last.assignment : a.occurrence === last?.occurrence,
+            ),
           items: member.assignments.map((a) => ({
-            ...item(a, member.id),
+            ...item(a, member.id, member.actsFor),
             points: a.cost === null ? null : m['plan.points']({ count: Math.round(a.cost) }),
             why: yours ? reasons[a.reason].you() : reasons[a.reason].other(member.name),
           })),
         };
       }),
       unassigned: week.unassigned.map((u) => ({
-        ...item(u, null),
+        ...item(u, null, true),
         points: null,
         why: causes[u.cause](),
       })),
@@ -611,10 +654,18 @@ export function usePlan(
     return true;
   };
 
-  /** Moves the focus to the first of `targets`, by id, that is there. */
+  /**
+   * Moves the focus to the first of `targets`, by id, that is there, and opens what it is folded in,
+   * such as the list of the member a task was moved to.
+   */
   const focusFirst = async (targets: readonly string[]) => {
     await tick();
     const target = targets.map((id) => document.getElementById(id)).find((found) => found);
+    // A summary shows while its own part is closed.
+    const within = target?.matches('summary') ? target.parentElement : target;
+    for (let part = within?.parentElement; part; part = part.parentElement) {
+      if (part instanceof HTMLDetailsElement) part.open = true;
+    }
     target?.focus();
   };
 
@@ -652,6 +703,10 @@ export function usePlan(
     },
     get weeks() {
       return weeks;
+    },
+    /** The id of the heading of next week's draft, below this week's plan, for a head to publish. */
+    get nextDraft() {
+      return weeks.slice(1).find(({ publish }) => publish)?.id;
     },
     get swaps() {
       return swaps;

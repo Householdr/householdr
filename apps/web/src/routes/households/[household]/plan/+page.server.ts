@@ -91,9 +91,11 @@ const weekData = (plan: WeekPlan | null, approval: boolean) => {
     status: plan.status,
     version: plan.version,
     publishAt: plan.publishAt?.epochMilliseconds ?? null,
-    members: plan.members.map(({ id, name, assignments }) => ({
+    members: plan.members.map(({ id, name, actsFor, assignments }) => ({
       id,
       name,
+      // Whose tasks a head marks done for them (ADR-0006 §4).
+      actsFor,
       assignments: inOrder(assignments).map((a) => ({
         ...item(a),
         cost: a.cost,

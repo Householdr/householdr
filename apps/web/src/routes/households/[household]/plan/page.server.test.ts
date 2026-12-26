@@ -138,6 +138,7 @@ describe('a household’s plan page (ADR-0006 §2)', () => {
           {
             id: membership.member.id,
             name: 'Robin',
+            actsFor: false,
             assignments: [
               {
                 id: expect.any(String) as unknown,
