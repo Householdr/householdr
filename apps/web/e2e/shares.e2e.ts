@@ -321,7 +321,8 @@ test('a member sees which tasks are always or never theirs, and nobody else’s 
   const theirs = await deviceOf(browser, 'alex', flags);
   try {
     const other = await theirs.newPage();
-    await signIn(other, alex, `/households/${id}/shares`);
+    await signIn(other, alex, `/households/${id}`);
+    await other.goto(`/households/${id}/shares`);
     await expect(items(other)).toHaveCount(1);
     await expect(
       other.getByRole('list', { name: 'Set by a head for Alex' }).getByRole('listitem'),
