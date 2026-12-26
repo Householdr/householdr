@@ -32,7 +32,7 @@ type AddChildResult =
  * Adds a child's profile to the household (ADR-0007 §1, §2), by a head who confirms that they hold
  * parental responsibility and want the profile. In one transaction, the head becomes the profile's
  * first guardian, and what they confirmed is kept with who did, when and the text they were shown
- * (ADR-0010 §9 and clarifications). The page then asks the head to let the child know (ADR-0012 §9).
+ * (ADR-0010 §9, ADR-0039 §2). The page then asks the head to let the child know (ADR-0012 §9).
  */
 export async function addChild(
   context: ConsentingContext,

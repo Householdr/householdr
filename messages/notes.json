@@ -1243,7 +1243,7 @@
     "needsReview": ["nl"]
   },
   "household.child-consent": {
-    "note": "DRAFT, awaiting approval. Checkbox the head ticks to add a child: they confirm they hold parental responsibility and want a profile for the child (ADR-0010 §9, clarification). A child with only a profile doesn't use the app, so it says nothing about that. The exact sentence the head sees is stored as proof, so it must read as a plain statement in the first person, and changing it changes what later records keep.",
+    "note": "DRAFT, awaiting approval. Checkbox the head ticks to add a child: they confirm they hold parental responsibility and want a profile for the child (ADR-0039 §2). A child with only a profile doesn't use the app, so it says nothing about that. The exact sentence the head sees is stored as proof, so it must read as a plain statement in the first person, and changing it changes what later records keep.",
     "needsReview": ["nl"]
   },
   "household.child-added": {
@@ -4347,7 +4347,7 @@
     "needsReview": ["nl"]
   },
   "profile.child-consent": {
-    "note": "As household.child-consent, when a head changes an adult's profile to a child's: the profile is there already. Stored as proof too (ADR-0010 §9, clarification).",
+    "note": "As household.child-consent, when a head changes an adult's profile to a child's: the profile is there already. Stored as proof too (ADR-0039 §2).",
     "needsReview": ["nl"]
   },
   "profile.invalid-consent": {

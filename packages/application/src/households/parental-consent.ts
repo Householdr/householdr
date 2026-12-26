@@ -2,7 +2,7 @@ import { members, parentalConsents, profileGuardians, type Transaction } from '@
 import { and, eq } from 'drizzle-orm';
 import type { HouseholdContext } from './context';
 
-/** What a head confirming what a child's profile asks needs (ADR-0010 §9, clarification). */
+/** What a head confirming what a child's profile asks needs (ADR-0010 §9, ADR-0039 §2). */
 export interface ConsentingContext extends HouseholdContext {
   /**
    * The sentence the head ticks, exactly as the page shows it, and the language it is in: kept
@@ -14,7 +14,7 @@ export interface ConsentingContext extends HouseholdContext {
 /**
  * Keeps that the head acting confirmed their parental responsibility for the child of profile
  * `memberId`, whom they want a profile for, with who did, when and the text they were shown, and
- * makes them the profile's first guardian (ADR-0010 §9 and clarifications): it has none yet, as an
+ * makes them the profile's first guardian (ADR-0010 §9 and clarification): it has none yet, as an
  * adult's profile never has (ADR-0029).
  */
 export async function keepConsent(tx: Transaction, context: ConsentingContext, memberId: string) {

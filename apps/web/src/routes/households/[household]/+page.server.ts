@@ -170,7 +170,7 @@ export const actions = {
     return { revoked: member };
   },
   // Adds a child's profile, once the head confirms their parental responsibility (ADR-0007 §2,
-  // ADR-0010 §9).
+  // ADR-0039 §2).
   addChild: async ({ locals, request }) => {
     const context = await householdContext(locals);
     const form = await request.formData();
