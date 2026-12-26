@@ -176,3 +176,11 @@ html:has([data-live-waiting], [data-not-sent]) {
     translate: var(--page-shift) 0;
   }
 }
+
+/* On paper, a list that is folded on the screen shows all it holds. */
+@media print {
+  [data-list]::details-content {
+    display: block;
+    content-visibility: visible;
+  }
+}

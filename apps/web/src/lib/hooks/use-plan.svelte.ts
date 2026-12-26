@@ -194,8 +194,23 @@ export interface ShownWeek {
    * clarification; ADR-0006 §2).
    */
   redraft: { said: string; week: string } | null;
-  members: { id: string; heading: string; items: ShownItem[] }[];
+  members: ShownMember[];
   unassigned: ShownItem[];
+}
+
+/** What a member does in a week's plan, as the page shows it. */
+export interface ShownMember {
+  id: string;
+  heading: string;
+  /** Whether they are the reader, whose own list is open and comes first. */
+  yours: boolean;
+  /** How many of their tasks are done, or in a draft, how many they have. */
+  progress: string;
+  /** How many of them wait for approval, as far as the reader may know (ADR-0006 §4). */
+  waits: string | null;
+  /** Whether their list is open to begin with: the reader's, and one a form was just sent from. */
+  startsOpen: boolean;
+  items: ShownItem[];
 }
 
 /** Why an occurrence went to someone else, and to the reader (ADR-0001 §7, ADR-0007 §5). */
@@ -462,9 +477,24 @@ export function usePlan(
           : null,
       members: week.members.map((member) => {
         const yours = member.id === you;
+        const last = outcome();
+        const { length: count } = member.assignments;
+        const completions = member.assignments.flatMap(({ completion }) => completion ?? []);
+        const waiting = completions.filter(({ waits }) => waits).length;
         return {
           id: member.id,
           heading: yours ? m['household.you']({ name: member.name }) : member.name,
+          yours,
+          progress: draft
+            ? m['plan.list-tasks']({ count })
+            : m['plan.list-done']({ done: completions.length, count }),
+          waits: waiting > 0 ? m['plan.list-waits']({ count: waiting }) : null,
+          // Without JavaScript the page is another one after each form, which shows what it did.
+          startsOpen:
+            yours ||
+            member.assignments.some((a) =>
+              last?.assignment ? a.id === last.assignment : a.occurrence === last?.occurrence,
+            ),
           items: member.assignments.map((a) => ({
             ...item(a, member.id),
             points: a.cost === null ? null : m['plan.points']({ count: Math.round(a.cost) }),
@@ -611,10 +641,18 @@ export function usePlan(
     return true;
   };
 
-  /** Moves the focus to the first of `targets`, by id, that is there. */
+  /**
+   * Moves the focus to the first of `targets`, by id, that is there, and opens what it is folded in,
+   * such as the list of the member a task was moved to.
+   */
   const focusFirst = async (targets: readonly string[]) => {
     await tick();
     const target = targets.map((id) => document.getElementById(id)).find((found) => found);
+    // A summary shows while its own part is closed.
+    const within = target?.matches('summary') ? target.parentElement : target;
+    for (let part = within?.parentElement; part; part = part.parentElement) {
+      if (part instanceof HTMLDetailsElement) part.open = true;
+    }
     target?.focus();
   };
 
@@ -652,6 +690,10 @@ export function usePlan(
     },
     get weeks() {
       return weeks;
+    },
+    /** The id of the heading of next week's draft, below this week's plan, for a head to publish. */
+    get nextDraft() {
+      return weeks.slice(1).find(({ publish }) => publish)?.id;
     },
     get swaps() {
       return swaps;

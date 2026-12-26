@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { unfold } from './plan';
 
 // A head drags a task of a draft to another member with a mouse, which sends the form “Move to
 // someone else” (ADR-0006 §2, ADR-0011 §6, UI-11). `plans.e2e.ts` tests that form itself. A phone
@@ -100,6 +101,33 @@ test.describe('a draft with Robin, a head, and Alex', () => {
     await expect(hint(page)).toHaveCount(0);
   });
 
+  test('a head drags a task to a list that is folded (ADR-0011 §2)', async ({
+    page,
+    accounts,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'Only a mouse drags.');
+    await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
+    await accounts.draftNextWeek(id);
+    await page.goto(`/households/${id}/plan`);
+    const alexs = listOf(page, 'Alex');
+    await holdOver(page, tasksOf(page, 'Robin (you)').filter({ hasText: 'Dishes' }), alexs);
+    await page.mouse.up();
+    await expect(tasksOf(page, 'Alex')).toHaveCount(1);
+    // Folded again, its name is all there is to drop the next one on.
+    await alexs.getByRole('heading').click();
+    await expect(tasksOf(page, 'Alex')).toHaveCount(0);
+    await expect(alexs).toContainText('1 task');
+
+    await holdOver(page, tasksOf(page, 'Robin (you)').filter({ hasText: 'Vacuum' }), alexs);
+    await page.mouse.up();
+    await expect(nextWeek(page).getByRole('status')).toHaveText('Vacuum is moved.');
+    // It opens for the task that takes the focus there (UI-7).
+    await expect(tasksOf(page, 'Alex')).toHaveCount(2);
+    const vacuum = tasksOf(page, 'Alex').filter({ hasText: 'Vacuum' });
+    await expect(vacuum.locator('summary')).toBeFocused();
+  });
+
   test('is warned about a task that is never theirs, as by the form (ADR-0001 §7)', async ({
     page,
     accounts,
@@ -176,6 +204,7 @@ test.describe('a draft with Robin, a head, and Alex', () => {
     await expect(tasksOf(page, 'Robin (you)')).toHaveCount(1);
     await page.mouse.up();
     await expect(page.getByRole('region', { name: 'Moving it didn’t work' })).toBeFocused();
+    await unfold(listOf(page, 'Alex'));
     await expect(tasksOf(page, 'Alex')).toContainText('Vacuum');
     await expect(tasksOf(page, 'Robin (you)')).toHaveCount(0);
   });
@@ -275,6 +304,8 @@ test('shows nothing of it while its flag is off, nor to a member who isn’t a h
   const alex = { email: `${testInfo.testId}-alex@example.org`, password: account.password };
   await accounts.add(alex);
   await accounts.addMember(alex.email, id, 'Alex');
+  // So that the task is in Robin's own list, which is open.
+  await accounts.setShare(id, alex.email, 0);
   await accounts.addTask(id, { name: 'Vacuum', duration: 30, frequency: 'weekly' });
   await accounts.draftNextWeek(id);
   await forceFlags(context, baseURL, { ...flags, 'drag-in-draft': false });

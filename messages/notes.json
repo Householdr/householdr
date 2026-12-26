@@ -2230,6 +2230,10 @@
     "note": "Label, in a task of the plan, of the day it is planned for.",
     "needsReview": ["nl"]
   },
+  "plan.next-draft": {
+    "note": "Link at the top of the plan, for heads, to next week's draft further down, while it waits to be published (ADR-0006 §2).",
+    "needsReview": ["nl"]
+  },
   "plan.any-day-this-week": {
     "note": "In this week's plan, instead of a day, for a task from an earlier week that can be done any day of this one.",
     "needsReview": ["nl"]
@@ -2248,6 +2252,18 @@
   },
   "plan.nothing": {
     "note": "Under a member's name when they have no task in the week's plan.",
+    "needsReview": ["nl"]
+  },
+  "plan.list-waits": {
+    "note": "After plan.list-done, for heads and the child themselves: how many of the tasks done wait for a head's approval (ADR-0006 §4).",
+    "needsReview": ["nl"]
+  },
+  "plan.list-tasks": {
+    "note": "Next to a member's name in a draft, above their tasks, which may be folded: how many they have.",
+    "needsReview": ["nl"]
+  },
+  "plan.list-done": {
+    "note": "Next to a member's name, above their tasks of the week, which may be folded: how many of them are done.",
     "needsReview": ["nl"]
   },
   "plan.unassigned": {
@@ -2492,6 +2508,10 @@
   },
   "plan.done-with-others": {
     "note": "Opens a choice of who did the reader's own task: with others, or someone else instead of them (ADR-0006 §4).",
+    "needsReview": ["nl"]
+  },
+  "plan.someone-else": {
+    "note": "Under a task of the plan: opens what involves someone else: who did it (plan.done-with-others, plan.mark-done), moving it to someone (plan.move) and offering it in a swap (plan.swap).",
     "needsReview": ["nl"]
   },
   "plan.mark-done": {

@@ -1,5 +1,6 @@
 import type { Page, TestInfo } from '@playwright/test';
 import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { toggleChoices, unfold } from './plan';
 
 // Marking the tasks of this week's published plan done, and undoing it (ADR-0006 §4): one tap for
 // one's own, a choice of who did it for anything else, the day for others and the time for those
@@ -92,10 +93,9 @@ for (const javaScriptEnabled of [true, false]) {
       try {
         const other = await theirs.newPage();
         await signIn(other, alex, `/households/${id}`);
-        const seen = (await thisWeek(other, id))
-          .getByRole('region', { name: 'Robin' })
-          .getByRole('listitem')
-          .first();
+        const robins = (await thisWeek(other, id)).getByRole('region', { name: 'Robin' });
+        await unfold(robins);
+        const seen = robins.getByRole('listitem').first();
         await expect(seen).toContainText(new RegExp(`Done today by Robin\\.`));
         await expect(seen).not.toContainText(new RegExp(` at ${time}`));
         await expect(seen.getByRole('button', { name: /^Undo: / })).toHaveCount(0);
@@ -126,6 +126,7 @@ for (const javaScriptEnabled of [true, false]) {
       const week = await thisWeek(page, id);
       const own = week.getByRole('region', { name: 'Robin (you)' }).getByRole('listitem').first();
       // A disclosure's summary has no role of its own to find it by (TEST-3).
+      await toggleChoices(own);
       await own.getByText('Done together, or by someone else?', { exact: true }).click();
       const who = own.getByRole('group', { name: 'Who did it?' });
       await expect(who.getByRole('checkbox', { name: 'Robin (you)' })).toBeChecked();
@@ -152,10 +153,9 @@ for (const javaScriptEnabled of [true, false]) {
       try {
         const other = await theirs.newPage();
         await signIn(other, alex, `/households/${id}`);
-        const seen = (await thisWeek(other, id))
-          .getByRole('region', { name: 'Robin' })
-          .getByRole('listitem')
-          .first();
+        const robins = (await thisWeek(other, id)).getByRole('region', { name: 'Robin' });
+        await unfold(robins);
+        const seen = robins.getByRole('listitem').first();
         await expect(seen).toContainText(new RegExp(`Done today at ${time} by you and Robin\\.`));
         await expect(seen).toContainText('Logged by Robin.');
         await expect(seen.getByRole('button', { name: /^Undo: Dishes, / })).toBeVisible();
@@ -195,10 +195,9 @@ test('of two members marking a task done at once, the second is told who did it 
   try {
     const other = await theirs.newPage();
     await signIn(other, alex, `/households/${id}`);
-    const seen = (await thisWeek(other, id))
-      .getByRole('region', { name: 'Robin' })
-      .getByRole('listitem')
-      .first();
+    const robins = (await thisWeek(other, id)).getByRole('region', { name: 'Robin' });
+    await unfold(robins);
+    const seen = robins.getByRole('listitem').first();
     // A disclosure's summary has no role of its own to find it by (TEST-3).
     await seen.getByText('Someone did it?', { exact: true }).click();
     const who = seen.getByRole('group', { name: 'Who did it?' });
@@ -246,12 +245,12 @@ test('a member’s own task done by someone else shows ticked, and they may not 
 
   // Robin picks up Alex's first task.
   await signIn(page, account, `/households/${id}`);
-  const picked = (await thisWeek(page, id))
-    .getByRole('region', { name: 'Alex' })
-    .getByRole('listitem')
-    .first();
+  const alexs = (await thisWeek(page, id)).getByRole('region', { name: 'Alex' });
+  await unfold(alexs);
+  const picked = alexs.getByRole('listitem').first();
   await expect(picked.getByRole('checkbox', { name: /^Done: / })).toHaveCount(0);
   // A disclosure's summary has no role of its own to find it by (TEST-3).
+  await toggleChoices(picked);
   await picked.getByText('Someone did it?', { exact: true }).click();
   const who = picked.getByRole('group', { name: 'Who did it?' });
   await who.getByRole('checkbox', { name: 'Alex' }).uncheck();

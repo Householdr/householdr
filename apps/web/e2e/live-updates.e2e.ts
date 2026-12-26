@@ -2,6 +2,7 @@ import type { TestAccount } from '@householdr/auth/testing';
 import type { Browser, Page, Request, Route } from '@playwright/test';
 import { testWhatsNewCookie } from '../src/lib/server/forced-whats-new';
 import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { toggleChoices, unfold } from './plan';
 
 // Open pages follow what others change, without moving anything under their reader (ADR-0019 §1–§4).
 // The test helpers change the household from a process other than the server's, as the worker does.
@@ -53,6 +54,10 @@ const itemsOf = (page: Page, member: string) =>
     .getByRole('region', { name: member })
     .getByRole('listitem');
 
+/** Opens what `member` has in this week's plan. */
+const unfoldThisWeek = (page: Page, member: string) =>
+  unfold(page.getByRole('region', { name: /^This week: / }).getByRole('region', { name: member }));
+
 /** Has `alex`, a head of household `id`, take Vacuum over from Robin on a device of their own. */
 const takeVacuum = async (browser: Browser, alex: TestAccount, id: string) => {
   const device = await deviceOf(browser, 'alex', flags);
@@ -60,7 +65,9 @@ const takeVacuum = async (browser: Browser, alex: TestAccount, id: string) => {
     const other = await device.newPage();
     await signIn(other, alex, `/households/${id}`);
     await other.goto(`/households/${id}/plan`);
+    await unfoldThisWeek(other, 'Robin');
     const vacuum = itemOf(other, 'Vacuum');
+    await toggleChoices(vacuum);
     await vacuum.getByText('Move to someone else').click();
     await vacuum.getByRole('radio', { name: 'Alex (you)' }).check();
     await vacuum.getByRole('button', { name: /^Move: Vacuum/ }).click();
@@ -112,7 +119,9 @@ test('a plan shows what another member does, as it happens', async ({
     // Where it is on the screen: the page above it gets shorter, as a done task has less to offer.
     const place = () => back.evaluate((link) => Math.round(link.getBoundingClientRect().top));
     const before = await place();
+    await unfoldThisWeek(page, 'Alex');
     const dishes = itemOf(page, 'Dishes');
+    await toggleChoices(dishes);
     await dishes.getByText('Someone did it?').click();
     const who = dishes.getByRole('group', { name: 'Who did it?' });
     await who.getByRole('checkbox', { name: 'Alex' }).check();
@@ -127,6 +136,7 @@ test('a plan shows what another member does, as it happens', async ({
 
     // The head gives Alex's other task to themselves: only that the plan changed is said.
     const vacuum = itemOf(page, 'Vacuum');
+    await toggleChoices(vacuum);
     await vacuum.getByText('Move to someone else').click();
     await vacuum.getByRole('radio', { name: 'Robin (you)' }).check();
     await vacuum.getByRole('button', { name: /^Move: Vacuum/ }).click();
@@ -280,8 +290,9 @@ test('a page whose stream is gone stays as it is, and loads again once the strea
   await page.route('**/__data.json*', (route) => (isUp ? route.continue() : route.abort()));
   await page.goto(`/households/${id}/plan`);
   await mark(page);
-  const summary = page.getByText('Done together, or by someone else?');
+  const summary = page.getByText('Someone else?', { exact: true });
   await summary.click();
+  await page.getByText('Done together, or by someone else?').click();
   open();
   await expect.poll(() => streams).toBe(2);
 
@@ -462,8 +473,9 @@ test('a page without a connection stays as it is, and loads again once it is bac
   await openLive(page, `/households/${id}/plan`);
   await first;
   await mark(page);
-  const summary = itemOf(page, 'Dishes').getByText('Done together, or by someone else?');
+  const summary = itemOf(page, 'Dishes').getByText('Someone else?', { exact: true });
   await summary.click();
+  await itemOf(page, 'Dishes').getByText('Done together, or by someone else?').click();
 
   // The other task goes to Alex while a choice is open.
   await takeVacuum(browser, alex, id);
@@ -621,9 +633,10 @@ test('a choice someone has open stays open, and the plan follows once they close
   await page.goto(`/households/${id}/plan`);
   await loading;
   const vacuum = itemOf(page, 'Vacuum');
-  const summary = vacuum.getByText('Move to someone else');
   const choice = vacuum.getByRole('group', { name: 'Who does it?' });
-  await summary.click();
+  await unfoldThisWeek(page, 'Alex');
+  await toggleChoices(vacuum);
+  await vacuum.getByText('Move to someone else').click();
   const loaded = page.waitForResponse('**/__data.json*');
   answer();
   await (await loaded).finished();
@@ -642,7 +655,7 @@ test('a choice someone has open stays open, and the plan follows once they close
     await expect(choice).toBeVisible();
     await expect(dishes).not.toContainText('Done today');
     await expectAccessible(page, 'a choice open while the plan changed');
-    await summary.click();
+    await toggleChoices(vacuum);
     // Nor does a list change under the pointer.
     await page.mouse.move(0, 0);
     await expect(dishes).toContainText('Done today by Alex.');
@@ -789,8 +802,9 @@ test('a page whose stream is refused for good loads once more, after what is ope
   const again = page.waitForResponse('**/plan/__data.json*');
   await page.goto(`/households/${id}/plan`);
   await (await again).finished();
-  const summary = page.getByText('Done together, or by someone else?');
+  const summary = page.getByText('Someone else?', { exact: true });
   await summary.click();
+  await page.getByText('Done together, or by someone else?').click();
 
   const device = await deviceOf(browser, 'alex', flags);
   try {

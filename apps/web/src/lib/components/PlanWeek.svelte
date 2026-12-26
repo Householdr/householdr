@@ -2,9 +2,10 @@
   import type { SubmitFunction } from '$app/forms';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import PlanItem from '#lib/components/PlanItem.svelte';
+  import PlanMember from '#lib/components/PlanMember.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { enhance } from '#lib/enhance.js';
-  import type { ShownItem, ShownWeek } from '#lib/hooks/use-plan.svelte.js';
+  import type { ShownItem, ShownMember, ShownWeek } from '#lib/hooks/use-plan.svelte.js';
   import type { TaskDrag } from '#lib/hooks/use-task-drag.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
 
@@ -63,99 +64,117 @@
     draggable && item.move ? drag.handle(week.id, item) : undefined;
 </script>
 
-<h2 id={week.id} tabindex="-1" bind:this={heading} class="text-xl font-semibold wrap-break-word">
-  {week.heading}
-</h2>
+<div class="flex max-w-120 flex-col gap-4">
+  <h2 id={week.id} tabindex="-1" bind:this={heading} class="text-xl font-semibold wrap-break-word">
+    {week.heading}
+  </h2>
 
-<!-- A new summary for every attempt, so it takes the focus again. -->
-{#key attempt}
-  {#if taskProblem}
-    <ErrorSummary {...taskProblem} />
-  {/if}
-{/key}
-
-{#if week.draft}
-  <div class="flex flex-col gap-2 rounded-lg border p-4">
-    <p>{week.draft}</p>
-    {#if draggable}
-      <p>{m['plan.drag']({ move: m['plan.move']() })}</p>
-    {/if}
-  </div>
-{/if}
-
-<!-- A new summary for every attempt, so it takes the focus again. -->
-{#key attempt}
-  {#if redraftProblem}
-    <ErrorSummary heading={m['plan.redraft-failed']()} message={redraftProblem} />
-  {/if}
-{/key}
-
-{#if week.redraft}
-  <form
-    method="POST"
-    action="?/redraft"
-    use:enhance={publish}
-    class="flex flex-col gap-3 rounded-lg border p-4"
-  >
-    <p id="{week.id}-joined" class="wrap-break-word">{week.redraft.said}</p>
-    <input type="hidden" name="week" value={week.redraft.week} />
-    <Button type="submit" variant="outline" class="w-full" aria-describedby="{week.id}-joined">
-      {m['plan.redraft']()}
-    </Button>
-  </form>
-{/if}
-
-{#if week.publish}
   <!-- A new summary for every attempt, so it takes the focus again. -->
   {#key attempt}
-    {#if problem}
-      <ErrorSummary heading={m['plan.publish-failed']()} message={problem} />
+    {#if taskProblem}
+      <ErrorSummary {...taskProblem} />
     {/if}
   {/key}
-  <form method="POST" action="?/publish" use:enhance={publish}>
-    <input type="hidden" name="week" value={week.publish.week} />
-    <input type="hidden" name="version" value={week.publish.version} />
-    <Button type="submit" class="w-full" aria-describedby={week.id}>{m['plan.publish']()}</Button>
-  </form>
-{/if}
-<p role="status" class="wrap-break-word empty:hidden">{status}</p>
 
-{#each week.members as member (member.id)}
-  <!-- While a task is dragged, a dashed line marks who can get it, and a solid one who will. -->
-  <section
-    {@attach drag.target(week.id, member.id)}
-    aria-labelledby="{week.id}-{member.id}"
-    class={[
-      'flex flex-col gap-2 rounded-lg',
-      drag.takes(week.id, member.id) && [
-        'outline-offset-4',
-        drag.isOver(week.id, member.id)
-          ? 'outline-3 outline-primary'
-          : 'outline-2 outline-input outline-dashed',
-      ],
-    ]}
-  >
-    <h3 id="{week.id}-{member.id}" class="font-semibold wrap-break-word">{member.heading}</h3>
-    {#if member.items.length > 0}
-      <ul aria-labelledby="{week.id}-{member.id}" class="flex flex-col divide-y rounded-lg border">
-        {#each member.items as item (item.id)}
-          <PlanItem {item} {submit} {takeBack} {skipFeedback} handle={handleOf(item)} />
-        {/each}
-      </ul>
-    {:else}
-      <p class="text-muted-foreground">{m['plan.nothing']()}</p>
+  {#if week.draft}
+    <div class="flex flex-col gap-2 rounded-lg border p-4">
+      <p>{week.draft}</p>
+      {#if draggable}
+        <p>{m['plan.drag']({ move: m['plan.move']() })}</p>
+      {/if}
+    </div>
+  {/if}
+
+  <!-- A new summary for every attempt, so it takes the focus again. -->
+  {#key attempt}
+    {#if redraftProblem}
+      <ErrorSummary heading={m['plan.redraft-failed']()} message={redraftProblem} />
     {/if}
-  </section>
-{/each}
+  {/key}
 
-{#if week.unassigned.length > 0}
-  <section aria-labelledby="{week.id}-unassigned" class="flex flex-col gap-2">
-    <h3 id="{week.id}-unassigned" class="font-semibold">{m['plan.unassigned']()}</h3>
-    <p>{m['plan.unassigned-intro']()}</p>
-    <ul aria-labelledby="{week.id}-unassigned" class="flex flex-col divide-y rounded-lg border">
-      {#each week.unassigned as item (item.id)}
-        <PlanItem {item} {submit} {takeBack} {skipFeedback} handle={handleOf(item)} />
-      {/each}
-    </ul>
-  </section>
-{/if}
+  {#if week.redraft}
+    <form
+      method="POST"
+      action="?/redraft"
+      use:enhance={publish}
+      class="flex flex-col gap-3 rounded-lg border p-4"
+    >
+      <p id="{week.id}-joined" class="wrap-break-word">{week.redraft.said}</p>
+      <input type="hidden" name="week" value={week.redraft.week} />
+      <Button type="submit" variant="outline" class="w-full" aria-describedby="{week.id}-joined">
+        {m['plan.redraft']()}
+      </Button>
+    </form>
+  {/if}
+
+  {#if week.publish}
+    <!-- A new summary for every attempt, so it takes the focus again. -->
+    {#key attempt}
+      {#if problem}
+        <ErrorSummary heading={m['plan.publish-failed']()} message={problem} />
+      {/if}
+    {/key}
+    <form method="POST" action="?/publish" use:enhance={publish}>
+      <input type="hidden" name="week" value={week.publish.week} />
+      <input type="hidden" name="version" value={week.publish.version} />
+      <Button type="submit" class="w-full" aria-describedby={week.id}>{m['plan.publish']()}</Button>
+    </form>
+  {/if}
+  <p role="status" class="wrap-break-word empty:hidden">{status}</p>
+</div>
+
+<!-- The reader's own beside everyone else's where there is room, each side going its own way down, so
+     that opening a list moves nothing on the other side. -->
+<div
+  class="flex flex-col gap-4 @min-[44rem]:grid @min-[44rem]:grid-cols-2 @min-[44rem]:items-start @min-[44rem]:gap-6 @min-[70rem]:grid-cols-3"
+>
+  <div class="flex min-w-0 flex-col gap-4">
+    {#if week.unassigned.length > 0}
+      <!-- Never folded: a head has something to do about them. -->
+      <section aria-labelledby="{week.id}-unassigned" class="flex flex-col gap-2">
+        <h3 id="{week.id}-unassigned" class="font-semibold">{m['plan.unassigned']()}</h3>
+        <p>{m['plan.unassigned-intro']()}</p>
+        <ul aria-labelledby="{week.id}-unassigned" class="flex flex-col divide-y rounded-lg border">
+          {#each week.unassigned as item (item.id)}
+            <PlanItem {item} {submit} {takeBack} {skipFeedback} handle={handleOf(item)} />
+          {/each}
+        </ul>
+      </section>
+    {/if}
+    {@render lists(week.members.filter(({ yours }) => yours))}
+  </div>
+  <div
+    class="flex min-w-0 flex-col gap-4 @min-[70rem]:col-span-2 @min-[70rem]:grid @min-[70rem]:grid-cols-2 @min-[70rem]:items-start @min-[70rem]:gap-6"
+  >
+    {@render lists(week.members.filter(({ yours }) => !yours))}
+  </div>
+</div>
+
+{#snippet lists(members: ShownMember[])}
+  {#each members as member (member.id)}
+    <!-- While a task is dragged, a dashed line marks who can get it, and a solid one who will. A
+         folded list takes it as well as an open one. -->
+    <section
+      {@attach drag.target(week.id, member.id)}
+      aria-labelledby="{week.id}-{member.id}"
+      class={[
+        'min-w-0 rounded-lg border',
+        drag.takes(week.id, member.id) && [
+          'outline-offset-4',
+          drag.isOver(week.id, member.id)
+            ? 'outline-3 outline-primary'
+            : 'outline-2 outline-input outline-dashed',
+        ],
+      ]}
+    >
+      <PlanMember
+        {member}
+        id="{week.id}-{member.id}"
+        {submit}
+        {takeBack}
+        {skipFeedback}
+        {handleOf}
+      />
+    </section>
+  {/each}
+{/snippet}
