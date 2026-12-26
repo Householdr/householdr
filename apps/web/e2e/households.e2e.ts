@@ -51,7 +51,7 @@ for (const javaScriptEnabled of [true, false]) {
       await form.getByLabel('Name').fill('Sam');
       await form.getByRole('button', { name: 'Add', exact: true }).click();
       await expect(form.getByRole('status')).toHaveText(
-        'Sam is added. Let them know: once they join with an account of their own, they can see everything recorded about them.',
+        'Sam is added. Let them know: once they join with an account of their own, they can see or download everything recorded about them.',
       );
       await expect(page.getByRole('list', { name: 'Members' }).getByRole('listitem')).toHaveText([
         /Robin \(you\)\s*Head/,
@@ -103,7 +103,7 @@ for (const javaScriptEnabled of [true, false]) {
       await consent.check();
       await form.getByRole('button', { name: 'Add', exact: true }).click();
       await expect(form.getByRole('status')).toHaveText(
-        'Kim is added. Let them know, in words they understand: once they have an account of their own, they can see everything recorded about them.',
+        'Kim is added. Let them know, in words they understand: once they have an account of their own, they can see or download everything recorded about them.',
       );
       await expect(page.getByRole('list', { name: 'Members' }).getByRole('listitem')).toHaveText([
         /Robin \(you\)\s*Head/,
