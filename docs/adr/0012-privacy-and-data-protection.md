@@ -325,6 +325,13 @@ households they belong to themselves (ADR-0018 §6); children with an account se
 and edit their own availability, which heads can edit too
 ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §7).
 
+> **Clarification (2026-12-26):** one more row, the same as the one for the share
+> ([ADR-0039](0039-what-our-policies-promise.md) §1):
+>
+> | Data | The member | Other members | Heads | Guardians | Operator |
+> |---|---|---|---|---|---|
+> | Constraints: tasks that always or never go to them, or that they may do below the minimum age | ✅ | ❌ | ✅ | ✅ (own children) | Only as below |
+
 **The operator** (whoever runs the platform) has no admin screen that shows household content.
 Production data is opened only to fix a problem a member reported or to handle a security incident,
 by the fewest people possible, and every such access is logged with its reason.
