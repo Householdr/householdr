@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { expect, expectAccessible, signIn, test } from './fixtures';
 
 // A household's tasks: every member sees them, and heads add custom tasks on a simple frequency
 // (ADR-0001 §1, ADR-0004 §3, ADR-0007 §2).
@@ -9,10 +9,6 @@ const lapse = { name: 'It’s dropped: the moment has passed' };
 
 /** The form that adds a task, apart from the one for one-off tasks beside it (ADR-0006 §3). */
 const adding = (page: Page) => page.getByRole('region', { name: 'Add a task' });
-
-test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, { 'sign-in': true, onboarding: true });
-});
 
 for (const javaScriptEnabled of [true, false]) {
   test.describe(javaScriptEnabled ? 'with JavaScript' : 'without JavaScript (CODE-13)', () => {

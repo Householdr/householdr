@@ -5,9 +5,8 @@ import { passkeysSupported } from '#lib/hooks/use-passkeys.svelte.js';
 /** A field of the new account of someone accepting an invitation, by its endpoints' name. */
 export type JoinField = 'name' | 'language' | 'terms';
 
-/** The household joined, and the new account's recovery codes (ADR-0030 §1). */
+/** What someone who joined gets: the new account's recovery codes (ADR-0030 §1). */
 export interface Joined {
-  household: string;
   recoveryCodes: string[];
 }
 

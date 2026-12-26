@@ -1,11 +1,9 @@
 import type { BrowserContext } from '@playwright/test';
 import { testWhatsNewCookie, type TestWhatsNewEntry } from '../src/lib/server/forced-whats-new';
-import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { expect, expectAccessible, signIn, test } from './fixtures';
 
 // What's new in the app, for adults, with a marker until they open it (ADR-0032), with entries of
 // the test's own.
-
-const flags = { 'sign-in': true, onboarding: true };
 
 const first: TestWhatsNewEntry = {
   number: 1,
@@ -24,10 +22,6 @@ const release = (context: BrowserContext, url: string | undefined, entries: Test
   context.addCookies([
     { name: testWhatsNewCookie, value: encodeURIComponent(JSON.stringify(entries)), url },
   ]);
-
-test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, flags);
-});
 
 for (const javaScriptEnabled of [true, false]) {
   test.describe(javaScriptEnabled ? 'with JavaScript' : 'without JavaScript (CODE-13)', () => {

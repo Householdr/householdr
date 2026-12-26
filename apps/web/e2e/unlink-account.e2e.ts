@@ -1,14 +1,8 @@
 import type { Page } from '@playwright/test';
-import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { deviceOf, expect, expectAccessible, signIn, test } from './fixtures';
 
 // A head unlinks a member's account from their profile, or invites a member again who lost their
 // account, after a recent sign-in (ADR-0010 §5, §6, §8; ADR-0030 §3).
-
-const flags = { 'sign-in': true, onboarding: true };
-
-test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, flags);
-});
 
 /** Ash Lane, started, whose head is the test's account, with Alex, with an account. */
 const household = async (
@@ -73,7 +67,7 @@ for (const javaScriptEnabled of [true, false]) {
 
       const again = { email: `${testInfo.testId}-again@example.org`, password: account.password };
       await accounts.add(again);
-      const device = await deviceOf(browser, 'invitee', flags, { javaScriptEnabled });
+      const device = await deviceOf(browser, 'invitee', { javaScriptEnabled });
       const invitee = await device.newPage();
       await signIn(invitee, again, '/');
       await invitee.goto(address);
@@ -107,7 +101,7 @@ test('after an old sign-in, the head confirms it’s them first', async ({
   const confirm = page.getByRole('region', { name: 'Confirm it’s you' });
   await expect(confirm).toContainText('Unlinking a member’s account and inviting them again');
   await confirm.getByLabel('Password').fill(account.password);
-  await confirm.getByRole('button', { name: 'Confirm' }).click();
+  await confirm.getByRole('button', { name: 'Confirm', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Confirmed.' })).toContainText(
     'you can unlink a member’s account or invite them again',
   );

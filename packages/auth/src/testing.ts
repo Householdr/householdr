@@ -151,7 +151,7 @@ export async function serverDatabase() {
 
 /**
  * Adds accounts to the database at `url` from a process other than the server's, such as an
- * end-to-end test's. Until sign-up exists, this is how an account comes to be.
+ * end-to-end test's, without going through sign-up.
  */
 export async function testAccounts(url: string) {
   const { db, close } = await connect(url, (error) => {

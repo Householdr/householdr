@@ -1,17 +1,8 @@
 import type { TestInfo } from '@playwright/test';
-import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { expect, expectAccessible, signIn, test } from './fixtures';
 
 // A head removes a member who isn't a head, after a recent sign-in, and everyone sees it in the
 // activity log (ADR-0005 §4, ADR-0018 §4–§5, ADR-0010 §6).
-
-const flags = {
-  'sign-in': true,
-  onboarding: true,
-};
-
-test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, flags);
-});
 
 /** Ash Lane, whose head is the test's account, with two factors, and Alex, with an account. */
 const household = async (
@@ -86,7 +77,7 @@ test('after an old sign-in, the head confirms it’s them first', async ({
   );
   await expectAccessible(page, 'confirming to remove a member');
   await confirm.getByLabel('Password').fill(account.password);
-  await confirm.getByRole('button', { name: 'Confirm' }).click();
+  await confirm.getByRole('button', { name: 'Confirm', exact: true }).click();
   // It says what the confirmation is good for: removing the member, not adding a way of signing in.
   await expect(page).toHaveURL('/security?confirm=remove-member&confirmed');
   await expect(

@@ -40,21 +40,6 @@ afterAll(async () => {
 const site = 'https://householdr.example.org';
 const password = 'correct horse battery staple';
 const firefox = 'Mozilla/5.0 (X11; Linux x86_64; rv:143.0) Gecko/20100101 Firefox/143.0';
-const on = {
-  'sign-in': true,
-  'password-reset': false,
-  onboarding: false,
-  passkeys: true,
-  'two-factor': false,
-  walkthrough: false,
-  'child-approval': false,
-  'offline-completions': false,
-  'live-updates': true,
-  'drag-in-draft': false,
-  'push-notifications': true,
-  'morning-email': true,
-  reminders: true,
-};
 let next = 0;
 
 /** A new account, signed in: its session, and the cookie that carries it. */
@@ -96,14 +81,13 @@ const call = async (
   { session }: Awaited<ReturnType<typeof signedIn>>,
   headers: Headers,
   body: unknown = {},
-  flags: App.Locals['flags'] = on,
   sent: Record<string, string> = {},
 ) => {
   const set = vi.fn();
   const deleted = vi.fn();
   const path = endpoint === start ? '/security/passkeys/options' : '/security/passkeys';
   const event = {
-    locals: { flags, session },
+    locals: { session },
     request: new Request(`${site}${path}`, { method: 'POST', headers, body: JSON.stringify(body) }),
     url: new URL(`${site}${path}`),
     cookies: { set, get: (name: string) => sent[name], delete: deleted },
@@ -118,15 +102,6 @@ const call = async (
 };
 
 describe('adding a passkey through the endpoints', () => {
-  it('aren’t there while the passkeys flag is off (CODE-20)', async () => {
-    const person = await signedIn();
-    const off = { ...on, passkeys: false };
-    for (const endpoint of [start, add]) {
-      const { thrown } = await call(endpoint, person, headersWith(site, person.cookie), {}, off);
-      expect(isHttpError(thrown, 404)).toBe(true);
-    }
-  });
-
   it('refuse a request from another site (ADR-0017 §4)', async () => {
     const person = await signedIn();
     for (const endpoint of [start, add]) {
@@ -140,7 +115,7 @@ describe('adding a passkey through the endpoints', () => {
     const person = await signedIn();
     const sent = await confirmed(person);
     const headersOf = headersWith(site, person.cookie);
-    const started = await call(start, person, headersOf, {}, on, sent);
+    const started = await call(start, person, headersOf, {}, sent);
     if (!started.response) throw new Error('No response');
     expect(started.response.status).toBe(200);
     const options = (await started.response.json()) as Parameters<
@@ -153,7 +128,7 @@ describe('adding a passkey through the endpoints', () => {
 
     const response = testAuthenticator().register(options, site);
     const headers = headersWith(site, person.cookie, challenge);
-    const added = await call(add, person, headers, { response }, on, sent);
+    const added = await call(add, person, headers, { response }, sent);
     // The confirmation is used up, and its cookie goes.
     expect(added.deleted).toHaveBeenCalledExactlyOnceWith(addingCookie, {
       path: '/',
@@ -171,7 +146,7 @@ describe('adding a passkey through the endpoints', () => {
     const person = await signedIn();
     const sent = await confirmed(person);
     const headers = headersWith(site, person.cookie);
-    const { response } = await call(add, person, headers, { response: 'no passkey' }, on, sent);
+    const { response } = await call(add, person, headers, { response: 'no passkey' }, sent);
     expect(response?.status).toBe(400);
     expect(await response?.json()).toEqual({ error: 'failed' });
   });

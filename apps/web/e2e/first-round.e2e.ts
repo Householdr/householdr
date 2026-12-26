@@ -1,16 +1,11 @@
 import type { testAccounts } from '@householdr/auth/testing';
 import type { Page } from '@playwright/test';
-import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { expect, expectAccessible, signIn, test } from './fixtures';
 
 // The first round of the comparison game, offered on the household's page once it has started
 // (ADR-0007 §4).
 
-const flags = { 'sign-in': true, onboarding: true };
 const title = 'What’s hard for you';
-
-test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, flags);
-});
 
 const offerOn = (page: Page) => page.getByRole('region', { name: title });
 const pairOn = (page: Page) =>

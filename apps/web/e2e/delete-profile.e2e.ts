@@ -1,16 +1,7 @@
-import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { expect, expectAccessible, signIn, test } from './fixtures';
 
 // A head deletes the profile of a member without an account, after a recent sign-in (ADR-0012 §6,
 // ADR-0010 §6).
-
-const flags = {
-  'sign-in': true,
-  onboarding: true,
-};
-
-test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, flags);
-});
 
 type Accounts = Parameters<Parameters<typeof test>[2]>[0]['accounts'];
 
@@ -109,7 +100,7 @@ test('after an old sign-in, the head confirms it’s them first', async ({
     'Deleting a member’s profile asks for a sign-in in the last 10 minutes.',
   );
   await confirm.getByLabel('Password').fill(account.password);
-  await confirm.getByRole('button', { name: 'Confirm' }).click();
+  await confirm.getByRole('button', { name: 'Confirm', exact: true }).click();
   await expect(page).toHaveURL('/security?confirm=delete-profile&confirmed');
   await expect(page.getByRole('status').filter({ hasText: 'Confirmed.' })).toHaveText(
     'Confirmed. For the next 10 minutes, you can delete the profile without confirming again. Go back to delete it.',

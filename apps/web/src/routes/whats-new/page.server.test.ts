@@ -36,7 +36,7 @@ const opened = async (accountId: string | null, entries: object[] | undefined = 
 const linked = async (accountId: string, householdId: string, entries = [entry]) => {
   const page = await openHousehold({
     locals: {
-      flags: { onboarding: true },
+      flags: {},
       session: { id: 'session', accountId },
       membership: { householdId, member: await membership(test.context, accountId, householdId) },
     },

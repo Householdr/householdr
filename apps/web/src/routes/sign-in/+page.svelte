@@ -69,7 +69,7 @@
   {/key}
 
   <!-- Passkeys first, where the browser has them (ADR-0010 §1, ADR-0011 §6). -->
-  {#if data.flags.passkeys && passkeys.supported}
+  {#if passkeys.supported}
     <Button type="button" class="w-full" onclick={signInWithPasskey}>
       {m['sign-in.passkey']()}
     </Button>
@@ -107,20 +107,16 @@
   >
     {m['sign-in.device']()}
   </a>
-  {#if data.flags['password-reset']}
-    <a
-      href={resolve('/forgot-password')}
-      class="flex min-h-11 items-center self-start underline underline-offset-4"
-    >
-      {m['sign-in.forgot-password']()}
-    </a>
-  {/if}
-  {#if data.flags.onboarding}
-    <a
-      href={resolve('/sign-up')}
-      class="flex min-h-11 items-center self-start underline underline-offset-4"
-    >
-      {m['sign-in.create-household']()}
-    </a>
-  {/if}
+  <a
+    href={resolve('/forgot-password')}
+    class="flex min-h-11 items-center self-start underline underline-offset-4"
+  >
+    {m['sign-in.forgot-password']()}
+  </a>
+  <a
+    href={resolve('/sign-up')}
+    class="flex min-h-11 items-center self-start underline underline-offset-4"
+  >
+    {m['sign-in.create-household']()}
+  </a>
 </main>

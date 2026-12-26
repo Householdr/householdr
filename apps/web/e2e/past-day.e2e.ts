@@ -1,17 +1,14 @@
-import { expect, forceFlags, signIn, test } from './fixtures';
+import { expect, signIn, test } from './fixtures';
 
 // The exact day behind one said vaguely (ADR-0008 §6, clarification), whose tooltip loads after the
 // page (UI-18).
 
 test('the exact day shows on focus, hover and a tap, also when asked for before its code is there', async ({
   page,
-  context,
-  baseURL,
   accounts,
   account,
   hasTouch,
 }) => {
-  await forceFlags(context, baseURL, { 'sign-in': true, onboarding: true });
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   await signIn(page, account, `/households/${id}`);

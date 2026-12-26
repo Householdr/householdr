@@ -8,12 +8,6 @@ import { openSignUpLink } from './sign-up';
 
 /** Every release flag: add a new one here, so its pages are checked too. */
 const flags = {
-  'sign-in': true,
-  'password-reset': true,
-  onboarding: true,
-  passkeys: true,
-  'two-factor': true,
-  walkthrough: true,
   'push-notifications': true,
   'child-approval': true,
   'offline-completions': true,

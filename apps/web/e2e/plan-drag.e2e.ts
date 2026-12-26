@@ -5,7 +5,7 @@ import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './
 // someone else” (ADR-0006 §2, ADR-0011 §6, UI-11). `plans.e2e.ts` tests that form itself. A phone
 // has only the form.
 
-const flags = { 'sign-in': true, onboarding: true, 'drag-in-draft': true };
+const flags = { 'drag-in-draft': true };
 
 test.beforeEach(async ({ context, baseURL }) => {
   await forceFlags(context, baseURL, flags);
@@ -284,7 +284,7 @@ test('shows nothing of it while its flag is off, nor to a member who isn’t a h
   await expect(handles(page)).toHaveCount(0);
   await expect(hint(page)).toHaveCount(0);
 
-  const device = await deviceOf(browser, 'alex', flags);
+  const device = await deviceOf(browser, 'alex', { flags });
   try {
     const other = await device.newPage();
     await signIn(other, alex, `/households/${id}`);

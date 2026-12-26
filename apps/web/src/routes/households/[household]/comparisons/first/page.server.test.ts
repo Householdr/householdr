@@ -26,8 +26,6 @@ beforeAll(async () => {
 });
 afterAll(() => test.close());
 
-const flags = { onboarding: true };
-
 /** A started household's head, as the guard leaves them in the request, and its tasks' ids. */
 const founded = async (...names: string[]) => {
   const { db, auth } = test.context;
@@ -66,7 +64,7 @@ const founded = async (...names: string[]) => {
     tasks.push(added.taskId);
   }
   await startTestHousehold(db, householdId, '2026-10-05');
-  return { locals: { flags, membership: { householdId, member } }, tasks };
+  return { locals: { flags: {}, membership: { householdId, member } }, tasks };
 };
 type Locals = Awaited<ReturnType<typeof founded>>['locals'];
 
@@ -168,7 +166,7 @@ describe('the first round’s page (ADR-0007 §4)', () => {
 
   it('isn’t there outside a household', async () => {
     const { tasks } = await founded('Dishes', 'Ironing');
-    const nowhere = { flags, membership: null };
+    const nowhere = { membership: null };
     expect(await opened(nowhere)).toBe(404);
     expect(await answer(nowhere, tasks, tasks[0] ?? '')).toBe(404);
     expect(await skip(nowhere)).toBe(404);

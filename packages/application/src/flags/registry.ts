@@ -5,47 +5,6 @@ import type { Flag } from './flag';
  * key is a type error and deleting an entry shows every remaining use (CODE-21).
  */
 export const flags = {
-  'sign-in': {
-    kind: 'release',
-    description:
-      'Signing in with a password, signing in a new device by approving it on another one, and the signed-in devices and the recovery codes on the security page (ADR-0010 §2, §4, §6, ADR-0030 §1).',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
-  'password-reset': {
-    kind: 'release',
-    description:
-      'Choosing a new password with a link by e-mail (ADR-0010 §8), and getting back in with a recovery code, after which risky actions wait 7 days (ADR-0030 §1, §2).',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
-  onboarding: {
-    kind: 'release',
-    description:
-      'Signing up with a confirmed e-mail address, and setting up a new household (ADR-0007 §2, ADR-0010 §1).',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
-  passkeys: {
-    kind: 'release',
-    description: 'Adding and removing passkeys on the security page (ADR-0010 §2).',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
-  'two-factor': {
-    kind: 'release',
-    description:
-      'Two-factor codes from an authenticator app, for accounts with a password: turning them on and off on the security page, and asking for a code after the password and with a new password from a reset link (ADR-0010 §2, §3, §8).',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
-  walkthrough: {
-    kind: 'release',
-    description:
-      'The page on how the app works, right after someone creates their account and from their household’s page (ADR-0007 §5).',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
   'child-approval': {
     kind: 'release',
     description:

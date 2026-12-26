@@ -1,15 +1,9 @@
 import type { Page } from '@playwright/test';
 import { weekdayName } from '../src/lib/intl';
-import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { deviceOf, expect, expectAccessible, signIn, test } from './fixtures';
 
 // When members are usually here (ADR-0005 §2, clarification): they set it themselves, heads for
 // profiles without an account, and everyone else sees only the whole days away (ADR-0018 §3–§4).
-
-const flags = { 'sign-in': true, onboarding: true };
-
-test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, flags);
-});
 
 /** The next `day` of the week after today in the test household, which is in Brussels. */
 const nextOn = (day: number) => {
@@ -174,7 +168,7 @@ for (const javaScriptEnabled of [true, false]) {
       await page.getByRole('button', { name: 'Save', exact: true }).click();
       await expect(now(page)).toContainText('Every week, from Friday 18:00 to Sunday 18:00.');
 
-      const theirs = await deviceOf(browser, 'alex', flags, { javaScriptEnabled });
+      const theirs = await deviceOf(browser, 'alex', { javaScriptEnabled });
       try {
         const other = await theirs.newPage();
         await signIn(other, alex, `/households/${id}`);

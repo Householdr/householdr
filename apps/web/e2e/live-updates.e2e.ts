@@ -6,12 +6,6 @@ import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './
 // Open pages follow what others change, without moving anything under their reader (ADR-0019 §1–§4).
 // The test helpers change the household from a process other than the server's, as the worker does.
 
-const flags = { 'sign-in': true, onboarding: true };
-
-test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, flags);
-});
-
 /** Opens `path` and waits until the page's stream is open, so it hears whatever comes next. */
 const openLive = async (page: Page, path: string) => {
   const stream = page.waitForResponse((response) => response.url().endsWith('/live'));
@@ -66,7 +60,7 @@ test('a plan shows what another member does, as it happens', async ({
   await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
   await accounts.addTask(id, { name: 'Vacuum', duration: 30, frequency: 'weekly' });
 
-  const device = await deviceOf(browser, 'alex', flags);
+  const device = await deviceOf(browser, 'alex');
   try {
     const other = await device.newPage();
     await signIn(other, alex, `/households/${id}`);
@@ -129,7 +123,7 @@ test('a form being filled in is never replaced: a message offers to load the pag
   await accounts.addMember(alex.email, id, 'Alex', 'head');
   await accounts.addSecondFactor(alex.email);
 
-  const device = await deviceOf(browser, 'alex', flags);
+  const device = await deviceOf(browser, 'alex');
   try {
     const other = await device.newPage();
     await signIn(other, alex, `/households/${id}`);
@@ -593,7 +587,7 @@ test('a choice someone has open stays open, and the plan follows once they close
   answer();
   await (await loaded).finished();
 
-  const device = await deviceOf(browser, 'alex', flags);
+  const device = await deviceOf(browser, 'alex');
   try {
     const other = await device.newPage();
     await signIn(other, alex, `/households/${id}`);
@@ -654,7 +648,7 @@ test('a member who is removed no longer sees the plan they had open', async ({
   await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
   await accounts.publishThisWeek(id);
 
-  const device = await deviceOf(browser, 'alex', flags);
+  const device = await deviceOf(browser, 'alex');
   try {
     const other = await device.newPage();
     await signIn(other, alex, `/households/${id}`);
@@ -701,7 +695,7 @@ test('what didn’t change on a page stays as it is, focus and all, when the res
     }).observe(element, { childList: true, characterData: true, subtree: true });
   });
 
-  const device = await deviceOf(browser, 'alex', flags);
+  const device = await deviceOf(browser, 'alex');
   try {
     const other = await device.newPage();
     await signIn(other, alex, `/households/${id}`);
@@ -755,7 +749,7 @@ test('a page whose stream is refused for good loads once more, after what is ope
   const summary = page.getByText('Done together, or by someone else?');
   await summary.click();
 
-  const device = await deviceOf(browser, 'alex', flags);
+  const device = await deviceOf(browser, 'alex');
   try {
     const other = await device.newPage();
     await signIn(other, alex, `/households/${id}`);
@@ -786,7 +780,7 @@ test('with live updates switched off, a page opens no stream and shows nothing o
   accounts,
   account,
 }) => {
-  await forceFlags(context, baseURL, { ...flags, 'live-updates': false });
+  await forceFlags(context, baseURL, { 'live-updates': false });
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   const streams: string[] = [];
   page.on('request', (request) => {

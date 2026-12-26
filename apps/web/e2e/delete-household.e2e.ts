@@ -1,14 +1,8 @@
 import type { TestInfo } from '@playwright/test';
-import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { deviceOf, expect, expectAccessible, signIn, test } from './fixtures';
 
 // The heads of a household delete it together: one starts it, any of them cancels it, and it closes
 // once all agreed, after which any of them can restore it (ADR-0012 §6, clarifications).
-
-const flags = { 'sign-in': true, onboarding: true };
-
-test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, flags);
-});
 
 type Accounts = Parameters<Parameters<typeof test>[2]>[0]['accounts'];
 interface Credentials {
@@ -50,7 +44,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page.getByText('Still to agree: Alex.')).toBeVisible();
       if (javaScriptEnabled) await expectAccessible(page, 'started');
 
-      const device = await deviceOf(browser, 'alex', flags, { javaScriptEnabled });
+      const device = await deviceOf(browser, 'alex', { javaScriptEnabled });
       const other = await device.newPage();
       await signIn(other, alex, `/households/${id}`);
       await other.goto(`/households/${id}/notifications`);
@@ -104,7 +98,7 @@ for (const javaScriptEnabled of [true, false]) {
       await page.getByRole('button', { name: 'Start deleting the household' }).click();
       await expect(page.getByText('Still to agree: Alex.')).toBeVisible();
 
-      const device = await deviceOf(browser, 'alex', flags, { javaScriptEnabled });
+      const device = await deviceOf(browser, 'alex', { javaScriptEnabled });
       const other = await device.newPage();
       await signIn(other, alex, `/households/${id}`);
       await other.goto(`/households/${id}/step-down`);
@@ -148,7 +142,7 @@ test('after an old sign-in, the head confirms it’s them first', async ({
   const confirm = page.getByRole('region', { name: 'Confirm it’s you' });
   await expect(confirm).toContainText('Deleting a household asks for a sign-in');
   await confirm.getByLabel('Password').fill(account.password);
-  await confirm.getByRole('button', { name: 'Confirm' }).click();
+  await confirm.getByRole('button', { name: 'Confirm', exact: true }).click();
   await expect(page).toHaveURL('/security?confirm=delete-household&confirmed');
   await expect(
     page.getByRole('status').filter({ hasText: 'you can agree to delete a household' }),

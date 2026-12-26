@@ -3,7 +3,7 @@ import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './
 
 // Tasks marked done without a connection wait in the open page, and are sent later (ADR-0019 §7).
 
-const flags = { 'sign-in': true, onboarding: true, 'offline-completions': true };
+const flags = { 'offline-completions': true };
 
 test.beforeEach(async ({ context, baseURL }) => {
   await forceFlags(context, baseURL, flags);
@@ -105,7 +105,7 @@ test('a task that someone else did meanwhile stays theirs, and the page says so'
   await expect(dishes).toContainText(waits);
   await expect(dishes.getByRole('button', { name: /^Undo/ })).toBeFocused();
 
-  const device = await deviceOf(browser, 'alex', flags);
+  const device = await deviceOf(browser, 'alex', { flags });
   try {
     const other = await device.newPage();
     await signIn(other, alex, `/households/${id}`);
@@ -144,7 +144,7 @@ test('what a child did says that it waits for approval once it is sent (ADR-0006
   await page.getByRole('button', { name: 'Turn on approval for Kim' }).click();
   await expect(page.getByRole('status')).toHaveText('Approval is on for Kim.');
 
-  const device = await deviceOf(browser, 'kim', withApproval);
+  const device = await deviceOf(browser, 'kim', { flags: withApproval });
   try {
     const child = await device.newPage();
     await signIn(child, kim, `/households/${id}`);
@@ -185,7 +185,7 @@ test('two tasks of the same name that someone else did are both said', async ({
   await box(page, 'Dishes').nth(1).click();
   await expect(page.getByText(waits)).toHaveCount(2);
 
-  const device = await deviceOf(browser, 'alex', flags);
+  const device = await deviceOf(browser, 'alex', { flags });
   try {
     const other = await device.newPage();
     await signIn(other, alex, `/households/${id}`);
@@ -470,7 +470,7 @@ test('live updates load the plan only once nothing waits to be sent any more', a
   await box(page, 'Dishes').click();
   await expect(itemOf(page, 'Dishes')).toContainText(waits);
 
-  const device = await deviceOf(browser, 'other', flags);
+  const device = await deviceOf(browser, 'other', { flags });
   try {
     const other = await device.newPage();
     await signIn(other, account, `/households/${id}`);
@@ -499,7 +499,7 @@ test('while the feature is off, nothing is kept', async ({
   accounts,
   account,
 }) => {
-  await forceFlags(context, baseURL, { ...flags, 'offline-completions': false });
+  await forceFlags(context, baseURL, { 'offline-completions': false });
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
@@ -589,7 +589,7 @@ test('signing out is never held back, and forms are sent as ever without the fea
   await page.getByLabel('Household name').press('Enter');
   await expect(said).toBeVisible();
 
-  await forceFlags(context, baseURL, { ...flags, 'offline-completions': false });
+  await forceFlags(context, baseURL, { 'offline-completions': false });
   await page.reload();
   await page.getByLabel('Household name').press('Enter');
   await expect(page.getByRole('status')).toHaveText('The settings are saved.');

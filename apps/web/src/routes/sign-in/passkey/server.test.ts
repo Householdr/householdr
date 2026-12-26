@@ -47,13 +47,6 @@ const site = 'https://householdr.example.org';
 const password = 'correct horse battery staple';
 const firefox = 'Mozilla/5.0 (X11; Linux x86_64; rv:143.0) Gecko/20100101 Firefox/143.0';
 const client = { address: '192.0.2.1', userAgent: firefox };
-const on = {
-  'sign-in': true,
-  'password-reset': false,
-  onboarding: false,
-  passkeys: true,
-  'two-factor': false,
-};
 let next = 0;
 
 type Options = Parameters<TestAuthenticator['authenticate']>[0];
@@ -85,13 +78,7 @@ const withPasskey = async () => {
 /** Calls `endpoint` from `origin` with `cookies` and `body`, and returns what came of it. */
 const call = async (
   endpoint: typeof start | typeof verify,
-  {
-    origin = site,
-    cookies = [] as Sent[],
-    body = {},
-    flags = on,
-    session = null as Session | null,
-  } = {},
+  { origin = site, cookies = [] as Sent[], body = {}, session = null as Session | null } = {},
 ) => {
   const set = vi.fn();
   const path = endpoint === start ? '/sign-in/passkey/options' : '/sign-in/passkey';
@@ -102,7 +89,7 @@ const call = async (
     cookie: cookies.map(({ name, value }) => `${name}=${encodeURIComponent(value)}`).join('; '),
   });
   const event = {
-    locals: { flags, session },
+    locals: { session },
     request: new Request(`${site}${path}`, { method: 'POST', headers, body: JSON.stringify(body) }),
     url: new URL(`${site}${path}`),
     cookies: { get: () => undefined, set },
@@ -121,13 +108,6 @@ const sent = (set: ReturnType<typeof vi.fn>): Sent[] =>
   (set.mock.calls as [string, string][]).map(([name, value]) => ({ name, value }));
 
 describe('signing in with a passkey through the endpoints', () => {
-  it('aren’t there while the passkeys flag is off (CODE-20)', async () => {
-    for (const endpoint of [start, verify]) {
-      const { thrown } = await call(endpoint, { flags: { ...on, passkeys: false } });
-      expect(isHttpError(thrown, 404)).toBe(true);
-    }
-  });
-
   it('refuse a request from another site (ADR-0017 §4)', async () => {
     for (const endpoint of [start, verify]) {
       const { thrown } = await call(endpoint, { origin: 'https://elsewhere.example.org' });

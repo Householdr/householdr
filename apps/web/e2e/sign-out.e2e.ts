@@ -1,21 +1,12 @@
-import { expect, expectAccessible, forceFlags, signIn, signInWithForm, test } from './fixtures';
+import { expect, expectAccessible, signIn, signInWithForm, test } from './fixtures';
 
 // Every page that needs a sign-in ends with a button to sign out (ADR-0010 §6, clarification).
-
-const flags = { 'sign-in': true, onboarding: true, walkthrough: true };
 
 for (const javaScriptEnabled of [true, false]) {
   test.describe(javaScriptEnabled ? 'with JavaScript' : 'without JavaScript (CODE-13)', () => {
     test.use({ javaScriptEnabled });
 
-    test('signs out from any page that needs a sign-in', async ({
-      page,
-      context,
-      baseURL,
-      accounts,
-      account,
-    }) => {
-      await forceFlags(context, baseURL, flags);
+    test('signs out from any page that needs a sign-in', async ({ page, accounts, account }) => {
       await accounts.addSecondFactor(account.email);
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
       const household = ['', '/plan', '/tasks', '/balances', '/settings', '/availability'];
@@ -38,12 +29,9 @@ for (const javaScriptEnabled of [true, false]) {
 
 test('the button is the last thing the keyboard reaches, and fits 320 px at 200% (UI-7, UI-16)', async ({
   page,
-  context,
-  baseURL,
   accounts,
   account,
 }) => {
-  await forceFlags(context, baseURL, flags);
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   await signIn(page, account, `/households/${id}`);
@@ -62,12 +50,9 @@ test('the button is the last thing the keyboard reaches, and fits 320 px at 200%
 
 test('comes and goes with the pages, without loading them anew', async ({
   page,
-  context,
-  baseURL,
   accounts,
   account,
 }) => {
-  await forceFlags(context, baseURL, flags);
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   const signOut = page.getByRole('button', { name: 'Sign out', exact: true });

@@ -17,7 +17,7 @@ beforeAll(async () => {
 afterAll(() => test.close());
 
 /** An account's request, with two-factor on unless said otherwise. */
-const signedIn = async (twoFactor = true, onboarding = true) => {
+const signedIn = async (twoFactor = true) => {
   const accountId = await createTestAccount(test.context.auth, {
     email: `alex-${crypto.randomUUID()}@example.org`,
     password: 'correct horse battery staple',
@@ -26,7 +26,7 @@ const signedIn = async (twoFactor = true, onboarding = true) => {
     'update auth.accounts set two_factor_enabled = $2 where id = $1',
     [accountId, twoFactor],
   );
-  return { flags: { onboarding, 'two-factor': false }, session: { id: 'session', accountId } };
+  return { session: { id: 'session', accountId } };
 };
 
 const outcome = async (work: () => unknown) => {
@@ -114,15 +114,8 @@ describe('starting a household with an account (ADR-0018 §4)', () => {
     expect(await accountHouseholdList(test.context, locals.session.accountId)).toEqual([]);
   });
 
-  it('needs a session, and isn’t there while onboarding is off (CODE-20)', async () => {
-    const nobody = { flags: { onboarding: true }, session: null };
-    const off = await signedIn(true, false);
-    for (const [locals, expected] of [
-      [nobody, '→ /sign-in'],
-      [off, 404],
-    ] as const) {
-      expect(await opened(locals)).toBe(expected);
-      expect(await sent(locals, fields)).toBe(expected);
-    }
+  it('needs a session', async () => {
+    expect(await opened({ session: null })).toBe('→ /sign-in');
+    expect(await sent({ session: null }, fields)).toBe('→ /sign-in');
   });
 });

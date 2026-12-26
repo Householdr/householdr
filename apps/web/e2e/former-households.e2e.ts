@@ -1,17 +1,8 @@
 import type { Page, TestInfo } from '@playwright/test';
-import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { deviceOf, expect, expectAccessible, signIn, test } from './fixtures';
 
 // The households an account has left, on its own page, where the person changes how the history of
 // each shows them (ADR-0018 §2, clarifications).
-
-const flags = {
-  'sign-in': true,
-  onboarding: true,
-};
-
-test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, flags);
-});
 
 /**
  * `household`, whose head is the test's account, with this week's plan published, and Alex, who just
@@ -93,7 +84,7 @@ for (const javaScriptEnabled of [true, false]) {
       account,
     }, testInfo) => {
       const { alex } = await left(page, accounts, account, testInfo);
-      const device = await deviceOf(browser, 'other', flags, { javaScriptEnabled });
+      const device = await deviceOf(browser, 'other', { javaScriptEnabled });
       try {
         const other = await device.newPage();
         await signIn(other, alex, '/');
@@ -132,7 +123,7 @@ for (const javaScriptEnabled of [true, false]) {
       account,
     }, testInfo) => {
       const { id } = await left(page, accounts, account, testInfo);
-      const device = await deviceOf(browser, 'head', flags, { javaScriptEnabled });
+      const device = await deviceOf(browser, 'head', { javaScriptEnabled });
       try {
         // With no other adult with an account, the head's leaving closes it.
         const head = await device.newPage();

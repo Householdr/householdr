@@ -1,17 +1,11 @@
 import type { TestInfo } from '@playwright/test';
 import type { TestAccount } from '@householdr/auth/testing';
 import { calendarDays } from '../src/lib/intl';
-import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { deviceOf, expect, expectAccessible, signIn, test } from './fixtures';
 
 // Every member's balance and what each settled week changed it by, which every member sees
 // (ADR-0002 §6), once a week is over and settled (§1, §7). The test helper plans last week, has the
 // members it names do their tasks, and settles it.
-
-const flags = { 'sign-in': true, onboarding: true };
-
-test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, flags);
-});
 
 /**
  * Ash Lane, whose head Robin is the test's account, with Alex, an adult with an account. Last
@@ -85,7 +79,7 @@ for (const javaScriptEnabled of [true, false]) {
       if (javaScriptEnabled) await expectAccessible(page, 'balances, as a head sees them');
 
       // Alex sees the same, with "you" for themselves (ADR-0012 §3).
-      const device = await deviceOf(browser, 'alex', flags, { javaScriptEnabled });
+      const device = await deviceOf(browser, 'alex', { javaScriptEnabled });
       try {
         const other = await device.newPage();
         await signIn(other, alex, `/households/${id}`);
@@ -181,7 +175,7 @@ for (const javaScriptEnabled of [true, false]) {
       await accessible(page, 'balances, with a correction');
 
       // Alex sees it too, also in the activity log, and can't correct anything.
-      const device = await deviceOf(browser, 'alex', flags, { javaScriptEnabled });
+      const device = await deviceOf(browser, 'alex', { javaScriptEnabled });
       try {
         const other = await device.newPage();
         await signIn(other, alex, `/households/${id}`);

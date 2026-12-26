@@ -3,12 +3,9 @@
 You can run your own Householdr for your household, family or friends
 ([ADR-0021](adr/0021-self-hosted-edition.md) §5).
 
-> **Nobody can sign up yet.** A feature sits behind a release flag until it is released, and some flags
-> are still off, those of signing up and signing in among them. A self-hosted instance runs on the
-> flags' defaults ([ADR-0015](adr/0015-feature-flags-and-experiments.md) §4), so it installs and runs,
-> but nobody can use it yet. A feature reaches a release once its flag is removed or defaults to on,
-> and the release notes say so. Until the first release is published, there are no images to pull
-> either.
+> **Until the first release is published, there are no images to pull.** A self-hosted
+> instance runs on the flags' defaults ([ADR-0015](adr/0015-feature-flags-and-experiments.md) §4): a
+> new feature stays off until it is released, and the release notes say so.
 
 An instance is four containers, started with Docker Compose from [`compose.yaml`](../compose.yaml):
 
@@ -74,6 +71,10 @@ Every setting is explained in the file itself. With Compose, set at least:
 - **`SMTP_HOST`**, **`SMTP_PORT`**, **`SMTP_USER`**, **`SMTP_PASSWORD`** and **`MAIL_FROM`**.
 - **`VAPID_PUBLIC_KEY`**, **`VAPID_PRIVATE_KEY`** and **`VAPID_SUBJECT`**, for push notifications: see
   below, or leave all three empty for an instance without push.
+- **`ABUSE_CONTACT`**, **`SECURITY_CONTACT`**, and **`TERMS_URL`** with **`TERMS_VERSION`**, all
+  optional: where to report misuse or a taken account, where to report a vulnerability, and your own
+  terms, which people then accept when they sign up. With only one of the two for the terms, `web`
+  doesn't start.
 
 Compose refuses to start while a required setting is missing, and names it.
 
@@ -197,6 +198,18 @@ it ([ADR-0012](adr/0012-privacy-and-data-protection.md) §2). Caddy's error log 
 too, so the first block of this `Caddyfile` leaves those lines out; do the same with another proxy's.
 Some pages take a head's answers in their address, such as whether the home has children, and tell
 them that the answers aren't kept.
+
+## 5. Create your household
+
+Open the instance's address and choose “New here? Create a household”. The link to confirm your e-mail
+address comes by e-mail, so this also shows that `SMTP_*` is right. No e-mail?
+`docker compose logs worker` says why. Then invite the others from the household's page.
+
+Anyone who can open the address can create a household of their own, apart from yours. To prevent that,
+limit who can reach the instance in your proxy or your network. Or, once your household exists, block
+`/sign-up/household`, with everything under it, and `/households/new` in the proxy. Don't block all of
+`/sign-up`: people you invite confirm their address there before they get an account. They open the
+link in that e-mail in the same browser as the invitation, or they end up on the blocked page.
 
 ## Suspending an account
 

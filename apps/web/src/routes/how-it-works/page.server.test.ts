@@ -1,6 +1,6 @@
 import { createHousehold } from '@householdr/application';
 import { addTestChild, createTestAccount, testSignInContext } from '@householdr/auth/testing';
-import { isHttpError, isRedirect } from '@sveltejs/kit';
+import { isRedirect } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { load } from './+page.server';
 
@@ -19,24 +19,19 @@ const newAccount = () =>
     password: 'correct horse battery staple',
   });
 
-const opened = async (accountId: string | null, walkthrough = true) => {
+const opened = async (accountId: string | null) => {
   const session = accountId && { id: 'session', accountId };
   try {
     return await load({
-      locals: { flags: { walkthrough }, session },
+      locals: { session },
     } as unknown as Parameters<typeof load>[0]);
   } catch (thrown) {
-    if (isHttpError(thrown)) return thrown.status;
     if (isRedirect(thrown)) return thrown.location;
     throw thrown;
   }
 };
 
 describe('how the app works (ADR-0007 §5)', () => {
-  it('isn’t there while its flag is off (CODE-20)', async () => {
-    expect(await opened(await newAccount(), false)).toBe(404);
-  });
-
   it('is for whoever is signed in', async () => {
     expect(await opened(null)).toBe('/sign-in');
   });

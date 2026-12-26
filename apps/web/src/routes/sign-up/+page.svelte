@@ -54,12 +54,10 @@
     <Button type="submit" class="mt-2 w-full">{m['sign-up.submit']()}</Button>
   </form>
 
-  {#if data.flags['sign-in']}
-    <a
-      href={resolve('/sign-in')}
-      class="flex min-h-11 items-center self-start underline underline-offset-4"
-    >
-      {m['sign-up.have-account']()}
-    </a>
-  {/if}
+  <a
+    href={resolve('/sign-in')}
+    class="flex min-h-11 items-center self-start underline underline-offset-4"
+  >
+    {m['sign-up.have-account']()}
+  </a>
 </main>

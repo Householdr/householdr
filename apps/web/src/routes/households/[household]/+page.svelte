@@ -604,14 +604,12 @@
     >
       {m['household.notification-settings']()}
     </a>
-    {#if data.flags.walkthrough}
-      <a
-        href={resolve('/how-it-works')}
-        class="flex min-h-11 items-center self-start underline underline-offset-4"
-      >
-        {m['how-it-works.link']()}
-      </a>
-    {/if}
+    <a
+      href={resolve('/how-it-works')}
+      class="flex min-h-11 items-center self-start underline underline-offset-4"
+    >
+      {m['how-it-works.link']()}
+    </a>
     {#if data.whatsNew}
       <!-- Opening it is what makes its entries seen, so it isn't loaded ahead (ADR-0032). -->
       <a

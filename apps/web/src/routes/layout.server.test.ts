@@ -3,7 +3,7 @@ import { load } from './+layout.server';
 
 const loaded = (locals: object, route: string | null = '/security') =>
   load({ locals, route: { id: route } } as unknown as Parameters<typeof load>[0]);
-const flags = { 'sign-in': true };
+const flags = { reminders: true };
 const session = { id: 'session', accountId: 'account', culture: 'nl-BE' };
 
 // Every page is in English for now (ADR-0016 §1).
@@ -22,7 +22,7 @@ describe('the layout data', () => {
 
   it('has a page that needs a session end with a button to sign out (ADR-0010 §6)', async () => {
     const signsOut = async (route: string | null, as: object | null = session) =>
-      ((await loaded({ flags, session: as }, route)) as { signOut: boolean }).signOut;
+      ((await loaded({ flags, session: as }, route)) as object as { signOut: boolean }).signOut;
     for (const route of ['/', '/account', '/households/[household]/plan', '/paused']) {
       expect(await signsOut(route), route).toBe(true);
       expect(await signsOut(route, null), route).toBe(false);

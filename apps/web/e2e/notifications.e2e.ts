@@ -1,5 +1,5 @@
 import { calendarDays } from '../src/lib/intl';
-import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { deviceOf, expect, expectAccessible, signIn, test } from './fixtures';
 
 // A member's own notifications from a household, newest first, each a link to the plan it is
 // about, which nobody else sees (ADR-0014 §7, clarification): heads hear that a draft is ready,
@@ -7,15 +7,6 @@ import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './
 // that a swap is offered to them or theirs answered, heads that a member is no longer in the
 // household, an adult the last head named head that they are, and whoever has a task at set times
 // that it can be done (§2).
-
-const flags = {
-  'sign-in': true,
-  onboarding: true,
-};
-
-test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, flags);
-});
 
 /**
  * The days of the week starting on `start`, as the page writes them: in English with the test
@@ -66,7 +57,7 @@ test('a head hears that a draft is ready, a member that their plan is published,
   await expect(page).toHaveURL(`/households/${id}/plan`);
 
   // Alex sees their own published plan, and nothing of the draft, which only heads see.
-  const device = await deviceOf(browser, 'alex', flags);
+  const device = await deviceOf(browser, 'alex');
   try {
     const other = await device.newPage();
     await signIn(other, alex, `/households/${id}`);
@@ -120,7 +111,7 @@ test('a member hears of a swap offered to them, and its proposer of the answer',
   await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'daily' });
   await accounts.publishThisWeek(id);
 
-  const device = await deviceOf(browser, 'alex', flags);
+  const device = await deviceOf(browser, 'alex');
   try {
     // Alex offers Robin one of their dishes, for nothing in return.
     const other = await device.newPage();
@@ -187,7 +178,7 @@ test('a member hears that their plan changed when someone can’t, never why', a
   // Alex sees at once how many of their tasks changed, and opens the plan from it.
   // As many as Robin had left, which depends on the day the test runs.
   const said = 'in your plan changed.';
-  const device = await deviceOf(browser, 'alex', flags);
+  const device = await deviceOf(browser, 'alex');
   try {
     const other = await device.newPage();
     await signIn(other, alex, `/households/${id}`);
@@ -231,7 +222,7 @@ test('a head sees that a member is no longer in the household, never how', async
   await accounts.publishThisWeek(id);
 
   // Alex leaves, to be shown in the household's history under their name.
-  const device = await deviceOf(browser, 'alex', flags);
+  const device = await deviceOf(browser, 'alex');
   try {
     const other = await device.newPage();
     await signIn(other, alex, `/households/${id}`);

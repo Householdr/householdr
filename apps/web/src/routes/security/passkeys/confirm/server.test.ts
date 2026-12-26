@@ -42,17 +42,6 @@ const site = 'https://householdr.example.org';
 const password = 'correct horse battery staple';
 const firefox = 'Mozilla/5.0 (X11; Linux x86_64; rv:143.0) Gecko/20100101 Firefox/143.0';
 const client = { address: '192.0.2.1', userAgent: firefox };
-const on = {
-  'sign-in': true,
-  'password-reset': false,
-  onboarding: false,
-  passkeys: true,
-  'two-factor': false,
-  walkthrough: false,
-  'offline-completions': false,
-  'live-updates': true,
-  'drag-in-draft': false,
-};
 let next = 0;
 
 type Options = Parameters<TestAuthenticator['authenticate']>[0];
@@ -87,7 +76,7 @@ type Person = Awaited<ReturnType<typeof withPasskey>>;
 const call = async (
   endpoint: typeof start | typeof confirm,
   person: Person,
-  { cookies = [] as Sent[], body = {}, flags = on, origin = site } = {},
+  { cookies = [] as Sent[], body = {}, origin = site } = {},
 ) => {
   const set = vi.fn();
   const path =
@@ -101,7 +90,7 @@ const call = async (
       .join('; '),
   });
   const event = {
-    locals: { flags, session: person.session },
+    locals: { session: person.session },
     request: new Request(`${site}${path}`, { method: 'POST', headers, body: JSON.stringify(body) }),
     url: new URL(`${site}${path}`),
     cookies: { set },
@@ -119,14 +108,6 @@ const sent = (set: ReturnType<typeof vi.fn>): Sent[] =>
   (set.mock.calls as [string, string][]).map(([name, value]) => ({ name, value }));
 
 describe('confirming it’s you with a passkey through the endpoints', () => {
-  it('aren’t there while the passkeys flag is off (CODE-20)', async () => {
-    const person = await withPasskey();
-    for (const endpoint of [start, confirm]) {
-      const { thrown } = await call(endpoint, person, { flags: { ...on, passkeys: false } });
-      expect(isHttpError(thrown, 404)).toBe(true);
-    }
-  });
-
   it('refuse a request from another site (ADR-0017 §4)', async () => {
     const person = await withPasskey();
     for (const endpoint of [start, confirm]) {

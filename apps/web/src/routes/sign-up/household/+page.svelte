@@ -31,7 +31,7 @@
       codes={setup.recoveryCodes}
       level={1}
       next={{
-        href: resolve(data.flags.walkthrough ? '/how-it-works' : '/'),
+        href: resolve('/how-it-works'),
         text: m['recovery-codes.continue'](),
       }}
     />

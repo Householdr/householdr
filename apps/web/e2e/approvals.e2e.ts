@@ -5,7 +5,7 @@ import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './
 // child and to heads who can approve it, and approved or opened again on a page of its own. Two
 // members at once (TEST-10).
 
-const flags = { 'sign-in': true, onboarding: true, 'child-approval': true };
+const flags = { 'child-approval': true };
 
 test.beforeEach(async ({ context, baseURL }) => {
   await forceFlags(context, baseURL, flags);
@@ -69,7 +69,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(off).toBeVisible();
       if (javaScriptEnabled) await expect(off).toBeFocused();
 
-      const device = await deviceOf(browser, 'kim', flags, { javaScriptEnabled });
+      const device = await deviceOf(browser, 'kim', { flags, javaScriptEnabled });
       try {
         const child = await device.newPage();
         await signIn(child, kim, `/households/${id}`);
@@ -132,7 +132,7 @@ test('a head who is just too late is told so, and sees what waits now', async ({
   await page.goto(`/households/${id}/approvals`);
   await page.getByRole('button', { name: 'Turn on approval for Kim' }).click();
   await expect(page.getByRole('status')).toHaveText('Approval is on for Kim.');
-  const device = await deviceOf(browser, 'kim', flags);
+  const device = await deviceOf(browser, 'kim', { flags });
   try {
     const child = await device.newPage();
     await signIn(child, kim, `/households/${id}`);
@@ -178,7 +178,7 @@ test('approving fits 320 px, also with text at 200% (UI-16), with the keyboard a
   await page.goto(`/households/${id}/approvals`);
   await page.getByRole('button', { name: 'Turn on approval for Kim' }).press('Enter');
   await expect(page.getByRole('status')).toHaveText('Approval is on for Kim.');
-  const device = await deviceOf(browser, 'kim', flags);
+  const device = await deviceOf(browser, 'kim', { flags });
   try {
     const child = await device.newPage();
     await signIn(child, kim, `/households/${id}`);

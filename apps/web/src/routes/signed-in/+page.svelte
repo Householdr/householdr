@@ -28,7 +28,7 @@
   </section>
 
   <!-- So the next sign-in here needs no second device (ADR-0010 §4), where the browser can. -->
-  {#if data.flags.passkeys && passkeys.supported}
+  {#if passkeys.supported}
     <section aria-labelledby="passkey" class="flex flex-col gap-4">
       <h2 id="passkey" class="text-lg font-semibold">{m['signed-in.passkey']()}</h2>
       <p>{m['signed-in.passkey-intro']()}</p>

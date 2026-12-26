@@ -3,16 +3,13 @@ import {
   deviceOf,
   expect,
   expectAccessible,
-  forceFlags,
-  signIn,
+  signInToSecurity,
   test,
   withAuthenticator,
 } from './fixtures';
 
 // Signing in a new device by approving it on one that is signed in (ADR-0010 §4). The new device is a
 // browser of its own, from another network.
-
-const flags = { 'sign-in': true, passkeys: true };
 
 /** The code the new device shows, once it is asked for one. */
 async function showCode(page: Page) {
@@ -26,14 +23,11 @@ async function showCode(page: Page) {
 
 test('a new device shows a code, is approved by it, and says which account it is in', async ({
   page,
-  context,
-  baseURL,
   browser,
   account,
 }) => {
-  await forceFlags(context, baseURL, flags);
-  await signIn(page, account);
-  const laptop = await deviceOf(browser, 'laptop', flags);
+  await signInToSecurity(page, account);
+  const laptop = await deviceOf(browser, 'laptop');
   const asking = await laptop.newPage();
   await withAuthenticator(asking);
   const code = await showCode(asking);
@@ -70,13 +64,10 @@ test('a new device shows a code, is approved by it, and says which account it is
 
 test('the link of the QR code asks to sign in, and leads back to the device', async ({
   page,
-  context,
-  baseURL,
   browser,
   account,
 }) => {
-  await forceFlags(context, baseURL, flags);
-  const laptop = await deviceOf(browser, 'laptop', flags);
+  const laptop = await deviceOf(browser, 'laptop');
   const code = await showCode(await laptop.newPage());
   await page.goto(`/approve-device/${code}`);
   // The code has left the address bar (ADR-0017 §4).
@@ -91,14 +82,11 @@ test('the link of the QR code asks to sign in, and leads back to the device', as
 
 test('a code replaced by a new one can’t be approved any more, and the page says so', async ({
   page,
-  context,
-  baseURL,
   browser,
   account,
 }) => {
-  await forceFlags(context, baseURL, flags);
-  await signIn(page, account);
-  const laptop = await deviceOf(browser, 'laptop', flags);
+  await signInToSecurity(page, account);
+  const laptop = await deviceOf(browser, 'laptop');
   const asking = await laptop.newPage();
   const code = await showCode(asking);
   await page.goto('/approve-device');
@@ -120,9 +108,7 @@ test('a code replaced by a new one can’t be approved any more, and the page sa
 test('a code that stops working while the page is open takes no one back to the top (UI-7)', async ({
   page,
   context,
-  baseURL,
 }) => {
-  await forceFlags(context, baseURL, flags);
   await showCode(page);
   await page.getByRole('button', { name: 'Show a new code' }).focus();
   // As after its 10 minutes: the browser no longer sends what it waits with.
@@ -135,16 +121,9 @@ test('a code that stops working while the page is open takes no one back to the 
 test.describe('without JavaScript (PRIN-5)', () => {
   test.use({ javaScriptEnabled: false });
 
-  test('both devices do the same with their buttons', async ({
-    page,
-    context,
-    baseURL,
-    browser,
-    account,
-  }) => {
-    await forceFlags(context, baseURL, flags);
-    await signIn(page, account);
-    const laptop = await deviceOf(browser, 'laptop', flags, { javaScriptEnabled: false });
+  test('both devices do the same with their buttons', async ({ page, browser, account }) => {
+    await signInToSecurity(page, account);
+    const laptop = await deviceOf(browser, 'laptop', { javaScriptEnabled: false });
     const asking = await laptop.newPage();
     const code = await showCode(asking);
     await asking.getByRole('button', { name: 'continue' }).click();

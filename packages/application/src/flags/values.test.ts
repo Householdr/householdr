@@ -12,10 +12,6 @@ describe('defaultFlags', () => {
   it('gives every flag its safe default, as on an instance without Flipt', () => {
     for (const key of keys) expect(defaultFlags.isOn(key)).toBe(safeDefault(flags[key]));
   });
-
-  it('keeps the sign-in page hidden until it is switched on', () => {
-    expect(defaultFlags.isOn('sign-in')).toBe(false);
-  });
 });
 
 describe('flagValues', () => {
@@ -34,7 +30,7 @@ describe('flagValues', () => {
 
 describe('settableFlags', () => {
   it('takes the defaults, except what a test sets (TEST-9)', () => {
-    expect(settableFlags().isOn('sign-in')).toBe(false);
-    expect(settableFlags({ 'sign-in': true }).isOn('sign-in')).toBe(true);
+    expect(settableFlags().isOn('reminders')).toBe(true);
+    expect(settableFlags({ reminders: false }).isOn('reminders')).toBe(false);
   });
 });

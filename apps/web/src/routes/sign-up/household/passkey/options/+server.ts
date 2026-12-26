@@ -1,5 +1,4 @@
 import { householdPasskeyOptions } from '@householdr/auth';
-import { error } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
 import { requireSameOrigin } from '#lib/server/same-origin.js';
 import { signUpCookie } from '#lib/server/sign-up-link.js';
@@ -11,9 +10,7 @@ import type { RequestHandler } from './$types';
  * WebAuthn step needs JavaScript anyway, so it is an endpoint rather than a form action (ADR-0023
  * §2, clarification).
  */
-export const POST: RequestHandler = async ({ locals, request, url, cookies }) => {
-  // There while its release flag is on (CODE-20).
-  if (!locals.flags.onboarding) error(404);
+export const POST: RequestHandler = async ({ request, url, cookies }) => {
   requireSameOrigin(request, url);
   const body: unknown = await request.json().catch(() => null);
   const token = cookies.get(signUpCookie.name);

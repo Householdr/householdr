@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { deviceOf, expect, expectAccessible, signIn, test } from './fixtures';
 
 // Steps 3 and 4 of setting up, and adding tasks later: a head says what the home has, which ticks
 // the chores that suit it, or lists only those later (ADR-0007 §2); then ticks chores from the
@@ -7,12 +7,6 @@ import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './
 // last done asks when that was (ADR-0004 §8, ADR-0007 §2, §6). A template the household has a copy
 // of isn't offered, nor added, again (ADR-0007 §2, clarification). Then step 5: the days of the
 // tasks that follow an outside calendar, such as the waste collection's (§2, §6).
-
-const flags = { 'sign-in': true, onboarding: true };
-
-test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, flags);
-});
 
 /** The catalogue's field of when `task` was last done, named with its task. */
 const lastDone = (page: Page, task: string) =>
@@ -358,7 +352,7 @@ for (const javaScriptEnabled of [true, false]) {
       await accounts.addSecondFactor(account.email);
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
       await signIn(page, account, `/households/${id}`);
-      const laptop = await deviceOf(browser, 'laptop', flags, { javaScriptEnabled });
+      const laptop = await deviceOf(browser, 'laptop', { javaScriptEnabled });
       const other = await laptop.newPage();
       await signIn(other, account, `/households/${id}`);
 

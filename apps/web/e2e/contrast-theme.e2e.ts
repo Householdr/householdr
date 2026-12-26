@@ -1,16 +1,13 @@
-import { expect, forceFlags, signIn, test } from './fixtures';
+import { expect, signIn, test } from './fixtures';
 
 // In a contrast theme, as Windows has them, the browser leaves out shadows, and with them the ring
 // that shows the focus: an outline takes its place (ADR-0011 §3, §4).
 
 test('shows which control has the focus in a contrast theme', async ({
   page,
-  context,
-  baseURL,
   accounts,
   account,
 }) => {
-  await forceFlags(context, baseURL, { 'sign-in': true, onboarding: true });
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   await signIn(page, account, `/households/${id}`);
   await page.goto(`/households/${id}/availability`);

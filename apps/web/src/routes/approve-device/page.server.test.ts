@@ -47,7 +47,6 @@ beforeEach(async () => {
 const site = 'https://householdr.example.org';
 const password = 'correct horse battery staple';
 const userAgent = 'Mozilla/5.0 (X11; Linux x86_64; rv:143.0) Gecko/20100101 Firefox/143.0';
-const on = { 'sign-in': true };
 let next = 0;
 
 /** A browser: its cookies, and who is signed in on it. */
@@ -56,7 +55,6 @@ class Device {
   constructor(
     readonly address: string,
     public session: Session | null = null,
-    readonly flags: Record<string, boolean> = on,
   ) {}
 
   /** A request to `path`, with `fields` as a form's if any. */
@@ -66,7 +64,7 @@ class Device {
     const url = new URL(path, site);
     const headers = { 'user-agent': userAgent, origin };
     return {
-      locals: { flags: this.flags, session: this.session },
+      locals: { session: this.session },
       url,
       params: { code: url.pathname.split('/').at(-1) },
       request: new Request(url, fields ? { method: 'POST', body, headers } : { headers }),
@@ -263,23 +261,5 @@ describe('signing in a new device from another one (ADR-0010 §4)', () => {
     const { device } = await laptop();
     const elsewhere = device.event('/sign-in/device/session', {}, 'https://example.com');
     expect(await outcome(() => poll(elsewhere))).toBe(403);
-  });
-
-  it('isn’t there while signing in is off (CODE-20)', async () => {
-    const { device: signedIn } = await phone();
-    const device = new Device('192.0.2.1', signedIn.session, { 'sign-in': false });
-    for (const answer of [
-      () => waiting(device.event('/sign-in/device')),
-      () => ask.ask(device.event('/sign-in/device', {})),
-      () => ask.collect(device.event('/sign-in/device', {})),
-      () => poll(device.event('/sign-in/device/session', {})),
-      () => link(device.event('/approve-device/ABCD-EFGH')),
-      () => load(device.event('/approve-device')),
-      () => actions.find(device.event('/approve-device', { code: 'ABCD-EFGH' })),
-      () => actions.approve(device.event('/approve-device', { device: 'x' })),
-      () => signedInAs(device.event('/signed-in')),
-    ]) {
-      expect(await outcome(answer)).toBe(404);
-    }
   });
 });

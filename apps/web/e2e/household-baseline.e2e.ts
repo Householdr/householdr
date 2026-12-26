@@ -1,8 +1,6 @@
-import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { expect, expectAccessible, signIn, test } from './fixtures';
 
 // A head says how hard a task is for the household (ADR-0003 §3c).
-
-const flags = { 'sign-in': true, onboarding: true };
 
 for (const javaScriptEnabled of [true, false]) {
   test.describe(javaScriptEnabled ? 'with JavaScript' : 'without JavaScript (CODE-13)', () => {
@@ -10,12 +8,9 @@ for (const javaScriptEnabled of [true, false]) {
 
     test('a head says how hard a task is for the household', async ({
       page,
-      context,
-      baseURL,
       accounts,
       account,
     }) => {
-      await forceFlags(context, baseURL, flags);
       await accounts.addSecondFactor(account.email);
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
       await accounts.addTask(id, { name: 'Windows', duration: 20, frequency: 'weekly' });

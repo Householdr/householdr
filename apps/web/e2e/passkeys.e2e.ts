@@ -4,40 +4,24 @@ import {
   deviceOf,
   expect,
   expectAccessible,
-  forceFlags,
-  signInWithForm,
+  signInToSecurity,
   test,
   withAuthenticator,
 } from './fixtures';
 import { forgetMail, mailTo } from './mail';
 
 // Adding and removing passkeys on the security page, signing in with them, and confirming it's you
-// or a change with them (ADR-0010 §2, §6, ADR-0028 §3), behind their release flag (CODE-20).
+// or a change with them (ADR-0010 §2, §6, ADR-0028 §3).
 
-const flags = { 'sign-in': true, passkeys: true };
 const firefoxOnLinux = 'Mozilla/5.0 (X11; Linux x86_64; rv:143.0) Gecko/20100101 Firefox/143.0';
-
-test('the passkeys aren’t on the security page while their flag is off', async ({
-  page,
-  context,
-  baseURL,
-  account,
-}) => {
-  await forceFlags(context, baseURL, { 'sign-in': true });
-  await signInWithForm(page, account);
-  await expect(page.getByRole('heading', { name: 'Passkeys' })).toHaveCount(0);
-});
 
 test('adds a passkey, named after the device, and e-mails the member', async ({
   page,
-  context,
-  baseURL,
   account,
 }) => {
-  await forceFlags(context, baseURL, flags);
   await withAuthenticator(page);
   await forgetMail(account.email);
-  await signInWithForm(page, account);
+  await signInToSecurity(page, account);
   const section = page.getByRole('region', { name: 'Passkeys' });
   await expect(section).toContainText('You have no passkeys yet.');
   await expectAccessible(page);
@@ -72,13 +56,10 @@ test('adds a passkey, named after the device, and e-mails the member', async ({
 
 test('asks for a factor again once a passkey was refused, as its confirmation is used up', async ({
   page,
-  context,
-  baseURL,
   account,
 }) => {
-  await forceFlags(context, baseURL, flags);
   await withAuthenticator(page);
-  await signInWithForm(page, account);
+  await signInToSecurity(page, account);
   const section = page.getByRole('region', { name: 'Passkeys' });
   await section.getByRole('button', { name: 'Add a passkey' }).click();
   const confirming = section.getByRole('form', { name: 'Add a passkey' });
@@ -106,26 +87,9 @@ async function addPasskeyAndSignOut(page: Page, password: string) {
   await expect(page).toHaveURL('/sign-in');
 }
 
-test('the sign-in page offers no passkey while their flag is off', async ({
-  page,
-  context,
-  baseURL,
-}) => {
-  await forceFlags(context, baseURL, { 'sign-in': true });
-  await page.goto('/sign-in');
-  await expect(page.getByLabel('E-mail address')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Sign in with a passkey' })).toHaveCount(0);
-});
-
-test('signs in with a passkey, first on the sign-in page', async ({
-  page,
-  context,
-  baseURL,
-  account,
-}) => {
-  await forceFlags(context, baseURL, flags);
+test('signs in with a passkey, first on the sign-in page', async ({ page, account }) => {
   await withAuthenticator(page);
-  await signInWithForm(page, account);
+  await signInToSecurity(page, account);
   await addPasskeyAndSignOut(page, account.password);
 
   const passkey = page.getByRole('button', { name: 'Sign in with a passkey' });
@@ -134,21 +98,16 @@ test('signs in with a passkey, first on the sign-in page', async ({
   await expect(page.getByRole('button').first()).toHaveAccessibleName('Sign in with a passkey');
   await expectAccessible(page, 'sign-in with a passkey');
   await passkey.click();
-  await expect(page).toHaveURL('/security');
+  await expect(page).toHaveURL('/');
+  await page.goto('/security');
   await expect(
     page.getByRole('list', { name: 'Signed-in devices' }).getByRole('listitem'),
   ).toContainText('This device');
 });
 
-test('says when a passkey doesn’t sign in, and keeps the password', async ({
-  page,
-  context,
-  baseURL,
-  account,
-}) => {
-  await forceFlags(context, baseURL, flags);
+test('says when a passkey doesn’t sign in, and keeps the password', async ({ page, account }) => {
   await withAuthenticator(page);
-  await signInWithForm(page, account);
+  await signInToSecurity(page, account);
   await addPasskeyOnPage(page, account.password);
   // Removed from the account, though the device still has it, with the passkey itself as the
   // factor (ADR-0028 §3).
@@ -171,7 +130,7 @@ test('says when a passkey doesn’t sign in, and keeps the password', async ({
   await page.getByLabel('E-mail address').fill(account.email);
   await page.getByLabel('Password').fill(account.password);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await expect(page).toHaveURL('/security');
+  await expect(page).toHaveURL('/');
 });
 
 // Two of what still asks for a recent sign-in (ADR-0010 §6).
@@ -192,14 +151,11 @@ for (const { what, confirmFor, allowed, back } of [
 ]) {
   test(`confirms it’s you with a passkey for ${what}, once the sign-in is 10 minutes old`, async ({
     page,
-    context,
-    baseURL,
     accounts,
     account,
   }) => {
-    await forceFlags(context, baseURL, flags);
     await withAuthenticator(page);
-    await signInWithForm(page, account);
+    await signInToSecurity(page, account);
     await addPasskeyOnPage(page, account.password);
     await accounts.signedInLongAgo(account.email);
     await page.goto(`/security?confirm=${confirmFor}`);
@@ -216,9 +172,6 @@ for (const { what, confirmFor, allowed, back } of [
 for (const javaScriptEnabled of [true, false]) {
   test.describe(javaScriptEnabled ? 'with JavaScript' : 'without JavaScript (CODE-13)', () => {
     test.use({ javaScriptEnabled });
-    test.beforeEach(async ({ context, baseURL }) => {
-      await forceFlags(context, baseURL, flags);
-    });
 
     test('removes a passkey added on another device, and e-mails the member', async ({
       page,
@@ -226,14 +179,14 @@ for (const javaScriptEnabled of [true, false]) {
       account,
     }) => {
       // Only a browser with JavaScript can add one: a laptop, with Firefox on Linux.
-      const laptop = await deviceOf(browser, 'laptop', flags, { userAgent: firefoxOnLinux });
+      const laptop = await deviceOf(browser, 'laptop', { userAgent: firefoxOnLinux });
       const there = await laptop.newPage();
       await withAuthenticator(there);
-      await signInWithForm(there, account);
+      await signInToSecurity(there, account);
       await addPasskeyOnPage(there, account.password);
 
       await forgetMail(account.email);
-      await signInWithForm(page, account);
+      await signInToSecurity(page, account);
       const section = page.getByRole('region', { name: 'Passkeys' });
       const passkey = section.getByRole('list', { name: 'Passkeys' }).getByRole('listitem');
       await expect(passkey).toContainText('Firefox on Linux');
@@ -267,7 +220,7 @@ for (const javaScriptEnabled of [true, false]) {
     }) => {
       // A passkey no device holds.
       await accounts.addSecondFactor(account.email);
-      await signInWithForm(page, account);
+      await signInToSecurity(page, account);
       const elsewhere = await context.newPage();
       await elsewhere.goto('/security');
 
@@ -301,7 +254,7 @@ for (const javaScriptEnabled of [true, false]) {
       account,
     }) => {
       await accounts.addSecondFactor(account.email);
-      await signInWithForm(page, account);
+      await signInToSecurity(page, account);
       const elsewhere = await context.newPage();
       await elsewhere.goto('/security');
       const there = elsewhere.getByRole('region', { name: 'Passkeys' });
@@ -325,7 +278,7 @@ for (const javaScriptEnabled of [true, false]) {
       accounts,
       account,
     }) => {
-      await signInWithForm(page, account);
+      await signInToSecurity(page, account);
       // A passkey no device holds, and a password without two-factor.
       await accounts.addSecondFactor(account.email);
       await accounts.addHousehold(account.email, 'Ash Lane');
@@ -352,7 +305,7 @@ for (const javaScriptEnabled of [true, false]) {
       accounts,
       account,
     }) => {
-      await signInWithForm(page, account);
+      await signInToSecurity(page, account);
       await accounts.signedInLongAgo(account.email);
       // Adding a passkey asks for a factor of its own instead (ADR-0028 §3).
       await page.reload();

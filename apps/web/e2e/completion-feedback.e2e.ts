@@ -1,9 +1,7 @@
 import type { Locator } from '@playwright/test';
-import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { expect, expectAccessible, signIn, test } from './fixtures';
 
 // How a task was, asked of whoever just did it (ADR-0003 §3b).
-
-const flags = { 'sign-in': true, onboarding: true };
 
 /** Ticks the task off, and unticks it to do so again, until the question comes: half are drawn. */
 const untilAsked = async (item: Locator, status: Locator) => {
@@ -27,13 +25,10 @@ for (const javaScriptEnabled of [true, false]) {
 
     test('a member says how a task was, or skips it, once it is ticked off', async ({
       page,
-      context,
-      baseURL,
       accounts,
       account,
     }) => {
       test.slow();
-      await forceFlags(context, baseURL, flags);
       await accounts.addSecondFactor(account.email);
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
       await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'daily' });

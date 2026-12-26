@@ -93,6 +93,9 @@ set no lower age. Below that age, a person with parental responsibility has to c
 > ([ADR-0007](0007-onboarding.md) §2, clarification). An instance without a link to terms asks
 > nothing.
 
+> **Clarification (2026-12-23):** for now, an account is created **with a passkey**, and a password can
+> be added on the security page after that. The password as an alternative at sign-up comes later.
+
 ### 2. Signing in
 
 | Method | Rules |

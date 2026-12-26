@@ -7,13 +7,11 @@ import {
 import { fail, redirect, type RequestEvent } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
 import { deviceCodeCookie } from '#lib/server/device-code.js';
-import { needsDeviceSignIn } from '#lib/server/device-sign-in.js';
 import { recoveryWaitDays } from '#lib/server/recovery-wait.js';
 import type { Actions, PageServerLoad } from './$types';
 
 /** What approving needs, for whoever is signed in. */
 async function approver(locals: App.Locals) {
-  needsDeviceSignIn(locals);
   if (!locals.session) redirect(303, '/sign-in');
   return { context: await authContext(), session: locals.session };
 }

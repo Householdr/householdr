@@ -18,24 +18,16 @@ beforeAll(async () => {
 });
 afterAll(() => test.close());
 
-/** Opens the page with `token` in the cookie, the flag on unless said otherwise. */
-const open = (
-  token: string | undefined,
-  flags = { onboarding: true },
-  session: { id: string } | null = null,
-) =>
+/** Opens the page with `token` in the cookie, signed in with `session` if given. */
+const open = (token: string | undefined, session: { id: string } | null = null) =>
   load({
-    locals: { flags, session },
+    locals: { session },
     cookies: {
       get: (name: string) => (name === '__Host-householdr.sign-up' ? token : undefined),
     },
   } as unknown as Parameters<typeof load>[0]);
 
 describe('setting up a household, from a sign-up link (ADR-0007 §2)', () => {
-  it('isn’t there while its flag is off (CODE-20)', async () => {
-    await expect(open('a-token', { onboarding: false })).rejects.toMatchObject({ status: 404 });
-  });
-
   it('knows the address the link confirmed, and offers the languages households can have (ADR-0016 §1)', async () => {
     const token = await signUpLinkTo(test.context, 'new@example.org');
     expect(await open(token)).toEqual({
@@ -54,12 +46,12 @@ describe('setting up a household, from a sign-up link (ADR-0007 §2)', () => {
   it('leads someone signed in without a link that works on to the start page', async () => {
     const session = { id: 'session' };
     for (const token of [undefined, 'made-up'])
-      await expect(open(token, undefined, session)).rejects.toMatchObject({
+      await expect(open(token, session)).rejects.toMatchObject({
         status: 303,
         location: '/',
       });
     const token = await signUpLinkTo(test.context, 'signed-in@example.org');
-    expect(await open(token, undefined, session)).toMatchObject({ email: 'signed-in@example.org' });
+    expect(await open(token, session)).toMatchObject({ email: 'signed-in@example.org' });
   });
 
   it('links to the instance’s terms, where it has them (ADR-0021 §5, clarification)', async () => {

@@ -1,17 +1,8 @@
 import type { Page } from '@playwright/test';
-import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { deviceOf, expect, expectAccessible, signIn, test } from './fixtures';
 
 // A member corrects their own name in a household, and a head the profile of a member without an
 // account (ADR-0012 §6), saved from the version the form was loaded with (ADR-0019 §5).
-
-const flags = {
-  'sign-in': true,
-  onboarding: true,
-};
-
-test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, flags);
-});
 
 type Accounts = Parameters<Parameters<typeof test>[2]>[0]['accounts'];
 
@@ -132,7 +123,7 @@ test('a profile corrected on another device since is never overwritten (ADR-0019
   await signIn(page, account, `/households/${id}`);
   await page.getByRole('link', { name: 'Correct Sam’s profile' }).click();
 
-  const device = await deviceOf(browser, 'other', flags);
+  const device = await deviceOf(browser, 'other');
   try {
     const other = await device.newPage();
     await signIn(other, account, `/households/${id}`);
@@ -176,7 +167,7 @@ test('a child’s form can still be saved after another device made them an adul
   await expect(consent).toHaveCount(0);
   await accounts.turnEighteen(id, 'Sam');
 
-  const device = await deviceOf(browser, 'other', flags);
+  const device = await deviceOf(browser, 'other');
   try {
     const other = await device.newPage();
     await signIn(other, account, `/households/${id}`);

@@ -43,7 +43,6 @@ afterAll(async () => {
 const site = 'https://householdr.example.org';
 const password = 'correct horse battery staple';
 const client = { address: '192.0.2.1', userAgent: null };
-const on = { 'sign-in': true, 'password-reset': true, passkeys: true };
 const resetCookie = '__Host-householdr.reset';
 let next = 0;
 
@@ -52,7 +51,7 @@ type Sent = { name: string; value: string };
 /** Calls `endpoint` from `origin` with `cookies` and `body`, and returns what came of it. */
 const call = async (
   endpoint: typeof start | typeof finish,
-  { origin = site, cookies = [] as Sent[], body = {}, flags = on } = {},
+  { origin = site, cookies = [] as Sent[], body = {} } = {},
 ) => {
   const set = vi.fn();
   const deleted = vi.fn();
@@ -64,7 +63,7 @@ const call = async (
   });
   const event = {
     getClientAddress: () => '192.0.2.1',
-    locals: { flags, session: null },
+    locals: { session: null },
     request: new Request(url, { method: 'POST', headers, body: JSON.stringify(body) }),
     url,
     cookies: {
@@ -120,17 +119,6 @@ const made = async (started: Awaited<ReturnType<typeof call>>, link: Sent) => {
 };
 
 describe('a new passkey through a reset link’s endpoints (ADR-0010 §8)', () => {
-  it('aren’t there unless the flags of reset links and passkeys are both on (CODE-20)', async () => {
-    const { link } = await lost();
-    for (const off of ['sign-in', 'password-reset', 'passkeys']) {
-      for (const endpoint of [start, finish]) {
-        const flags = { ...on, [off]: false };
-        const { thrown } = await call(endpoint, { cookies: [link], flags });
-        expect([off, isHttpError(thrown, 404)]).toEqual([off, true]);
-      }
-    }
-  });
-
   it('refuse a request from another site', async () => {
     const { link } = await lost();
     for (const endpoint of [start, finish]) {

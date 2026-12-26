@@ -1,23 +1,13 @@
 import { recoverWithCode } from '@householdr/auth';
-import { error, fail, redirect } from '@sveltejs/kit';
+import { fail, redirect } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
 import { resetCookie } from '#lib/server/reset-link.js';
-import type { Actions, PageServerLoad } from './$types';
-
-/** The page exists only while the release flag of getting back in is on (CODE-20). */
-function needsFlag(locals: App.Locals) {
-  if (!locals.flags['password-reset']) error(404);
-}
-
-export const load: PageServerLoad = ({ locals }) => {
-  needsFlag(locals);
-};
+import type { Actions } from './$types';
 
 export const actions = {
   // Gets back in with the e-mail address and a recovery code (ADR-0030 §1): the page of a reset
   // link then sets the new password or passkey.
-  default: async ({ locals, request, cookies, getClientAddress }) => {
-    needsFlag(locals);
+  default: async ({ request, cookies, getClientAddress }) => {
     const form = await request.formData();
     const email = form.get('email');
     const context = await authContext();

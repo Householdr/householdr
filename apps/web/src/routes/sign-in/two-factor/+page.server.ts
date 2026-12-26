@@ -1,20 +1,11 @@
 import { codeAwaited, currentSession, signInWithCode } from '@householdr/auth';
-import { error, fail, redirect, type RequestEvent } from '@sveltejs/kit';
+import { fail, redirect, type RequestEvent } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
 import { clientOf, startSession } from '#lib/server/client.js';
 import type { Actions, PageServerLoad } from './$types';
 
-/**
- * The step after a right password, for an account with two-factor on (ADR-0010 §2). It belongs to
- * signing in, so it exists while sign-in's flag is on: only an account that turned two-factor on,
- * which its own flag allows, ever gets here, and it keeps being asked for a code (CODE-20).
- */
-function needsFlag(locals: App.Locals) {
-  if (!locals.flags['sign-in']) error(404);
-}
-
+/** The step after a right password, for an account with two-factor on (ADR-0010 §2). */
 export const load: PageServerLoad = async ({ locals, request }) => {
-  needsFlag(locals);
   // The action just signed in with the last recovery code, and shows ten new ones.
   if (request.method === 'POST' && locals.session) return;
   // Without a step that waits for a code, signing in starts with the password.
@@ -32,7 +23,6 @@ async function signInWith(
   field: Field,
   { locals, request, cookies, getClientAddress }: RequestEvent,
 ) {
-  needsFlag(locals);
   const form = await request.formData();
   const context = await authContext();
   const client = clientOf({ request, cookies, getClientAddress });

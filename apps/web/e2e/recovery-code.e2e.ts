@@ -3,22 +3,14 @@ import {
   deviceOf,
   expect,
   expectAccessible,
-  forceFlags,
+  signInToSecurity,
   signInWithForm,
   test,
   withAuthenticator,
 } from './fixtures';
 import { forgetMail, mailTo, resetLink } from './mail';
 
-// Getting back into an account with its e-mail address and a recovery code (ADR-0030 §1), behind
-// the release flag of reset links (CODE-20).
-
-const flags = { 'sign-in': true, 'password-reset': true };
-
-test('the page isn’t there while its flag is off', async ({ page, context, baseURL }) => {
-  await forceFlags(context, baseURL, { 'sign-in': true });
-  expect((await page.goto('/recovery-code'))?.status()).toBe(404);
-});
+// Getting back into an account with its e-mail address and a recovery code (ADR-0030 §1).
 
 for (const javaScriptEnabled of [true, false]) {
   test.describe(javaScriptEnabled ? 'with JavaScript' : 'without JavaScript (CODE-13)', () => {
@@ -26,12 +18,9 @@ for (const javaScriptEnabled of [true, false]) {
 
     test('a code gets someone back in, who chooses a new password', async ({
       page,
-      context,
-      baseURL,
       accounts,
       account,
     }) => {
-      await forceFlags(context, baseURL, flags);
       const code = await accounts.leaveOneRecoveryCode(account.email);
       await forgetMail(account.email);
       await page.goto('/forgot-password');
@@ -74,15 +63,13 @@ test('a code gets someone back in, who adds a new passkey', async ({
   accounts,
   account,
 }) => {
-  const both = { ...flags, passkeys: true };
-  const old = await deviceOf(browser, 'old', both);
+  const old = await deviceOf(browser, 'old');
   const there = await old.newPage();
   await withAuthenticator(there);
-  await signInWithForm(there, account);
+  await signInToSecurity(there, account);
   await addPasskeyOnPage(there, account.password);
   const code = await accounts.leaveOneRecoveryCode(account.email);
 
-  await forceFlags(page.context(), test.info().project.use.baseURL, both);
   await withAuthenticator(page);
   await page.goto('/recovery-code');
   await page.getByLabel('E-mail address').fill(account.email);
@@ -96,17 +83,14 @@ test('a code gets someone back in, who adds a new passkey', async ({
   await expect(there).toHaveURL('/sign-in');
   await old.close();
   await page.getByRole('button', { name: 'Sign in with a passkey' }).click();
-  await expect(page).toHaveURL('/security');
+  await expect(page).toHaveURL('/');
 });
 
 test('what is risky waits 7 days, and a link from an e-mail undoes it (ADR-0030 §2)', async ({
   page,
-  context,
-  baseURL,
   accounts,
   account,
 }) => {
-  await forceFlags(context, baseURL, { ...flags, onboarding: true });
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   const code = await accounts.leaveOneRecoveryCode(account.email);
   await page.goto('/recovery-code');

@@ -13,21 +13,16 @@ import { forgetMail, signUpLink } from './mail';
 import { passRecoveryCodes } from './sign-up';
 
 // Invitation links (ADR-0010 §5): a head makes one for a profile, someone with an account accepts
-// it and joins as that profile, and the head sees who did. Behind onboarding's flag (CODE-20).
+// it and joins as that profile, and the head sees who did.
 
-const flags = { 'sign-in': true, onboarding: true };
 const password = 'correct horse battery staple';
-
-test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, flags);
-});
 
 /** The members as the list shows them. */
 const membersOf = (page: Page) => page.getByRole('list', { name: 'Members' }).getByRole('listitem');
 
 /** A page in another person's browser, with or without JavaScript. */
 async function someoneElse(browser: Browser, javaScriptEnabled = true) {
-  const context = await deviceOf(browser, 'invitee', flags, { javaScriptEnabled });
+  const context = await deviceOf(browser, 'invitee', { javaScriptEnabled });
   return context.newPage();
 }
 
@@ -208,7 +203,7 @@ for (const javaScriptEnabled of [true, false]) {
     }, testInfo) => {
       const { id, link } = await inviteKim(page, accounts, account);
       // Live updates are off, so nothing loads the page in between and shows who joined (ADR-0019 §1).
-      await forceFlags(context, baseURL, { ...flags, 'live-updates': false });
+      await forceFlags(context, baseURL, { 'live-updates': false });
       await page.goto(`/households/${id}`);
       const sam = { email: `${testInfo.testId}-sam@example.org`, password };
       await accounts.add(sam);
@@ -273,11 +268,9 @@ test('someone new creates an account with a passkey from the link, and joins', a
   browser,
   accounts,
   account,
-  baseURL,
 }, testInfo) => {
   const { id, link } = await inviteKim(page, accounts, account);
   const invitee = await someoneElse(browser);
-  await forceFlags(invitee.context(), baseURL, { ...flags, walkthrough: true });
   await withAuthenticator(invitee);
   const email = `${testInfo.testId}-sam@example.org`;
   await confirmNewAddress(invitee, link, email);

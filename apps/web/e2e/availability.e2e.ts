@@ -1,15 +1,9 @@
 import type { Page } from '@playwright/test';
 import { calendarDay } from '../src/lib/intl';
-import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { deviceOf, expect, expectAccessible, signIn, test } from './fixtures';
 
 // Who is away when: members plan their days away, heads plan them for profiles without an
 // account, and everyone else sees only the dates (ADR-0005 §2, ADR-0018 §3–§4).
-
-const flags = { 'sign-in': true, onboarding: true };
-
-test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, flags);
-});
 
 /** The day `days` from today in the test household, which is in Brussels, as `YYYY-MM-DD`. */
 const fromToday = (days: number) =>
@@ -171,7 +165,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(household.getByRole('status')).toHaveText('The days away are added.');
 
       // Alex, on a device of their own, sees that Sam is away, and when: nothing more.
-      const theirs = await deviceOf(browser, 'alex', flags, { javaScriptEnabled });
+      const theirs = await deviceOf(browser, 'alex', { javaScriptEnabled });
       try {
         const other = await theirs.newPage();
         await signIn(other, alex, `/households/${id}`);

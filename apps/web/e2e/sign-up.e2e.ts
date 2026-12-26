@@ -1,23 +1,9 @@
-import { expect, expectAccessible, forceFlags, test } from './fixtures';
+import { expect, expectAccessible, test } from './fixtures';
 import { privacyUrl } from './global-setup';
 import { forgetMail, signUpLink, subjectsTo } from './mail';
 
 // Signing up starts by confirming the e-mail address with an e-mailed link (ADR-0010 §1,
-// clarifications), while the onboarding flag is off by default (CODE-20).
-
-test('the sign-up pages aren’t there while their flag is off', async ({
-  page,
-  context,
-  baseURL,
-}) => {
-  await forceFlags(context, baseURL, { 'sign-in': true });
-  for (const path of ['/sign-up', '/sign-up/a-token', '/sign-up/household']) {
-    const response = await page.goto(path);
-    expect(response?.status()).toBe(404);
-  }
-  await page.goto('/sign-in');
-  await expect(page.getByRole('link', { name: 'New here? Create a household' })).toHaveCount(0);
-});
+// clarifications).
 
 /** What the sign-up page says once a link is asked for `email`, whether or not it has an account. */
 const sent = (email: string) =>
@@ -26,9 +12,6 @@ const sent = (email: string) =>
 for (const javaScriptEnabled of [true, false]) {
   test.describe(javaScriptEnabled ? 'with JavaScript' : 'without JavaScript (CODE-13)', () => {
     test.use({ javaScriptEnabled });
-    test.beforeEach(async ({ context, baseURL }) => {
-      await forceFlags(context, baseURL, { 'sign-in': true, onboarding: true });
-    });
 
     test('sends a link that confirms the address', async ({ page }) => {
       const email = `${test.info().testId}-new@example.org`;

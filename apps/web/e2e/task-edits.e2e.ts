@@ -1,16 +1,12 @@
 import type { testAccounts, TestAccount } from '@householdr/auth/testing';
 import type { Page } from '@playwright/test';
-import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { expect, expectAccessible, signIn, test } from './fixtures';
 
 // Heads change and remove a household's tasks (ADR-0001 §2, ADR-0004 §3–§4), from what they saw
 // (ADR-0019 §5).
 
 const rollOver = { name: 'It moves on to the next week' };
 const lapse = { name: 'It’s dropped: the moment has passed' };
-
-test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, { 'sign-in': true, onboarding: true });
-});
 
 /** Adds a weekly task of 30 minutes called `name` with the list's form, as a head. */
 async function addTask(page: Page, name: string) {

@@ -1,6 +1,6 @@
 import { createECDH, randomBytes } from 'node:crypto';
 import type { Page } from '@playwright/test';
-import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { expect, expectAccessible, signIn, test } from './fixtures';
 
 // Push on a device, from the notification settings page (ADR-0014 §7, clarification): turned on
 // with the browser's permission, saved with the account and this device's session, and turned off
@@ -8,12 +8,6 @@ import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 // so the tests stand in for both: a person who allows notifications, and a PushManager that hands
 // out a subscription of the test's own. The rest is real: our service worker's registration, and
 // what the server keeps.
-
-const flags = { 'sign-in': true, onboarding: true };
-
-test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, flags);
-});
 
 /** Where the stand-in for the browser keeps its subscription's key. */
 const held = 'e2e-push-subscription';

@@ -1,21 +1,16 @@
 import { text } from 'node:stream/consumers';
-import { expect, expectAccessible, forceFlags, test, withAuthenticator } from './fixtures';
+import { expect, expectAccessible, test, withAuthenticator } from './fixtures';
 import { privacyUrl, termsUrl } from './global-setup';
 import { subjectsTo } from './mail';
-import { create, fillIn, household, openSignUpLink, passRecoveryCodes } from './sign-up';
+import { create, fillIn, goToNewHousehold, household, openSignUpLink } from './sign-up';
 
 // The first step of setting up a household: its settings, the head's name and language, and the
 // account secured with a passkey, all created at once (ADR-0007 §2; ADR-0010 §1, §3,
-// clarifications), behind the onboarding flag (CODE-20).
-
-const flags = { 'sign-in': true, onboarding: true, passkeys: true };
+// clarifications).
 
 test.describe('with JavaScript and passkeys', () => {
   // A browser in Brussels: its time zone is all the page uses to fill in the country.
   test.use({ timezoneId: 'Europe/Brussels' });
-  test.beforeEach(async ({ context, baseURL }) => {
-    await forceFlags(context, baseURL, flags);
-  });
 
   test('creates the household and signs in with its new passkey', async ({ page }) => {
     await withAuthenticator(page);
@@ -141,14 +136,12 @@ test.describe('with JavaScript and passkeys', () => {
 
     await fillIn(page);
     await create(page).click();
-    await passRecoveryCodes(page);
-    await expect(page).toHaveURL(household);
+    await goToNewHousehold(page);
     expect(await authenticator.passkeys()).toHaveLength(1);
   });
 });
 
-test('says so where the browser can’t make a passkey', async ({ page, context, baseURL }) => {
-  await forceFlags(context, baseURL, flags);
+test('says so where the browser can’t make a passkey', async ({ page }) => {
   // A browser without WebAuthn's JSON form.
   await page.addInitScript(() => {
     Reflect.deleteProperty(PublicKeyCredential, 'parseCreationOptionsFromJSON');
@@ -166,12 +159,7 @@ test('says so where the browser can’t make a passkey', async ({ page, context,
 test.describe('without JavaScript (PRIN-5)', () => {
   test.use({ javaScriptEnabled: false });
 
-  test('says the household needs JavaScript and a passkey, with no button', async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    await forceFlags(context, baseURL, flags);
+  test('says the household needs JavaScript and a passkey, with no button', async ({ page }) => {
     await openSignUpLink(page);
     await expect(page.getByRole('group', { name: 'Your household' })).toBeVisible();
     // What `<noscript>` holds shows, but Playwright's text and role locators skip it, so this one

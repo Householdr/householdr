@@ -1,6 +1,5 @@
 import { redirect } from '@sveltejs/kit';
 import { deviceCodeCookie } from '#lib/server/device-code.js';
-import { needsDeviceSignIn } from '#lib/server/device-sign-in.js';
 import type { RequestHandler } from './$types';
 
 /**
@@ -9,7 +8,6 @@ import type { RequestHandler } from './$types';
  * leads to asks, once whoever opened it is signed in.
  */
 export const GET: RequestHandler = ({ locals, params, cookies }) => {
-  needsDeviceSignIn(locals);
   cookies.set(deviceCodeCookie.name, params.code, deviceCodeCookie.options);
   redirect(303, locals.session ? '/approve-device' : '/sign-in?next=approve-device');
 };

@@ -1,16 +1,11 @@
 import { acceptInvitation, offeredLanguages, openInvitation } from '@householdr/application';
 import { signUpLinkAddress } from '@householdr/auth';
-import { error, fail, redirect } from '@sveltejs/kit';
+import { fail, redirect } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
 import { invitationCookie } from '#lib/server/invitation-link.js';
 import { privacyPolicy } from '#lib/server/privacy-policy.js';
 import { signUpCookie } from '#lib/server/sign-up-link.js';
 import type { Actions, PageServerLoad } from './$types';
-
-/** The page exists only while onboarding's release flag is on (CODE-20). */
-function needsFlag(locals: App.Locals) {
-  if (!locals.flags.onboarding) error(404);
-}
 
 /**
  * What the invitation in the cookie invites to, if it still works (ADR-0010 §5), and for someone
@@ -18,7 +13,6 @@ function needsFlag(locals: App.Locals) {
  * asks (§1, clarification).
  */
 export const load = (async ({ locals, cookies }) => {
-  needsFlag(locals);
   const context = await authContext();
   const link = cookies.get(invitationCookie.name);
   // Joining forgets the link: loading the page again after it leads on, to the start page.
@@ -48,7 +42,6 @@ export const load = (async ({ locals, cookies }) => {
 export const actions = {
   // Joins the household as the profile the link is for (ADR-0010 §5).
   accept: async ({ locals, cookies }) => {
-    needsFlag(locals);
     if (!locals.session) redirect(303, '/sign-in?next=invitation');
     const result = await acceptInvitation(
       await authContext(),

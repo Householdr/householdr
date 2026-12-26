@@ -188,14 +188,12 @@
     {/if}
   </section>
 
-  {#if data.flags.onboarding}
-    <a
-      href={resolve('/households/new')}
-      class="flex min-h-11 items-center self-start underline underline-offset-4"
-    >
-      {m['new-household.title']()}
-    </a>
-  {/if}
+  <a
+    href={resolve('/households/new')}
+    class="flex min-h-11 items-center self-start underline underline-offset-4"
+  >
+    {m['new-household.title']()}
+  </a>
 
   <PrivacyLink href={data.privacy} />
 

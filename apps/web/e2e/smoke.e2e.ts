@@ -1,15 +1,10 @@
 import { readFileSync } from 'node:fs';
-import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { expect, expectAccessible, signIn, test } from './fixtures';
 
 // The app runs, and an error gets a page of its own that says nothing of the error itself
 // (ADR-0017 §3), signed out too.
 
-test('an unknown address shows the error page, in English and accessible', async ({
-  page,
-  context,
-  baseURL,
-}) => {
-  await forceFlags(context, baseURL, { 'sign-in': true });
+test('an unknown address shows the error page, in English and accessible', async ({ page }) => {
   const response = await page.goto('/no-such-page');
   expect(response?.status()).toBe(404);
   await expect(page).toHaveTitle('You can’t open this page · Householdr');
@@ -22,13 +17,7 @@ test('an unknown address shows the error page, in English and accessible', async
   await expect(page).toHaveURL('/sign-in');
 });
 
-test('a page that fails says so, without the error', async ({
-  page,
-  context,
-  baseURL,
-  account,
-}) => {
-  await forceFlags(context, baseURL, { 'sign-in': true, onboarding: true });
+test('a page that fails says so, without the error', async ({ page, account }) => {
   await signIn(page, account, '/');
   // What the server answers when the page's load fails.
   const error = { status: 500, message: 'a detail of the error' };
@@ -47,11 +36,8 @@ test('a page that fails says so, without the error', async ({
 
 test('a form that fails says so too, and the heading takes the focus', async ({
   page,
-  context,
-  baseURL,
   account,
 }) => {
-  await forceFlags(context, baseURL, { 'sign-in': true, onboarding: true });
   await signIn(page, account, '/');
   await page.goto('/account');
   const error = { status: 500, message: 'a detail of the error' };
@@ -65,13 +51,7 @@ test('a form that fails says so too, and the heading takes the focus', async ({
   await expect(page.getByText('a detail of the error')).toHaveCount(0);
 });
 
-test('an error before any page can be drawn has one too', async ({
-  page,
-  context,
-  baseURL,
-  account,
-}) => {
-  await forceFlags(context, baseURL, { 'sign-in': true, onboarding: true });
+test('an error before any page can be drawn has one too', async ({ page, account }) => {
   await signIn(page, account, '/');
   // Someone else's household, or none: the guard answers before there is a page (ADR-0017 §2).
   const address = `/households/${crypto.randomUUID()}`;

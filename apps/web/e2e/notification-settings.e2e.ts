@@ -1,18 +1,9 @@
 import type { Page } from '@playwright/test';
-import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { deviceOf, expect, expectAccessible, signIn, test } from './fixtures';
 
 // The account's own notification settings (ADR-0014 §3, clarifications): a channel for each
 // category, the locked rows, quiet hours and the e-mail fallback, saved from the version
 // the form was loaded with (ADR-0019 §5).
-
-const flags = {
-  'sign-in': true,
-  onboarding: true,
-};
-
-test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, flags);
-});
 
 const published = (page: Page) => page.getByLabel('Your week’s plan is published');
 const drafted = (page: Page) => page.getByLabel('A draft plan is ready to check');
@@ -97,7 +88,7 @@ for (const javaScriptEnabled of [true, false]) {
       await signIn(page, account, `/households/${id}`);
       await page.goto('/notification-settings');
 
-      const device = await deviceOf(browser, 'other', flags, { javaScriptEnabled });
+      const device = await deviceOf(browser, 'other', { javaScriptEnabled });
       try {
         const other = await device.newPage();
         await signIn(other, account, `/households/${id}`);

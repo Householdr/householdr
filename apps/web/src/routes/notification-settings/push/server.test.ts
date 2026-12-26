@@ -27,7 +27,6 @@ beforeEach(() => {
   return () => vi.unstubAllEnvs();
 });
 
-const on = { 'sign-in': true };
 const site = 'https://householdr.example.org';
 
 const password = 'correct horse battery staple';
@@ -51,7 +50,7 @@ const device = async (account?: string) => {
     new Headers({ cookie: header.join('; ') }),
   );
   if (!session) throw new Error('No session');
-  return { email, locals: { flags: on, session } };
+  return { email, locals: { flags: {}, session } };
 };
 const subscription = (endpoint = `https://fcm.googleapis.com/fcm/send/${crypto.randomUUID()}`) => ({
   endpoint,
@@ -119,13 +118,11 @@ describe('push on a device (ADR-0014 §7, clarification)', () => {
     });
   });
 
-  it('refuses another site, no session, signing in off (CODE-20), and an instance without push', async () => {
+  it('refuses another site, no session, and an instance without push', async () => {
     const { locals } = await device();
     expect(await sent(POST, locals, subscription(), 'https://example.org')).toBe(403);
     expect(await sent(POST, locals, subscription(), null)).toBe(403);
-    expect(await sent(POST, { flags: on, session: null }, subscription())).toBe(401);
-    const off = { ...locals, flags: { 'sign-in': false } };
-    expect(await sent(POST, off, subscription())).toBe(404);
+    expect(await sent(POST, { session: null }, subscription())).toBe(401);
     vi.stubEnv('VAPID_PUBLIC_KEY', '');
     expect(await sent(POST, locals, subscription())).toBe(404);
     expect(await pushOf(locals)).toBeNull();

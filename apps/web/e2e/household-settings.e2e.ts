@@ -11,20 +11,11 @@ import {
 // A head changes the household's settings (ADR-0007 §2) from what they saw (ADR-0019 §5), and the
 // activity log shows every member that they did (ADR-0018 §5).
 
-const flags = {
-  'sign-in': true,
-  onboarding: true,
-};
-
 /**
  * The entry of a renamed household, as the head who renamed it reads it (ADR-0018 §5,
  * clarification), on the day it was made, said vaguely (ADR-0008 §6, clarification).
  */
 const renamed = /You changed the household’s name\.\s*Today\s*$/;
-
-test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, flags);
-});
 
 for (const javaScriptEnabled of [true, false]) {
   test.describe(javaScriptEnabled ? 'with JavaScript' : 'without JavaScript (CODE-13)', () => {
@@ -99,7 +90,7 @@ for (const javaScriptEnabled of [true, false]) {
       account,
     }) => {
       // Live updates would show them before the save (ADR-0019 §1): this page hasn't heard yet.
-      await forceFlags(context, baseURL, { ...flags, 'live-updates': false });
+      await forceFlags(context, baseURL, { 'live-updates': false });
       await accounts.addSecondFactor(account.email);
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
       await signIn(page, account, `/households/${id}`);
@@ -138,12 +129,9 @@ test('the settings are only for heads with two factors', async ({ page, accounts
 
 test('signed in with a passkey, the activity log writes the exact day the account’s way (ADR-0008 §6)', async ({
   page,
-  context,
-  baseURL,
   accounts,
   account,
 }) => {
-  await forceFlags(context, baseURL, { ...flags, passkeys: true });
   await withAuthenticator(page);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   await signIn(page, account, `/households/${id}`);

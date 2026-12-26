@@ -36,7 +36,6 @@ afterAll(async () => {
 
 const site = 'https://householdr.example.org';
 const firefox = 'Mozilla/5.0 (X11; Linux x86_64; rv:143.0) Gecko/20100101 Firefox/143.0';
-const on = { 'sign-in': true, 'password-reset': false, onboarding: true, passkeys: true };
 const signUpCookie = '__Host-householdr.sign-up';
 const invitationCookie = '__Host-householdr.invitation';
 const fields = { name: 'Sam', language: 'en' };
@@ -47,13 +46,7 @@ type Sent = { name: string; value: string };
 /** Calls `endpoint` from `origin` with `cookies` and `body`, and returns what came of it. */
 const call = async (
   endpoint: typeof start | typeof join,
-  {
-    origin = site,
-    cookies = [] as Sent[],
-    body = {},
-    flags = on,
-    session = null as Session | null,
-  } = {},
+  { origin = site, cookies = [] as Sent[], body = {}, session = null as Session | null } = {},
 ) => {
   const set = vi.fn();
   const deleted = vi.fn();
@@ -65,7 +58,7 @@ const call = async (
     cookie: cookies.map(({ name, value }) => `${name}=${encodeURIComponent(value)}`).join('; '),
   });
   const event = {
-    locals: { flags, session },
+    locals: { session },
     request: new Request(`${site}${path}`, { method: 'POST', headers, body: JSON.stringify(body) }),
     url: new URL(`${site}${path}`),
     getClientAddress: () => '192.0.2.1',
@@ -119,7 +112,6 @@ const links = async () => {
   if (!link.ok) throw new Error('No link');
   const signUp = await signUpLinkTo(test.context, `sam-${String(++next)}@example.org`);
   return {
-    householdId: created.householdId,
     cookies: [
       { name: signUpCookie, value: signUp },
       { name: invitationCookie, value: link.token },
@@ -128,14 +120,6 @@ const links = async () => {
 };
 
 describe('joining with a new account through the endpoints', () => {
-  it('aren’t there while the onboarding flag is off (CODE-20)', async () => {
-    const off = { ...on, onboarding: false };
-    for (const endpoint of [start, join]) {
-      const { thrown } = await call(endpoint, { cookies: (await links()).cookies, flags: off });
-      expect(isHttpError(thrown, 404)).toBe(true);
-    }
-  });
-
   it('refuse a request from another site (ADR-0017 §4)', async () => {
     for (const endpoint of [start, join]) {
       const from = { origin: 'https://elsewhere.example.org', cookies: (await links()).cookies };
@@ -145,7 +129,7 @@ describe('joining with a new account through the endpoints', () => {
   });
 
   it('give the browser a challenge, then create the account, join and sign in', async () => {
-    const { cookies, householdId } = await links();
+    const { cookies } = await links();
     const started = await call(start, { cookies, body: fields });
     expect(started.response?.status).toBe(200);
     const options = (await started.response?.json()) as Parameters<
@@ -159,7 +143,6 @@ describe('joining with a new account through the endpoints', () => {
     });
     expect(joined.response?.status).toBe(200);
     expect(await joined.response?.json()).toEqual({
-      household: householdId,
       // The new account's, shown this once (ADR-0030 §1).
       recoveryCodes: expect.arrayContaining([
         expect.stringMatching(/^[A-Z2-9]{4}(-[A-Z2-9]{4}){3}$/),

@@ -62,16 +62,10 @@ const invited = async () => {
  * A request with `token` in the invitation cookie, signed in as `accountId` if given, with
  * `signUpToken` in the sign-up link's cookie if given.
  */
-const request = (
-  token: string | undefined,
-  accountId?: string,
-  onboarding = true,
-  signUpToken?: string,
-) => {
+const request = (token: string | undefined, accountId?: string, signUpToken?: string) => {
   const deleted = vi.fn();
   const event = {
     locals: {
-      flags: { onboarding },
       session: accountId ? { id: 'session', accountId } : null,
     },
     cookies: {
@@ -101,12 +95,6 @@ const accepted = (event: object) =>
   run(() => actions.accept(event as Parameters<typeof actions.accept>[0]));
 
 describe('the invitation page (ADR-0010 §5)', () => {
-  it('isn’t there while onboarding’s flag is off (CODE-20)', async () => {
-    const { token } = await invited();
-    expect(await opened(request(token, undefined, false).event)).toBe(404);
-    expect(await accepted(request(token, undefined, false).event)).toBe(404);
-  });
-
   it('shows what the link invites to, and whether someone is signed in to accept it', async () => {
     const { token } = await invited();
     expect(await opened(request(token).event)).toEqual({
@@ -122,11 +110,11 @@ describe('the invitation page (ADR-0010 §5)', () => {
   it('asks someone signed out with a confirmed address to create their account (ADR-0010 §1)', async () => {
     const { token } = await invited();
     const signUpToken = await signUpLinkTo(test.context, 'sam@example.org');
-    expect(await opened(request(token, undefined, true, signUpToken).event)).toMatchObject({
+    expect(await opened(request(token, undefined, signUpToken).event)).toMatchObject({
       signUp: { email: 'sam@example.org', languages: ['en'], terms: null, privacy: null },
     });
     // Signed in, the account accepts as it is.
-    const signedIn = request(token, await newAccount(), true, signUpToken);
+    const signedIn = request(token, await newAccount(), signUpToken);
     expect(await opened(signedIn.event)).toMatchObject({ signUp: null });
   });
 
@@ -134,11 +122,11 @@ describe('the invitation page (ADR-0010 §5)', () => {
     const { token } = await invited();
     const signUpToken = await signUpLinkTo(test.context, 'terms@example.org');
     terms = { url: 'https://householdr.example.org/terms', version: '2026-10-01' };
-    expect(await opened(request(token, undefined, true, signUpToken).event)).toMatchObject({
+    expect(await opened(request(token, undefined, signUpToken).event)).toMatchObject({
       signUp: { terms: 'https://householdr.example.org/terms' },
     });
     terms = null;
-    expect(await opened(request(token, undefined, true, signUpToken).event)).toMatchObject({
+    expect(await opened(request(token, undefined, signUpToken).event)).toMatchObject({
       signUp: { terms: null },
     });
   });
@@ -147,7 +135,7 @@ describe('the invitation page (ADR-0010 §5)', () => {
     const { token } = await invited();
     const signUpToken = await signUpLinkTo(test.context, 'privacy@example.org');
     vi.stubEnv('PRIVACY_URL', 'https://householdr.example.org/privacy');
-    expect(await opened(request(token, undefined, true, signUpToken).event)).toMatchObject({
+    expect(await opened(request(token, undefined, signUpToken).event)).toMatchObject({
       signUp: { privacy: 'https://householdr.example.org/privacy' },
     });
     vi.unstubAllEnvs();

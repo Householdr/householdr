@@ -7,12 +7,6 @@ import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './
 // the household out of setup and draft next week's plan as the scheduler would (ADR-0007 §2);
 // `start.e2e.ts` starts one as a head does.
 
-const flags = { 'sign-in': true, onboarding: true };
-
-test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, flags);
-});
-
 /** Opens the plan from the household's page. */
 const openPlan = async (page: Page, id: string) => {
   await page.getByRole('link', { name: 'Plan', exact: true }).click();
@@ -50,7 +44,7 @@ for (const javaScriptEnabled of [true, false]) {
       await accounts.draftNextWeek(id);
 
       // Only heads see the draft (ADR-0006 §2, clarification).
-      const theirs = await deviceOf(browser, 'alex', flags, { javaScriptEnabled });
+      const theirs = await deviceOf(browser, 'alex', { javaScriptEnabled });
       try {
         const other = await theirs.newPage();
         await signIn(other, alex, `/households/${id}`);
@@ -350,7 +344,7 @@ for (const javaScriptEnabled of [true, false]) {
       account,
     }) => {
       // A page that follows what others change would show the new draft by itself (ADR-0019 §1).
-      await forceFlags(context, baseURL, { ...flags, 'live-updates': false });
+      await forceFlags(context, baseURL, { 'live-updates': false });
       await accounts.addSecondFactor(account.email);
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
       await accounts.draftNextWeek(id);

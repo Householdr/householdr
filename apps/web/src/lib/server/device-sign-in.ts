@@ -1,12 +1,7 @@
 import { collectSession, deviceCookie } from '@householdr/auth';
-import { error, type RequestEvent } from '@sveltejs/kit';
+import type { RequestEvent } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
 import { clientOf, startSession } from '#lib/server/client.js';
-
-/** Signing in from another device exists while signing in is released (CODE-20). */
-export function needsDeviceSignIn(locals: App.Locals) {
-  if (!locals.flags['sign-in']) error(404);
-}
 
 /** Signs this browser in if its request was approved (ADR-0010 §4), and sets its session's cookie. */
 export async function collect({

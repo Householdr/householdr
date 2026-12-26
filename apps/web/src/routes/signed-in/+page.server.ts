@@ -1,7 +1,6 @@
 import { accountAddress } from '@householdr/auth';
 import { redirect } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
-import { needsDeviceSignIn } from '#lib/server/device-sign-in.js';
 import type { PageServerLoad } from './$types';
 
 /**
@@ -9,7 +8,6 @@ import type { PageServerLoad } from './$types';
  * (ADR-0010 §4, clarification).
  */
 export const load = (async ({ locals }) => {
-  needsDeviceSignIn(locals);
   if (!locals.session) redirect(303, '/sign-in');
   return { email: await accountAddress(await authContext(), locals.session) };
 }) satisfies PageServerLoad;

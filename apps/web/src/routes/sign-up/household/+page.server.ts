@@ -1,14 +1,12 @@
 import { offeredLanguages } from '@householdr/application';
 import { signUpLinkAddress } from '@householdr/auth';
-import { error, redirect } from '@sveltejs/kit';
+import { redirect } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
 import { privacyPolicy } from '#lib/server/privacy-policy.js';
 import { signUpCookie } from '#lib/server/sign-up-link.js';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, cookies }) => {
-  // The page exists only while its release flag is on (CODE-20).
-  if (!locals.flags.onboarding) error(404);
   const context = await authContext();
   const email = await signUpLinkAddress(context, cookies.get(signUpCookie.name));
   // Once they have their account, there is nothing left here, such as after loading the page with
