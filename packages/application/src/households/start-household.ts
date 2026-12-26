@@ -7,7 +7,6 @@ import {
   inHousehold,
   members,
   taskConstraints,
-  tasks,
   temporaryShares,
   type SetBeforeStart,
   type Transaction,
@@ -172,7 +171,8 @@ export async function startHousehold(
  * share was set, as a share of their own or a temporary one, which only heads set (ADR-0001 §4),
  * the starting head's own included (ADR-0018 §4); which profiles without an account have days
  * away, which only a head acting for them plans (ADR-0018 §4); whose profile a head corrected
- * (ADR-0012 §6), whose marks it clears; and for whom one of its tasks has a constraint (ADR-0001 §3).
+ * (ADR-0012 §6), whose marks it clears; and for whom a task has a constraint, which goes
+ * with a task removed since (ADR-0001 §3).
  * Ids only, in a fixed order.
  */
 async function setBeforeStart(tx: Transaction): Promise<SetBeforeStart> {
@@ -211,8 +211,6 @@ async function setBeforeStart(tx: Transaction): Promise<SetBeforeStart> {
   const limited = await tx
     .selectDistinct({ id: taskConstraints.memberId })
     .from(taskConstraints)
-    .innerJoin(tasks, eq(tasks.id, taskConstraints.taskId))
-    .where(eq(tasks.removed, false))
     .orderBy(asc(taskConstraints.memberId));
   return {
     shares: shares.map((row) => row.id),
