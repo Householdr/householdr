@@ -6,7 +6,7 @@ import { expect, expectAccessible, forceFlags, lowLinks, signIn, test } from './
 
 const flags = { 'sign-in': true, onboarding: true, 'offline-completions': true };
 
-const menuOn = (page: Page) => page.getByRole('navigation', { name: 'Main menu' });
+const menuOn = (page: Page) => page.getByRole('navigation', { name: /^(Main menu|Hoofdmenu)$/ });
 
 /** A phone, the narrowest and shortest window with a bar, and a tablet: the menu is at the bottom. */
 const withBar = [
@@ -161,6 +161,9 @@ test('never covers what has the focus, also with text at 200% (UI-7, UI-8)', asy
       // Beside larger text a phone has no room for a bar.
       const bar = standard === 16 || size.width > 640;
       await expect(menuOn(page), where).toHaveCSS('position', bar ? 'sticky' : 'static');
+      if (standard === 16) {
+        expect((await boxOf(page)).height, `${where}: one line`).toBeLessThan(60);
+      }
       const covered = [];
       let reached = 0;
       for (;;) {
