@@ -309,7 +309,8 @@ test('the activity log says for whom a head changed who a task goes to, never wh
   const theirs = await deviceOf(browser, 'alex', { 'sign-in': true, onboarding: true });
   try {
     const other = await theirs.newPage();
-    await signIn(other, alex, `/households/${id}/activity`);
+    await signIn(other, alex, `/households/${id}`);
+    await other.goto(`/households/${id}/activity`);
     await expect(log(other)).toHaveText([
       /^\s*Robin changed which tasks they can get\./,
       /^\s*Robin changed which tasks you can get\./,
