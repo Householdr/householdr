@@ -626,6 +626,7 @@ describe('the security page’s two-factor (ADR-0010 §2, §3, §6)', () => {
     const person = await signedInHere();
     const loaded = await loadFor({ session: person.session });
     expect(loaded.twoFactor).toBeNull();
+    expect(loaded.twoFactorOffered).toBe(false);
     expect(loaded.confirmWithCode).toBe(false);
     for (const action of ['startTwoFactor', 'finishTwoFactor', 'turnOffTwoFactor'] as const) {
       const { thrown } = await send(action, person, { code: '123456' }, on);
@@ -651,8 +652,11 @@ describe('the security page’s two-factor (ADR-0010 §2, §3, §6)', () => {
   it('isn’t there without TOTP keys, for an account that has it off', async () => {
     const person = await signedInHere();
     const locals = { session: person.session, flags: withTwoFactor };
+    expect((await loadFor(locals)).twoFactorOffered).toBe(true);
     const loaded = await withoutKeys(() => loadFor(locals));
     expect(loaded).toMatchObject({ twoFactor: null, factor: { password: true, code: null } });
+    // So the page says beforehand what a password means for heads and guardians (ADR-0037 §1).
+    expect(loaded.twoFactorOffered).toBe(false);
     for (const action of ['startTwoFactor', 'finishTwoFactor'] as const) {
       const { thrown } = await withoutKeys(() => send(action, person, factor));
       expect([action, isHttpError(thrown, 404)]).toEqual([action, true]);

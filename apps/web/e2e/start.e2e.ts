@@ -68,7 +68,9 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page.getByRole('region', { name: 'Ready to start?' })).toHaveCount(0);
       await expect(page.getByRole('link', { name: 'Start the household' })).toHaveCount(0);
       await page.getByRole('link', { name: 'Activity' }).click();
-      await expect(page.getByRole('listitem')).toHaveText([/^\s*You started the household\./]);
+      await expect(page.getByRole('main').getByRole('listitem')).toHaveText([
+        /^\s*You started the household\./,
+      ]);
       expect((await page.goto(`/households/${id}/start`))?.status()).toBe(200);
       await expect(page.getByText('Your household has started.')).toBeVisible();
       await expect(page.getByRole('button', { name: 'Start', exact: true })).toHaveCount(0);
@@ -186,7 +188,7 @@ test('the activity log lists what was set before the start, the head’s own sha
     const other = await theirs.newPage();
     await signIn(other, alex, `/households/${id}`);
     await other.getByRole('link', { name: 'Activity' }).click();
-    const entry = other.getByRole('listitem');
+    const entry = other.getByRole('main').getByRole('listitem');
     await expect(entry).toHaveCount(1);
     await expect(entry).toContainText('Robin started the household.');
     // The list is the reader's language's, with or without a comma before "and".

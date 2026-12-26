@@ -330,6 +330,10 @@
     "note": "What two-factor authentication does, in plain words. Only shown to accounts with a password.",
     "needsReview": ["nl"]
   },
+  "security.two-factor-powers": {
+    "note": "After security.two-factor-intro, whose subject 'it' is; also what someone reads before turning it off (ADR-0037 §1). Only shown to accounts with a password.",
+    "needsReview": ["nl"]
+  },
   "security.two-factor-on": {
     "note": "The section's state, and the status message once it was turned on.",
     "needsReview": ["nl"]
@@ -2178,8 +2182,16 @@
     "note": "Why the last day wasn't accepted, next to its field: usually one that passed while the page was open.",
     "needsReview": ["nl"]
   },
+  "menu.title": {
+    "note": "Accessible name of the menu on a household's pages: plan, tasks, balances and the household.",
+    "needsReview": ["nl"]
+  },
+  "menu.household": {
+    "note": "Link in the menu to the household's own page, with its members and everything else. One short word: four links share the width of a phone.",
+    "needsReview": ["nl"]
+  },
   "plan.title": {
-    "note": "Heading of the page with the week's plan, and the link to it on the household's page (ADR-0006).",
+    "note": "Heading of the page with the week's plan, and the link to it in the menu (ADR-0006).",
     "needsReview": ["nl"]
   },
   "plan.page-title": {
@@ -3050,6 +3062,26 @@
     "note": "Under “Push on this device”: what push does, that it is per device, and that it goes with the device's session (ADR-0014 §7, clarification).",
     "needsReview": ["nl"]
   },
+  "notification-settings.push-through": {
+    "note": "Above the button that turns push on: through whom messages reach the device and what that company sees. Part of what the person agrees to with the button, so its meaning must stay exactly the same (ADR-0014 §7, clarification).",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.push-abroad": {
+    "note": "Follows notification-settings.push-through: that the data can go to the United States, and for which companies the EU accepts that. Same meaning exactly.",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.push-no-decision": {
+    "note": "Follows push-abroad, in bold: the EU has no adequacy decision that covers Apple and Mozilla. Same meaning exactly.",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.push-risk": {
+    "note": "Follows push-no-decision: what can be worse for the person because of it. Same meaning exactly.",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.push-consent": {
+    "note": "The last text above the button notification-settings.push-turn-on: what pressing it agrees to. Same meaning exactly.",
+    "needsReview": ["nl"]
+  },
   "notification-settings.push-on": {
     "note": "Status: this device receives push notifications.",
     "needsReview": ["nl"]
@@ -3203,11 +3235,11 @@
     "needsReview": ["nl"]
   },
   "new-household.two-factors": {
-    "note": "In place of the form, for an account without two factors (ADR-0010 §3).",
+    "note": "In place of the form, for an account that has a password without two-factor authentication (ADR-0010 §3, ADR-0037 §1).",
     "needsReview": ["nl"]
   },
-  "new-household.two-factors-passkey": {
-    "note": "Instead of new-household.two-factors where the instance has no keys for two-factor authentication, so only a passkey gives two factors.",
+  "new-household.two-factors-not-offered": {
+    "note": "Instead of new-household.two-factors where the operator of this instance set no keys for two-factor authentication (ADR-0037, consequences).",
     "needsReview": ["nl"]
   },
   "household.leave": {
@@ -3247,11 +3279,11 @@
     "needsReview": ["nl"]
   },
   "household.two-factors": {
-    "note": "Head powers wait until the account signs in with two factors: a passkey, or a password with two-factor authentication (ADR-0010 §3, clarification). Use the security page's words for both.",
+    "note": "Head powers wait while the account has a password without two-factor authentication (ADR-0010 §3, ADR-0037 §1). Use the security page's words for it.",
     "needsReview": ["nl"]
   },
-  "household.two-factors-passkey": {
-    "note": "Instead of household.two-factors where the operator of this instance set no keys for two-factor authentication, so only a passkey gives two factors (ADR-0010 §3).",
+  "household.two-factors-not-offered": {
+    "note": "Instead of household.two-factors where the operator of this instance set no keys for two-factor authentication (ADR-0037, consequences).",
     "needsReview": ["nl"]
   },
   "household.two-factors-link": {
@@ -4200,6 +4232,14 @@
   },
   "security.no-password": {
     "note": "Under the password heading, for an account that signs in with passkeys only (ADR-0010 §2).",
+    "needsReview": ["nl"]
+  },
+  "security.password-powers": {
+    "note": "Under security.no-password, before a first password is added (ADR-0037 §1).",
+    "needsReview": ["nl"]
+  },
+  "security.password-no-two-factor": {
+    "note": "Under the password heading, where the operator of this instance set no keys for two-factor authentication (ADR-0037, consequences). Shown before a first password is added, and after.",
     "needsReview": ["nl"]
   },
   "security.new-password": {
@@ -5451,7 +5491,7 @@
     "needsReview": ["nl"]
   },
   "household.asked-two-factors": {
-    "note": "Instead of the accept button, for someone asked to become head whose account doesn't sign in with two factors yet (ADR-0010 §3). Followed by a link, household.two-factors-link.",
+    "note": "Instead of the accept button, for someone asked to become head whose account has a password without two-factor authentication (ADR-0010 §3, ADR-0037 §1). Followed by a link, household.two-factors-link.",
     "needsReview": ["nl"]
   },
   "household.accept-head": {
@@ -5487,7 +5527,7 @@
     "needsReview": ["nl"]
   },
   "propose-head.intro": {
-    "note": "What proposing does (ADR-0010 §3).",
+    "note": "What proposing does (ADR-0010 §3, ADR-0037 §1).",
     "needsReview": ["nl"]
   },
   "propose-head.means": {
@@ -5543,7 +5583,7 @@
     "needsReview": ["nl"]
   },
   "step-down.two-factors": {
-    "note": "For the last head without two factors (ADR-0010 §3). Followed by a link, household.two-factors-link.",
+    "note": "For the last head who has a password without two-factor authentication (ADR-0010 §3, ADR-0037 §1). Followed by a link, household.two-factors-link.",
     "needsReview": ["nl"]
   },
   "step-down.submit": {
@@ -6383,7 +6423,7 @@
     "needsReview": ["nl"]
   },
   "restore-household.two-factors": {
-    "note": "In place of the button, for a head without two factors (ADR-0010 §3).",
+    "note": "In place of the button, for a head who has a password without two-factor authentication (ADR-0010 §3, ADR-0037 §1).",
     "needsReview": ["nl"]
   },
   "household.restored": {

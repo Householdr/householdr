@@ -70,7 +70,8 @@ Every setting is explained in the file itself. With Compose, set at least:
 - **`TOTP_ENCRYPTION_KEYS`** and **`TOTP_ENCRYPTION_KEY_CURRENT`**, for two-factor authentication:
   `1:` followed by a key from `openssl rand -base64 32`, and `1`. With a key of fewer than 43
   characters, `web` doesn't start. Leave both empty for an instance without two-factor: it isn't
-  offered then, and heads secure their account with a passkey. Once someone has two-factor on, keep
+  offered then, and only heads without a password, who sign in with a passkey, can do what heads do.
+  Once someone has two-factor on, keep
   the keys, and a copy of them: see [Backups](#backups). To change one later, see
   [Changing a two-factor key](#changing-a-two-factor-key).
 - **`SMTP_HOST`**, **`SMTP_PORT`**, **`SMTP_USER`**, **`SMTP_PASSWORD`** and **`MAIL_FROM`**.
@@ -97,6 +98,10 @@ Put both lines in `.env`, with `VAPID_SUBJECT` set to an address where push serv
 such as `mailto:admin@example.org`. Keep the same keys for as long as the instance runs, unless the
 private one may have got out: with new keys, push shows as off on every device and nothing arrives
 until its holder turns it on there again.
+
+The app asks people to agree before push goes on for a device, and says through which companies messages
+go and what the risk is ([ADR-0014](adr/0014-notifications-and-reminders.md) §7). Your privacy notice has
+to say the same. Without the keys, push isn't offered.
 
 ## 3. Start it
 
@@ -145,7 +150,8 @@ Then run `docker compose up -d`, and keep a copy of both: see [Backups](#backups
 From then on, the new key encrypts what is saved. What the old key encrypted stays as it is, so keep
 the old key: without it, the codes of everyone who set two-factor up with it can't be checked. A
 member's authenticator app moves to the new key only when they turn two-factor off and on again. A head
-without a passkey adds one first, because they can't turn two-factor off without it.
+without a passkey adds one first, because they can't turn two-factor off without it. While it is off,
+what only heads and guardians can do waits for them.
 
 This counts the accounts that still need each version:
 

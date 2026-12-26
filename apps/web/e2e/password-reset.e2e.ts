@@ -204,7 +204,7 @@ test.describe('a new passkey with the link (ADR-0010 §8)', () => {
     accounts,
     account,
   }) => {
-    await accounts.addSecondFactor(account.email);
+    await accounts.addPasskey(account.email);
     const [recoveryCode = ''] = await accounts.giveRecoveryCodes(account.email);
     await forgetMail(account.email);
     // Also without JavaScript (CODE-13).
