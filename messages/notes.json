@@ -3058,6 +3058,26 @@
     "note": "Under “Push on this device”: what push does, that it is per device, and that it goes with the device's session (ADR-0014 §7, clarification).",
     "needsReview": ["nl"]
   },
+  "notification-settings.push-through": {
+    "note": "Above the button that turns push on: through whom messages reach the device and what that company sees. Part of what the person agrees to with the button, so its meaning must stay exactly the same (ADR-0014 §7, clarification).",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.push-abroad": {
+    "note": "Follows notification-settings.push-through: that the data can go to the United States, and for which companies the EU accepts that. Same meaning exactly.",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.push-no-decision": {
+    "note": "Follows push-abroad, in bold: the EU has no adequacy decision that covers Apple and Mozilla. Same meaning exactly.",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.push-risk": {
+    "note": "Follows push-no-decision: what can be worse for the person because of it. Same meaning exactly.",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.push-consent": {
+    "note": "The last text above the button notification-settings.push-turn-on: what pressing it agrees to. Same meaning exactly.",
+    "needsReview": ["nl"]
+  },
   "notification-settings.push-on": {
     "note": "Status: this device receives push notifications.",
     "needsReview": ["nl"]
