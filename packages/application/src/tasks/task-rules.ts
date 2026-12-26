@@ -110,6 +110,16 @@ export function sameRules(a: TaskRules, b: TaskRules) {
   return key(a) === key(b);
 }
 
+/** The members whose own constraint differs between two versions of a task's rules, by id. */
+export function changedFor(a: TaskRules, b: TaskRules) {
+  const byMember = ({ constraints }: TaskRules) =>
+    new Map(constraints.map(({ memberId, constraint }) => [memberId, constraint]));
+  const [before, after] = [byMember(a), byMember(b)];
+  return [...new Set([...before.keys(), ...after.keys()])]
+    .filter((id) => before.get(id) !== after.get(id))
+    .toSorted();
+}
+
 /** Writes `rules` for task `taskId` of household `householdId`, in place of those it had. */
 export async function writeRules(
   tx: Transaction,

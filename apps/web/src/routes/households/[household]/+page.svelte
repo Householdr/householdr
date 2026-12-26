@@ -4,6 +4,7 @@
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
   import InvitationLink from '#lib/components/InvitationLink.svelte';
+  import PassItOn from '#lib/components/PassItOn.svelte';
   import SetupContinue from '#lib/components/SetupContinue.svelte';
   import SetupStep from '#lib/components/SetupStep.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
@@ -436,6 +437,9 @@
       <p role="status" class="wrap-break-word empty:hidden">
         {form?.added ? m['household.added']({ name: form.added }) : ''}
       </p>
+      {#if form?.added}
+        <PassItOn href={data.privacy} name={form.added} />
+      {/if}
 
       <form method="POST" action="?/addAdult" use:enhance class="flex flex-col gap-4">
         <div class="flex flex-col gap-2">
@@ -456,8 +460,7 @@
 
     <section aria-labelledby="add-child" class="flex flex-col gap-4">
       <h2 id="add-child" class="text-lg font-semibold">{m['household.add-child']()}</h2>
-      <!-- Only someone with parental responsibility consents for a child (ADR-0007 §2, ADR-0010
-           §9). -->
+      <!-- Only someone with parental responsibility adds a child (ADR-0007 §2, ADR-0039 §2). -->
       <p>{m['household.add-child-intro']()}</p>
 
       {#key form}
@@ -473,6 +476,9 @@
       <p role="status" class="wrap-break-word empty:hidden">
         {form?.addedChild ? m['household.child-added']({ name: form.addedChild }) : ''}
       </p>
+      {#if form?.addedChild}
+        <PassItOn href={data.privacy} name={form.addedChild} />
+      {/if}
 
       <form method="POST" action="?/addChild" use:enhance class="flex flex-col gap-4">
         <div class="flex flex-col gap-2">

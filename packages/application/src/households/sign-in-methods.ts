@@ -45,8 +45,9 @@ export async function accountCode(
 }
 
 /**
- * Whether the account can do what only heads and guardians can: every way into it takes two
- * factors (ADR-0010 §3, ADR-0037 §1), and nobody got back into it with a recovery code in the last 7 days (ADR-0030 §2).
+ * Whether the account can do what only heads and guardians can: every way into it takes two factors
+ * (ADR-0010 §3, ADR-0037 §1), and nobody got back into it with a recovery code in the last 7 days
+ * (ADR-0030 §2).
  */
 export async function hasHeadPowers(
   context: { db: Database | Transaction; clock: Clock },

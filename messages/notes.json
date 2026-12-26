@@ -1106,6 +1106,14 @@
     "note": "Shown for a profile whose invitation link was made earlier and still works, with the whole days left.",
     "needsReview": ["nl"]
   },
+  "household.pass-on": {
+    "note": "Under household.added and household.child-added, where the instance has a privacy policy: asks the head to give its link, which follows, to the person or child they just added, {name} (ADR-0012 §9).",
+    "needsReview": ["nl"]
+  },
+  "household.policy-link": {
+    "note": "Label of the field with the privacy policy’s address, to copy and pass on; household.copy is its button.",
+    "needsReview": ["nl"]
+  },
   "household.copy": {
     "note": "Button that copies the invitation link to the clipboard.",
     "needsReview": ["nl"]
@@ -1263,7 +1271,7 @@
     "needsReview": ["nl"]
   },
   "household.child-consent": {
-    "note": "DRAFT, awaiting approval. Checkbox the head ticks to add a child: they confirm they hold parental responsibility and consent to the child's use of the app (ADR-0010 §9). The exact sentence the head sees is stored as the proof of their consent, so it must read as a plain statement in the first person, and changing it changes what later records keep.",
+    "note": "DRAFT, awaiting approval. Checkbox the head ticks to add a child: they confirm they hold parental responsibility and want a profile for the child (ADR-0039 §2). A child with only a profile doesn't use the app, so it says nothing about that. The exact sentence the head sees is stored as proof, so it must read as a plain statement in the first person, and changing it changes what later records keep.",
     "needsReview": ["nl"]
   },
   "household.child-added": {
@@ -1283,7 +1291,7 @@
     "needsReview": ["nl"]
   },
   "household.invalid-consent": {
-    "note": "Next to the consent checkbox, and in the summary, when it isn't ticked. States the rule without blame.",
+    "note": "Next to the checkbox of household.child-consent, and in the summary, when it isn't ticked. States the rule without blame.",
     "needsReview": ["nl"]
   },
   "household.more": {
@@ -1592,6 +1600,10 @@
   },
   "tasks.name": {
     "note": "Label of the task's name field, when adding or changing a task, and of its name where it is shown as it is now.",
+    "needsReview": ["nl"]
+  },
+  "tasks.private-hint": {
+    "note": "Follows the hint at a task’s name, for tasks and one-off tasks: every member sees a task’s name.",
     "needsReview": ["nl"]
   },
   "tasks.name-hint": {
@@ -2366,6 +2378,10 @@
     "note": "Follows 'started the household', after 'Set before the start: …' if that is there: whose profile a head corrected before the start (ADR-0018 §5). Never what was corrected. {profiles} is a list of names, such as “Sam and Kim”, with 'you' for the reader.",
     "needsReview": ["nl"]
   },
+  "activity.limits-before-start": {
+    "note": "Follows 'started the household', after the other 'before the start' sentences if they are there: for whom a head set that a task is always theirs, never theirs, or allowed below the minimum age (ADR-0018 §5). Never which task or what was set. {limits} is a list of names, such as “Sam and Kim”, with 'you' for the reader.",
+    "needsReview": ["nl"]
+  },
   "activity.a-former-member": {
     "note": "Stands for a name in the lists of 'Set before the start' when the person is no longer a member. Lower case, as it sits in a sentence.",
     "needsReview": ["nl"]
@@ -2652,6 +2668,10 @@
   },
   "activity.share-changed": {
     "note": "Activity log entry, after the household started: a head set {subject}’s share, or put it back to the default; {subject} can be the head themselves (ADR-0018 §4–§5). {actor} and {subject} are names, or “a former member”. Never the share itself, which only heads and the member see. {who} picks the wording: 'you' when the reader did it, 'to-you' when it was done to the reader, 'yourself' when the reader did it to themselves, 'themselves' when {actor} did it to themselves, '*' otherwise (ADR-0018 §5, clarification).",
+    "needsReview": ["nl"]
+  },
+  "activity.limits-changed": {
+    "note": "Activity log entry, after the household started: a head changed on a task’s page whether it is always {subject}’s, never theirs, or allowed below the minimum age (ADR-0018 §5, clarification). {actor} and {subject} are names, or “a former member”. Never which task or what was set, which only heads see. {who} picks the wording: 'you' when the reader did it, 'to-you' when it was done to the reader, 'yourself' when the reader did it to themselves, 'themselves' when {actor} did it to themselves, '*' otherwise (ADR-0018 §5, clarification).",
     "needsReview": ["nl"]
   },
   "activity.temporary-share-added": {
@@ -3678,6 +3698,10 @@
     "note": "Who does a task, on the task's page, which only heads see (ADR-0001 §3). Hint under the legend. A task goes to someone else when it is swapped, picked up or moved. “Never theirs” is the text of 'task.constraint-excluded'.",
     "needsReview": ["nl"]
   },
+  "task.no-reason": {
+    "note": "Follows task.who-hint: a head sets that a task is always or never someone’s without giving a reason, as the app never asks for one (ADR-0012 §2).",
+    "needsReview": ["nl"]
+  },
   "task.minimum-age": {
     "note": "Who does a task, on the task's page, which only heads see (ADR-0001 §3). Label of the task's minimum age.",
     "needsReview": ["nl"]
@@ -4003,15 +4027,15 @@
     "needsReview": ["nl"]
   },
   "plan.swap-with": {
-    "note": "Label of the choice of whom to offer it to, and for what.",
+    "note": "Label of the choice of what to offer it for, and to whom: “Offer it for” followed by plan.swap-hand-off or plan.swap-trade.",
     "needsReview": ["nl"]
   },
   "plan.swap-hand-off": {
-    "note": "A choice: offer it to {name} for nothing in return (a hand-off).",
+    "note": "A choice under “Offer it for”: offer it to {name} for nothing in return (a hand-off). The name comes last, as it may be cut off on a phone.",
     "needsReview": ["nl"]
   },
   "plan.swap-trade": {
-    "note": "A choice: offer it to {name} for their task {task} on {day} (a trade). {day} is a weekday or 'any day this week'.",
+    "note": "A choice under “Offer it for”: offer it to {name} for their task {task} on {day} (a trade). {day} is a weekday or 'any day this week'. The name comes last, as it may be cut off on a phone.",
     "needsReview": ["nl"]
   },
   "plan.swap-button": {
@@ -4024,6 +4048,10 @@
   },
   "plan.swap-proposed": {
     "note": "Status once a task is offered: it moves only once the other accepts.",
+    "needsReview": ["nl"]
+  },
+  "plan.swap-offered": {
+    "note": "In a task's place in the plan, once the reader offered it in a swap, until it is answered. {name} is whom it is offered to.",
     "needsReview": ["nl"]
   },
   "plan.swaps": {
@@ -4374,8 +4402,12 @@
     "note": "Shown to a head who corrects or deletes a child's profile while another guardian has a say in it, instead of doing it (ADR-0029). “This” is either. Parental responsibility is said as in household.child-consent. It never says who they are.",
     "needsReview": ["nl"]
   },
+  "profile.child-consent": {
+    "note": "As household.child-consent, when a head changes an adult's profile to a child's: the profile is there already. Stored as proof too (ADR-0039 §2).",
+    "needsReview": ["nl"]
+  },
   "profile.invalid-consent": {
-    "note": "Problem next to the unticked consent when a head changes an adult's profile to a child's; the box is household.child-consent (ADR-0010 §9).",
+    "note": "Problem next to the unticked box when a head changes an adult's profile to a child's; the box is profile.child-consent (ADR-0010 §9).",
     "needsReview": ["nl"]
   },
   "profile.invitation-ends": {
@@ -4435,7 +4467,7 @@
     "needsReview": ["nl"]
   },
   "delete-profile.consent": {
-    "note": "Shown if the profile has a parental consent record, which is kept for a year after the profile is deleted (ADR-0012 §2, §5, clarifications).",
+    "note": "Shown if the profile has a consent record: what someone ticked at household.child-consent, now or in earlier words. It is kept for a year after the profile is deleted (ADR-0012 §2, §5, clarifications).",
     "needsReview": ["nl"]
   },
   "delete-profile.consent-name": {
@@ -5135,7 +5167,7 @@
     "needsReview": ["nl"]
   },
   "account-deletion.agreement": {
-    "note": "Shown when the person agreed to a child’s profile as a parent: what is kept of that after their account is deleted (ADR-0012 §2, clarification). As delete-profile.consent.",
+    "note": "Shown when the person confirmed their parental responsibility for a child’s profile: what is kept of that after their account is deleted (ADR-0012 §2, clarification). As delete-profile.consent.",
     "needsReview": ["nl"]
   },
   "account-deletion.left-before": {
@@ -6195,7 +6227,7 @@
     "needsReview": ["nl"]
   },
   "household-deletion.after": {
-    "note": "What happens after the household closed. The agreement is a parent’s consent to a child’s profile (ADR-0012 §5).",
+    "note": "What happens after the household closed. What is confirmed for a child is household.child-consent (ADR-0012 §5).",
     "needsReview": ["nl"]
   },
   "household-deletion.only-head": {
