@@ -311,3 +311,31 @@ test('what next week’s draft takes over is still this week’s to do, and done
   );
   await expectAccessible(page, 'carried over and done');
 });
+
+test('a task done earlier this week names its day, as the plan opens from a link', async ({
+  page,
+  accounts,
+  account,
+}, testInfo) => {
+  const { id } = await household(accounts, account.email, testInfo, account.password);
+  await signIn(page, account, `/households/${id}`);
+  const week = await thisWeek(page, id);
+  const own = week.getByRole('region', { name: 'Robin (you)' }).getByRole('listitem').first();
+  await own.getByRole('checkbox', { name: /^Done: Dishes, / }).click();
+  await expect(own).toContainText('Done today');
+  await page.goto(`/households/${id}`);
+  // Early in a week it has no such day, so the plan's data says so of today (TEST-2).
+  let changed = 0;
+  await page.route(/\/plan\/__data\.json/, async (route) => {
+    const response = await route.fetch();
+    const body = await response.text();
+    const earlier = body.replaceAll('"today"', '"some-days-ago"');
+    if (earlier !== body) changed += 1;
+    await route.fulfill({ response, body: earlier });
+  });
+  await thisWeek(page, id);
+  expect(changed).toBeGreaterThan(0);
+  await expect(own).toContainText(/Done on [A-Z][a-z]+day at /);
+  // The plan loads once more as its live updates start: that answer is still on its way here.
+  await page.unrouteAll({ behavior: 'wait' });
+});
