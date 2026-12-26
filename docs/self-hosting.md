@@ -96,6 +96,10 @@ such as `mailto:admin@example.org`. Keep the same keys for as long as the instan
 private one may have got out: with new keys, push shows as off on every device and nothing arrives
 until its holder turns it on there again.
 
+The app asks people to agree before push goes on for a device, and says through which companies messages
+go and what the risk is ([ADR-0014](adr/0014-notifications-and-reminders.md) §7). Your privacy notice has
+to say the same. Without the keys, push isn't offered.
+
 ## 3. Start it
 
 ```sh
