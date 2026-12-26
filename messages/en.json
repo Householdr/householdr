@@ -474,7 +474,7 @@
   "shares.intro": "A share sets how much of the household’s work someone does, compared with the others. Adults have a full share. Children have a share by their age: none under 4, a tenth at 4, growing to a full share at 18.",
   "shares.private-heads": "Only the heads, each member themselves and a child’s parents in the household see a share. Everyone sees the balances, which take shares into account.",
   "shares.private": "Only you and the household’s heads see your share, and which tasks are always or never yours. A head can change both.",
-  "shares.private-child": "Only you, the household’s heads and your parents in it see your share, and which tasks are always or never yours. A head can change both.",
+  "shares.private-child": "Only you, the household’s heads and your parents in it see your share, which tasks are always or never yours, and which ones you may do below their minimum age. A head can change all of this.",
   "shares.limits": "Set by a head for {name}",
   "shares.limits-bound": "Always theirs: {tasks}",
   "shares.limits-excluded": "Never theirs: {tasks}",

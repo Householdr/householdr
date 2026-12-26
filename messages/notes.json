@@ -1411,11 +1411,11 @@
     "needsReview": ["nl"]
   },
   "shares.private": {
-    "note": "Shown to members who aren't heads: who sees their share (ADR-0018 §4).",
+    "note": "Shown to members who aren't heads: who sees their share (ADR-0018 §4) and what a head set for them on tasks (ADR-0039 §1).",
     "needsReview": ["nl"]
   },
   "shares.private-child": {
-    "note": "Shown to children: who sees their share (ADR-0018 §4, ADR-0012 §3). 'Parents' are the members with parental responsibility for the child.",
+    "note": "Shown to children: who sees their share (ADR-0018 §4, ADR-0012 §3) and what a head set for them on tasks, the three of 'shares.limits' (ADR-0039 §1). 'Parents' are the members with parental responsibility for the child.",
     "needsReview": ["nl"]
   },
   "shares.limits": {

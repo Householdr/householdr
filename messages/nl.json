@@ -474,7 +474,7 @@
   "shares.intro": "Een aandeel bepaalt hoeveel van het werk in het huishouden iemand doet, vergeleken met de anderen. Volwassenen hebben een volledig aandeel. Kinderen hebben een aandeel volgens hun leeftijd: geen onder 4 jaar, een tiende op 4 jaar, oplopend tot een volledig aandeel op 18 jaar.",
   "shares.private-heads": "Alleen de hoofden, elk lid zelf en de ouders van een kind in het huishouden zien een aandeel. Iedereen ziet de saldo’s, die rekening houden met de aandelen.",
   "shares.private": "Alleen jij en de hoofden van het huishouden zien je aandeel, en welke taken je altijd of nooit doet. Een hoofd kan beide veranderen.",
-  "shares.private-child": "Alleen jij, de hoofden van het huishouden en je ouders erin zien je aandeel, en welke taken je altijd of nooit doet. Een hoofd kan beide veranderen.",
+  "shares.private-child": "Alleen jij, de hoofden van het huishouden en je ouders erin zien je aandeel, welke taken je altijd of nooit doet, en welke je onder de minimumleeftijd mag doen. Een hoofd kan dit allemaal veranderen.",
   "shares.limits": "Door een hoofd ingesteld voor {name}",
   "shares.limits-bound": "Doet het altijd: {tasks}",
   "shares.limits-excluded": "Doet het nooit: {tasks}",
