@@ -1,5 +1,5 @@
 import type { TestAccount } from '@householdr/auth/testing';
-import type { Page, Request, Route } from '@playwright/test';
+import type { Browser, Page, Request, Route } from '@playwright/test';
 import { testWhatsNewCookie } from '../src/lib/server/forced-whats-new';
 import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 
@@ -45,6 +45,30 @@ const itemOf = (page: Page, task: string) =>
     .getByRole('region', { name: /^This week: / })
     .getByRole('listitem')
     .filter({ hasText: task });
+
+/** What `member` has in this week's plan. */
+const itemsOf = (page: Page, member: string) =>
+  page
+    .getByRole('region', { name: /^This week: / })
+    .getByRole('region', { name: member })
+    .getByRole('listitem');
+
+/** Has `alex`, a head of household `id`, take Vacuum over from Robin on a device of their own. */
+const takeVacuum = async (browser: Browser, alex: TestAccount, id: string) => {
+  const device = await deviceOf(browser, 'alex', flags);
+  try {
+    const other = await device.newPage();
+    await signIn(other, alex, `/households/${id}`);
+    await other.goto(`/households/${id}/plan`);
+    const vacuum = itemOf(other, 'Vacuum');
+    await vacuum.getByText('Move to someone else').click();
+    await vacuum.getByRole('radio', { name: 'Alex (you)' }).check();
+    await vacuum.getByRole('button', { name: /^Move: Vacuum/ }).click();
+    await expect(itemsOf(other, 'Alex (you)')).toHaveCount(1);
+  } finally {
+    await device.close();
+  }
+};
 
 /** Marks the page as loaded, so a test can tell that it was never loaded anew. */
 const mark = (page: Page) => page.evaluate(() => (document.body.dataset.kept = 'yes'));
@@ -419,50 +443,61 @@ test('what is entered before the page’s code runs stays when it loads again', 
 test('a page without a connection stays as it is, and loads again once it is back', async ({
   page,
   context,
+  browser,
   accounts,
   account,
-}) => {
+}, testInfo) => {
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
-  await accounts.setShare(id, account.email, 100);
+  const alex = { email: `${testInfo.testId}-alex@example.org`, password: account.password };
+  await accounts.add(alex);
+  await accounts.addMember(alex.email, id, 'Alex', 'head');
+  await accounts.addSecondFactor(alex.email);
+  await accounts.setShare(id, alex.email, 0);
   await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
+  await accounts.addTask(id, { name: 'Vacuum', duration: 30, frequency: 'weekly' });
   await accounts.publishThisWeek(id);
   await signInAndSettle(page, account, id);
   const first = page.waitForEvent('requestfinished', isLoad);
   await openLive(page, `/households/${id}/plan`);
   await first;
   await mark(page);
-  const summary = page.getByText('Done together, or by someone else?');
+  const summary = itemOf(page, 'Dishes').getByText('Done together, or by someone else?');
   await summary.click();
 
-  // Next week is drafted while a choice is open.
-  await accounts.draftNextWeek(id);
+  // The other task goes to Alex while a choice is open.
+  await takeVacuum(browser, alex, id);
   await expect(page.getByRole('button', { name: 'Load again' })).toBeVisible();
   await context.setOffline(true);
   await summary.click();
   await page.mouse.move(0, 0);
   // Longer than it takes to look whether the page is free.
   await page.waitForTimeout(2500);
-  const next = page.getByRole('heading', { name: 'Next week' });
-  await expect(next).toHaveCount(0);
+  await expect(itemsOf(page, 'Robin (you)')).toHaveCount(2);
   await expectKept(page);
 
   await context.setOffline(false);
-  await expect(next).toBeVisible();
+  await expect(itemsOf(page, 'Robin (you)')).toHaveCount(1);
   await expectKept(page);
 });
 
 test('the bar stays under a mouse that goes from the list to it', async ({
   page,
+  browser,
   accounts,
   account,
   isMobile,
-}) => {
+}, testInfo) => {
   test.skip(isMobile, 'Only a mouse rests on something.');
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
-  await accounts.setShare(id, account.email, 100);
+  const alex = { email: `${testInfo.testId}-alex@example.org`, password: account.password };
+  await accounts.add(alex);
+  await accounts.addMember(alex.email, id, 'Alex', 'head');
+  await accounts.addSecondFactor(alex.email);
+  await accounts.setShare(id, alex.email, 0);
   await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
+  await accounts.addTask(id, { name: 'Vacuum', duration: 30, frequency: 'weekly' });
   await accounts.publishThisWeek(id);
   await signInAndSettle(page, account, id);
   const first = page.waitForEvent('requestfinished', isLoad);
@@ -470,7 +505,7 @@ test('the bar stays under a mouse that goes from the list to it', async ({
   await first;
   await mark(page);
   await itemOf(page, 'Dishes').hover();
-  await accounts.draftNextWeek(id);
+  await takeVacuum(browser, alex, id);
   const load = page.getByRole('button', { name: 'Load again' });
   await expect(load).toBeVisible();
   await load.hover();
@@ -608,6 +643,8 @@ test('a choice someone has open stays open, and the plan follows once they close
     await expect(dishes).not.toContainText('Done today');
     await expectAccessible(page, 'a choice open while the plan changed');
     await summary.click();
+    // Nor does a list change under the pointer.
+    await page.mouse.move(0, 0);
     await expect(dishes).toContainText('Done today by Alex.');
     await expect(page.getByRole('button', { name: 'Load again' })).toHaveCount(0);
   } finally {
