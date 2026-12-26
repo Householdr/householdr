@@ -286,7 +286,9 @@ test('the activity log says for whom a head changed who a task goes to, never wh
     await page.goto(`/households/${id}/tasks`);
     await openTask(page, 'Dishes');
     const who = page.getByRole('group', { name: 'Who does it' });
-    await expect(who).toHaveAccessibleDescription(/^Only heads see what you set here\./);
+    await expect(who).toHaveAccessibleDescription(
+      /^Only the heads, each member themselves and a child’s parents /,
+    );
     await who.getByLabel(member, { exact: true }).selectOption({ label });
     await page.getByRole('button', { name: 'Save the task' }).click();
     await expect(page.getByRole('status')).toHaveText('The task is saved.');
