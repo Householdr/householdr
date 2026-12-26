@@ -1,5 +1,6 @@
 import { codeAwaited, currentSession, signInWithCode } from '@householdr/auth';
 import { error, fail, redirect, type RequestEvent } from '@sveltejs/kit';
+import { afterSignIn, onTheWayBack } from '#lib/after-sign-in.js';
 import { authContext } from '#lib/server/auth.js';
 import { clientOf, startSession } from '#lib/server/client.js';
 import type { Actions, PageServerLoad } from './$types';
@@ -13,12 +14,14 @@ function needsFlag(locals: App.Locals) {
   if (!locals.flags['sign-in']) error(404);
 }
 
-export const load: PageServerLoad = async ({ locals, request }) => {
+export const load: PageServerLoad = async ({ locals, request, url }) => {
   needsFlag(locals);
   // The action just signed in with the last recovery code, and shows ten new ones.
   if (request.method === 'POST' && locals.session) return;
   // Without a step that waits for a code, signing in starts with the password.
-  if (!(await codeAwaited(await authContext(), request.headers))) redirect(303, '/sign-in');
+  if (!(await codeAwaited(await authContext(), request.headers))) {
+    redirect(303, onTheWayBack('/sign-in', url));
+  }
 };
 
 /** What the code forms send, by name: a code from the app, or a recovery code. */
@@ -30,7 +33,7 @@ type Field = 'code' | 'recoveryCode';
  */
 async function signInWith(
   field: Field,
-  { locals, request, cookies, getClientAddress }: RequestEvent,
+  { locals, request, cookies, getClientAddress, url }: RequestEvent,
 ) {
   needsFlag(locals);
   const form = await request.formData();
@@ -52,8 +55,7 @@ async function signInWith(
       locals.session = (await currentSession(context.auth, new Headers({ cookie }))).session;
       return { recoveryCodes: result.recoveryCodes };
     }
-    // The account's household, or the list of them (ADR-0005 §1).
-    redirect(303, '/');
+    redirect(303, afterSignIn(url));
   }
   if (result.error === 'suspended') redirect(303, '/suspended');
   if (result.error === 'wait') {

@@ -77,13 +77,14 @@ const step = async (email: string) => {
 
 const flags = { 'sign-in': true };
 
-const opened = async (cookie: string, on = flags) => {
+const address = 'https://householdr.example.org/sign-in/two-factor';
+
+const opened = async (cookie: string, on = flags, query = '') => {
   try {
     return await load({
       locals: { flags: on },
-      request: new Request('https://householdr.example.org/sign-in/two-factor', {
-        headers: { cookie },
-      }),
+      url: new URL(address + query),
+      request: new Request(address, { headers: { cookie } }),
     } as unknown as Parameters<typeof load>[0]);
   } catch (thrown) {
     return thrown;
@@ -97,6 +98,7 @@ const submit = async (
   fields: Record<string, string>,
   on = flags,
   session?: Session,
+  query = '',
 ) => {
   const body = new FormData();
   for (const [name, value] of Object.entries(fields)) body.set(name, value);
@@ -104,7 +106,8 @@ const submit = async (
   const locals: { flags: typeof on; session?: Session } = { flags: on, session };
   const event = {
     locals,
-    request: new Request('https://householdr.example.org/sign-in/two-factor', {
+    url: new URL(address + query),
+    request: new Request(address, {
       method: 'POST',
       body,
       headers: { cookie },
@@ -165,6 +168,32 @@ describe('the code step (ADR-0010 §2)', () => {
       recoveryCode: person.recoveryCodes[0] ?? '',
     });
     expect(isRedirect(thrown) && thrown.location).toBe('/');
+  });
+
+  it('goes back to where signing in started, and nowhere else (ADR-0010 §4, §5)', async () => {
+    const elsewhere = encodeURIComponent('https://example.com');
+    const recovering = await withTwoFactor();
+    for (const [query, location] of [
+      ['?/recoveryCode&next=approve-device', '/approve-device'],
+      [`?/recoveryCode&next=${elsewhere}`, '/'],
+    ] as const) {
+      const recoveryCode = recovering.recoveryCodes.pop() ?? '';
+      const cookie = await step(recovering.email);
+      const wrong = { recoveryCode: 'AAAA-AAAA-BBBB-BBBB' };
+      await submit('recoveryCode', cookie, wrong, flags, undefined, query);
+      const { thrown } = await submit(
+        ...(['recoveryCode', cookie, { recoveryCode }, flags, undefined, query] as const),
+      );
+      expect(isRedirect(thrown) && thrown.location).toBe(location);
+    }
+    const { email, key } = await withTwoFactor();
+    const code = { code: totpCode(key) };
+    const query = '?/code&next=invitation';
+    const { thrown } = await submit('code', await step(email), code, flags, undefined, query);
+    expect(isRedirect(thrown) && thrown.location).toBe('/invitation');
+    // Starting again with the password keeps the way back.
+    const over = await opened('', flags, '?next=invitation');
+    expect(isRedirect(over) && over.location).toBe('/sign-in?next=invitation');
   });
 
   it('shows ten new recovery codes after the last one, signed in (ADR-0030 §1)', async () => {
