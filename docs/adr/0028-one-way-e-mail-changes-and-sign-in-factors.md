@@ -3,7 +3,9 @@
 - **Status:** Accepted (2026-12-22, Jens); in §2, that nobody can invite someone again to a household
   they head, and in §3, that nothing of ADR-0010 §8 changes and, for 7 days after a recovery with a
   code, what can be done at once, are superseded by
-  [ADR-0030](0030-recovery-codes-for-every-account.md)
+  [ADR-0030](0030-recovery-codes-for-every-account.md); in §3, for an account with a passkey and no
+  two-factor, that the password alone is a factor and that the e-mail link asks for no code, are
+  superseded by [ADR-0037](0037-a-weaker-way-in-never-opens-a-stronger-one.md)
 - **Date:** 2026-12-22
 - **Deciders:** Jens
 - **Related:** [ADR-0007](0007-onboarding.md) §2 (securing a new head's account);

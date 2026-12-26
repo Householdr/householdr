@@ -12,7 +12,10 @@
   superseded by [ADR-0030](0030-recovery-codes-for-every-account.md); in §10, that a guardian alone can
   delete a managed account is superseded by [ADR-0033](0033-ending-a-childs-managed-account.md), and
   (clarification of 2026-12-22) that leaving or deleting an account sends other members nothing, when it
-  closes the household, by [ADR-0035](0035-members-are-told-when-their-household-closes.md)
+  closes the household, by [ADR-0035](0035-members-are-told-when-their-household-closes.md); in §3
+  (clarification of 2026-10-09), that a passkey is enough for a head or guardian who also has a
+  password, in §6, that a session in use never ends, and in §8, that the e-mail link alone is enough
+  for an account with a passkey, by [ADR-0037](0037-a-weaker-way-in-never-opens-a-stronger-one.md)
 - **Date:** 2026-10-04
 - **Deciders:** Jens
 - **Related:** [ADR-0001](0001-domain-model-and-weekly-allocation.md) (roles, children),
