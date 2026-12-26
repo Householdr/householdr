@@ -420,6 +420,14 @@ A child can take part in three ways, in increasing independence:
   > the account. Consent records of a child with only a profile are kept as long as the profile
   > exists, plus one year ([ADR-0012](0012-privacy-and-data-protection.md) §5, clarification).
 
+  > **Clarification (2026-12-26):** a child with only a **profile** doesn't use the service, so
+  > creating the profile, or turning one into a child's, asks the head to confirm that they hold
+  > parental responsibility and want the profile, not to consent to its use. The household's
+  > legitimate interest is its basis ([ADR-0012](0012-privacy-and-data-protection.md) §2). The
+  > **consent to the child's use of the service** belongs to the child's account, and is asked when it
+  > is set up. Both are kept as above, each with the text that was shown: records made before this
+  > keep theirs.
+
   > **Clarification (2026-10-08):** a child's account that already has guardians joins a profile in
   > **another household** through a co-guardian. A guardian of the account invites the other parent
   > as co-guardian (above); a guardian who is also a head of the other household then links the

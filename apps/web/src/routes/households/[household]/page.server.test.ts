@@ -276,7 +276,7 @@ describe('a household’s page (ADR-0007 §1)', () => {
       },
     ]);
     expect(m['household.child-consent']()).toBe(
-      'I have parental responsibility for this child, and I agree to them using Householdr.',
+      'I have parental responsibility for this child, and I want to add a profile for them.',
     );
   });
 

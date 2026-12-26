@@ -454,8 +454,7 @@
 
     <section aria-labelledby="add-child" class="flex flex-col gap-4">
       <h2 id="add-child" class="text-lg font-semibold">{m['household.add-child']()}</h2>
-      <!-- Only someone with parental responsibility consents for a child (ADR-0007 §2, ADR-0010
-           §9). -->
+      <!-- Only someone with parental responsibility adds a child (ADR-0007 §2, ADR-0010 §9). -->
       <p>{m['household.add-child-intro']()}</p>
 
       {#key form}

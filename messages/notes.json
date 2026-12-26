@@ -1243,7 +1243,7 @@
     "needsReview": ["nl"]
   },
   "household.child-consent": {
-    "note": "DRAFT, awaiting approval. Checkbox the head ticks to add a child: they confirm they hold parental responsibility and consent to the child's use of the app (ADR-0010 §9). The exact sentence the head sees is stored as the proof of their consent, so it must read as a plain statement in the first person, and changing it changes what later records keep.",
+    "note": "DRAFT, awaiting approval. Checkbox the head ticks to add a child: they confirm they hold parental responsibility and want a profile for the child (ADR-0010 §9, clarification). A child with only a profile doesn't use the app, so it says nothing about that. The exact sentence the head sees is stored as proof, so it must read as a plain statement in the first person, and changing it changes what later records keep.",
     "needsReview": ["nl"]
   },
   "household.child-added": {
@@ -1263,7 +1263,7 @@
     "needsReview": ["nl"]
   },
   "household.invalid-consent": {
-    "note": "Next to the consent checkbox, and in the summary, when it isn't ticked. States the rule without blame.",
+    "note": "Next to the checkbox of household.child-consent, and in the summary, when it isn't ticked. States the rule without blame.",
     "needsReview": ["nl"]
   },
   "household.more": {
@@ -4346,8 +4346,12 @@
     "note": "Shown to a head who corrects or deletes a child's profile while another guardian has a say in it, instead of doing it (ADR-0029). “This” is either. Parental responsibility is said as in household.child-consent. It never says who they are.",
     "needsReview": ["nl"]
   },
+  "profile.child-consent": {
+    "note": "As household.child-consent, when a head changes an adult's profile to a child's: the profile is there already. Stored as proof too (ADR-0010 §9, clarification).",
+    "needsReview": ["nl"]
+  },
   "profile.invalid-consent": {
-    "note": "Problem next to the unticked consent when a head changes an adult's profile to a child's; the box is household.child-consent (ADR-0010 §9).",
+    "note": "Problem next to the unticked box when a head changes an adult's profile to a child's; the box is profile.child-consent (ADR-0010 §9).",
     "needsReview": ["nl"]
   },
   "profile.invitation-ends": {
@@ -4407,7 +4411,7 @@
     "needsReview": ["nl"]
   },
   "delete-profile.consent": {
-    "note": "Shown if the profile has a parental consent record, which is kept for a year after the profile is deleted (ADR-0012 §2, §5, clarifications).",
+    "note": "Shown if the profile has a consent record: what someone ticked at household.child-consent, now or in earlier words. It is kept for a year after the profile is deleted (ADR-0012 §2, §5, clarifications).",
     "needsReview": ["nl"]
   },
   "delete-profile.consent-name": {
@@ -5107,7 +5111,7 @@
     "needsReview": ["nl"]
   },
   "account-deletion.agreement": {
-    "note": "Shown when the person agreed to a child’s profile as a parent: what is kept of that after their account is deleted (ADR-0012 §2, clarification). As delete-profile.consent.",
+    "note": "Shown when the person confirmed their parental responsibility for a child’s profile: what is kept of that after their account is deleted (ADR-0012 §2, clarification). As delete-profile.consent.",
     "needsReview": ["nl"]
   },
   "account-deletion.left-before": {
@@ -6167,7 +6171,7 @@
     "needsReview": ["nl"]
   },
   "household-deletion.after": {
-    "note": "What happens after the household closed. The agreement is a parent’s consent to a child’s profile (ADR-0012 §5).",
+    "note": "What happens after the household closed. What is confirmed for a child is household.child-consent (ADR-0012 §5).",
     "needsReview": ["nl"]
   },
   "household-deletion.only-head": {
