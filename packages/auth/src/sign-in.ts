@@ -14,8 +14,7 @@ import { addressPrefix, type CounterKey } from './counter-keys';
 import { finishSignIn } from './known-browsers';
 import { sessionCookie } from './sessions';
 import { passwordHashAt, settledPasswordHashAt } from './stored-password';
-import { twoFactorOn } from './two-factor-sign-in';
-import { bindStep } from './two-factor-step';
+import { bindStep, twoFactorOn } from './two-factor-step';
 import { forgetFailuresAfter, signInWaits, waitAfter } from './waits';
 
 /** What the password sign-in form sends (CODE-12). */

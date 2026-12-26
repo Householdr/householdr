@@ -8,7 +8,8 @@ import { passkeyChallenge, passkeyVerified, signedChallenge } from './passkey-si
 import { currentSession, type Session } from './sessions';
 import { passwordSession, type Client, type SignInContext } from './sign-in';
 import { useCodeBesidePassword } from './two-factor-codes';
-import { codeSession, eitherCode, twoFactorOn } from './two-factor-sign-in';
+import { codeSession, eitherCode } from './two-factor-sign-in';
+import { twoFactorOn } from './two-factor-step';
 
 /**
  * The changes to how an account signs in that ask for one of its factors, however recent the sign-in
