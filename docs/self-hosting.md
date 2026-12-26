@@ -307,6 +307,44 @@ account get one, a day later: that the household has closed, not who closed it o
 The file holds everything about the account. Hand it over in a way only they can open, not by e-mail
 to the account's address, and then delete it.
 
+## Deleting the profile of someone without an account
+
+Heads can add people without an account. If one of them objects to that, a head can delete the profile
+in the app, or you can ([ADR-0012](adr/0012-privacy-and-data-protection.md) §6). Do it once you are
+certain who asks, within a month. For a child, a guardian asks. Until you are certain, don't say
+whether there is a profile.
+
+Ask for the name they go by in the household and the e-mail address of a member who has an account.
+This lists the profiles that could be theirs, former members' included:
+
+```sh
+docker compose exec postgres psql --username postgres --dbname householdr --command "
+  select m.household_id as household, m.id as member, m.name, m.role, m.left_at
+  from members m join members other on other.household_id = m.household_id
+  join auth.accounts a on a.id = other.account_id
+  where a.email = 'person@example.org' and m.name ilike '%Sam%'
+  and m.name <> '' and not m.had_account and m.account_id is null"
+```
+
+This only shows what deleting it would do, in ids and counts:
+
+```sh
+docker compose exec worker /nodejs/bin/node build/operator.js delete-profile --household <id> --member <id>
+```
+
+- **`Consent records kept for a year`**: the proof that a guardian agreed to the use of a child's data,
+  with the child's name and birth date.
+- **`Guardians with a say`**: the accounts of a child's guardians. If one of them may disagree with
+  whoever asks, settle that first: the command doesn't
+  ([ADR-0029](adr/0029-guardians-approve-changes-to-a-childs-profile.md)).
+
+Tell the person that first, and that it can't be undone. Add `--confirm` to do it. They are no longer in
+the household, and their name is gone from it. What they did stays as a former member's, because the
+others' balances depend on it. If they were still a member, the heads see in the app that a membership
+ended, not why. Nobody gets an e-mail about it, so tell them when it is done.
+
+It refuses a profile that has or ever had an account (`had-account`).
+
 ## Signing everyone out
 
 When you can't tell whose session someone else may have, you can end every session of everyone

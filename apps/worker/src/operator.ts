@@ -6,6 +6,7 @@ import { systemClock } from '@householdr/adapters';
 import {
   closePausedHousehold,
   connect,
+  deleteProfileByOperator,
   inviteHeadAgain,
   jobQueue,
   type Clock,
@@ -30,9 +31,11 @@ const usage = `Usage:
   leave <suspended account> --household <id> [--show-name] [--confirm]
   delete <suspended account> [--show-name] [--confirm]
   data <suspended account>
+  delete-profile --household <id> --member <id> [--confirm]
   sign-out-everyone [--confirm]
 <account> is --account <id> or --email <address>, one of the two.
-Without --confirm, suspend, close, leave, delete and sign-out-everyone only show what they would do.`;
+Without --confirm, suspend, close, leave, delete, delete-profile and sign-out-everyone only show what
+they would do.`;
 
 /** What a command prints, and whether it did what was asked. */
 interface Answer {
@@ -66,6 +69,7 @@ export async function operate(context: OperatorContext, args: string[]): Promise
         reason: { type: 'string' },
         case: { type: 'string' },
         household: { type: 'string' },
+        member: { type: 'string' },
         'show-name': { type: 'boolean', default: false },
         confirm: { type: 'boolean', default: false },
       },
@@ -96,6 +100,7 @@ export async function operate(context: OperatorContext, args: string[]): Promise
     };
   }
   if (command === 'close') return close(context, values);
+  if (command === 'delete-profile') return deleteProfile(context, values);
   if (command === 'leave' || command === 'delete') return end(context, command, values);
   if (command === 'sign-out-everyone') return signOutAll(context, values);
   if (command === 'data') {
@@ -120,6 +125,30 @@ async function close(
       confirm
         ? 'Closed. It is deleted in 14 days.'
         : `Nothing has changed. Add --confirm to close it${result.closed ? ' for good' : ''}: it is deleted 14 days later.`,
+    ],
+  };
+}
+
+/** Deletes the profile of someone who never had an account and objects to it (ADR-0012 §6). */
+async function deleteProfile(
+  context: OperatorContext,
+  { household, member, confirm }: { household?: string; member?: string; confirm: boolean },
+): Promise<Answer> {
+  const result = await deleteProfileByOperator(
+    context,
+    { household, member },
+    { preview: !confirm },
+  );
+  if (!result.ok) return refused(`Refused: ${result.error}`);
+  const { former, consents, guardians } = result;
+  return {
+    ok: true,
+    lines: [
+      `${confirm ? 'Deleted' : 'Would delete'}: profile ${String(member)}`,
+      `- ${String(household)}: ${former ? 'former' : 'current'} member`,
+      ...(consents > 0 ? [`Consent records kept for a year: ${String(consents)}`] : []),
+      ...(guardians.length > 0 ? [`Guardians with a say: ${guardians.join(' ')}`] : []),
+      ...(confirm ? [] : ['Nothing has changed. Add --confirm to do it.']),
     ],
   };
 }

@@ -1,4 +1,4 @@
-import { agreeToDeletion, createHousehold, membership } from '@householdr/application';
+import { addChild, agreeToDeletion, createHousehold, membership } from '@householdr/application';
 import { signInWithPassword } from '@householdr/auth';
 import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -266,6 +266,46 @@ describe('the operator’s commands', () => {
     expect(
       await inIt('select id, shows_name as kept from members where account_id is null', []),
     ).toEqual([{ ...robin, kept }]);
+  });
+
+  it('delete the profile of someone without an account, once confirmed (ADR-0012 §6)', async () => {
+    const { id, household } = await head();
+    const { db, clock } = test.context;
+    const member = await membership({ db, clock }, id, household);
+    if (!member) throw new Error('No member.');
+    const robin = { db, clock, householdId: household, member: { ...member, twoFactor: true } };
+    const consentText = { text: 'I consent.', language: 'en' };
+    const added = await addChild(
+      { ...robin, consentText },
+      { name: 'Kim', birthDate: '2016-03-01', consent: true },
+    );
+    if (!added.ok) throw new Error(`No child: ${added.error}`);
+    const kim = added.memberId;
+    const deleting = `delete-profile --household ${household} --member ${kim}`;
+    const what = [
+      `- ${household}: current member`,
+      'Consent records kept for a year: 1',
+      `Guardians with a say: ${id}`,
+    ];
+    for (let i = 0; i < 2; i++) {
+      expect(await run(deleting)).toEqual({
+        ok: true,
+        lines: [
+          `Would delete: profile ${kim}`,
+          ...what,
+          'Nothing has changed. Add --confirm to do it.',
+        ],
+      });
+    }
+    expect(await run(`${deleting} --confirm`)).toEqual({
+      ok: true,
+      lines: [`Deleted: profile ${kim}`, ...what],
+    });
+    const gone = `delete-profile --household ${household} --member ${member.id} --confirm`;
+    expect(await run(gone)).toEqual({ ok: false, lines: ['Refused: had-account'] });
+    for (const line of ['delete-profile', `delete-profile --member ${member.id}`]) {
+      expect(await run(line)).toEqual({ ok: false, lines: ['Refused: not-found'] });
+    }
   });
 
   it('say how they are typed when they can’t be read', async () => {

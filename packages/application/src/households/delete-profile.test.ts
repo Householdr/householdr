@@ -7,6 +7,7 @@ import {
   inHousehold,
   invitations,
   ledgerEntries,
+  households,
   members,
   notifications,
   parentalConsents,
@@ -28,7 +29,7 @@ import { viewPlan } from '../plans/view-plan';
 import { onlyGuardian } from '../testing';
 import { householdActivity } from './activity';
 import { correctProfile, profileToCorrect } from './correct-profile';
-import { deleteProfile, profileToDelete } from './delete-profile';
+import { deleteProfile, deleteProfileByOperator, profileToDelete } from './delete-profile';
 import { acceptInvitation, invite, openInvitation } from './invitations';
 import { leaveHousehold } from './leave';
 import { viewHousehold, type HouseholdContext } from './membership';
@@ -599,6 +600,173 @@ describe('deleteProfile (ADR-0012 §6)', () => {
         tx.select({ child: parentalConsents.childName }).from(parentalConsents),
       ),
     ).toEqual([{ child: null }]);
+  });
+});
+
+describe('deleteProfileByOperator, for whoever objects (ADR-0012 §6, clarification)', () => {
+  const byOperator = (h: PlannedHousehold, member: unknown, { preview = false } = {}) =>
+    deleteProfileByOperator(
+      { db, clock: h.clock },
+      { household: h.householdId, member },
+      { preview },
+    );
+  /** What is stored of the household that deleting a profile may change. */
+  const everything = (h: PlannedHousehold) =>
+    h.inIt(async (tx) => [
+      await tx.select().from(members).orderBy(members.id),
+      await tx.select().from(assignments).orderBy(assignments.id),
+      await tx.select().from(profileGuardians),
+      await tx.select().from(parentalConsents),
+      await tx.select().from(shareChanges),
+      await tx.select().from(notifications),
+      await tx.select().from(activityLog),
+    ]);
+
+  it('leaves of a member the same record as when a head deletes them, and settles the same', async () => {
+    const leaves = async (end: (h: Awaited<ReturnType<typeof started>>) => Promise<unknown>) => {
+      const h = await started();
+      expect(await end(h)).toMatchObject({ ok: true });
+      const { name, role, birthDate, accountId, showsName, leftAt } = (await row(h, h.kim)) ?? {};
+      const consents = await h.inIt((tx) => tx.select().from(parentalConsents));
+      const stored = [await storedWith(h, 'Kim'), await storedWith(h, '2016-03-01')];
+      const open = await h.inIt((tx) =>
+        tx.select().from(assignments).where(eq(assignments.memberId, h.kim)),
+      );
+      h.clock.advance({ hours: 5 * 24 });
+      await settlePlanWeek(h.scheduler, { week: thisWeek });
+      const entries = await h.inIt((tx) => tx.select().from(ledgerEntries));
+      const change = (id: string) => entries.find(({ memberId }) => memberId === id)?.change;
+      return {
+        record: { name, role, birthDate, accountId, showsName, leftAt },
+        consents: consents.map(({ memberId, childName, childBirthDate, profileDeletedAt }) => ({
+          memberId,
+          childName,
+          childBirthDate,
+          profileDeletedAt,
+        })),
+        stored,
+        open: open.length,
+        balances: [change(h.robin), change(h.alex), change(h.kim)],
+      };
+    };
+    const byHead = await leaves((h) => deleteProfile(recently(h.head), { member: h.kim }));
+    expect(byHead.record.name).toBe('');
+    expect(byHead.consents).toHaveLength(1);
+    expect(byHead.balances[2]).toBeLessThan(-10);
+    expect(await leaves((h) => byOperator(h, h.kim))).toEqual(byHead);
+  });
+
+  it('deletes all of one with no history, of an adult and before the start too', async () => {
+    const h = await plannedHousehold(db, { started: null });
+    const sam = await addSam(h);
+    const { token } = await linkFor(h, sam);
+    expect(await byOperator(h, sam)).toEqual({
+      ok: true,
+      former: false,
+      consents: 0,
+      guardians: [],
+    });
+    expect(await row(h, sam)).toBeUndefined();
+    expect(await openInvitation({ db, clock: h.clock }, token)).toBeNull();
+  });
+
+  it('deletes that of a former member, and tells nobody', async () => {
+    const h = await started();
+    expect(await removeMember(recently(h.head), { member: h.kim })).toEqual({ ok: true });
+    const left = (await row(h, h.kim))?.leftAt;
+    const before = (await everything(h)).slice(-2);
+    h.clock.advance({ hours: 24 });
+    expect(await byOperator(h, h.kim)).toMatchObject({ ok: true, former: true, consents: 1 });
+    expect(await row(h, h.kim)).toMatchObject({ name: '', birthDate: null, leftAt: left });
+    expect(await storedWith(h, 'Kim')).toEqual(['parentalConsents.childName']);
+    expect((await everything(h)).slice(-2)).toEqual(before);
+    // Once: nothing is left to delete.
+    expect(await byOperator(h, h.kim)).toEqual({ ok: false, error: 'not-found' });
+  });
+
+  it('tells only the heads that a membership ended, as leaving does, and logs nothing (ADR-0018 §2, §8)', async () => {
+    const h = await started();
+    await h.inIt((tx) => tx.update(assignments).set({ memberId: h.kim }));
+    await h.inIt((tx) => tx.delete(notifications));
+    expect(await byOperator(h, h.kim)).toMatchObject({ ok: true });
+    // Alex got work of Kim's, which leaving doesn't tell.
+    const alexs = await h.inIt((tx) =>
+      tx.select().from(assignments).where(eq(assignments.memberId, h.alex)),
+    );
+    expect(alexs).not.toEqual([]);
+    const told = await h.inIt((tx) => tx.select().from(notifications));
+    expect(told).toMatchObject([{ memberId: h.robin, kind: 'membership.ended', subjectId: h.kim }]);
+    expect(told).toHaveLength(1);
+    expect(await h.inIt((tx) => tx.select().from(activityLog))).toEqual([]);
+  });
+
+  it('says what it would do first, and changes nothing', async () => {
+    const h = await started();
+    const robin = (await row(h, h.robin))?.accountId;
+    const before = await everything(h);
+    const says = { ok: true, former: false, consents: 1, guardians: [robin] };
+    expect(await byOperator(h, h.kim, { preview: true })).toEqual(says);
+    expect(await everything(h)).toEqual(before);
+    expect(await byOperator(h, h.kim)).toEqual(says);
+  });
+
+  it('names every guardian with a say, for the operator to decide, and not one who left themself (ADR-0029)', async () => {
+    const h = await started();
+    const alex = (await row(h, h.alex))?.accountId ?? '';
+    await onlyGuardian(db, { householdId: h.householdId, child: h.kim, account: alex });
+    expect(await byOperator(h, h.kim, { preview: true })).toMatchObject({ guardians: [alex] });
+    expect(await leaveHousehold(h.adult, { shownAs: 'name' })).toMatchObject({ ok: true });
+    expect(await byOperator(h, h.kim, { preview: true })).toMatchObject({ guardians: [] });
+  });
+
+  it('refuses a profile that has or ever had an account, of a current or former member', async () => {
+    const h = await started();
+    const refusal = { ok: false, error: 'had-account' };
+    const before = await everything(h);
+    for (const preview of [true, false]) {
+      expect(await byOperator(h, h.robin, { preview })).toEqual(refusal);
+      expect(await byOperator(h, h.alex, { preview })).toEqual(refusal);
+    }
+    expect(await everything(h)).toEqual(before);
+    expect(await unlinkAccount({ ...recently(h.head), queue }, { member: h.alex })).toEqual({
+      ok: true,
+    });
+    expect(await byOperator(h, h.alex)).toEqual(refusal);
+    expect(await removeMember(recently(h.head), { member: h.alex })).toEqual({ ok: true });
+    expect(await byOperator(h, h.alex)).toEqual(refusal);
+    expect(await row(h, h.alex)).toMatchObject({ name: 'Alex' });
+  });
+
+  it('finds no profile in another household, nor by what isn’t an id (ADR-0017 §2, TEST-4)', async () => {
+    const h = await started();
+    const other = await started();
+    const none = { ok: false, error: 'not-found' };
+    for (const member of [other.kim, crypto.randomUUID(), 'Kim', undefined]) {
+      expect(await byOperator(h, member)).toEqual(none);
+    }
+    for (const household of ['Ash Lane', undefined, crypto.randomUUID()]) {
+      const input = { household, member: h.kim };
+      const operator = { db, clock: h.clock };
+      expect(await deleteProfileByOperator(operator, input, { preview: false })).toEqual(none);
+    }
+    expect(await row(h, h.kim)).toMatchObject({ name: 'Kim', leftAt: null });
+    expect(await row(other, other.kim)).toMatchObject({ name: 'Kim', leftAt: null });
+  });
+
+  it('works in a household that is closed, which stays closed since the same moment', async () => {
+    const h = await started();
+    const closedAt = new Date('2026-10-07T10:00:00Z');
+    await h.inIt((tx) => tx.update(households).set({ closedAt }));
+    expect(await byOperator(h, h.kim)).toMatchObject({ ok: true });
+    expect(await row(h, h.kim)).toMatchObject({ name: '' });
+    expect(await h.inIt((tx) => tx.select({ at: households.closedAt }).from(households))).toEqual([
+      { at: closedAt },
+    ]);
+    // Nothing of what closing clears came back (ADR-0012 §1).
+    const unlisted = await h.inIt((tx) =>
+      tx.select({ on: assignments.unlistedOn }).from(assignments),
+    );
+    expect(unlisted.filter(({ on }) => on !== null)).toEqual([]);
   });
 });
 
