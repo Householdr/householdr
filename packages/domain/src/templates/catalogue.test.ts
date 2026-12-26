@@ -3,14 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { isFixedWindow, isTaskDuration, isTaskInterval } from '../tasks/task';
 import {
   appliesToHome,
-  catalogueAreas,
-  homeFeatures,
   isTemplateKey,
   templateKeys,
   templates,
-  type HomeFeature,
   type TaskTemplate,
 } from './catalogue';
+import { catalogueAreas, homeFeatures, type HomeFeature } from './lists';
 
 // Every slug the catalogue has ever had. A household's copy takes its name from its template's
 // slug (ADR-0016 §6), so a slug is never removed or reused: add new ones here, never delete one.
