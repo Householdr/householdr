@@ -228,6 +228,12 @@ Entries say who did what to whom, never a value hidden from the reader: no share
 > head who proposed them ("Robin made Alex head"), also before the household starts, as it affects
 > everyone.
 
+> **Clarification (2026-12-26):** a **constraint** ([ADR-0001](0001-domain-model-and-weekly-allocation.md)
+> §3) that changes is logged with one entry for each member it changed for, a head's own included:
+> "Robin changed which tasks Sam can get", never which task or what was set. A task's minimum age is
+> about no one member and isn't logged, nor are the constraints that go when a member leaves or is
+> removed. The entry at Start lists for whom constraints were set.
+
 The log can't be edited or deleted by anyone in the household, and is kept as long as the ledger.
 Members notice what is done in their name; disputes have a record.
 
