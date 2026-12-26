@@ -4,7 +4,7 @@ import { expect, expectAccessible, forceFlags, lowLinks, signIn, test } from './
 // Inviting a co-guardian, who accepts, and stepping down (ADR-0010 §9, ADR-0018 §6).
 
 const flags = {
-  ...{ 'sign-in': true, onboarding: true, passkeys: true },
+  ...{ 'sign-in': true, onboarding: true, passkeys: true, 'two-factor': true },
   'children-accounts': true,
 };
 
@@ -75,6 +75,10 @@ for (const javaScriptEnabled of [true, false]) {
       await theirs.getByLabel('E-mail address').fill(other.email);
       await theirs.getByLabel('Password').fill(other.password);
       await theirs.getByRole('button', { name: 'Sign in', exact: true }).click();
+      await theirs.getByLabel('Code from your authenticator app').fill(await accounts.appCode());
+      await theirs.getByRole('button', { name: 'Sign in', exact: true }).click();
+      await expect(theirs).toHaveURL('/');
+      await theirs.goto(link);
       await expect(theirs.getByRole('heading', { name: 'Look after Mia’s account' })).toBeVisible();
       await expect(theirs.getByText('Ash Lane')).toHaveCount(0);
       const accept = theirs.getByRole('button', { name: 'Accept' });
@@ -126,6 +130,8 @@ test('a guardian without two factors finds the way to step down', async ({
   await signIn(page, account, '/');
   await page.goto('/children');
   await expect(page.getByRole('heading', { name: 'Mia' })).toHaveCount(0);
+  await expect(page.getByText('once you turn on two-factor authentication')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Security', exact: true })).toBeVisible();
   await expectFits(page, 'without two factors');
   await page.getByRole('link', { name: 'Stop looking after Mia’s account' }).click();
   await page.getByRole('button', { name: 'Stop looking after the account' }).click();

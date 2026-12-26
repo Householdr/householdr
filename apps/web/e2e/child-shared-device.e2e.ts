@@ -9,6 +9,7 @@ import {
   signInWithForm,
   test,
 } from './fixtures';
+import { unfold } from './plan';
 
 // Two children on one tablet, put on it by their guardian: a tap changes who uses it (ADR-0010 §7,
 // clarification).
@@ -209,8 +210,11 @@ test('a task one child marked done without a connection never counts for another
   await first.evaluate(() => window.dispatchEvent(new Event('online')));
   expect(((await (await answer).json()) as { type: string }).type).not.toBe('success');
   await second.goto(`/households/${id}/plan`);
-  const dishes = second.getByRole('listitem').filter({ hasText: 'Dishes' });
-  await expect(dishes).toContainText('Kim');
+  const week = second.getByRole('region', { name: /^This week: / });
+  const kims = week.getByRole('region', { name: 'Kim' });
+  await unfold(kims);
+  const dishes = kims.getByRole('listitem').filter({ hasText: 'Dishes' });
+  await expect(dishes).toBeVisible();
   await expect(dishes).not.toContainText('Done today');
   await tablet.close();
 });
