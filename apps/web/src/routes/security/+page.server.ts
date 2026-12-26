@@ -1,3 +1,4 @@
+import { accountCode } from '@householdr/application';
 import {
   accountAddress,
   accountHasPassword,
@@ -116,11 +117,11 @@ export const load = (async ({ locals, url }) => {
     twoFactor: locals.flags['two-factor'] && (offered || twoFactor?.on) ? twoFactor : null,
     // How many are left (ADR-0030 §1).
     recoveryCodesLeft: await recoveryCodesLeft(context, session),
-    // What the account can confirm a change with (ADR-0028 §3): its password, with a code while
-    // two-factor is on, or one of its passkeys.
+    // What the account can confirm a change with (ADR-0028 §3): its password, with the code that
+    // takes (ADR-0037 §1), or one of its passkeys.
     factor: {
       password: twoFactor !== null,
-      code: twoFactor?.on ?? false,
+      code: await accountCode(context.db, session.accountId),
       passkey: owned.length > 0,
     },
     // Whether the sign-in is in the last 10 minutes; an older one confirms it's you first, with a

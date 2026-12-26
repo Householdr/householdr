@@ -278,6 +278,10 @@
     "note": "Label of the code field next to the current password, while two-factor is on: a code from the app or an unused recovery code works (ADR-0028 §3). Use the same terms for 'authenticator app' and 'recovery code' as elsewhere.",
     "needsReview": ["nl"]
   },
+  "security.factor-recovery-code": {
+    "note": "Label of the code field next to the current password, for an account with a passkey and no two-factor (ADR-0037). Same term for 'recovery code' as elsewhere.",
+    "needsReview": ["nl"]
+  },
   "security.factor-passkey": {
     "note": "Button next to the current password: it confirms the change with one of the account's passkeys instead, and makes it (ADR-0028 §3).",
     "needsReview": ["nl"]
@@ -391,7 +395,7 @@
     "needsReview": ["nl"]
   },
   "recovery-codes.intro": {
-    "note": "What recovery codes are for, and that they’re shown only now. Calm, no urgency beyond the fact; the page can be passed.",
+    "note": "What recovery codes are for, that someone without their passkey needs one to get back in (ADR-0037), and that they’re shown only now. Calm, no urgency beyond the fact; the page can be passed.",
     "needsReview": ["nl"]
   },
   "recovery-codes.copy": {
@@ -455,7 +459,7 @@
     "needsReview": ["nl"]
   },
   "email.password-reset.request": {
-    "note": "First line of the password reset e-mail. It doesn't say who asked: anyone can ask for any address.",
+    "note": "First lines of the password reset e-mail. They don't say who asked: anyone can ask for any address. The same for every account, whether or not it has a passkey.",
     "needsReview": ["nl"]
   },
   "email.password-reset.action": {
@@ -551,7 +555,7 @@
     "needsReview": ["nl"]
   },
   "email.recovery-codes-changed.not-you": {
-    "note": "For someone who didn't make new recovery codes. The quoted text is the sign-in page's link, sign-in.forgot-password, and must match it.",
+    "note": "For someone who didn't make new recovery codes. It doesn't send them to the reset link, which may ask for a code they no longer have (ADR-0037).",
     "needsReview": ["nl"]
   },
   "email.device-approved.subject": {
@@ -722,8 +726,16 @@
     "note": "Hint below the code field on the new-password page, after sign-in-code.intro. Keep the example code as it is. Same words as sign-in-code.recovery-code-hint.",
     "needsReview": ["nl"]
   },
+  "reset.no-codes": {
+    "note": "On the new-password page, when it asks for a code: what someone without one can do (ADR-0030 §3, §4). Use the word for 'head of a household' used elsewhere.",
+    "needsReview": ["nl"]
+  },
   "reset.needs-code": {
     "note": "When the account has two-factor on and the code field was left empty.",
+    "needsReview": ["nl"]
+  },
+  "reset.needs-recovery-code": {
+    "note": "When the account has a passkey but no two-factor (ADR-0037), and the recovery code field was left empty.",
     "needsReview": ["nl"]
   },
   "reset.incorrect-code": {

@@ -31,6 +31,7 @@ import {
   lastTestRecoveryCode,
   startTestQueue,
   testAuthenticator,
+  testCodeFactor,
   testPasswordFactor,
   testSignInContext,
   totpCode,
@@ -178,7 +179,12 @@ describe('a suspended account', () => {
     const authenticator = testAuthenticator();
     const factor = testPasswordFactor(password);
     await addTestPasskey(context, session, cookie, client, factor, authenticator);
-    const { key } = await turnOnTestTwoFactor(context, session, cookie, factor);
+    const { key } = await turnOnTestTwoFactor(
+      context,
+      session,
+      cookie,
+      await testCodeFactor(context, id, password),
+    );
     await suspend(email);
     const step = await signIn(email);
     if (step.ok || step.error !== 'needs-code') throw new Error('No code asked.');

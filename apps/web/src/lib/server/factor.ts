@@ -1,8 +1,8 @@
 import type { Factor, FactorChange, FactorFailure } from '@householdr/auth';
 
 /**
- * The factor a change's form sends with it (ADR-0028 §3): the current password, with a code while
- * two-factor is on, or a passkey's answer to a challenge for that change. None of them ever comes
+ * The factor a change's form sends with it (ADR-0028 §3): the current password, with a code
+ * while the account has two-factor on or a passkey, or a passkey's answer to a challenge for that change. None of them ever comes
  * back into the page (ADR-0011 §6, clarification).
  */
 export const factorOf = (form: FormData, request: Request, address: string): Factor => ({

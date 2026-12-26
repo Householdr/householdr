@@ -50,7 +50,12 @@
     asking,
     afterChange,
   } = useFactor(
-    () => ({ form, password: data.factor.password, waitDays: data.waitDays }),
+    () => ({
+      form,
+      password: data.factor.password,
+      code: data.factor.code,
+      waitDays: data.waitDays,
+    }),
     passkeys,
   );
 
