@@ -356,6 +356,8 @@
       }
     }
   ],
+  "household.pass-on": "Geef het privacybeleid vandaag nog door aan {name}: daarin staat wat er over {name} wordt bewaard en wat {name} kan vragen.",
+  "household.policy-link": "Link naar het privacybeleid",
   "household.copy": "De link kopiëren",
   "household.copied": "De link is gekopieerd.",
   "household.revoked": "De link van {name} is ingetrokken: hij werkt niet meer.",
@@ -514,6 +516,7 @@
   "tasks.yearly": "Elk jaar",
   "tasks.add": "Een taak toevoegen",
   "tasks.name": "Wat moet er gebeuren",
+  "tasks.private-hint": "Laat gezondheid en andere privé-informatie weg.",
   "tasks.name-hint": "Bijvoorbeeld “De woonkamer stofzuigen”.",
   "tasks.duration": "Hoe lang het duurt, in minuten",
   "tasks.start": "Eerste keer",

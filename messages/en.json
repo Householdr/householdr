@@ -356,6 +356,8 @@
       }
     }
   ],
+  "household.pass-on": "Pass the privacy policy on to {name} today: it says what is kept about them and what they can ask for.",
+  "household.policy-link": "Link to the privacy policy",
   "household.copy": "Copy the link",
   "household.copied": "The link is copied.",
   "household.revoked": "{name}’s link is revoked: it no longer works.",
@@ -514,6 +516,7 @@
   "tasks.yearly": "Every year",
   "tasks.add": "Add a task",
   "tasks.name": "What needs doing",
+  "tasks.private-hint": "Leave out health and other private information.",
   "tasks.name-hint": "For example, “Vacuum the living room”.",
   "tasks.duration": "How long it takes, in minutes",
   "tasks.start": "First time",

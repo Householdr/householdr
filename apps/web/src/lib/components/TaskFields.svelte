@@ -129,7 +129,10 @@
     value={values.name}
     {...described('name', 'name-hint')}
   />
-  <p id="name-hint" class="text-sm text-muted-foreground">{m['tasks.name-hint']()}</p>
+  <p id="name-hint" class="text-sm text-muted-foreground">
+    {m['tasks.name-hint']()}
+    {m['tasks.private-hint']()}
+  </p>
   <FieldProblem id="name-problem" problem={problemOf('name')} />
 </div>
 <div class="flex flex-col gap-2">
