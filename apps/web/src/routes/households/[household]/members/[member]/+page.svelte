@@ -216,7 +216,7 @@
             checked={values.consent}
             {...problemAttributes('consent')}
           />
-          {m['household.child-consent']()}
+          {m['profile.child-consent']()}
         </label>
         <FieldProblem id="consent-problem" problem={problemOf('consent')} />
         <p class="text-sm text-muted-foreground">{m['profile.invitation-ends']()}</p>

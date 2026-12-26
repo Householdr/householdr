@@ -81,7 +81,7 @@ for (const javaScriptEnabled of [true, false]) {
       if (javaScriptEnabled) await expectAccessible(page, 'name refused');
     });
 
-    test('a head adds a child, giving their consent as a parent', async ({
+    test('a head adds a child, confirming their parental responsibility', async ({
       page,
       accounts,
       account,
@@ -95,7 +95,7 @@ for (const javaScriptEnabled of [true, false]) {
         'If you don’t have it, as a step-parent may not, invite one of the child’s parents to add them instead.',
       );
       const consent = form.getByRole('checkbox', {
-        name: 'I have parental responsibility for this child, and I agree to them using Householdr.',
+        name: 'I have parental responsibility for this child, and I want to add a profile for them.',
       });
       // Never ticked for them (PRIN-14).
       await expect(consent).not.toBeChecked();
