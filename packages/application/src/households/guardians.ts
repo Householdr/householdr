@@ -2,16 +2,17 @@ import { activityLog, members, profileGuardians, type Transaction } from '@house
 import { and, eq, gte, or, sql } from 'drizzle-orm';
 
 /**
- * Whether another guardian of child profile `child` than member `actor` has a say in changes to it
- * (ADR-0029): every guardian has, except one who left the household themself. Their last membership
- * tells: they left if it ended and the activity log doesn't show that a head removed them (ADR-0018
- * §5), or unlinked an account since, which the log doesn't say whose it was. One without a membership
- * here, now or before, keeps their say, as does one whose account a head unlinked.
+ * The guardians of child profile `child` who have a say in changes to it (ADR-0029), by account, with
+ * the member each is or was here last: every guardian has, except one who left the household
+ * themself. Their last membership tells: they left if it ended and the activity log doesn't show that
+ * a head removed them (ADR-0018 §5), or unlinked an account since, which the log doesn't say whose it
+ * was. One without a membership here, now or before, keeps their say, as does one whose account a
+ * head unlinked.
  */
-export async function anotherGuardianHasASay(
+export async function guardiansWithASay(
   tx: Transaction,
-  { child, actor }: { child: string; actor: string },
-): Promise<boolean> {
+  child: string,
+): Promise<{ account: string; member: string | null }[]> {
   const memberships = await tx
     .select({
       account: profileGuardians.accountId,
@@ -38,7 +39,11 @@ export async function anotherGuardianHasASay(
     .orderBy(sql`${members.leftAt} asc nulls last`);
   // The one they have now comes last, or else the one that ended last.
   const last = new Map(memberships.map((membership) => [membership.account, membership]));
-  return [...last.values()].some(
-    ({ member, leftAt, removal }) => member !== actor && (leftAt === null || removal !== null),
-  );
+  return [...last.values()].filter(({ leftAt, removal }) => leftAt === null || removal !== null);
 }
+
+/** Whether another guardian of child profile `child` than member `actor` has a say in changes to it. */
+export const anotherGuardianHasASay = async (
+  tx: Transaction,
+  { child, actor }: { child: string; actor: string },
+): Promise<boolean> => (await guardiansWithASay(tx, child)).some(({ member }) => member !== actor);

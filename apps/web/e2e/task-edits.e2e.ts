@@ -289,6 +289,7 @@ test('the activity log says for whom a head changed who a task goes to, never wh
     await expect(who).toHaveAccessibleDescription(
       /^Only the heads, each member themselves and a child’s parents /,
     );
+    await expect(who).toHaveAccessibleDescription(/ Nobody has to say why\.$/);
     await who.getByLabel(member, { exact: true }).selectOption({ label });
     await page.getByRole('button', { name: 'Save the task' }).click();
     await expect(page.getByRole('status')).toHaveText('The task is saved.');

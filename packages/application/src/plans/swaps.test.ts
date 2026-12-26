@@ -248,6 +248,28 @@ describe('swaps (ADR-0002 §5)', () => {
     expect(after.alex.map((a) => a.id)).toContain(take.id);
   });
 
+  it('takes the same offer sent twice as one', async () => {
+    const h = await published();
+    const { robin, alex } = await assigned(h);
+    const [give] = alex;
+    const [take] = robin;
+    if (!give || !take) throw new Error('Not both have one');
+    for (const choice of [{ to: h.robin }, { to: h.robin, take: take.id }]) {
+      const offer = { from: h.alex, give: give.id, ...choice };
+      const first = await proposeSwap(h.adult, offer);
+      if (!first.ok) throw new Error(first.error);
+      const before = await everything(h);
+      expect(await proposeSwap(h.adult, offer)).toEqual(first);
+      expect(await everything(h)).toEqual(before);
+      // Once it is answered, offering it again is a new offer.
+      await answerSwap(h.head, { swap: first.swapId, accept: false });
+      const again = await proposeSwap(h.adult, offer);
+      if (!again.ok) throw new Error(again.error);
+      expect(again.swapId).not.toBe(first.swapId);
+      await answerSwap(h.head, { swap: again.swapId, accept: false });
+    }
+  });
+
   it('voids a swap whose occurrence was done in the meantime', async () => {
     const h = await published();
     const [give] = (await assigned(h)).alex;

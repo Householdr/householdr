@@ -16,6 +16,7 @@ import { error, fail } from '@sveltejs/kit';
 import { m } from '#lib/paraglide/messages.js';
 import { getLocale } from '#lib/paraglide/runtime.js';
 import { authContext } from '#lib/server/auth.js';
+import { privacyPolicy } from '#lib/server/privacy-policy.js';
 import { qrCode } from '#lib/server/qr-code.js';
 import { daysUntil, recoveryWaitDays } from '#lib/server/recovery-wait.js';
 import { newestOf, whatsNewEntries } from '#lib/server/whats-new.js';
@@ -60,6 +61,8 @@ export const load = (async ({ locals, url, cookies }) => {
       invitationDaysLeft: invitationExpiresAt ? daysUntil(now, invitationExpiresAt) : null,
     })),
     mayAddMembers: result.mayAddMembers,
+    // For a head to pass on to whom they add (ADR-0012 §9, clarification).
+    privacy: privacyPolicy(),
     mayLeave: result.mayLeave,
     mayChangeSettings: result.mayChangeSettings,
     mayStart: result.mayStart,
