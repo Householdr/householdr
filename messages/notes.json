@@ -6359,7 +6359,11 @@
     "needsReview": ["nl"]
   },
   "children.two-factors": {
-    "note": "For a guardian whose account has no two factors (ADR-0010 §3), above a link to the security page.",
+    "note": "For a guardian whose account has a password without two-factor authentication (ADR-0010 §3, ADR-0037 §1), above a link to the security page. Use that page's words for it.",
+    "needsReview": ["nl"]
+  },
+  "children.two-factors-not-offered": {
+    "note": "Instead of children.two-factors, and of guardian-invitation.two-factors, where the operator of this instance set no keys for two-factor authentication (ADR-0037, consequences).",
     "needsReview": ["nl"]
   },
   "security.children-intro": {
@@ -7369,7 +7373,7 @@
   },
   "co-guardians.invite-title": { "note": "Heading, and the link to it.", "needsReview": ["nl"] },
   "co-guardians.invite": {
-    "note": "What inviting another parent or guardian does.",
+    "note": "What inviting another parent or guardian does. The account needs what ADR-0037 §1 asks of every guardian.",
     "needsReview": ["nl"]
   },
   "co-guardians.make": { "note": "Button.", "needsReview": ["nl"] },
@@ -7424,7 +7428,7 @@
     "needsReview": ["nl"]
   },
   "guardian-invitation.two-factors": {
-    "note": "Why they can’t accept yet, above a link to the security page.",
+    "note": "Why they can’t accept yet: the account has a password without two-factor authentication (ADR-0037 §1). Above a link to the security page.",
     "needsReview": ["nl"]
   },
   "guardian-invitation.signed-out-title": {

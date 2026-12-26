@@ -8,6 +8,7 @@ import {
 import {
   answerRequest,
   guardedChildren,
+  offersTwoFactor,
   removeChildsPasskey,
   signOutChildsDevice,
   type GuardedChangeResult,
@@ -65,6 +66,7 @@ export const load = (async ({ locals, url }) => {
     guards: held || guarded.length > 0,
     canStop,
     waitDays,
+    twoFactorOffered: locals.flags['two-factor'] && (await offersTwoFactor(context)),
   };
 }) satisfies PageServerLoad;
 

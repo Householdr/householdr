@@ -3,7 +3,7 @@ import {
   guardianInvitationWorks,
   openGuardianInvitation,
 } from '@householdr/application';
-import { signedInRecently } from '@householdr/auth';
+import { offersTwoFactor, signedInRecently } from '@householdr/auth';
 import { error, fail, redirect } from '@sveltejs/kit';
 import { m } from '#lib/paraglide/messages.js';
 import { getLocale } from '#lib/paraglide/runtime.js';
@@ -30,12 +30,16 @@ export const load = (async ({ locals, cookies }) => {
   if (session ? !invitation : !(await guardianInvitationWorks(context, token))) {
     // A link that no longer works is forgotten.
     cookies.delete(guardianInvitationCookie.name, guardianInvitationCookie.options);
-    return { works: false, invitation: null, waitDays: null, confirm: false };
+    return {
+      ...{ works: false, invitation: null, waitDays: null },
+      ...{ twoFactorOffered: false, confirm: false },
+    };
   }
   return {
     works: true,
     invitation,
     waitDays: await recoveryWaitDays(locals),
+    twoFactorOffered: locals.flags['two-factor'] && (await offersTwoFactor(context)),
     // An older sign-in confirms it's you first (ADR-0010 §6).
     confirm: session !== null && !(await signedInRecently(context, session)),
   };

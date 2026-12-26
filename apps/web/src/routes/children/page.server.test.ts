@@ -38,7 +38,7 @@ afterAll(async () => {
   await test.close();
 });
 
-const released = { 'sign-in': true, 'children-accounts': true };
+const released = { 'sign-in': true, 'children-accounts': true, 'two-factor': false };
 let next = 0;
 
 /** An adult signed in, with two factors unless said otherwise. */
@@ -121,7 +121,14 @@ describe('the devices of a guardian’s children', () => {
     expect(await given(load, null)).toBe('/sign-in');
     const pending = await adult({ twoFactor: false });
     await mia(pending);
-    expect(await given(load, pending)).toMatchObject({ children: [], guards: true });
+    const waiting = { children: [], guards: true };
+    expect(await given(load, pending)).toMatchObject({ ...waiting, twoFactorOffered: false });
+    // Turning it on is offered once it is released (CODE-20, ADR-0037 §1).
+    const on = { ...released, 'two-factor': true };
+    expect(await given(load, pending, {}, on)).toMatchObject({
+      ...waiting,
+      twoFactorOffered: true,
+    });
   });
 
   it('come with what the guardians decide together, to answer or withdraw (ADR-0033)', async () => {

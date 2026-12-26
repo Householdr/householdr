@@ -137,13 +137,19 @@
   {:else if data.guards && data.waitDays}
     <p>{m['recovery-wait.action']({ count: data.waitDays })}</p>
   {:else if data.guards}
-    <p>{m['children.two-factors']()}</p>
-    <a
-      href={resolve('/security')}
-      class="flex min-h-11 items-center self-start underline underline-offset-4"
-    >
-      {m['security.title']()}
-    </a>
+    <p>
+      {data.twoFactorOffered
+        ? m['children.two-factors']()
+        : m['children.two-factors-not-offered']()}
+    </p>
+    {#if data.twoFactorOffered}
+      <a
+        href={resolve('/security')}
+        class="flex min-h-11 items-center self-start underline underline-offset-4"
+      >
+        {m['security.title']()}
+      </a>
+    {/if}
     {#each data.canStop as child (child.id)}
       <a
         href={resolve('/children/[child]/step-down', { child: child.id })}

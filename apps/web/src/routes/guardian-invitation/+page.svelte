@@ -18,7 +18,9 @@
       case 'for-an-adult':
         return m['guardian-invitation.for-an-adult']();
       case 'two-factors':
-        return m['guardian-invitation.two-factors']();
+        return data.twoFactorOffered
+          ? m['guardian-invitation.two-factors']()
+          : m['children.two-factors-not-offered']();
       case 'recovery-wait':
         return m['recovery-wait.action']({ count: data.waitDays ?? 0 });
       default:
@@ -78,7 +80,7 @@
     {/if}
     {#if problem}
       <p class="font-medium wrap-anywhere">{problem}</p>
-      {#if data.invitation.problem === 'two-factors'}
+      {#if data.invitation.problem === 'two-factors' && data.twoFactorOffered}
         {@render link({ href: resolve('/security'), text: m['security.title']() })}
       {:else if data.invitation.problem === 'already'}
         {@render link({ href: resolve('/children'), text: m['children.title']() })}
