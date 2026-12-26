@@ -341,7 +341,7 @@
   "household.add-adult-intro": "Add the other adults who live here, so they share the chores too. Each of them can join with an account of their own later.",
   "household.name": "Name",
   "household.add": "Add",
-  "household.added": "{name} is added. Let them know: once they join with an account of their own, they can see everything recorded about them.",
+  "household.added": "{name} is added. Let them know: once they join with an account of their own, they can see or download everything recorded about them.",
   "household.add-failed": "Adding didn’t work",
   "household.invalid-name": "Enter their name, up to 100 characters.",
   "household.invite": "Invite {name}",
@@ -399,7 +399,7 @@
   "household.add-child-intro": "Only someone with parental responsibility for a child can add them. If you don’t have it, as a step-parent may not, invite one of the child’s parents to add them instead.",
   "household.birth-date": "Birth date",
   "household.child-consent": "I have parental responsibility for this child, and I agree to them using Householdr.",
-  "household.child-added": "{name} is added. Let them know, in words they understand: once they have an account of their own, they can see everything recorded about them.",
+  "household.child-added": "{name} is added. Let them know, in words they understand: once they have an account of their own, they can see or download everything recorded about them.",
   "household.check": "Check these, then try again:",
   "household.invalid-birth-date": "Enter their birth date, no later than today.",
   "household.child-is-adult": "They’re 18 or older: add them as an adult instead.",
@@ -728,6 +728,7 @@
   "activity.set-before-start-shares": "Set before the start: shares for {shares}.",
   "activity.set-before-start-days-away": "Set before the start: days away for {daysAway}.",
   "activity.corrected-before-start": "Before the start, profiles were corrected for {profiles}.",
+  "activity.limits-before-start": "Before the start, rules about who does which tasks were set for {limits}.",
   "activity.a-former-member": "a former member",
   "activity.you": "you",
   "plan.draft-heads-publish": "This is a draft. Only heads see it until one of them publishes it.",
@@ -857,6 +858,19 @@
         "who=yourself": "You changed your share.",
         "who=themselves": "{actor} changed their share.",
         "who=*": "{actor} changed {subject}’s share."
+      }
+    }
+  ],
+  "activity.limits-changed": [
+    {
+      "declarations": ["input who", "input actor", "input subject"],
+      "selectors": ["who"],
+      "match": {
+        "who=you": "You changed which tasks {subject} can get.",
+        "who=to-you": "{actor} changed which tasks you can get.",
+        "who=yourself": "You changed which tasks you can get.",
+        "who=themselves": "{actor} changed which tasks they can get.",
+        "who=*": "{actor} changed which tasks {subject} can get."
       }
     }
   ],
@@ -1292,7 +1306,7 @@
   "tasks.own-dates": "Give it dates of its own instead, leaving theirs as they are",
   "tasks.invalid-shared-with": "Choose a task on a schedule whose dates it shares.",
   "task.who": "Who does it",
-  "task.who-hint": "Only heads see this. A change counts from the next plan. “Never theirs” and the minimum age also count straight away, when a task in a plan already made goes to someone else.",
+  "task.who-hint": "Only heads see what you set here. If you change it for someone, the activity log shows everyone that you did, but not the task or what you set. A change counts from the next plan. “Never theirs” and the minimum age also count straight away, when a task in a plan already made goes to someone else.",
   "task.minimum-age": "Minimum age, in years",
   "task.minimum-age-hint": "Leave it empty for any age. Children below it don’t get the task, unless you allow it below.",
   "task.constraint-none": "Anyone who fits",

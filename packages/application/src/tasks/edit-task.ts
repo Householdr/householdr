@@ -3,6 +3,7 @@ import { can, isTaskBaseline, scheduleOfAdvanced, type WindowEdge } from '@house
 import { and, eq, ne, notExists } from 'drizzle-orm';
 import { isDeepStrictEqual } from 'node:util';
 import * as v from 'valibot';
+import { changeLog } from '../households/change-log';
 import type { HouseholdContext } from '../households/membership';
 import { planningOf } from '../plans/planning';
 import { storedSchedule } from './stored-schedule';
@@ -21,6 +22,7 @@ import {
 } from './task-fields';
 import { readTask, type EditableTask } from './task-to-edit';
 import {
+  changedFor,
   constrainedMembers,
   linkableTasks,
   sameRules,
@@ -57,7 +59,8 @@ const baselineInput = v.object({
  * for every task on it, or give it dates of its own (§1, clarification). On a schedule, it is done
  * any time that week or at set times (§4, clarification). Its minimum age, constraints and link
  * are replaced by those sent, for members and other tasks of the household (ADR-0001 §3, §7, with
- * their clarifications). How hard it is for the household moves where every member's estimate
+ * their clarifications), and the activity log shows whose constraint changed, one entry each, never
+ * the task or what was set (ADR-0018 §5, clarification). How hard it is for the household moves where every member's estimate
  * starts, and none of their own answers (ADR-0003 §3c): it counts from the next plan on, and for
  * whatever goes to someone else in the current one, as any burden change does. Saved
  * unchanged, the task keeps its version. Without a name, a template's copy keeps following its
@@ -201,7 +204,11 @@ export async function editTask(context: HouseholdContext, input: unknown): Promi
       .update(tasks)
       .set({ name, duration: next.duration, prior: burden, areaId, scheduleId, ...columns })
       .where(eq(tasks.id, taskId));
-    if (!sameWho) await writeRules(tx, context.householdId, taskId, rules.output);
+    if (!sameWho) {
+      await writeRules(tx, context.householdId, taskId, rules.output);
+      const log = await changeLog(tx, context);
+      for (const id of changedFor(current, rules.output)) await log('limits.changed', id);
+    }
     if (schedule && scheduleId !== schedule.id) {
       // The schedule it leaves goes, unless another task uses it too (ADR-0004 §1).
       await tx

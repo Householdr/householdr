@@ -116,6 +116,9 @@ export function useActivity(data: () => { locale: string; entries: ActivityEntry
         return m['activity.balance-corrected'](toWhom);
       case 'approval.changed':
         return m['activity.approval-changed'](toWhom);
+      // For whom, never the task or what was set (ADR-0018 §5, clarification).
+      case 'limits.changed':
+        return m['activity.limits-changed'](toWhom);
       // The task by its name, which every member sees in the task list (ADR-0018 §5, clarification).
       case 'one-off.added':
         return m['activity.one-off-added']({ who, actor, task: entry.task ?? '' });
@@ -154,15 +157,17 @@ export function useActivity(data: () => { locale: string; entries: ActivityEntry
       ...(reader ? [m['activity.you']()] : []),
       ...list.map((name) => name ?? m['activity.a-former-member']()),
     ];
-    const [shares, daysAway, profiles] = [
+    const [shares, daysAway, profiles, limits] = [
       names(set.shares, set.reader.shares),
       names(set.daysAway, set.reader.daysAway),
       names(set.profiles, set.reader.profiles),
+      names(set.limits, set.reader.limits),
     ];
     const said = [
       setSaid(shares, daysAway, locale),
       profiles.length > 0 &&
         m['activity.corrected-before-start']({ profiles: listOf(profiles, locale) }),
+      limits.length > 0 && m['activity.limits-before-start']({ limits: listOf(limits, locale) }),
     ].filter(Boolean);
     return said.length > 0 ? said.join(' ') : null;
   };
