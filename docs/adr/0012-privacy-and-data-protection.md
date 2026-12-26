@@ -673,6 +673,12 @@ self-hosted or EU-hosted, and scrub personal data before anything leaves the app
   short version in onboarding.
 - When a head creates a profile for someone without an account, they are asked to let that person
   know; the person sees everything recorded about them once they link an account (§6).
+
+  > **Clarification (2026-12-26):** where the instance has a privacy policy, the page then also gives
+  > its link to copy, and asks the head to pass it on the same day, for an adult and for a child. We
+  > have no address to tell them ourselves. The policy says what applies to someone another member
+  > added.
+
 - A **record of processing activities** (GDPR art. 30), based on §2 and §8.
 - A short **data protection impact assessment** before launch, since the service processes
   children's data and models individual behaviour (burdens); it is written from this ADR.

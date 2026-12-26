@@ -1086,6 +1086,14 @@
     "note": "Shown for a profile whose invitation link was made earlier and still works, with the whole days left.",
     "needsReview": ["nl"]
   },
+  "household.pass-on": {
+    "note": "Under household.added and household.child-added, where the instance has a privacy policy: asks the head to give its link, which follows, to the person or child they just added, {name} (ADR-0012 §9).",
+    "needsReview": ["nl"]
+  },
+  "household.policy-link": {
+    "note": "Label of the field with the privacy policy’s address, to copy and pass on; household.copy is its button.",
+    "needsReview": ["nl"]
+  },
   "household.copy": {
     "note": "Button that copies the invitation link to the clipboard.",
     "needsReview": ["nl"]
@@ -1572,6 +1580,10 @@
   },
   "tasks.name": {
     "note": "Label of the task's name field, when adding or changing a task, and of its name where it is shown as it is now.",
+    "needsReview": ["nl"]
+  },
+  "tasks.private-hint": {
+    "note": "Follows the hint at a task’s name, for tasks and one-off tasks: every member sees a task’s name.",
     "needsReview": ["nl"]
   },
   "tasks.name-hint": {
@@ -3664,6 +3676,10 @@
   },
   "task.who-hint": {
     "note": "Who does a task, on the task's page, which only heads see (ADR-0001 §3). Hint under the legend. A task goes to someone else when it is swapped, picked up or moved. “Never theirs” is the text of 'task.constraint-excluded'.",
+    "needsReview": ["nl"]
+  },
+  "task.no-reason": {
+    "note": "Follows task.who-hint: a head sets that a task is always or never someone’s without giving a reason, as the app never asks for one (ADR-0012 §2).",
     "needsReview": ["nl"]
   },
   "task.minimum-age": {

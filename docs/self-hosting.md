@@ -28,7 +28,9 @@ instance stores and for how long is in [ADR-0012](adr/0012-privacy-and-data-prot
 and who receives data in §8. An instance connects out to three parties only: your SMTP provider, the
 browser push services your members' devices use, and Have I Been Pwned for the breached-password
 check (`BREACHED_PASSWORD_CHECK`), which gets the first five characters of a password's hash. Set
-`PRIVACY_URL` to your notice's address, and the app links to it.
+`PRIVACY_URL` to your notice's address, and the app links to it. Heads are asked to pass that link on
+to people they add, who may have no account, so give your notice a section for them: "If someone added
+you".
 
 ## What you need
 
