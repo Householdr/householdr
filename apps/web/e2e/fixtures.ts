@@ -15,6 +15,15 @@ import { ownNetwork } from './proxy';
 /** WCAG 2.2 AA, which is the target (ADR-0011 §1). */
 const wcag = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
+/** The worker's `accounts`, for signing in to one with two-factor on. */
+let workersAccounts: Awaited<ReturnType<typeof testAccounts>> | undefined;
+
+/** A recovery code of its own for signing in to the account at `email` with two-factor on. */
+async function codeFor(email: string) {
+  if (!workersAccounts) throw new Error('No accounts: the test uses none.');
+  return workersAccounts.oneMoreRecoveryCode(email);
+}
+
 /**
  * Playwright's `test`, failing any test during which the browser reports a Content Security Policy
  * violation (ADR-0017 §4, §10), with an account of the test's own to sign in to, and with pages
@@ -29,7 +38,8 @@ export const test = base.extend<
     async ({}, use) => {
       const url = process.env.E2E_DATABASE_URL;
       if (!url) throw new Error('No E2E_DATABASE_URL: the global setup sets it.');
-      const accounts = await testAccounts(url);
+      const accounts = await testAccounts(url, process.env.E2E_TOTP_KEY);
+      workersAccounts = accounts;
       await use(accounts);
       await accounts.close();
     },
@@ -216,26 +226,37 @@ export async function forceFlags(
   ]);
 }
 
+/** Where a right password leads with two-factor on. */
+const codeStep = '/sign-in/two-factor';
+
 /**
  * Signs in on `page`, landing on `landing`: the security page while onboarding's flag is off. It
  * sends what the sign-in page's form sends without loading the page, for tests about something
- * else; tests about signing in use `signInWithForm`.
+ * else; tests about signing in use `signInWithForm`. With two-factor on, it uses a recovery code.
  */
 export async function signIn(page: Page, { email, password }: TestAccount, landing = '/security') {
-  const response = await page.request.post('/sign-in', {
-    form: { email, password },
-    // As the browser sends it: from the server's own page, for a page in return.
-    headers: { origin: new URL(test.info().project.use.baseURL ?? '').origin, accept: 'text/html' },
-    maxRedirects: 0,
-  });
+  const send = (path: string, form: Record<string, string>) =>
+    page.request.post(path, {
+      form,
+      // As the browser sends it: from the server's own page, for a page in return.
+      headers: {
+        origin: new URL(test.info().project.use.baseURL ?? '').origin,
+        accept: 'text/html',
+      },
+      maxRedirects: 0,
+    });
+  let response = await send('/sign-in', { email, password });
+  if (response.headers().location === codeStep) {
+    response = await send(`${codeStep}?/recoveryCode`, { recoveryCode: await codeFor(email) });
+  }
   expect(response.status(), 'Signed in').toBe(303);
   await page.goto(response.headers().location ?? '');
   await expect(page).toHaveURL(landing);
 }
 
 /**
- * Signs in on `page` with the sign-in page's form, landing on `landing`: the security page while
- * onboarding's flag is off.
+ * Signs in on `page` with the sign-in page's form, and a recovery code with two-factor on, landing on
+ * `landing`: the security page while onboarding's flag is off.
  */
 export async function signInWithForm(
   page: Page,
@@ -246,6 +267,12 @@ export async function signInWithForm(
   await page.getByLabel('E-mail address').fill(email);
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page).not.toHaveURL('/sign-in');
+  if (new URL(page.url()).pathname === codeStep) {
+    await page.getByText('Use a recovery code instead').click();
+    await page.getByLabel('Recovery code').fill(await codeFor(email));
+    await page.getByRole('button', { name: 'Sign in with the recovery code' }).click();
+  }
   await expect(page).toHaveURL(landing);
 }
 

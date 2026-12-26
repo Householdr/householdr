@@ -278,7 +278,7 @@ for (const javaScriptEnabled of [true, false]) {
       account,
     }) => {
       // A passkey no device holds.
-      await accounts.addSecondFactor(account.email);
+      await accounts.addPasskey(account.email);
       await signInWithForm(page, account);
       const elsewhere = await context.newPage();
       await elsewhere.goto('/security');
@@ -314,7 +314,7 @@ for (const javaScriptEnabled of [true, false]) {
       accounts,
       account,
     }) => {
-      await accounts.addSecondFactor(account.email);
+      await accounts.addPasskey(account.email);
       await signInWithForm(page, account);
       const elsewhere = await context.newPage();
       await elsewhere.goto('/security');
@@ -343,7 +343,7 @@ for (const javaScriptEnabled of [true, false]) {
     }) => {
       await signInWithForm(page, account);
       // A passkey no device holds, and a password without two-factor.
-      await accounts.addSecondFactor(account.email);
+      await accounts.addPasskey(account.email);
       await accounts.addHousehold(account.email, 'Ash Lane');
       await page.goto('/security');
       const section = page.getByRole('region', { name: 'Passkeys' });

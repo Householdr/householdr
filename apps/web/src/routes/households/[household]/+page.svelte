@@ -187,7 +187,7 @@
     </section>
   {/if}
 
-  <!-- Head powers wait for two factors (ADR-0010 §3, ADR-0018 §2), and for 7 days after a recovery
+  <!-- Head powers wait for two factors on every way in (ADR-0037 §1), and for 7 days after a recovery
        with a code (ADR-0030 §2). -->
   {#if data.needsTwoFactors && data.waitDays}
     <p class="rounded-lg border p-4">{m['recovery-wait.head']({ count: data.waitDays })}</p>
@@ -197,14 +197,16 @@
       <p>
         {data.twoFactorOffered
           ? m['household.two-factors']()
-          : m['household.two-factors-passkey']()}
+          : m['household.two-factors-not-offered']()}
       </p>
-      <a
-        href={resolve('/security')}
-        class="flex min-h-11 items-center self-start underline underline-offset-4"
-      >
-        {m['household.two-factors-link']()}
-      </a>
+      {#if data.twoFactorOffered}
+        <a
+          href={resolve('/security')}
+          class="flex min-h-11 items-center self-start underline underline-offset-4"
+        >
+          {m['household.two-factors-link']()}
+        </a>
+      {/if}
     </section>
   {/if}
 

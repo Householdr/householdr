@@ -5,7 +5,7 @@ import { household } from './sign-up';
 // one they are in (ADR-0005 §1), with the fields of the first step of onboarding (ADR-0007 §2).
 
 test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, { 'sign-in': true, onboarding: true });
+  await forceFlags(context, baseURL, { 'sign-in': true, 'two-factor': true, onboarding: true });
 });
 
 for (const javaScriptEnabled of [true, false]) {
@@ -122,7 +122,9 @@ for (const javaScriptEnabled of [true, false]) {
     test('says that it needs two factors first (ADR-0010 §3)', async ({ page, account }) => {
       await signIn(page, account, '/');
       await page.getByRole('link', { name: 'Start a household' }).click();
-      await expect(page.getByText('heads sign in with two factors')).toBeVisible();
+      await expect(
+        page.getByText('a head with a password also has two-factor authentication on'),
+      ).toBeVisible();
       await expect(page.getByRole('button', { name: 'Create the household' })).toHaveCount(0);
       if (javaScriptEnabled) await expectAccessible(page);
       await page.getByRole('link', { name: 'Go to the security page' }).click();

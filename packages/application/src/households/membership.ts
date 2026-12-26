@@ -59,8 +59,8 @@ async function memberIn(
 /**
  * The member the signed-in account is in household `id`, as permissions see them, or null if it is
  * none of its members: what the guard checks before anything in a household (ADR-0017 §2). Head
- * powers wait for two factors: a passkey, or a password with TOTP (ADR-0010 §3). For 7 days after a
- * recovery with a code they wait too, as without them (ADR-0030 §2).
+ * powers wait for two factors on every way in (`hasHeadPowers`). For 7 days after a recovery with a
+ * code they wait too, as without them (ADR-0030 §2).
  */
 export async function membership(
   context: HouseholdsContext & { clock: Clock },
