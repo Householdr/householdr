@@ -12,7 +12,7 @@ const menuOn = (page: Page) => page.getByRole('navigation', { name: 'Main menu' 
 const withBar = [
   { width: 390, height: 844 },
   { width: 320, height: 480 },
-  { width: 1023, height: 768 },
+  { width: 834, height: 1112 },
 ];
 /** A phone on its side, and a desktop window at 400% zoom: the menu scrolls with the page. */
 const low = [
@@ -145,16 +145,22 @@ test('never covers what has the focus, also with text at 200% (UI-7, UI-8)', asy
   // Dutch, with its longer words.
   await context.addCookies([{ name: 'PARAGLIDE_LOCALE', value: 'nl', url: baseURL }]);
   await signIn(page, account, `/households/${id}`);
+  const browser = await context.newCDPSession(page);
   for (const size of withBar) {
     await page.setViewportSize(size);
-    for (const fontSize of ['100%', '200%']) {
-      const where = `${String(size.width)} × ${String(size.height)}, text at ${fontSize}`;
+    for (const standard of [16, 32]) {
+      const where = `${String(size.width)} × ${String(size.height)}, text of ${String(standard)} px`;
+      // As someone sets it in their browser, so the page's `rem` and its media queries follow.
+      await browser.send('Page.setFontSizes', { fontSizes: { standard } });
       await page.goto(`/households/${id}`);
-      await page.evaluate((text) => (document.documentElement.style.fontSize = text), fontSize);
+      await expect(page.locator('html')).toHaveCSS('font-size', `${String(standard)}px`);
       expect(await page.evaluate(() => document.documentElement.scrollWidth), where).toBe(
         size.width,
       );
       expect(await lowLinks(page), where).toEqual([]);
+      // Beside larger text a phone has no room for a bar.
+      const bar = standard === 16 || size.width > 640;
+      await expect(menuOn(page), where).toHaveCSS('position', bar ? 'sticky' : 'static');
       const covered = [];
       let reached = 0;
       for (;;) {
@@ -164,8 +170,9 @@ test('never covers what has the focus, also with text at 200% (UI-7, UI-8)', asy
           const menu = document.querySelector('[data-menu]');
           if (!active || !menu || active === document.body) return null;
           if (menu.contains(active)) return { inMenu: true, hidden: false, text: '' };
-          const { bottom } = active.getBoundingClientRect();
-          const hidden = bottom > menu.getBoundingClientRect().top;
+          const control = active.getBoundingClientRect();
+          const bar = menu.getBoundingClientRect();
+          const hidden = control.bottom > bar.top && control.top < bar.bottom;
           return { inMenu: false, hidden, text: active.textContent.trim() || active.id };
         });
         // Past the last control, the focus leaves the page or starts again.
