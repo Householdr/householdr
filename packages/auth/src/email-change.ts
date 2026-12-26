@@ -46,7 +46,7 @@ const changeAllowances = (counterKey: CounterKey, accountId: string) => [
   },
 ];
 
-type EmailChangeRequestResult =
+export type EmailChangeRequestResult =
   /** The address as it is kept: trimmed, in lower case. */
   | { ok: true; email: string }
   | { ok: false; error: 'invalid' }
@@ -64,8 +64,7 @@ type EmailChangeRequestResult =
  * its limit, gets nothing. The answer is the same, and so is what the account then holds: every
  * request replaces its older link at once, so neither shows whether an address has one (ADR-0010
  * §2).
- * A managed account must be refused here once there are any: taking one over has rules of its own,
- * and its address is never mailed (ADR-0010 §7, clarification).
+ * A managed account is refused: taking one over has rules of its own (`requestTakeOver`).
  */
 export async function requestEmailChange(
   context: EmailChangeContext,
@@ -77,28 +76,39 @@ export async function requestEmailChange(
   if (!parsed.success) return { ok: false, error: 'invalid' };
   const checked = await checkFactor(context, session, 'email', factor);
   if (!checked.ok) return checked;
-  const { email } = parsed.output;
+  return sendAddressLink(context, session, parsed.output.email);
+}
+
+/**
+ * Sends `email` the link that makes it the address of the session's account, once the request for it
+ * is allowed, within the limits and with the one answer of `requestEmailChange`.
+ */
+export function sendAddressLink(
+  context: EmailChangeContext,
+  session: Session,
+  email: string,
+): Promise<EmailChangeRequestResult> {
   const now = context.clock.now();
-  return whileSignedIn(context, session, async (tx, hold) => {
+  return whileSignedIn(context, session, async (tx, hold): Promise<EmailChangeRequestResult> => {
     const [owner] = await tx
       .select({ id: accounts.id })
       .from(accounts)
       .where(eq(accounts.email, email));
-    if (owner?.id === session.accountId) return { ok: false, error: 'same' } as const;
+    if (owner?.id === session.accountId) return { ok: false, error: 'same' };
     // Counted for any other address, so the answer is the same whether it has an account.
     if (!(await countAllowed(tx, changeAllowances(context.counterKey, session.accountId), now))) {
-      return { ok: false, error: 'later' } as const;
+      return { ok: false, error: 'later' };
     }
     const allowances = emailAllowances(context.counterKey, email);
     const send = !owner && (await countAllowed(tx, allowances, now));
     await startEmailChange(tx, context, { accountId: session.accountId, email, send });
     await hold();
-    return { ok: true, email } as const;
+    return { ok: true, email };
   });
 }
 
 /** The account and the new address of the link with `token`, if it still works. */
-async function emailChangeLink(
+export async function emailChangeLink(
   context: Pick<SignInContext, 'auth' | 'clock'>,
   token: string | undefined,
 ): Promise<{ id: string; accountId: string; email: string } | null> {
@@ -134,7 +144,7 @@ export async function emailChangeAddress(
   return { ok: true, email: link.email };
 }
 
-type EmailChangeResult =
+export type EmailChangeResult =
   | EmailChangeLinkState
   /** The address has an account by now, which may be this one. */
   | { ok: false; error: 'taken' };
@@ -201,10 +211,11 @@ function confirmed(
       .where(and(eq(accounts.email, link.email), ne(accounts.id, link.accountId)));
     if (taken) return { ok: false, error: 'taken' } as const;
     const [account] = await tx
-      .select({ email: accounts.email })
+      .select({ email: accounts.email, managed: accounts.managed })
       .from(accounts)
       .where(eq(accounts.id, link.accountId));
-    if (!account) return { ok: false, error: 'expired' } as const;
+    // That of a managed account takes it over (`takeOver`).
+    if (!account || account.managed) return { ok: false, error: 'expired' } as const;
     // Used up here.
     await forgetEmailChanges(tx, link.accountId);
     await tx

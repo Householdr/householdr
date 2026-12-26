@@ -145,7 +145,11 @@ export function createAuth({ db, baseUrl, secret, totpKeys, clearExpired = true 
     },
     user: {
       // Every account has a culture (ADR-0008 §6), also those the library makes.
-      additionalFields: { culture: { type: 'string', required: true, input: false } },
+      additionalFields: {
+        culture: { type: 'string', required: true, input: false },
+        // Whether it is a child's managed account, whose sessions last longer (ADR-0010 §6).
+        managed: { type: 'boolean', required: false, input: false },
+      },
     },
     session: {
       // A session lasts 30 days and is extended while used (ADR-0010 §6).
@@ -282,6 +286,22 @@ export function createAuth({ db, baseUrl, secret, totpKeys, clearExpired = true 
 }
 
 export type Auth = ReturnType<typeof createAuth>;
+
+const managedSessions = new WeakMap<Auth, Auth>();
+
+/**
+ * The library as `auth` is set up, for the sessions of managed accounts: they last 90 days, extended
+ * while used, because signing a child in again needs a guardian (ADR-0010 §6). The library has one
+ * lifetime for every session, so theirs has a set-up of its own.
+ */
+export function forManagedSessions(auth: Auth): Auth {
+  const made = managedSessions.get(auth);
+  if (made) return made;
+  const { session, ...options } = auth.options;
+  const longer: Auth = betterAuth({ ...options, session: { ...session, expiresIn: 90 * day } });
+  managedSessions.set(auth, longer);
+  return longer;
+}
 
 /** The library as `auth` is set up, with everything it reads and writes inside `tx`. */
 export async function authWithin(auth: Auth, tx: Transaction) {

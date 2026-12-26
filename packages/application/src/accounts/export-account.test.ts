@@ -8,7 +8,10 @@ import {
   completionCredits,
   completions,
   credentials,
+  type Database,
   feedback,
+  guardianAnswers,
+  guardianRequests,
   headProposals,
   households,
   inHousehold,
@@ -29,7 +32,6 @@ import {
   unavailabilities,
   unsubscribeTokens,
   verifications,
-  type Database,
 } from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
 import { eq, sql } from 'drizzle-orm';
@@ -44,6 +46,7 @@ import { draftPlan } from '../plans/draft-plan';
 import { publishPlan } from '../plans/publish-plan';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
 import { followTemplate, recordingLogger } from '../testing';
+import { managedTestAccount } from '../testing';
 import { accountExport } from './export-account';
 
 // What Download my data holds (ADR-0012 §6, clarification), on a real database (TEST-11) with a
@@ -62,9 +65,29 @@ afterAll(() => close());
  */
 const inventory: Record<string, { in?: string; out: string; why: string }> = {
   'auth.accounts': {
-    in: 'name email email_verified culture terms_version terms_accepted_at two_factor_enabled recovered_at waits_until whats_new_seen created_at last_used_on',
+    in: 'name email email_verified managed birth_date culture terms_version terms_accepted_at two_factor_enabled recovered_at waits_until whats_new_seen created_at last_used_on',
     out: 'id image version updated_at warning_queued_on deletion_day',
     why: 'an id, always empty, how updates are made, and a warning that using the account forgets',
+  },
+  'auth.account_guardians': {
+    in: 'child_id',
+    out: 'guardian_id',
+    why: 'an id: the account itself, or for a child another person’s',
+  },
+  'auth.guardian_requests': {
+    in: 'child_id member_id asked_by kind name birth_date created_at expires_at',
+    out: 'id household_id',
+    why: 'an id, and the household of the child’s profile, which they needn’t be in',
+  },
+  'auth.guardian_answers': {
+    in: 'request_id guardian_id',
+    out: '',
+    why: 'all of it is in, as what the account agreed to',
+  },
+  'auth.guardian_invitations': {
+    in: 'child_id invited_by created_at expires_at',
+    out: 'token_hash',
+    why: 'the link’s token, of which only a hash is kept',
   },
   'auth.credentials': {
     in: 'password',
@@ -72,7 +95,7 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
     why: 'only whether there is a password, never its hash; the tokens are always empty',
   },
   'auth.sessions': {
-    in: 'browser system created_at updated_at expires_at approved',
+    in: 'browser system created_at updated_at expires_at approved tapped',
     out: 'id token user_id ip_address user_agent',
     why: 'ids, a secret, and two that are always empty',
   },
@@ -92,17 +115,17 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
     why: 'an id, and how updates are made',
   },
   'auth.security_records': {
-    in: 'occurred_at ip_address browser system kind',
+    in: 'occurred_at ip_address browser system kind approved_by',
     out: 'id account_id',
-    why: 'ids',
+    why: 'ids; of a guardian who approved a device, only the name',
   },
   'auth.known_browsers': {
     out: 'id account_id browser_hash used_at',
     why: 'a hash that says nothing without the browser’s own cookie',
   },
   'auth.device_requests': {
-    out: 'id device_hash code_hash browser system created_at expires_at account_id approved_by_session used_at',
-    why: 'hashes of what no longer works; the device is in its security records',
+    out: 'id device_hash code_hash for_child children browser system created_at expires_at account_id approved_by_session used_at',
+    why: 'hashes of what no longer works, and ids; the device is in its security records',
   },
   'auth.sent_pushes': { in: 'sent_at', out: 'id account_id', why: 'ids' },
   'auth.suspensions': {
@@ -132,8 +155,12 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
     why: 'an id and secrets',
   },
   'auth.account_emails': {
-    out: 'id kind account_id email household_id created_at',
+    out: 'id kind account_id email household_id child_id created_at',
     why: 'e-mails on their way, deleted once they are sent',
+  },
+  'auth.account_pushes': {
+    out: 'id kind account_id at push_after',
+    why: 'pushes on their way, deleted once they are sent',
   },
   'auth.rate_limits': {
     out: 'key count changed_at expires_at',
@@ -155,8 +182,8 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
     why: 'ids',
   },
   'public.parental_consents': {
-    in: 'member_id given_at text language',
-    out: 'id household_id given_by child_name child_birth_date profile_deleted_at giver_name giver_email',
+    in: 'member_id given_by given_at text language',
+    out: 'id household_id child_account_id child_name child_birth_date profile_deleted_at giver_name giver_email',
     why: 'ids, and what is kept of a deleted profile or account, only as proof and shown to nobody',
   },
   'public.temporary_shares': {
@@ -436,12 +463,18 @@ describe('the account in its export (ADR-0012 §6, clarification)', () => {
         name: 'alex',
         email: expect.stringMatching(/^alex-\d+@example\.org$/) as string,
         emailConfirmed: false,
+        managed: false,
+        birthDate: null,
         culture: 'en-BE',
         terms: { version: '2026-10-01', acceptedAt: then },
         whatsNewSeen: 0,
         createdAt: then,
         lastUsedOn: '2026-10-07',
       },
+      guardianOf: [],
+      guardianRequests: [],
+      agreedTo: [],
+      guardianInvitations: [],
       newEmailToConfirm: 'new@example.org',
       signIn: {
         password: true,
@@ -456,11 +489,18 @@ describe('the account in its export (ADR-0012 §6, clarification)', () => {
           lastUsedAt: then,
           until: until.toISOString(),
           approvedOnOtherDevice: false,
+          openedByTap: false,
         },
       ],
       signIns: [{ at: then, ipAddress: '192.0.2.1', ...device }],
       deviceApprovals: [
-        { at: then, ipAddress: '2001:db8::7', browser: 'Safari', system: 'iPadOS' },
+        {
+          at: then,
+          ipAddress: '2001:db8::7',
+          browser: 'Safari',
+          system: 'iPadOS',
+          approvedBy: null,
+        },
       ],
       notificationPreferences: {
         channels: expect.any(Object) as object,
@@ -477,6 +517,138 @@ describe('the account in its export (ADR-0012 §6, clarification)', () => {
     // Once the link has expired, the address it would have confirmed is no longer in it.
     h.clock.advance({ minutes: 20 });
     expect((await exported(h, id)).newEmailToConfirm).toBeNull();
+  });
+
+  it('names the children whose accounts it guards, and leaves out a managed account’s address (ADR-0010 §7, §9)', async () => {
+    const h = await plannedHousehold(db);
+    const alex = await accountOf(h, h.alex);
+    const mia = await managedTestAccount(db, { birthDate: '2014-03-02', guardians: [alex] });
+    expect(await exported(h, alex)).toMatchObject({
+      account: { managed: false, birthDate: null },
+      guardianOf: [{ name: 'Mia' }],
+    });
+    const own = await exported(h, mia);
+    expect(own).toMatchObject({
+      account: { email: null, emailConfirmed: null, managed: true, birthDate: '2014-03-02' },
+      guardianOf: [],
+    });
+    expect(JSON.stringify(own)).not.toContain('.invalid');
+  });
+
+  it('has what the account asked the other guardians, and what it agreed to (ADR-0033)', async () => {
+    const h = await plannedHousehold(db);
+    const [robin, alex] = [await accountOf(h, h.robin), await accountOf(h, h.alex)];
+    const mia = await managedTestAccount(db, { guardians: [robin, alex] });
+    const [request] = await db
+      .insert(guardianRequests)
+      .values({
+        ...{ childId: mia, askedBy: robin, kind: 'account.birth-date', birthDate: '2013-03-02' },
+        createdAt: new Date('2026-10-08T07:00:00Z'),
+        expiresAt: new Date('2026-10-15T07:00:00Z'),
+      })
+      .returning({ id: guardianRequests.id });
+    await db.insert(guardianAnswers).values({ requestId: request?.id ?? '', guardianId: alex });
+    const birthDate = '2013-03-02';
+    const wish = { child: 'Mia', kind: 'account.birth-date', name: null, birthDate };
+    expect(await exported(h, robin)).toMatchObject({
+      guardianRequests: [
+        { ...wish, askedAt: '2026-10-08T07:00:00.000Z', until: '2026-10-15T07:00:00.000Z' },
+      ],
+      agreedTo: [],
+    });
+    // Neither says who else has a say, nor who asked.
+    expect(await exported(h, alex)).toMatchObject({ guardianRequests: [], agreedTo: [wish] });
+    // About a profile too, by the child's name there (ADR-0029).
+    await db.delete(guardianRequests);
+    await db.insert(guardianRequests).values({
+      ...{ householdId: h.householdId, memberId: h.alex, askedBy: robin },
+      ...{ kind: 'profile.correct', name: 'Lex', birthDate },
+      expiresAt: new Date('2026-10-15T07:00:00Z'),
+    });
+    expect(await exported(h, robin)).toMatchObject({
+      guardianRequests: [{ child: 'Alex', kind: 'profile.correct', name: 'Lex', birthDate }],
+    });
+  });
+
+  it('says of a child who agreed for them and which guardian approved each device, by name (ADR-0012 §2, §6)', async () => {
+    const h = await plannedHousehold(db);
+    const [robin, alex] = [await accountOf(h, h.robin), await accountOf(h, h.alex)];
+    const mia = await managedTestAccount(db, { guardians: [robin, alex] });
+    const at = '2026-10-08T08:00:00.000Z';
+    const kim = await managedTestAccount(db);
+    const { householdId } = h;
+    const [miaHere, kimHere] = await h.inIt((tx) =>
+      tx
+        .insert(members)
+        .values([
+          { householdId, name: 'Mia', role: 'child', birthDate: '2014-03-02', accountId: mia },
+          { householdId, name: 'Kim', role: 'child', birthDate: '2014-03-02', accountId: kim },
+        ])
+        .returning({ id: members.id }),
+    );
+    const consent = { householdId, givenAt: new Date(at), language: 'en' };
+    await h.inIt((tx) =>
+      tx.insert(parentalConsents).values([
+        { ...consent, memberId: miaHere?.id, childAccountId: mia, givenBy: robin, text: 'Yes.' },
+        { ...consent, memberId: kimHere?.id, childAccountId: kim, givenBy: alex, text: 'Kim’s.' },
+      ]),
+    );
+    await db.insert(securityRecords).values({
+      ...{ accountId: mia, kind: 'device-approval', approvedBy: alex, occurredAt: new Date(at) },
+      ...{ browser: 'Safari', system: 'iPadOS' },
+    });
+    const deviceApprovals = [
+      { at, ipAddress: null, browser: 'Safari', system: 'iPadOS', approvedBy: 'alex' },
+    ];
+    // Given by someone else, so on the household's day (ADR-0018 §3).
+    const given = { givenOn: '2026-10-08', text: 'Yes.', language: 'en' };
+    const said = (givenBy: object) => ({
+      deviceApprovals,
+      households: [{ consentsForMe: [{ ...given, givenBy }] }],
+    });
+    expect(await exported(h, mia)).toMatchObject(said({ name: 'Robin' }));
+    // It is about the child: neither guardian's own file has it so.
+    expect(await exported(h, robin)).toMatchObject({
+      ...{ deviceApprovals: [], households: [{ consentsForMe: [] }] },
+    });
+    // The same once the account is the child's own, with no address but theirs.
+    await db
+      .update(accounts)
+      .set({ managed: false, email: `mia-${mia}@example.net` })
+      .where(eq(accounts.id, mia));
+    const own = await exported(h, mia);
+    expect(own).toMatchObject(said({ name: 'Robin' }));
+    expect(JSON.stringify(own)).not.toContain('example.org');
+
+    // Whose account is deleted isn't named any more: that is kept as proof only (§2). Nothing tells
+    // whether they were ever in the household, as a co-guardian needn't be (ADR-0010 §9).
+    const deleted = { givenBy: null, giverName: 'robin', giverEmail: 'robin@example.org' };
+    await h.inIt((tx) =>
+      tx.update(parentalConsents).set(deleted).where(eq(parentalConsents.givenBy, robin)),
+    );
+    expect(await exported(h, mia)).toMatchObject(said({ otherGuardian: true }));
+    await h.inIt((tx) =>
+      tx
+        .update(parentalConsents)
+        .set({ givenBy: robin, giverName: null, giverEmail: null })
+        .where(eq(parentalConsents.childAccountId, mia)),
+    );
+
+    // Without names once the child is out of the household, as everyone there (§6).
+    const mias = eq(members.id, miaHere?.id ?? '');
+    await h.inIt((tx) =>
+      tx
+        .update(members)
+        .set({ accountId: null, formerAccountId: mia, hadAccount: true, leftAt: new Date(at) })
+        .where(mias),
+    );
+    expect(await exported(h, mia)).toMatchObject(said({ member: true }));
+
+    // Nothing of it once the account is unlinked from the profile (ADR-0010 §5).
+    await h.inIt((tx) =>
+      tx.update(members).set({ formerAccountId: null, leftAt: null }).where(mias),
+    );
+    expect(await exported(h, mia)).toMatchObject({ deviceApprovals, households: [] });
   });
 
   it('is nothing for an account that is gone', async () => {
@@ -1257,6 +1429,7 @@ describe('children the account answers for (ADR-0010 §9, ADR-0012 §6, clarific
     });
     const answersFor = (child: object) => ({
       guardianOf: [child],
+      consentsForMe: [],
       consentsGiven: [
         { child, givenAt: '2026-10-08T08:00:00.000Z', text: 'I agree.', language: 'en' },
       ],
@@ -1265,11 +1438,18 @@ describe('children the account answers for (ADR-0010 §9, ADR-0012 §6, clarific
     expect(file.households).toMatchObject([answersFor({ name: 'Kim' })]);
     // Nothing else of the child's: neither a birth date nor days away.
     expect(JSON.stringify(file)).not.toMatch(/2016-03-01|2026-11-0/);
+    // A child with an account is under it as well.
+    const accountId = await managedTestAccount(db, { guardians: [robin] });
+    await h.inIt((tx) => tx.update(members).set({ accountId }).where(eq(members.name, 'Kim')));
+    const both = await exported(h, robin);
+    expect(both.guardianOf).toEqual([{ name: 'Mia' }]);
+    expect(both.households).toMatchObject([answersFor({ name: 'Kim' })]);
 
-    // Leaving before there was any history deletes their profile, yet they still answer for Kim.
+    // Leaving before there was any history deletes their profile, yet they still answer for Kim. As
+    // for a guardian who was never in it, the household isn't named (ADR-0018 §6).
     await leaveHousehold(h.head, { shownAs: 'former member', expected: h.alex });
     expect((await exported(h, robin)).households).toEqual([
-      { name: 'Ash Lane', memberships: [], ...answersFor({ member: true }) },
+      { name: null, memberships: [], ...answersFor({ member: true }) },
     ]);
   });
 
@@ -1302,6 +1482,7 @@ describe('children the account answers for (ADR-0010 §9, ADR-0012 §6, clarific
     expect(file.households).toMatchObject([
       {
         guardianOf: [],
+        consentsForMe: [],
         consentsGiven: [
           {
             child: { formerMember: true },
@@ -1382,6 +1563,7 @@ describe('children the account answers for (ADR-0010 §9, ADR-0012 §6, clarific
       name: null,
       memberships: [],
       guardianOf: [],
+      consentsForMe: [],
       consentsGiven: [
         {
           child: { member: true },

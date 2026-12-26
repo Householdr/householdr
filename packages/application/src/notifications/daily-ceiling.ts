@@ -45,33 +45,48 @@ export async function takePlace(
 ): Promise<Place | null> {
   let place: Place = { id: null };
   if (!pushCounted && !emailCounted) {
-    await tx
-      .select({ id: accounts.id })
-      .from(accounts)
-      .where(eq(accounts.id, account))
-      .for('no key update');
-    const since = new Date(now.subtract({ hours: 25 }).epochMilliseconds);
-    const sent = await tx
-      .select({ at: sentPushes.sentAt })
-      .from(sentPushes)
-      .where(and(eq(sentPushes.accountId, account), gte(sentPushes.sentAt, since)));
-    // One taken while this waited for the lock may be later than `now`, and counts all the same.
-    const times = sent.map(({ at }) =>
-      Temporal.Instant.fromEpochMilliseconds(Math.min(at.getTime(), now.epochMilliseconds)),
-    );
-    if (!underCeiling(times, now, timeZone, reminders)) return null;
-    const [taken] = await tx
-      .insert(sentPushes)
-      .values({ accountId: account, sentAt: new Date(now.epochMilliseconds) })
-      .returning({ id: sentPushes.id });
-    if (!taken) throw new Error('A place in the ceiling was not kept.');
-    place = taken;
+    const taken = await newPlace(tx, { account, timeZone }, now, reminders);
+    if (taken === null) return null;
+    place = { id: taken };
   }
   await tx
     .update(notifications)
     .set({ [columns[as]]: true })
     .where(eq(notifications.id, id));
   return place;
+}
+
+/**
+ * The id of a new place in the account's daily ceiling, taken at `now` under a lock on the account;
+ * null if none is left, once `reminders` have room. The day is read in `timeZone`.
+ */
+export async function newPlace(
+  tx: Transaction,
+  { account, timeZone }: { account: string; timeZone: string },
+  now: Temporal.Instant,
+  reminders: readonly Temporal.Instant[],
+): Promise<string | null> {
+  await tx
+    .select({ id: accounts.id })
+    .from(accounts)
+    .where(eq(accounts.id, account))
+    .for('no key update');
+  const since = new Date(now.subtract({ hours: 25 }).epochMilliseconds);
+  const sent = await tx
+    .select({ at: sentPushes.sentAt })
+    .from(sentPushes)
+    .where(and(eq(sentPushes.accountId, account), gte(sentPushes.sentAt, since)));
+  // One taken while this waited for the lock may be later than `now`, and counts all the same.
+  const times = sent.map(({ at }) =>
+    Temporal.Instant.fromEpochMilliseconds(Math.min(at.getTime(), now.epochMilliseconds)),
+  );
+  if (!underCeiling(times, now, timeZone, reminders)) return null;
+  const [taken] = await tx
+    .insert(sentPushes)
+    .values({ accountId: account, sentAt: new Date(now.epochMilliseconds) })
+    .returning({ id: sentPushes.id });
+  if (!taken) throw new Error('A place in the ceiling was not kept.');
+  return taken.id;
 }
 
 /**

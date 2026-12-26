@@ -1,5 +1,6 @@
 import {
   addAdult,
+  addChild,
   createHousehold,
   invite,
   membership,
@@ -169,6 +170,34 @@ describe('joining with a new account (ADR-0010 §1, §5)', () => {
     expect(await join(await signUpLinkTo(context, newAddress()), invitation)).toEqual({
       ok: false,
       error: 'invitation',
+    });
+  });
+
+  it('gives a child an account with the profile’s birth date (ADR-0010 §1, §5)', async () => {
+    const { heads } = await household();
+    const consentText = { text: 'I agree.', language: 'en' };
+    const added = await addChild(
+      { ...heads, consentText },
+      { name: 'Mia', birthDate: '2013-10-08', consent: true },
+    );
+    if (!added.ok) throw new Error('No profile');
+    const [mia] = await inHousehold(test.context.db, heads.householdId, (tx) =>
+      tx.select().from(members).where(eq(members.role, 'child')),
+    );
+    const link = await invite({ ...heads, children: true }, { member: mia?.id });
+    if (!link.ok) throw new Error('No link');
+    const email = newAddress();
+    const token = await signUpLinkTo(context, email);
+    // Not while children's accounts aren't released (CODE-20).
+    expect(await join(token, link.token)).toEqual({ ok: false, error: 'invitation' });
+    context = { ...context, children: true };
+    try {
+      expect(await join(token, link.token)).toMatchObject({ ok: true });
+    } finally {
+      context = { ...context, children: false };
+    }
+    expect(await accountAt(email)).toMatchObject({
+      ...{ managed: false, birthDate: '2013-10-08', termsVersion: '2026-10-01' },
     });
   });
 

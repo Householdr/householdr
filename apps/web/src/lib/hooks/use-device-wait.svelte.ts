@@ -10,16 +10,16 @@ const interval = 5000;
  * on once it did. The page's button does the same where scripts don't run (PRIN-5).
  */
 export function useDeviceWait(code: () => string | undefined) {
-  /** Whether a code stopped working while the page was open. */
-  let expired = $state(false);
+  /** Why the last code stopped working while the page was open. */
+  let ended = $state<'expired' | 'others' | null>(null);
 
   async function ask() {
     const response = await fetch('/sign-in/device/session', { method: 'POST' });
     if (!response.ok) return;
     const { state } = (await response.json()) as { state: string };
     if (state === 'signed-in') await goto(resolve('/signed-in'), { refreshAll: true });
-    if (state === 'expired') {
-      expired = true;
+    if (state === 'expired' || state === 'others') {
+      ended = state;
       // It takes the buttons under the code with it (UI-7).
       await keepingFocus(document.activeElement, refreshAll);
     }
@@ -47,9 +47,9 @@ export function useDeviceWait(code: () => string | undefined) {
   });
 
   return {
-    /** Whether the last code stopped working, and none has taken its place. */
-    get expired() {
-      return expired && code() === undefined;
+    /** Why the last code stopped working, while none has taken its place. */
+    get ended() {
+      return code() === undefined ? ended : null;
     },
   };
 }

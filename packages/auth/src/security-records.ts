@@ -28,19 +28,22 @@ export async function recordSignIn(
 
 /**
  * Records that the holder of the account approved signing `device` in to it from another device, at
- * `address` (ADR-0010 §4, ADR-0012 §2).
+ * `address`, or that `guardian` did for a managed account, from where isn't needed (ADR-0010 §4,
+ * ADR-0012 §2).
  */
 export async function recordDeviceApproval(
   { db, clock }: { db: Transaction; clock: Clock },
   accountId: string,
   address: string,
   device: DeviceNames,
+  guardian: string | null,
 ) {
   await db.insert(securityRecords).values({
     kind: 'device-approval',
     accountId,
+    approvedBy: guardian,
     occurredAt: asDate(clock.now()),
-    ipAddress: address,
+    ipAddress: guardian ? null : address,
     browser: device.browser,
     system: device.system,
   });

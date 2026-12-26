@@ -4,6 +4,7 @@ import { afterSignIn } from './after-sign-in';
 describe('where signing in leads', () => {
   it.each([
     ['invitation', '/invitation'],
+    ['guardian-invitation', '/guardian-invitation'],
     ['approve-device', '/approve-device'],
     ['https://example.com', '/'],
     ['constructor', '/'],

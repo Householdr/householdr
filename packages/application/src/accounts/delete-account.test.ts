@@ -1,22 +1,28 @@
 import {
+  accountGuardians,
   accounts,
   activityLog,
+  assignments,
+  comparisons,
   households,
   ledgerEntries,
   members,
   notifications,
   parentalConsents,
+  passkeys,
   profileGuardians,
   sessions,
   suspensions,
+  tasks,
   type Database,
   type Transaction,
 } from '@householdr/db';
 import { idleQueue, startTestQueue, testDatabase } from '@householdr/db/testing';
-import { eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { completeOccurrence } from '../completions/complete-occurrence';
 import { deleteProfile } from '../households/delete-profile';
+import { removeMember } from '../households/remove-member';
 import { acceptInvitation } from '../households/invitations';
 import { leaveHousehold } from '../households/leave';
 import { inviteAgain, unlinkAccount } from '../households/unlink-account';
@@ -24,7 +30,7 @@ import { draftPlan } from '../plans/draft-plan';
 import { publishPlan } from '../plans/publish-plan';
 import { planningOf } from '../plans/planning';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
-import { lockWaits, settableClock } from '../testing';
+import { lockWaits, managedTestAccount, settableClock } from '../testing';
 import { accountDeletionOf, deleteAccount } from './delete-account';
 
 // Deleting one's own account (ADR-0010 §10, ADR-0012 §6, ADR-0018 §2, with their clarifications),
@@ -448,6 +454,56 @@ describe('deleteAccount (ADR-0010 §10, clarification)', () => {
     expect(await h.inIt((tx) => tx.select().from(profileGuardians))).toHaveLength(1);
   });
 
+  it('counts every child whose account only they guard, each once (ADR-0010 §9)', async () => {
+    const h = await published();
+    const [alex, robin] = [await accountOf(h, h.alex), await accountOf(h, h.robin)];
+    // Kim has a profile here with their account, Mia an account without one, and Robin guards one too.
+    const kims = await managedTestAccount(db, { guardians: [alex] });
+    const kim = await add(h, 'Kim', kims, true);
+    await guards(h, kim, alex);
+    const mia = await managedTestAccount(db, { guardians: [alex] });
+    await managedTestAccount(db, { guardians: [alex, robin] });
+    await managedTestAccount(db, { guardians: [robin] });
+    expect((await pageOf(alex)).children).toEqual([
+      { name: 'Kim', household: 'Ash Lane' },
+      { name: 'Mia', household: null },
+    ]);
+    expect(await erase(alex)).toEqual({ ok: true });
+    expect(await exists(mia)).toBe(true);
+  });
+
+  it('counts a child who was removed from the household once too', async () => {
+    const h = await published();
+    const alex = await accountOf(h, h.alex);
+    const kims = await managedTestAccount(db, { guardians: [alex] });
+    const kim = await add(h, 'Kim', kims, true);
+    await guards(h, kim, alex);
+    const head = { ...h.head, queue, recentSignIn: true };
+    // In the published week, so the household keeps the profile.
+    await h.inIt((tx) =>
+      tx.update(assignments).set({ memberId: kim }).where(eq(assignments.memberId, h.robin)),
+    );
+    expect(await removeMember(head, { member: kim })).toEqual({ ok: true });
+    expect(await memberOf(h, kim)).toMatchObject({ accountId: null, formerAccountId: kims });
+    expect((await pageOf(alex)).children).toEqual([{ name: 'Kim', household: 'Ash Lane' }]);
+  });
+
+  it('changes nothing when a child’s account lost its other guardian since', async () => {
+    const h = await published();
+    const [alex, robin] = [await accountOf(h, h.alex), await accountOf(h, h.robin)];
+    const mia = await managedTestAccount(db, { guardians: [alex, robin] });
+    const { expected, children } = await pageOf(alex);
+    expect(children).toEqual([]);
+    await db
+      .delete(accountGuardians)
+      .where(and(eq(accountGuardians.childId, mia), eq(accountGuardians.guardianId, robin)));
+    expect(await deleteAccount(contextOf(alex), { shownAs: 'name', expected })).toEqual({
+      ok: false,
+      error: 'changed',
+    });
+    expect(await exists(alex)).toBe(true);
+  });
+
   it('changes nothing when they join a household while it is being deleted', async () => {
     const [ash, birch] = [await published(), await published()];
     const alex = await accountOf(ash, ash.alex);
@@ -621,7 +677,7 @@ describe('deleteAccount (ADR-0010 §10, clarification)', () => {
     expect((await current(h)).map(({ name }) => name)).toContain('Alex');
   });
 
-  it('needs a recent sign-in, a way to be shown, and an account that isn’t a child’s', async () => {
+  it('needs a recent sign-in, and a way to be shown', async () => {
     const h = await published();
     const alex = await accountOf(h, h.alex);
     const { expected } = await pageOf(alex);
@@ -633,17 +689,6 @@ describe('deleteAccount (ADR-0010 §10, clarification)', () => {
     for (const input of [{ shownAs: 'nickname', expected }, { expected }, { shownAs: 'name' }]) {
       expect(await deleteAccount(contextOf(alex), input)).toEqual({ ok: false, error: 'invalid' });
     }
-    await h.inIt((tx) =>
-      tx
-        .update(members)
-        .set({ role: 'child', birthDate: '2012-03-01' })
-        .where(eq(members.id, h.alex)),
-    );
-    expect(await accountDeletionOf(contextOf(alex))).toEqual({ ok: false, error: 'not-allowed' });
-    expect(await deleteAccount(contextOf(alex), { shownAs: 'name', expected })).toEqual({
-      ok: false,
-      error: 'not-allowed',
-    });
     expect(await exists(alex)).toBe(true);
   });
 
@@ -661,5 +706,287 @@ describe('deleteAccount (ADR-0010 §10, clarification)', () => {
     expect(await pageOf(row.id)).toMatchObject({ households: [], children: [], agreed: false });
     expect(await erase(row.id)).toEqual({ ok: true });
     expect(await db.select().from(sessions).where(eq(sessions.userId, row.id))).toEqual([]);
+  });
+});
+
+describe('deleting a child’s account (ADR-0010 §10, clarification, ADR-0033)', () => {
+  /** A second factor for an adult, which a guardian needs (ADR-0010 §3). */
+  const withPasskey = (userId: string) =>
+    db.insert(passkeys).values({
+      ...{ userId, publicKey: 'a-key', credentialID: userId, counter: 0 },
+      ...{ deviceType: 'singleDevice', backedUp: false },
+    });
+
+  /** Mia in `h` with a managed account of `guardians`, whose profile Robin guards and agreed to. */
+  const mia = async (h: PlannedHousehold, guardians: string[]) => {
+    const account = await managedTestAccount(db, { guardians, birthDate: '2016-03-01' });
+    const member = await add(h, 'Mia', account, true);
+    await guards(h, member, await accountOf(h, h.robin), true);
+    await h.inIt((tx) => tx.update(parentalConsents).set({ childAccountId: account }));
+    return { account, member };
+  };
+
+  const byGuardian = (guardian: string, account: string) => ({ ...contextOf(account), guardian });
+
+  const page = async (context: Parameters<typeof accountDeletionOf>[0]) => {
+    const result = await accountDeletionOf(context);
+    if (!result.ok) throw new Error(result.error);
+    return result;
+  };
+
+  const eraseFor = async (guardian: string, account: string) => {
+    const context = byGuardian(guardian, account);
+    const { expected } = await page(context);
+    return deleteAccount(context, { shownAs: 'former member', expected });
+  };
+
+  it('leaves the profile in the household, with its history, birth date, guardian and consent', async () => {
+    const h = await published();
+    const robin = await accountOf(h, h.robin);
+    const { account, member } = await mia(h, [robin]);
+    await h.inIt((tx) =>
+      tx.update(assignments).set({ memberId: member }).where(eq(assignments.memberId, h.robin)),
+    );
+    const { householdId } = h;
+    await h.inIt(async (tx) => {
+      const [one, other] = await tx.select({ id: tasks.id }).from(tasks);
+      const second = other?.id ?? (await h.task('Bins', 5, 'weekly', '2026-10-08'));
+      await tx.insert(comparisons).values({
+        ...{ householdId, memberId: member, answeredAt: new Date() },
+        ...{ harderTaskId: one?.id ?? '', easierTaskId: second },
+      });
+      await tx.insert(notifications).values({
+        ...{ householdId, memberId: member, kind: 'plan.published', week, at: new Date() },
+      });
+    });
+    const plan = (await h.plan(week))?.rows;
+    const logged = await h.inIt((tx) => tx.select().from(activityLog));
+    expect(await page(byGuardian(robin, account))).toMatchObject({
+      households: [],
+      profiles: [{ household: 'Ash Lane', unguarded: false }],
+      unguardedElsewhere: false,
+      children: [],
+    });
+    expect(await eraseFor(robin, account)).toEqual({ ok: true });
+    expect(await exists(account)).toBe(false);
+    expect(await memberOf(h, member)).toMatchObject({
+      ...{ name: 'Mia', role: 'child', birthDate: '2016-03-01', leftAt: null },
+      ...{ accountId: null, formerAccountId: null, hadAccount: true },
+    });
+    expect((await h.plan(week))?.rows).toEqual(plan);
+    // What was only the child's goes (ADR-0012 §6).
+    const [answers, kept] = await h.inIt(async (tx) => [
+      await tx.select().from(comparisons),
+      await tx.select().from(notifications).where(eq(notifications.memberId, member)),
+    ]);
+    expect([answers, kept]).toEqual([[], []]);
+    expect(await h.inIt((tx) => tx.select().from(profileGuardians))).toMatchObject([
+      { memberId: member, accountId: robin },
+    ]);
+    // The record is the profile's again, so its year doesn't start.
+    expect(await h.inIt((tx) => tx.select().from(parentalConsents))).toMatchObject([
+      { memberId: member, childAccountId: null, givenBy: robin, profileDeletedAt: null },
+    ]);
+    // Not logged, and nobody is told (ADR-0018 §8).
+    expect(await h.inIt((tx) => tx.select().from(activityLog))).toEqual(logged);
+    expect(await h.inIt((tx) => tx.select().from(notifications))).toEqual(
+      expect.not.arrayContaining([expect.objectContaining({ subjectId: member })]),
+    );
+  });
+
+  it('empties the child’s former profiles at once, and no other child’s (ADR-0012 §5, clarification)', async () => {
+    const h = await published();
+    const [robin, alex] = [await accountOf(h, h.robin), await accountOf(h, h.alex)];
+    const { account, member } = await mia(h, [robin]);
+    const noa = await add(h, 'Noa', null, true);
+    await h.inIt((tx) => tx.update(members).set({ hadAccount: true }).where(eq(members.id, noa)));
+    const head = { ...h.head, queue, recentSignIn: true };
+    for (const child of [member, noa]) {
+      await guards(h, child, alex);
+      expect(await removeMember(head, { member: child })).toEqual({ ok: true });
+    }
+    expect(await eraseFor(robin, account)).toEqual({ ok: true });
+    expect(await memberOf(h, member)).toMatchObject({ name: '', birthDate: null });
+    expect(await memberOf(h, noa)).toMatchObject({ name: 'Noa', birthDate: '2016-03-01' });
+  });
+
+  it('is refused to anyone but its sole guardian with two factors, not in a recovery’s wait', async () => {
+    const [h, other] = [await published(), await published()];
+    const [robin, alex] = [await accountOf(h, h.robin), await accountOf(h, h.alex)];
+    const stranger = await accountOf(other, other.robin);
+    const { account } = await mia(h, [robin]);
+    const refused = { ok: false, error: 'not-allowed' };
+    const tries = async (guardian: string, expected: object, page = expected) => {
+      const context = byGuardian(guardian, account);
+      expect(await accountDeletionOf(context)).toEqual(page);
+      const input = { shownAs: 'former member', expected: '', shownAgain: 2 };
+      expect(await deleteAccount(context, input)).toEqual(expected);
+      expect(await exists(account)).toBe(true);
+    };
+    await tries(alex, refused);
+    await tries(stranger, refused);
+    // Nor the child, while it is managed.
+    expect(await accountDeletionOf(contextOf(account))).toEqual(refused);
+    const waiting = { recoveredAt: new Date(), waitsUntil: new Date('2026-10-12T08:00:00Z') };
+    await db.update(accounts).set(waiting).where(eq(accounts.id, robin));
+    await tries(robin, refused);
+    await db
+      .update(accounts)
+      .set({ recoveredAt: null, waitsUntil: null })
+      .where(eq(accounts.id, robin));
+    // Every guardian has a say (ADR-0033).
+    await withPasskey(alex);
+    await db.insert(accountGuardians).values({ childId: account, guardianId: alex });
+    const guarded = { ok: false, error: 'guarded' };
+    await tries(robin, guarded, { ...guarded, unguardedElsewhere: false });
+    await tries(alex, guarded, { ...guarded, unguardedElsewhere: false });
+    await db.delete(accountGuardians).where(eq(accountGuardians.guardianId, alex));
+    // While the child's account is suspended, the operator does it (ADR-0018 §2).
+    await db.insert(suspensions).values({
+      ...{ accountId: account, reason: 'taken-over', caseNumber: '2026-2' },
+      suspendedAt: new Date('2026-10-09T07:00:00Z'),
+    });
+    await tries(robin, { ok: false, error: 'suspended' });
+    await db.delete(suspensions).where(eq(suspensions.accountId, account));
+    // Nor without two factors (ADR-0010 §3).
+    const keys = await db.delete(passkeys).where(eq(passkeys.userId, robin)).returning();
+    await tries(robin, refused);
+    await db.insert(passkeys).values(keys);
+    // And a recent sign-in.
+    const old = { ...byGuardian(robin, account), recentSignIn: false };
+    expect(await accountDeletionOf(old)).toMatchObject({ ok: true, confirm: true });
+    expect(await deleteAccount(old, { shownAs: 'former member', expected: '' })).toEqual({
+      ok: false,
+      error: 'not-recent',
+    });
+    expect(await eraseFor(robin, account)).toEqual({ ok: true });
+  });
+
+  it('is refused when a guardian joins, it is suspended or the child takes it over, at that moment', async () => {
+    const h = await published();
+    const [robin, alex] = [await accountOf(h, h.robin), await accountOf(h, h.alex)];
+    const { account, member } = await mia(h, [robin]);
+    const context = byGuardian(robin, account);
+    const { expected } = await page(context);
+    const during = (change: (tx: Transaction) => Promise<unknown>) => ({
+      ...context,
+      holdAccount: async (tx: Transaction) => {
+        const held = await context.holdAccount(tx);
+        await change(tx);
+        return held;
+      },
+    });
+    const input = { shownAs: 'former member', expected };
+    const joining = during((tx) =>
+      tx.insert(accountGuardians).values({ childId: account, guardianId: alex }),
+    );
+    expect(await deleteAccount(joining, input)).toEqual({ ok: false, error: 'guarded' });
+    const suspending = during((tx) =>
+      tx.insert(suspensions).values({
+        ...{ accountId: account, reason: 'taken-over', caseNumber: '2026-3' },
+        suspendedAt: new Date('2026-10-09T07:00:00Z'),
+      }),
+    );
+    expect(await deleteAccount(suspending, input)).toEqual({ ok: false, error: 'suspended' });
+    const taking = during(async (tx) => {
+      await tx.delete(accountGuardians).where(eq(accountGuardians.childId, account));
+      const own = { managed: false, email: `mia-${account}@example.org` };
+      await tx.update(accounts).set(own).where(eq(accounts.id, account));
+    });
+    expect(await deleteAccount(taking, input)).toEqual({ ok: false, error: 'not-allowed' });
+    expect(await memberOf(h, member)).toMatchObject({ accountId: account });
+  });
+
+  it('tells a guardian of other households only whether one is left without a guardian', async () => {
+    const [ash, birch, cedar] = [await published(), await published(), await published()];
+    const robin = await accountOf(ash, ash.robin);
+    const { account } = await mia(ash, [robin]);
+    const inBirch = await add(birch, 'Mia', account, true);
+    const inCedar = await add(cedar, 'Mia', account, true);
+    await guards(birch, inBirch, await accountOf(birch, birch.robin));
+    const leaver = await accountOf(cedar, cedar.robin);
+    await guards(cedar, inCedar, leaver);
+    // Two households they aren't in, both with a guardian.
+    const before = await page(byGuardian(robin, account));
+    expect(before).toMatchObject({
+      profiles: [{ household: 'Ash Lane', unguarded: false }],
+      unguardedElsewhere: false,
+    });
+    await cedar.inIt((tx) => tx.delete(profileGuardians));
+    // The page is shown again, and says so once, for all of them.
+    const { expected } = before;
+    expect(
+      await deleteAccount(byGuardian(robin, account), { shownAs: 'former member', expected }),
+    ).toEqual({ ok: false, error: 'changed' });
+    expect(await page(byGuardian(robin, account))).toMatchObject({
+      profiles: [{ household: 'Ash Lane', unguarded: false }],
+      unguardedElsewhere: true,
+    });
+    expect(await eraseFor(robin, account)).toEqual({ ok: true });
+    expect(await memberOf(cedar, inCedar)).toMatchObject({ leftAt: null, accountId: null });
+    // Nobody guards a profile in a household they aren't in because of it.
+    expect(await cedar.inIt((tx) => tx.select().from(profileGuardians))).toEqual([]);
+    expect(await birch.inIt((tx) => tx.select().from(profileGuardians))).toHaveLength(1);
+  });
+
+  it.each(['their guardian', 'the operator'])(
+    'by %s, keeps each of its guardians guarding the profile where they are a member (ADR-0010 §10)',
+    async (who) => {
+      const h = await published();
+      const [robin, alex] = [await accountOf(h, h.robin), await accountOf(h, h.alex)];
+      await withPasskey(alex);
+      const operator = who === 'the operator';
+      // Alex guards the account but not yet the profile, which Robin does.
+      const { account, member } = await mia(h, operator ? [robin, alex] : [alex]);
+      const context = operator
+        ? { ...contextOf(account), byOperator: true }
+        : byGuardian(alex, account);
+      await h.inIt((tx) =>
+        tx.delete(profileGuardians).where(eq(profileGuardians.accountId, robin)),
+      );
+      const shown = await page(context);
+      expect(shown.profiles).toEqual([{ household: 'Ash Lane', unguarded: false }]);
+      const input = { shownAs: 'former member', expected: shown.expected };
+      expect(await deleteAccount(context, input)).toEqual({ ok: true });
+      const kept = await h.inIt((tx) => tx.select().from(profileGuardians));
+      expect(kept.every(({ memberId }) => memberId === member)).toBe(true);
+      expect(kept.map(({ accountId }) => accountId).sort()).toEqual(
+        (operator ? [robin, alex] : [alex]).sort(),
+      );
+    },
+  );
+
+  it('is the child’s own to do once the account is, without asking a guardian', async () => {
+    const h = await published();
+    const { account, member } = await mia(h, []);
+    const own = { managed: false, email: `mia-${account}@example.org` };
+    await db.update(accounts).set(own).where(eq(accounts.id, account));
+    expect(await accountDeletionOf(byGuardian(await accountOf(h, h.robin), account))).toEqual({
+      ok: false,
+      error: 'not-allowed',
+    });
+    expect(await pageOf(account)).toMatchObject({
+      households: [],
+      profiles: [{ household: 'Ash Lane', unguarded: false }],
+    });
+    expect(await erase(account)).toEqual({ ok: true });
+    expect(await memberOf(h, member)).toMatchObject({ name: 'Mia', leftAt: null, accountId: null });
+  });
+
+  it('starts the year of the consent of a profile that is gone (ADR-0012 §5)', async () => {
+    const h = await published();
+    const robin = await accountOf(h, h.robin);
+    const { account, member } = await mia(h, [robin]);
+    const deletedAt = new Date('2026-10-01T08:00:00Z');
+    await h.inIt(async (tx) => {
+      const gone = { memberId: null, childName: 'Mia', profileDeletedAt: deletedAt };
+      await tx.update(parentalConsents).set(gone);
+      await tx.delete(profileGuardians);
+      await tx.delete(members).where(eq(members.id, member));
+    });
+    expect(await eraseFor(robin, account)).toEqual({ ok: true });
+    expect(await h.inIt((tx) => tx.select().from(parentalConsents))).toMatchObject([
+      { childName: 'Mia', profileDeletedAt: new Date('2026-10-09T08:00:00Z') },
+    ]);
   });
 });

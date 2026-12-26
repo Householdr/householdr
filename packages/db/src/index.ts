@@ -13,14 +13,17 @@ export {
 export {
   accountDataHouseholds,
   accountHouseholds,
+  childConsentHouseholds,
   closedHouseholds,
   deletedProfileHouseholds,
   accountSuspended,
   householdPaused,
+  isSuspended,
   invitationHousehold,
   openHouseholds,
-  unopenedHouseholds,
+  ownAddress,
   startedHouseholds,
+  unopenedHouseholds,
 } from './lookups';
 export { migrate } from './migrate';
 export {
@@ -36,4 +39,5 @@ export {
 export { passes, refusedBy } from './refusals';
 export { atVersion, nextVersion } from './versioned';
 export * from './auth-schema';
+export * from './guardian-schema';
 export * from './schema';

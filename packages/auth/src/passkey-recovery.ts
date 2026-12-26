@@ -13,29 +13,36 @@ import { accountRecovering, hashOf, resetLinkId } from './links';
 import { challengeHeaders } from './passkey-sign-up';
 import type { PasskeysContext } from './passkeys';
 import { checkLinkCode, linkAccount, linkCode, type LinkCodeFailure } from './password-reset';
-import type { NewCodes } from './recovery-codes';
+import { giveFirstRecoveryCodes, type NewCodes } from './recovery-codes';
 import type { Client, SignInContext } from './sign-in';
 import { knowOnlyThisBrowser } from './known-browsers';
+import { hasNoWayIn, waysIn } from './ways-in';
 
 /**
  * Whether the reset link with `token` can also register a new passkey: it still works, and its
- * account has a passkey, which its holder may have lost (ADR-0010 §8).
+ * account has a passkey, which its holder may have lost, or no way to sign in at all, as after a
+ * child took it over (ADR-0010 §7, §8, clarifications).
  */
 export async function recoversPasskey(
   context: Pick<SignInContext, 'auth' | 'db' | 'clock'>,
   token: string | undefined,
 ): Promise<boolean> {
   const link = await linkAccount(context, token);
-  return link !== null && (await hasPasskey(context, link.accountId));
+  return link !== null && (await mayRegister(context, link.accountId));
 }
 
-async function hasPasskey({ db }: Pick<SignInContext, 'db'>, accountId: string) {
-  const [passkey] = await db
-    .select({ id: passkeys.id })
-    .from(passkeys)
-    .where(eq(passkeys.userId, accountId))
-    .limit(1);
-  return passkey !== undefined;
+/** Whether what the reset link with `token` makes is its account's first way to sign in. */
+export async function makesFirstWayIn(
+  context: Pick<SignInContext, 'auth' | 'db' | 'clock'>,
+  token: string | undefined,
+): Promise<boolean> {
+  const link = await linkAccount(context, token);
+  return link !== null && (await hasNoWayIn(context.db, link.accountId));
+}
+
+async function mayRegister({ db }: Pick<SignInContext, 'db'>, accountId: string) {
+  const { passkey, password } = await waysIn(db, accountId);
+  return passkey || !password;
 }
 
 /** How long a challenge for the new passkey works: as long as the library's own. */
@@ -51,15 +58,16 @@ const recoveryChallengeValue = (accountId: string, token: string, code: boolean)
 type RecoveryOptionsResult =
   /** What the browser needs to make the passkey, and the cookie that keeps its challenge. */
   | ({ ok: true; options: unknown; cookies: Cookie[] } & NewCodes)
-  /** The link was used already, has expired, or never was one; or its account has no passkey. */
+  /** The link was used already, has expired, or never was one; or its account has only a password. */
   | { ok: false; error: 'expired' }
   | LinkCodeFailure;
 
 /**
- * Starts registering a new passkey with the token of a reset link, for someone who lost theirs
- * (ADR-0010 §8): a challenge for the browser, which works once and for five minutes, and only with
- * this link. If the account has two-factor on, it needs a code from the app or a recovery code
- * first, as a new password does, checked and counted in the same way. The link stays as it is.
+ * Starts registering a new passkey with the token of a reset link, for someone who lost theirs or has
+ * no way to sign in yet (ADR-0010 §8): a challenge for the browser, which works once and for five
+ * minutes, and only with this link. If the account has two-factor on, it needs a code from the app
+ * or a recovery code first, as a new password does, checked and counted in the same way. The link
+ * stays as it is.
  */
 export async function recoveryPasskeyOptions(
   context: PasskeysContext,
@@ -67,7 +75,7 @@ export async function recoveryPasskeyOptions(
   input: { code?: unknown },
 ): Promise<RecoveryOptionsResult> {
   const link = await linkAccount(context, token);
-  if (!token || !link || !(await hasPasskey(context, link.accountId))) {
+  if (!token || !link || !(await mayRegister(context, link.accountId))) {
     return { ok: false, error: 'expired' };
   }
   const { accountId } = link;
@@ -131,7 +139,8 @@ class NotRecovered extends Error {
  * reset link, or the recovery code in its place (ADR-0030 §1), which it uses up (ADR-0010 §8). It
  * ends every session of the account and a change of its address under way, and e-mails the member,
  * as a new password does; nobody is signed in by it. A link by e-mail also undoes a recovery with a
- * code of the last 7 days (ADR-0030 §2). It is all one change: if it fails, the link and the
+ * code of the last 7 days (ADR-0030 §2). An account without recovery codes gets ten with its
+ * first way in (§1). It is all one change: if it fails, the link and the
  * sessions stay, and no passkey is kept.
  */
 export async function recoverWithPasskey(
@@ -163,6 +172,7 @@ export async function recoverWithPasskey(
       // From here on no session starts, and a change that puts one in place of another is done.
       const { totp } = await holdAccount(tx, accountId);
       if (totp && !withCode) throw new NotRecovered('needs-code');
+      const first = await hasNoWayIn(tx, accountId);
       // The library works through this transaction too.
       const auth = createAuth({ db: tx, ...librarySettings(context.auth), clearExpired: false });
       const codes = byCode
@@ -193,7 +203,7 @@ export async function recoverWithPasskey(
       );
       // Signing in here next brings no second e-mail (ADR-0010 §2, clarification).
       await knowOnlyThisBrowser({ ...context, db: tx }, accountId, client);
-      return codes;
+      return first ? { ...codes, ...(await giveFirstRecoveryCodes(tx, accountId)) } : codes;
     });
   } catch (error) {
     if (error instanceof NotRecovered) return { ok: false, error: error.reason };

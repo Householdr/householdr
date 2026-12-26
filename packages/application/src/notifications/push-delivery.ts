@@ -41,7 +41,7 @@ interface PushJob {
 }
 
 /** How long a push that failed waits before it is tried again (ADR-0014 §7). */
-const retryAfter = Temporal.Duration.from({ minutes: 5 });
+export const retryAfter = Temporal.Duration.from({ minutes: 5 });
 /** How long the times pushes were sent are kept (ADR-0012 §2, clarification). */
 const sentKept = Temporal.Duration.from({ hours: 48 });
 
@@ -236,17 +236,7 @@ export async function pushSent(
   const now = context.clock.now();
   const of = (outcome: PushOutcome) =>
     job.outcomes.filter((o) => o.outcome === outcome).map((o) => o.endpoint);
-  const gone = of('gone');
-  if (gone.length > 0) {
-    await context.db
-      .delete(pushSubscriptions)
-      .where(
-        and(
-          eq(pushSubscriptions.accountId, job.account),
-          inArray(pushSubscriptions.endpoint, gone),
-        ),
-      );
-  }
+  await forgetGone(context.db, job.account, job.outcomes);
   if (of('sent').length > 0) return;
   await inHousehold(context.db, job.household, async (tx) => {
     const id = job.notification;
@@ -265,6 +255,21 @@ export async function pushSent(
         .where(and(eq(notifications.id, id), isNotNull(notifications.emailAfter)));
     }
   });
+}
+
+/** Deletes the account's subscriptions that the push service no longer knows (ADR-0014 §7). */
+export async function forgetGone(
+  db: Database,
+  account: string,
+  outcomes: readonly { endpoint: string; outcome: PushOutcome }[],
+) {
+  const gone = outcomes.filter((one) => one.outcome === 'gone').map((one) => one.endpoint);
+  if (gone.length === 0) return;
+  await db
+    .delete(pushSubscriptions)
+    .where(
+      and(eq(pushSubscriptions.accountId, account), inArray(pushSubscriptions.endpoint, gone)),
+    );
 }
 
 /**

@@ -13,7 +13,8 @@ async function removingContext(locals: App.Locals) {
   if (!locals.membership || !locals.session) error(404);
   const context = await authContext();
   const recentSignIn = await signedInRecently(context, locals.session);
-  return { db: context.db, clock: context.clock, ...locals.membership, recentSignIn };
+  const { db, clock, queue } = context;
+  return { db, clock, queue, ...locals.membership, recentSignIn };
 }
 
 /** The member a head is asked to confirm removing (ADR-0005 §4, ADR-0018 §4). */

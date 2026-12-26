@@ -5,7 +5,11 @@ import {
   type HouseholdClosedEmail,
 } from '@householdr/application';
 import { settableFlags } from '@householdr/application/testing';
-import { addTestChild, createTestAccount, testSignInContext } from '@householdr/auth/testing';
+import {
+  addTestChildOfTheirOwn,
+  createTestAccount,
+  testSignInContext,
+} from '@householdr/auth/testing';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { closedEmail } from './household-closed-emails';
 import { workQueues } from './index';
@@ -96,8 +100,8 @@ const closedHousehold = async () => {
   if (!created.ok) throw new Error('No household');
   const { householdId } = created;
   const [mia, sam] = [`mia-${householdId}@example.org`, `sam-${householdId}@example.org`];
-  await addTestChild(auth, db, householdId, { name: 'Mia', email: mia });
-  await addTestChild(auth, db, householdId, { name: 'Sam', email: sam });
+  await addTestChildOfTheirOwn(auth, db, householdId, { name: 'Mia', email: mia });
+  await addTestChildOfTheirOwn(auth, db, householdId, { name: 'Sam', email: sam });
   const member = await membership({ db, clock }, account, householdId);
   if (!member) throw new Error('Not a member');
   const robin = { ...member, twoFactor: true };

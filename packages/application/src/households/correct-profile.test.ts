@@ -166,6 +166,7 @@ describe('correcting your own name (ADR-0012 §6)', () => {
       details: false,
       own: true,
       deletable: false,
+      ...{ guarded: false, asked: false },
     });
     expect(
       await correct(child, h.alex, { name: 'Lex', role: 'adult', birthDate: '2001-01-01' }),
@@ -185,6 +186,7 @@ describe('a head correcting a profile (ADR-0012 §6)', () => {
       details: true,
       own: false,
       deletable: true,
+      ...{ guarded: false, asked: false },
     });
     expect(
       await correct(h.head, kim, { name: 'Kimi', role: 'child', birthDate: '2015-03-01' }),
@@ -314,7 +316,7 @@ describe('a head correcting a profile (ADR-0012 §6)', () => {
     expect(await correct(h.head, sam, sent)).toMatchObject({ problems: ['adult'] });
   });
 
-  it('changes nothing of a child with an account, until managed accounts are built', async () => {
+  it('changes nothing of a child with an account, whose birth date is its guardians’', async () => {
     const h = await plannedHousehold(db);
     const birthDate = '2011-03-01';
     await h.inIt((tx) =>

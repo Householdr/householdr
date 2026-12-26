@@ -1,5 +1,5 @@
 import { type JobQueue } from '@householdr/application';
-import { recordingLogger } from '@householdr/application/testing';
+import { managedTestAccount, recordingLogger } from '@householdr/application/testing';
 import {
   createAuth,
   currentSession,
@@ -15,6 +15,7 @@ import {
   testAuthenticator,
   testPasskeyFactor,
   testPasswordFactor,
+  testSessionOf,
   testSignInContext,
   totpCode,
   turnOnTestTwoFactor,
@@ -78,6 +79,7 @@ const on = {
   passkeys: false,
   'two-factor': false,
   walkthrough: false,
+  'children-accounts': false,
   'child-approval': false,
   'offline-completions': false,
   'live-updates': true,
@@ -91,6 +93,7 @@ const loadFor = (locals: Partial<Locals>, address = 'https://householdr.example.
   load({
     locals: { flags: on, session: null, ...locals },
     url: new URL(address),
+    cookies: { get: () => undefined },
   } as unknown as Parameters<typeof load>[0]);
 
 /**
@@ -1071,5 +1074,79 @@ describe('the security page’s e-mail address (ADR-0010 §1, §2, §6)', () => 
   it('refuses a request without a session', async () => {
     const { thrown } = await submit('email', null, { email: 'new@example.org' });
     expect(isHttpError(thrown) && thrown.status).toBe(401);
+  });
+});
+
+describe('a child who takes over their account on the security page (ADR-0010 §7)', () => {
+  const released = { ...on, 'children-accounts': true, 'password-reset': true };
+  /** A child born on `birthDate`, signed in by an approval just now. */
+  const child = async (birthDate = '2008-01-01') => {
+    const id = await managedTestAccount(test.context.db, { birthDate });
+    return (await testSessionOf(test.context.auth, id)).session;
+  };
+  const offered = async (session: Locals['session'], flags = released) =>
+    (await loadFor({ session, flags })).takeOver;
+
+  it('is offered from the consent age, while released (CODE-20)', async () => {
+    const session = await child();
+    expect(await offered(session)).toEqual({ by: 'child', approved: true });
+    expect(await offered(session, { ...released, 'children-accounts': false })).toBeNull();
+    expect(await offered(session, { ...released, 'password-reset': false })).toBeNull();
+    expect(await offered(await child('2016-01-01'))).toBeNull();
+    expect(await offered(await signedIn())).toBeNull();
+  });
+
+  it('is offered to someone who turned 18 as an adult’s', async () => {
+    const session = await child();
+    await test.context.db.$client.query(
+      'update auth.accounts set birth_date = null where id = $1',
+      [session.accountId],
+    );
+    expect(await offered(session)).toEqual({ by: 'adult', approved: true });
+  });
+
+  it('is told what signing out here takes, unlike someone with an account of their own', async () => {
+    const said = async (session: Locals['session']) =>
+      (await loadFor({ session, flags: released })).signingOut;
+    const session = await child('2016-01-01');
+    expect(await said(session)).toBe('child');
+    await test.context.db.$client.query(
+      'update auth.accounts set birth_date = null where id = $1',
+      [session.accountId],
+    );
+    expect(await said(session)).toBe('adult');
+    expect(await said(await signedIn())).toBeNull();
+  });
+
+  it('sends the link, or says why not', async () => {
+    const session = await child();
+    const send = async (email: string, flags = released) =>
+      submit('takeOver', session, { email }, flags);
+    expect((await send('mia@example.org')).returned).toEqual({
+      takeOver: 'sent',
+      to: 'mia@example.org',
+    });
+    const { returned } = await send('nowhere');
+    expect(isActionFailure(returned) && returned).toMatchObject({
+      status: 400,
+      data: { takeOver: 'invalid', typed: 'nowhere' },
+    });
+    const refused = await send('mia@example.org', on);
+    expect(isHttpError(refused.thrown, 403)).toBe(true);
+  });
+
+  it('asks for a passkey once the approval is over 10 minutes old (ADR-0028 §3)', async () => {
+    const session = await child();
+    const at = new Date(context.clock.now().subtract({ minutes: 11 }).epochMilliseconds);
+    await test.context.db.$client.query('update auth.sessions set created_at = $1 where id = $2', [
+      at,
+      session.id,
+    ]);
+    expect(await offered(session)).toEqual({ by: 'child', approved: false });
+    const { returned } = await submit('takeOver', session, { email: 'mia@example.org' }, released);
+    expect(isActionFailure(returned) && returned).toMatchObject({
+      status: 400,
+      data: { change: 'take-over', factor: 'factor', typed: 'mia@example.org' },
+    });
   });
 });

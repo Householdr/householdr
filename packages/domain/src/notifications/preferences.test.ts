@@ -6,6 +6,8 @@ import {
   channelsWith,
   defaultPreferences,
   isChosen,
+  managedCategories,
+  managedPreferences,
   notificationCategories,
   withoutEmail,
 } from './preferences';
@@ -107,6 +109,22 @@ describe('channelsWith (ADR-0014 §3, clarification)', () => {
       'came-of-age': 'push',
     });
     expect(channelsWith({})).toEqual(defaultPreferences.channels);
+  });
+});
+
+describe('managedPreferences (ADR-0014 §3)', () => {
+  it('keep a child’s notifications in the app until a guardian chooses push, without e-mail', () => {
+    expect(new Set(Object.values(managedPreferences.channels))).toEqual(new Set(['app']));
+    expect(managedPreferences.quietHours).toEqual(defaultPreferences.quietHours);
+    expect(managedPreferences.emailFallback).toBe(false);
+    expect(channelsWith({ reminders: 'push' }, managedPreferences)).toEqual({
+      ...managedPreferences.channels,
+      reminders: 'push',
+    });
+  });
+
+  it('leave out what only heads get', () => {
+    expect(managedCategories).toEqual(['plan.published', 'reminders', 'plan.changed', 'swaps']);
   });
 });
 

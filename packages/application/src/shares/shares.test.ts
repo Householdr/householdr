@@ -14,7 +14,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { householdActivity } from '../households/activity';
 import { createHousehold } from '../households/create-household';
 import { membership, type HouseholdContext } from '../households/membership';
-import { settableClock, startWithTask } from '../testing';
+import { managedTestAccount, settableClock, startWithTask } from '../testing';
 import { changeShare, householdShares } from './shares';
 import { addTemporaryShare, removeTemporaryShare } from './temporary-shares';
 
@@ -206,6 +206,13 @@ describe('householdShares (ADR-0001 §4, ADR-0018 §4)', () => {
       [kim, 29],
     ]);
     expect(result.mayChange).toBe(false);
+    // The same once Kim has an account, which has the guardians then (§9).
+    const child = await managedTestAccount(db, { guardians: [accountId] });
+    await inHousehold(db, adult.householdId, async (tx) => {
+      await tx.delete(profileGuardians);
+      await tx.update(members).set({ accountId: child }).where(eq(members.id, kim));
+    });
+    expect(await householdShares(adult)).toEqual(result);
   });
 
   it('moves a child’s share on at the week of their birthday, in the household’s time zone', async () => {

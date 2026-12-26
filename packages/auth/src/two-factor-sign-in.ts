@@ -4,6 +4,7 @@ import {
   countAllowed,
   countAttempt,
   forgetCount,
+  isSuspended,
   twoFactors,
   withdrawAttempt,
   type Database,
@@ -26,7 +27,6 @@ import {
   type UseOptions,
 } from './recovery-codes';
 import type { Client, SignInContext, StartedSession } from './sign-in';
-import { isSuspended } from './suspension';
 import { stepCookie, stepIn, stepOf } from './two-factor-step';
 import { forgetFailuresAfter, signInWaits, waitAfter } from './waits';
 

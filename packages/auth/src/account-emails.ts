@@ -1,18 +1,27 @@
 import { randomBytes } from 'node:crypto';
-import { householdWarned, householdWarning, type Clock } from '@householdr/application';
+import {
+  guardiansOf,
+  householdWarned,
+  householdWarning,
+  tellGuardian,
+  type Clock,
+} from '@householdr/application';
 import {
   accountEmails,
+  accountGuardians,
   accounts,
   accountSuspended,
+  ownAddress,
   queueJob,
   type AccountEmailKind,
   type Database,
+  type GuardianEmailKind,
   type JobQueue,
   type LinkKind,
   type Transaction,
   verifications,
 } from '@householdr/db';
-import { and, eq, like, lt } from 'drizzle-orm';
+import { and, eq, inArray, like, lt, ne } from 'drizzle-orm';
 import { accountWarned, accountWarning } from './account-warning';
 import { createAuth, type Auth } from './auth';
 import type { CounterKey } from './counter-keys';
@@ -51,10 +60,15 @@ export type AccountEmail =
   | {
       kind: Exclude<
         AccountEmailKind,
-        LinkKind | 'email-changed' | 'data-export-ready' | Warning['kind']
+        LinkKind | 'email-changed' | 'data-export-ready' | GuardianEmailKind | Warning['kind']
       >;
       to: string;
     }
+  /**
+   * What happened to a child's managed account, to one of its guardians, with a link to the page of
+   * their children's devices. It names neither the child nor a household (ADR-0014 §2).
+   */
+  | { kind: GuardianEmailKind; to: string; link: string }
   /**
    * The same of the e-mail address, to the previous one, with the account's id as the reference to
    * report it with (ADR-0028 §2, clarification).
@@ -79,7 +93,17 @@ export type Warning = {
   deletionDay: string;
   keep: string;
 } & (
-  { kind: 'account-inactive' } | { kind: 'household-inactive'; household: string; name: string }
+  | {
+      kind: 'account-inactive';
+      /** Whether it is a child's own, whose profile stays in its households (ADR-0010 §10). */
+      child: boolean;
+    }
+  /**
+   * To a guardian, of child's managed account `account`. It names neither the child nor a household
+   * (ADR-0033).
+   */
+  | { kind: 'child-inactive' }
+  | { kind: 'household-inactive'; household: string; name: string }
 );
 
 /**
@@ -103,14 +127,23 @@ async function queueEmail(
   return written.id;
 }
 
-/** Queues an account e-mail to `accountId` inside `tx` (ADR-0014 §7, clarification). */
+/**
+ * Queues an account e-mail to `accountId` inside `tx` (ADR-0014 §7, clarification). One about a
+ * managed account goes to its guardians (`passToGuardians`).
+ */
 export function queueAccountEmail(
   tx: Transaction,
   queue: JobQueue,
   accountId: string,
   kind: Exclude<
     AccountEmailKind,
-    'sign-up' | 'email-change' | 'email-changed' | 'household-inactive'
+    | 'sign-up'
+    | 'email-change'
+    | 'email-changed'
+    | 'household-inactive'
+    | 'child-inactive'
+    | 'child-took-over'
+    | GuardianEmailKind
   >,
 ) {
   return queueEmail(tx, queue, { kind, accountId });
@@ -177,23 +210,40 @@ export async function prepareAccountEmail(
       kind: accountEmails.kind,
       address: accountEmails.email,
       household: accountEmails.householdId,
+      child: accountEmails.childId,
       accountId: accounts.id,
-      to: accounts.email,
+      to: ownAddress,
       culture: accounts.culture,
+      birthDate: accounts.birthDate,
       suspended: accountSuspended(accounts.id),
     })
     .from(accountEmails)
     .leftJoin(accounts, eq(accounts.id, accountEmails.accountId))
     .where(eq(accountEmails.id, id));
   if (!row) return null;
-  const { kind, address, accountId, to, culture, household } = row;
+  const { kind, address, accountId, to, culture, household, child } = row;
   if (kind === 'sign-up') return address ? signUpEmail(context, id, address) : null;
   // Nothing is sent to a suspended account (ADR-0014 §2, clarification).
-  if (!to || !accountId || !culture || row.suspended) return null;
+  if (!accountId || row.suspended) return null;
+  // Also for a managed account, whose child takes it over with that address (ADR-0010 §7).
+  if (kind === 'email-change') {
+    return address ? emailChangeEmail(context, { id, accountId, email: address }) : null;
+  }
+  // Nor to a managed one, which has no address of its own (ADR-0010 §7, clarification).
+  if (!to || !culture) return null;
   if (kind === 'account-inactive') {
     const deletionDay = await accountWarning(context, accountId);
     const keep = `${origin(context.auth)}/sign-in`;
-    return deletionDay ? { kind, to, account: accountId, culture, deletionDay, keep } : null;
+    if (!deletionDay) return null;
+    const ofChild = row.birthDate !== null;
+    return { kind, to, account: accountId, culture, deletionDay, keep, child: ofChild };
+  }
+  if (kind === 'child-inactive') {
+    // Not to someone who isn't its guardian any more.
+    if (!child || !(await guardiansOf(context.db, child)).includes(accountId)) return null;
+    const deletionDay = await accountWarning(context, child);
+    const keep = `${origin(context.auth)}/children`;
+    return deletionDay ? { kind, to, account: child, culture, deletionDay, keep } : null;
   }
   if (kind === 'household-inactive') {
     const about = household && (await householdWarning(context, { household, account: accountId }));
@@ -201,14 +251,77 @@ export async function prepareAccountEmail(
     const keep = `${origin(context.auth)}/households/${household}`;
     return { kind, to, account: accountId, culture, household, keep, ...about };
   }
-  if (kind === 'email-change') {
-    return address ? emailChangeEmail(context, { id, accountId, email: address }) : null;
-  }
   // To the previous address, which the account no longer has (ADR-0014 §2).
   if (kind === 'email-changed') return address ? { kind, to: address, account: accountId } : null;
   if (kind === 'data-export-ready') return { kind, to, link: `${origin(context.auth)}/account` };
   if (kind === 'password-reset') return resetEmail(context, accountId);
+  if (isGuardianEmail(kind)) return { kind, to, link: `${origin(context.auth)}/children` };
   return { kind, to };
+}
+
+/** What the guardians are e-mailed for each e-mail about a child's managed account. */
+const toGuardians: Partial<
+  Record<AccountEmailKind, GuardianEmailKind | 'child-removed' | 'child-inactive'>
+> = {
+  'device-approved': 'child-device-approved',
+  'passkey-added': 'child-passkey-added',
+  'passkey-removed': 'child-passkey-removed',
+  'new-browser': 'child-new-browser',
+  'account-unlinked': 'child-unlinked',
+  'child-removed': 'child-removed',
+  'account-inactive': 'child-inactive',
+};
+
+const guardianEmails = new Set<AccountEmailKind>(Object.values(toGuardians));
+/** Whether it links to the guardians' page: not that a child was removed, which changes no device. */
+const isGuardianEmail = (kind: AccountEmailKind): kind is GuardianEmailKind =>
+  kind === 'guardians-asked' ||
+  kind === 'guardian-joined' ||
+  kind === 'guardian-left' ||
+  (kind !== 'child-removed' && guardianEmails.has(kind));
+
+/**
+ * Passes the account e-mail of the row `id` on to the guardians, if it is about a child's managed
+ * account, which has no address of its own (ADR-0010 §7, ADR-0014 §2): each guardian gets one of
+ * their own, tried again on its own, in place of the child's. It is done as the e-mail goes out, so
+ * a change that holds the child's account never waits for a guardian's. The link to take the account
+ * over is the child's, and stays.
+ */
+export async function passToGuardians(
+  { db, queue, clock }: { db: Database; queue: JobQueue; clock: Clock },
+  id: string,
+): Promise<void> {
+  await db.transaction(async (tx) => {
+    const managed = tx.select({ id: accounts.id }).from(accounts).where(eq(accounts.managed, true));
+    const [row] = await tx
+      .delete(accountEmails)
+      .where(
+        and(
+          eq(accountEmails.id, id),
+          inArray(accountEmails.accountId, managed),
+          ne(accountEmails.kind, 'email-change'),
+        ),
+      )
+      .returning({ kind: accountEmails.kind, child: accountEmails.accountId });
+    if (!row?.child) return;
+    const kind = toGuardians[row.kind];
+    const guardians = kind
+      ? await tx
+          .select({ id: accountGuardians.guardianId })
+          .from(accountGuardians)
+          .where(eq(accountGuardians.childId, row.child))
+          .orderBy(accountGuardians.guardianId)
+      : [];
+    for (const guardian of guardians) {
+      if (kind === 'child-removed') {
+        await tellGuardian(tx, { queue, clock }, guardian.id, kind);
+        continue;
+      }
+      // Only the warning needs to know which child it is about, to say when and whether it still is.
+      const about = kind === 'child-inactive' ? { childId: row.child } : {};
+      if (kind) await queueEmail(tx, queue, { kind, accountId: guardian.id, ...about });
+    }
+  });
 }
 
 /**
@@ -225,19 +338,25 @@ function resetEmail(context: AccountEmailContext, accountId: string) {
       .where(eq(accounts.id, accountId))
       .for('share');
     if (!account) return null;
-    const auth = createAuth({ db: tx, ...librarySettings(context.auth) });
-    const link: Link = { purpose: 'password-reset' };
-    // It lasts 30 minutes and works once (ADR-0010 §8).
-    await linkInTheMaking.run(link, () =>
-      auth.api.requestPasswordReset({ body: { email: account.email } }),
-    );
-    if (!link.token) throw new Error('The library made no reset link.');
+    const token = await resetToken(tx, context.auth, account.email);
     return {
       kind: 'password-reset',
       to: account.email,
-      link: `${origin(context.auth)}/reset-password/${link.token}`,
+      link: `${origin(context.auth)}/reset-password/${token}`,
     };
   });
+}
+
+/**
+ * The token of a new reset link for the account with the address `email`, made inside `tx`. It lasts
+ * 30 minutes and works once (ADR-0010 §8).
+ */
+export async function resetToken(tx: Transaction, auth: Auth, email: string): Promise<string> {
+  const library = createAuth({ db: tx, ...librarySettings(auth), clearExpired: false });
+  const link: Link = { purpose: 'password-reset' };
+  await linkInTheMaking.run(link, () => library.api.requestPasswordReset({ body: { email } }));
+  if (!link.token) throw new Error('The library made no reset link.');
+  return link.token;
 }
 
 /** How long a link to sign up works, from when it is sent (ADR-0010 §1, clarification). */
@@ -364,7 +483,7 @@ export async function accountEmailSent(
   id: string,
   email: AccountEmail,
 ) {
-  if (email.kind === 'account-inactive') {
+  if (email.kind === 'account-inactive' || email.kind === 'child-inactive') {
     await accountWarned(context, email.account, email.deletionDay);
   } else if (email.kind === 'household-inactive') {
     await householdWarned(context, email, email.deletionDay);

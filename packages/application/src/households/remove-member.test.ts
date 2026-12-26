@@ -1,4 +1,7 @@
 import {
+  accountEmails,
+  accountPushes,
+  accounts,
   activityLog,
   assignments,
   invitations,
@@ -10,13 +13,14 @@ import {
   tasks,
   type Database,
 } from '@householdr/db';
-import { testDatabase } from '@householdr/db/testing';
-import { desc, eq } from 'drizzle-orm';
+import { startTestQueue, testDatabase } from '@householdr/db/testing';
+import { desc, eq, inArray } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { draftPlan } from '../plans/draft-plan';
 import { publishPlan } from '../plans/publish-plan';
 import { proposeSwap } from '../plans/swaps';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
+import { managedTestAccount } from '../testing';
 import { editTask } from '../tasks/edit-task';
 import { taskToEdit } from '../tasks/task-to-edit';
 import { householdActivity } from './activity';
@@ -29,10 +33,15 @@ import { memberToRemove, removeMember } from './remove-member';
 
 let db: Database;
 let close: () => Promise<void>;
+let queue: Awaited<ReturnType<typeof startTestQueue>>;
 beforeAll(async () => {
   ({ db, close } = await testDatabase());
+  queue = await startTestQueue(db);
 });
-afterAll(() => close());
+afterAll(async () => {
+  await queue.stop({ graceful: false });
+  await close();
+});
 
 // The household's clock reads Thursday 8 October 2026, 10:00 in Brussels; weeks start on Mondays.
 const thisWeek = '2026-10-05';
@@ -49,6 +58,7 @@ async function started() {
 
 const recently = (context: HouseholdContext, recentSignIn = true) => ({
   ...context,
+  queue,
   recentSignIn,
 });
 
@@ -283,6 +293,86 @@ describe('removeMember (ADR-0005 §4, ADR-0018 §4)', () => {
     expect(log.ok && log.entries.map((e) => [e.action, e.subject])).toEqual([
       ['member.removed', null],
     ]);
+  });
+
+  it('e-mails about a child with a managed account, and about nobody else (ADR-0014 §2)', async () => {
+    const h = await started();
+    const child = await managedTestAccount(db);
+    const [kim, lee] = [await profile(h, 'Kim', true), await profile(h, 'Lee', true)];
+    await h.inIt((tx) => tx.update(members).set({ accountId: child }).where(eq(members.id, kim)));
+    const mails = () =>
+      db.select({ kind: accountEmails.kind, to: accountEmails.accountId }).from(accountEmails);
+    const old = { ...recently(h.head), recentSignIn: false };
+    expect(await removeMember(old, { member: kim })).toMatchObject({ ok: false });
+    for (const member of [h.alex, lee]) {
+      expect(await removeMember(recently(h.head), { member })).toEqual({ ok: true });
+    }
+    expect(await mails()).toEqual([]);
+    expect(await removeMember(recently(h.head), { member: kim })).toEqual({ ok: true });
+    // The worker passes it on to the child's guardians.
+    expect(await mails()).toEqual([{ kind: 'child-removed', to: child }]);
+    expect(await db.$count(accountPushes, eq(accountPushes.accountId, child))).toBe(0);
+  });
+
+  it('tells every guardian of the profile, by e-mail and push, once the account is the child’s own, also who removes them (ADR-0010 §7, §10)', async () => {
+    const h = await started();
+    const child = await managedTestAccount(db);
+    const own = { managed: false, email: `${child}@example.org`, emailVerified: true };
+    await db.update(accounts).set(own).where(eq(accounts.id, child));
+    const [guardian] = await db
+      .insert(accounts)
+      .values({ name: 'Sam', email: `${h.householdId}-guardian@example.org`, culture: 'en-BE' })
+      .returning({ id: accounts.id });
+    if (!guardian) throw new Error('No account');
+    const robin = (await row(h, h.robin))?.accountId;
+    if (!robin) throw new Error('No account');
+    const guardians = [guardian.id, robin].sort();
+    const kim = await profile(h, 'Kim', true);
+    await h.inIt(async (tx) => {
+      await tx.update(members).set({ accountId: child }).where(eq(members.id, kim));
+      const { householdId } = h;
+      await tx
+        .insert(profileGuardians)
+        .values(guardians.map((accountId) => ({ householdId, memberId: kim, accountId })));
+    });
+    expect(await removeMember(recently(h.head), { member: kim })).toEqual({ ok: true });
+    const mails = await db
+      .select({ kind: accountEmails.kind, to: accountEmails.accountId })
+      .from(accountEmails)
+      .where(inArray(accountEmails.accountId, [child, ...guardians]))
+      .orderBy(accountEmails.accountId);
+    expect(mails).toEqual(guardians.map((to) => ({ kind: 'child-removed', to })));
+    const pushes = await db
+      .select({ kind: accountPushes.kind, to: accountPushes.accountId })
+      .from(accountPushes)
+      .where(inArray(accountPushes.accountId, [child, ...guardians]))
+      .orderBy(accountPushes.accountId);
+    expect(pushes).toEqual(mails);
+  });
+
+  it('keeps the record of a guardian of a child with an account, who has nothing else to keep', async () => {
+    const h = await started();
+    const [account] = await db
+      .insert(accounts)
+      .values({ name: 'Sam', email: `${h.householdId}@example.org`, culture: 'en-BE' })
+      .returning({ id: accounts.id });
+    if (!account) throw new Error('No account');
+    const child = await managedTestAccount(db, { guardians: [account.id] });
+    const kim = await profile(h, 'Kim', true);
+    // Added after this week's plan was drafted.
+    const [sam] = await h.inIt(async (tx) => {
+      await tx.update(members).set({ accountId: child }).where(eq(members.id, kim));
+      return tx
+        .insert(members)
+        .values({
+          ...{ householdId: h.householdId, accountId: account.id },
+          ...{ name: 'Sam', role: 'adult' as const },
+        })
+        .returning({ id: members.id });
+    });
+    if (!sam) throw new Error('No member');
+    expect(await removeMember(recently(h.head), { member: sam.id })).toEqual({ ok: true });
+    expect(await row(h, sam.id)).toMatchObject({ leftAt: new Date('2026-10-08T08:00:00Z') });
   });
 });
 

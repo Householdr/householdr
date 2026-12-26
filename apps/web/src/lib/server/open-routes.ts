@@ -6,6 +6,8 @@ export const openRoutes = new Set([
   '/sign-in/two-factor',
   '/sign-in/device',
   '/sign-in/device/session',
+  // A child resting on this device goes on from the sign-in page (ADR-0010 §7, clarification).
+  '/change-child',
   // Where signing in to a suspended account leads; it says nothing of whose it is (ADR-0018 §8).
   '/suspended',
   // The link in a waiting device's QR code; the page it leads to needs a session (ADR-0010 §4).
@@ -25,6 +27,8 @@ export const openRoutes = new Set([
   '/invitation',
   '/invitation/passkey/options',
   '/invitation/passkey',
+  '/guardian-invitations/[token]',
+  '/guardian-invitation',
   '/health',
   // An e-mail's one-click unsubscribe works without signing in (ADR-0014 §6, clarification).
   '/unsubscribe/[token]',

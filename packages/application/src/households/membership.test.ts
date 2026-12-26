@@ -2,16 +2,18 @@ import {
   accounts,
   connect,
   credentials,
+  households,
   inHousehold,
   members,
   passkeys,
+  profileGuardians,
   type Database,
   type Transaction,
 } from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { settableClock } from '../testing';
+import { managedTestAccount, settableClock } from '../testing';
 import { createHousehold } from './create-household';
 import {
   accountHouseholdList,
@@ -176,6 +178,29 @@ describe('mayTurnOffTwoFactor (ADR-0010 §3)', () => {
     expect(await turnOff(robin)).toBe(true);
     await household(robin, 'Birch Court');
     expect(await turnOff(robin)).toBe(false);
+  });
+
+  it('refuses a guardian of a child’s account or profile, in no household that closed', async () => {
+    const ofAccount = await withTotp();
+    await managedTestAccount(db, { guardians: [ofAccount] });
+    expect(await turnOff(ofAccount)).toBe(false);
+    const ofProfile = await withTotp();
+    const id = await household(await newAccount());
+    await inHousehold(db, id, async (tx) => {
+      const [kim] = await tx
+        .insert(members)
+        .values({ householdId: id, name: 'Kim', role: 'child', birthDate: '2016-03-01' })
+        .returning({ id: members.id });
+      if (!kim) throw new Error('No Kim');
+      const guarded = { householdId: id, memberId: kim.id, accountId: ofProfile };
+      await tx.insert(profileGuardians).values(guarded);
+    });
+    // Not a member there, as a guardian needn't be (§9).
+    expect(await turnOff(ofProfile)).toBe(false);
+    expect(await removing(ofProfile, await addPasskey(ofProfile))).toBe(true);
+    await db.delete(passkeys).where(eq(passkeys.userId, ofProfile));
+    await inHousehold(db, id, (tx) => tx.update(households).set({ closedAt: new Date() }));
+    expect(await turnOff(ofProfile)).toBe(true);
   });
 
   it('lets an account that heads no household turn it off', async () => {

@@ -11,7 +11,7 @@ import { idleQueue, startTestQueue, testDatabase } from '@householdr/db/testing'
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { planningOf } from '../plans/planning';
-import { lockWaits, settableClock } from '../testing';
+import { lockWaits, managedTestAccount, settableClock } from '../testing';
 import { addAdult } from './add-adult';
 import { createHousehold } from './create-household';
 import { endMembership } from './end-membership';
@@ -252,6 +252,24 @@ describe('acceptInvitation (ADR-0010 §5)', () => {
     expect(await acceptInvitation({ db, clock: head.clock, queue }, unverified.id, token)).toEqual({
       ok: false,
       error: 'not-allowed',
+    });
+  });
+
+  it('turns away a child’s account, managed or their own, for an adult’s profile (ADR-0010 §7)', async () => {
+    const { head, kim } = await household();
+    const { token } = await linkFor(head, kim);
+    const { id: child } = await newAccount();
+    await db.update(accounts).set({ birthDate: '2012-03-02' }).where(eq(accounts.id, child));
+    for (const id of [child, await managedTestAccount(db)]) {
+      expect(await acceptInvitation({ db, clock: head.clock, queue }, id, token)).toEqual({
+        ok: false,
+        error: 'for-an-adult',
+      });
+    }
+    // Nobody joined, and the link still works for the adult it is for.
+    const sam = await newAccount();
+    expect(await acceptInvitation({ db, clock: head.clock, queue }, sam.id, token)).toMatchObject({
+      ok: true,
     });
   });
 

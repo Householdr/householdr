@@ -7,6 +7,7 @@ import {
   type KeyObject,
 } from 'node:crypto';
 import {
+  accountOf,
   addTask,
   completeOccurrence,
   createHousehold,
@@ -17,12 +18,14 @@ import {
   settlePlanWeek,
 } from '@householdr/application';
 import {
+  managedTestAccount,
   makeGrownAdultsIn,
   recordingLogger,
   settableClock,
   settableFlags,
 } from '@householdr/application/testing';
 import {
+  accountGuardians,
   absences,
   accountEmails,
   accounts,
@@ -32,6 +35,7 @@ import {
   households,
   inHousehold,
   members,
+  parentalConsents,
   notificationPreferences,
   notifications,
   passkeys,
@@ -54,7 +58,7 @@ import {
   type AccountEmailContext,
 } from './account-emails';
 import { createAuth, type Auth } from './auth';
-import type { Cookie } from './cookies';
+import { cookiesFrom, type Cookie } from './cookies';
 import { counterKeys } from './counter-keys';
 import { factorChallenge, type Factor, type FactorChange } from './factor';
 import { addPasskey, confirmAddingPasskey, passkeyOptions, type PasskeysContext } from './passkeys';
@@ -96,6 +100,24 @@ export async function createTestAccount(
 }
 
 /**
+ * Signs `accountId` in as a device that was approved does (ADR-0010 §4): its session, and the headers
+ * a browser sends with it. The only way in for a managed account without a passkey (§7).
+ */
+export async function testSessionOf(auth: Auth, accountId: string) {
+  const { headers } = await auth.api.startApprovedSession({
+    body: { accountId },
+    returnHeaders: true,
+  });
+  const cookies = cookiesFrom(headers).map(
+    ({ name, value }) => `${name}=${encodeURIComponent(value)}`,
+  );
+  const sent = new Headers({ cookie: cookies.join('; ') });
+  const { session } = await currentSession(auth, sent);
+  if (!session) throw new Error('No session');
+  return { session, headers: sent };
+}
+
+/**
  * Takes household `householdId` out of setup, with its first plan week starting on `firstWeek`,
  * as Start does (ADR-0007 §2, §3), for tests that need a started household without its draft or
  * its entry in the activity log. Its members joined before its first week, whatever the tests'
@@ -117,25 +139,45 @@ export async function setTestTimeZone(db: Database, householdId: string, timeZon
 }
 
 /**
- * Adds a child with an account to household `householdId`, as managed accounts will (ADR-0010 §7), and
- * returns the account's ID.
+ * Adds a child with a managed account (ADR-0010 §7) to household `householdId`, guarded by the accounts
+ * `guardians`, and returns the account's ID.
  */
 export async function addTestChild(
+  db: Database,
+  householdId: string,
+  guardians: readonly string[] = [],
+  birthDate = '2014-03-02',
+) {
+  const accountId = await managedTestAccount(db, { birthDate, guardians });
+  await inHousehold(db, householdId, async (tx) => {
+    const [profile] = await tx
+      .insert(members)
+      .values({ householdId, name: 'Mia', role: 'child', birthDate, accountId })
+      .returning({ id: members.id });
+    const [givenBy] = guardians;
+    if (!profile || givenBy === undefined) return;
+    await tx.insert(parentalConsents).values({
+      ...{ householdId, memberId: profile.id, childAccountId: accountId, givenBy },
+      ...{ givenAt: new Date(), text: 'I agree.', language: 'en' },
+    });
+  });
+  return accountId;
+}
+
+/** Adds a child who has made their account their own (ADR-0010 §7), at `email`, to a household. */
+export async function addTestChildOfTheirOwn(
   auth: Auth,
   db: Database,
   householdId: string,
-  { name = 'Mia', email = `child-${householdId}@example.org` } = {},
+  { name, email }: { name: string; email: string },
 ) {
-  const accountId = await createTestAccount(auth, {
-    email,
-    password: randomBytes(16).toString('base64'),
-  });
+  const password = randomBytes(16).toString('base64');
+  const accountId = await createTestAccount(auth, { email, password });
   await inHousehold(db, householdId, (tx) =>
     tx
       .insert(members)
       .values({ householdId, name, role: 'child', birthDate: '2014-03-02', accountId }),
   );
-  return accountId;
 }
 
 export { breakConnections, idleQueue, startTestQueue } from '@householdr/db/testing';
@@ -223,7 +265,7 @@ export async function testAccounts(url: string) {
         {
           db,
           actor: { account: account.id, twoFactor: true },
-          account: { id: account.id, managed: false, guardians: [] },
+          account: await accountOf(db, account.id),
         },
         {
           name,
@@ -384,14 +426,19 @@ export async function testAccounts(url: string) {
     },
     /**
      * Adds a child's profile named `name` to household `householdId`, born `birthDate` as
-     * `YYYY-MM-DD`, whose guardian is the account at `guardian` (ADR-0010 §1).
+     * `YYYY-MM-DD`, whose guardians are the accounts at `guardians` (ADR-0010 §1).
      */
-    addChild: async (householdId: string, name: string, birthDate: string, guardian: string) => {
-      const [account] = await db
+    addChild: async (
+      householdId: string,
+      name: string,
+      birthDate: string,
+      ...guardians: string[]
+    ) => {
+      const theirs = await db
         .select({ id: accounts.id })
         .from(accounts)
-        .where(eq(accounts.email, guardian));
-      if (!account) throw new Error('No such account');
+        .where(inArray(accounts.email, guardians));
+      if (theirs.length !== guardians.length) throw new Error('No such account');
       await inHousehold(db, householdId, async (tx) => {
         const [child] = await tx
           .insert(members)
@@ -400,8 +447,45 @@ export async function testAccounts(url: string) {
         if (!child) throw new Error('No child');
         await tx
           .insert(profileGuardians)
-          .values({ householdId, memberId: child.id, accountId: account.id });
+          .values(theirs.map(({ id }) => ({ householdId, memberId: child.id, accountId: id })));
       });
+    },
+    /**
+     * Makes the managed account of a child, Mia, guarded by the account at `guardian` (ADR-0010 §7),
+     * with a passkey, and signs it in on a device named `browser` on Android for each of `browsers`.
+     * The child is born on `birthDate`, or under every consent age, and has a profile in
+     * `household`, if one is given. The accounts at `others` guard it too.
+     */
+    addChildAccount: async (
+      guardian: string,
+      browsers: readonly string[],
+      {
+        birthDate,
+        household,
+        others = [],
+      }: { birthDate?: string; household?: string; others?: readonly string[] } = {},
+    ) => {
+      const [account] = await db
+        .select({ id: accounts.id })
+        .from(accounts)
+        .where(eq(accounts.email, guardian));
+      if (!account) throw new Error('No such account');
+      const child = household
+        ? await addTestChild(db, household, [account.id], birthDate)
+        : await managedTestAccount(db, { guardians: [account.id], birthDate });
+      await db.insert(accountGuardians).select(
+        db
+          .select({ childId: sql<string>`${child}::uuid`.as('child_id'), guardianId: accounts.id })
+          .from(accounts)
+          .where(inArray(accounts.email, [...others])),
+      );
+      for (const browser of browsers) {
+        const { session } = await testSessionOf(auth, child);
+        await db
+          .update(sessions)
+          .set({ browser, system: 'Android' })
+          .where(eq(sessions.id, session.id));
+      }
     },
     /** Makes an adult of the children of household `householdId` who are 18, as the worker does. */
     makeGrownAdults: (householdId: string) =>

@@ -24,7 +24,7 @@
 
 <!-- An error page leads to the start page, which has it. -->
 {#if data.signOut && !page.error}
-  <SignOut />
+  <SignOut childrenStay={data.childrenStay} />
 {/if}
 
 <OfflineForms stopped={forms.stopped} />

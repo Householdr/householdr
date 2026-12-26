@@ -14,6 +14,8 @@ import {
   deleteClosedHouseholds,
   deleteExpiredConsents,
   deleteExpiredExports,
+  deleteExpiredGuardianInvitations,
+  deleteExpiredGuardianRequests,
   deleteExpiredInvitations,
   deleteExpiredNotifications,
   deleteExpiredUnsubscribeLinks,
@@ -52,6 +54,7 @@ import {
   type PlansContext,
 } from './plans';
 import {
+  deliverAccountPush,
   deliverPush,
   forgetSentPushes,
   tickPushes,
@@ -172,7 +175,7 @@ export async function workQueues(context: WorkerContext) {
     async (jobs) => {
       for (const job of jobs) {
         const last = job.retryCount >= job.retryLimit;
-        await deliverAccountEmail(context, job.data.id, { last });
+        await deliverAccountEmail({ ...context, queue }, job.data.id, { last });
       }
     },
   );
@@ -182,6 +185,8 @@ export async function workQueues(context: WorkerContext) {
       () => deleteExpiredLinks(context),
       () => logDeleted('expired-unsubscribe-links', deleteExpiredUnsubscribeLinks(context)),
       () => logDeleted('expired-sessions', deleteExpiredSessions(context)),
+      () => logDeleted('expired-guardian-requests', deleteExpiredGuardianRequests(context)),
+      () => logDeleted('expired-guardian-links', deleteExpiredGuardianInvitations(context)),
     );
   });
   // Like the other deletions, behind no flag (ADR-0012 §5, clarification).
@@ -261,6 +266,9 @@ export async function workQueues(context: WorkerContext) {
   );
   await queue.work<Jobs['notification-push']>('notification-push', promptly, async (jobs) => {
     for (const job of jobs) await deliverPush(context, job.data);
+  });
+  await queue.work<Jobs['account-push']>('account-push', promptly, async (jobs) => {
+    for (const job of jobs) await deliverAccountPush(context, job.data);
   });
   await queue.work<Jobs['email-tick']>('email-tick', async () => {
     const work = { ...context, queue, logger: stdoutLogger() };

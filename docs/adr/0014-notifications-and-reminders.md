@@ -83,6 +83,32 @@ messages, re-engagement nudges ("we miss you"), and promotional **push** notific
 > the scheduler or by starting now ([ADR-0007](0007-onboarding.md) §3); a head drafting it again
 > tells nobody, since the heads know about that draft already.
 
+> **Clarification (2026-12-24):** a child's **managed account** has no address, so its security
+> e-mails go to **every guardian** of the account: a device approved, a passkey added or removed, a
+> sign-in in a new browser, and the account unlinked from a profile. Each guardian gets them, and
+> the e-mail that the child was removed from a household, also the one who did it: they are account
+> messages. They say what happened, but never **which child or which household**, since a guardian
+> needn't be in that household, nor in any ([ADR-0018](0018-household-safety.md) §6); a link leads
+> to the page with their children, except in the e-mail that the child was removed, which
+> changes no device. That a managed account isn't used and will be deleted
+> ([ADR-0033](0033-ending-a-childs-managed-account.md)) goes to every guardian too, by e-mail alone,
+> in the same way: without a name, and with that link. When a guardian asks the others for something
+> they decide together (ADR-0033), or a head asks the guardians to agree to a change to a profile
+> ([ADR-0029](0029-guardians-approve-changes-to-a-childs-profile.md)), each of the **others** gets
+> an e-mail in that way too: that their answer is needed within 7 days, not what is asked or who
+> asks. What came of it is only in the app. When someone **becomes a guardian** of the account or
+> **steps down** ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §9), every guardian
+> gets an e-mail in that way, whoever did it too: who it is, is only in the app.
+
+> **Clarification (2026-12-25):** the **push** that a child was removed from a household, or took
+> their account over, goes to whoever gets the e-mail about it, whatever they chose. It says what
+> happened and that there is an e-mail about it, never which child or household; its title is the
+> app's name, and it opens the start page. It comes from no household, so it is in no household's
+> list (§7): the e-mail is what stays. Otherwise it is a push like any other (§4): it waits for quiet
+> hours to end, counts in the day's ceiling, leaves room for reminders and is dropped after a day.
+> The quiet hours and the day are read in the time zone of a household the guardian is in, or in UTC
+> if they are in none. The settings page shows it as a locked row (§3).
+
 > **Clarification (2026-12-22):** *Your plan changed* goes to each member who is given an
 > occurrence in a published plan: by a **re-allocation** after "I can't today" or after a head
 > removes a member ([ADR-0005](0005-membership-and-availability.md) §3–§4), or when a **one-off
@@ -205,6 +231,11 @@ messages, re-engagement nudges ("we miss you"), and promotional **push** notific
 > span midnight, and they can't be equal, which could mean no quiet hours or all day. The
 > **e-mail fallback** (§5) is on until the member turns it off. **Push** is turned on and off for
 > the device in hand on the same page, where the browser can (§7, clarification).
+
+> **Clarification (2026-12-24):** for a child's **managed account**, everything starts as **only in
+> the app**. A guardian chooses push or only the app for each category a child can get, and the quiet
+> hours, on a page of their own; every guardian of the child can. **Push on a device** is still turned
+> on and off on that device, by the child too, as only its browser can.
 
 ### 4. Timing: quiet hours and limits
 
@@ -455,6 +486,11 @@ home screen) at the moments it would have helped, at most once a week.
 > session takes another's place for the same account in the same browser: by confirming it's you
 > ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §6), turning two-factor on or
 > signing in again. It then goes on with the new session.
+
+> **Clarification (2026-12-25):** a browser has one push subscription. On a device that several
+> children use ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §7, clarification)
+> push therefore works for **one child at a time**: whoever turned it on last. Their pushes keep coming
+> while another child uses the device. The settings page says so there.
 
 ### 8. Promotional communication: product news and offers
 

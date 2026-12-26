@@ -1,6 +1,8 @@
-import { accounts, type Database } from '@householdr/db';
+import { accountGuardians, accounts, passkeys, type Database } from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { lockWaits, managedTestAccount, settableClock } from '../testing';
 import { changeNotificationPreferences, notificationPreferencesOf } from './preferences';
 
 // An account's notification preferences (ADR-0014 §3, clarifications), on a real database
@@ -180,5 +182,106 @@ describe('changeNotificationPreferences (ADR-0014 §3, ADR-0019 §5)', () => {
     expect(await changeNotificationPreferences(context, { ...other, version: 1 })).toEqual({
       ok: true,
     });
+  });
+});
+
+describe('a child’s managed account, by its guardians (ADR-0014 §3, ADR-0010 §7)', () => {
+  /** An adult's account, with two factors unless said otherwise. */
+  const adult = async ({ twoFactor = true } = {}) => {
+    const { account } = await signedIn();
+    if (twoFactor) {
+      await db.insert(passkeys).values({
+        ...{ userId: account, publicKey: 'a-key-no-device-holds', credentialID: account },
+        ...{ counter: 0, deviceType: 'singleDevice', backedUp: false },
+      });
+    }
+    return account;
+  };
+  const clock = settableClock(Temporal.Instant.from('2026-10-08T08:00:00Z'));
+  const childsForm = {
+    ...{ 'plan.published': 'push', reminders: 'push', 'plan.changed': 'app', swaps: 'app' },
+    ...{
+      'plan.drafted': 'app',
+      approvals: 'app',
+      head: 'app',
+      'came-of-age': 'app',
+      quietStart: '20:00',
+      quietEnd: '08:00',
+    },
+    ...{ emailFallback: false, version: 0 },
+  };
+  const notAllowed = { ok: false, error: 'not-allowed' };
+
+  it('starts with everything only in the app, and is every guardian’s to choose', async () => {
+    const [robin, alex] = [await adult(), await adult()];
+    const account = await managedTestAccount(db, { guardians: [robin, alex] });
+    const by = (guardian: string) => ({ db, clock, account, guardian });
+    expect(await notificationPreferencesOf(by(robin))).toMatchObject({
+      preferences: {
+        ...{ channels: { reminders: 'app', 'plan.published': 'app' }, version: 0 },
+        ...{ emailFallback: false, quietHours: { start: time('21:30') } },
+      },
+    });
+    expect(await changeNotificationPreferences(by(robin), childsForm)).toEqual({ ok: true });
+    expect(await notificationPreferencesOf(by(alex))).toMatchObject({
+      preferences: {
+        ...{ channels: { reminders: 'push', swaps: 'app' }, version: 1 },
+        quietHours: { start: time('20:00'), end: time('08:00') },
+      },
+    });
+    // The other guardian's page was loaded before (ADR-0019 §5).
+    expect(await changeNotificationPreferences(by(alex), childsForm)).toMatchObject({
+      error: 'conflict',
+    });
+  });
+
+  it('takes no e-mail, which a child never gets', async () => {
+    const guardian = await adult();
+    const account = await managedTestAccount(db, { guardians: [guardian] });
+    const context = { db, clock, account, guardian };
+    const sent = {
+      ...childsForm,
+      reminders: 'email',
+      swaps: 'push-and-email',
+      emailFallback: true,
+    };
+    expect(await changeNotificationPreferences(context, sent)).toEqual({
+      ...{ ok: false, error: 'invalid' },
+      fields: ['reminders', 'swaps', 'emailFallback'],
+    });
+  });
+
+  it('waits for a guardianship that ends meanwhile, and then refuses (TEST-10)', async () => {
+    const guardian = await adult();
+    const account = await managedTestAccount(db, { guardians: [guardian] });
+    let result: ReturnType<typeof changeNotificationPreferences> | undefined;
+    await db.transaction(async (tx) => {
+      await tx.select().from(accounts).where(eq(accounts.id, account)).for('update');
+      result = changeNotificationPreferences({ db, clock, account, guardian }, childsForm);
+      await expect.poll(() => lockWaits(db), { timeout: 4_000 }).toBe(1);
+      await tx.delete(accountGuardians).where(eq(accountGuardians.childId, account));
+    });
+    expect(await result).toEqual(notAllowed);
+  });
+
+  it('is nobody else’s, and an adult’s is nobody’s but their own (TEST-4)', async () => {
+    const [guardian, pending, other] = [
+      await adult(),
+      await adult({ twoFactor: false }),
+      await adult(),
+    ];
+    const account = await managedTestAccount(db, { guardians: [guardian, pending] });
+    const tries = [
+      { account, guardian: pending },
+      { account, guardian: other },
+      { account, guardian: account },
+      { account: other, guardian },
+      { account: guardian, guardian },
+    ];
+    for (const who of tries) {
+      const context = { db, clock, ...who };
+      expect(await notificationPreferencesOf(context)).toEqual(notAllowed);
+      expect(await changeNotificationPreferences(context, childsForm)).toEqual(notAllowed);
+    }
   });
 });

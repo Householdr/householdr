@@ -338,9 +338,10 @@ export const invitations = pgTable(
 );
 
 /**
- * The guardians of a child's profile, while the child has no account: at first the head who added
- * it (ADR-0010 §9, clarification). Once the child has an account, guardianship moves to it. A
- * guardianship ends with the profile, or with the guardian's account.
+ * The guardians of a child's profile: at first the head who added it (ADR-0010 §9, clarification).
+ * They stay while the child has an account, whose own guardians act for it, and have their say in
+ * changes to the profile when it has none (§10, clarification; ADR-0029). A guardianship ends with
+ * the profile, or with the guardian's account.
  */
 export const profileGuardians = pgTable(
   'profile_guardians',
@@ -370,11 +371,11 @@ export const profileGuardians = pgTable(
 /**
  * A parent's consent to their child's use of the service, given when they added the child's
  * profile: who gave it, when, and the text they were shown, in its language (ADR-0010 §9, ADR-0012
- * §2). It is proof that is kept as long as the profile exists, plus one year (ADR-0012 §5,
- * clarification), so it is never deleted along with the profile, its household or the account
- * that gave it: the database refuses that while the record refers to them. Deleting the profile
- * detaches the record first, with the child's name and birth date in it, and deleting the account
- * does so with the giver's name and e-mail address (§2, clarification).
+ * §2). It is proof that is kept as long as the profile or the child's account exists, plus one year
+ * (ADR-0012 §5, clarification), so it is never deleted along with the profile, its household or the
+ * account that gave it: the database refuses that while the record refers to them. Deleting the
+ * profile detaches the record first, with the child's name and birth date in it, and deleting the
+ * account does so with the giver's name and e-mail address (§2, clarification).
  */
 export const parentalConsents = pgTable(
   'parental_consents',
@@ -384,13 +385,22 @@ export const parentalConsents = pgTable(
     /** The child's profile; none once it is deleted. */
     memberId: uuid(),
     /**
+     * The child's account it is for, once they have one (ADR-0010 §9, clarification); none for a
+     * profile without an account, or once that account is deleted. The record stays in the household
+     * it was given in.
+     */
+    childAccountId: uuid().references(() => accounts.id, { onDelete: 'set null' }),
+    /**
      * The child's name and birth date once their profile is deleted, so the record still proves who
      * consented for which child (ADR-0012 §2, clarification). Shown to nobody. No birth date if
      * they had none any more, as an adult.
      */
     childName: text(),
     childBirthDate: date(),
-    /** When the profile was deleted, which starts the record's year (ADR-0012 §5, clarification). */
+    /**
+     * When the profile was deleted, or the child's account if that went later. The record's year
+     * counts from it, once there is no such account any more (ADR-0012 §5, clarification).
+     */
     profileDeletedAt: timestamp({ withTimezone: true }),
     /**
      * Who gave it: the account of an adult with parental responsibility for the child; none once
@@ -419,6 +429,7 @@ export const parentalConsents = pgTable(
       foreignColumns: [members.householdId, members.id],
     }).onDelete('restrict'),
     index('parental_consents_household_member').on(t.householdId, t.memberId),
+    index('parental_consents_child_account').on(t.childAccountId),
     // Of a profile, or of a deleted one, by the child's name. Each side is true or false, never
     // null, which a check would let through.
     check(

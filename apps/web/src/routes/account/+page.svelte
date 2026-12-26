@@ -69,16 +69,19 @@
     <Button type="submit">{m['account.save-name']()}</Button>
   </form>
 
-  <dl class="flex flex-col gap-1">
-    <dt class="text-sm font-medium">{m['account.email']()}</dt>
-    <dd class="wrap-break-word">{data.details.email}</dd>
-  </dl>
-  <a
-    href={resolve('/security#email')}
-    class="flex min-h-11 items-center self-start underline underline-offset-4"
-  >
-    {m['account.change-email']()}
-  </a>
+  <!-- A managed account has no address of its own (ADR-0010 §7). -->
+  {#if data.details.email !== null}
+    <dl class="flex flex-col gap-1">
+      <dt class="text-sm font-medium">{m['account.email']()}</dt>
+      <dd class="wrap-break-word">{data.details.email}</dd>
+    </dl>
+    <a
+      href={resolve('/security#email')}
+      class="flex min-h-11 items-center self-start underline underline-offset-4"
+    >
+      {m['account.change-email']()}
+    </a>
+  {/if}
 
   {#if former.households.length > 0 || former.problem}
     <section aria-labelledby="former-title" class="flex flex-col gap-4">
@@ -143,50 +146,55 @@
     </section>
   {/if}
 
-  <section aria-labelledby="data-title" class="flex flex-col gap-4">
-    <h2 id="data-title" class="text-lg font-semibold">
-      {m['account.data-title']()}
-    </h2>
-    {#key form}
-      {#if form?.exportLater}
-        <ErrorSummary heading={m['account.data-failed']()} message={m['account.data-later']()} />
+  <!-- Not of a managed account, which its guardians run (ADR-0010 §7, ADR-0012 §6). -->
+  {#if data.dataExport}
+    <section aria-labelledby="data-title" class="flex flex-col gap-4">
+      <h2 id="data-title" class="text-lg font-semibold">
+        {m['account.data-title']()}
+      </h2>
+      {#key form}
+        {#if form?.exportLater}
+          <ErrorSummary heading={m['account.data-failed']()} message={m['account.data-later']()} />
+        {/if}
+      {/key}
+      <p>{m['account.data-intro']()}</p>
+      <p role="status" class="empty:hidden">
+        {data.dataExport.state === 'preparing' ? m['account.data-preparing']() : ''}
+      </p>
+      {#if !data.waitDays && (data.dataExport.state === 'ready' || data.dataExport.state === 'downloaded')}
+        <p>{m['account.data-ready']()}</p>
       {/if}
-    {/key}
-    <p>{m['account.data-intro']()}</p>
-    <p role="status" class="empty:hidden">
-      {data.dataExport.state === 'preparing' ? m['account.data-preparing']() : ''}
-    </p>
-    {#if !data.waitDays && (data.dataExport.state === 'ready' || data.dataExport.state === 'downloaded')}
-      <p>{m['account.data-ready']()}</p>
-    {/if}
-    {#if data.waitDays}
-      <!-- After a recovery with a code (ADR-0030 §2). -->
-      <p>{m['recovery-wait.action']({ count: data.waitDays })}</p>
-    {:else if data.dataExport.state !== 'preparing' && data.dataExport.confirm}
-      <!-- Asking for a copy and downloading it need a recent sign-in (ADR-0010 §6,
+      {#if data.waitDays}
+        <!-- After a recovery with a code (ADR-0030 §2). -->
+        <p>{m['recovery-wait.action']({ count: data.waitDays })}</p>
+      {:else if data.dataExport.state !== 'preparing' && data.dataExport.confirm}
+        <!-- Asking for a copy and downloading it need a recent sign-in (ADR-0010 §6,
            clarification); the security page says so. -->
-      <p>{m['remove.confirm']()}</p>
-      <a
-        href={resolve('/security?confirm=data-export')}
-        class="flex min-h-11 items-center self-start underline underline-offset-4"
-      >
-        {m['remove.confirm-link']()}
-      </a>
-    {:else}
-      {#if data.dataExport.state === 'ready' || data.dataExport.state === 'downloaded'}
-        <Button href={resolve('/account/export')} data-sveltekit-reload>
-          {m['account.data-download']()}
-        </Button>
-      {/if}
-      {#if data.dataExport.state === 'none' || data.dataExport.state === 'downloaded'}
-        <form method="POST" action="?/export" use:enhance class="flex flex-col">
-          <Button type="submit" variant="outline">
-            {data.dataExport.state === 'none' ? m['account.data-ask']() : m['account.data-again']()}
+        <p>{m['remove.confirm']()}</p>
+        <a
+          href={resolve('/security?confirm=data-export')}
+          class="flex min-h-11 items-center self-start underline underline-offset-4"
+        >
+          {m['remove.confirm-link']()}
+        </a>
+      {:else}
+        {#if data.dataExport.state === 'ready' || data.dataExport.state === 'downloaded'}
+          <Button href={resolve('/account/export')} data-sveltekit-reload>
+            {m['account.data-download']()}
           </Button>
-        </form>
+        {/if}
+        {#if data.dataExport.state === 'none' || data.dataExport.state === 'downloaded'}
+          <form method="POST" action="?/export" use:enhance class="flex flex-col">
+            <Button type="submit" variant="outline">
+              {data.dataExport.state === 'none'
+                ? m['account.data-ask']()
+                : m['account.data-again']()}
+            </Button>
+          </form>
+        {/if}
       {/if}
-    {/if}
-  </section>
+    </section>
+  {/if}
 
   {#if data.flags.onboarding}
     <a
@@ -199,12 +207,14 @@
 
   <PrivacyLink href={data.privacy} />
 
-  <a
-    href={resolve('/account/delete')}
-    class="flex min-h-11 items-center self-start underline underline-offset-4"
-  >
-    {m['account.delete']()}
-  </a>
+  {#if data.dataExport}
+    <a
+      href={resolve('/account/delete')}
+      class="flex min-h-11 items-center self-start underline underline-offset-4"
+    >
+      {m['account.delete']()}
+    </a>
+  {/if}
 
   <a href={resolve('/')} class="flex min-h-11 items-center self-start underline underline-offset-4">
     {m['notification-settings.back']()}

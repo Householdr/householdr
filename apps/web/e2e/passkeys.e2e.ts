@@ -339,7 +339,7 @@ for (const javaScriptEnabled of [true, false]) {
       await removing.getByRole('button', { name: 'Remove' }).click();
       const summary = page.getByRole('region', { name: 'Removing the passkey didn’t work' });
       await expect(summary).toContainText(
-        'As a head of a household, you need two factors to sign in. Add another passkey first, then you can remove this one.',
+        'As a head of a household or a child’s guardian, you need two factors to sign in. Add another passkey first, then you can remove this one.',
       );
       await expect(summary).toBeFocused();
       await expect(passkeys).toHaveCount(1);

@@ -3,6 +3,7 @@ import { accountHouseholds, accounts, type Database, type Transaction } from '@h
 import { hasTwoFactors } from '@householdr/domain';
 import { eq } from 'drizzle-orm';
 import * as v from 'valibot';
+import { accountOf } from '../accounts/account';
 import { recoveryWait, type RecoveryWaits } from '../accounts/recovery-wait';
 import type { Clock } from '../ports';
 import {
@@ -26,7 +27,10 @@ export interface OwnHouseholdContext {
 
 /** Why an account can't start one now. */
 type NotNow =
-  /** Its e-mail address isn't confirmed (ADR-0010 §1), as a managed account's isn't (§7). */
+  /**
+   * Its e-mail address isn't confirmed (ADR-0010 §1), as a managed account's isn't (§7), or it has a
+   * birth date, so it is a child's: a head is an adult (§1, §7).
+   */
   | { ok: false; error: 'not-allowed' }
   /** A head signs in with two factors, from the start (ADR-0010 §3). */
   | { ok: false; error: 'two-factors' }
@@ -37,6 +41,7 @@ type NotNow =
 const own = {
   name: accounts.name,
   verified: accounts.emailVerified,
+  birthDate: accounts.birthDate,
   termsVersion: accounts.termsVersion,
 };
 
@@ -48,9 +53,9 @@ const asksTerms = ({ terms }: OwnHouseholdContext, row: { termsVersion: string |
 async function mayStart(
   { clock, account }: OwnHouseholdContext,
   db: Database | Transaction,
-  row: { verified: boolean },
+  row: { verified: boolean; birthDate: string | null },
 ): Promise<{ ok: true } | NotNow> {
-  if (!row.verified) return { ok: false, error: 'not-allowed' };
+  if (!row.verified || row.birthDate !== null) return { ok: false, error: 'not-allowed' };
   if (await recoveryWait({ db, clock }, account)) return { ok: false, error: 'recovery-wait' };
   if (!hasTwoFactors(await signInMethods(db, account))) return { ok: false, error: 'two-factors' };
   return { ok: true };
@@ -128,7 +133,7 @@ export async function createOwnHousehold(
       {
         db: tx,
         actor: { account, twoFactor: true },
-        account: { id: account, managed: false, guardians: [] },
+        account: await accountOf(tx, account),
       },
       input,
       householdId,

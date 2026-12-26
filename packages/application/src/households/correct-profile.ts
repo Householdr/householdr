@@ -11,6 +11,14 @@ import {
 import { can, householdDate, isAdultOn, type Member, type Role } from '@householdr/domain';
 import { and, eq } from 'drizzle-orm';
 import * as v from 'valibot';
+import {
+  askOthers,
+  isAskedOfProfile,
+  profileWish,
+  requestStands,
+  type Asker,
+  type NotAsked,
+} from '../accounts/guardian-requests';
 import { endApproval } from '../completions/approval';
 import { notifyGuardianshipEnded } from '../notifications/notify';
 import { planningOf } from '../plans/planning';
@@ -20,7 +28,7 @@ import { changeLog } from './change-log';
 import type { HouseholdContext } from './context';
 import { mayDelete } from './delete-profile';
 import { isCurrentMember } from './former-members';
-import { anotherGuardianHasASay } from './guardians';
+import { anotherGuardianHasASay, dropProfileRequests, othersWithASay } from './guardians';
 import { name } from './name';
 import { keepConsent, type ConsentingContext } from './parental-consent';
 import { birthDay, childBirthDate, problemsOf, type ProfileProblem } from './profile-fields';
@@ -40,9 +48,9 @@ interface Correctable {
   /** Their own name, or a head the name of a profile without an account. */
   name: boolean;
   /**
-   * A head the role and birth date of a profile without an account. A child's with an account wait
-   * for managed accounts: its birth date is its guardians' (§6, clarification), which a head
-   * changing the role would erase.
+   * A head the role and birth date of a profile without an account. Not of a child with an
+   * account: its birth date is its guardians' (§6, clarification), which a head changing the role
+   * would erase.
    */
   details: boolean;
 }
@@ -85,6 +93,10 @@ type ProfileToCorrectResult =
       own: boolean;
       /** Whether they may delete it: a head, one that never had an account (ADR-0012 §6). */
       deletable: boolean;
+      /** Whether another guardian has a say, so this head asks for a correction (ADR-0029). */
+      guarded: boolean;
+      /** Whether something is asked about the profile already. */
+      asked: boolean;
     }
   /** No such member in the household now. */
   | { ok: false; error: 'not-found' }
@@ -112,6 +124,15 @@ export async function profileToCorrect(
       details: may.details,
       own: row.id === context.member.id,
       deletable: mayDelete(context.member, row),
+      // Not of a child who is 18 by the birth date kept: that only makes an adult of them.
+      guarded:
+        may.details &&
+        !isGrownUp(
+          row,
+          householdDate(context.clock.now(), (await planningOf(tx)).calendar.timeZone),
+        ) &&
+        (await anotherGuardianHasASay(tx, { child: id, actor: context.member.id })),
+      asked: await isAskedOfProfile({ db: tx, clock: context.clock }, id),
     };
   });
 }
@@ -173,7 +194,10 @@ const correction = (
 const loadedVersion = v.pipe(v.number(), v.integer(), v.minValue(1));
 
 type CorrectProfileResult =
-  | { ok: true }
+  /** `asked` if the other guardians were asked to agree to it. */
+  | { ok: true; asked?: true }
+  /** Only when it is asked (ADR-0029). */
+  | NotAsked
   | { ok: false; error: 'not-found' }
   /** Nothing of it is theirs to correct (ADR-0012 §6). */
   | { ok: false; error: 'not-allowed' }
@@ -189,21 +213,41 @@ type CorrectProfileResult =
  * account. What isn't theirs to correct stays as it is, whatever is sent. The version comes first:
  * what is sent is only checked against the profile it was made from.
  *
- * While another guardian of a child has a say, only an adult is made of them, at 18 by the birth date
- * kept; anything else is refused (ADR-0029). A birth date corrected to 18 or older makes the profile
- * an adult's too. An adult has no birth date (§2). A profile made a child's needs one, with the head's
- * consent as when adding a child (ADR-0010 §9), and its invitation link goes, which only adults have
- * (§5). One made an adult's ends its guardianship, of which the other guardians in the household are
- * told, approves what still waits for a head's approval (ADR-0006 §4, clarification), and keeps its
- * consent records: proof kept as long as the profile (ADR-0012 §5). The default share the role and
- * age give changes from the next unpublished plan (ADR-0001 §4).
+ * While another guardian of a child has a say, only an adult is made of them, at 18 by the birth
+ * date kept; anything else is refused, or with `asks` asked of the others (ADR-0029). A birth date
+ * corrected to 18 or older makes the profile an adult's too. An adult has no birth date (§2). A
+ * profile made a child's needs one, with the head's consent as when adding a child (ADR-0010 §9),
+ * and its invitation link goes, which was made for an adult (§5). One made an adult's ends its
+ * guardianship, of which the other guardians in the household are told, approves what still waits
+ * for a head's approval (ADR-0006 §4, clarification), and keeps its consent records: proof kept as
+ * long as the profile or the child's account (ADR-0012 §5). The default share the role and age give
+ * changes from the next unpublished plan (ADR-0001 §4).
  *
  * Once the household has started, a head's correction is in the activity log, without what it
  * changed (ADR-0018 §5); before, the start entry lists whose profile was corrected (§5,
  * clarification). A member's own isn't in either: it affects nobody else.
  */
-export async function correctProfile(
-  context: ConsentingContext,
+export const correctProfile = (
+  context: ConsentingContext & { asks?: Asker },
+  input: ProfileCorrection,
+): Promise<CorrectProfileResult> => correct(context, input);
+
+/**
+ * Corrects a child's profile as the other guardians agreed in `request`, for the head who asked
+ * (ADR-0029). They agreed to what the profile becomes, so its version doesn't count.
+ */
+export const correctAsAgreed = (
+  context: HouseholdContext & { request: string },
+  { member, name, birthDate }: { member: string; name: string | null; birthDate: string | null },
+): Promise<CorrectProfileResult> =>
+  correct(context, { member, name, birthDate, role: 'child', consent: false, version: null });
+
+async function correct(
+  context: HouseholdContext & {
+    consentText?: ConsentingContext['consentText'];
+    asks?: Asker;
+    request?: string;
+  },
   input: ProfileCorrection,
 ): Promise<CorrectProfileResult> {
   const id = input.member;
@@ -216,10 +260,13 @@ export async function correctProfile(
     if (!row) return { ok: false, error: 'not-found' };
     const may = correctable(context.member, row);
     if (!may.name) return { ok: false, error: 'not-allowed' };
-    const version = v.safeParse(loadedVersion, input.version);
-    if (!version.success) return { ok: false, error: 'invalid', problems: [] };
-    if (row.version !== version.output) {
-      return { ok: false, error: 'conflict', current: detailsOf(row, may) };
+    const { request } = context;
+    if (request === undefined) {
+      const version = v.safeParse(loadedVersion, input.version);
+      if (!version.success) return { ok: false, error: 'invalid', problems: [] };
+      if (row.version !== version.output) {
+        return { ok: false, error: 'conflict', current: detailsOf(row, may) };
+      }
     }
 
     const planning = await planningOf(tx);
@@ -247,15 +294,30 @@ export async function correctProfile(
         : row.birthDate;
     const forAnother = id !== context.member.id;
     const newBasis = role !== row.role || birthDate !== row.birthDate;
-    if (name === row.name && !newBasis) return { ok: true };
+    const same = name === row.name && !newBasis;
+    if (same && request === undefined) return { ok: true };
     const endsGuardianship = row.role === 'child' && !child;
-    if (
-      forAnother &&
-      !(endsGuardianship && isGrownUp(row, today)) &&
-      (await anotherGuardianHasASay(tx, { child: id, actor: context.member.id }))
-    ) {
-      return { ok: false, error: 'guarded' };
+    // What the others agree to, or agreed to: a birth date of 18 or older is one too.
+    const wish = () =>
+      profileWish(
+        { householdId, memberId: id },
+        { name, birthDate: grown ? String(sent.birthDate) : (birthDate ?? '') },
+      );
+    if (request !== undefined) {
+      const stands = await requestStands({ db: tx, clock: context.clock }, request, wish());
+      if (stands === 'waiting') return { ok: false, error: 'guarded' };
+      if (stands === 'lapsed') return { ok: false, error: 'not-allowed' };
+    } else if (forAnother && !(endsGuardianship && isGrownUp(row, today))) {
+      const others = await othersWithASay(tx, { child: id, actor: context.member.id });
+      if (others.length > 0) {
+        if (!context.asks) return { ok: false, error: 'guarded' };
+        const asked = await askOthers({ tx, clock: context.clock }, context.asks, others, wish());
+        return asked.ok ? { ok: true, asked: true } : asked;
+      }
     }
+    // Whatever was asked was about the profile as it was.
+    await dropProfileRequests(tx, id);
+    if (same) return { ok: true };
 
     if (newBasis) {
       await keepDefaultShare(tx, planning, now, {
@@ -279,7 +341,9 @@ export async function correctProfile(
       })
       .where(atVersion(members, id, row.version));
     if (child && row.role !== 'child') {
-      await keepConsent(tx, context, id);
+      const { consentText } = context;
+      if (!consentText) throw new Error('A consent without its text.');
+      await keepConsent(tx, { ...context, consentText }, id);
       await tx.delete(invitations).where(eq(invitations.memberId, id));
     }
     if (endsGuardianship) {

@@ -26,7 +26,7 @@ import {
   type Transaction,
 } from '@householdr/db';
 import { can, householdDate, wholePoints, type TemplateKey } from '@householdr/domain';
-import { and, asc, eq, inArray, isNotNull, or } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { burdenTasks, memberBurdens } from '../burdens/household-burdens';
 import { isSinceUnlinked } from '../households/account-link';
@@ -44,6 +44,9 @@ import { taskNameLogged, taskNameOf, type TaskName } from '../tasks/task-name';
  * household the account isn't in, anyone else is only a member.
  */
 type Person = { me: true } | { name: string } | { formerMember: true } | { member: true };
+
+/** Who gave a consent: a guardian who was never in the household has no name there (ADR-0010 §9). */
+type Giver = Person | { otherGuardian: true };
 
 /** By what the file says of them: its owner, then the others by name, then those without one. */
 function byShown(a: Person, b: Person): number {
@@ -99,9 +102,11 @@ interface Household {
    * When something happened. The exact time only of the account's `own`: a completion it is credited
    * for (ADR-0012 §6, clarification), or something only it can have done, about nobody else. Of
    * anything else the day, as it may tell when someone else did something, such as a head who acted
-   * for the member or published a plan (ADR-0018 §3).
+   * for the member or published a plan (ADR-0018 §3). For a guardian, always the day.
    */
   when: (at: Date, own: boolean) => Date | string;
+  /** Whether the exact times are left out, as the file is for a guardian (ADR-0012 §3). */
+  daysOnly: boolean;
   today: Temporal.PlainDate;
 }
 
@@ -121,17 +126,67 @@ async function consentsOf(tx: Transaction, account: string, person: Household['p
 }
 
 /**
+ * The consents given for the child whose account `account` is, about the profiles `own` it has or had
+ * in the household, each on its day and with who gave it as the household shows them (ADR-0012 §6,
+ * clarifications): the account's, and those that stay with a profile it was linked to later (ADR-0010
+ * §9), which are no account's; never another account's. What a record keeps once that person's
+ * account is deleted is shown to nobody (§2).
+ */
+async function consentsForMe(
+  tx: Transaction,
+  { day, person }: Household,
+  account: string,
+  own: ReadonlySet<string>,
+) {
+  const consents = await tx
+    .select({
+      givenAt: parentalConsents.givenAt,
+      givenBy: parentalConsents.givenBy,
+      text: parentalConsents.text,
+      language: parentalConsents.language,
+    })
+    .from(parentalConsents)
+    .where(
+      and(
+        or(eq(parentalConsents.childAccountId, account), isNull(parentalConsents.childAccountId)),
+        inArray(parentalConsents.memberId, [...own]),
+      ),
+    )
+    .orderBy(asc(parentalConsents.givenAt), asc(parentalConsents.id));
+  const givers = consents.flatMap(({ givenBy }) => givenBy ?? []);
+  const memberships = await tx
+    .select({ id: members.id, account: accountOnce })
+    .from(members)
+    .where(inArray(accountOnce, givers))
+    // The one they have now comes last, or else the one that ended last.
+    .orderBy(sql`${members.leftAt} asc nulls last`);
+  const memberOf = new Map(memberships.map((member) => [member.account, member.id]));
+  const giver = (id: string | null): Giver => {
+    const member = id === null ? undefined : memberOf.get(id);
+    return member === undefined ? { otherGuardian: true } : person(member);
+  };
+  return consents.map(({ givenAt, givenBy, ...consent }) => ({
+    givenOn: day(givenAt),
+    givenBy: giver(givenBy),
+    ...consent,
+  }));
+}
+
+/** The account a member has, or had while they were in the household. */
+const accountOnce = sql<string | null>`coalesce(${members.accountId}, ${members.formerAccountId})`;
+
+/**
  * A list's entries by the household's day (ADR-0018 §3): of a day first those that show only it, by
  * what they show, then the account's own by time. Each is made with its moment and whether it is the
  * account's `own`, as `when` takes them.
  */
 function byDay<Entry>(
-  { day }: Household,
+  { day, daysOnly }: Household,
   entries: readonly { at: Date; own: boolean; entry: Entry }[],
 ): Entry[] {
   return entries
     .map(({ at, own, entry }) => {
-      const within = own ? `own ${at.toISOString()}` : `day ${JSON.stringify(entry)}`;
+      const within = own && !daysOnly ? `own ${at.toISOString()}` : `day ${JSON.stringify(entry)}`;
       return { entry, order: `${day(at)} ${within}` };
     })
     .sort((a, b) => (a.order < b.order ? -1 : Number(a.order > b.order)))
@@ -150,7 +205,8 @@ export async function householdExport(
     account,
     twoFactor,
     templateName,
-  }: { account: string; twoFactor: boolean; templateName: TemplateName },
+    daysOnly = false,
+  }: { account: string; twoFactor: boolean; templateName: TemplateName; daysOnly?: boolean },
   now: Temporal.Instant,
 ) {
   const [household] = await tx
@@ -159,7 +215,7 @@ export async function householdExport(
   if (!household) {
     const consentsGiven = await consentsOf(tx, account, () => ({ member: true }));
     if (consentsGiven.length === 0) return null;
-    return { name: null, memberships: [], guardianOf: [], consentsGiven };
+    return { name: null, memberships: [], guardianOf: [], consentsGiven, consentsForMe: [] };
   }
   const memberships = await tx
     .select()
@@ -191,7 +247,8 @@ export async function householdExport(
     },
     task: ({ name, template }) => name ?? templateName(template),
     day,
-    when: (at, exact) => (exact ? at : day(at)),
+    when: (at, exact) => (exact && !daysOnly ? at : day(at)),
+    daysOnly,
     today: householdDate(now, household.timeZone),
   };
   const guarded = await tx
@@ -201,10 +258,13 @@ export async function householdExport(
   const parts = [];
   for (const member of memberships) parts.push(await membershipExport(tx, context, member));
   return {
-    name: household.name,
+    // Not of a household it was never a member of, nor of one that keeps no membership of theirs any more
+    // (ADR-0012 §6, clarification).
+    name: memberships.length > 0 ? household.name : null,
     memberships: parts,
     guardianOf: guarded.map(({ child }) => context.person(child)),
     consentsGiven: await consentsOf(tx, account, context.person),
+    consentsForMe: await consentsForMe(tx, context, account, own),
   };
 }
 

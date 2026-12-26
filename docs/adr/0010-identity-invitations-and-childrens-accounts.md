@@ -93,6 +93,13 @@ set no lower age. Below that age, a person with parental responsibility has to c
 > ([ADR-0007](0007-onboarding.md) §2, clarification). An instance without a link to terms asks
 > nothing.
 
+> **Clarification (2026-12-23):** an account that keeps a **birth date** is a child's, so it can't
+> **start a household**, also once the child has taken it over and its address is verified (§7). The
+> birth date goes when they turn 18, and from then on they can.
+
+> **Clarification (2026-12-24):** a managed account is linked only to a profile with the **same birth
+> date** (§9). If they differ, one is corrected first.
+
 ### 2. Signing in
 
 | Method | Rules |
@@ -233,6 +240,16 @@ Rules:
 > what [ADR-0017](0017-security-baseline.md) §5 says of it. An approval the new device hasn't collected
 > also lapses when the approver signs out all other devices (§6).
 
+> **Clarification (2026-12-24):** for a **child's device**:
+>
+> - The approver chooses who the device is for. **Nobody is chosen beforehand** for someone with
+>   children to choose from, so a child never gets their guardian's account by mistake.
+> - A device that **asked for a parent** (*ask a parent*) is known as a child's. It never signs in to
+>   the approver's own account: only a guardian approves it, for their child.
+> - The approval also lapses when the approver is **no longer the child's guardian** by the time the
+>   device collects its session, or no longer has two factors.
+> - The new device shows the **child's name**, to check that the right child is signed in.
+
 ### 5. Invitations
 
 An invitation links a **member profile** to an account:
@@ -269,6 +286,18 @@ Rules:
 > profile it was can get their data ([ADR-0018](0018-household-safety.md) §2) from whoever runs the
 > instance: the e-mail says so, with the contact for reports where there is one. Like removing a member,
 > it is in the activity log once the household has started.
+
+> **Clarification (2026-12-24):** a **child** is invited from the consent age (§9), by a head as for an
+> adult, and makes an account of their own: with their own address, consent and acceptance of the terms.
+> It gets the profile's birth date, and isn't managed (§7).
+>
+> - The age is **checked again when the child accepts**, by the birth date and the country of that
+>   moment. For a child who is too young by then, the link no longer works.
+> - An **adult's account** can't accept a child's invitation, nor a child's account an adult's. A child
+>   who already has an account of their own can, if its birth date is the profile's. Otherwise the page
+>   asks them to have a head check it, without showing either date.
+> - A child whose account is their own can be **invited again** (§8). For a managed account, a guardian
+>   approves a device again.
 
 ### 6. Sessions
 
@@ -328,9 +357,73 @@ A child can take part in three ways, in increasing independence:
   > check keeps it unverified. Taking the account over (below) replaces it with the child's own
   > address.
 
+  > **Clarification (2026-12-23):** what a managed account can do **for itself**, signed in on the
+  > child's device: correct its name, see its devices and sign them out, and add or remove its
+  > passkeys, with one of them (§2). A guardian can sign its devices out and remove its passkeys
+  > too, as its sign-in methods are the guardians'
+  > ([ADR-0028](0028-one-way-e-mail-changes-and-sign-in-factors.md) §3). It **approves no devices**,
+  > not even for itself (§4): only its guardians do. Setting an e-mail address, a password,
+  > two-factor or recovery codes is refused. Where the app would show its address, it shows its name.
+  > It also turns **push** on or off on its own device; what it gets, its guardians choose
+  > ([ADR-0014](0014-notifications-and-reminders.md) §3).
+
+  > **Clarification (2026-12-24):** the account is made **as the child's first device is approved**,
+  > in one change, by a guardian of the profile who is a **head** of its household: it adds an account
+  > to a member there. Every guardian of the profile becomes one of the account, and the profile's
+  > consent records are linked to it (§9). Its language and conventions start as the guardian's.
+  >
+  > For **10 minutes after a device signs in by a guardian's approval**, a passkey can be added on it
+  > without another factor: the approval is the guardian's say. After that, one of the account's
+  > passkeys confirms it, or a guardian approves the device again.
+
+  > **Clarification (2026-12-24):** a guardian sees when each of the child's devices **signed in**, not
+  > when it was last used: that would show when the child was online
+  > ([ADR-0018](0018-household-safety.md) §3). Beside the child's name stand the names of the
+  > households the two are in together, which tells apart two children of one name. A household the
+  > guardian isn't in isn't named.
+
 - A **family device** (a shared tablet) can hold the sessions of several children; switching between
   them is a tap. By approving a shared device, the guardian accepts that the children on it can open
   each other's view; completions still record who logged them.
+
+  > **Clarification (2026-12-25):** one rule: a guardian's **approval** puts a child on the device, and
+  > a **tap** only changes which of those children is using it. A tap proves nothing about who taps.
+  >
+  > - Each child has a session of their own there. One is in use, and the others **rest**: someone who
+  >   signs in on the device ends no child's session (§6, clarification). Signing out, by the child or
+  >   by a guardian (above), takes only that child off the device. So does whatever else ends the
+  >   session, such as taking the account over (below).
+  > - Whoever approves a child for a device that others use must be a guardian of **every** child on it,
+  >   as they can open each other's account from then on, which the approval page says. Otherwise the
+  >   page offers no child, and says only to ask a guardian of all of them, or to have the children on
+  >   the device sign out there first. The same goes while someone who turned 18 is on it, as they have
+  >   no guardian. This is checked when a child is **put on the device**: if someone becomes or stops
+  >   being a child's guardian later, nobody is signed out. A guardian can sign their child out there
+  >   (above).
+  > - Someone who signs in **another way**, such as an adult or a child with a passkey, isn't on the
+  >   device: nobody opens their account with a tap, and they open nobody's.
+  > - With nobody signed in, the sign-in page shows the **names** of the children on the device, and a
+  >   tap goes on as one of them. That is what the guardian accepts for a device at home: whoever holds
+  >   it sees those names and can open those accounts, until the child is signed out there.
+  > - The 10 minutes after an approval, in which a passkey can be added or the account taken over (below)
+  >   without another factor, end for a child once a tap opens their account. So does a confirmation to
+  >   add a passkey that wasn't finished.
+  > - Someone who turns **18** stays on the device as they were, until they give the account an address
+  >   (below), which ends every session. Their security page says that the others can open the account
+  >   until then.
+  > - A child on a device with others reads on the security page to add a **passkey** that only they can
+  >   use. **Push** works there for one child at a time ([ADR-0014](0014-notifications-and-reminders.md)
+  >   §7, clarification).
+  > - With a managed account, **signing out** takes a guardian's approval or a passkey to come back. So the
+  >   button for it is only on the security page, which says so, and not at the end of every page (§6,
+  >   clarification). For a child put on the device, the page a new device gets once it is signed in
+  >   has none beside the account's name either (§4): it leads to the children on the device and to the
+  >   security page.
+  > - A child finds who is on the device from the start page, the household's page and the plan. An adult
+  >   can sign in from there too, and reads beside the button to sign out that the children stay on it.
+  > - A device holds at most **10** children. Beyond that, the one who hasn't used it for longest is
+  >   signed out.
+
 - Guardians see the child's devices and can sign any of them out. Two-factor is not offered: guardians
   are the recovery path.
 - Guardians set the account's notification preferences
@@ -354,6 +447,31 @@ A child can take part in three ways, in increasing independence:
 - **Taking over the account** is the child's choice once they reach the consent age: they add and
   verify an e-mail address, and can add a password. Guardians are told, and can no longer approve
   devices for the account. Nothing in the household changes.
+
+  > **Clarification (2026-12-24):** the child asks for it on the account's security page, from the
+  > highest consent age of the countries of their households (§9). They type their own address, and
+  > show it's them as for adding a passkey: with one of the account's passkeys, or within 10 minutes
+  > of a guardian's approval of the device. The address gets the link every new address gets (§2),
+  > with the same answer for one that has an account. A page then says what changes, and a button does
+  > it, if everything still holds:
+  >
+  > - The address becomes the account's, and the guardians no longer run it. Each gets an e-mail that
+  >   says what changed, without the address ([ADR-0014](0014-notifications-and-reminders.md) §2).
+  >   They stay the guardians of the child's **profiles** (§10, clarification).
+  > - **Every session ends and every passkey goes.** The child then makes one new way to sign in, a
+  >   passkey or a password, as with a reset link (§8), and gets **ten recovery codes** with it, as
+  >   the guardians are no longer the way back ([ADR-0030](0030-recovery-codes-for-every-account.md)
+  >   §1).
+  > - The child accepts the instance's **terms**, as someone who joins by an invitation does (§1).
+  > - The page says that the **heads** of the household see the address, as they do every member's
+  >   ([ADR-0012](0012-privacy-and-data-protection.md) §3).
+  > - The notification choices stay as they were, now the child's to change; what only heads get
+  >   follows an adult's defaults. The consent records and the birth date stay as well.
+  >
+  > The account stays a child's while it has a birth date: it can't start a household (§1), nor accept
+  > an invitation to an **adult's** profile (§5). When a head removes the child from a household, the
+  > guardians of the **profile** are told (§10).
+
 - At **18**, the member's role changes from `child` to `adult` in each household, and heads are told.
   Their share has already reached 1.0 on the age curve
   ([ADR-0001](0001-domain-model-and-weekly-allocation.md) §4).
@@ -369,6 +487,21 @@ A child can take part in three ways, in increasing independence:
 > ([ADR-0001](0001-domain-model-and-weekly-allocation.md) §4). For a child who is no longer a member,
 > the birth date and guardianship go too, and nobody is told. The activity log has no entry of it, as
 > nobody did anything ([ADR-0018](0018-household-safety.md) §5).
+
+> **Clarification (2026-12-24):** an account that is the child's **own** loses its birth date with the
+> profile, so it is an adult's from then on (§1). One that is in no household follows the date in UTC.
+>
+> An account that is still **managed** then loses its birth date and its guardians too: nobody approves
+> devices for it, signs them out or chooses its notifications any more, and those stay as they were.
+> It keeps working where it is signed in. Its security page asks for an address of its own, with the
+> steps of taking the account over, whatever the country; no guardian is told of that. Someone who
+> can't get in any more, or has no passkey to confirm it with, is **invited again** by a head (§8). In
+> no household, the operator helps them by hand, once it is certain who asks, as for a suspended
+> account. Downloading the data and deleting the account wait for the address until then.
+> Until the address is confirmed, they can't become a head (§3), nor follow the last one
+> ([ADR-0018](0018-household-safety.md) §2): without another adult with an account, the household
+> closes when its last head leaves, and is paused when that head is suspended (ADR-0018 §8). A paused
+> one shows them the page it shows a child, and goes on once they confirm the address.
 
 ### 8. Account recovery
 
@@ -391,6 +524,9 @@ A child can take part in three ways, in increasing independence:
 > that they still work. The e-mail and the sign-in page both say how to remove a lost device's
 > passkey on the security page.
 
+> **Clarification (2026-12-24):** it also registers one for an account with **no way to sign in**,
+> neither a passkey nor a password, as a child has right after taking over their account (§7).
+
 ### 9. Guardians and parental consent
 
 - A **guardian** is an adult account with parental responsibility for a child. Guardianship belongs
@@ -406,6 +542,25 @@ A child can take part in three ways, in increasing independence:
   each can only step down ([ADR-0018](0018-household-safety.md) §6). A guardian can invite another
   adult as co-guardian (the other parent, possibly in another household) with the same kind of link
   as §5.
+
+  > **Clarification (2026-12-24):** a co-guardian is invited to a child's **managed account**, on the
+  > page of the guardian's children. A profile without an account keeps the guardians it has.
+  >
+  > - Any guardian makes the link, with two factors and a recent sign-in, and not for 7 days after a
+  >   recovery with a code ([ADR-0030](0030-recovery-codes-for-every-account.md) §2). There is one per
+  >   child, for 7 days, once. It works only while whoever made it could still make it, the account is
+  >   managed, and it isn't suspended. Any guardian can revoke it.
+  > - Whoever accepts is an adult with two factors and a recent sign-in, and gives a **consent of their
+  >   own**, stored as below. Before signing in, the link doesn't say which child it is about.
+  > - They become a guardian of the account **and of every profile linked to it**, also one the child left
+  >   behind in a household they were removed from. Stepping down goes the same way, over all of them.
+  >   The last guardian can't step down.
+  > - A new guardian ends what was still being asked about the child, and clears the warning that the
+  >   account isn't used ([ADR-0033](0033-ending-a-childs-managed-account.md)), so they are told first.
+  > - Stepping down also takes a recent sign-in, and waits after a recovery, but works without two
+  >   factors ([ADR-0018](0018-household-safety.md) §6). What they asked, agreed to and the link they made
+  >   go with it, and what the only guardian left had asked. The consent they gave is kept, as proof.
+
 - **Consent**: when creating a child's profile, and again when setting up a managed account, the head
   confirms that they hold parental responsibility and consent to the child's use of the service. The
   confirmation is stored with who, when and the text shown. A managed account cannot be created
@@ -423,6 +578,21 @@ A child can take part in three ways, in increasing independence:
   > account to that household's profile. The profile's own guardianship ends there: whoever held it
   > and doesn't guard the account can be invited as a co-guardian. The profile's consent record
   > stays with it.
+
+  > **Clarification (2026-12-24):** the profile's own guardianship **doesn't end** when the account is
+  > linked (§10, clarification). Everyone with a say over the profile
+  > ([ADR-0029](0029-guardians-approve-changes-to-a-childs-profile.md)) guards the account first, by a
+  > co-guardian's invitation. The account's guardians then guard the profile too. Linking takes a
+  > recent sign-in, and isn't possible for 7 days after a recovery with a code
+  > ([ADR-0030](0030-recovery-codes-for-every-account.md) §2). Nobody is told, and the activity log
+  > doesn't show it. This replaces what the clarification of 2026-10-08 says of the profile's
+  > guardianship ending, and of when its guardians are invited.
+
+  > **Clarification (2026-12-24):** a child who **joins with an account of their own** (§5) gets no
+  > guardians on it, as after taking one over (§7). The profile keeps its guardians, with their say
+  > (§10), and its consent records are linked to the account. Each of those guardians gets the e-mail
+  > that a take-over sends, without the address. This replaces what the clarification of 2026-10-08
+  > says of the guardianship moving to such an account.
 
   > **Clarification (2026-12-23):** the guardianship of a profile without an account **ends when the
   > profile becomes an adult's** ([ADR-0029](0029-guardians-approve-changes-to-a-childs-profile.md)).
@@ -487,6 +657,41 @@ A child can take part in three ways, in increasing independence:
 > nothing: no e-mail, push or in-app notice. Work that moves to them simply appears in their plans.
 > Heads get only the in-app notice that a member left
 > ([ADR-0014](0014-notifications-and-reminders.md) §2).
+
+> **Clarification (2026-12-24):** guardianship of a **profile** stays with the profile while an
+> account is linked to it. Its guardians act through the account then (§9), and their say in changes
+> to the profile ([ADR-0029](0029-guardians-approve-changes-to-a-childs-profile.md)) follows one rule,
+> with or without an account. So when a head **unlinks** the child's account (§5), every guardian of
+> the profile has the say they had, also one whom a head removed or whose own account was unlinked.
+> The account keeps its own guardians and its consent records.
+
+> **Clarification (2026-12-24):** deleting a **managed** account, by
+> [ADR-0033](0033-ending-a-childs-managed-account.md):
+>
+> - Its sole guardian deletes it from the page with their children, with two factors and a
+>   recent sign-in (§3, §6), and not for 7 days after a recovery with a code
+>   ([ADR-0030](0030-recovery-codes-for-every-account.md) §2).
+> - The account's guardians keep guarding the profile in each household they are a member of: whoever
+>   doesn't guard it there yet does from then on.
+> - The page names only the households the guardian is in. For all others together it says only that in
+>   one of them no guardian of the profile is a member, if so
+>   ([ADR-0018](0018-household-safety.md) §6).
+> - The operator deletes one without suspending it, once certain that every guardian agrees. While it
+>   **is** suspended, only the operator does (ADR-0018 §2, clarification).
+> - With **more than one guardian**, one asks and every other one agrees, in the app, with two factors
+>   and a recent sign-in. The last to agree carries it out, as whoever asked: so only while that person
+>   still could themself. Otherwise the request lapses.
+> - The others have **7 days**. One who doesn't agree ends the request, also after agreeing first, and
+>   whoever asked can withdraw it. There is **one request at a time** for a child.
+> - The page says that another guardian asks, and what, never who (ADR-0018 §6). The "yes" of someone
+>   who couldn't do it themself by then doesn't count. When an account is deleted, so are the requests
+>   it made and its answers; that carries no request out by itself.
+> - Whoever asks for the deletion reads the same warning about households no guardian of the profile is
+>   in as a sole guardian does. The request itself doesn't say it.
+>
+> Changing the account's **birth date** goes the same way, and changes it in every household the child
+> is in, with the default share it gives. A date that makes the child 18 or older is refused: it would
+> end the guardianship, which can't be undone in the app. If the child really is, the operator helps.
 
 ## Alternatives considered
 

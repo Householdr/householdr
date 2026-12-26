@@ -107,7 +107,7 @@ describe('signOutEveryone (ADR-0017 §11)', () => {
     const device = await findAskingDevice(context, robin.session, approved.code);
     if (!device.ok) throw new Error(device.error);
     const approving = { ...context, queue, logger: recordingLogger() };
-    const input = { device: device.device.id };
+    const input = { device: device.device.id, account: 'own' };
     expect(await approveDevice(approving, robin.session, input, client)).toEqual({ ok: true });
 
     const ends = { sessions: 2, deviceRequests: 2 };

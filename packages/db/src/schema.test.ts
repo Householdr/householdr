@@ -4,11 +4,13 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { inHousehold, type Database, type Transaction } from './connection';
 import {
   accountEmails,
+  accountGuardians,
   accounts,
   credentials,
   dataExports,
   notificationPreferences,
   pushSubscriptions,
+  securityRecords,
   sessions,
   twoFactors,
 } from './auth-schema';
@@ -429,6 +431,20 @@ describe('guardians and consents of a child’s profile (ADR-0010 §9)', () => {
         ),
       ),
     ).toBeUndefined();
+  });
+
+  it('stay when the child’s account they are for is deleted (ADR-0010 §9, clarification)', async () => {
+    const child = await withChild();
+    const [mia] = await db
+      .insert(accounts)
+      .values({ name: 'Mia', email: `mia-${String(++next)}@example.org`, culture: 'en-BE' })
+      .returning({ id: accounts.id });
+    if (!mia) throw new Error('No account');
+    await consentOf(child, { childAccountId: mia.id });
+    await db.delete(accounts).where(eq(accounts.id, mia.id));
+    expect(
+      await inHousehold(db, child.householdId, (tx) => tx.select().from(parentalConsents)),
+    ).toMatchObject([{ memberId: child.memberId, childAccountId: null }]);
   });
 
   it('keep the consent’s text, and its language as a language tag', async () => {
@@ -1181,6 +1197,68 @@ describe('accounts and sessions (ADR-0010)', () => {
     ).toBeUndefined();
     expect(await refusal(addAccount({ termsVersion: '2026-10-01' }))).toBe('accounts_terms');
     expect(await refusal(addAccount({ termsAcceptedAt: at }))).toBe('accounts_terms');
+  });
+
+  it('keeps a managed account unconfirmed, at an address without mail (ADR-0010 §7)', async () => {
+    const managed = (fields: Partial<typeof accounts.$inferInsert> = {}) =>
+      refusal(
+        addAccount({
+          managed: true,
+          email: `${String(++next)}@managed.invalid`,
+          birthDate: '2016-03-01',
+          ...fields,
+        }),
+      );
+    expect(await managed()).toBeUndefined();
+    for (const fields of [
+      { email: 'mia@example.org' },
+      { emailVerified: true },
+      { twoFactorEnabled: true },
+    ]) {
+      expect(await managed(fields)).toBe('accounts_managed');
+    }
+    // Once they are 18, it has no birth date any more.
+    expect(await managed({ birthDate: null })).toBeUndefined();
+    // One the child took over keeps the birth date.
+    expect(await refusal(addAccount({ birthDate: '2010-03-01' }))).toBeUndefined();
+  });
+
+  it('keeps each guardian of a child’s account once, never the child (ADR-0010 §9)', async () => {
+    const [[child], [guardian]] = [await addAccount(), await addAccount()];
+    if (!child || !guardian) throw new Error('No accounts');
+    const guard = (guardianId: string) =>
+      refusal(db.insert(accountGuardians).values({ childId: child.id, guardianId }));
+    expect(await guard(child.id)).toBe('account_guardians_other');
+    expect(await guard(guardian.id)).toBeUndefined();
+    expect(await guard(guardian.id)).toBe('account_guardians_child_id_guardian_id_pk');
+  });
+
+  it('keeps which guardian approved a device, not who signed in, until their account goes (ADR-0010 §4)', async () => {
+    const [[child], [guardian]] = [await addAccount(), await addAccount()];
+    if (!child || !guardian) throw new Error('No accounts');
+    const record = (kind: 'sign-in' | 'device-approval') =>
+      db.insert(securityRecords).values({
+        ...{ kind, accountId: child.id, approvedBy: guardian.id },
+        occurredAt: new Date('2026-10-08T08:00:00Z'),
+        ipAddress: '192.0.2.1',
+      });
+    expect(await refusal(record('sign-in'))).toBe('security_records_approved_by');
+    await record('device-approval');
+    await db.delete(accounts).where(eq(accounts.id, guardian.id));
+    expect(
+      await db.select().from(securityRecords).where(eq(securityRecords.accountId, child.id)),
+    ).toMatchObject([{ kind: 'device-approval', approvedBy: null }]);
+  });
+
+  it('needs no address for a device approval, only for a sign-in (ADR-0012 §2)', async () => {
+    const [account] = await addAccount();
+    if (!account) throw new Error('No account');
+    const record = (kind: 'sign-in' | 'device-approval') =>
+      db
+        .insert(securityRecords)
+        .values({ kind, accountId: account.id, occurredAt: new Date('2026-10-08T08:00:00Z') });
+    expect(await refusal(record('sign-in'))).toBe('security_records_ip_address');
+    expect(await refusal(record('device-approval'))).toBeUndefined();
   });
 
   it('keeps one account per e-mail address (ADR-0010 §1)', async () => {

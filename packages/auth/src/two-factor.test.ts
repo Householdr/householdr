@@ -144,7 +144,13 @@ describe('turning two-factor on (ADR-0010 §2)', () => {
       { method: 'passkey' },
     );
     const { id } = await internal.internalAdapter.createSession(passkeysOnly.id);
-    const session = { id, accountId: passkeysOnly.id, culture: 'en-BE' };
+    const session = {
+      id,
+      accountId: passkeysOnly.id,
+      culture: 'en-BE',
+      managed: false,
+      approved: false,
+    };
     expect(await accountTwoFactor(context, session)).toBeNull();
     expect(await startTwoFactor(context, session)).toEqual({ ok: false, error: 'unavailable' });
   });

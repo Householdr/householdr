@@ -16,6 +16,7 @@ const flags = {
   walkthrough: true,
   'push-notifications': true,
   'child-approval': true,
+  'children-accounts': true,
   'offline-completions': true,
   'drag-in-draft': true,
 };
@@ -94,18 +95,25 @@ for (const [language, locale] of [
     // A second task to compare the first with, by a child on the head's device too (ADR-0007 §4).
     await accounts.addTasks(account.email, started, 'Badkamer schoonmaken');
     await accounts.addChild(started, 'Vandenbrouckevanhoutte', '2018-05-01', account.email);
+    // A child with a device, for the pages of a guardian (ADR-0010 §7).
+    await accounts.addChildAccount(account.email, ['Firefox']);
     await signIn(page, account, '/');
 
     // Each household leads to pages the other doesn't have, or has with something else on them.
     const inStarted = await expectAllFit(page, locale, [`/households/${started}`, ...pages]);
     const inSetup = await expectAllFit(page, locale, [`/households/${setup}`]);
     // The links did lead somewhere: to the published week, to a task's page and on, to the first
-    // comparisons, to approval of what a child does, and to the steps of setting up.
+    // comparisons, to approval of what a child does, to a child's notifications and to deleting
+    // their account, and to the steps of setting up.
     expect([...inStarted]).toContain('/households/…/plan');
     expect([...inStarted]).toContain('/households/…/tasks/…/remove');
     expect([...inStarted]).toContain('/households/…/comparisons/first');
     expect([...inStarted]).toContain('/households/…/members/…/comparisons/play');
     expect([...inStarted]).toContain('/households/…/approvals');
+    expect([...inStarted]).toContain('/children/…/notifications');
+    expect([...inStarted]).toContain('/children/…/delete');
+    expect([...inStarted]).toContain('/children/…/birth-date');
+    expect([...inStarted]).toContain('/children/…/guardians');
     expect([...inSetup]).toContain('/households/…/tasks/catalogue');
   });
 

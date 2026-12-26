@@ -8,9 +8,9 @@ import {
   type Database,
   type Transaction,
 } from '@householdr/db';
-import { and, eq, gt, isNull, lte, ne } from 'drizzle-orm';
+import { and, eq, gt, isNull, lte, ne, or } from 'drizzle-orm';
 import * as v from 'valibot';
-import type { Auth } from './auth';
+import { forManagedSessions, type Auth } from './auth';
 import { cookieHeader, cookiesFrom, type Cookie } from './cookies';
 import { holdAccount } from './holds';
 
@@ -23,25 +23,35 @@ export interface Session {
   accountId: string;
   /** The account's culture, such as `nl-BE`: how values are written for it (ADR-0008 §6). */
   culture: string;
+  /** Whether its guardians manage the account, as a child's (ADR-0010 §7). */
+  managed: boolean;
+  /** Whether another device approved it (ADR-0010 §4): a managed account's, by a guardian (§7). */
+  approved: boolean;
 }
 
 /**
  * The session the request's cookies belong to, if it is still valid, and the cookies to set with
  * the response: a session in use is extended once a day, and one that ended is cleared
- * (ADR-0010 §6). The account's culture comes with the account the library looks up anyway.
+ * (ADR-0010 §6). The account's culture comes with the account the library looks up anyway. A managed
+ * account's session is then extended to 90 days, and the later cookie is the one that counts.
  */
 export async function currentSession(
   auth: Auth,
   headers: Headers,
 ): Promise<{ session: Session | null; cookies: Cookie[] }> {
   const { headers: set, response } = await auth.api.getSession({ headers, returnHeaders: true });
+  const longer = response?.user.managed
+    ? await forManagedSessions(auth).api.getSession({ headers, returnHeaders: true })
+    : null;
   return {
     session: response && {
       id: response.session.id,
       accountId: response.user.id,
       culture: response.user.culture,
+      managed: response.user.managed === true,
+      approved: response.session.approved === true,
     },
-    cookies: cookiesFrom(set),
+    cookies: [...cookiesFrom(set), ...(longer ? cookiesFrom(longer.headers) : [])],
   };
 }
 
@@ -57,7 +67,7 @@ export interface SessionsContext {
  * the check it began with (ADR-0019 §1). It never extends the session, as a request does.
  */
 export async function sessionStands(
-  { db, clock }: SessionsContext,
+  { db, clock }: { db: Database | Transaction; clock: Clock },
   session: Session,
 ): Promise<boolean> {
   const [row] = await db
@@ -138,15 +148,23 @@ export async function signOutDevice(
 
 /**
  * Signs every device of the account out except this one (ADR-0010 §6). An approval that a device
- * hasn't collected yet lapses with them (§4, clarification): the account is held, so none is
- * collected meanwhile.
+ * hasn't collected yet lapses with them (§4, clarification), also one this device gave for a child:
+ * the account is held, so none of its own is collected meanwhile.
  */
 export async function signOutOtherDevices(context: SessionsContext, session: Session) {
   await context.db.transaction(async (tx) => {
     await holdAccount(tx, session.accountId);
     await tx
       .delete(deviceRequests)
-      .where(and(eq(deviceRequests.accountId, session.accountId), isNull(deviceRequests.usedAt)));
+      .where(
+        and(
+          or(
+            eq(deviceRequests.accountId, session.accountId),
+            eq(deviceRequests.approvedBySession, session.id),
+          ),
+          isNull(deviceRequests.usedAt),
+        ),
+      );
     await tx
       .delete(sessions)
       .where(and(eq(sessions.userId, session.accountId), ne(sessions.id, session.id)));
@@ -161,7 +179,7 @@ export async function signOutOtherDevices(context: SessionsContext, session: Ses
  * old session as it starts the new one. The account is held first, in the order of `holds.ts`, so
  * whatever ends all its sessions meanwhile, such as a reset, comes before or after.
  */
-export async function replacing(tx: Transaction, old: Session) {
+export async function replacing(tx: Transaction, old: Pick<Session, 'id' | 'accountId'>) {
   await tx
     .select({ id: accounts.id })
     .from(accounts)
@@ -189,7 +207,7 @@ export async function replacing(tx: Transaction, old: Session) {
 /** Puts the session that `cookies` start in the place of `old`, in the browser that has it. */
 export async function replaceSession(
   { auth, db }: { auth: Auth; db: Database },
-  old: Session,
+  old: Pick<Session, 'id' | 'accountId'>,
   cookies: Cookie[],
 ) {
   const { session } = await currentSession(auth, new Headers({ cookie: cookieHeader(cookies) }));

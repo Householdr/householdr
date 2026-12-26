@@ -1,5 +1,5 @@
 import { agreeToDeletion, createHousehold, membership } from '@householdr/application';
-import { startWithTask } from '@householdr/application/testing';
+import { managedTestAccount, startWithTask } from '@householdr/application/testing';
 import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
 import { isRedirect } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -8,7 +8,9 @@ import { load } from './+page.server';
 // Where a signed-in account starts (TEST-4), against a real database (TEST-11).
 
 let test: Awaited<ReturnType<typeof testSignInContext>>;
-vi.mock('#lib/server/auth.js', () => ({ authContext: () => Promise.resolve(test.context) }));
+vi.mock('#lib/server/auth.js', () => ({
+  authContext: () => Promise.resolve({ ...test.context, terms: null }),
+}));
 beforeAll(async () => {
   test = await testSignInContext();
 });
@@ -78,16 +80,23 @@ describe('the start page (ADR-0005 §1)', () => {
         { id: ash, name: 'Ash Lane', role: 'head', settingUp: true },
         { id: birch, name: 'Birch Court', role: 'head', settingUp: true },
       ],
+      mayStart: true,
       restorable: [],
       left: false,
       closed: false,
     });
     expect(await opened(await newAccount())).toEqual({
       households: [],
+      mayStart: true,
       restorable: [],
       left: false,
       closed: false,
     });
+  });
+
+  it('offers a child no household of their own to start (ADR-0010 §1)', async () => {
+    const child = await managedTestAccount(test.context.db);
+    expect(await opened(child)).toMatchObject({ households: [], mayStart: false });
   });
 
   it('lists the one household too while a closed one can be restored (ADR-0012 §6)', async () => {
@@ -114,6 +123,7 @@ describe('the start page (ADR-0005 §1)', () => {
     const id = await household(robin, 'Ash Lane');
     expect(await opened(robin, true, '?left')).toEqual({
       households: [{ id, name: 'Ash Lane', role: 'head', settingUp: true }],
+      mayStart: true,
       restorable: [],
       left: true,
       closed: false,
@@ -125,6 +135,7 @@ describe('the start page (ADR-0005 §1)', () => {
     const id = await household(robin, 'Ash Lane');
     expect(await opened(robin, true, '?closed')).toEqual({
       households: [{ id, name: 'Ash Lane', role: 'head', settingUp: true }],
+      mayStart: true,
       restorable: [],
       left: false,
       closed: true,

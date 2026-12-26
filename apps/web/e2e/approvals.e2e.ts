@@ -195,3 +195,67 @@ test('approving fits 320 px, also with text at 200% (UI-16), with the keyboard a
   await expect(page.getByRole('status')).toHaveText('Approved. It counts now.');
   await expectFit('approved');
 });
+
+test('a child on their own device, which a parent approved, waits for a head’s approval (ADR-0010 §7)', async ({
+  page,
+  context,
+  baseURL,
+  browser,
+  accounts,
+  account,
+}) => {
+  const released = { ...flags, 'children-accounts': true };
+  await forceFlags(context, baseURL, released);
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  const birthDate = Temporal.Now.plainDateISO().subtract({ years: 9 }).toString();
+  await accounts.addChild(id, 'Mia', birthDate, account.email);
+  await accounts.setShare(id, account.email, 0);
+  await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'daily' });
+  await accounts.publishThisWeek(id);
+
+  const device = await deviceOf(browser, 'tablet', released);
+  try {
+    const child = await device.newPage();
+    await child.goto('/sign-in/device?child');
+    await child.getByRole('button', { name: 'Show a code' }).click();
+    const code = (await child.getByRole('code').textContent()) ?? '';
+    await signIn(page, account, `/households/${id}`);
+    await page.goto('/approve-device');
+    await page.getByLabel('Code on the new device').fill(code);
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await page.getByRole('radio', { name: 'Mia' }).check();
+    await page.getByRole('checkbox', { name: 'I have parental responsibility' }).check();
+    await page.getByRole('button', { name: 'Approve this device' }).click();
+    await expect(child.getByText('the account of Mia')).toBeVisible({ timeout: 15_000 });
+
+    await page.goto(`/households/${id}/approvals`);
+    await page.getByRole('button', { name: 'Turn on approval for Mia' }).click();
+    await expect(page.getByRole('status')).toHaveText('Approval is on for Mia.');
+
+    await child.goto(`/households/${id}/plan`);
+    const dishes = child
+      .getByRole('region', { name: 'Mia (you)' })
+      .getByRole('listitem')
+      .filter({ hasText: 'Dishes' })
+      .first();
+    await dishes.getByRole('checkbox', { name: /^Done: / }).click();
+    await expect(dishes).toContainText('This counts once a head approves it.');
+    await expectAccessible(child, 'the plan on the child’s own device');
+    // A child approves nothing, their own least of all.
+    const refused = await child.goto(`/households/${id}/approvals`);
+    expect(refused?.status()).toBe(403);
+
+    await page.reload();
+    const list = page.getByRole('list', { name: 'Waiting for approval' });
+    await expect(list.getByRole('listitem')).toHaveText([/Done by Mia\./]);
+    await list.getByRole('button', { name: /^Approve: Dishes, / }).click();
+    await expect(page.getByRole('status')).toHaveText('Approved. It counts now.');
+
+    await child.goto(`/households/${id}/plan`);
+    await expect(dishes).toContainText('Done today');
+    await expect(child.getByText('This counts once a head approves it.')).toHaveCount(0);
+  } finally {
+    await device.close();
+  }
+});

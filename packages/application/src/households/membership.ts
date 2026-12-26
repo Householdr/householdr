@@ -1,5 +1,7 @@
 import {
+  accountDataHouseholds,
   accountHouseholds,
+  accountGuardians,
   accounts,
   headProposals,
   householdPaused,
@@ -7,6 +9,8 @@ import {
   inHousehold,
   invitations,
   members,
+  ownAddress,
+  profileGuardians,
   type Transaction,
 } from '@householdr/db';
 import {
@@ -19,7 +23,7 @@ import {
   type Member,
   type Role,
 } from '@householdr/domain';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, exists, isNull, or } from 'drizzle-orm';
 import * as v from 'valibot';
 import { planningOf, type Planning } from '../plans/planning';
 import type { Clock } from '../ports';
@@ -27,6 +31,7 @@ import { hasTasks } from '../tasks/has-tasks';
 import { headsOf } from './closing';
 import type { HouseholdContext, HouseholdsContext } from './context';
 import { isCurrentMember } from './former-members';
+import { isInvitable, type InvitingChildren } from './invitations';
 import { keepOpened, utcDay } from './last-opened';
 import { hasHeadPowers, signInMethods } from './sign-in-methods';
 import { isLastHead, successors } from './succession';
@@ -85,8 +90,9 @@ export async function householdAccess(
   const found = await memberIn(context, accountId, id);
   if (!found) return null;
   const { member, lastOpenedOn } = found;
-  // Its adults with an account are suspended, so only a child gets here (ADR-0018 §8).
-  if (member.role === 'child') {
+  // Its heads are suspended, so none of them gets here (ADR-0018 §8): only a child, or an adult
+  // whose account is still managed (ADR-0010 §7).
+  if (member.role !== 'head') {
     const paused = await inHousehold(context.db, id, (tx) => householdPaused(tx, id));
     if (paused) return 'paused';
   }
@@ -136,43 +142,56 @@ export async function accountHouseholdList(
 }
 
 /**
- * Whether the account is a head of any of its households ("head" as ADR-0010 §3 means it). Read in
- * `tx`, so it needs no second connection, and one household after another, as each is read under
- * its own row-level security.
+ * Whether the account must keep two factors (ADR-0010 §3): it is a guardian of a child's account or
+ * profile, or a head, in any household that isn't closed. Read in `tx`, so it needs no second
+ * connection, and one household after another, as each is read under its own row-level security.
  */
-async function headAnywhere(tx: Transaction, accountId: string) {
-  for (const id of await accountHouseholds(tx, accountId)) {
-    const [member] = await inHousehold(tx, id, (joined) =>
-      joined.select({ role: members.role }).from(members).where(eq(members.accountId, accountId)),
-    );
-    if (member?.role === 'head') return true;
+async function keepsTwoFactors(tx: Transaction, accountId: string) {
+  const guards = eq(accountGuardians.guardianId, accountId);
+  if ((await tx.$count(accountGuardians, guards)) > 0) return true;
+  for (const id of await accountDataHouseholds(tx, accountId)) {
+    const [found] = await inHousehold(tx, id, (own) => {
+      const asHead = own
+        .select({ id: members.id })
+        .from(members)
+        .where(and(eq(members.accountId, accountId), eq(members.role, 'head')));
+      const asGuardian = own
+        .select({ id: profileGuardians.id })
+        .from(profileGuardians)
+        .where(eq(profileGuardians.accountId, accountId));
+      return own
+        .select({ id: households.id })
+        .from(households)
+        .where(and(isNull(households.closedAt), or(exists(asHead), exists(asGuardian))));
+    });
+    if (found) return true;
   }
   return false;
 }
 
 /**
- * Whether the account may turn TOTP off: a head of any of its households must keep two factors,
- * so one without a passkey is refused (ADR-0010 §3). It is all read in `tx`, the transaction that
- * turns it off, once it holds the account's row.
+ * Whether the account may turn TOTP off: a head or a guardian must keep two factors, so one without a
+ * passkey is refused (ADR-0010 §3). It is all read in `tx`, the transaction that turns it off, once
+ * it holds the account's row.
  */
 export async function mayTurnOffTwoFactor(accountId: string, tx: Transaction): Promise<boolean> {
-  const head = await headAnywhere(tx, accountId);
-  return mayTurnOffTotp(await signInMethods(tx, accountId), head);
+  const required = await keepsTwoFactors(tx, accountId);
+  return mayTurnOffTotp(await signInMethods(tx, accountId), required);
 }
 
 /**
- * Whether the account may remove its passkey `passkeyId`: a head of any of its households must keep
- * two factors, so one left with neither another passkey nor a password with TOTP is refused
- * (ADR-0010 §3, clarification). It is all read in `tx`, the transaction that removes it, once it
- * holds the account's row.
+ * Whether the account may remove its passkey `passkeyId`: a head or a guardian must keep two
+ * factors, so one left with neither another passkey nor a password with TOTP is refused (ADR-0010
+ * §3, clarification). It is all read in `tx`, the transaction that removes it, once it holds the
+ * account's row.
  */
 export async function mayRemoveAccountPasskey(
   accountId: string,
   passkeyId: string,
   tx: Transaction,
 ): Promise<boolean> {
-  const head = await headAnywhere(tx, accountId);
-  return mayRemovePasskey(await signInMethods(tx, accountId, passkeyId), head);
+  const required = await keepsTwoFactors(tx, accountId);
+  return mayRemovePasskey(await signInMethods(tx, accountId, passkeyId), required);
 }
 
 /** A member of the household, as the member viewing it sees them (ADR-0018 §3). */
@@ -182,10 +201,14 @@ export interface HouseholdMember {
   role: Role;
   /**
    * The account that accepted the profile's invitation, which heads see (ADR-0010 §1, §5,
-   * clarification; ADR-0012 §3); null for the viewer themselves and for everyone else.
+   * clarification; ADR-0012 §3); null for the viewer themselves and for everyone else, and for a
+   * child's managed account, which accepted none and whose address is never shown (§7).
    */
   account: { name: string; email: string } | null;
-  /** Whether the viewer may invite the profile: a head, for an adult without an account (§5). */
+  /**
+   * Whether the viewer may invite the profile: a head, for one without an account, a child's only
+   * from the consent age (§1, §5).
+   */
   invitable: boolean;
   /** When the profile's invitation link stops working, if it has one the viewer may see. */
   invitationExpiresAt: Temporal.Instant | null;
@@ -266,19 +289,29 @@ const roleOrder: Record<Role, number> = { head: 0, adult: 1, child: 2 };
  * The household's name and its members, heads first, then adults and children, each by name
  * (ADR-0007 §1, ADR-0018 §3).
  */
-export async function viewHousehold(context: HouseholdContext): Promise<ViewHouseholdResult> {
+export async function viewHousehold(
+  context: HouseholdContext & InvitingChildren,
+): Promise<ViewHouseholdResult> {
   if (!can(context.member, { action: 'household.view' }))
     return { ok: false, error: 'not-allowed' };
   return inHousehold(context.db, context.householdId, async (tx) => {
-    const [household] = await tx.select({ name: households.name }).from(households);
+    const [household] = await tx
+      .select({
+        name: households.name,
+        country: households.country,
+        timeZone: households.timeZone,
+      })
+      .from(households);
     if (!household) throw new Error('The household of a member is gone.');
     const rows = await tx
       .select({
         id: members.id,
         name: members.name,
         role: members.role,
+        birthDate: members.birthDate,
+        accountId: members.accountId,
         accountName: accounts.name,
-        email: accounts.email,
+        email: ownAddress,
         invitationExpiresAt: invitations.expiresAt,
       })
       .from(members)
@@ -289,7 +322,7 @@ export async function viewHousehold(context: HouseholdContext): Promise<ViewHous
     const now = context.clock.now();
     const proposals = await tx.select().from(headProposals);
     const list = rows.map((row): HouseholdMember => {
-      const hasAccount = row.email !== null;
+      const hasAccount = row.accountId !== null;
       const seen = { id: row.id, role: row.role, hasAccount, twoFactor: false };
       const mayPropose = can(context.member, { action: 'member.promote', member: seen });
       const proposal = proposals.find(({ memberId }) => memberId === row.id);
@@ -300,7 +333,7 @@ export async function viewHousehold(context: HouseholdContext): Promise<ViewHous
             ? { name: row.accountName, email: row.email }
             : null
           : null;
-      const invitable = mayInvite && row.role === 'adult' && !hasAccount;
+      const invitable = mayInvite && !hasAccount && isInvitable(context, { ...household, ...row });
       const expiresAt =
         invitable && row.invitationExpiresAt
           ? Temporal.Instant.fromEpochMilliseconds(row.invitationExpiresAt.getTime())

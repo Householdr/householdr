@@ -1,4 +1,3 @@
-import { createHash, randomBytes } from 'node:crypto';
 import {
   accounts,
   countAllowed,
@@ -8,29 +7,48 @@ import {
   invitationHousehold,
   invitations,
   members,
+  profileGuardians,
   type Database,
   type JobQueue,
   type Transaction,
 } from '@householdr/db';
-import { can } from '@householdr/domain';
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { can, type Role } from '@householdr/domain';
+import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import * as v from 'valibot';
+import { tellGuardian } from '../accounts/account-email';
 import { planningOf } from '../plans/planning';
 import type { Clock } from '../ports';
 import { endAccountLink } from './account-link';
+import { consentAgeColumns, hasConsentAge } from './consent-age';
+import type { HouseholdContext } from './context';
 import { isCurrentMember } from './former-members';
+import { dropProfileRequests } from './guardians';
 import { isHeadNow } from './head-proposals';
-import type { HouseholdContext } from './membership';
+import { hashOf, linkLifetime, linkToken, newToken } from './link-token';
+import { linkConsents } from './parental-consent';
 import { endPause, passHeadRole } from './suspension';
 
-/** How long an invitation link works (ADR-0010 §5). */
-const linkLifetime = { hours: 7 * 24 } as const;
+/** Whether children are invited too, from the consent age: it has a release flag (CODE-20). */
+export interface InvitingChildren {
+  children?: boolean;
+}
+
+/**
+ * Whether a profile is one that heads invite: an adult's, or a child's from the consent age (ADR-0010
+ * §1, §5).
+ */
+export const isInvitable = (
+  { clock, children = false }: { clock: Clock } & InvitingChildren,
+  profile: { role: Role } & Parameters<typeof hasConsentAge>[1],
+): boolean =>
+  profile.role === 'adult' ||
+  (children && profile.role === 'child' && hasConsentAge(clock, profile));
 
 /**
  * What opening or accepting an invitation needs, before any household is known: the database, or
  * the transaction that creates the account accepting it.
  */
-export interface InvitationContext {
+export interface InvitationContext extends InvitingChildren {
   db: Database | Transaction;
   clock: Clock;
 }
@@ -41,7 +59,7 @@ interface AcceptingContext extends InvitationContext {
 }
 
 /** What a head making a link needs besides the household. */
-export interface InvitingContext {
+export interface InvitingContext extends InvitingChildren {
   /** The keyed hash a count is kept under (ADR-0017 §5, clarification). */
   counterKey: (kind: 'invitations:day', household: string) => string;
 }
@@ -64,12 +82,6 @@ export const countInvitation = (
     clock.now(),
   );
 
-/** The hash of a link's token, which is all the database keeps of it (SEC-7). */
-const hashOf = (token: string) => createHash('sha256').update(token).digest('base64url');
-
-/** A token from a link: 32 random bytes in base64url, so 43 characters (CODE-12). */
-const linkToken = v.pipe(v.string(), v.regex(/^[\w-]{43}$/));
-
 /** Which profile a head invites, or whose link they revoke (CODE-12). */
 const whom = v.object({ member: v.pipe(v.string(), v.uuid()) });
 
@@ -78,15 +90,14 @@ type InviteResult =
   | { ok: true; token: string; expiresAt: Temporal.Instant }
   /** Only heads invite, once signed in with two factors (ADR-0001 §2, ADR-0010 §3). */
   | { ok: false; error: 'not-allowed' }
-  /** No adult's profile without an account by that id in the household. */
+  /** No profile without an account by that id in the household, or a child's too young for one. */
   | { ok: false; error: 'not-found' }
   /** The household's heads made 20 links within 24 hours: again later (ADR-0017 §5). */
   | { ok: false; error: 'later' };
 
 /**
- * Makes the invitation link of an adult's profile without an account (ADR-0010 §5): random, single
- * use, for 7 days, replacing any link the profile had. Children are invited only from the consent
- * age (§7, §9), which comes with their profiles.
+ * Makes the invitation link of a profile without an account (ADR-0010 §5): random, single use, for 7
+ * days, replacing any link the profile had. Children are invited only from the consent age (§1, §9).
  */
 export async function invite(
   context: HouseholdContext & InvitingContext,
@@ -100,11 +111,12 @@ export async function invite(
   const memberId = parsed.output.member;
   return inHousehold(context.db, context.householdId, async (tx) => {
     const [invitable] = await tx
-      .select({ accountId: members.accountId, role: members.role })
+      .select({ accountId: members.accountId, role: members.role, ...consentAgeColumns })
       .from(members)
+      .innerJoin(households, eq(households.id, members.householdId))
       .where(and(eq(members.id, memberId), isCurrentMember))
-      .for('update');
-    if (invitable?.role !== 'adult' || invitable.accountId !== null) {
+      .for('update', { of: members });
+    if (!invitable || invitable.accountId !== null || !isInvitable(context, invitable)) {
       return { ok: false, error: 'not-found' };
     }
     if (!(await countInvitation(tx, context))) return { ok: false, error: 'later' };
@@ -129,7 +141,7 @@ export async function makeInvitation(
   memberId: string,
   { invitedAgainBy = null, byOperator = false }: InvitedAgain = {},
 ) {
-  const token = randomBytes(32).toString('base64url');
+  const token = newToken();
   const expiresAt = clock.now().add(linkLifetime);
   const link = {
     tokenHash: hashOf(token),
@@ -184,8 +196,9 @@ async function findInvitation(context: InvitationContext, token: unknown) {
 
 /**
  * The invitation of a link's `token`, if it still works: not used, revoked, replaced or expired
- * (ADR-0010 §5), nor held up by whether its household is paused (ADR-0030 §4). Anyone holding the
- * link may see what it invites to.
+ * (ADR-0010 §5), nor for a child who is below the consent age by now (§9, clarification), nor held up
+ * by whether its household is paused (ADR-0030 §4). Anyone holding the link may see what it invites
+ * to.
  */
 export async function openInvitation(
   context: InvitationContext,
@@ -199,7 +212,8 @@ export async function openInvitation(
       .select({
         household: households.name,
         profile: members.name,
-        country: households.country,
+        role: members.role,
+        ...consentAgeColumns,
         expiresAt: invitations.expiresAt,
         byOperator: invitations.byOperator,
       })
@@ -209,6 +223,7 @@ export async function openInvitation(
       .where(and(eq(invitations.tokenHash, found.tokenHash), isCurrentMember));
     if (!row || row.expiresAt <= now) return null;
     if ((await householdPaused(tx, found.householdId)) !== row.byOperator) return null;
+    if (row.role === 'child' && !isInvitable(context, row)) return null;
     return { household: row.household, profile: row.profile, country: row.country };
   });
 }
@@ -216,12 +231,19 @@ export async function openInvitation(
 type AcceptInvitationResult =
   | { ok: true; householdId: string }
   /**
-   * The link doesn't work any more: used, revoked, replaced or expired (ADR-0010 §5), or its
-   * household closed (ADR-0018 §2, clarification).
+   * The link doesn't work any more: used, revoked, replaced or expired (ADR-0010 §5), the child
+   * below the consent age by now (§9, clarification), or its household closed (ADR-0018 §2,
+   * clarification).
    */
   | { ok: false; error: 'expired' }
   /** The account already has a profile in that household (§5). */
   | { ok: false; error: 'member' }
+  /** A child's account, managed or their own, for a profile that is an adult's (§7, clarification). */
+  | { ok: false; error: 'for-an-adult' }
+  /** An adult's account, for a child's profile (§5, clarification). */
+  | { ok: false; error: 'for-a-child' }
+  /** A child's own account, whose birth date isn't the profile's (§5, clarification). */
+  | { ok: false; error: 'birth-date' }
   /** The account's e-mail address isn't confirmed, which joining a household needs (§1). */
   | { ok: false; error: 'not-allowed' };
 
@@ -230,17 +252,18 @@ type AcceptInvitationResult =
  * profile, which keeps its history, and uses up the link (ADR-0010 §5). If the person was invited
  * again, the link of the account the profile had ends (ADR-0030 §3). Whoever holds the link can
  * accept it; heads see who did.
+ *
+ * A child's profile is accepted by an account that is the child's own: a new one, which `created` says
+ * was made for it and which gets the profile's birth date, or one with that same date. Its consent
+ * records go with the account, and its guardians, who stay the profile's only, are each e-mailed
+ * (ADR-0010 §5, §9, clarifications).
  */
 export async function acceptInvitation(
   context: AcceptingContext,
   accountId: string,
   token: unknown,
+  { created = false }: { created?: boolean } = {},
 ): Promise<AcceptInvitationResult> {
-  const [account] = await context.db
-    .select({ verified: accounts.emailVerified })
-    .from(accounts)
-    .where(eq(accounts.id, accountId));
-  if (!account?.verified) return { ok: false, error: 'not-allowed' };
   const found = await findInvitation(context, token);
   if (!found) return { ok: false, error: 'expired' };
   return inHousehold(context.db, found.householdId, async (tx) => {
@@ -261,10 +284,16 @@ export async function acceptInvitation(
       .where(eq(invitations.tokenHash, found.tokenHash));
     if (!invited) return { ok: false, error: 'expired' } as const;
     const [profile] = await tx
-      .select({ id: members.id, role: members.role, accountId: members.accountId })
+      .select({
+        id: members.id,
+        role: members.role,
+        accountId: members.accountId,
+        ...consentAgeColumns,
+      })
       .from(members)
+      .innerJoin(households, eq(households.id, members.householdId))
       .where(and(eq(members.id, invited.memberId), isCurrentMember))
-      .for('update');
+      .for('update', { of: members });
     // Read again once it is held, and locked, so that of two people accepting the same link at once
     // only one gets it.
     const [invitation] = await tx
@@ -289,8 +318,18 @@ export async function acceptInvitation(
       return { ok: false, error: 'expired' } as const;
     }
     // A head's account is never replaced by a head (ADR-0018 §4), nor one nobody was invited again for.
-    if (profile?.role !== (byOperator ? 'head' : 'adult')) {
+    if (!profile || !(byOperator ? profile.role === 'head' : isInvitable(context, profile))) {
       return { ok: false, error: 'expired' } as const;
+    }
+    const { guardians, own } = await holdAccounts(tx, accountId, profile);
+    // Before the address, which a managed account has none of to confirm.
+    if (own.birthDate !== null && profile.birthDate === null) {
+      return { ok: false, error: 'for-an-adult' } as const;
+    }
+    if (!own.verified) return { ok: false, error: 'not-allowed' } as const;
+    if (!created && own.birthDate !== profile.birthDate) {
+      const error = own.birthDate === null ? 'for-a-child' : 'birth-date';
+      return { ok: false, error } as const;
     }
     if (byOperator) await endPause(tx, householdId, context.clock);
     if (profile.accountId !== null) {
@@ -308,8 +347,50 @@ export async function acceptInvitation(
       .set({ accountId, hadAccount: true, version: sql`${members.version} + 1` })
       .where(eq(members.id, profile.id));
     await tx.delete(invitations).where(eq(invitations.memberId, profile.id));
+    // From now on, the profile is theirs.
+    await dropProfileRequests(tx, profile.id);
+    if (profile.role === 'child') {
+      if (created) {
+        await tx
+          .update(accounts)
+          .set({ birthDate: profile.birthDate })
+          .where(eq(accounts.id, accountId));
+      }
+      await linkConsents(tx, profile.id, accountId);
+      for (const guardian of guardians) {
+        await tellGuardian(tx, context, guardian, 'child-took-over');
+      }
+    }
     // They are its head from now on; another suspended one no longer is (ADR-0018 §8).
     if (byOperator) await passHeadRole(tx, householdId, context.clock);
     return { ok: true, householdId } as const;
   });
+}
+
+/**
+ * Holds the account accepting an invitation, the one it replaces, and those of the profile's
+ * guardians, by id: none of them is deleted before the e-mails refer to them. Gives the guardians, and
+ * what is asked of the account accepting: a confirmed address, and a birth date, which only a child's
+ * has.
+ */
+async function holdAccounts(
+  tx: Transaction,
+  accountId: string,
+  profile: { id: string; accountId: string | null },
+) {
+  const guarding = await tx
+    .select({ id: profileGuardians.accountId })
+    .from(profileGuardians)
+    .where(eq(profileGuardians.memberId, profile.id));
+  const guardians = guarding.map(({ id }) => id);
+  const replaced = profile.accountId === null ? [] : [profile.accountId];
+  const held = await tx
+    .select({ id: accounts.id, verified: accounts.emailVerified, birthDate: accounts.birthDate })
+    .from(accounts)
+    .where(inArray(accounts.id, [accountId, ...replaced, ...guardians]))
+    .orderBy(asc(accounts.id))
+    .for('key share');
+  const own = held.find(({ id }) => id === accountId);
+  if (!own) throw new Error('The account accepting an invitation is gone.');
+  return { guardians, own };
 }

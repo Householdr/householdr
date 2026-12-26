@@ -1,10 +1,10 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { mayRemoveAccountPasskey } from '@householdr/application';
-import { passkeys, sessions, verifications } from '@householdr/db';
+import { accounts, passkeys, sessions, verifications } from '@householdr/db';
 import { isAPIError } from 'better-auth/api';
-import { and, eq, like } from 'drizzle-orm';
+import { and, eq, gt, like } from 'drizzle-orm';
 import * as v from 'valibot';
-import { accountAddress } from './account';
+import { accountLabel } from './account';
 import { librarySettings, queueAccountEmail } from './account-emails';
 import { createAuth, recentSignIn } from './auth';
 import { cookiesFrom, type Cookie } from './cookies';
@@ -100,6 +100,32 @@ export async function confirmWithPassword(
   return { ok: true, cookies: signedIn.cookies };
 }
 
+/**
+ * Whether this device signed in to a managed account in the last 10 minutes, by a guardian's approval:
+ * enough to add a passkey on it, or to ask to take the account over, as the child has no other factor
+ * to give there (ADR-0010 §7, clarifications).
+ */
+export async function approvedByGuardian(
+  { db, clock }: Pick<PasskeysContext, 'db' | 'clock'>,
+  session: Session,
+): Promise<boolean> {
+  const since = clock.now().subtract(recentSignIn);
+  const [found] = await db
+    .select({ id: sessions.id })
+    .from(sessions)
+    .innerJoin(accounts, eq(accounts.id, sessions.userId))
+    .where(
+      and(
+        eq(sessions.id, session.id),
+        eq(sessions.approved, true),
+        eq(sessions.tapped, false),
+        gt(sessions.createdAt, new Date(since.epochMilliseconds)),
+        accounts.managed,
+      ),
+    );
+  return found !== undefined;
+}
+
 /** How long after confirming it's you the browser can start making the passkey (ADR-0028 §3). */
 const startingLifetime = Temporal.Duration.from({ minutes: 5 });
 
@@ -111,7 +137,7 @@ const startingLifetime = Temporal.Duration.from({ minutes: 5 });
 const makingLifetime = Temporal.Duration.from({ minutes: 5 });
 
 /** How the library's table knows that a session confirmed adding a passkey: by it, hashed. */
-const addingId = (session: Session) => `add-passkey:${session.id}`;
+const addingId = (session: Pick<Session, 'id'>) => `add-passkey:${session.id}`;
 
 /** What every confirmation to add a passkey to the account holds first, to find them all by. */
 const addingValue = (accountId: string) => `add-passkey ${accountId} `;
@@ -130,15 +156,18 @@ function confirmedWith(value: string, session: Session, token: string | undefine
  * new passkey's challenge share the library's cookie. So the factor gives a confirmation instead,
  * which only this session can use, in the browser that gave the factor, only to add one passkey,
  * started within five minutes; a newer one replaces it. The browser keeps its `token` in a cookie of
- * its own, and sends it with both steps.
+ * its own, and sends it with both steps. On a child's device that a guardian's approval signed in
+ * just now, that approval is the factor (ADR-0010 §7, clarification).
  */
 export async function confirmAddingPasskey(
   context: PasskeysContext,
   session: Session,
   factor: Factor,
 ): Promise<{ ok: true; token: string } | FactorFailure> {
-  const checked = await checkFactor(context, session, 'add-passkey', factor);
-  if (!checked.ok) return checked;
+  if (!(await approvedByGuardian(context, session))) {
+    const checked = await checkFactor(context, session, 'add-passkey', factor);
+    if (!checked.ok) return checked;
+  }
   const internal = await context.auth.$context;
   await internal.internalAdapter.deleteVerificationByIdentifier(addingId(session));
   // By the system's clock, which the library's clean-up and its use of the row go by.
@@ -191,6 +220,15 @@ async function useAddingConfirmation(
   return used !== null && confirmedWith(used.value, session, token);
 }
 
+/** Forgets the session's confirmation to add a passkey, if there is one. */
+export async function forgetAddingConfirmation(
+  { auth }: Pick<PasskeysContext, 'auth'>,
+  session: Pick<Session, 'id'>,
+) {
+  const internal = await auth.$context;
+  await internal.internalAdapter.deleteVerificationByIdentifier(addingId(session));
+}
+
 /** Which rows of the library's table are confirmations to add a passkey to the account. */
 export const addingConfirmationsOf = (accountId: string) =>
   like(verifications.value, `${addingValue(accountId)}%`);
@@ -205,7 +243,7 @@ type PasskeyOptionsResult =
  * Starts adding a passkey to the account of the session the request `headers` carry, once the
  * session confirmed it (`confirmAddingPasskey`): a challenge for the browser to sign, which works
  * once and for five minutes. `token` is the confirmation's. The passkey is shown under the
- * account's e-mail address in the person's password manager.
+ * account's e-mail address in the person's password manager, or a managed account's name.
  */
 export async function passkeyOptions(
   context: Pick<PasskeysContext, 'auth' | 'db'>,
@@ -215,13 +253,15 @@ export async function passkeyOptions(
 ): Promise<PasskeyOptionsResult> {
   // Checked, not used up: a passkey the browser didn't make can be tried again.
   if (!(await addingConfirmed(context, session, token))) return { ok: false, error: 'factor' };
-  const email = await accountAddress(context, session);
+  const name = await accountLabel(context, session);
   const { headers: set, response } = await context.auth.api.generatePasskeyRegistrationOptions({
     headers,
-    query: { name: email },
+    query: { name },
     returnHeaders: true,
   });
-  return { ok: true, options: response, cookies: cookiesFrom(set) };
+  // The library shows the session's address beside the name, which a managed account's never is.
+  const options = { ...response, user: { ...response.user, displayName: name } };
+  return { ok: true, options, cookies: cookiesFrom(set) };
 }
 
 /** What the browser sends back once it has made a passkey: WebAuthn's JSON form (CODE-12). */
@@ -277,7 +317,7 @@ export async function addPasskey(
 }
 
 /** What the form to remove a passkey sends (CODE-12). */
-const passkeyToRemove = v.object({ passkey: v.pipe(v.string(), v.uuid()) });
+export const passkeyToRemove = v.object({ passkey: v.pipe(v.string(), v.uuid()) });
 
 type RemovePasskeyResult =
   | { ok: true }

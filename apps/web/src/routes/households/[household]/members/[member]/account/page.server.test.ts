@@ -1,6 +1,7 @@
 import {
   acceptInvitation,
   addAdult,
+  addChild,
   createHousehold,
   invite,
   membership,
@@ -43,9 +44,9 @@ const account = async (name: string) => {
 
 /**
  * Ash Lane, founded by Robin, signed in `minutesAgo` minutes ago by the test clock, as a head with
- * two factors, with Sam, who has an account.
+ * two factors, with Sam, who has an account: an adult, or a `child` of the consent age.
  */
-const founded = async (minutesAgo = 1) => {
+const founded = async (minutesAgo = 1, { child = false } = {}) => {
   const { db, clock, auth } = test.context;
   const robin = await account('robin');
   const signedIn = await signInWithPassword(
@@ -84,15 +85,23 @@ const founded = async (minutesAgo = 1) => {
   if (!member) throw new Error('Not a member');
   const head = { ...member, twoFactor: true };
   const { counterKey } = test.context;
-  const context = { db, clock, counterKey, householdId, member: head };
-  const added = await addAdult(context, { name: 'Sam' });
+  const context = { db, clock, counterKey, householdId, member: head, children: child };
+  const consentText = { text: 'I agree.', language: 'en' };
+  const added = child
+    ? await addChild(
+        { ...context, consentText },
+        { name: 'Sam', birthDate: '2012-03-01', consent: true },
+      )
+    : await addAdult(context, { name: 'Sam' });
   if (!added.ok) throw new Error('No Sam');
   const invited = await invite(context, { member: added.memberId });
   if (!invited.ok) throw new Error('Not invited');
   const sam = await account('sam');
-  const joined = await acceptInvitation({ ...test.context, queue }, sam.id, invited.token);
+  const accepting = { ...test.context, queue, children: child };
+  const joined = await acceptInvitation(accepting, sam.id, invited.token, { created: child });
   if (!joined.ok) throw new Error(`Not joined: ${joined.error}`);
-  const locals = { session, membership: { householdId, member: head } };
+  const flags = { 'children-accounts': false };
+  const locals = { flags, session, membership: { householdId, member: head } };
   return { locals, params: { household: householdId, member: added.memberId }, sam };
 };
 
@@ -148,6 +157,16 @@ describe('the page about a member’s account (ADR-0010 §5, §8)', () => {
     expect(await send('revoke', h)).toEqual({ revoked: true });
     expect(await page(h)).toMatchObject({ invited: false });
     expect(await membership(test.context, h.sam.id, h.params.household)).not.toBeNull();
+  });
+
+  it('does so for a child with their own account, while children’s accounts are released (CODE-20)', async () => {
+    const off = await founded(1, { child: true });
+    const on = { ...off, locals: { ...off.locals, flags: { 'children-accounts': true } } };
+    expect(await page(off)).toMatchObject({ name: 'Sam', invitable: false });
+    expect(await send('invite', off)).toBe(403);
+    expect(await page(on)).toMatchObject({ name: 'Sam', invitable: true, managedChild: null });
+    expect(await send('invite', on)).toHaveProperty('link');
+    expect(await page(on)).toMatchObject({ invited: true });
   });
 
   it('says when the household made too many links within 24 hours (ADR-0017 §5)', async () => {

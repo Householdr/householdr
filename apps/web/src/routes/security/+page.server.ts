@@ -1,13 +1,17 @@
+import { guardianRequestsFor, managedChildrenOf, mayTakeOver } from '@householdr/application';
 import {
   accountAddress,
   accountHasPassword,
   accountPasskeys,
   accountTwoFactor,
+  approvedByGuardian,
   changePassword,
   confirmAddingPasskey,
   confirmWithPassword,
   requestEmailChange,
+  requestTakeOver,
   finishTwoFactor,
+  mayApproveDevices,
   offersTwoFactor,
   recoveryCodesLeft,
   removePasskey,
@@ -25,10 +29,13 @@ import {
 import { error, fail, redirect } from '@sveltejs/kit';
 import { addingPasskeyCookie } from '#lib/server/adding-passkey.js';
 import { authContext } from '#lib/server/auth.js';
+import { daysSince } from '#lib/server/days-since.js';
 import { factorFailed, factorOf, factorProblem } from '#lib/server/factor.js';
 import { passkeysSession } from '#lib/server/passkeys.js';
 import { qrCode } from '#lib/server/qr-code.js';
+import { sharesDevice } from '#lib/server/children-on-device.js';
 import { recoveryWaitDays } from '#lib/server/recovery-wait.js';
+import { takesOver } from '#lib/server/take-over.js';
 import type { Actions, PageServerLoad } from './$types';
 
 /** The page exists while sign-in's flag is on (CODE-20), for whoever is signed in. */
@@ -60,10 +67,6 @@ function formSession(locals: App.Locals): Session {
   return locals.session;
 }
 
-/** Whole days since `then`, so the page needs no time zone. */
-const daysSince = (now: Temporal.Instant, then: Temporal.Instant) =>
-  Math.floor(now.since(then).total('hours') / 24);
-
 /** The account's passkeys as the page lists them, named after their device (ADR-0010 §2). */
 const listed = (passkeys: Awaited<ReturnType<typeof accountPasskeys>>, now: Temporal.Instant) =>
   passkeys.map(({ addedAt, ...passkey }) => ({
@@ -83,10 +86,12 @@ const confirmingFor = [
   'head-role',
   'unlink-account',
   'delete-account',
+  'delete-child-account',
+  'child-request',
   'delete-household',
 ] as const;
 
-export const load = (async ({ locals, url }) => {
+export const load = (async ({ cookies, locals, url }) => {
   const session = signedIn(locals);
   const context = await authContext();
   const now = context.clock.now();
@@ -100,6 +105,13 @@ export const load = (async ({ locals, url }) => {
   const confirmFor = confirmingFor.find((page) => page === asked) ?? null;
   // The address the account signs in with and gets its e-mails at (ADR-0010 §1, §2).
   const address = await accountAddress(context, session);
+  const takingOver = await takesOver(locals, context, session);
+  const mayApprove = await mayApproveDevices(context, session);
+  // Whether there is something to decide with a child's other guardians (ADR-0029).
+  const decides = async () => {
+    const { requests, held } = await guardianRequestsFor(context, session.accountId);
+    return held || requests.length > 0;
+  };
   return {
     // While changes wait after a recovery with a code (ADR-0030 §2).
     waitDays: await recoveryWaitDays(locals),
@@ -108,9 +120,32 @@ export const load = (async ({ locals, url }) => {
       daysSinceUse: daysSince(now, lastUsed),
     })),
     passkeys,
+    // A managed account's guardians approve its devices (ADR-0010 §7).
+    mayApprove,
+    // Who can't come back with a password after signing out here, and is told so: a child, or someone
+    // who turned 18 with an account that is still managed (§7).
+    signingOut: mayApprove
+      ? null
+      : (await mayTakeOver(context, session.accountId)) === 'adult'
+        ? ('adult' as const)
+        : ('child' as const),
+    // Whether other children can open the account on this device (§7, clarification).
+    shares: await sharesDevice({ cookies, locals }),
+    // Whether they guard children with an account, whose devices have a page of their own, which
+    // also shows what guardians decide together.
+    guards:
+      locals.flags['children-accounts'] &&
+      ((await managedChildrenOf(context, session.accountId)).length > 0 || (await decides())),
     // Whether the account has a password to change, or can add one (ADR-0010 §2), and the address
-    // it signs in with, for password managers to save it under (UI-14).
+    // it signs in with, for password managers to save it under (UI-14); no address of a managed
+    // account, which has neither (§7).
     password: { set: await accountHasPassword(context, session), address },
+    // A child of the consent age makes the account their own (§7), and says it's them with a passkey,
+    // unless a guardian approved this device just now. So does someone who turned 18.
+    takeOver: takingOver && {
+      by: takingOver,
+      approved: await approvedByGuardian(context, session),
+    },
     // Nothing about it for an account without a password, whose passkeys are two factors, nor where
     // the instance has no TOTP keys, unless it is on already (ADR-0017 §7).
     twoFactor: locals.flags['two-factor'] && (offered || twoFactor?.on) ? twoFactor : null,
@@ -203,6 +238,24 @@ export const actions = {
       return fail(status, { ...data, typed: kept });
     }
     return fail(result.error === 'later' ? 429 : 400, { email: result.error, typed: kept });
+  },
+  // Sends a link to the address a child takes the account over with (ADR-0010 §7), with the same
+  // answer for any address, as a change of it.
+  takeOver: async ({ locals, request, getClientAddress }) => {
+    const session = formSession(locals);
+    const context = await authContext();
+    if (!(await takesOver(locals, context, session))) error(403);
+    const form = await request.formData();
+    const typed = form.get('email');
+    const factor = factorOf(form, request, getClientAddress());
+    const result = await requestTakeOver(context, session, { email: typed }, factor);
+    if (result.ok) return { takeOver: 'sent' as const, to: result.email };
+    const kept = typeof typed === 'string' ? typed : '';
+    if (factorFailed(result)) {
+      const { status, data } = factorProblem('take-over', result, context.clock.now());
+      return fail(status, { ...data, typed: kept });
+    }
+    return fail(result.error === 'later' ? 429 : 400, { takeOver: result.error, typed: kept });
   },
   // Sets a new password, or a first one, with a factor (ADR-0010 §2, ADR-0028 §3). It never comes
   // back into the page (ADR-0011 §6, clarification).

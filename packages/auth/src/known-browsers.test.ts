@@ -232,7 +232,7 @@ describe('a sign-in another e-mail told about (ADR-0010 §2, clarification)', ()
     const shown = await askedToSignIn(context, secret);
     const found = await findAskingDevice(context, session, shown?.code);
     if (!found.ok) throw new Error('Not found.');
-    await approveDevice(context, session, { device: found.device.id }, client);
+    await approveDevice(context, session, { device: found.device.id, account: 'own' }, client);
     expect((await collectSession(context, secret, client)).ok).toBe(true);
     await signIn(email, client);
     expect(await notices(id)).toBe(0);

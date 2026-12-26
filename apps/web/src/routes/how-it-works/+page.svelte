@@ -14,7 +14,11 @@
           plan: [m['how-it-works.child-plan']()],
           points: [m['how-it-works.child-points']()],
           comparisons: [m['how-it-works.child-comparisons']()],
-          privacy: [m['how-it-works.child-privacy']()],
+          privacy: [
+            m['how-it-works.child-privacy'](),
+            ...(data.homes > 1 ? [m['how-it-works.child-homes']()] : []),
+            ...(data.managed ? [m['how-it-works.child-managed']()] : []),
+          ],
           install: [m['how-it-works.child-install']()],
         }
       : {

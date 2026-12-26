@@ -68,6 +68,13 @@ touches it, and how people exercise their rights.
   > ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §2, clarification). It protects
   > the account, so it is strictly necessary. It holds a random value and lasts **a year** from the
   > last sign-in.
+
+  > **Clarification (2026-12-25):** a device that several children use
+  > ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §7, clarification) has one more,
+  > with the **sessions** of the children who aren't using it at the moment. It is a session cookie
+  > like the other, and lasts as long as they can: **90 days**. The names it lets the sign-in page show
+  > are read on the server each time, never kept on the device. With a session is kept whether it was
+  > **opened by a tap**, as that says a guardian's approval no longer counts there.
 - **Data stays in the EU/EEA.** The hosting ADR picks a provider within that constraint.
 
 ### 2. What is stored, why, and on what basis
@@ -98,6 +105,9 @@ touches it, and how people exercise their rights.
 > and when it was last used are enough for the security page
 > ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §6). The IP address of a sign-in
 > is kept only in the security records, for their 90 days (§5).
+
+> **Clarification (2026-12-24):** the record of a device that a **guardian** approved for a child's
+> managed account says who approved it, when, and which device, but no IP address, which isn't needed.
 
 > **Clarification (2026-10-08):** **rate-limit counters** ([ADR-0017](0017-security-baseline.md)
 > §5, clarification) hold a keyed hash of an e-mail address or IP address, a count and when it
@@ -134,6 +144,16 @@ touches it, and how people exercise their rights.
 > and e-mail address. When the child's profile is deleted, it keeps the child's name and birth
 > date. Either way it still proves who consented for which child, on the same basis (c). What it
 > keeps is shown to nobody, guardians included, and kept only as that proof.
+
+> **Clarification (2026-12-23):** a **child's account** keeps that it is managed, the child's birth
+> date and who its **guardians** are
+> ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §1, §9), on the basis of the
+> guardian's consent, while the account exists. A **consent record** also keeps which child's account
+> it is for, until that account is deleted. The **security record** of a device approved for a managed
+> account keeps which guardian approved it (ADR-0010 §4), for its 90 days (§5) or until that
+> guardian's account is deleted. The file made on request (§6) names that guardian. An adult's own
+> file has nothing to add: they approved their devices themselves. A **request** to sign in a child's
+> device keeps that it is for a child, as long as the request is kept (§5).
 
 > **Clarification (2026-12-23):** a member's record also keeps **whether an account was ever linked**
 > to the profile, as a yes or no. It is membership data, on the same basis, kept as long as the
@@ -223,6 +243,11 @@ touches it, and how people exercise their rights.
 > value, for an hour. It ties the request to that browser and counts its requests
 > ([ADR-0017](0017-security-baseline.md) §5, clarification). We keep only a keyed hash of it.
 
+> **Clarification (2026-12-25):** that request also keeps which **sessions of children** the device
+> has ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §7, clarification), to tell
+> whoever approves it that children use it. The approver doesn't see who they are. It goes with the
+> request (§5).
+
 > **Clarification (2026-12-23):** for each **browser that signed in** to an account
 > ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §2, clarification) we keep a keyed
 > hash of its cookie and the account together, and when it last signed in, on the basis of legitimate
@@ -288,10 +313,30 @@ touches it, and how people exercise their rights.
 
 > **Clarification (2026-12-24):** to warn of deleting what is inactive (§5), an **account** and a
 > **household** also keep the day the warning was last queued, and the account and each **head's**
-> record the day its e-mail said the deletion is. An account e-mail about a household keeps which one
-> while it waits. All of it is on the basis of the contract (b), for this alone. It is shown to nobody,
-> and forgotten as soon as the account is used or the household opened. As an exception to §6, it isn't
-> in *Download my data*: asking for that uses the account, and the e-mail itself told them.
+> record the day its e-mail said the deletion is. An account e-mail about a household, or about an
+> unused account of a child, keeps which one while it waits. All of it is on the basis of the contract
+> (b), for this alone. It is shown to nobody, and forgotten as soon as the account is used or the
+> household opened. As an exception to §6, it isn't in *Download my data*: asking for that uses the
+> account, and the e-mail itself told them.
+
+> **Clarification (2026-12-24):** while the guardians of a child's managed account decide something
+> together ([ADR-0033](0033-ending-a-childs-managed-account.md)), the app keeps the **request**: which
+> guardian asks, for which child, what (deleting the account, or a new birth date) and until when, and
+> **who agreed** so far. It is on the basis of the contract (b), and for the new birth date the
+> guardian's consent. The other guardians see what is asked, not by whom. It is deleted as soon as it
+> is over: carried out, refused, withdrawn or lapsed, and otherwise after 7 days. *Download my data*
+> has what the account asked and agreed to.
+>
+> The same holds for a child's **profile** without an account
+> ([ADR-0029](0029-guardians-approve-changes-to-a-childs-profile.md)): which head asks, for which
+> profile, what (deleting it, or a new name and birth date), until when, and who agreed. It goes too
+> when the child, or whoever asked, leaves the household.
+
+> **Clarification (2026-12-24):** an **invitation for a co-guardian**
+> ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §9) keeps for which child, who made
+> it, when, until when, and a hash of the link, on the basis of the contract (b). It is deleted once it
+> is used, revoked or replaced, after 7 days, or with the account of whoever made it. *Download my
+> data* has the ones the account made, without the link.
 
 What is deliberately **not** stored:
 
@@ -403,6 +448,11 @@ by the fewest people possible, and every such access is logged with its reason.
 > older than 3 days. Its retries wait at most about 34 hours in all, so only one whose job ended
 > without a last try, or never ran while the worker was down, is ever that old.
 
+> **Clarification (2026-12-25):** a **push to a guardian** about a child
+> ([ADR-0014](0014-notifications-and-reminders.md) §2, clarification) is kept with the guardian's
+> account until it is sent or dropped: what happened and when, not which child or household. A sweep
+> deletes any that is over a day old, and suspending the account deletes those waiting.
+
 > **Clarification (2026-12-23):** the token of an **unsubscribe link** expires at the end of a day:
 > it is kept for at least 30 days, until the end of that day in UTC, unless it is used or dropped
 > sooner. The stored expiry then doesn't show the moment its e-mail went.
@@ -438,8 +488,16 @@ by the fewest people possible, and every such access is logged with its reason.
 >   was told. When the head role passed to someone else meanwhile, the new head is warned first.
 > - A **paused** or **closed** household and a **suspended** account are neither warned of nor deleted
 >   this way.
-> - A **child's own account** isn't yet either: deleting one isn't built yet
+> - A **child's own account** goes like an adult's, but their profile stays
 >   ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §10).
+> - For a **managed account**, each guardian gets the e-mail. It is deleted once at least one of them
+>   was told, on the last day any of them was
+>   ([ADR-0033](0033-ending-a-childs-managed-account.md)). Without a guardian, as at
+>   18 until it has an address of its own, there is nobody to warn, so it is neither warned of nor
+>   deleted this way.
+> - The guardian of a managed account that was used in the last 24 months isn't inactive. A warning
+>   from before the child used it counts no more. While someone guards a managed account, their own isn't
+>   deleted this way, whichever day they were told: the child's goes first.
 
 > **Clarification (2026-12-24):** a **session** is deleted once it has expired, as nobody can use it any
 > more.
@@ -452,6 +510,21 @@ by the fewest people possible, and every such access is logged with its reason.
 > takes: a child's **birth date** and guardians, their notifications, and the shares kept for them once
 > the weeks they were in are settled. A **consent record** about them then keeps the name and birth
 > date, and its year starts.
+
+> **Clarification (2026-12-24):** a **former child's profile** is kept, with its name and birth date,
+> while a guardian still decides about it: one with a say in it
+> ([ADR-0029](0029-guardians-approve-changes-to-a-childs-profile.md)), other than the head who
+> removed the child, or any of them if the activity log doesn't say who that was. It goes within a day
+> once no such guardian is left, as when they leave the household or delete their account, or when the
+> child turns 18. Until then a guardian who wants it deleted asks the operator, as ADR-0029 says for a
+> former member's profile. When the child's own account is deleted, its former profiles still go at
+> once.
+
+> **Clarification (2026-12-24):** when a child's account is linked to their profile in **another
+> household** ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §9), that profile's
+> **consent records** stay with the profile alone. Their year starts when the profile goes, also while
+> the account exists, which has consent records of its own. While it is linked, they are in the
+> child's file (§6).
 
 Deletion jobs run in the worker like any other scheduled job ([ADR-0008](0008-tech-stack.md) §10).
 
@@ -485,6 +558,9 @@ Self-service wherever possible, so exercising a right never needs an e-mail to u
   > child's households share one consent age and one 18th birthday
   > ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §1, clarification). Heads keep
   > the birth date of a profile without an account, and the role as before.
+
+  > **Clarification (2026-12-24):** once a child's account is their **own**, nobody changes its birth
+  > date in the app. The child asks the operator, who looks at a document that shows it.
 
   > **Clarification (2026-12-23):** a head can also delete the profile of a **former member who never
   > had an account** (§2, clarification), from that former member's balance. It works as for a
@@ -555,6 +631,55 @@ Self-service wherever possible, so exercising a right never needs an e-mail to u
 >   comes back shares the household again, so the names are there for their earlier membership too.
 > - The **consents the account gave** in a household that has been deleted stay in the file while
 >   their records are kept (§5), without the household's name or the child's (§2, clarification).
+
+> **Clarification (2026-12-23):** nobody downloads the data of a **managed account** in the app. It
+> holds what guardians don't see: the child's answers in the comparison game, the exact times of what
+> they did, and households the guardian isn't in (§3, [ADR-0018](0018-household-safety.md) §6). A
+> guardian can ask the instance's operator for it, and a child who has taken the account over
+> downloads it. A guardian's own file names the children whose accounts they guard.
+
+> **Clarification (2026-12-24):** the file a guardian asks the operator for holds **what §3 lets a
+> guardian see**:
+>
+> - It has the child's name and birth date, their devices, and in the households **that guardian is a
+>   member of** the child's membership, share, availability, plans, completions, balance and activity.
+> - It leaves out what the child says in the comparison game or after a task, the estimates and the
+>   points of a task that follow from it, IP addresses, when a device was last used, and every other
+>   household. Of what the child did it gives the day, never the time.
+> - What is added to the child's own file later isn't in a guardian's until it is allowed here.
+> - Once the account is the child's own, only the child gets the file, whole. So does an adult whose
+>   account is still managed at 18 ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md)
+>   §7), from the operator.
+
+> **Clarification (2026-12-24):** the file about an account that is a **child's**, or was, also holds
+> what others did for the child with it, while that is kept (§5):
+>
+> - The **consents given for them**, in each household the account is in or was in: the text, its
+>   language, the day, and who gave it as the file shows others there (clarification of 2026-12-23).
+>   An account that was unlinked has nothing of that household any more, so not these either. The
+>   record of a deleted profile, and the name of someone whose account is deleted, are kept as proof
+>   only (§2, clarification) and stay out.
+> - Which **guardian approved each device** (§2, clarification), by name also where they share no
+>   household with the child, as an exception to the clarification of 2026-12-23: it is about the
+>   account, not a household.
+>
+> Neither has an e-mail address. The file a guardian asks for (above) has both too, with the days, and
+> the consents only of the households that guardian is in.
+
+> **Clarification (2026-12-24):** a guardian needn't be in the child's household, nor ever have been
+> ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §9). So in the files:
+>
+> - Whoever gave a consent and isn't a member of that household, now or before, is **"another
+>   guardian"**, without a name. So is whoever's account is deleted.
+> - A household the account never was a member of has **no name**. Neither has one that keeps no
+>   membership of theirs any more.
+
+> **Clarification (2026-12-24):** what a guardian **asked or agreed to** about a child, while it isn't
+> over, names the child in the guardian's file, as the page where they decide does
+> ([ADR-0029](0029-guardians-approve-changes-to-a-childs-profile.md)): also a child whose profile
+> is in a household they aren't in, as an exception to the clarification of 2026-12-23. Children
+> have accounts by now, and the file names those children to the guardians of the account, as that
+> clarification says.
 
 > **Clarification (2026-12-22):** **deleting a household** goes in steps:
 >

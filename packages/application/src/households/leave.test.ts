@@ -28,6 +28,7 @@ import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
 import { viewPlan } from '../plans/view-plan';
 import { changeShare } from '../shares/shares';
 import { householdActivity } from './activity';
+import { managedTestAccount } from '../testing';
 import { endOwnMembership } from './end-own-membership';
 import { leaveHousehold, leaveOptions } from './leave';
 import { membership, viewHousehold } from './membership';
@@ -522,6 +523,23 @@ describe('leaveHousehold, as the last head (ADR-0018 §2, clarification)', () =>
       error: 'successor',
     });
     expect((await roles(h)).find(({ name }) => name === 'Robin')).toMatchObject({ role: 'head' });
+  });
+
+  it('passes over an adult whose account has no address of its own yet (ADR-0010 §7)', async () => {
+    const h = await published();
+    const accountId = await managedTestAccount(db);
+    await db.update(accounts).set({ birthDate: null }).where(eq(accounts.id, accountId));
+    await h.inIt((tx) => tx.update(members).set({ accountId }).where(eq(members.id, h.alex)));
+    // Nobody else could follow Robin, so the household would close.
+    expect(await leaveOptions(h.head)).toMatchObject({ ok: true, expected: 'closes' });
+    // Alex has been there longest, but Sam follows.
+    await addMember(h, 'Sam', { joinedAt: '2026-10-07T00:00:00Z' });
+    expect(await leaveHousehold(h.head, { shownAs: 'name', successor: h.alex })).toEqual({
+      ok: false,
+      error: 'successor',
+    });
+    expect(await leave(h.head)).toMatchObject({ ok: true });
+    expect((await roles(h)).filter(({ role }) => role === 'head')).toMatchObject([{ name: 'Sam' }]);
   });
 
   it('closes the household when no adult with an account is left (ADR-0018 §2, clarification)', async () => {

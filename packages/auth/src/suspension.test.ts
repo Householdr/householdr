@@ -1,8 +1,10 @@
 import { recordingLogger, settableClock } from '@householdr/application/testing';
 import {
   accountEmails,
+  accountPushes,
   accounts,
   dataExports,
+  isSuspended,
   sessions,
   suspensions,
   verifications,
@@ -17,13 +19,7 @@ import { passkeyChallenge, signInWithPasskey } from './passkey-sign-in';
 import { requestPasswordReset } from './password-reset';
 import { currentSession, sessionCookie } from './sessions';
 import { signInWithPassword } from './sign-in';
-import {
-  deleteOldSuspensions,
-  isSuspended,
-  liftSuspension,
-  suspendAccount,
-  useAccount,
-} from './suspension';
+import { deleteOldSuspensions, liftSuspension, suspendAccount, useAccount } from './suspension';
 import {
   addTestPasskey,
   createTestAccount,
@@ -88,7 +84,7 @@ const logOf = (id: string) =>
   context.db.select().from(suspensions).where(eq(suspensions.accountId, id));
 
 describe('suspending an account (ADR-0018 §8, clarifications)', () => {
-  it('ends its sessions, its links, its unsent e-mails and its data export', async () => {
+  it('ends its sessions, its links, its unsent e-mails and pushes, and its data export', async () => {
     const { id, email } = await newAccount();
     const { session } = await signedIn(email);
     await requestPasswordReset(context, { email });
@@ -109,7 +105,14 @@ describe('suspending an account (ADR-0018 §8, clarifications)', () => {
     expect((await links()).sort()).toEqual(['email-change', 'password-reset']);
     const expiresAt = new Date(context.clock.now().add({ hours: 24 }).epochMilliseconds);
     await context.db.insert(dataExports).values({ accountId: id, file: '{}', expiresAt });
-    expect(await suspend(email)).toEqual({ ok: true, accountId: id, effects: [] });
+    const push = { kind: 'child-removed' as const, accountId: id, at: new Date() };
+    await context.db.insert(accountPushes).values(push);
+    expect(await suspend(email)).toEqual({
+      ok: true,
+      accountId: id,
+      effects: [],
+      onlyGuardianOf: [],
+    });
     expect(await isSuspended(context.db, id)).toBe(true);
     expect(await sessionsOf(id)).toEqual([]);
     expect(await links()).toEqual([]);
@@ -117,6 +120,7 @@ describe('suspending an account (ADR-0018 §8, clarifications)', () => {
       await context.db.select().from(accountEmails).where(eq(accountEmails.accountId, id)),
     ).toEqual([]);
     expect(await context.db.$count(dataExports, eq(dataExports.accountId, id))).toBe(0);
+    expect(await context.db.$count(accountPushes, eq(accountPushes.accountId, id))).toBe(0);
     expect(await logOf(id)).toMatchObject([
       { reason: 'taken-over', caseNumber: '2026-1', endedAt: null },
     ]);
@@ -125,7 +129,12 @@ describe('suspending an account (ADR-0018 §8, clarifications)', () => {
   it('changes nothing as a preview, which says the same', async () => {
     const { id, email } = await newAccount();
     await signedIn(email);
-    expect(await suspend(email, true)).toEqual({ ok: true, accountId: id, effects: [] });
+    expect(await suspend(email, true)).toEqual({
+      ok: true,
+      accountId: id,
+      effects: [],
+      onlyGuardianOf: [],
+    });
     expect(await isSuspended(context.db, id)).toBe(false);
     expect(await sessionsOf(id)).toHaveLength(1);
     expect(await logOf(id)).toEqual([]);
@@ -155,7 +164,7 @@ describe('suspending an account (ADR-0018 §8, clarifications)', () => {
   it('happens once when two commands ask at the same time', async () => {
     const { id, email } = await newAccount();
     const results = await Promise.all([suspend(email), suspend(email)]);
-    expect(results).toContainEqual({ ok: true, accountId: id, effects: [] });
+    expect(results).toContainEqual({ ok: true, accountId: id, effects: [], onlyGuardianOf: [] });
     expect(results).toContainEqual({ ok: false, error: 'suspended-already' });
     expect(await logOf(id)).toHaveLength(1);
   });

@@ -4,6 +4,7 @@ export {
   accountEmailSent,
   deleteOldAccountEmails,
   forgetAccountEmail,
+  passToGuardians,
   prepareAccountEmail,
   type AccountEmail,
   type AccountEmailContext,
@@ -34,11 +35,20 @@ export {
   askedToSignIn,
   askToSignIn,
   collectSession,
+  mayApproveDevices,
   deleteOldDeviceRequests,
   deviceCookie,
   findAskingDevice,
   type AskingDevice,
 } from './device-sign-in';
+export { answerRequest } from './guardian-requests';
+export {
+  deletionByGuardian,
+  guardedChildren,
+  removeChildsPasskey,
+  signOutChildsDevice,
+  type GuardedChangeResult,
+} from './guarded-children';
 export { forgetOldBrowsers } from './known-browsers';
 export { factorChallenge, type Factor, type FactorChange, type FactorFailure } from './factor';
 export { confirmWithPasskey, passkeyChallenge, signInWithPasskey } from './passkey-sign-in';
@@ -46,6 +56,7 @@ export { type Terms } from './passkey-sign-up';
 export {
   accountPasskeys,
   addPasskey,
+  approvedByGuardian,
   confirmAddingPasskey,
   confirmWithPassword,
   passkeyOptions,
@@ -53,8 +64,9 @@ export {
   removePasskey,
   signedInRecently,
 } from './passkeys';
-export { accountAddress, accountHasPassword } from './account';
+export { accountAddress, accountHasPassword, accountLabel } from './account';
 export { confirmEmailChange, emailChangeAddress, requestEmailChange } from './email-change';
+export { requestTakeOver, takeOver } from './take-over';
 export { changePassword } from './password-change';
 export {
   passwordResetRequest,
@@ -65,7 +77,12 @@ export {
   type PasswordResetContext,
 } from './password-reset';
 export { recoverWithCode } from './code-recovery';
-export { recoverWithPasskey, recoversPasskey, recoveryPasskeyOptions } from './passkey-recovery';
+export {
+  recoverWithPasskey,
+  makesFirstWayIn,
+  recoversPasskey,
+  recoveryPasskeyOptions,
+} from './passkey-recovery';
 export {
   passwordSignIn,
   signInWithPassword,
@@ -109,6 +126,16 @@ export {
   type SessionsContext,
   type SignOutDeviceResult,
 } from './sessions';
+export {
+  changeChild,
+  childUsing,
+  makeWay,
+  restingCookie,
+  restingOnDevice,
+  type Browser,
+  type ChangeChildResult,
+  type ChildOnDevice,
+} from './shared-device';
 export { signOutEveryone } from './sign-out-everyone';
-export { deleteForSuspended, exportForSuspended, leaveForSuspended } from './suspended-rights';
+export { deleteByOperator, exportByOperator, leaveForSuspended } from './suspended-rights';
 export { deleteOldSuspensions, liftSuspension, suspendAccount, useAccount } from './suspension';

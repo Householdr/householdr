@@ -1,5 +1,7 @@
 import {
   accountDataHouseholds,
+  accountGuardians,
+  accountHouseholds,
   accounts,
   credentials,
   inHousehold,
@@ -14,8 +16,11 @@ import {
 } from '@householdr/db';
 import { hasTwoFactors } from '@householdr/domain';
 import { and, asc, eq, gt, isNotNull, like } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { savedOf } from '../notifications/preferences';
 import type { Clock } from '../ports';
+import { guardianInvitationsToExport } from './co-guardians';
+import { requestsToExport } from './guardian-requests';
 import { householdExport, type TemplateName } from './export-household';
 
 /** What building an export needs. */
@@ -34,16 +39,30 @@ export interface ExportContext {
  * other people only the name their household shows, while the account is in it. A table or column
  * added since is in it, or in the list its test keeps of what is left out and why (SEC-12).
  */
-export async function accountExport({ db, clock, templateName }: ExportContext, account: string) {
+export const accountExport = (context: ExportContext, account: string) =>
+  exportOf(context, account, null);
+
+/**
+ * `accountExport`, or what `guardianExport` takes its file from: only the households `guardian` is a
+ * member of now, with the day in place of every exact time in them.
+ */
+export async function exportOf(
+  { db, clock, templateName }: ExportContext,
+  account: string,
+  guardian: string | null,
+) {
   const now = clock.now();
   const about = await aboutAccount(db, account, new Date(now.epochMilliseconds));
   if (!about) return null;
   const { password, twoFactor: totp, passkeys: keys } = about.signIn;
   const twoFactor = hasTwoFactors({ passkey: keys.length > 0, password, totp });
+  const daysOnly = guardian !== null;
+  const theirs = guardian === null ? null : await accountHouseholds(db, guardian);
   const households = [];
   for (const id of await accountDataHouseholds(db, account)) {
+    if (theirs && !theirs.includes(id)) continue;
     const household = await inHousehold(db, id, (tx) =>
-      householdExport(tx, { account, twoFactor, templateName }, now),
+      householdExport(tx, { account, twoFactor, templateName, daysOnly }, now),
     );
     // Deleted since it was found, with no consent kept.
     if (household) households.push(household);
@@ -68,6 +87,7 @@ async function aboutAccount(db: Database, account: string, now: Date) {
     .select({ id: credentials.id })
     .from(credentials)
     .where(and(eq(credentials.userId, account), isNotNull(credentials.password)));
+  const guardians = alias(accounts, 'guardians');
   const preferences = await savedOf(db, account);
   // Only the push service's name: the address is as good as a key to send to the device with.
   const subscriptions = await db
@@ -94,8 +114,11 @@ async function aboutAccount(db: Database, account: string, now: Date) {
   return {
     account: {
       name: row.name,
-      email: row.email,
-      emailConfirmed: row.emailVerified,
+      // A managed account's generated one is never shown (ADR-0010 §7, clarification).
+      email: row.managed ? null : row.email,
+      emailConfirmed: row.managed ? null : row.emailVerified,
+      managed: row.managed,
+      birthDate: row.birthDate,
       culture: row.culture,
       terms:
         row.termsVersion === null
@@ -106,6 +129,17 @@ async function aboutAccount(db: Database, account: string, now: Date) {
       createdAt: row.createdAt,
       lastUsedOn: row.lastUsedOn,
     },
+    // The children whose accounts it guards; those with only a profile are with their household.
+    guardianOf: await db
+      .select({ name: accounts.name })
+      .from(accountGuardians)
+      .innerJoin(accounts, eq(accounts.id, accountGuardians.childId))
+      .where(eq(accountGuardians.guardianId, account))
+      .orderBy(asc(accounts.name)),
+    // What it asked the other guardians of a child, and what it agreed to (ADR-0033).
+    ...(await requestsToExport(db, account)),
+    // The links it made for a co-guardian (ADR-0010 §9), without the token.
+    guardianInvitations: await guardianInvitationsToExport(db, account),
     newEmailToConfirm: await newAddress(db, account, now),
     signIn: {
       password: password !== undefined,
@@ -126,6 +160,7 @@ async function aboutAccount(db: Database, account: string, now: Date) {
         lastUsedAt: sessions.updatedAt,
         until: sessions.expiresAt,
         approvedOnOtherDevice: sessions.approved,
+        openedByTap: sessions.tapped,
       })
       .from(sessions)
       .where(eq(sessions.userId, account))
@@ -147,8 +182,11 @@ async function aboutAccount(db: Database, account: string, now: Date) {
         ipAddress: securityRecords.ipAddress,
         browser: securityRecords.browser,
         system: securityRecords.system,
+        // The guardian who gave it, by name; none for the account's own holder (ADR-0012 §2).
+        approvedBy: guardians.name,
       })
       .from(securityRecords)
+      .leftJoin(guardians, eq(guardians.id, securityRecords.approvedBy))
       .where(
         and(eq(securityRecords.accountId, account), eq(securityRecords.kind, 'device-approval')),
       )

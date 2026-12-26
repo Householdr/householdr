@@ -1,5 +1,6 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
+  import AskGuardians from '#lib/components/AskGuardians.svelte';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
@@ -76,55 +77,7 @@
   </title>
 </svelte:head>
 
-<main class="mx-auto flex w-full max-w-sm flex-col gap-6 px-4 py-12">
-  <h1 class="text-2xl font-semibold wrap-break-word">
-    {data.own
-      ? m['profile.own-title']({ household: data.household })
-      : m['profile.title']({ name: data.profile.name })}
-  </h1>
-
-  <!-- A new summary for every attempt, so it takes the focus again. -->
-  {#key form}
-    {#if form?.current}
-      <ErrorSummary heading={m['settings.failed']()} message={m['profile.conflict']()} />
-      <!-- The profile as it is now, to compare with what is still in the form (ADR-0019 §5). -->
-      <section aria-labelledby="current" class="flex flex-col gap-2 rounded-lg border p-4">
-        <h2 id="current" class="font-semibold">{m['profile.current']()}</h2>
-        <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-          <dt>{m['household.name']()}</dt>
-          <dd class="wrap-break-word">{form.current.name}</dd>
-          {#if data.details}
-            <dt>{m['profile.role']()}</dt>
-            <dd>
-              {form.current.role === 'child' ? m['household.child']() : m['household.adult']()}
-            </dd>
-          {/if}
-          {#if form.current.birthDate}
-            <dt>{m['household.birth-date']()}</dt>
-            <dd>
-              <time datetime={form.current.birthDate}>
-                {dayText(form.current.birthDate, data.locale)}
-              </time>
-            </dd>
-          {/if}
-        </dl>
-      </section>
-    {:else if form?.guarded}
-      <ErrorSummary
-        heading={m['settings.failed']()}
-        message={m['profile.guarded']({ name: data.profile.name })}
-      />
-    {:else if form?.problems}
-      <ErrorSummary
-        heading={m['settings.failed']()}
-        message={m['household.check']()}
-        fields={refused}
-      />
-    {/if}
-  {/key}
-
-  <p role="status" class="empty:hidden">{form?.saved ? m['profile.saved']() : ''}</p>
-
+{#snippet correction()}
   <!--
     What was saved stays in the form: resetting it would show the role from before. The profile is
     loaded again after a refusal too, as without JavaScript: the consent depends on its role now.
@@ -225,8 +178,101 @@
     {#if !data.own}
       <p class="text-sm text-muted-foreground">{m['profile.logged']()}</p>
     {/if}
-    <Button type="submit" class="w-full">{m['profile.save']()}</Button>
+    <Button
+      type="submit"
+      name={data.guarded ? 'ask' : undefined}
+      value={data.guarded ? 'yes' : undefined}
+      class="h-auto min-h-11 w-full"
+    >
+      <span class="min-w-0 whitespace-normal">
+        {data.guarded ? m['guardian-requests.ask']() : m['profile.save']()}
+      </span>
+    </Button>
   </form>
+{/snippet}
+
+<main class="mx-auto flex w-full max-w-sm flex-col gap-6 px-4 py-12">
+  <h1 class="text-2xl font-semibold wrap-break-word">
+    {data.own
+      ? m['profile.own-title']({ household: data.household })
+      : m['profile.title']({ name: data.profile.name })}
+  </h1>
+
+  <!-- A new summary for every attempt, so it takes the focus again. -->
+  {#key form}
+    {#if form?.current}
+      <ErrorSummary heading={m['settings.failed']()} message={m['profile.conflict']()} />
+      <!-- The profile as it is now, to compare with what is still in the form (ADR-0019 §5). -->
+      <section aria-labelledby="current" class="flex flex-col gap-2 rounded-lg border p-4">
+        <h2 id="current" class="font-semibold">{m['profile.current']()}</h2>
+        <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+          <dt>{m['household.name']()}</dt>
+          <dd class="wrap-break-word">{form.current.name}</dd>
+          {#if data.details}
+            <dt>{m['profile.role']()}</dt>
+            <dd>
+              {form.current.role === 'child' ? m['household.child']() : m['household.adult']()}
+            </dd>
+          {/if}
+          {#if form.current.birthDate}
+            <dt>{m['household.birth-date']()}</dt>
+            <dd>
+              <time datetime={form.current.birthDate}>
+                {dayText(form.current.birthDate, data.locale)}
+              </time>
+            </dd>
+          {/if}
+        </dl>
+      </section>
+    {:else if form?.guarded}
+      <ErrorSummary
+        heading={m['settings.failed']()}
+        message={data.guarded
+          ? m['guardian-requests.not-alone']()
+          : m['profile.guarded']({ name: data.profile.name })}
+      />
+    {:else if form?.later}
+      <ErrorSummary
+        heading={m['guardian-requests.not-asked']()}
+        message={m['guardian-requests.later']()}
+      />
+    {:else if form?.problems}
+      <ErrorSummary
+        heading={m['settings.failed']()}
+        message={m['household.check']()}
+        fields={refused}
+      />
+    {/if}
+  {/key}
+
+  <p role="status" class="empty:hidden">{form?.saved ? m['profile.saved']() : ''}</p>
+
+  {#if data.guarded}
+    <AskGuardians asked={data.asked} confirm={false}>{@render correction()}</AskGuardians>
+  {:else}
+    {@render correction()}
+  {/if}
+
+  {#if data.accountToLink}
+    <!-- Before setting up a device, which makes another account for the child (ADR-0010 §9). -->
+    <a
+      href={resolve('/households/[household]/members/[member]/link-account', params)}
+      class="flex min-h-11 items-center self-start wrap-anywhere underline underline-offset-4"
+    >
+      {m['profile.link-account']({ name: data.profile.name })}
+    </a>
+  {/if}
+
+  {#if data.deviceToSetUp}
+    <a
+      href={resolve('/approve-device')}
+      class="flex min-h-11 items-center self-start wrap-break-word underline underline-offset-4"
+    >
+      {m['profile.set-up-device']({ name: data.profile.name })}
+    </a>
+  {:else if data.hasConsentAge}
+    <p class="wrap-break-word">{m['child.consent-age']({ name: data.profile.name })}</p>
+  {/if}
 
   {#if data.deletable}
     <a

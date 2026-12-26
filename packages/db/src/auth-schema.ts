@@ -64,6 +64,19 @@ export const accounts = auth.table(
     /** The number of the newest entry of What's new the account has seen, 0 for none (ADR-0032). */
     whatsNewSeen: integer().notNull().default(0),
     /**
+     * A child's managed account, run by its guardians until the child takes it over, or is 18
+     * (ADR-0010 §7): then nobody runs it, until they give it an address of their own.
+     * Its e-mail address is a generated one that can't receive mail: read it with `ownAddress`,
+     * which leaves it out.
+     */
+    managed: boolean().notNull().default(false),
+    /**
+     * A child's birth date, also once they took their account over; none for an adult, of whom none
+     * is stored (ADR-0010 §1, ADR-0012 §2). Its guardians keep it, and every profile linked to the
+     * account has the same (ADR-0010 §1, clarification).
+     */
+    birthDate: date(),
+    /**
      * The day, in UTC, a session of the account was last started or used, or a suspension of it
      * ended: only to delete inactive accounts, and in its own export (ADR-0012 §2, §5,
      * clarifications). An account from before this was kept starts with the day it was first kept.
@@ -95,6 +108,36 @@ export const accounts = auth.table(
         or (${t.termsVersion} is not null and ${t.termsAcceptedAt} is not null)`,
     ),
     check('accounts_recovery', sql`(${t.recoveredAt} is null) = (${t.waitsUntil} is null)`),
+    // Never the child's own address, never confirmed, and no two factors, as its guardians are the
+    // way back in (ADR-0010 §7, clarification).
+    check(
+      'accounts_managed',
+      sql`not ${t.managed} or (${t.email} like '%.invalid'
+        and not ${t.emailVerified} and not ${t.twoFactorEnabled})`,
+    ),
+  ],
+);
+
+/**
+ * The guardians of a child's account: the accounts of the adults with parental responsibility
+ * (ADR-0010 §9). It belongs to the account, not to a household, so it is the same in each of the
+ * child's (ADR-0008 §9, clarification). It ends when the child takes the account over (§7). The
+ * guardians of a child's profile are in `profile_guardians`.
+ */
+export const accountGuardians = auth.table(
+  'account_guardians',
+  {
+    childId: uuid()
+      .notNull()
+      .references(() => accounts.id, { onDelete: 'cascade' }),
+    guardianId: uuid()
+      .notNull()
+      .references(() => accounts.id, { onDelete: 'cascade' }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.childId, t.guardianId] }),
+    index('account_guardians_guardian').on(t.guardianId),
+    check('account_guardians_other', sql`${t.childId} <> ${t.guardianId}`),
   ],
 );
 
@@ -177,6 +220,11 @@ export const sessions = auth.table(
     system: text(),
     /** Whether another device approved it: it is then no recent sign-in (ADR-0010 §4). */
     approved: boolean().notNull().default(false),
+    /**
+     * Whether it was opened by a tap, on a device several children use: a guardian's approval then
+     * says nothing any more about who is using it (ADR-0010 §7, clarification).
+     */
+    tapped: boolean().notNull().default(false),
     userId: uuid()
       .notNull()
       .references(() => accounts.id, { onDelete: 'cascade' }),
@@ -200,6 +248,10 @@ export const deviceRequests = auth.table(
     id: key(),
     deviceHash: text().notNull(),
     codeHash: text().notNull().unique(),
+    /** Asked for a child, so it never signs in to the approver's own account (ADR-0010 §4). */
+    forChild: boolean().notNull().default(false),
+    /** The sessions of the children on the device that asks (ADR-0010 §7, clarification). */
+    children: uuid().array().notNull().default([]),
     /** The browser and operating system that asks, by name, as a session has them. */
     browser: text(),
     system: text(),
@@ -262,14 +314,31 @@ export const securityRecords = auth.table(
       .references(() => accounts.id, { onDelete: 'cascade' }),
     kind: text().$type<SecurityRecordKind>().notNull().default('sign-in'),
     occurredAt: timestamp({ withTimezone: true }).notNull(),
-    /** Kept here only: a session has none (ADR-0012 §2, clarification). */
-    ipAddress: text().notNull(),
+    /**
+     * Kept here only: a session has none (ADR-0012 §2, clarification). None for a guardian's approval,
+     * which doesn't need it.
+     */
+    ipAddress: text(),
     /** The browser and operating system that signed in or was approved, by name. */
     browser: text(),
     system: text(),
+    /**
+     * The guardian who approved a device for a child's managed account (ADR-0010 §4); none for an
+     * approval by the account's own holder, or once that guardian's account is deleted.
+     */
+    approvedBy: uuid().references(() => accounts.id, { onDelete: 'set null' }),
   },
   (t) => [
     check('security_records_kind', sql`${t.kind} in ('sign-in', 'device-approval')`),
+    check(
+      'security_records_approved_by',
+      sql`${t.approvedBy} is null or ${t.kind} = 'device-approval'`,
+    ),
+    check(
+      'security_records_ip_address',
+      sql`${t.ipAddress} is not null or ${t.kind} = 'device-approval'`,
+    ),
+    index('security_records_approved_by').on(t.approvedBy),
     index('security_records_account').on(t.accountId, t.occurredAt),
     index('security_records_occurred_at').on(t.occurredAt),
   ],
@@ -407,7 +476,31 @@ export type AccountEmailKind =
   | 'device-approved'
   | 'new-browser'
   | 'account-inactive'
-  | 'household-inactive';
+  | 'household-inactive'
+  /** To a guardian, that a child's managed account isn't used and is deleted (ADR-0033). */
+  | 'child-inactive'
+  /**
+   * To a guardian, that a child now runs an account of their own: they took over the managed one, or
+   * joined with one (ADR-0010 §5, §7).
+   */
+  | 'child-took-over'
+  /** To a guardian, that a head removed the child from a household (ADR-0010 §10). */
+  | 'child-removed'
+  /** To a guardian, about what happened to a child's managed account (ADR-0014 §2). */
+  | GuardianEmailKind;
+
+/** What a guardian is e-mailed about a child's managed account (ADR-0014 §2, clarification). */
+export type GuardianEmailKind =
+  /** That another guardian asks for something they decide together (ADR-0033). */
+  | 'guardians-asked'
+  /** That someone accepted an invitation, or stepped down, as a guardian (ADR-0010 §9). */
+  | 'guardian-joined'
+  | 'guardian-left'
+  | 'child-device-approved'
+  | 'child-passkey-added'
+  | 'child-passkey-removed'
+  | 'child-new-browser'
+  | 'child-unlinked';
 
 /** The account e-mails with a token link, which `auth.verifications` marks by purpose. */
 export type LinkKind = Extract<AccountEmailKind, 'sign-up' | 'password-reset' | 'email-change'>;
@@ -429,16 +522,22 @@ export const accountEmails = auth.table(
      * (ADR-0012 §5). It may be gone by the time the e-mail is made, and then none is sent.
      */
     householdId: uuid(),
+    /**
+     * The child whose managed account it is about: none but the warning to its guardians that it is
+     * deleted keeps which one (ADR-0033).
+     */
+    childId: uuid().references(() => accounts.id, { onDelete: 'cascade' }),
     createdAt: createdAt(),
   },
   (t) => [
+    check('account_emails_child', sql`(${t.kind} = 'child-inactive') = (${t.childId} is not null)`),
     check(
       'account_emails_household',
       sql`(${t.kind} = 'household-inactive') = (${t.householdId} is not null)`,
     ),
     check(
       'account_emails_kind',
-      sql`${t.kind} in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'email-change', 'email-changed', 'passkey-added', 'passkey-recovered', 'recovered-with-code', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed', 'account-unlinked', 'data-export-ready', 'device-approved', 'new-browser', 'account-inactive', 'household-inactive')`,
+      sql`${t.kind} in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'email-change', 'email-changed', 'passkey-added', 'passkey-recovered', 'recovered-with-code', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed', 'account-unlinked', 'data-export-ready', 'device-approved', 'new-browser', 'account-inactive', 'household-inactive', 'child-device-approved', 'child-passkey-added', 'child-passkey-removed', 'child-new-browser', 'child-unlinked', 'child-removed', 'child-took-over', 'child-inactive', 'guardians-asked', 'guardian-joined', 'guardian-left')`,
     ),
     // A sign-up's goes to an address, every other one to an account. A change of address is the
     // account's and holds the address it goes to: the new one to confirm, or the previous one to
@@ -535,6 +634,33 @@ export const pushSubscriptions = auth.table(
     index('push_subscriptions_account').on(t.accountId),
     index('push_subscriptions_session').on(t.sessionId),
     check('push_subscriptions_endpoint', sql`${t.endpoint} like 'https://%'`),
+  ],
+);
+
+/** What a guardian is pushed, besides its e-mail (ADR-0014 §2). */
+export type AccountPushKind = Extract<AccountEmailKind, 'child-removed' | 'child-took-over'>;
+
+/**
+ * The push of an account message that comes from no household (ADR-0014 §2, clarification): to a
+ * guardian, besides its e-mail. Like the e-mail's row, it says neither which child nor which household,
+ * and is deleted once it is sent, or a day on.
+ */
+export const accountPushes = auth.table(
+  'account_pushes',
+  {
+    id: key(),
+    kind: text().$type<AccountPushKind>().notNull(),
+    accountId: uuid()
+      .notNull()
+      .references(() => accounts.id, { onDelete: 'cascade' }),
+    /** When it was written, with the change that caused it. */
+    at: timestamp({ withTimezone: true }).notNull(),
+    /** When it is due: at once, after quiet hours, or tried again; empty while it is being sent. */
+    pushAfter: timestamp({ withTimezone: true }),
+  },
+  (t) => [
+    index('account_pushes_account').on(t.accountId),
+    check('account_pushes_kind', sql`${t.kind} in ('child-removed', 'child-took-over')`),
   ],
 );
 

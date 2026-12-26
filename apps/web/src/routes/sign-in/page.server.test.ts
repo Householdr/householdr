@@ -67,47 +67,53 @@ const submit = async (
 };
 
 describe('the sign-in page (ADR-0010 §2)', () => {
+  /** What else the page says: no children on this device (ADR-0010 §7, clarification). */
+  const nothing = { children: [], childGone: false };
+
   it('isn’t there while its flag is off (CODE-20)', async () => {
     const off = { 'sign-in': false };
     const url = new URL('https://householdr.example.org/sign-in');
-    expect(() =>
+    await expect(
       load({ locals: { flags: off }, url } as unknown as Parameters<typeof load>[0]),
-    ).toThrow(expect.objectContaining({ status: 404 }) as Error);
+    ).rejects.toMatchObject({ status: 404 });
     const { thrown } = await submit({ email: 'person@example.org', password }, off);
     expect(isHttpError(thrown, 404)).toBe(true);
   });
 
-  it('says the password is changed when a reset sent it here (ADR-0010 §8)', () => {
+  it('says the password is changed when a reset sent it here (ADR-0010 §8)', async () => {
     const opened = (address: string) =>
       load({
         locals: { flags: { 'sign-in': true } },
         url: new URL(address),
       } as unknown as Parameters<typeof load>[0]);
-    expect(opened('https://householdr.example.org/sign-in?password=changed')).toEqual({
+    expect(await opened('https://householdr.example.org/sign-in?password=changed')).toEqual({
+      ...nothing,
       passwordChanged: true,
       passkeyAdded: false,
       accountDeleted: false,
     });
-    expect(opened('https://householdr.example.org/sign-in')).toEqual({
+    expect(await opened('https://householdr.example.org/sign-in')).toEqual({
+      ...nothing,
       passwordChanged: false,
       passkeyAdded: false,
       accountDeleted: false,
     });
   });
 
-  it('says the passkey is added when a reset link’s sent it here (ADR-0010 §8)', () => {
+  it('says the passkey is added when a reset link’s sent it here (ADR-0010 §8)', async () => {
     expect(
-      load({
+      await load({
         locals: { flags: { 'sign-in': true } },
         url: new URL('https://householdr.example.org/sign-in?passkey=added'),
       } as unknown as Parameters<typeof load>[0]),
-    ).toEqual({ passwordChanged: false, passkeyAdded: true, accountDeleted: false });
+    ).toEqual({ ...nothing, passwordChanged: false, passkeyAdded: true, accountDeleted: false });
   });
 
-  it('says the account is deleted when deleting it led here (ADR-0010 §10)', () => {
+  it('says the account is deleted when deleting it led here (ADR-0010 §10)', async () => {
     const url = new URL('https://householdr.example.org/sign-in?account=deleted');
     const event = { locals: { flags: { 'sign-in': true } }, url };
-    expect(load(event as unknown as Parameters<typeof load>[0])).toEqual({
+    expect(await load(event as unknown as Parameters<typeof load>[0])).toEqual({
+      ...nothing,
       passwordChanged: false,
       passkeyAdded: false,
       accountDeleted: true,

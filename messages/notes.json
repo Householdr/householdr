@@ -122,6 +122,18 @@
     "note": "Button at the end of every page that signs the member out on this device; also next to each other signed-in device, to sign that one out.",
     "needsReview": ["nl"]
   },
+  "security.sign-out-child": {
+    "note": "Beside the button that signs a child out of the device in hand.",
+    "needsReview": ["nl"]
+  },
+  "security.sign-out-adult": {
+    "note": "The same, for someone who turned 18 and has no parent or guardian in Householdr any more.",
+    "needsReview": ["nl"]
+  },
+  "security.children-stay": {
+    "note": "Beside the button to sign out, to an adult who signed in on a device that children share.",
+    "needsReview": ["nl"]
+  },
   "security.sign-out-others": {
     "note": "Button that signs out every device but the one in use.",
     "needsReview": ["nl"]
@@ -146,6 +158,10 @@
     "note": "Explains what a passkey is, in one line.",
     "needsReview": ["nl"]
   },
+  "security.passkeys-shared": {
+    "note": "To a child on a device that several children use.",
+    "needsReview": ["nl"]
+  },
   "security.no-passkeys": {
     "note": "Shown instead of the list when the account has no passkeys.",
     "needsReview": ["nl"]
@@ -164,6 +180,10 @@
   },
   "security.add-passkey-continue": {
     "note": "Button that sends the factor confirming that the person adds a passkey, before the browser makes it (ADR-0028 §3).",
+    "needsReview": ["nl"]
+  },
+  "security.add-passkey-ask": {
+    "note": "On a child's device, when adding a passkey there needs a parent's or guardian's new approval. A child reads it: short, simple words.",
     "needsReview": ["nl"]
   },
   "security.add-passkey-now": {
@@ -203,7 +223,7 @@
     "needsReview": ["nl"]
   },
   "security.passkey-head": {
-    "note": "Why removing a passkey is refused: heads must keep two factors, and without this passkey they would have neither another passkey nor a password with two-factor authentication (ADR-0010 §3). Same pattern as security.two-factor-head.",
+    "note": "Why removing a passkey is refused: heads and guardians must keep two factors, and without this passkey they would have neither another passkey nor a password with two-factor authentication (ADR-0010 §3). Same pattern as security.two-factor-head.",
     "needsReview": ["nl"]
   },
   "security.passkey-failed": {
@@ -383,7 +403,7 @@
     "needsReview": ["nl"]
   },
   "security.two-factor-head": {
-    "note": "Why turning it off is refused: heads must keep two factors (ADR-0010 §3). A passkey counts as two factors.",
+    "note": "Why turning it off is refused: heads and guardians must keep two factors (ADR-0010 §3). A passkey counts as two factors.",
     "needsReview": ["nl"]
   },
   "recovery-codes.title": {
@@ -1147,7 +1167,19 @@
     "needsReview": ["nl"]
   },
   "invitation.not-allowed": {
-    "note": "Why accepting didn't work: the account's e-mail address isn't confirmed yet.",
+    "note": "Why accepting didn't work: the reader’s account is a child’s that guardians manage, or did until the reader turned 18, so it has no address of its own (ADR-0010 §7). take-over.title is the heading on the security page.",
+    "needsReview": ["nl"]
+  },
+  "invitation.for-an-adult": {
+    "note": "Why accepting didn't work: a child's account, for a profile that is an adult's.",
+    "needsReview": ["nl"]
+  },
+  "invitation.for-a-child": {
+    "note": "Why accepting didn't work: an adult's account, for a child's profile. A parent may have opened the link to try it. {profile} is the child's name.",
+    "needsReview": ["nl"]
+  },
+  "invitation.birth-date": {
+    "note": "Why accepting didn't work: a child's own account whose birth date isn't the one the profile has. Neither date is shown.",
     "needsReview": ["nl"]
   },
   "invitation.expired": {
@@ -2855,7 +2887,7 @@
     "needsReview": ["nl"]
   },
   "notification-settings.plan-published-who": {
-    "note": "Under “Your week’s plan is published”: who gets it (ADR-0014 §3, clarification).",
+    "note": "Under “The week’s plan is published”: who gets it (ADR-0014 §3, clarification).",
     "needsReview": ["nl"]
   },
   "notification-settings.reminders": {
@@ -2867,19 +2899,19 @@
     "needsReview": ["nl"]
   },
   "notification-settings.plan-changed": {
-    "note": "A category on the notification settings page: your published plan changed, because a task was given to you or a head moved one of yours (ADR-0014 §2, §3).",
+    "note": "A category on the notification settings page, and on a guardian's page for a child: the member's published plan changed, because a task was given to them or a head moved one of theirs (ADR-0014 §2, §3).",
     "needsReview": ["nl"]
   },
   "notification-settings.plan-changed-who": {
-    "note": "Under “Your plan changes”: who gets it (ADR-0014 §3, clarification).",
+    "note": "Under “A change to the plan”: who gets it (ADR-0014 §3, clarification).",
     "needsReview": ["nl"]
   },
   "notification-settings.swaps": {
-    "note": "A category on the notification settings page: a swap offered to you, or your own offer accepted or declined (ADR-0014 §2, §3).",
+    "note": "A category on the notification settings page, and on a guardian's page for a child: a swap offered to the member, or their own offer accepted or declined (ADR-0014 §2, §3).",
     "needsReview": ["nl"]
   },
   "notification-settings.swaps-who": {
-    "note": "Under “Swaps offered to you, and answers to yours”: who gets it (ADR-0014 §3, clarification).",
+    "note": "Under “Swap offers and answers”: who gets it (ADR-0014 §3, clarification).",
     "needsReview": ["nl"]
   },
   "notification-settings.plan-drafted": {
@@ -2946,6 +2978,18 @@
     "note": "Why notification-settings.guardianship-ended can't be changed.",
     "needsReview": ["nl"]
   },
+  "notification-settings.child-account": {
+    "note": "Name of a fixed row, about push.child-removed and push.child-took-over, which have no choice (ADR-0014 §2, §3).",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.child-account-channel": {
+    "note": "How notification-settings.child-account comes, which can’t be changed.",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.child-account-why": {
+    "note": "Why notification-settings.child-account can’t be changed.",
+    "needsReview": ["nl"]
+  },
   "notification-settings.came-of-age": {
     "note": "A category of notification the account chooses a channel for: notifications.came-of-age (ADR-0014 §2, §3).",
     "needsReview": ["nl"]
@@ -2991,7 +3035,7 @@
     "needsReview": ["nl"]
   },
   "notification-settings.conflict": {
-    "note": "When saving didn't work because the same account saved them elsewhere since the page opened (ADR-0019 §5).",
+    "note": "When saving didn't work because they were saved elsewhere since the page opened: by the same account on another device, or for a child by another guardian (ADR-0019 §5).",
     "needsReview": ["nl"]
   },
   "notification-settings.invalid-channel": {
@@ -3016,6 +3060,10 @@
   },
   "notification-settings.push-intro": {
     "note": "Under “Push on this device”: what push does, that it is per device, and that it goes with the device's session (ADR-0014 §7, clarification).",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.push-shared": {
+    "note": "On a device that several children use.",
     "needsReview": ["nl"]
   },
   "notification-settings.push-on": {
@@ -4390,6 +4438,10 @@
     "note": "Link, for heads, on the page that corrects {name}'s profile, to the page that deletes it. {name} is a member without an account.",
     "needsReview": ["nl"]
   },
+  "profile.set-up-device": {
+    "note": "Link on a child's profile, for a guardian who can sign in the child's own phone or tablet. {name} is the child's name.",
+    "needsReview": ["nl"]
+  },
   "delete-profile.page-title": {
     "note": "Browser tab title of the page where a head deletes the profile of {name}, a member of the household {household} without an account (ADR-0012 §6).",
     "needsReview": ["nl"]
@@ -4407,7 +4459,7 @@
     "needsReview": ["nl"]
   },
   "delete-profile.consent": {
-    "note": "Shown if the profile has a parental consent record, which is kept for a year after the profile is deleted (ADR-0012 §2, §5, clarifications).",
+    "note": "Shown if the profile has a parental consent record, which is kept until a year after the child's profile and account, if they have one, are both deleted (ADR-0012 §2, §5, clarifications).",
     "needsReview": ["nl"]
   },
   "delete-profile.consent-name": {
@@ -5102,6 +5154,10 @@
     "note": "Warning, which doesn’t stop the deletion: a child, by name, in a household by name, left without a guardian (ADR-0010 §10, clarification).",
     "needsReview": ["nl"]
   },
+  "account-deletion.unguarded-account": {
+    "note": "The same warning for a child’s account, by the child’s name, when no profile of the child that only this person guards is named above (ADR-0010 §9, §10).",
+    "needsReview": ["nl"]
+  },
   "account-deletion.unguarded-elsewhere": {
     "note": "The same warning for one or more children in a household the person isn’t in, whose names they don’t see (ADR-0018 §6).",
     "needsReview": ["nl"]
@@ -5158,6 +5214,42 @@
     "note": "Link on the sign-in page: another device that is signed in already approves this one (ADR-0010 §4).",
     "needsReview": ["nl"]
   },
+  "sign-in.child-device": {
+    "note": "Link on the sign-in page, on a child's own phone or tablet, to the page with a code a parent or guardian approves.",
+    "needsReview": ["nl"]
+  },
+  "change-child.page-title": {
+    "note": "Title of change-child.title’s page.",
+    "needsReview": ["nl"]
+  },
+  "change-child.title": {
+    "note": "Heading of the page where a child on a shared device, such as a tablet, changes to another; and above the children’s names on the sign-in page.",
+    "needsReview": ["nl"]
+  },
+  "change-child.now": {
+    "note": "Who is signed in, on change-child.title’s page.",
+    "needsReview": ["nl"]
+  },
+  "change-child.open": {
+    "note": "Button that opens the account of a child on this device. {name} is the child’s.",
+    "needsReview": ["nl"]
+  },
+  "change-child.nobody": {
+    "note": "On change-child.title’s page when no other child is on the device.",
+    "needsReview": ["nl"]
+  },
+  "change-child.add": {
+    "note": "A link on the page of the children on a device: a parent or guardian then approves the device for one more child.",
+    "needsReview": ["nl"]
+  },
+  "change-child.other": {
+    "note": "A link on the page of the children on a device, for an adult or anyone else with an account of their own.",
+    "needsReview": ["nl"]
+  },
+  "change-child.gone": {
+    "note": "After change-child.open for a child whose session ended meanwhile.",
+    "needsReview": ["nl"]
+  },
   "device.page-title": {
     "note": "Page title on the device that wants to sign in.",
     "needsReview": ["nl"]
@@ -5183,7 +5275,7 @@
     "needsReview": ["nl"]
   },
   "device.step-approve": {
-    "note": "Second step, on the signed-in device.",
+    "note": "Second step, on the signed-in device. The page is also on a child's device, where a parent does it, so it says it for either.",
     "needsReview": ["nl"]
   },
   "device.qr": {
@@ -5226,6 +5318,26 @@
     "note": "When the code is older than 10 minutes, was used, or its approval ended.",
     "needsReview": ["nl"]
   },
+  "device.others": {
+    "note": "Under device.failed, on a child’s device that other children use: whoever approved it can’t add a child there. It never says why.",
+    "needsReview": ["nl"]
+  },
+  "device.child-page-title": {
+    "note": "Title in the browser's tab, of the page on a child's device before it shows a code.",
+    "needsReview": ["nl"]
+  },
+  "device.child-title": {
+    "note": "Heading of the page on a child's device that asks a parent or guardian to sign it in. A child may read it: short, simple words.",
+    "needsReview": ["nl"]
+  },
+  "device.child-intro": {
+    "note": "Above the button that shows the code, on a child's device. A child may read it: short, simple words.",
+    "needsReview": ["nl"]
+  },
+  "device.child-step-scan": {
+    "note": "First step on a child's device while it shows its code. The quoted words are those of security.approve-device.",
+    "needsReview": ["nl"]
+  },
   "approve-device.page-title": {
     "note": "Page title on the signed-in device, while it asks for the code.",
     "needsReview": ["nl"]
@@ -5236,6 +5348,10 @@
   },
   "approve-device.intro": {
     "note": "Above the field for the code.",
+    "needsReview": ["nl"]
+  },
+  "approve-device.child-hint": {
+    "note": "On the page that asks for the code, for whoever has a child to set up a device for. The quoted words are those of sign-in.child-device.",
     "needsReview": ["nl"]
   },
   "approve-device.code": {
@@ -5294,6 +5410,38 @@
     "note": "Right above the button that approves.",
     "needsReview": ["nl"]
   },
+  "approve-device.warning-chosen": {
+    "note": "Above the choice of whose account the device signs in to, for someone with children.",
+    "needsReview": ["nl"]
+  },
+  "approve-device.who": {
+    "note": "Question above the choice between oneself and one's children, each with a radio button.",
+    "needsReview": ["nl"]
+  },
+  "approve-device.me": {
+    "note": "Choice: the device is the approver's own. Their e-mail address is below it.",
+    "needsReview": ["nl"]
+  },
+  "approve-device.no-household": {
+    "note": "Under a child’s name among the choices, where the names of the households the child shares with this parent or guardian are otherwise.",
+    "needsReview": ["nl"]
+  },
+  "approve-device.no-one": {
+    "note": "When a device was approved without choosing whose it is.",
+    "needsReview": ["nl"]
+  },
+  "approve-device.not-approved": {
+    "note": "Heading of the summary when something is still missing to approve the device.",
+    "needsReview": ["nl"]
+  },
+  "approve-device.first": {
+    "note": "Shown while a child without an account is chosen, above the consent.",
+    "needsReview": ["nl"]
+  },
+  "approve-device.consent": {
+    "note": "DRAFT, awaiting approval. Checkbox a guardian ticks to make a child's account: they confirm they hold parental responsibility and consent (ADR-0010 §9). The exact sentence is stored as the proof of their consent, so it must read as a plain statement in the first person, and changing it changes what later records keep.",
+    "needsReview": ["nl"]
+  },
   "approve-device.approve": {
     "note": "Button that signs the new device in.",
     "needsReview": ["nl"]
@@ -5308,6 +5456,10 @@
   },
   "approve-device.approved": {
     "note": "After approving.",
+    "needsReview": ["nl"]
+  },
+  "approve-device.child-approved": {
+    "note": "After a guardian approved a child's device. To check that it is signed in as the right child.",
     "needsReview": ["nl"]
   },
   "approve-device.devices": {
@@ -5407,7 +5559,7 @@
     "needsReview": ["nl"]
   },
   "household.asked-two-factors": {
-    "note": "Instead of the accept button, for someone asked to become head whose account doesn't sign in with two factors yet (ADR-0010 §3). Followed by a link, household.two-factors-link.",
+    "note": "Instead of the accept button, for someone asked to become head whose account doesn't sign in with two factors yet, or was a child's managed one and has no address of its own (ADR-0010 §3, §7). Followed by a link, household.two-factors-link.",
     "needsReview": ["nl"]
   },
   "household.accept-head": {
@@ -5690,8 +5842,20 @@
     "note": "Who learns of the unlinking (ADR-0010 §5, ADR-0018 §5).",
     "needsReview": ["nl"]
   },
+  "unlink.logged-child": {
+    "note": "As unlink.logged, for a child whose parents or guardians run the account.",
+    "needsReview": ["nl"]
+  },
+  "unlink.logged-only": {
+    "note": "As unlink.logged, for someone who is 18 and whose account has no e-mail address of its own yet, so nobody gets an e-mail.",
+    "needsReview": ["nl"]
+  },
   "unlink.told": {
     "note": "As unlink.logged, before the household has started, when nothing is in the activity log yet.",
+    "needsReview": ["nl"]
+  },
+  "unlink.told-child": {
+    "note": "As unlink.logged-child, before the household has started, when nothing is in the activity log yet.",
     "needsReview": ["nl"]
   },
   "unlink.again-title": {
@@ -5718,8 +5882,16 @@
     "note": "Heading above unlinking at once (ADR-0010 §5).",
     "needsReview": ["nl"]
   },
+  "unlink.child-title": {
+    "note": "As unlink.now-title, for a child whose parents or guardians run the account: nobody joined with it.",
+    "needsReview": ["nl"]
+  },
   "unlink.now": {
     "note": "Under unlink.now-title.",
+    "needsReview": ["nl"]
+  },
+  "unlink.child": {
+    "note": "As unlink.now, for a child below the consent age, whom nobody can invite. The name of the page is that of children.title.",
     "needsReview": ["nl"]
   },
   "unlink.submit": {
@@ -5770,6 +5942,10 @@
     "note": "What deleting the account does in the person's households, in the account-inactive e-mail. “Former member” is how the household's history shows them.",
     "needsReview": ["nl"]
   },
+  "email.account-inactive.profile": {
+    "note": "In the account-inactive e-mail to a child with an account of their own, in place of email.account-inactive.households: a child's profile stays when the account goes.",
+    "needsReview": ["nl"]
+  },
   "email.account-inactive.keep": {
     "note": "How to keep the account, in the account-inactive e-mail. Signing in before that day is enough. {day} as in its subject.",
     "needsReview": ["nl"]
@@ -5780,6 +5956,26 @@
   },
   "email.account-inactive.nothing": {
     "note": "Last line of the account-inactive e-mail: someone who doesn't want the account has nothing to do.",
+    "needsReview": ["nl"]
+  },
+  "email.child-inactive.subject": {
+    "note": "Subject of the e-mail to each parent or guardian of a child's account that wasn't used for 24 months (ADR-0033). It never says which child. {day} is a date with its year, such as 12 October 2028.",
+    "needsReview": ["nl"]
+  },
+  "email.child-inactive.done": {
+    "note": "First paragraph of the child-inactive e-mail: why it came and when it is deleted. {day} as in its subject.",
+    "needsReview": ["nl"]
+  },
+  "email.child-inactive.profile": {
+    "note": "What stays when the child's account is deleted, in the child-inactive e-mail.",
+    "needsReview": ["nl"]
+  },
+  "email.child-inactive.keep": {
+    "note": "How to keep the child's account, in the child-inactive e-mail, above a link to children.title. Only the child using the account keeps it. {day} as in its subject.",
+    "needsReview": ["nl"]
+  },
+  "email.child-inactive.nothing": {
+    "note": "Last line of the child-inactive e-mail.",
     "needsReview": ["nl"]
   },
   "email.household-inactive.subject": {
@@ -5970,8 +6166,256 @@
     "note": "For children: the short version of the privacy policy.",
     "needsReview": ["nl"]
   },
+  "how-it-works.child-homes": {
+    "note": "For a child who is in more than one household, after how-it-works.child-privacy.",
+    "needsReview": ["nl"]
+  },
+  "how-it-works.child-managed": {
+    "note": "For a child whose account a parent or guardian manages (ADR-0010 §7). The last sentence is about take-over.title.",
+    "needsReview": ["nl"]
+  },
   "how-it-works.child-install": {
     "note": "For children, under a heading that says it is about iPhones and iPads.",
+    "needsReview": ["nl"]
+  },
+  "approve-device.no-consent": {
+    "note": "Problem next to the unticked consent (approve-device.consent) when a guardian approves a child's first device (ADR-0010 §9).",
+    "needsReview": ["nl"]
+  },
+  "child.consent-age": {
+    "note": "On a child's profile, and where a guardian approves a child's device, for a child who has reached the age from which their country lets them consent themselves (ADR-0010 §9). The invitation is on the household's page (household.invite). {name} is the child's name.",
+    "needsReview": ["nl"]
+  },
+  "approve-device.childs": {
+    "note": "In place of the button that approves, for someone who can approve for no child, when a child's device asked (ADR-0010 §4). The quoted words are those of the link on the sign-in page.",
+    "needsReview": ["nl"]
+  },
+  "approve-device.shared": {
+    "note": "To a parent or guardian who is about to put another child on a shared device.",
+    "needsReview": ["nl"]
+  },
+  "approve-device.others": {
+    "note": "To a parent or guardian who doesn’t look after every child on the device. Never say whose children they are.",
+    "needsReview": ["nl"]
+  },
+  "children.page-title": {
+    "note": "Page title of a guardian's page with their children's devices and passkeys.",
+    "needsReview": ["nl"]
+  },
+  "children.title": {
+    "note": "Heading of that page, and the link to it on the security page.",
+    "needsReview": ["nl"]
+  },
+  "children.intro": {
+    "note": "Above the children, each with their devices and passkeys (ADR-0018 §6).",
+    "needsReview": ["nl"]
+  },
+  "children.signed-in-today": {
+    "note": "Below a child's device: when it signed in, never when it was last used.",
+    "needsReview": ["nl"]
+  },
+  "children.signed-in-days": {
+    "note": "Below a child's device: when it signed in, never when it was last used.",
+    "needsReview": ["nl"]
+  },
+  "children.no-devices": {
+    "note": "For a child who has an account but no device signed in.",
+    "needsReview": ["nl"]
+  },
+  "children.passkeys-intro": {
+    "note": "Above a child's passkeys, for a guardian.",
+    "needsReview": ["nl"]
+  },
+  "children.none": {
+    "note": "For someone who guards no child with an account.",
+    "needsReview": ["nl"]
+  },
+  "children.two-factors": {
+    "note": "For a guardian whose account has no two factors (ADR-0010 §3), above a link to the security page.",
+    "needsReview": ["nl"]
+  },
+  "security.children-intro": {
+    "note": "On the security page of a guardian, above the link to children.title. Also advice after a recovery.",
+    "needsReview": ["nl"]
+  },
+  "children.notifications-page-title": {
+    "note": "Page title of the page where a guardian chooses a child's notifications.",
+    "needsReview": ["nl"]
+  },
+  "children.notifications-title": {
+    "note": "Heading of that page; {name} is the child.",
+    "needsReview": ["nl"]
+  },
+  "children.notifications-intro": {
+    "note": "Above the choices. The quoted words are those of notification-settings.title.",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.by-guardian": {
+    "note": "In place of the choices, on a child's own notification settings. A child reads it: short, simple words.",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.push-unavailable-child": {
+    "note": "As notification-settings.push-unavailable, for a child, who gets no e-mail.",
+    "needsReview": ["nl"]
+  },
+  "email.child-device-approved.subject": {
+    "note": "Subject of the e-mail to every parent or guardian of a child after one of them approved a device for the child. It never says which child.",
+    "needsReview": ["nl"]
+  },
+  "email.child-device-approved.done": {
+    "note": "What happened, in that e-mail.",
+    "needsReview": ["nl"]
+  },
+  "email.child-passkey-added.subject": {
+    "note": "Subject of the e-mail to a child's guardians. It never says which child.",
+    "needsReview": ["nl"]
+  },
+  "email.child-passkey-added.done": {
+    "note": "What happened, in that e-mail.",
+    "needsReview": ["nl"]
+  },
+  "email.child-passkey-removed.subject": {
+    "note": "Subject of the e-mail to a child's guardians. It never says which child.",
+    "needsReview": ["nl"]
+  },
+  "email.child-passkey-removed.done": {
+    "note": "What happened, in that e-mail.",
+    "needsReview": ["nl"]
+  },
+  "email.child-new-browser.subject": {
+    "note": "Subject of the e-mail to a child's guardians, after a sign-in with a passkey in a browser the account doesn't know. It never says which child.",
+    "needsReview": ["nl"]
+  },
+  "email.child-new-browser.done": {
+    "note": "What happened, in that e-mail.",
+    "needsReview": ["nl"]
+  },
+  "email.child-unlinked.subject": {
+    "note": "Subject of the e-mail to a child's guardians. It names neither the child nor the household.",
+    "needsReview": ["nl"]
+  },
+  "email.child-unlinked.done": {
+    "note": "What happened, in that e-mail.",
+    "needsReview": ["nl"]
+  },
+  "email.child-removed.subject": {
+    "note": "Subject of the e-mail to a child's guardians, also those outside the household. It names neither the child nor the household.",
+    "needsReview": ["nl"]
+  },
+  "email.child-removed.done": {
+    "note": "What happened, in that e-mail.",
+    "needsReview": ["nl"]
+  },
+  "email.child.not-you": {
+    "note": "What to do then, in the e-mails to a child's guardians about devices and passkeys, above a link to children.title.",
+    "needsReview": ["nl"]
+  },
+  "email.child.stays": {
+    "note": "In the e-mails to a child's guardians after the child was unlinked, above a link to children.title, or removed, without a link.",
+    "needsReview": ["nl"]
+  },
+  "push.child-removed": {
+    "note": "A push to a child’s parent or guardian, titled Householdr. Like the e-mail, it never says which child or which household.",
+    "needsReview": ["nl"]
+  },
+  "take-over.page-title": {
+    "note": "Title of the page where a child confirms taking over the account their parents or guardians ran.",
+    "needsReview": ["nl"]
+  },
+  "take-over.title": {
+    "note": "Heading on a child’s security page and on the page that confirms it. The child is old enough by law to run the account.",
+    "needsReview": ["nl"]
+  },
+  "take-over.intro": {
+    "note": "On the child’s security page. The reader is a child of about 13 to 17.",
+    "needsReview": ["nl"]
+  },
+  "take-over.email": {
+    "note": "Label of the field.",
+    "needsReview": ["nl"]
+  },
+  "take-over.hint": {
+    "note": "Hint under the field.",
+    "needsReview": ["nl"]
+  },
+  "take-over.ask": {
+    "note": "A link to ask for the approval follows.",
+    "needsReview": ["nl"]
+  },
+  "take-over.sent": {
+    "note": "Status after asking. It never says whether the address has an account.",
+    "needsReview": ["nl"]
+  },
+  "take-over.confirm": {
+    "note": "On the page the link in the e-mail opens. A list of what changes follows.",
+    "needsReview": ["nl"]
+  },
+  "take-over.guardians": {
+    "note": "In the list of what changes.",
+    "needsReview": ["nl"]
+  },
+  "take-over.heads": {
+    "note": "In the list of what changes, after take-over.guardians. A parent is often a head too.",
+    "needsReview": ["nl"]
+  },
+  "take-over.signed-out": {
+    "note": "In the list of what changes.",
+    "needsReview": ["nl"]
+  },
+  "take-over.next": {
+    "note": "In the list of what changes.",
+    "needsReview": ["nl"]
+  },
+  "take-over.submit": {
+    "note": "Button that makes the change.",
+    "needsReview": ["nl"]
+  },
+  "take-over.failed": {
+    "note": "Heading of the problem when the child can't go on yet.",
+    "needsReview": ["nl"]
+  },
+  "take-over.invalid-terms": {
+    "note": "The problem beside the box with household-setup.terms, left empty.",
+    "needsReview": ["nl"]
+  },
+  "take-over.taken": {
+    "note": "After confirming, when someone else’s account got the address meanwhile.",
+    "needsReview": ["nl"]
+  },
+  "reset.first-page-title": {
+    "note": "Title of the page right after a child took over their account.",
+    "needsReview": ["nl"]
+  },
+  "reset.first-title": {
+    "note": "Heading of that page.",
+    "needsReview": ["nl"]
+  },
+  "reset.first-intro": {
+    "note": "“Forgot your password?” is the link on the sign-in page.",
+    "needsReview": ["nl"]
+  },
+  "reset.first-passkey-intro": {
+    "note": "Under the heading about a passkey, on that page.",
+    "needsReview": ["nl"]
+  },
+  "reset.first-passkey-unsupported": {
+    "note": "In place of the passkey form.",
+    "needsReview": ["nl"]
+  },
+  "email.child-took-over.subject": {
+    "note": "Subject of the e-mail to every parent or guardian of a child who took over their account, or joined a household with an account of their own. It never says which child.",
+    "needsReview": ["nl"]
+  },
+  "email.child-took-over.done": {
+    "note": "What changed, in that e-mail.",
+    "needsReview": ["nl"]
+  },
+  "email.child-took-over.not-you": {
+    "note": "What to do if it wasn’t the child. A link to report it can follow.",
+    "needsReview": ["nl"]
+  },
+  "push.child-took-over": {
+    "note": "A push to a child’s parent or guardian, titled Householdr. Like the e-mail, it never says which child.",
     "needsReview": ["nl"]
   },
   "live.done": {
@@ -6167,7 +6611,7 @@
     "needsReview": ["nl"]
   },
   "household-deletion.after": {
-    "note": "What happens after the household closed. The agreement is a parent’s consent to a child’s profile (ADR-0012 §5).",
+    "note": "What happens after the household closed. The agreement is a parent’s consent to a child’s profile, kept until a year after the profile and the child's account, if they have one, are both deleted (ADR-0012 §5).",
     "needsReview": ["nl"]
   },
   "household-deletion.only-head": {
@@ -6512,6 +6956,446 @@
   },
   "approvals.week-over": {
     "note": "Why, when Not done comes after the end of the task's week.",
+    "needsReview": ["nl"]
+  },
+  "take-over.intro-adult": {
+    "note": "On the security page, instead of take-over.intro, for someone who turned 18 while a guardian still managed their account (ADR-0010 §7).",
+    "needsReview": ["nl"]
+  },
+  "take-over.shared": {
+    "note": "Follows take-over.intro-adult, for someone who turned 18 on a device that several children use.",
+    "needsReview": ["nl"]
+  },
+  "take-over.no-passkey": {
+    "note": "On the security page, for the same person, where their account has no passkey, under take-over.title and where a passkey is added.",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.needs-address": {
+    "note": "In place of the choices, on the notification settings of someone who turned 18 while a guardian still managed their account (ADR-0010 §7).",
+    "needsReview": ["nl"]
+  },
+  "account-deletion.profile-stays": {
+    "note": "On the page where a child with an account of their own deletes it: a child stays a member of the household, without an account (ADR-0010 §10).",
+    "needsReview": ["nl"]
+  },
+  "account-deletion.profile-unguarded": {
+    "note": "After that sentence, when nobody in that household is registered as this child's guardian.",
+    "needsReview": ["nl"]
+  },
+  "child-deletion.page-title": {
+    "note": "Page title of the page where a guardian deletes a child's account (ADR-0033). Householdr is the product name, not translated.",
+    "needsReview": ["nl"]
+  },
+  "child-deletion.title": {
+    "note": "Heading of that page, and the button that does it.",
+    "needsReview": ["nl"]
+  },
+  "child-deletion.failed": {
+    "note": "Heading of the error summary: nothing was done, the account is still there.",
+    "needsReview": ["nl"]
+  },
+  "child-deletion.intro": {
+    "note": "What deleting does, first on the page: the effect, then what goes. The guardian never sees those answers themselves.",
+    "needsReview": ["nl"]
+  },
+  "child-deletion.stays": {
+    "note": "For each household the child and the guardian are both in (ADR-0010 §10).",
+    "needsReview": ["nl"]
+  },
+  "child-deletion.unguarded-elsewhere": {
+    "note": "A warning, which stops nothing: once, for all households the guardian isn't in together. The page doesn't name them (ADR-0018 §6).",
+    "needsReview": ["nl"]
+  },
+  "child-deletion.by-operator": {
+    "note": "In place of the form when only the operator can delete the child's account (ADR-0018 §2). It doesn't say why.",
+    "needsReview": ["nl"]
+  },
+  "child-deletion.changed": {
+    "note": "As account-deletion.changed, for a child's account.",
+    "needsReview": ["nl"]
+  },
+  "child-deletion.changed-last": {
+    "note": "As account-deletion.changed-last, for a child's account.",
+    "needsReview": ["nl"]
+  },
+  "children.delete-account": {
+    "note": "Link under a child's devices, to the page that deletes their account. The child's name is read out with it.",
+    "needsReview": ["nl"]
+  },
+  "children.account-deleted": {
+    "note": "Status message on the page of the children's devices, after deleting a child's account.",
+    "needsReview": ["nl"]
+  },
+  "security.confirm-intro-child-account": {
+    "note": "As security.confirm-intro-member, for deleting a child's account.",
+    "needsReview": ["nl"]
+  },
+  "security.confirmed-child-account": {
+    "note": "As security.confirmed-member, for deleting a child's account.",
+    "needsReview": ["nl"]
+  },
+  "email.guardians-asked.subject": {
+    "note": "Subject of the e-mail to a child's other parents or guardians. It never says which child, who asks or what.",
+    "needsReview": ["nl"]
+  },
+  "email.guardians-asked.done": {
+    "note": "Why the e-mail came.",
+    "needsReview": ["nl"]
+  },
+  "email.guardians-asked.answer": {
+    "note": "What to do, above a link to the page of the reader's children.",
+    "needsReview": ["nl"]
+  },
+  "guardian-requests.title": {
+    "note": "Heading on the page of a guardian's children: what the parents or guardians of a child's account decide together (ADR-0033).",
+    "needsReview": ["nl"]
+  },
+  "guardian-requests.how": {
+    "note": "How deciding together works: above the requests, and where a guardian asks one.",
+    "needsReview": ["nl"]
+  },
+  "guardian-requests.deletes": {
+    "note": "What deleting a child's account does, for a guardian who asks the others to agree, and for the others.",
+    "needsReview": ["nl"]
+  },
+  "guardian-requests.deletion": {
+    "note": "A request to answer. It never says who asks.",
+    "needsReview": ["nl"]
+  },
+  "guardian-requests.birth-date": {
+    "note": "A request to answer. It never says who asks. {date} is a date with its year.",
+    "needsReview": ["nl"]
+  },
+  "guardian-requests.own-deletion": {
+    "note": "A request of the reader's own, waiting for the others.",
+    "needsReview": ["nl"]
+  },
+  "guardian-requests.own-birth-date": {
+    "note": "A request of the reader's own, waiting for the others. {date} is a date with its year.",
+    "needsReview": ["nl"]
+  },
+  "guardian-requests.answer": {
+    "note": "Below a request to answer: how long it stays open.",
+    "needsReview": ["nl"]
+  },
+  "guardian-requests.agreed": {
+    "note": "Below a request the reader agreed to.",
+    "needsReview": ["nl"]
+  },
+  "guardian-requests.own": {
+    "note": "Below a request of the reader's own.",
+    "needsReview": ["nl"]
+  },
+  "guardian-requests.agree": {
+    "note": "Button to agree to the request above it.",
+    "needsReview": ["nl"]
+  },
+  "guardian-requests.refuse": {
+    "note": "Button to refuse the request above it, which ends it, also after agreeing first.",
+    "needsReview": ["nl"]
+  },
+  "guardian-requests.withdraw": {
+    "note": "Button to withdraw one's own request.",
+    "needsReview": ["nl"]
+  },
+  "guardian-requests.ask": {
+    "note": "Button that sends the request to the child's parents or guardians, who are the others for whoever asks.",
+    "needsReview": ["nl"]
+  },
+  "guardian-requests.one-at-a-time": {
+    "note": "In place of the button that asks, while there is a request about this child already.",
+    "needsReview": ["nl"]
+  },
+  "guardian-requests.not-asked": {
+    "note": "Heading of the message below.",
+    "needsReview": ["nl"]
+  },
+  "guardian-requests.later": {
+    "note": "When a guardian asked the others too often in a day.",
+    "needsReview": ["nl"]
+  },
+  "guardian-requests.asked": {
+    "note": "Status message after asking.",
+    "needsReview": ["nl"]
+  },
+  "guardian-requests.waiting": {
+    "note": "Status message after agreeing, while others still have to.",
+    "needsReview": ["nl"]
+  },
+  "guardian-requests.refused": {
+    "note": "Status message after refusing.",
+    "needsReview": ["nl"]
+  },
+  "guardian-requests.withdrawn": {
+    "note": "Status message after withdrawing one's own request.",
+    "needsReview": ["nl"]
+  },
+  "guardian-requests.lapsed": {
+    "note": "Status message after agreeing to a request that lapsed. It doesn't say why.",
+    "needsReview": ["nl"]
+  },
+  "guardian-requests.gone": {
+    "note": "Status message for a request that was over already.",
+    "needsReview": ["nl"]
+  },
+  "guardian-requests.not-alone": {
+    "note": "Error summary when a head saved a change to a child's profile that the child's other parents or guardians have a say in. A button to ask them is below.",
+    "needsReview": ["nl"]
+  },
+  "guardian-requests.profile-deletion": {
+    "note": "A request to answer. It never says who asks.",
+    "needsReview": ["nl"]
+  },
+  "guardian-requests.own-profile-deletion": {
+    "note": "A request of the reader's own, waiting for the others.",
+    "needsReview": ["nl"]
+  },
+  "guardian-requests.deletes-profile": {
+    "note": "What deleting a child's profile does, below the request.",
+    "needsReview": ["nl"]
+  },
+  "guardian-requests.correction": {
+    "note": "A request to answer, with what changes below it. It never says who asks.",
+    "needsReview": ["nl"]
+  },
+  "guardian-requests.own-correction": {
+    "note": "A request of the reader's own, waiting for the others, with what changes below it.",
+    "needsReview": ["nl"]
+  },
+  "guardian-requests.in": {
+    "note": "Below a request about a child's profile: which household it is in.",
+    "needsReview": ["nl"]
+  },
+  "guardian-requests.in-another": {
+    "note": "Below a request about a child's profile in a household the reader isn't in, which isn't named.",
+    "needsReview": ["nl"]
+  },
+  "guardian-requests.new-name": {
+    "note": "Below a request to correct a child's profile.",
+    "needsReview": ["nl"]
+  },
+  "guardian-requests.new-birth-date": {
+    "note": "Below a request to correct a child's profile. {date} is the date asked for and {old} the one it has now, each with its year.",
+    "needsReview": ["nl"]
+  },
+  "guardian-requests.birth-date-counts": {
+    "note": "Below the new birth date of a child's profile that is asked for.",
+    "needsReview": ["nl"]
+  },
+  "guardian-requests.makes-adult": {
+    "note": "Below the new birth date of a child's profile that is asked for, when it says 18 or older.",
+    "needsReview": ["nl"]
+  },
+  "guardian-requests.profile-deleted": {
+    "note": "Status message after the last answer.",
+    "needsReview": ["nl"]
+  },
+  "guardian-requests.profile-corrected": {
+    "note": "Status message after the last answer.",
+    "needsReview": ["nl"]
+  },
+  "child-birth-date.link": {
+    "note": "Link on the page of a guardian's children to the page below.",
+    "needsReview": ["nl"]
+  },
+  "child-birth-date.page-title": {
+    "note": "Page title of the page where a guardian corrects the birth date of a child with an account. Householdr is the product name, not translated.",
+    "needsReview": ["nl"]
+  },
+  "child-birth-date.title": {
+    "note": "Heading of that page.",
+    "needsReview": ["nl"]
+  },
+  "child-birth-date.intro": {
+    "note": "What the birth date does, first on that page.",
+    "needsReview": ["nl"]
+  },
+  "child-birth-date.invalid": {
+    "note": "Next to the field, when the date isn't accepted.",
+    "needsReview": ["nl"]
+  },
+  "child-birth-date.by-operator": {
+    "note": "When only the operator can change it. It doesn't say why.",
+    "needsReview": ["nl"]
+  },
+  "child-birth-date.changed": {
+    "note": "Status message on the page of a guardian's children.",
+    "needsReview": ["nl"]
+  },
+  "co-guardians.are": {
+    "note": "Under a child's name: who looks after the account. {names} is a list, with the reader's own name in it.",
+    "needsReview": ["nl"]
+  },
+  "co-guardians.me": {
+    "note": "The reader's own name among a child's parents or guardians.",
+    "needsReview": ["nl"]
+  },
+  "co-guardians.page-title": {
+    "note": "Title of the page with who looks after a child's account, where they invite another.",
+    "needsReview": ["nl"]
+  },
+  "co-guardians.title": { "note": "Heading of that page.", "needsReview": ["nl"] },
+  "co-guardians.together": {
+    "note": "What a child's parents or guardians can do together: on the page where they invite another, and for whoever is invited.",
+    "needsReview": ["nl"]
+  },
+  "co-guardians.invite-title": { "note": "Heading, and the link to it.", "needsReview": ["nl"] },
+  "co-guardians.invite": {
+    "note": "What inviting another parent or guardian does.",
+    "needsReview": ["nl"]
+  },
+  "co-guardians.make": { "note": "Button.", "needsReview": ["nl"] },
+  "co-guardians.make-new": {
+    "note": "Button, while a link is out: that one stops working.",
+    "needsReview": ["nl"]
+  },
+  "co-guardians.revoke": { "note": "Button.", "needsReview": ["nl"] },
+  "co-guardians.revoked": {
+    "note": "Status message after revoking a link.",
+    "needsReview": ["nl"]
+  },
+  "co-guardians.failed": { "note": "Heading of an error.", "needsReview": ["nl"] },
+  "co-guardians.later": { "note": "Why no link was made.", "needsReview": ["nl"] },
+  "co-guardians.link": { "note": "Label of the field with the link.", "needsReview": ["nl"] },
+  "co-guardians.link-help": { "note": "Below the link.", "needsReview": ["nl"] },
+  "co-guardians.share-title": {
+    "note": "Title of what is shared with the link. It names nobody.",
+    "needsReview": ["nl"]
+  },
+  "co-guardians.share-text": {
+    "note": "Text shared with the link. It names nobody.",
+    "needsReview": ["nl"]
+  },
+  "co-guardians.qr-help": { "note": "Above the QR code.", "needsReview": ["nl"] },
+  "co-guardians.qr": { "note": "Name of the QR code for a screen reader.", "needsReview": ["nl"] },
+  "guardian-invitation.title": {
+    "note": "Heading for whoever is invited as a parent or guardian.",
+    "needsReview": ["nl"]
+  },
+  "guardian-invitation.intro": { "note": "What the invitation is to.", "needsReview": ["nl"] },
+  "guardian-invitation.seen": {
+    "note": "What the others learn of whoever accepts, that they can stop again, and what to do if they don’t know who sent the link: the page can’t say who invites them.",
+    "needsReview": ["nl"]
+  },
+  "guardian-invitation.accept": { "note": "Button.", "needsReview": ["nl"] },
+  "guardian-invitation.accepted": {
+    "note": "Status message after accepting.",
+    "needsReview": ["nl"]
+  },
+  "guardian-invitation.failed": { "note": "Heading of an error.", "needsReview": ["nl"] },
+  "guardian-invitation.no-consent": {
+    "note": "Problem with the box to consent.",
+    "needsReview": ["nl"]
+  },
+  "guardian-invitation.already": {
+    "note": "For a guardian who opens the link themself.",
+    "needsReview": ["nl"]
+  },
+  "guardian-invitation.for-an-adult": {
+    "note": "Why a child can’t accept.",
+    "needsReview": ["nl"]
+  },
+  "guardian-invitation.two-factors": {
+    "note": "Why they can’t accept yet, above a link to the security page.",
+    "needsReview": ["nl"]
+  },
+  "guardian-invitation.signed-out-title": {
+    "note": "Heading for someone signed out: it doesn’t name the child.",
+    "needsReview": ["nl"]
+  },
+  "guardian-invitation.signed-out": { "note": "For someone signed out.", "needsReview": ["nl"] },
+  "guardian-invitation.new-here": {
+    "note": "Above the link to create an account.",
+    "needsReview": ["nl"]
+  },
+  "stop-guarding.page-title": { "note": "Page title.", "needsReview": ["nl"] },
+  "stop-guarding.title": {
+    "note": "Heading. Stepping down as a guardian in Householdr, which says nothing of being a parent.",
+    "needsReview": ["nl"]
+  },
+  "stop-guarding.goes": { "note": "What stopping does.", "needsReview": ["nl"] },
+  "stop-guarding.stays": { "note": "What stopping leaves.", "needsReview": ["nl"] },
+  "stop-guarding.last": { "note": "Why the last guardian can’t stop.", "needsReview": ["nl"] },
+  "stop-guarding.failed": { "note": "Heading of an error.", "needsReview": ["nl"] },
+  "stop-guarding.submit": { "note": "Button, and the link to the page.", "needsReview": ["nl"] },
+  "stop-guarding.done": { "note": "Status message after stopping.", "needsReview": ["nl"] },
+  "email.guardian-joined.subject": {
+    "note": "Subject of the e-mail to every guardian that someone accepted an invitation. It names nobody.",
+    "needsReview": ["nl"]
+  },
+  "email.guardian-joined.done": { "note": "What happened.", "needsReview": ["nl"] },
+  "email.guardian-joined.unknown": {
+    "note": "What to do if they don’t know who it is.",
+    "needsReview": ["nl"]
+  },
+  "email.guardian-left.subject": {
+    "note": "Subject of the e-mail to every guardian that one stepped down.",
+    "needsReview": ["nl"]
+  },
+  "email.guardian-left.done": { "note": "What happened.", "needsReview": ["nl"] },
+  "email.guardian-left.again": { "note": "What to do if it wasn’t them.", "needsReview": ["nl"] },
+  "security.confirm-intro-child-request": {
+    "note": "On the security page, for a guardian who asks or agrees to something about a child's account.",
+    "needsReview": ["nl"]
+  },
+  "security.confirmed-child-request": {
+    "note": "Status message after that.",
+    "needsReview": ["nl"]
+  },
+  "profile.link-account": {
+    "note": "Link on a child’s profile page to link-account.title, for a head who looks after an account that isn’t in this household. It may be a brother’s or sister’s: never say that it is {name}’s.",
+    "needsReview": ["nl"]
+  },
+  "link-account.page-title": { "note": "Page title.", "needsReview": ["nl"] },
+  "link-account.title": {
+    "note": "Heading of the page where a parent or guardian links a child’s account to the child’s profile in this household. {name} is the name of the profile.",
+    "needsReview": ["nl"]
+  },
+  "link-account.intro": {
+    "note": "What linking is for. It never says that the child is in another household.",
+    "needsReview": ["nl"]
+  },
+  "link-account.stays": {
+    "note": "What linking changes, and what it doesn’t.",
+    "needsReview": ["nl"]
+  },
+  "link-account.devices": {
+    "note": "A warning, true for any child: it never says that the child is in another household.",
+    "needsReview": ["nl"]
+  },
+  "link-account.see-devices": {
+    "note": "Link below link-account.devices to the page of their children, which lists the signed-in devices.",
+    "needsReview": ["nl"]
+  },
+  "link-account.which": {
+    "note": "Above the accounts to choose from, each with the child’s name and the households they share with the reader.",
+    "needsReview": ["nl"]
+  },
+  "link-account.submit": { "note": "Button.", "needsReview": ["nl"] },
+  "link-account.failed": { "note": "Heading of an error.", "needsReview": ["nl"] },
+  "link-account.none": { "note": "Problem next to the choice.", "needsReview": ["nl"] },
+  "link-account.birth-date": {
+    "note": "Why it isn’t linked. A link to the account’s birth date follows; the page also links to the profile.",
+    "needsReview": ["nl"]
+  },
+  "link-account.guardians": {
+    "note": "Why it isn’t linked. {names} is a list of one or more names, or link-account.another. A link to invite them follows.",
+    "needsReview": ["nl"]
+  },
+  "link-account.another": {
+    "note": "In the list of link-account.guardians, once, in place of the names of those who aren’t in this household. One person or more.",
+    "needsReview": ["nl"]
+  },
+  "link-account.who": {
+    "note": "After link-account.guardians, when link-account.another is in its list.",
+    "needsReview": ["nl"]
+  },
+  "link-account.by-operator": {
+    "note": "Why it isn’t linked, without the reason.",
+    "needsReview": ["nl"]
+  },
+  "household.linked": {
+    "note": "Status on the household’s page after linking a child’s account.",
     "needsReview": ["nl"]
   }
 }

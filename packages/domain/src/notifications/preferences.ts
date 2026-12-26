@@ -107,13 +107,48 @@ export const defaultPreferences: Readonly<NotificationPreferences> = {
 };
 
 /**
- * The account's channel for each category: what it chose, and the default for any category it
- * hasn't chosen for, such as one added since it last saved (ADR-0014 §3, clarification).
+ * What a child's managed account has until a guardian chooses: everything only in the app, and no
+ * e-mail, which it can't get (ADR-0014 §3).
+ */
+export const managedPreferences: Readonly<NotificationPreferences> = {
+  channels: {
+    'plan.published': 'app',
+    reminders: 'app',
+    'plan.changed': 'app',
+    swaps: 'app',
+    'plan.drafted': 'app',
+    approvals: 'app',
+    head: 'app',
+    'came-of-age': 'app',
+  },
+  quietHours: defaultPreferences.quietHours,
+  emailFallback: false,
+};
+
+/** The choices a guardian has for a child's managed account (ADR-0014 §3). */
+export const managedChannelChoices = ['push', 'app'] as const satisfies ChannelChoice[];
+
+/** The categories only heads or guardians get, so a child never does (ADR-0014 §2). */
+const neverChildren: readonly NotificationCategory[] = [
+  'plan.drafted',
+  'approvals',
+  'head',
+  'came-of-age',
+];
+
+/** The categories a child can get, which their guardian chooses for (ADR-0014 §2, §3). */
+export const managedCategories = notificationCategories.filter((c) => !neverChildren.includes(c));
+
+/**
+ * The account's channel for each category: what it chose, and the one in `defaults` for any
+ * category it hasn't chosen for, such as one added since it last saved (ADR-0014 §3,
+ * clarification).
  */
 export function channelsWith(
   chosen: Partial<Record<NotificationCategory, ChannelChoice>>,
+  { channels }: Readonly<NotificationPreferences> = defaultPreferences,
 ): Record<NotificationCategory, ChannelChoice> {
-  return { ...defaultChannels, ...chosen };
+  return { ...channels, ...chosen };
 }
 
 /** How a member with `channels` gets a notification of `kind`: as they chose, or the catalogue says. */

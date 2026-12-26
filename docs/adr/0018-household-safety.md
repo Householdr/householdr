@@ -251,6 +251,11 @@ Members notice what is done in their name; disputes have a record.
 - At the consent age, the child takes their account over and guardians step back
   ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §7).
 
+> **Clarification (2026-12-24):** the guardians of a child's account see each other's **names**, also
+> without a household in common, so nobody guards a child unseen. They see no e-mail address, and no
+> household they aren't in. Someone invited as a guardian sees only the child's name until they accept
+> ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §9).
+
 ### 7. Never built
 
 These are excluded on purpose, however often they are requested:

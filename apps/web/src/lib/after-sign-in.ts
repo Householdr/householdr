@@ -1,5 +1,9 @@
 /** The pages signing in goes back to, by what the sign-in page's address calls them. */
-const back = { invitation: '/invitation', 'approve-device': '/approve-device' } as const;
+const back = {
+  invitation: '/invitation',
+  'guardian-invitation': '/guardian-invitation',
+  'approve-device': '/approve-device',
+} as const;
 
 /**
  * Where signing in leads: back to the invitation it came from (ADR-0010 §5), or to the device whose
@@ -8,5 +12,5 @@ const back = { invitation: '/invitation', 'approve-device': '/approve-device' } 
  */
 export const afterSignIn = (url: { searchParams: Pick<URLSearchParams, 'get'> }) => {
   const next = url.searchParams.get('next');
-  return next === 'invitation' || next === 'approve-device' ? back[next] : '/';
+  return next !== null && Object.hasOwn(back, next) ? back[next as keyof typeof back] : '/';
 };

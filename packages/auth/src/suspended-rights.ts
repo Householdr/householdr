@@ -3,20 +3,23 @@ import {
   accountExport,
   accountNamed,
   deleteAccount,
+  guardianExport,
+  guardiansOf,
   leaveHousehold,
   leaveOptions,
   membership,
   type Clock,
   type TemplateName,
 } from '@householdr/application';
-import { accountHouseholds, type Database, type JobQueue } from '@householdr/db';
+import { accountHouseholds, isSuspended, type Database, type JobQueue } from '@householdr/db';
 import * as v from 'valibot';
 import { holdForDeletion } from './account-deletion';
 import { theAccount } from './suspension';
 
 // What the operator does for someone whose account is suspended, once it is certain who asks: leave a
 // household, delete the account, or get its data (ADR-0018 §2, clarification), by the use cases the
-// app itself has for them. Anyone else does these in the app.
+// app itself has for them. Anyone else does these in the app, but for a child's managed account: its
+// data (ADR-0012 §6, clarification), and deleting it where its guardians can't (ADR-0033).
 
 interface RightsContext {
   db: Database;
@@ -113,14 +116,19 @@ export async function leaveForSuspended(
   return { ok: true, accountId: account.id, households: [ended] };
 }
 
-/** Deletes the suspended account that `input` names. */
-export async function deleteForSuspended(
+/**
+ * Deletes the account that `input` names, if it is suspended or a managed one: on the documents of its
+ * guardians, all of whom the operator is certain agree (ADR-0033).
+ */
+export async function deleteByOperator(
   context: EndingContext,
   input: unknown,
   { shownAs, preview }: Ending,
 ): Promise<EndingResult> {
-  const account = await suspendedAccount(context.db, input);
-  if (!account.ok) return account;
+  const named = v.safeParse(accountNamed, input);
+  const account = named.success ? await theAccount(context.db, named.output) : undefined;
+  if (!account) return { ok: false, error: 'not-found' };
+  if (!account.suspended && !account.managed) return { ok: false, error: 'not-suspended' };
   const deleting = {
     ...context,
     account: account.id,
@@ -128,15 +136,24 @@ export async function deleteForSuspended(
     recentSignIn: true,
     byOperator: true,
     holdAccount: (tx: Parameters<typeof holdForDeletion>[0]) =>
-      holdForDeletion(tx, { accountId: account.id }),
+      holdForDeletion(tx, {
+        accountId: account.id,
+        // Once someone made it their own, it is theirs to delete, unless they are suspended.
+        ...(account.managed && {
+          stillDue: async () => (await theAccount(tx, { account: account.id }))?.managed ?? false,
+        }),
+      }),
   };
   const page = await accountDeletionOf(deleting);
   if (!page.ok) return { ok: false, error: 'not-allowed' };
   const households = [];
   for (const id of (await accountHouseholds(context.db, account.id)).sort()) {
     const left = await leaving(context, account.id, id);
-    if (left) households.push(left.ended);
+    // A child doesn't leave: their profile stays (ADR-0010 §10, clarification).
+    households.push(left?.ended ?? { household: id, closes: false, newHead: null });
   }
+  const alone = page.profiles.filter((profile) => profile.unguarded);
+  const unguarded = page.children.length + alone.length;
   if (!preview) {
     const { expected } = page;
     const result = await deleteAccount(deleting, { shownAs, expected });
@@ -146,16 +163,52 @@ export async function deleteForSuspended(
       return { ok: false, error: lifted ? 'not-suspended' : 'changed' };
     }
   }
-  return { ok: true, accountId: account.id, households, unguarded: page.children.length };
+  return { ok: true, accountId: account.id, households, unguarded };
 }
 
-/** The data of the suspended account that `input` names, as *Download my data* holds it (ADR-0012 §6). */
-export async function exportForSuspended(
+/** Which guardian asks for a child's data, by the id of their account (CODE-12). */
+const asking = v.object({ guardian: v.optional(v.pipe(v.string(), v.uuid())) });
+
+type ExportRefusal =
+  | 'not-found'
+  /** Its holder downloads it in the app. */
+  | 'not-suspended'
+  /** A child's managed account, whose data goes to a guardian: the operator says which. */
+  | 'guardian-needed'
+  /** That account doesn't guard this one, or this isn't a managed account. */
+  | 'not-guardian'
+  /** That guardian's own account is suspended, and guards nobody meanwhile (ADR-0018 §8). */
+  | 'guardian-suspended';
+
+type ExportResult = { ok: true; data: object } | { ok: false; error: ExportRefusal };
+
+/**
+ * The data of the account that `input` names, which nobody downloads in the app now: of one that is
+ * suspended, as *Download my data* holds it (ADR-0012 §6); of a child's managed one, for the guardian
+ * `input` names, only what a guardian may see (§6, clarification). An adult whose account is still
+ * managed, as at 18 before it has an address of their own, has no guardians: it is theirs, whole.
+ */
+export async function exportByOperator(
   context: RightsContext & { templateName: TemplateName },
   input: unknown,
-) {
-  const account = await suspendedAccount(context.db, input);
-  if (!account.ok) return account;
-  const data = await accountExport(context, account.id);
-  return data ? { ok: true as const, data } : { ok: false as const, error: 'not-found' as const };
+): Promise<ExportResult> {
+  const named = v.safeParse(accountNamed, input);
+  const asked = v.safeParse(asking, input);
+  const account = named.success ? await theAccount(context.db, named.output) : undefined;
+  if (!account) return { ok: false, error: 'not-found' };
+  const guardian = asked.success ? asked.output.guardian : '';
+  const childs = account.managed && account.birthDate !== null;
+  if (childs && guardian === undefined) return { ok: false, error: 'guardian-needed' };
+  if (guardian !== undefined) {
+    const guardians = childs ? await guardiansOf(context.db, account.id) : [];
+    if (!guardians.includes(guardian)) return { ok: false, error: 'not-guardian' };
+    if (await isSuspended(context.db, guardian)) return { ok: false, error: 'guardian-suspended' };
+  } else if (!account.suspended && !account.managed) {
+    return { ok: false, error: 'not-suspended' };
+  }
+  const data =
+    guardian === undefined
+      ? await accountExport(context, account.id)
+      : await guardianExport(context, account.id, guardian);
+  return data ? { ok: true, data } : { ok: false, error: 'not-found' };
 }

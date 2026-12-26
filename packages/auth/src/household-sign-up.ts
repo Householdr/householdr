@@ -1,4 +1,5 @@
 import {
+  accountOf,
   createHousehold,
   newHousehold,
   offeredLanguages,
@@ -119,7 +120,7 @@ export async function createHouseholdWithPasskey(
           db: tx,
           // Its passkey is its two factors (ADR-0010 §3).
           actor: { account: accountId, twoFactor: true },
-          account: { id: accountId, managed: false, guardians: [] },
+          account: await accountOf(tx, accountId),
         },
         fields.household,
       );

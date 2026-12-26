@@ -29,6 +29,7 @@ import {
   totpCode,
   turnOnTestTwoFactor,
   startTestQueue,
+  giveTestRecoveryCodes,
 } from './testing';
 import { finishTwoFactor, startTwoFactor } from './two-factor';
 import { signInWithCode } from './two-factor-sign-in';
@@ -346,6 +347,7 @@ describe('choosing a new password (ADR-0010 §2, §8)', () => {
 
   it('lets one of two resets at once set a first password, and finds the link used for the other', async () => {
     const account = await newAccount();
+    await giveTestRecoveryCodes(context, account.id);
     // Passkeys only, without a password yet.
     await test.context.db.delete(credentials).where(eq(credentials.userId, account.id));
     const token = await linkFor(account.id, account.email);
@@ -366,6 +368,7 @@ describe('choosing a new password (ADR-0010 §2, §8)', () => {
       holding.release(true);
     }
     const results = await both;
+    // Its recovery codes stay (ADR-0030 §2).
     expect(results).toContainEqual({ ok: true });
     expect(results).toContainEqual({ ok: false, error: 'expired' });
     const set = results.findIndex(({ ok }) => ok);

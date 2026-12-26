@@ -46,6 +46,8 @@ const founded = async () => {
   const sam = await addAdult({ db, clock, householdId, member: head }, { name: 'Sam' });
   if (!sam.ok) throw new Error('No Sam');
   const locals = {
+    flags: { 'children-accounts': false },
+    session: { accountId },
     membership: { householdId, member: head },
   };
   return { locals, householdId, robin: head.id, sam: sam.memberId };
@@ -94,6 +96,10 @@ describe('correcting a profile (ADR-0012 §6)', () => {
       details: false,
       own: true,
       deletable: false,
+      accountToLink: false,
+      deviceToSetUp: false,
+      hasConsentAge: false,
+      ...{ guarded: false, asked: false },
     });
     expect(await sent(locals, robin, { name: 'Rob', version: '1' })).toEqual({ saved: true });
     expect(await opened(locals, robin)).toMatchObject({ profile: { name: 'Rob', version: 2 } });
@@ -117,6 +123,43 @@ describe('correcting a profile (ADR-0012 §6)', () => {
         language: 'en',
       },
     ]);
+  });
+
+  it('offers a guardian to set up the child’s own device, once released (ADR-0010 §7, CODE-20)', async () => {
+    const { locals, householdId, sam } = await founded();
+    const { db, clock } = test.context;
+    // The second factor that a head needs: a passkey that no device holds.
+    await db.$client.query(
+      `insert into auth.passkeys (id, user_id, public_key, credential_id, counter, device_type, backed_up)
+       values (gen_random_uuid(), $1, 'a-key', $2, 0, 'singleDevice', false)`,
+      [locals.session.accountId, crypto.randomUUID()],
+    );
+    const kim = await addChild(
+      { db, clock, ...locals.membership, consentText: { text: 'I agree.', language: 'en' } },
+      { name: 'Kim', birthDate: '2016-03-01', consent: true },
+    );
+    if (!kim.ok) throw new Error('No Kim');
+    const ofAge = clock
+      .now()
+      .toZonedDateTimeISO('UTC')
+      .subtract({ years: 17 })
+      .toPlainDate()
+      .toString();
+    const released = { ...locals, flags: { 'children-accounts': true } };
+    expect(await opened(released, kim.memberId)).toMatchObject({ deviceToSetUp: true });
+    expect(await opened(released, sam)).toMatchObject({ deviceToSetUp: false });
+    // From the consent age, it says why not (§9).
+    const lee = await addChild(
+      { db, clock, ...locals.membership, consentText: { text: 'I agree.', language: 'en' } },
+      { name: 'Lee', birthDate: ofAge, consent: true },
+    );
+    if (!lee.ok) throw new Error('No Lee');
+    const nothingToSetUp = { deviceToSetUp: false, hasConsentAge: true };
+    expect(await opened(released, lee.memberId)).toMatchObject(nothingToSetUp);
+    expect(await opened(locals, lee.memberId)).toMatchObject({ hasConsentAge: false });
+    expect(await opened(locals, kim.memberId)).toMatchObject({ deviceToSetUp: false });
+    await guardedByAnother(householdId, kim.memberId);
+    expect(await opened(released, kim.memberId)).toMatchObject({ deviceToSetUp: false });
   });
 
   it('keeps what was entered when it is refused, with each problem', async () => {
@@ -174,5 +217,37 @@ describe('correcting a profile (ADR-0012 §6)', () => {
       status: 403,
       data: { values: { ...fields, consent: false, version: 1 }, guarded: true },
     });
+  });
+
+  it('asks the other guardians once released, and says when something is asked (ADR-0029)', async () => {
+    const { locals, householdId } = await founded();
+    const { db, clock } = test.context;
+    const kim = await addChild(
+      { db, clock, ...locals.membership, consentText: { text: 'I consent.', language: 'en' } },
+      { name: 'Kim', birthDate: '2016-03-01', consent: true },
+    );
+    if (!kim.ok) throw new Error('No Kim');
+    await guardedByAnother(householdId, kim.memberId);
+    const released = { ...locals, flags: { 'children-accounts': true } };
+    const fields = { name: 'Kimi', role: 'child', birthDate: '2016-03-01', version: '1' };
+    // Not before (CODE-20), nor while it is only saved.
+    const refused = { status: 403, data: { guarded: true } };
+    expect(await opened(locals, kim.memberId)).toMatchObject({ guarded: false });
+    expect(await sent(locals, kim.memberId, { ...fields, ask: 'yes' })).toMatchObject(refused);
+    expect(await sent(released, kim.memberId, fields)).toMatchObject(refused);
+    expect(await opened(released, kim.memberId)).toMatchObject({ guarded: true, asked: false });
+    const asking = () => sent(released, kim.memberId, { ...fields, ask: 'yes' });
+    await expect(asking()).rejects.toMatchObject({
+      ...{ status: 303, location: '/children?changed=request-asked' },
+    });
+    expect(await opened(released, kim.memberId)).toMatchObject({
+      profile: { name: 'Kim' },
+      ...{ guarded: true, asked: true },
+    });
+    // Without a change, nothing is asked or saved, so the page says neither.
+    const unchanged = { ...fields, name: 'Kim', ask: 'yes' };
+    expect(await sent(released, kim.memberId, unchanged)).toEqual({ saved: false });
+    // Again: the page says that something is asked already.
+    await expect(asking()).rejects.toMatchObject({ status: 303 });
   });
 });

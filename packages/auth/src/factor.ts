@@ -1,4 +1,4 @@
-import { recoveryWait, type RecoveryWaits } from '@householdr/application';
+import { canForOwnAccount, recoveryWait, type RecoveryWaits } from '@householdr/application';
 import { sessions, verifications } from '@householdr/db';
 import { eq, like } from 'drizzle-orm';
 import * as v from 'valibot';
@@ -22,6 +22,7 @@ const factorChanges = [
   'two-factor-on',
   'two-factor-off',
   'recovery-codes',
+  'take-over',
 ] as const;
 
 export type FactorChange = (typeof factorChanges)[number];
@@ -34,6 +35,15 @@ const waitingChanges: readonly FactorChange[] = [
   'two-factor-off',
   'recovery-codes',
 ];
+
+/** Those of passkeys, the only sign-in method a managed account has (ADR-0010 §7). */
+const passkeyChanges: readonly FactorChange[] = ['add-passkey', 'remove-passkey'];
+
+/** What an account has to be allowed to make `change` to itself (ADR-0017 §2). */
+function actionOf(change: FactorChange) {
+  if (change === 'take-over') return 'account.takeOver';
+  return passkeyChanges.includes(change) ? 'account.passkeys' : 'account.signIn';
+}
 
 /** What a change's request carries to show it comes from the account's holder (ADR-0028 §3). */
 export interface Factor {
@@ -53,6 +63,8 @@ export interface Factor {
 }
 
 export type FactorFailure =
+  /** A managed account has no address, password, two factors or recovery codes (ADR-0010 §7). */
+  | { ok: false; error: 'not-allowed' }
   | RecoveryWaits
   /** None came with the change: the page asks for one. */
   | { ok: false; error: 'factor' }
@@ -119,7 +131,8 @@ export async function factorChallenge(
  * code while two-factor is on (ADR-0028 §3). It signs nothing in: the session the check makes ends
  * at once, and `session` stays as it was. A wrong password or code counts as at sign-in, and a
  * passkey's challenge, or a recovery code, is used up (ADR-0010 §2). A change that waits after a
- * recovery is refused before anything is checked (ADR-0030 §2).
+ * recovery, or one the account may not make, is refused before anything is checked (ADR-0030 §2,
+ * ADR-0010 §7).
  */
 export async function checkFactor(
   context: SignInContext,
@@ -127,6 +140,10 @@ export async function checkFactor(
   change: FactorChange,
   factor: Factor,
 ): Promise<{ ok: true } | FactorFailure> {
+  const action = actionOf(change);
+  if (!(await canForOwnAccount(context.db, session.accountId, action))) {
+    return { ok: false, error: 'not-allowed' };
+  }
   if (waitingChanges.includes(change)) {
     if (await recoveryWait(context, session.accountId)) {
       return { ok: false, error: 'recovery-wait' };
@@ -236,6 +253,8 @@ export async function signInAgain(
     return { ok: false, error: 'incorrect-code' };
   }
   const email = await accountAddress(context, session);
+  // A managed account, which has no password either (ADR-0010 §7).
+  if (email === null) return { ok: false, error: 'incorrect' };
   const result = await passwordSession(context, { email, password }, client);
   if (result.ok) return { ok: true, cookies: result.cookies };
   if (result.error === 'wait') return { ok: false, error: 'wait', until: result.until };

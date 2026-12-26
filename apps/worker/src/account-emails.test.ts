@@ -1,5 +1,9 @@
 import { askDataExport, dataExportOf } from '@householdr/application';
-import { recordingMailer, settableFlags } from '@householdr/application/testing';
+import {
+  managedTestAccount,
+  recordingMailer,
+  settableFlags,
+} from '@householdr/application/testing';
 import {
   createTestAccount,
   testAccounts,
@@ -13,7 +17,10 @@ import { workQueues, type WorkerContext } from './index';
 // Account e-mails from the queue to the mailer (ADR-0014 §6, §7), on a real database (TEST-11).
 
 let test: Awaited<ReturnType<typeof testSignInContext>>;
-let context: WorkerContext & { mailer: ReturnType<typeof recordingMailer> };
+let context: WorkerContext &
+  Pick<typeof test.context, 'queue'> & {
+    mailer: ReturnType<typeof recordingMailer>;
+  };
 beforeAll(async () => {
   test = await testSignInContext();
   context = {
@@ -120,6 +127,90 @@ describe('the password-set e-mail (ADR-0010 §2, ADR-0014 §2)', () => {
     expect(text).toContain('sign out all other devices');
     expect(text).not.toContain('every device was signed out');
     expect(html).not.toContain('<a ');
+  });
+});
+
+describe('the e-mails to a child’s guardians (ADR-0014 §2, ADR-0018 §6)', () => {
+  const link = 'https://householdr.example.org/children';
+  const to = 'robin@example.org';
+
+  it.each([
+    ['child-device-approved', 'approved a new device', 'sign out the devices'],
+    ['child-passkey-added', 'A passkey was just added', 'sign out the devices'],
+    ['child-passkey-removed', 'A passkey was just removed', 'sign out the devices'],
+    ['child-new-browser', 'just signed in with a passkey', 'sign out the devices'],
+    ['child-unlinked', 'just unlinked', 'stay as they are'],
+  ] as const)('%s: says what happened, and links to their devices', (kind, done, next) => {
+    const { subject, text, html } = written({ kind, to, link });
+    expect(subject).toContain('child');
+    expect(text).toContain(done);
+    expect(text).toContain(next);
+    expect(html).toContain(`<a href="${link}">`);
+  });
+
+  it('guardians-asked: says that their answer is needed, not what is asked, who asks or of whom', () => {
+    const { subject, text, html } = written({ kind: 'guardians-asked', to, link });
+    expect(subject).toBe('Your answer is needed about your child in Householdr');
+    expect(text).toContain('There’s a request about your child');
+    expect(text).toContain('within 7 days. Without your answer, nothing changes');
+    expect(text).not.toMatch(/delet|birth|name/);
+    expect(html).toContain(`<a href="${link}">`);
+  });
+
+  it('child-removed: says what happened, without a link', () => {
+    const { subject, text, html } = written({ kind: 'child-removed', to });
+    expect(subject).toBe('Your child was removed from a household in Householdr');
+    expect(text).toContain('just removed a child');
+    expect(text).toContain('stay as they are');
+    expect(html).not.toContain('<a ');
+  });
+
+  it.each([
+    ['guardian-joined', 'Someone just accepted an invitation', 'Sign in to see who it is'],
+    ['guardian-left', 'just stopped looking after', 'ask another parent or guardian to invite you'],
+  ] as const)('%s: says what changed, not who it was or of whom', (kind, done, next) => {
+    const { subject, text } = written({ kind, to, link });
+    expect(text).toContain(done);
+    expect(text).toContain(next);
+    expect(text).toContain(`Your children:\n${link}`);
+    expect(subject + text).not.toContain('{');
+  });
+
+  it('child-took-over: says what changed, and where to report it if it wasn’t the child', () => {
+    const contact = 'https://example.org/report';
+    const { text, html } = written({ kind: 'child-took-over', to }, contact);
+    expect(text).toContain(
+      'now has a Householdr account of their own, with their own e-mail address',
+    );
+    expect(text).toContain('ask a head of the household to unlink the account');
+    expect(text).toContain('tell whoever runs this Householdr right away');
+    expect(html).toContain(`<a href="${contact}">Report it</a>`);
+    expect(written({ kind: 'child-took-over', to }).html).not.toContain('<a ');
+  });
+
+  it('go to each guardian, in place of the child', async () => {
+    const { db } = test.context;
+    const guardians = [await newAccount(), await newAccount()];
+    const child = await managedTestAccount(db, { guardians: guardians.map(({ id }) => id) });
+    const { rows } = await db.$client.query<{ id: string }>(
+      `insert into auth.account_emails (kind, account_id) values ('child-removed', $1) returning id`,
+      [child],
+    );
+    await deliverAccountEmail(context, rows[0]?.id ?? '');
+    expect(context.mailer.sent).toEqual([]);
+    for (const { id, email } of guardians) {
+      const theirs = await db.$client.query<{ id: string }>(
+        'select id from auth.account_emails where account_id = $1',
+        [id],
+      );
+      expect(theirs.rows).toHaveLength(1);
+      await deliverAccountEmail(context, theirs.rows[0]?.id ?? '');
+      const [mail] = context.mailer.sent.splice(0);
+      expect(mail).toMatchObject({
+        to: email,
+        subject: 'Your child was removed from a household in Householdr',
+      });
+    }
   });
 });
 
@@ -394,7 +485,10 @@ describe('the e-mails that warn of a deletion (ADR-0012 §5)', () => {
 
   it('say what is deleted, on which day and how to keep the account', () => {
     const keep = 'https://householdr.example.org/sign-in';
-    const email = { kind: 'account-inactive' as const, ...about, culture: 'en-BE', keep };
+    const email = {
+      ...{ kind: 'account-inactive' as const, ...about, culture: 'en-BE', keep },
+      child: false,
+    };
     const { to, subject, text, html } = written(email);
     expect(to).toBe('robin@example.org');
     expect(subject).toBe('Your Householdr account will be deleted on 8 November 2028');
@@ -403,6 +497,23 @@ describe('the e-mails that warn of a deletion (ADR-0012 §5)', () => {
     expect(text).toContain(`Sign in:\n${keep}`);
     expect(text).toContain('you don’t have to do anything');
     expect(html).toContain(`<a href="${keep}">Sign in</a>`);
+    expect(text).toContain('it then shows you as “Former member”');
+    // A child stays (ADR-0010 §10).
+    const ofChild = written({ ...email, child: true }).text;
+    expect(ofChild).toContain('your profile stays there with its history, without an account');
+    expect(ofChild).not.toContain('Former member');
+  });
+
+  it('tell a guardian when a child’s account goes and how it stays, not whose it is', () => {
+    const keep = 'https://householdr.example.org/children';
+    const email = written({ kind: 'child-inactive', ...about, culture: 'en-BE', keep });
+    expect(email.subject).toBe(
+      'Your child’s Householdr account will be deleted on 8 November 2028',
+    );
+    expect(email.text).toContain('hasn’t been used for 24 months');
+    expect(email.text).toContain('Then have the child open Householdr with it before 8 November');
+    expect(email.text).toContain(`Your children:\n${keep}`);
+    expect(email.text).not.toContain('an-account');
   });
 
   it('name the household, and say who can keep it, with the day as the account writes it', () => {

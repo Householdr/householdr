@@ -4,6 +4,7 @@
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import { afterSignIn } from '#lib/after-sign-in.js';
+  import ChildrenHere from '#lib/components/ChildrenHere.svelte';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { Input } from '#lib/components/ui/input/index.js';
@@ -34,7 +35,7 @@
   /** The error code of a failed sign-in, in words (CODE-13). */
   const problem = $derived.by(() => {
     if (passkeys.outcome === 'not-signed') return m['sign-in.passkey-failed']();
-    if (!form) return undefined;
+    if (!form) return data.childGone ? m['change-child.gone']() : undefined;
     if (form.error === 'incorrect') return m['sign-in.incorrect']();
     if (form.error === 'unverified') return m['sign-in.unverified']();
     const seconds = form.seconds ?? 0;
@@ -67,6 +68,22 @@
       {/if}
     {/key}
   {/key}
+
+  {#if data.children.length > 0}
+    <!-- Whoever holds the device sees these names (ADR-0010 §7, clarification). -->
+    <section aria-labelledby="children-here" class="flex flex-col gap-3 rounded-lg border p-4">
+      <h2 id="children-here" class="font-semibold">{m['change-child.title']()}</h2>
+      <ChildrenHere resting={data.children} />
+    </section>
+  {:else if data.mayChangeChild}
+    <!-- A child still using the device goes back to who is (ADR-0010 §7, clarification). -->
+    <a
+      href={resolve('/change-child')}
+      class="flex min-h-11 items-center self-start underline underline-offset-4"
+    >
+      {m['change-child.title']()}
+    </a>
+  {/if}
 
   <!-- Passkeys first, where the browser has them (ADR-0010 §1, ADR-0011 §6). -->
   {#if data.flags.passkeys && passkeys.supported}
@@ -107,6 +124,14 @@
   >
     {m['sign-in.device']()}
   </a>
+  {#if data.flags['children-accounts']}
+    <a
+      href={resolve('/sign-in/device?child')}
+      class="flex min-h-11 items-center self-start underline underline-offset-4"
+    >
+      {m['sign-in.child-device']()}
+    </a>
+  {/if}
   {#if data.flags['password-reset']}
     <a
       href={resolve('/forgot-password')}

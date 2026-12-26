@@ -2,12 +2,17 @@ import { pushSubscriptions } from '@householdr/db';
 import { isKnownPushService } from '@householdr/domain';
 import { and, eq } from 'drizzle-orm';
 import * as v from 'valibot';
-import { mayChoose, type AccountContext } from './preferences';
+import { canForOwnAccount } from '../accounts/account';
+import type { AccountContext } from './preferences';
 
 /** What turning push on or off needs: the account, and the session of the device in hand. */
 export interface DeviceContext extends AccountContext {
   session: string;
 }
+
+/** Whether push may change on the device in hand: by whoever is signed in there, a child too. */
+const holdsDevice = ({ db, account }: AccountContext) =>
+  canForOwnAccount(db, account, 'device.push');
 
 /** A subscription's endpoint, on a known push service (ADR-0017 §6, clarification). */
 const endpoint = v.pipe(v.string(), v.maxLength(2048), v.check(isKnownPushService));
@@ -36,7 +41,7 @@ export async function savePushSubscription(
   context: DeviceContext,
   input: unknown,
 ): Promise<PushSubscriptionResult> {
-  if (!mayChoose(context)) return { ok: false, error: 'not-allowed' };
+  if (!(await holdsDevice(context))) return { ok: false, error: 'not-allowed' };
   const parsed = v.safeParse(subscription, input);
   if (!parsed.success) return { ok: false, error: 'invalid' };
   const { endpoint, keys } = parsed.output;
@@ -53,7 +58,7 @@ export async function removePushSubscription(
   context: AccountContext,
   input: unknown,
 ): Promise<PushSubscriptionResult> {
-  if (!mayChoose(context)) return { ok: false, error: 'not-allowed' };
+  if (!(await holdsDevice(context))) return { ok: false, error: 'not-allowed' };
   const parsed = v.safeParse(v.object({ endpoint: v.string() }), input);
   if (!parsed.success) return { ok: false, error: 'invalid' };
   await context.db
@@ -74,7 +79,7 @@ export async function removePushSubscription(
 export async function devicePushEndpoints(
   context: DeviceContext,
 ): Promise<{ ok: true; endpoints: string[] } | { ok: false; error: 'not-allowed' }> {
-  if (!mayChoose(context)) return { ok: false, error: 'not-allowed' };
+  if (!(await holdsDevice(context))) return { ok: false, error: 'not-allowed' };
   const rows = await context.db
     .select({ endpoint: pushSubscriptions.endpoint })
     .from(pushSubscriptions)

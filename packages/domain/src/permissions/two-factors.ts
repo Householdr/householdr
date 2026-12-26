@@ -16,18 +16,18 @@ export function hasTwoFactors({ passkey, password, totp }: SignInMethods): boole
 }
 
 /**
- * Whether the account may turn TOTP off: a head keeps two factors, so one without a passkey is
- * refused (ADR-0010 §3). Anyone else may.
+ * Whether the account may turn TOTP off: with two factors `required`, as of a head or a
+ * guardian, one without a passkey is refused (ADR-0010 §3). Anyone else may.
  */
-export function mayTurnOffTotp(methods: SignInMethods, head: boolean): boolean {
-  return !head || hasTwoFactors({ ...methods, totp: false });
+export function mayTurnOffTotp(methods: SignInMethods, required: boolean): boolean {
+  return !required || hasTwoFactors({ ...methods, totp: false });
 }
 
 /**
  * Whether the account may remove a passkey, `left` being how it signs in once that passkey is gone:
- * a head keeps two factors, so one left with neither another passkey nor a password with TOTP is
- * refused (ADR-0010 §3, clarification). Anyone else may.
+ * with two factors `required`, as of a head or a guardian, one left with neither another passkey nor a
+ * password with TOTP is refused (ADR-0010 §3, clarification). Anyone else may.
  */
-export function mayRemovePasskey(left: SignInMethods, head: boolean): boolean {
-  return !head || hasTwoFactors(left);
+export function mayRemovePasskey(left: SignInMethods, required: boolean): boolean {
+  return !required || hasTwoFactors(left);
 }
