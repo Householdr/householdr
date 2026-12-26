@@ -336,4 +336,6 @@ test('a task done earlier this week names its day, as the plan opens from a link
   await thisWeek(page, id);
   expect(changed).toBeGreaterThan(0);
   await expect(own).toContainText(/Done on [A-Z][a-z]+day at /);
+  // The plan loads once more as its live updates start: that answer is still on its way here.
+  await page.unrouteAll({ behavior: 'wait' });
 });
