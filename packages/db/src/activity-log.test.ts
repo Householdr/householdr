@@ -200,6 +200,7 @@ describe('the activity log (ADR-0018 §5)', () => {
       'profile.corrected',
       'balance.corrected',
       'approval.changed',
+      'limits.changed',
     ] as const) {
       expect(await refusal(entry(action))).toBeUndefined();
       // Only the start entry lists anything besides whom (ADR-0018 §5, clarification).
@@ -228,6 +229,9 @@ describe('the activity log (ADR-0018 §5)', () => {
     expect(
       await refusal(entry('household.started', { shares: [], daysAway: [], profiles: [robin] })),
     ).toBeUndefined();
+    expect(
+      await refusal(entry('household.started', { shares: [], daysAway: [], limits: [robin] })),
+    ).toBeUndefined();
     expect(await refusal(entry('household.started', null))).toBe(broken);
     expect(await refusal(entry('household.name', { shares: [], daysAway: [] }))).toBe(broken);
     // Never a value: no share, no day, nothing but the lists of ids (ADR-0018 §5).
@@ -239,6 +243,7 @@ describe('the activity log (ADR-0018 §5)', () => {
       { shares: robin, daysAway: [] },
       { shares: [], daysAway: [], percent: 50 },
       { shares: [], daysAway: [], profiles: ['Sam'] },
+      { shares: [], daysAway: [], limits: ['excluded'] },
       [robin],
     ]) {
       expect(await refusal(entry('household.started', wrong))).toBe(broken);
