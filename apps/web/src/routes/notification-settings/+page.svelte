@@ -224,7 +224,23 @@
     {#if data.push}
       <p role="status">{pushSaid[push.state]()}</p>
       {#if push.state === 'off' || push.state === 'failed'}
-        <Button type="button" variant="outline" disabled={push.busy} onclick={keeping(push.turnOn)}>
+        <!-- What the button agrees to, all of it above the button (ADR-0014 §7, clarification). -->
+        <div id="push-consent" class="flex flex-col gap-3">
+          <p>{m['notification-settings.push-through']()}</p>
+          <p>
+            {m['notification-settings.push-abroad']()}
+            <strong>{m['notification-settings.push-no-decision']()}</strong>
+            {m['notification-settings.push-risk']()}
+          </p>
+          <p>{m['notification-settings.push-consent']()}</p>
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={push.busy}
+          aria-describedby="push-consent"
+          onclick={keeping(push.turnOn)}
+        >
           {m['notification-settings.push-turn-on']()}
         </Button>
       {:else if push.state === 'on'}

@@ -719,6 +719,19 @@ export function totpCode(key: string, at: Temporal.Instant = Temporal.Now.instan
 export const giveTestRecoveryCodes = ({ db }: { db: Database }, accountId: string) =>
   db.transaction((tx) => giveRecoveryCodes(tx, accountId));
 
+/**
+ * The password with a recovery code, one of ten new ones: what an account with a passkey and no
+ * two-factor confirms a change with, besides that passkey (ADR-0037 §1).
+ */
+export async function testCodeFactor(
+  context: { db: Database },
+  accountId: string,
+  password: string,
+): Promise<Factor> {
+  const [code] = await giveTestRecoveryCodes(context, accountId);
+  return testPasswordFactor(password, code);
+}
+
 /** One of the `codes` of `accountId`, as its last: the others are gone, as if they were used. */
 export async function lastTestRecoveryCode(
   { db }: { db: Database },

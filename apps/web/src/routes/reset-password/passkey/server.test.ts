@@ -9,6 +9,7 @@ import {
 import {
   addTestPasskey,
   createTestAccount,
+  giveTestRecoveryCodes,
   lastTestRecoveryCode,
   startTestQueue,
   testAuthenticator,
@@ -81,7 +82,7 @@ const call = async (
   }
 };
 
-/** The cookie of a reset link for a new account with a passkey, and its recovery codes if any. */
+/** The cookie of a reset link for a new account with a passkey, and its recovery codes. */
 const lost = async ({ twoFactor = false } = {}) => {
   const email = `person-${String(++next)}@example.org`;
   const id = await createTestAccount(test.context.auth, { email, password });
@@ -93,9 +94,10 @@ const lost = async ({ twoFactor = false } = {}) => {
   if (!session) throw new Error('No session');
   const factor = testPasswordFactor(password);
   await addTestPasskey(context(), session, cookie, client, factor);
+  const own = await giveTestRecoveryCodes(context(), id);
   const { recoveryCodes } = twoFactor
-    ? await turnOnTestTwoFactor(context(), session, cookie, factor)
-    : { recoveryCodes: [] };
+    ? await turnOnTestTwoFactor(context(), session, cookie, testPasswordFactor(password, own[0]))
+    : { recoveryCodes: own };
   await requestPasswordReset(context(), { email });
   const { rows } = await test.context.db.$client.query<{ id: string }>(
     "select id from auth.account_emails where account_id = $1 and kind = 'password-reset'",
@@ -143,8 +145,11 @@ describe('a new passkey through a reset link’s endpoints (ADR-0010 §8)', () =
   });
 
   it('register it, forget the link and sign nobody in', async () => {
-    const { link } = await lost();
-    const sent = await made(await call(start, { cookies: [link] }), link);
+    const { link, recoveryCodes } = await lost();
+    const asked = await call(start, { cookies: [link] });
+    expect(await asked.response?.json()).toEqual({ error: 'needs-code' });
+    const body = { code: recoveryCodes[0] };
+    const sent = await made(await call(start, { cookies: [link], body }), link);
     const { response, set, deleted } = await call(finish, sent);
     expect(response?.status).toBe(200);
     expect(await response?.json()).toEqual({});

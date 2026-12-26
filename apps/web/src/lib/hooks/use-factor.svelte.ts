@@ -19,10 +19,12 @@ interface PasskeyAttempts {
   clear: () => void;
 }
 
-/** What the security page knows of the factors: the last form's answer, whether there's a password, and how long changes wait. */
+/** What the security page knows of the factors: the last form's answer, the password with its code, and how long changes wait. */
 interface FactorData {
   form: FactorForm | null | undefined;
   password: boolean;
+  /** Which code the password needs, if any (ADR-0037 §1). */
+  code: 'either' | 'recovery' | null;
   /** In how many days changes work, after a recovery with a code (ADR-0030 §2). */
   waitDays: number | null;
 }
@@ -45,7 +47,7 @@ export function useFactor(data: () => FactorData, passkeys: PasskeyAttempts) {
    * elsewhere the page asks for it.
    */
   function problemOf(change: string, { inline = false } = {}) {
-    const { form, password, waitDays } = data();
+    const { form, password, code, waitDays } = data();
     const passkeyFailed = password
       ? m['security.passkey-confirm-failed']()
       : m['security.factor-passkey-failed']();
@@ -59,7 +61,13 @@ export function useFactor(data: () => FactorData, passkeys: PasskeyAttempts) {
       case 'incorrect':
         return { message: m['security.incorrect-password'](), field: 'password' as const };
       case 'incorrect-code':
-        return { message: m['security.factor-incorrect-code'](), field: 'code' as const };
+        return {
+          message:
+            code === 'recovery'
+              ? m['sign-in-code.incorrect-recovery']()
+              : m['security.factor-incorrect-code'](),
+          field: 'code' as const,
+        };
       case 'last-code':
         return { message: m['security.factor-last-code'](), field: 'code' as const };
       case 'passkey':

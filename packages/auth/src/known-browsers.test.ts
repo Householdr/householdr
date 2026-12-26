@@ -21,6 +21,7 @@ import { signInWithPassword } from './sign-in';
 import {
   addTestPasskey,
   createTestAccount,
+  giveTestRecoveryCodes,
   signUpLinkTo,
   startTestQueue,
   testAuthenticator,
@@ -261,7 +262,8 @@ describe('a sign-in another e-mail told about (ADR-0010 §2, clarification)', ()
     await addTestPasskey(context, session, cookie, before, factor, testAuthenticator());
     const [account] = await context.db.select().from(accounts).where(eq(accounts.id, id));
     const token = await resetLinkFor(id, account?.email ?? '');
-    const started = await recoveryPasskeyOptions(context, token, {});
+    const [code] = await giveTestRecoveryCodes(context, id);
+    const started = await recoveryPasskeyOptions(context, token, { code });
     if (!started.ok) throw new Error(`Not started: ${started.error}`);
     const device = testAuthenticator();
     const response = device.register(started.options as never, site);

@@ -1,10 +1,10 @@
 import { timingSafeEqual } from 'node:crypto';
 import { createOTP } from '@better-auth/utils/otp';
-import { forgetCount, type JobQueue } from '@householdr/db';
+import { forgetCount, withdrawAttempt, type JobQueue } from '@householdr/db';
 import type * as v from 'valibot';
 import { useRecoveryCode, type NewCodes } from './recovery-codes';
 import type { SignInContext } from './sign-in';
-import { appSecret, useAppCode, type eitherCode } from './two-factor-sign-in';
+import { appSecret, countCodeAttempt, useAppCode, type eitherCode } from './two-factor-sign-in';
 
 /** How long each code from the app lasts, as the library sets them up: 30 seconds (RFC 6238). */
 const period = 30_000;
@@ -66,4 +66,41 @@ export async function checkOwnCode(
   }
   if (!right) await forgetCount(context.db, used);
   return { right };
+}
+
+/**
+ * Uses up a recovery code that comes with a right password where the account has a passkey but no
+ * two-factor (ADR-0037 §1), so the library has no step for it. Wrong ones count as at sign-in, and
+ * `keepLast` refuses the account's last one.
+ */
+export async function useCodeBesidePassword(
+  context: SignInContext,
+  accountId: string,
+  recoveryCode: string,
+  { keepLast }: { keepLast: boolean },
+): Promise<{ ok: true } | { ok: false; error: 'incorrect-code' | 'last-code' } | CodeWait> {
+  const { key, attempt } = await countCodeAttempt(context, accountId);
+  if ('waitUntil' in attempt) return { ok: false, error: 'wait', until: attempt.waitUntil };
+  let used;
+  try {
+    used = await useRecoveryCode(context, accountId, recoveryCode, { keepLast });
+  } catch (error) {
+    // It wasn't checked, so that was no failure. The error that came first is the one to report.
+    await Promise.allSettled([withdrawAttempt(context.db, attempt.counted, key)]);
+    throw error;
+  }
+  if (used.ok) {
+    await forgetCount(context.db, key);
+    return { ok: true };
+  }
+  if (used.error === 'incorrect') return { ok: false, error: 'incorrect-code' };
+  await withdrawAttempt(context.db, attempt.counted, key);
+  return { ok: false, error: used.error };
+}
+
+/** Turned away unchecked, after repeated wrong codes (ADR-0010 §2, clarification). */
+interface CodeWait {
+  ok: false;
+  error: 'wait';
+  until: Temporal.Instant;
 }
