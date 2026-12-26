@@ -52,8 +52,8 @@
   const afterUndo = $derived([`${key}-check`, `${key}-summary`]);
   /** Once moved, it is under its new member, with the choice closed again. */
   const afterMove = $derived([`${key}-move-summary`]);
-  /** Once offered, the choice it was offered from. */
-  const afterSwap = $derived([`${key}-swap-summary`]);
+  /** Once offered, what says so, or the choice again if it was answered at once. */
+  const afterSwap = $derived([`${key}-offered`, `${key}-swap-summary`]);
 </script>
 
 <li class="@container flex flex-col gap-2 p-4">
@@ -346,15 +346,20 @@
     </details>
   {/if}
 
+  {#if item.offered}
+    <p id="{key}-offered" tabindex="-1" class="font-medium wrap-break-word">{item.offered}</p>
+  {/if}
+
   {#if item.swap && submit}
     <details>
       <!-- Its own marker shows it opens, not leaves, and the padding makes it 44 px high (UI-8). -->
       <summary id="{key}-swap-summary" class="min-h-11 cursor-pointer py-2.5 wrap-break-word">
         {m['plan.swap']()}
       </summary>
+      <!-- Without JavaScript, the page that answers opens at the task, once it is offered. -->
       <form
         method="POST"
-        action="?/propose"
+        action="?/propose#{key}-offered"
         use:enhance={submit(...afterSwap)}
         class="flex flex-col gap-4 pt-2"
       >
@@ -364,8 +369,12 @@
         <div class="flex flex-col gap-2">
           <Label for="{key}-swap-choice">{m['plan.swap-with']()}</Label>
           <NativeSelect id="{key}-swap-choice" name="choice" class="w-full" required>
-            {#each item.swap.choices as choice (choice.value)}
-              <NativeSelectOption value={choice.value}>{choice.label}</NativeSelectOption>
+            {#each item.swap.members as member (member.id)}
+              <optgroup label={member.name}>
+                {#each member.choices as choice (choice.value)}
+                  <NativeSelectOption value={choice.value}>{choice.label}</NativeSelectOption>
+                {/each}
+              </optgroup>
             {/each}
           </NativeSelect>
         </div>

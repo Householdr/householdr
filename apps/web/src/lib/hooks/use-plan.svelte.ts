@@ -166,9 +166,15 @@ export interface ShownItem {
   } | null;
   /**
    * While the reader may offer it in a swap: whose it is, and the choice of to whom and for what,
-   * one of their open tasks in the same plan or nothing (ADR-0002 §5).
+   * one of their open tasks in the same plan or nothing, by member (ADR-0002 §5).
    */
-  swap: { from: string; label: string; choices: { value: string; label: string }[] } | null;
+  swap: {
+    from: string;
+    label: string;
+    members: { id: string; name: string; choices: { value: string; label: string }[] }[];
+  } | null;
+  /** Once the reader offered it, until it is answered: to whom, in words. */
+  offered: string | null;
 }
 
 /** A week's plan as the page shows it, all in words. */
@@ -328,6 +334,8 @@ export function usePlan(
           : undefined;
       const label = m['plan.done-label']({ task: row.task, day });
       const kept = !row.completion && offline.has(row.occurrence);
+      const offer = row.swappable && data().swaps.find((swap) => swap.give === row.id);
+      const offeredTo = offer && people.find((person) => person.id === offer.to.id);
       const check: ShownItem['check'] = !own
         ? null
         : row.completion
@@ -394,15 +402,15 @@ export function usePlan(
               : null,
         },
         swap:
-          row.swappable && assignee !== null
+          row.swappable && assignee !== null && !offer
             ? {
                 from: assignee,
                 label: m['plan.swap-label']({ task: row.task, day }),
-                choices: week.members
+                members: week.members
                   .filter((member) => member.id !== assignee)
-                  .flatMap((member) => {
+                  .map((member) => {
                     const name = people.find((person) => person.id === member.id)?.name ?? '';
-                    return [
+                    const choices = [
                       { value: `${member.id}:`, label: m['plan.swap-hand-off']({ name }) },
                       ...member.assignments
                         .filter((a) => a.completion === null)
@@ -415,9 +423,11 @@ export function usePlan(
                           }),
                         })),
                     ];
+                    return { id: member.id, name, choices };
                   }),
               }
             : null,
+        offered: offeredTo ? m['plan.swap-offered']({ name: offeredTo.name }) : null,
       };
     };
     return {
