@@ -93,6 +93,11 @@ for (const javaScriptEnabled of [true, false]) {
         await other.reload();
         const published = other.getByRole('region', { name: /^Next week: / });
         await expect(published.getByRole('listitem')).toHaveCount(8);
+        // Whoever looks at the plan comes first.
+        await expect(published.getByRole('heading', { level: 3 })).toHaveText([
+          'Alex (you)',
+          'Robin',
+        ]);
         await expect(published.getByRole('button')).toHaveCount(0);
         await expect(
           published.getByRole('region', { name: 'Alex (you)' }).getByRole('listitem').first(),

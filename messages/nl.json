@@ -338,7 +338,7 @@
   "household.add-adult-intro": "Voeg de andere volwassenen toe die hier wonen, zodat ook zij meedoen met de taken. Elk van hen kan later lid worden met een eigen account.",
   "household.name": "Naam",
   "household.add": "Toevoegen",
-  "household.added": "{name} is toegevoegd. Laat het {name} weten: zodra die lid wordt met een eigen account, ziet die alles wat over {name} is vastgelegd.",
+  "household.added": "{name} is toegevoegd. Laat het {name} weten: zodra die lid wordt met een eigen account, kan die alles wat over {name} is vastgelegd zien of downloaden.",
   "household.add-failed": "Toevoegen is niet gelukt",
   "household.invalid-name": "Vul de naam in, tot 100 tekens.",
   "household.invite": "{name} uitnodigen",
@@ -398,7 +398,7 @@
   "household.add-child-intro": "Alleen wie het ouderlijk gezag over een kind heeft, kan het toevoegen. Heb je dat niet, zoals soms bij een stiefouder, nodig dan een van de ouders van het kind uit om het toe te voegen.",
   "household.birth-date": "Geboortedatum",
   "household.child-consent": "Ik heb het ouderlijk gezag over dit kind, en ik ga ermee akkoord dat het Householdr gebruikt.",
-  "household.child-added": "{name} is toegevoegd. Laat het {name} weten, in woorden die een kind begrijpt: zodra {name} een eigen account heeft, ziet die alles wat over {name} is vastgelegd.",
+  "household.child-added": "{name} is toegevoegd. Laat het {name} weten, in woorden die een kind begrijpt: zodra {name} een eigen account heeft, kan die alles wat over {name} is vastgelegd zien of downloaden.",
   "household.check": "Kijk deze na en probeer het opnieuw:",
   "household.invalid-birth-date": "Vul de geboortedatum in, niet later dan vandaag.",
   "household.child-is-adult": "Wie 18 jaar of ouder is, voeg je toe als volwassene.",
@@ -728,6 +728,7 @@
   "activity.set-before-start-shares": "Ingesteld vóór de start: aandelen voor {shares}.",
   "activity.set-before-start-days-away": "Ingesteld vóór de start: dagen weg voor {daysAway}.",
   "activity.corrected-before-start": "Vóór de start zijn profielen gecorrigeerd voor {profiles}.",
+  "activity.limits-before-start": "Vóór de start zijn regels over wie welke taken doet ingesteld voor {limits}.",
   "activity.a-former-member": "een voormalig lid",
   "activity.you": "jou",
   "plan.draft-heads-publish": "Dit is een concept. Alleen hoofden zien het tot een van hen het publiceert.",
@@ -857,6 +858,19 @@
         "who=yourself": "Je hebt je aandeel gewijzigd.",
         "who=themselves": "{actor} heeft het eigen aandeel gewijzigd.",
         "who=*": "{actor} heeft het aandeel van {subject} gewijzigd."
+      }
+    }
+  ],
+  "activity.limits-changed": [
+    {
+      "declarations": ["input who", "input actor", "input subject"],
+      "selectors": ["who"],
+      "match": {
+        "who=you": "Je hebt gewijzigd welke taken {subject} kan krijgen.",
+        "who=to-you": "{actor} heeft gewijzigd welke taken je kunt krijgen.",
+        "who=yourself": "Je hebt gewijzigd welke taken je kunt krijgen.",
+        "who=themselves": "{actor} heeft gewijzigd welke taken die zelf kan krijgen.",
+        "who=*": "{actor} heeft gewijzigd welke taken {subject} kan krijgen."
       }
     }
   ],
@@ -1292,7 +1306,7 @@
   "tasks.own-dates": "Geef deze taak eigen datums, en laat die van de andere zoals ze zijn",
   "tasks.invalid-shared-with": "Kies een taak met een schema om de datums mee te delen.",
   "task.who": "Wie doet het",
-  "task.who-hint": "Alleen hoofden zien dit. Een wijziging telt vanaf de volgende planning. “Doet het nooit” en de minimumleeftijd tellen ook meteen, als een taak in een planning die er al is naar iemand anders gaat.",
+  "task.who-hint": "Alleen hoofden zien wat je hier instelt. Wijzig je het voor iemand, dan ziet iedereen dat in het activiteitenlogboek, maar niet om welke taak het gaat of wat je hebt ingesteld. Een wijziging telt vanaf de volgende planning. “Doet het nooit” en de minimumleeftijd tellen ook meteen, als een taak in een planning die er al is naar iemand anders gaat.",
   "task.minimum-age": "Minimumleeftijd, in jaren",
   "task.minimum-age-hint": "Laat het leeg voor elke leeftijd. Kinderen eronder krijgen de taak niet, tenzij je het hieronder toestaat.",
   "task.constraint-none": "Geen regel",
