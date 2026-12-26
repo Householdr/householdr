@@ -1,12 +1,12 @@
 # ADR-0039: What our policies promise, the product does
 
-- **Status:** Draft
+- **Status:** Accepted (2026-12-26, Jens)
 - **Date:** 2026-12-26
 - **Deciders:** Jens
 - **Related:** [ADR-0012](0012-privacy-and-data-protection.md) §9 (the privacy policy);
   [ADR-0014](0014-notifications-and-reminders.md) §2 (the security e-mails);
   [ADR-0018](0018-household-safety.md) §5 (the activity log), §8 (suspending an account)
-- **Supersedes, once accepted:**
+- **Supersedes:**
   - in [ADR-0001](0001-domain-model-and-weekly-allocation.md) §3, clarifications of 2026-10-13 and
     2026-12-23, and [ADR-0012](0012-privacy-and-data-protection.md) §6, clarification of 2026-12-22:
     that only heads see constraints in the app (§1); in [ADR-0002](0002-balance-ledger.md) §4 and §5,

@@ -1,18 +1,22 @@
 # ADR-0012: Privacy and data protection
 
-- **Status:** Accepted; in §6, for a child's profile without an account, that any head can correct or
-  delete it, and that making a child an adult is refused whatever date is sent with it (clarification
-  of 2026-12-23), are superseded by [ADR-0029](0029-guardians-approve-changes-to-a-childs-profile.md);
-  in §6, that a paused household's 14 days stand still (clarification of 2026-12-23), for one the
-  operator closes, and what can be done at once, for 7 days after a recovery with a code, are
-  superseded by [ADR-0030](0030-recovery-codes-for-every-account.md); in §5, for a guardian of a
-  managed account in use, that an account without a sign-in for 24 months is deleted, and in §6
-  (clarification of 2026-10-08) and §7, that a guardian alone can change a managed account's birth
-  date or delete it, are superseded by [ADR-0033](0033-ending-a-childs-managed-account.md); in Context
-  and §3, that heads see a household average is superseded by [ADR-0034](0034-no-household-average.md);
-  for a household that closes, that other members aren't told and nothing is sent (§6, clarification of
+- **Status:** Accepted; in §6, for a child's profile without an account, that any head can correct
+  or delete it, and that making a child an adult is refused whatever date is sent with it
+  (clarification of 2026-12-23), are superseded by
+  [ADR-0029](0029-guardians-approve-changes-to-a-childs-profile.md); in §6, that a paused
+  household's 14 days stand still (clarification of 2026-12-23), for one the operator closes, and
+  what can be done at once, for 7 days after a recovery with a code, are superseded by
+  [ADR-0030](0030-recovery-codes-for-every-account.md); in §5, for a guardian of a managed account
+  in use, that an account without a sign-in for 24 months is deleted, and in §6 (clarification of
+  2026-10-08) and §7, that a guardian alone can change a managed account's birth date or delete it,
+  are superseded by [ADR-0033](0033-ending-a-childs-managed-account.md); in Context and §3, that
+  heads see a household average is superseded by [ADR-0034](0034-no-household-average.md); for a
+  household that closes, that other members aren't told and nothing is sent (§6, clarification of
   2026-12-22), and which e-mails a child gets (§7, clarification of 2026-10-08), are superseded by
-  [ADR-0035](0035-members-are-told-when-their-household-closes.md)
+  [ADR-0035](0035-members-are-told-when-their-household-closes.md); in §6 (clarification of
+  2026-12-22), that only heads see constraints in the app, in §2, the legal basis of what heads set,
+  of a former member's records and of a profile's consent records, and in §3, when the operator
+  opens data, are superseded by [ADR-0039](0039-what-our-policies-promise.md)
 - **Date:** 2026-10-04
 - **Deciders:** Jens
 - **Related:** [ADR-0001](0001-domain-model-and-weekly-allocation.md) §4 (no reasons for shares),
