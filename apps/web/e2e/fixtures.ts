@@ -158,8 +158,13 @@ async function hydrated(page: Page, response: Response | null) {
  * Checks the page as it is now with axe against WCAG 2.2 AA, in the light theme the tests run in
  * and in the dark theme, then switches back to light (ADR-0011 §8). `state` names what is on
  * screen, such as "dialog open", in the report.
+ *
+ * Meanwhile a menu at the bottom of the window is at the end of the page, where axe checks it too.
+ * Otherwise it finds that whatever is half under the menu is too small a target, though it scrolls
+ * clear of it. That the menu never covers what has the focus is a test of its own (menu.e2e.ts).
  */
 export async function expectAccessible(page: Page, state = 'page') {
+  await menuAtEnd(page, true);
   for (const colorScheme of ['light', 'dark'] as const) {
     await withColorScheme(page, colorScheme);
     const { violations } = await new AxeBuilder({ page }).withTags(wcag).analyze();
@@ -184,7 +189,17 @@ export async function expectAccessible(page: Page, state = 'page') {
     expect(found, `Accessibility problems (${state}, ${colorScheme})`).toEqual([]);
   }
   await withColorScheme(page, 'light');
+  await menuAtEnd(page, false);
 }
+
+/** Lets a menu that sticks to the bottom of the window scroll with `page`, or stick again. */
+const menuAtEnd = (page: Page, atEnd: boolean) =>
+  page.locator('[data-menu]').evaluateAll((menus, end) => {
+    for (const menu of menus as HTMLElement[]) {
+      if (!end) menu.style.removeProperty('position');
+      else if (getComputedStyle(menu).position === 'sticky') menu.style.position = 'static';
+    }
+  }, atEnd);
 
 /**
  * The links on `page` that are lower than 44 px (UI-8). One within a sentence is left out, as it is
