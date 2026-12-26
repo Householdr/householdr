@@ -29,18 +29,19 @@ const setupTasks = async (tx: Transaction): Promise<SetupTasks> => ({
 
 /**
  * Where setting up the household resumes: the first step none of its heads finished or skipped
- * (ADR-0007 §2, clarification), and what decides which steps it has.
+ * (ADR-0007 §2, clarification), and what decides which steps it has. Whoever may not set it up
+ * only learns whether it is over.
  */
 export async function setupProgress(
   context: HouseholdContext,
 ): Promise<{ ok: true; next: SetupStep; tasks: SetupTasks } | SetupRefusal> {
-  if (!maySetUp(context)) return { ok: false, error: 'not-allowed' };
   return inHousehold(context.db, context.householdId, async (tx) => {
     const [household] = await tx
       .select({ reached: households.setupStep, firstPlanWeek: households.firstPlanWeek })
       .from(households);
     if (!household) throw new Error('The household of a member is gone.');
     if (household.firstPlanWeek !== null) return { ok: false, error: 'already-started' };
+    if (!maySetUp(context)) return { ok: false, error: 'not-allowed' };
     const tasks = await setupTasks(tx);
     return { ok: true, next: resumeAt(household.reached, tasks), tasks };
   });

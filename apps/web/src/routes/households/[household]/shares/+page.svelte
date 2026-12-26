@@ -41,6 +41,9 @@
       : m['shares.default']({ share: amount });
   };
 
+  /** The role of whoever looks, by which the page says who sees a share. */
+  const role = $derived(data.shares.find(({ id }) => id === data.you)?.role);
+
   /** The member whose form came back, if it did. */
   const answered = $derived(form && 'member' in form ? form.member : undefined);
   const refused = $derived(form?.invalid ? answered : undefined);
@@ -99,9 +102,10 @@
   <p>{m['shares.intro']()}</p>
   <!-- Shares can reveal illness or disability, so nobody else sees them (ADR-0018 §4). -->
   <p class="text-sm text-muted-foreground">
-    {#if data.mayChange}
+    {#if role === 'head'}
+      <!-- Also while a head's powers wait for two factors (ADR-0037 §1). -->
       {m['shares.private-heads']()}
-    {:else if data.shares.find(({ id }) => id === data.you)?.role === 'child'}
+    {:else if role === 'child'}
       <!-- Their guardians see it too (ADR-0012 §3). -->
       {m['shares.private-child']()}
     {:else}

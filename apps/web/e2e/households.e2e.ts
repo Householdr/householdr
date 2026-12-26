@@ -34,6 +34,8 @@ for (const javaScriptEnabled of [true, false]) {
       // Adding members waits for a second factor (ADR-0010 §3).
       await expect(page.getByRole('heading', { name: 'Add an adult' })).toHaveCount(0);
       await expect(page.getByRole('heading', { name: 'Add a child' })).toHaveCount(0);
+      // So does setting it up, which has no menu (ADR-0011 §2, clarification).
+      await expect(page.getByRole('navigation', { name: 'Main menu' })).toHaveCount(0);
       if (javaScriptEnabled) await expectAccessible(page);
       await page.getByRole('link', { name: 'Security', exact: true }).click();
       await expect(page).toHaveURL('/security');

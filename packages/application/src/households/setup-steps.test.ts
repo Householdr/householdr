@@ -104,6 +104,9 @@ describe('the steps of setting up (ADR-0007 §2, clarification)', () => {
     expect(await startWithTask(h.head, 'now')).toMatchObject({ ok: true });
     expect(await next(h)).toBe('already-started');
     expect(await finish(h, 2)).toBe('already-started');
+    const oneFactor = { ...h.head, member: { ...h.head.member, twoFactor: false } };
+    expect(await next(h, oneFactor)).toBe('already-started');
+    expect(await finish(h, 2, oneFactor)).toBe('not-allowed');
     expect(await choose(h, 'cook-dinner')).toMatchObject({ ok: true });
     expect(
       await h.inIt((tx) => tx.select({ step: households.setupStep }).from(households)),
