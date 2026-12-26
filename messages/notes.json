@@ -3139,7 +3139,7 @@
     "needsReview": ["nl"]
   },
   "notification-settings.back": {
-    "note": "Link from the notification settings and the account's own page to the list of the account's households.",
+    "note": "Link from the pages about someone's own account, such as the notification settings and the security page, to the list of the account's households.",
     "needsReview": ["nl"]
   },
   "leave.page-title": {
