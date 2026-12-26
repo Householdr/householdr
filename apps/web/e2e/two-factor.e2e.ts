@@ -37,9 +37,10 @@ const nextCode = (key: string) => totpCode(key, Temporal.Now.instant().add({ sec
 
 /**
  * Turns two-factor on from the security page `page` shows, with the account's `password` (ADR-0028
- * §3): scans nothing, but reads the key the page shows for typing in. Returns the key.
+ * §3) and, if it has a passkey, a `recoveryCode` (ADR-0037 §1): scans nothing, but reads the key the
+ * page shows for typing in. Returns the key.
  */
-async function turnOn(page: Page, password: string) {
+async function turnOn(page: Page, password: string, recoveryCode?: string) {
   await section(page).getByRole('button', { name: 'Turn on two-factor authentication' }).click();
   await expect(
     section(page).getByRole('heading', { name: 'Set up your authenticator app' }),
@@ -47,6 +48,9 @@ async function turnOn(page: Page, password: string) {
   const key = ((await section(page).getByRole('code').textContent()) ?? '').replaceAll(' ', '');
   await section(page).getByLabel('Code from the app').fill(totpCode(key));
   await section(page).getByLabel('Your current password').fill(password);
+  if (recoveryCode) {
+    await section(page).getByLabel('One of your recovery codes').fill(recoveryCode);
+  }
   await section(page).getByRole('button', { name: 'Turn on', exact: true }).click();
   await expect(section(page).getByRole('status')).toHaveText('Two-factor authentication is on.');
   return { key };
@@ -457,13 +461,15 @@ test('never asks a passkey for a code, since it is two factors already', async (
   page,
   context,
   baseURL,
+  accounts,
   account,
 }) => {
   await forceFlags(context, baseURL, { ...flags, passkeys: true });
   await withAuthenticator(page);
   await signInWithForm(page, account);
   await addPasskeyOnPage(page, account.password);
-  await turnOn(page, account.password);
+  const [recoveryCode] = await accounts.giveRecoveryCodes(account.email);
+  await turnOn(page, account.password, recoveryCode);
   await signOut(page);
   await page.getByRole('button', { name: 'Sign in with a passkey' }).click();
   await expect(page).toHaveURL('/security');

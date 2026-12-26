@@ -167,6 +167,8 @@ export {
   type PreferencesField,
   type SavedPreferences,
 } from './notifications/preferences';
+export { accountCode } from './households/sign-in-methods';
+export type { CodeBeside } from '@householdr/domain';
 export { recoveryWait, recoveryWaitTime, type RecoveryWaits } from './accounts/recovery-wait';
 export { accountNamed, isAccountNamed } from './accounts/named-account';
 export { accountDetailsOf, changeAccountName, type AccountDetails } from './accounts/details';

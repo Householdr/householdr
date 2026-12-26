@@ -1,5 +1,5 @@
 import { accounts, credentials, passkeys, type Database, type Transaction } from '@householdr/db';
-import { hasTwoFactors, type SignInMethods } from '@householdr/domain';
+import { codeBeside, hasTwoFactors, type CodeBeside, type SignInMethods } from '@householdr/domain';
 import { and, eq, isNotNull, ne } from 'drizzle-orm';
 import { recoveryWait } from '../accounts/recovery-wait';
 import type { Clock } from '../ports';
@@ -31,6 +31,17 @@ export async function signInMethods(
     password: password !== undefined,
     totp: account?.totp ?? false,
   };
+}
+
+/**
+ * Which code the account's password, or a link e-mailed to it, needs beside it to change how the
+ * account signs in; null for none (ADR-0037 §1). This is the one place that says so.
+ */
+export async function accountCode(
+  db: Database | Transaction,
+  accountId: string,
+): Promise<CodeBeside | null> {
+  return codeBeside(await signInMethods(db, accountId));
 }
 
 /**

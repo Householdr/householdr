@@ -15,6 +15,7 @@ import {
   addTestPasskey,
   createTestAccount,
   testAuthenticator,
+  giveTestRecoveryCodes,
   testPasskeyFactor,
   testPasswordFactor,
   testSignInContext,
@@ -276,9 +277,10 @@ describe('changePassword (ADR-0010 §2, ADR-0028 §3)', () => {
         authenticator,
       );
       const token = await resetToken(session.accountId, email);
+      const [code] = await giveTestRecoveryCodes(context, session.accountId);
       const fromReset = 'a password from the reset link';
       const start = {
-        reset: () => setNewPassword(context, { token, password: fromReset }),
+        reset: () => setNewPassword(context, { token, password: fromReset, code }),
         change: () => changePassword(context, session, { password: newPassword }, withPasskey),
       };
       // The first has written its password, and waits to queue its e-mail.

@@ -35,7 +35,7 @@ export function usePasskeyRecovery() {
   let code = $state('');
   let recoveryCodes = $state.raw<string[] | null>(null);
   let added = $state(false);
-  /** Whether the server asked for a code, also when two-factor went on after the page opened. */
+  /** Whether the server asked for a code, also when the link came to need one after the page opened. */
   let codeAsked = $state(false);
   /**
    * The challenge given, kept while no passkey was made with it, so that trying again needs no other

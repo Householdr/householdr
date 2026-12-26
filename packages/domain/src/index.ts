@@ -148,9 +148,11 @@ export {
   type Role,
 } from './permissions/household';
 export {
+  codeBeside,
   hasTwoFactors,
   mayRemovePasskey,
   mayTurnOffTotp,
+  type CodeBeside,
   type SignInMethods,
 } from './permissions/two-factors';
 export {

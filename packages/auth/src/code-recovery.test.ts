@@ -109,7 +109,7 @@ describe('getting back in with a recovery code (ADR-0030 §1)', () => {
   it('sets a new password, ends every session and e-mails the address', async () => {
     const { id, email, codes } = await person();
     const token = await tokenFor(email.toUpperCase(), codes[0]?.toLowerCase());
-    expect(await resetLink(context, token)).toEqual({ email, code: false, undoes: false });
+    expect(await resetLink(context, token)).toEqual({ email, code: null, undoes: false });
     // Nothing changed yet, so who stops here loses nothing.
     expect(await standing(id)).toEqual({ sessions: 1, passkeys: 0, codes: 10, emails: [] });
     const known = () =>
@@ -141,7 +141,7 @@ describe('getting back in with a recovery code (ADR-0030 §1)', () => {
     const { id, email, codes } = await person();
     await context.db.update(accounts).set({ twoFactorEnabled: true }).where(eq(accounts.id, id));
     const token = await tokenFor(email, codes[0]);
-    expect(await resetLink(context, token)).toEqual({ email, code: false, undoes: false });
+    expect(await resetLink(context, token)).toEqual({ email, code: null, undoes: false });
     expect(await setNewPassword(context, { token, password: newPassword }, client)).toEqual({
       ok: true,
     });
@@ -337,8 +337,9 @@ describe('the 7 days after a recovery with a code (ADR-0030 §2)', () => {
   };
 
   it('refuses changes to how the account signs in, but for a password and a passkey', async () => {
-    const { id, cookie, session } = await recovered();
-    const factor = testPasswordFactor(newPassword);
+    const { id, codes, cookie, session } = await recovered();
+    // Its passkey stayed, so the password comes with a code (ADR-0037 §1).
+    const factor = testPasswordFactor(newPassword, codes[1]);
     const until = asInstant((await waitOf(id))?.until);
     const waits = { ok: false, error: 'recovery-wait' };
     for (const change of [
@@ -354,10 +355,12 @@ describe('the 7 days after a recovery with a code (ADR-0030 §2)', () => {
     const device = { device: randomUUID() };
     expect(await approveDevice(context, session, device, client)).toEqual(waits);
     await addTestPasskey(context, session, cookie, client, factor);
-    expect(await checkFactor(context, session, 'password', factor)).toEqual({ ok: true });
+    const another = testPasswordFactor(newPassword, codes[2]);
+    expect(await checkFactor(context, session, 'password', another)).toEqual({ ok: true });
     // Once they are over, it is as before.
     const later = { ...context, clock: { now: () => until } };
-    expect(await checkFactor(later, session, 'recovery-codes', factor)).toEqual({ ok: true });
+    const last = testPasswordFactor(newPassword, codes[3]);
+    expect(await checkFactor(later, session, 'recovery-codes', last)).toEqual({ ok: true });
   });
 
   it('keep when the first code was used, also after another', async () => {
@@ -372,10 +375,11 @@ describe('the 7 days after a recovery with a code (ADR-0030 §2)', () => {
 
   it('are undone by a link from an e-mail, with a new password', async () => {
     const { id, email, codes, own, cookie, session } = await recovered();
-    await addTestPasskey(context, session, cookie, client, testPasswordFactor(newPassword));
+    const factor = testPasswordFactor(newPassword, codes[1]);
+    await addTestPasskey(context, session, cookie, client, factor);
     const token = await linkFor(id, email);
     // Its page says so first.
-    expect(await resetLink(context, token)).toEqual({ email, code: false, undoes: true });
+    expect(await resetLink(context, token)).toEqual({ email, code: null, undoes: true });
     const result = await setNewPassword(
       context,
       { token, password: 'one of my own again' },
@@ -414,16 +418,44 @@ describe('the 7 days after a recovery with a code (ADR-0030 §2)', () => {
     expect(signIn).toMatchObject({ ok: false });
   });
 
-  it('leave everything once they are over, as a link does for anyone', async () => {
+  it('need a code for a new passkey once they are over, also when it was started in them', async () => {
     const { id, email } = await recovered();
+    const token = await linkFor(id, email);
+    const started = await recoveryPasskeyOptions(context, token, {});
+    if (!started.ok) throw new Error(started.error);
+    const response = testAuthenticator().register(
+      started.options as Parameters<TestAuthenticator['register']>[0],
+      site,
+    );
+    const over = Temporal.Now.instant().subtract({ minutes: 1 });
+    await context.db
+      .update(accounts)
+      .set({ waitsUntil: new Date(over.epochMilliseconds) })
+      .where(eq(accounts.id, id));
+    const headers = headersWith(...started.cookies);
+    expect(await recoverWithPasskey(context, token, headers, { response }, client)).toEqual({
+      ok: false,
+      error: 'needs-code',
+    });
+    expect(await standing(id)).toMatchObject({ passkeys: 1, sessions: 1 });
+  });
+
+  it('leave everything once they are over, as a link does for anyone', async () => {
+    const { id, email, codes } = await recovered();
     const token = await linkFor(id, email);
     const over = Temporal.Now.instant().subtract({ minutes: 1 });
     await context.db
       .update(accounts)
       .set({ waitsUntil: new Date(over.epochMilliseconds) })
       .where(eq(accounts.id, id));
-    expect(await resetLink(context, token)).toMatchObject({ undoes: false });
-    expect(await setNewPassword(context, { token, password }, client)).toEqual({ ok: true });
-    expect(await standing(id)).toMatchObject({ passkeys: 1, codes: 9 });
+    expect(await resetLink(context, token)).toMatchObject({ undoes: false, code: 'recovery' });
+    // The link asks for a code again, as the account has a passkey (ADR-0037 §1).
+    expect(await setNewPassword(context, { token, password }, client)).toEqual({
+      ok: false,
+      error: 'needs-code',
+    });
+    const withCode = { token, password, code: codes[1] };
+    expect(await setNewPassword(context, withCode, client)).toEqual({ ok: true });
+    expect(await standing(id)).toMatchObject({ passkeys: 1, codes: 8 });
   });
 });
