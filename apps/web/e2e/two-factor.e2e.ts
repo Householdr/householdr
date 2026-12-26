@@ -2,9 +2,11 @@ import { totpCode } from '@householdr/auth/testing';
 import type { Page } from '@playwright/test';
 import {
   addPasskeyOnPage,
+  deviceOf,
   expect,
   expectAccessible,
   forceFlags,
+  signIn,
   signInWithForm,
   test,
   withAuthenticator,
@@ -92,13 +94,18 @@ for (const javaScriptEnabled of [true, false]) {
 
     test('turns two-factor on with the app’s first code, and e-mails the member', async ({
       page,
+      browser,
       account,
     }) => {
       await forgetMail(account.email);
+      const other = await deviceOf(browser, 'other', flags, { javaScriptEnabled });
+      const elsewhere = await other.newPage();
+      await signIn(elsewhere, account);
       await signInWithForm(page, account);
       await expect(section(page).getByRole('status')).toHaveText(
         'Two-factor authentication is off.',
       );
+      await expect(section(page)).toContainText('Turning it on signs out your other devices.');
       if (javaScriptEnabled) await expectAccessible(page, 'two-factor off');
 
       await section(page)
@@ -159,6 +166,11 @@ for (const javaScriptEnabled of [true, false]) {
         account.email,
         'Two-factor authentication was turned on for your Householdr account',
       );
+      await expect(section(page)).not.toContainText('signs out your other devices');
+      // As it said first, the other device is signed out (ADR-0037 §1).
+      await elsewhere.goto('/security');
+      await expect(elsewhere).toHaveURL('/sign-in');
+      await other.close();
 
       await expect(
         section(page).getByRole('button', { name: 'Turn off two-factor authentication' }),
