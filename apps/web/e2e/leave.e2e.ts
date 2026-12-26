@@ -5,7 +5,7 @@ import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './
 // member, and names its country's support service in one plain line (ADR-0005 §4, ADR-0018 §2,
 // §8).
 
-const flags = { 'sign-in': true, onboarding: true };
+const flags = { 'sign-in': true, 'two-factor': true, onboarding: true };
 
 test.beforeEach(async ({ context, baseURL }) => {
   await forceFlags(context, baseURL, flags);

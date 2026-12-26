@@ -80,7 +80,7 @@ export const load = (async ({ locals, url, cookies }) => {
     needsTwoFactors: result.needsTwoFactors,
     // A head's powers wait after a recovery with a code (ADR-0030 §2).
     waitDays: await recoveryWaitDays(locals),
-    // Without two-factor, only a passkey gives them two factors (ADR-0010 §3, CODE-20).
+    // Without it, a head with a password can't do what heads do (ADR-0037, CODE-20).
     twoFactorOffered: locals.flags['two-factor'] && (await offersTwoFactor(await authContext())),
     started:
       url.searchParams.has('started') && firstPlan
