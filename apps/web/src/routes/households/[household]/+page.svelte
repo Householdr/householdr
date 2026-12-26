@@ -188,7 +188,7 @@
     </section>
   {/if}
 
-  <!-- Head powers wait for two factors (ADR-0010 §3, ADR-0018 §2), and for 7 days after a recovery
+  <!-- Head powers wait for two factors on every way in (ADR-0037 §1), and for 7 days after a recovery
        with a code (ADR-0030 §2). -->
   {#if data.needsTwoFactors && data.waitDays}
     <p class="rounded-lg border p-4">{m['recovery-wait.head']({ count: data.waitDays })}</p>
@@ -198,14 +198,16 @@
       <p>
         {data.twoFactorOffered
           ? m['household.two-factors']()
-          : m['household.two-factors-passkey']()}
+          : m['household.two-factors-not-offered']()}
       </p>
-      <a
-        href={resolve('/security')}
-        class="flex min-h-11 items-center self-start underline underline-offset-4"
-      >
-        {m['household.two-factors-link']()}
-      </a>
+      {#if data.twoFactorOffered}
+        <a
+          href={resolve('/security')}
+          class="flex min-h-11 items-center self-start underline underline-offset-4"
+        >
+          {m['household.two-factors-link']()}
+        </a>
+      {/if}
     </section>
   {/if}
 
@@ -527,12 +529,27 @@
   {/if}
 
   <nav aria-label={m['household.more']()} class="flex flex-wrap gap-x-6 gap-y-2">
-    <a
-      href={resolve('/households/[household]/plan', params)}
-      class="flex min-h-11 items-center self-start underline underline-offset-4"
-    >
-      {m['plan.title']()}
-    </a>
+    <!-- In the menu, on the pages that have one. -->
+    {#if !data.menu}
+      <a
+        href={resolve('/households/[household]/plan', params)}
+        class="flex min-h-11 items-center self-start underline underline-offset-4"
+      >
+        {m['plan.title']()}
+      </a>
+      <a
+        href={resolve('/households/[household]/balances', params)}
+        class="flex min-h-11 items-center self-start underline underline-offset-4"
+      >
+        {m['household.balances']()}
+      </a>
+      <a
+        href={resolve('/households/[household]/tasks', params)}
+        class="flex min-h-11 items-center self-start underline underline-offset-4"
+      >
+        {m['tasks.title']()}
+      </a>
+    {/if}
     <a
       href={resolve('/households/[household]/notifications', params)}
       class="flex min-h-11 items-center self-start underline underline-offset-4"
@@ -563,22 +580,10 @@
       {m['household.activity']()}
     </a>
     <a
-      href={resolve('/households/[household]/balances', params)}
-      class="flex min-h-11 items-center self-start underline underline-offset-4"
-    >
-      {m['household.balances']()}
-    </a>
-    <a
       href={resolve('/households/[household]/shares', params)}
       class="flex min-h-11 items-center self-start underline underline-offset-4"
     >
       {m['household.shares']()}
-    </a>
-    <a
-      href={resolve('/households/[household]/tasks', params)}
-      class="flex min-h-11 items-center self-start underline underline-offset-4"
-    >
-      {m['tasks.title']()}
     </a>
     <a
       href={resolve('/households/[household]/comparisons', params)}

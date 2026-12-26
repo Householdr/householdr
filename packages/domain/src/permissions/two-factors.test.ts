@@ -24,9 +24,9 @@ const row = (check: (methods: SignInMethods) => boolean) =>
     .map(([name, methods]) => `${name}:${check(methods) ? 'Y' : '.'}`)
     .join(' ');
 
-describe('hasTwoFactors (ADR-0010 §3)', () => {
-  it('is a passkey, or a password with TOTP', () => {
-    expect(row(hasTwoFactors)).toBe('---:. --t:. -p-:. -pt:Y k--:Y k-t:Y kp-:Y kpt:Y');
+describe('hasTwoFactors (ADR-0010 §3, ADR-0037 §1)', () => {
+  it('is TOTP with a password, and a passkey without one', () => {
+    expect(row(hasTwoFactors)).toBe('---:. --t:. -p-:. -pt:Y k--:Y k-t:Y kp-:. kpt:Y');
   });
 });
 
@@ -43,7 +43,7 @@ describe('codeBeside (ADR-0037 §1)', () => {
 });
 
 describe('mayTurnOffTotp (ADR-0010 §3)', () => {
-  it('refuses a head who would be left without two factors: one without a passkey', () => {
+  it('refuses a head without a passkey', () => {
     expect(row((methods) => mayTurnOffTotp(methods, true))).toBe(
       '---:. --t:. -p-:. -pt:. k--:Y k-t:Y kp-:Y kpt:Y',
     );

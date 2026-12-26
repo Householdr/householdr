@@ -145,11 +145,12 @@ test('signed in with a passkey, the activity log writes the exact day the accoun
 }) => {
   await forceFlags(context, baseURL, { ...flags, passkeys: true });
   await withAuthenticator(page);
+  await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   await signIn(page, account, `/households/${id}`);
-  // A passkey, which also makes the head's second factor, and a change for the log.
+  // A passkey, and a change for the log.
   await page.goto('/security');
-  await addPasskeyOnPage(page, account.password);
+  await addPasskeyOnPage(page, account.password, await accounts.appCode());
   await page.goto(`/households/${id}/settings`);
   await page.getByLabel('Household name').fill('Birch Court');
   await page.getByRole('button', { name: 'Save the settings' }).click();

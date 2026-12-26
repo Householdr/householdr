@@ -58,6 +58,19 @@ task (marking a chore done, signing in, accepting a swap) is a release blocker.
   on iOS/iPadOS from **16.4** (the first with web push, [ADR-0008](0008-tech-stack.md) §7). Older
   browsers get a working server-rendered page without the enhancements.
 
+> **Clarification (2026-12-26):** the **menu** on a household's pages leads to the plan, the tasks,
+> the balances and the household's own page, which leads to everything else. Every member may open
+> these four, so it shows everyone the same. Four short words stay on one line at 320 px.
+>
+> - It is a row at the bottom of the screen, and in a window of 64 rem or wider a list beside the
+>   page. In a window lower than 30 rem, such as a phone on its side or a window zoomed in far, it
+>   stands above the page and scrolls with it, as a bar would take too much room.
+> - It isn't on the pages where a head sets up the household
+>   ([ADR-0007](0007-onboarding.md) §2), nor where someone compares tasks
+>   ([ADR-0003](0003-burden-estimation.md) §3): these go step by step, and a child may be comparing
+>   on a head's device. Pages outside a household, such as signing in, an invitation and the
+>   account's own, don't have it either.
+
 ### 3. Respecting the user's settings
 
 | Setting | What we do |

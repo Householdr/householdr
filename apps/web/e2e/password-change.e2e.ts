@@ -1,3 +1,4 @@
+import { totpCode } from '@householdr/auth/testing';
 import {
   expect,
   expectAccessible,
@@ -151,5 +152,63 @@ test.describe('an account with only a passkey', () => {
     await page.getByRole('contentinfo').getByRole('button', { name: 'Sign out' }).click();
     await expect(page).toHaveURL('/sign-in');
     await signInWithForm(page, { email, password }, home);
+  });
+
+  test('a head who adds one can do what heads do once two-factor is on too (ADR-0037 §1)', async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    const all = { ...flags, onboarding: true, passkeys: true, 'two-factor': true };
+    await forceFlags(context, baseURL, all);
+    await withAuthenticator(page);
+    await openSignUpLink(page);
+    await fillIn(page);
+    await create(page).click();
+    await passRecoveryCodes(page);
+    await expect(page).toHaveURL(household);
+    const home = new URL(page.url()).pathname;
+    const secure = page.getByRole('region', { name: 'Secure your account' });
+    const settings = page.getByRole('link', { name: 'Settings', exact: true });
+    await expect(settings).toBeVisible();
+    await expect(secure).toHaveCount(0);
+
+    // The page says so before one is added.
+    await page.goto('/security');
+    const passwords = page.getByRole('region', { name: 'Password', exact: true });
+    await expect(passwords).toContainText(
+      'what only heads and guardians can do waits until you also turn on two-factor authentication',
+    );
+    await passwords.getByLabel('New password').fill('a first password for this account');
+    await passwords.getByRole('button', { name: 'Add a password' }).click();
+    await expect(passwords.getByRole('status')).toContainText('The new password is saved.');
+    await page.goto(home);
+    await expect(secure).toContainText('once you turn on two-factor authentication');
+    await expect(settings).toHaveCount(0);
+    await expectAccessible(page, 'two-factor needed');
+
+    await secure.getByRole('link', { name: 'Go to the security page' }).click();
+    const twoFactor = page.getByRole('region', { name: 'Two-factor authentication' });
+    await twoFactor.getByRole('button', { name: 'Turn on two-factor authentication' }).click();
+    const key = ((await twoFactor.getByRole('code').textContent()) ?? '').replaceAll(' ', '');
+    await twoFactor.getByLabel('Code from the app').fill(totpCode(key));
+    await twoFactor.getByRole('button', { name: 'Use a passkey instead' }).click();
+    await expect(twoFactor.getByRole('status')).toHaveText('Two-factor authentication is on.');
+    await page.goto(home);
+    await expect(settings).toBeVisible();
+    await expect(secure).toHaveCount(0);
+
+    // With a passkey they may turn it off, and read what waits first.
+    await page.goto('/security');
+    await expect(twoFactor).toContainText(
+      'what only heads and guardians can do waits while it is off',
+    );
+    const turnOff = twoFactor.getByRole('button', { name: 'Turn off two-factor authentication' });
+    await turnOff.click();
+    await twoFactor.getByRole('button', { name: 'Use a passkey instead' }).click();
+    await expect(twoFactor.getByRole('status')).toHaveText('Two-factor authentication is off.');
+    await page.goto(home);
+    await expect(secure).toBeVisible();
+    await expect(settings).toHaveCount(0);
   });
 });

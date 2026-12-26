@@ -109,6 +109,7 @@ test('after an old sign-in, the head confirms it’s them first', async ({
     'Deleting a member’s profile asks for a sign-in in the last 10 minutes.',
   );
   await confirm.getByLabel('Password').fill(account.password);
+  await confirm.getByLabel('Code from your authenticator app').fill(await accounts.appCode());
   await confirm.getByRole('button', { name: 'Confirm' }).click();
   await expect(page).toHaveURL('/security?confirm=delete-profile&confirmed');
   await expect(page.getByRole('status').filter({ hasText: 'Confirmed.' })).toHaveText(
