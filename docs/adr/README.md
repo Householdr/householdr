@@ -38,6 +38,7 @@
 | [0034](0034-no-household-average.md) | No household average of how hard tasks are | Accepted |
 | [0035](0035-members-are-told-when-their-household-closes.md) | Members are told when their household closes | Accepted |
 | [0037](0037-a-weaker-way-in-never-opens-a-stronger-one.md) | A weaker way in never opens what a stronger one guards | Accepted |
+| [0039](0039-what-our-policies-promise.md) | What our policies promise, the product does | Draft |
 
 ## Planned
 
