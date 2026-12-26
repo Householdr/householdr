@@ -14,6 +14,7 @@ import { addressPrefix, type CounterKey } from './counter-keys';
 import { finishSignIn } from './known-browsers';
 import { sessionCookie } from './sessions';
 import { passwordHashAt, settledPasswordHashAt } from './stored-password';
+import { twoFactorOn } from './two-factor-sign-in';
 import { bindStep } from './two-factor-step';
 import { forgetFailuresAfter, signInWaits, waitAfter } from './waits';
 
@@ -144,6 +145,15 @@ export async function passwordSession(
       const cookies = cookiesFrom(headers).filter(({ name }) => name !== sessionCookie);
       await bindStep(context, cookies, hash);
       return { ok: false, error: 'needs-code', cookies };
+    }
+    // Two-factor was turned on since, which signs out every session begun before it (ADR-0037 §1,
+    // clarification): the library starts over, and now asks for a code.
+    if (await twoFactorOn(context, response.user.id)) {
+      const internal = await context.auth.$context;
+      await internal.internalAdapter.deleteSession(response.token);
+      await withdrawAttempt(context.db, attempt.counted, emailKey);
+      await withdrawAttempt(context.db, attempt.counted, addressKey);
+      return await passwordSession(context, input, client);
     }
     // Signing in clears the e-mail address's count, never the IP address's.
     await forgetCount(context.db, emailKey);

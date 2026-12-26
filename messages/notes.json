@@ -334,6 +334,10 @@
     "note": "After security.two-factor-intro, whose subject 'it' is; also what someone reads before turning it off (ADR-0037 §1). Only shown to accounts with a password.",
     "needsReview": ["nl"]
   },
+  "security.two-factor-signs-out": {
+    "note": "After security.two-factor-powers, only while it is off: 'it' is two-factor authentication. What someone reads before turning it on (ADR-0037 §1, clarification).",
+    "needsReview": ["nl"]
+  },
   "security.two-factor-on": {
     "note": "The section's state, and the status message once it was turned on.",
     "needsReview": ["nl"]

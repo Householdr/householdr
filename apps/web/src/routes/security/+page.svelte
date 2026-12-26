@@ -655,6 +655,9 @@
         {m['security.two-factor']()}
       </h2>
       <p>{m['security.two-factor-intro']()} {m['security.two-factor-powers']()}</p>
+      {#if !data.twoFactor.on}
+        <p>{m['security.two-factor-signs-out']()}</p>
+      {/if}
       <p role="status">{twoFactorStatus}</p>
       {#key form}
         {#key passkeys.attempts}
