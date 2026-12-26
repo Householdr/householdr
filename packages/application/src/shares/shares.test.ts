@@ -6,14 +6,18 @@ import {
   passkeys,
   profileGuardians,
   shareChanges,
+  taskConstraints,
+  tasks,
   type Database,
 } from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
+import type { Constraint } from '@householdr/domain';
 import { asc, eq, ne } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { householdActivity } from '../households/activity';
 import { createHousehold } from '../households/create-household';
 import { membership, type HouseholdContext } from '../households/membership';
+import { addTask } from '../tasks/add-task';
 import { managedTestAccount, settableClock, startWithTask } from '../testing';
 import { changeShare, householdShares } from './shares';
 import { addTemporaryShare, removeTemporaryShare } from './temporary-shares';
@@ -160,6 +164,7 @@ describe('householdShares (ADR-0001 §4, ADR-0018 §4)', () => {
           version: 1,
         },
       ],
+      limits: [],
       mayChange: true,
       temporaryDays: { earliest: '2026-10-05', latest: '2027-10-08' },
     });
@@ -181,6 +186,7 @@ describe('householdShares (ADR-0001 §4, ADR-0018 §4)', () => {
           version: 1,
         },
       ],
+      limits: [],
       mayChange: false,
       temporaryDays: { earliest: '2026-10-05', latest: '2027-10-08' },
     });
@@ -213,6 +219,72 @@ describe('householdShares (ADR-0001 §4, ADR-0018 §4)', () => {
       await tx.update(members).set({ accountId: child }).where(eq(members.id, kim));
     });
     expect(await householdShares(adult)).toEqual(result);
+  });
+
+  it('shows each member their own constraints, and a guardian their child’s, never another’s (ADR-0039 §1)', async () => {
+    const { head, adult, robin, alex, sam, kim } = await household();
+    const add = async (name: string, constraints: [string, Constraint][]) => {
+      const fields = { name, duration: 10, frequency: 'weekly', onMiss: 'roll over' };
+      const task = await addTask(head, fields);
+      if (!task.ok) throw new Error('Not added');
+      const { taskId } = task;
+      await inHousehold(db, head.householdId, (tx) =>
+        tx.insert(taskConstraints).values(
+          constraints.map(([memberId, constraint]) => ({
+            householdId: head.householdId,
+            taskId,
+            memberId,
+            constraint,
+          })),
+        ),
+      );
+      return taskId;
+    };
+    await add('Vacuum', [
+      [alex, 'excluded'],
+      [robin, 'bound'],
+      [sam, 'excluded'],
+    ]);
+    await add('Bins', [
+      [alex, 'bound'],
+      [kim, 'allowed'],
+    ]);
+    // A task that was removed is nobody's any more.
+    const removed = await add('Attic', [[alex, 'excluded']]);
+    await inHousehold(db, head.householdId, (tx) =>
+      tx.update(tasks).set({ removed: true }).where(eq(tasks.id, removed)),
+    );
+    const limits = async (context: HouseholdContext) => {
+      const result = await householdShares(context);
+      if (!result.ok) throw new Error('Not shown');
+      return result.limits.map(({ memberId, constraint, task }) => [
+        memberId,
+        constraint,
+        task.name,
+      ]);
+    };
+    expect(await limits(adult)).toEqual([
+      [alex, 'bound', 'Bins'],
+      [alex, 'excluded', 'Vacuum'],
+    ]);
+    // A head sees everyone's on the task's page, which asks for two factors; here only their own.
+    expect(await limits(head)).toEqual([[robin, 'bound', 'Vacuum']]);
+    // Robin becomes Kim's guardian.
+    const account = head.member.id;
+    await inHousehold(db, head.householdId, async (tx) => {
+      const [row] = await tx
+        .select({ id: members.accountId })
+        .from(members)
+        .where(eq(members.id, account));
+      if (!row?.id) throw new Error('No account');
+      const guardian = { householdId: head.householdId, memberId: kim, accountId: row.id };
+      await tx.insert(profileGuardians).values(guardian);
+    });
+    expect(await limits(head)).toEqual([
+      [kim, 'allowed', 'Bins'],
+      [robin, 'bound', 'Vacuum'],
+    ]);
+    expect(await limits(adult)).toHaveLength(2);
   });
 
   it('moves a child’s share on at the week of their birthday, in the household’s time zone', async () => {

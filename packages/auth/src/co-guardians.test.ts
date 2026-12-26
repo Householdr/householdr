@@ -25,7 +25,6 @@ import {
   inHousehold,
   members,
   parentalConsents,
-  passkeys,
   profileGuardians,
   sessions,
   suspensions,
@@ -33,7 +32,12 @@ import {
 import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { answerRequest } from './guardian-requests';
-import { createTestAccount, testSessionOf, testSignInContext } from './testing';
+import {
+  createTestAccount,
+  passkeyInsteadOfPassword,
+  testSessionOf,
+  testSignInContext,
+} from './testing';
 
 // Inviting, becoming and stepping down as a co-guardian of a child's managed account (ADR-0010 §9,
 // ADR-0018 §6), on a real database (TEST-11).
@@ -53,10 +57,7 @@ const adult = async (name = 'Robin', { twoFactor = true } = {}) => {
   const id = await createTestAccount(auth, { email, password: 'correct horse' });
   await db.update(accounts).set({ name }).where(eq(accounts.id, id));
   if (twoFactor) {
-    await db.insert(passkeys).values({
-      ...{ userId: id, publicKey: 'a-key-no-device-holds', credentialID: crypto.randomUUID() },
-      ...{ counter: 0, deviceType: 'singleDevice', backedUp: false },
-    });
+    await passkeyInsteadOfPassword(test.context, id);
   }
   return id;
 };

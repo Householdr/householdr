@@ -23,13 +23,13 @@ import { currentSession } from './sessions';
 import { signInWithPassword } from './sign-in';
 import {
   createTestAccount,
+  giveTestRecoveryCodes,
   lastTestRecoveryCode,
   testPasswordFactor,
   testSignInContext,
   totpCode,
   turnOnTestTwoFactor,
   startTestQueue,
-  giveTestRecoveryCodes,
 } from './testing';
 import { finishTwoFactor, startTwoFactor } from './two-factor';
 import { signInWithCode } from './two-factor-sign-in';
@@ -202,7 +202,7 @@ describe('choosing a new password (ADR-0010 §2, §8)', () => {
       link: await resetLink(context, token),
     });
     const before = await kept();
-    expect(before).toMatchObject({ waiting: ['email-change'], link: { code: false } });
+    expect(before).toMatchObject({ waiting: ['email-change'], link: { code: null } });
     expect(before.sessions).toHaveLength(1);
     // Queueing the e-mail comes last.
     const failing = vi.spyOn(queue, 'send').mockRejectedValueOnce(new Error('No queue'));
@@ -271,7 +271,7 @@ describe('choosing a new password (ADR-0010 §2, §8)', () => {
     ).toEqual([]);
   });
 
-  it('ends the session that finishing two-factor puts in place of its own', async () => {
+  it('needs a code once two-factor is on, also when it was finished meanwhile, and ends its session', async () => {
     const account = await newAccount();
     const result = await signIn(account.email, password);
     const cookie = result.ok ? result.cookies[0] : undefined;
@@ -303,7 +303,14 @@ describe('choosing a new password (ADR-0010 §2, §8)', () => {
       goOn.resolve(null);
       vi.restoreAllMocks();
     }
-    expect(await Promise.all([finishing, resetting])).toMatchObject([{ ok: true }, { ok: true }]);
+    expect(await Promise.all([finishing, resetting])).toMatchObject([
+      { ok: true },
+      { ok: false, error: 'needs-code' },
+    ]);
+    const [code] = await giveTestRecoveryCodes(context, account.id);
+    expect(await setNewPassword(context, { token, password: newPassword, code })).toEqual({
+      ok: true,
+    });
     expect(
       await test.context.db.select().from(sessions).where(eq(sessions.userId, account.id)),
     ).toEqual([]);
@@ -405,7 +412,7 @@ describe('choosing a new password (ADR-0010 §2, §8)', () => {
     const at = (now: Temporal.Instant) => ({ ...context, clock: { now: () => now } });
     expect(await resetLink(at(expiry.subtract({ seconds: 1 })), token)).toEqual({
       email: account.email,
-      code: false,
+      code: null,
       undoes: false,
     });
     expect(await resetLink(at(expiry), token)).toBeNull();
@@ -415,7 +422,7 @@ describe('choosing a new password (ADR-0010 §2, §8)', () => {
     expect(await resetLink(at(expiry.subtract({ seconds: 1 })), token)).toBeNull();
   });
 
-  it('ignores a code without two-factor on', async () => {
+  it('ignores a code for an account with only a password', async () => {
     const account = await newAccount();
     const token = await linkFor(account.id, account.email);
     expect(await setNewPassword(context, { token, password: newPassword, code: '000000' })).toEqual(
@@ -523,7 +530,7 @@ describe('choosing a new password with two-factor on (ADR-0010 §8)', () => {
   it('says so beforehand, only for a link that works', async () => {
     const account = await withTwoFactor();
     const token = await linkFor(account.id, account.email);
-    expect(await resetLink(context, token)).toMatchObject({ code: true });
+    expect(await resetLink(context, token)).toMatchObject({ code: 'either' });
     expect(await resetLink(context, 'made-up')).toBeNull();
   });
 
@@ -536,7 +543,7 @@ describe('choosing a new password with two-factor on (ADR-0010 §8)', () => {
         error: 'needs-code',
       });
     }
-    expect(await resetLink(context, token)).toMatchObject({ code: true });
+    expect(await resetLink(context, token)).toMatchObject({ code: 'either' });
     expect(await passwordIs(account.email, password)).toBe(true);
     expect(await wrongCodes(account.id)).toBe(0);
     expect(await waiting(account.id)).toEqual([]);
@@ -567,7 +574,7 @@ describe('choosing a new password with two-factor on (ADR-0010 §8)', () => {
     ).toEqual({ ok: false, error: 'incorrect-code' });
     // Counted as at sign-in.
     expect(await wrongCodes(account.id)).toBe(2);
-    expect(await resetLink(context, token)).toMatchObject({ code: true });
+    expect(await resetLink(context, token)).toMatchObject({ code: 'either' });
     expect(await passwordIs(account.email, password)).toBe(true);
     expect(await waiting(account.id)).toEqual([]);
     expect(
@@ -596,7 +603,7 @@ describe('choosing a new password with two-factor on (ADR-0010 §8)', () => {
       );
     }
     expect(await wrongCodes(account.id)).toBe(0);
-    expect(await resetLink(context, token)).toMatchObject({ code: true });
+    expect(await resetLink(context, token)).toMatchObject({ code: 'either' });
     expect(await passwordIs(account.email, password)).toBe(true);
     expect(await waiting(account.id)).toEqual([]);
     // A recovery code needs no keys (ADR-0030 §1).
@@ -668,7 +675,7 @@ describe('choosing a new password with two-factor on (ADR-0010 §8)', () => {
     }
     expect(await wrongCodes(account.id)).toBe(1);
     expect(await passwordIs(account.email, password)).toBe(true);
-    expect(await resetLink(context, token)).toMatchObject({ code: true });
+    expect(await resetLink(context, token)).toMatchObject({ code: 'either' });
   });
 
   it('takes a code from the period before or after, as sign-in does, and none older', async () => {
@@ -698,7 +705,7 @@ describe('choosing a new password with two-factor on (ADR-0010 §8)', () => {
       ok: false,
       error: 'incorrect-code',
     });
-    expect(await resetLink(context, second)).toMatchObject({ code: true });
+    expect(await resetLink(context, second)).toMatchObject({ code: 'either' });
     // The library checks sign-in codes against the system's clock; on that clock, a code used to
     // sign in is refused here too.
     const system = { ...context, clock: { now: () => Temporal.Now.instant() } };

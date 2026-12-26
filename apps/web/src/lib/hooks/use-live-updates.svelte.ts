@@ -45,10 +45,13 @@ function keepFocus(path: HTMLElement[]) {
   const [element] = path;
   // Made again elsewhere on the page, as in a task that went to someone else, it keeps its id.
   const again = element?.id ? document.getElementById(element.id) : null;
-  const nearest = again ?? path.find((candidate) => candidate.isConnected);
-  if (!nearest) return;
-  if (nearest !== again && nearest !== element && nearest.tabIndex < 0) nearest.tabIndex = -1;
-  nearest.focus({ preventScroll: true });
+  for (const nearest of [again, ...path]) {
+    if (!nearest?.isConnected) continue;
+    if (nearest !== again && nearest !== element && nearest.tabIndex < 0) nearest.tabIndex = -1;
+    nearest.focus({ preventScroll: true });
+    // What is folded, such as a task that went to someone else's list, can't have it.
+    if (document.activeElement === nearest) return;
+  }
 }
 
 /**
@@ -133,7 +136,11 @@ export function useLiveUpdates(household: () => string) {
       dragging ||
       editing() ||
       sent?.isConnected === true ||
-      document.querySelector('main details[open] form') !== null ||
+      // Only a form that shows: a choice may have others folded in it. The plan's lists are open to be
+      // read, not to choose in.
+      [...document.querySelectorAll('main details[open]:not([data-list]) form')].some(
+        (form) => !form.closest('details:not([open])'),
+      ) ||
       // A load that fails would lose what waits to be sent (ADR-0019 §7).
       document.querySelector('main[data-unsent]') !== null ||
       // A touch leaves `:hover` behind; only a mouse rests on a list, or on the bar that says so.

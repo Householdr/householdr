@@ -1,3 +1,4 @@
+import { totpCode } from '@householdr/auth/testing';
 import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 import { household } from './sign-up';
 
@@ -5,7 +6,7 @@ import { household } from './sign-up';
 // one they are in (ADR-0005 §1), with the fields of the first step of onboarding (ADR-0007 §2).
 
 test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, { 'sign-in': true, onboarding: true });
+  await forceFlags(context, baseURL, { 'sign-in': true, 'two-factor': true, onboarding: true });
 });
 
 for (const javaScriptEnabled of [true, false]) {
@@ -122,11 +123,26 @@ for (const javaScriptEnabled of [true, false]) {
     test('says that it needs two factors first (ADR-0010 §3)', async ({ page, account }) => {
       await signIn(page, account, '/');
       await page.getByRole('link', { name: 'Start a household' }).click();
-      await expect(page.getByText('heads sign in with two factors')).toBeVisible();
+      await expect(
+        page.getByText('a head with a password also has two-factor authentication on'),
+      ).toBeVisible();
       await expect(page.getByRole('button', { name: 'Create the household' })).toHaveCount(0);
       if (javaScriptEnabled) await expectAccessible(page);
       await page.getByRole('link', { name: 'Go to the security page' }).click();
       await expect(page).toHaveURL('/security');
+
+      // Once it is on, the way back leads to the household's form.
+      const twoFactor = page.getByRole('region', { name: 'Two-factor authentication' });
+      await twoFactor.getByRole('button', { name: 'Turn on two-factor authentication' }).click();
+      const key = ((await twoFactor.getByRole('code').textContent()) ?? '').replaceAll(' ', '');
+      await twoFactor.getByLabel('Code from the app').fill(totpCode(key));
+      await twoFactor.getByLabel('Your current password').fill(account.password);
+      await twoFactor.getByRole('button', { name: 'Turn on', exact: true }).click();
+      await expect(twoFactor.getByRole('status')).toHaveText('Two-factor authentication is on.');
+      await page.getByRole('link', { name: 'Back to your households' }).click();
+      await expect(page).toHaveURL('/');
+      await page.getByRole('link', { name: 'Start a household' }).click();
+      await expect(page.getByRole('button', { name: 'Create the household' })).toBeVisible();
     });
   });
 }

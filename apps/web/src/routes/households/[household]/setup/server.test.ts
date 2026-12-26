@@ -84,15 +84,33 @@ describe('setting up a household, step by step (ADR-0007 §2, clarification)', (
       expect(await finished(locals, step)).toBe(page);
       expect(await resumed(locals)).toBe(page);
     }
-    expect(await shown(locals)).toEqual({ setup: { next: 7, tasks: { calendar: false } } });
+    expect(await shown(locals)).toEqual({
+      menu: false,
+      setup: { next: 7, tasks: { calendar: false } },
+    });
   });
 
   it('is for heads: others are led to the household’s page, and finish nothing', async () => {
     const locals = await inSetup();
     expect(await resumed(adult(locals))).toBe('…');
     expect(await finished(adult(locals), '2')).toBe(403);
-    expect(await shown(adult(locals))).toEqual({ setup: null });
+    expect(await shown(adult(locals))).toEqual({ menu: true, setup: null });
     for (const step of ['3', '7', 'two', undefined]) expect(await finished(locals, step)).toBe(400);
+  });
+
+  it('waits for a head without two factors, who has no menu either (ADR-0037 §1)', async () => {
+    const locals = await inSetup();
+    const { householdId, member } = locals.membership;
+    const waiting = {
+      ...locals,
+      membership: { householdId, member: { ...member, twoFactor: false } },
+    };
+    expect(await shown(waiting)).toEqual({ menu: false, setup: null });
+    expect(await resumed(waiting)).toBe('…');
+    expect(await finished(waiting, '2')).toBe(403);
+    const { db, clock } = test.context;
+    await startWithTask({ db, clock, ...locals.membership }, 'week start');
+    expect(await shown(waiting)).toEqual({ menu: true, setup: null });
   });
 
   it('is over once the household has started', async () => {
@@ -101,7 +119,7 @@ describe('setting up a household, step by step (ADR-0007 §2, clarification)', (
     await startWithTask({ db, clock, ...locals.membership }, 'week start');
     expect(await resumed(locals)).toBe('…');
     expect(await finished(locals, '4')).toBe('…');
-    expect(await shown(locals)).toEqual({ setup: null });
+    expect(await shown(locals)).toEqual({ menu: true, setup: null });
   });
 
   it('is not there while onboarding is off, nor without a household (CODE-20)', async () => {
@@ -110,7 +128,7 @@ describe('setting up a household, step by step (ADR-0007 §2, clarification)', (
     for (const locals of [off, nowhere]) {
       expect(await resumed(locals)).toBe(404);
       expect(await finished(locals, '2')).toBe(404);
-      expect(await shown(locals)).toEqual({ setup: null });
+      expect(await shown(locals)).toEqual({ menu: locals.flags.onboarding, setup: null });
     }
   });
 });

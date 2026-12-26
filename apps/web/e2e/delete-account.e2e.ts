@@ -205,6 +205,7 @@ test('after an old sign-in, they confirm it’s them first', async ({ page, acco
     'Deleting your account asks for a sign-in in the last 10 minutes.',
   );
   await confirm.getByLabel('Password').fill(account.password);
+  await confirm.getByLabel('Code from your authenticator app').fill(await accounts.appCode());
   await confirm.getByRole('button', { name: 'Confirm' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Confirmed.' })).toContainText(
     'you can delete your account without confirming again',

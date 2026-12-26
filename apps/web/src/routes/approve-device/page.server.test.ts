@@ -17,6 +17,7 @@ import {
 } from '@householdr/auth';
 import {
   createTestAccount,
+  passkeyInsteadOfPassword,
   hereAndElsewhere,
   onlyElsewhere,
   signedInBrowser,
@@ -122,11 +123,10 @@ const phone = async () => {
   return { device: new Device('192.0.2.1', session), email };
 };
 
-/** Makes the account of `email` a head with two factors, who added Mia, who has only a profile. */
-const childOf = async ({ email, session }: { email: string; session: Session }) => {
+/** Makes the account signed in a head with two factors, who added Mia, who has only a profile. */
+const childOf = async ({ accountId }: Session) => {
   const { db, clock } = context;
-  const { accountId } = session;
-  await testPasskey(accountId, email);
+  await passkeyInsteadOfPassword(context, accountId);
   const created = await createHousehold(
     { db, actor: { account: accountId, twoFactor: true }, account: await accountOf(db, accountId) },
     {
@@ -147,14 +147,6 @@ const childOf = async ({ email, session }: { email: string; session: Session }) 
   if (!added.ok) throw new Error('No child');
   return { householdId, mia: added.memberId };
 };
-
-/** Gives the account a second factor: a passkey that no device holds. */
-const testPasskey = (account: string, credential: string) =>
-  context.db.$client.query(
-    `insert into auth.passkeys (id, user_id, public_key, credential_id, counter, device_type, backed_up)
-     values (gen_random_uuid(), $1, 'a-key', $2, 0, 'singleDevice', false)`,
-    [account, credential],
-  );
 
 /** A laptop that shows a code, or a child's tablet that asks for a parent. */
 const laptop = async ({
@@ -238,7 +230,7 @@ describe('signing in a new device from another one (ADR-0010 §4)', () => {
     const flags = { ...on, 'children-accounts': true };
     const own = guardian.device.session;
     if (!own) throw new Error('Not signed in.');
-    const { householdId, mia } = await childOf({ email: guardian.email, session: own });
+    const { householdId, mia } = await childOf(own);
     const device = new Device('192.0.2.1', own, flags);
     const asking = await laptop({ child: true });
     await outcome(() => link(device.event(`/approve-device/${asking.code}`)));
@@ -293,7 +285,7 @@ describe('signing in a new device from another one (ADR-0010 §4)', () => {
     const flags = { ...on, 'children-accounts': true };
     const own = guardian.device.session;
     if (!own) throw new Error('Not signed in.');
-    const { householdId, mia } = await childOf({ email: guardian.email, session: own });
+    const { householdId, mia } = await childOf(own);
     const device = new Device('192.0.2.1', own, flags);
     const approved = async (asking: Awaited<ReturnType<typeof laptop>>) => {
       await outcome(() => link(device.event(`/approve-device/${asking.code}`)));
@@ -321,7 +313,7 @@ describe('signing in a new device from another one (ADR-0010 §4)', () => {
     const flags = { ...on, 'children-accounts': true };
     const own = guardian.device.session;
     if (!own) throw new Error('Not signed in.');
-    const { householdId, mia } = await childOf({ email: guardian.email, session: own });
+    const { householdId, mia } = await childOf(own);
     const device = new Device('192.0.2.1', own, flags);
     /** What the page shows for a tablet with a child of `guardians` on it. */
     const shown = async (guardians: string[], resting: boolean) => {

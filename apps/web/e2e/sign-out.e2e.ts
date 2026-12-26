@@ -60,6 +60,29 @@ test('the button is the last thing the keyboard reaches, and fits 320 px at 200%
   await expect(page).toHaveURL('/sign-in');
 });
 
+for (const width of [390, 844, 1280]) {
+  test(`the button starts where the page does, at ${String(width)} px wide`, async ({
+    page,
+    context,
+    baseURL,
+    accounts,
+    account,
+  }) => {
+    await forceFlags(context, baseURL, flags);
+    await accounts.addSecondFactor(account.email);
+    const id = await accounts.addHousehold(account.email, 'Ash Lane');
+    await signIn(page, account, `/households/${id}`);
+    await page.setViewportSize({ width, height: 800 });
+    // The second has the narrow column.
+    for (const path of ['', '/settings']) {
+      await page.goto(`/households/${id}${path}`);
+      const heading = await page.getByRole('heading', { level: 1 }).boundingBox();
+      const button = await page.getByRole('button', { name: 'Sign out' }).boundingBox();
+      expect(button?.x, path).toBe(heading?.x);
+    }
+  });
+}
+
 test('comes and goes with the pages, without loading them anew', async ({
   page,
   context,

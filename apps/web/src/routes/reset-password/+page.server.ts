@@ -6,9 +6,9 @@ import { resetCookie } from '#lib/server/reset-link.js';
 import type { Actions, PageServerLoad } from './$types';
 
 /**
- * The page exists only while its release flag is on (CODE-20). An account with two-factor on is
- * asked for a code here too, as at sign-in, whatever two-factor's own flag: only that flag lets an
- * account turn it on, and it stays asked for once it has.
+ * The page exists only while its release flag is on (CODE-20). An account with two-factor on or a
+ * passkey is asked for a code here too (ADR-0037 §1), whatever the flags of those: only they let an
+ * account get one, and the code stays asked for once it has.
  */
 function needsFlag(locals: App.Locals) {
   if (!locals.flags['password-reset']) error(404);
@@ -17,7 +17,7 @@ function needsFlag(locals: App.Locals) {
 export const load: PageServerLoad = async ({ locals, cookies }) => {
   needsFlag(locals);
   // A link that no longer works says so before a new password is typed, and one that does says
-  // which account it is for and whether a code is needed too.
+  // which account it is for and which code is needed too.
   const context = await authContext();
   const token = cookies.get(resetCookie.name);
   const link = await resetLink(context, token);
@@ -26,7 +26,7 @@ export const load: PageServerLoad = async ({ locals, cookies }) => {
   return {
     // The address of the account the link is for; null for a link that no longer works.
     account: link?.email ?? null,
-    code: link?.code ?? false,
+    code: link?.code ?? null,
     // Whether using it undoes a recovery with a code (ADR-0030 §2).
     undoes: link?.undoes ?? false,
     // After a child took the account over, which leaves no way to sign in (ADR-0010 §7).
@@ -36,7 +36,7 @@ export const load: PageServerLoad = async ({ locals, cookies }) => {
 };
 
 export const actions = {
-  // Sets the new password with the link's token, and a code if two-factor is on (ADR-0010 §8).
+  // Sets the new password with the link's token, and a code where it asks for one (ADR-0037 §1).
   default: async ({ locals, request, cookies, getClientAddress }) => {
     needsFlag(locals);
     const form = await request.formData();

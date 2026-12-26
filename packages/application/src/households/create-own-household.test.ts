@@ -1,6 +1,7 @@
 import {
   accountHouseholds,
   accounts,
+  credentials,
   inHousehold,
   members,
   passkeys,
@@ -59,6 +60,15 @@ const alex = async ({
     });
   }
   return { db, clock, account: row.id, terms };
+};
+
+/** `context`'s account with a password too, as the library keeps one: by its hash. */
+const withPassword = async (context: Awaited<ReturnType<typeof alex>>) => {
+  const { account } = context;
+  await db
+    .insert(credentials)
+    .values({ userId: account, accountId: account, providerId: 'credential', password: 'a-hash' });
+  return context;
 };
 
 const input = {
@@ -144,6 +154,8 @@ describe('starting a household with an account (ADR-0018 §4)', () => {
     const waitsUntil = new Date(now.add(recoveryWaitTime).epochMilliseconds);
     for (const [context, error] of [
       [await alex({ passkey: false }), 'two-factors'],
+      // A password beside a passkey asks for a code from the app too (ADR-0037 §1).
+      [await withPassword(await alex()), 'two-factors'],
       [await alex({ recoveredAt, waitsUntil }), 'recovery-wait'],
     ] as const) {
       expect(await ownHouseholdToCreate(context)).toEqual({ ok: false, error });
@@ -153,6 +165,8 @@ describe('starting a household with an account (ADR-0018 §4)', () => {
     const waited = await alex({ recoveredAt, waitsUntil });
     const later = { ...waited, clock: settableClock(now.add(recoveryWaitTime)) };
     expect(await create(later, input)).toMatchObject({ ok: true });
+    const both = await withPassword(await alex({ twoFactorEnabled: true }));
+    expect(await create(both, input)).toMatchObject({ ok: true });
   });
 
   it('is for adults, also once a child took their account over (ADR-0010 §1, §7)', async () => {

@@ -33,7 +33,6 @@ import {
   invitations,
   members,
   parentalConsents,
-  passkeys,
   profileGuardians,
   suspensions,
   type Transaction,
@@ -43,7 +42,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { prepareAccountEmail } from './account-emails';
 import { holdForDeletion } from './account-deletion';
 import { requestTakeOver, takeOver } from './take-over';
-import { createTestAccount, testSessionOf, testSignInContext } from './testing';
+import {
+  createTestAccount,
+  passkeyInsteadOfPassword,
+  testSessionOf,
+  testSignInContext,
+} from './testing';
 
 // A child's managed account in the households of both parents (ADR-0010 §9, ADR-0018 §6), on a real
 // database (TEST-11).
@@ -66,10 +70,7 @@ const adult = async (name: string) => {
   const email = `linking-${String(++next)}@example.org`;
   const id = await createTestAccount(auth, { email, password: 'correct horse' });
   await db.update(accounts).set({ name }).where(eq(accounts.id, id));
-  await db.insert(passkeys).values({
-    ...{ userId: id, publicKey: 'a-key-no-device-holds', credentialID: crypto.randomUUID() },
-    ...{ counter: 0, deviceType: 'singleDevice', backedUp: false },
-  });
+  await passkeyInsteadOfPassword(test.context, id);
   return id;
 };
 

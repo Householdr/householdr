@@ -4,6 +4,7 @@
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
   import InvitationLink from '#lib/components/InvitationLink.svelte';
+  import PassItOn from '#lib/components/PassItOn.svelte';
   import SetupContinue from '#lib/components/SetupContinue.svelte';
   import SetupStep from '#lib/components/SetupStep.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
@@ -199,7 +200,7 @@
     </section>
   {/if}
 
-  <!-- Head powers wait for two factors (ADR-0010 §3, ADR-0018 §2), and for 7 days after a recovery
+  <!-- Head powers wait for two factors on every way in (ADR-0037 §1), and for 7 days after a recovery
        with a code (ADR-0030 §2). -->
   {#if data.needsTwoFactors && data.waitDays}
     <p class="rounded-lg border p-4">{m['recovery-wait.head']({ count: data.waitDays })}</p>
@@ -209,14 +210,16 @@
       <p>
         {data.twoFactorOffered
           ? m['household.two-factors']()
-          : m['household.two-factors-passkey']()}
+          : m['household.two-factors-not-offered']()}
       </p>
-      <a
-        href={resolve('/security')}
-        class="flex min-h-11 items-center self-start underline underline-offset-4"
-      >
-        {m['household.two-factors-link']()}
-      </a>
+      {#if data.twoFactorOffered}
+        <a
+          href={resolve('/security')}
+          class="flex min-h-11 items-center self-start underline underline-offset-4"
+        >
+          {m['household.two-factors-link']()}
+        </a>
+      {/if}
     </section>
   {/if}
 
@@ -445,6 +448,9 @@
       <p role="status" class="wrap-break-word empty:hidden">
         {form?.added ? m['household.added']({ name: form.added }) : ''}
       </p>
+      {#if form?.added}
+        <PassItOn href={data.privacy} name={form.added} />
+      {/if}
 
       <form method="POST" action="?/addAdult" use:enhance class="flex flex-col gap-4">
         <div class="flex flex-col gap-2">
@@ -465,8 +471,7 @@
 
     <section aria-labelledby="add-child" class="flex flex-col gap-4">
       <h2 id="add-child" class="text-lg font-semibold">{m['household.add-child']()}</h2>
-      <!-- Only someone with parental responsibility consents for a child (ADR-0007 §2, ADR-0010
-           §9). -->
+      <!-- Only someone with parental responsibility adds a child (ADR-0007 §2, ADR-0039 §2). -->
       <p>{m['household.add-child-intro']()}</p>
 
       {#key form}
@@ -482,6 +487,9 @@
       <p role="status" class="wrap-break-word empty:hidden">
         {form?.addedChild ? m['household.child-added']({ name: form.addedChild }) : ''}
       </p>
+      {#if form?.addedChild}
+        <PassItOn href={data.privacy} name={form.addedChild} />
+      {/if}
 
       <form method="POST" action="?/addChild" use:enhance class="flex flex-col gap-4">
         <div class="flex flex-col gap-2">
@@ -532,12 +540,27 @@
   {/if}
 
   <nav aria-label={m['household.more']()} class="flex flex-wrap gap-x-6 gap-y-2">
-    <a
-      href={resolve('/households/[household]/plan', params)}
-      class="flex min-h-11 items-center self-start underline underline-offset-4"
-    >
-      {m['plan.title']()}
-    </a>
+    <!-- In the menu, on the pages that have one. -->
+    {#if !data.menu}
+      <a
+        href={resolve('/households/[household]/plan', params)}
+        class="flex min-h-11 items-center self-start underline underline-offset-4"
+      >
+        {m['plan.title']()}
+      </a>
+      <a
+        href={resolve('/households/[household]/balances', params)}
+        class="flex min-h-11 items-center self-start underline underline-offset-4"
+      >
+        {m['household.balances']()}
+      </a>
+      <a
+        href={resolve('/households/[household]/tasks', params)}
+        class="flex min-h-11 items-center self-start underline underline-offset-4"
+      >
+        {m['tasks.title']()}
+      </a>
+    {/if}
     <a
       href={resolve('/households/[household]/notifications', params)}
       class="flex min-h-11 items-center self-start underline underline-offset-4"
@@ -568,22 +591,10 @@
       {m['household.activity']()}
     </a>
     <a
-      href={resolve('/households/[household]/balances', params)}
-      class="flex min-h-11 items-center self-start underline underline-offset-4"
-    >
-      {m['household.balances']()}
-    </a>
-    <a
       href={resolve('/households/[household]/shares', params)}
       class="flex min-h-11 items-center self-start underline underline-offset-4"
     >
       {m['household.shares']()}
-    </a>
-    <a
-      href={resolve('/households/[household]/tasks', params)}
-      class="flex min-h-11 items-center self-start underline underline-offset-4"
-    >
-      {m['tasks.title']()}
     </a>
     <a
       href={resolve('/households/[household]/comparisons', params)}

@@ -3,11 +3,13 @@
 - **Status:** Accepted; in §6, for a child's profile without an account, that leaving a household
   changes nothing for a guardian is superseded by
   [ADR-0029](0029-guardians-approve-changes-to-a-childs-profile.md); in §8 (clarification of
-  2026-12-22), that an account is closed when the person is invited again and that a paused household
-  isn't closed, and in §2, for 7 days after a recovery with a code, what can be done at once, are
-  superseded by [ADR-0030](0030-recovery-codes-for-every-account.md); in §2
-  (clarification of 2026-10-14) and §8, that leaving sends nothing to the household, when it closes the
-  household, is superseded by [ADR-0035](0035-members-are-told-when-their-household-closes.md)
+  2026-12-22), that an account is closed when the person is invited again and that a paused
+  household isn't closed, and in §2, for 7 days after a recovery with a code, what can be done at
+  once, are superseded by [ADR-0030](0030-recovery-codes-for-every-account.md); in §2 (clarification
+  of 2026-10-14) and §8, that leaving sends nothing to the household, when it closes the household,
+  is superseded by [ADR-0035](0035-members-are-told-when-their-household-closes.md); in §8
+  (clarification of 2026-12-23), that nothing is sent to a suspended account, for one suspended for
+  misuse, is superseded by [ADR-0039](0039-what-our-policies-promise.md) §4
 - **Date:** 2026-10-04
 - **Deciders:** Jens
 - **Related:** [ADR-0001](0001-domain-model-and-weekly-allocation.md) §2 (roles),
@@ -227,6 +229,12 @@ Entries say who did what to whom, never a value hidden from the reader: no share
 > **Clarification (2026-12-23):** making someone a head is logged once they accept, as done by the
 > head who proposed them ("Robin made Alex head"), also before the household starts, as it affects
 > everyone.
+
+> **Clarification (2026-12-26):** a **constraint** ([ADR-0001](0001-domain-model-and-weekly-allocation.md)
+> §3) that changes is logged with one entry for each member it changed for, a head's own included:
+> "Robin changed which tasks Sam can get", never which task or what was set. A task's minimum age is
+> about no one member and isn't logged, nor are the constraints that go when a member leaves or is
+> removed. The entry at Start lists for whom constraints were set.
 
 The log can't be edited or deleted by anyone in the household, and is kept as long as the ledger.
 Members notice what is done in their name; disputes have a record.

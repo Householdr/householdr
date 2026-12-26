@@ -76,7 +76,7 @@ describe('a managed account (ADR-0010 §7)', () => {
     for (const change of ['add-passkey', 'remove-passkey'] as const) {
       expect(await checkFactor(context, session, change, factor)).toEqual({
         ok: false,
-        error: 'incorrect',
+        error: 'incorrect-code',
       });
     }
   });

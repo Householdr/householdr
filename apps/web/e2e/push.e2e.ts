@@ -94,8 +94,14 @@ test('a member turns push on for this device, and off again', async ({
   const push = section(page);
   await expect(push.getByRole('status')).toHaveText('Push is off for this device.');
   await expectAccessible(page, 'push off');
-  await push.getByRole('button', { name: 'Turn on push for this device' }).click();
+  // Through whom, the risk and what pressing it agrees to, all before the button (ADR-0014 §7).
+  const agrees = push.getByRole('button', { name: 'I agree, turn on push for this device' });
+  await expect(agrees).toHaveAccessibleDescription(
+    /^Messages reach this device through .+ Apple, Google, Microsoft or Mozilla.+There is no such decision for Apple and Mozilla.+If you press the button, you agree/,
+  );
+  await agrees.click();
   await expect(push.getByRole('status')).toHaveText('Push is on for this device.');
+  await expect(push.getByText(/^Messages reach this device through/)).toHaveCount(0);
   // Another button took its place, so the focus goes to the heading (UI-7).
   await expect(push.getByRole('heading')).toBeFocused();
   // Our own service worker, and nothing else, now runs for the site.
@@ -128,7 +134,9 @@ test('push from before the instance got new keys is off, and turning it on works
   await signIn(page, account, `/households/${id}`);
   await page.goto('/notification-settings');
   const status = section(page).getByRole('status');
-  const turnOn = section(page).getByRole('button', { name: 'Turn on push for this device' });
+  const turnOn = section(page).getByRole('button', {
+    name: 'I agree, turn on push for this device',
+  });
   await turnOn.click();
   await expect(status).toHaveText('Push is on for this device.');
   const madeWith = () => page.evaluate((name) => localStorage.getItem(name), held);
@@ -157,7 +165,9 @@ test('push stays on after confirming it’s you and signing in again (ADR-0014 �
   await signIn(page, account, `/households/${id}`);
   await page.goto('/notification-settings');
   const status = section(page).getByRole('status');
-  await section(page).getByRole('button', { name: 'Turn on push for this device' }).click();
+  await section(page)
+    .getByRole('button', { name: 'I agree, turn on push for this device' })
+    .click();
   await expect(status).toHaveText('Push is on for this device.');
 
   await accounts.signedInLongAgo(account.email);
@@ -187,7 +197,9 @@ test('push on this device is off for another account signed in on it later', asy
 
   await signIn(page, account, `/households/${own}`);
   await page.goto('/notification-settings');
-  await section(page).getByRole('button', { name: 'Turn on push for this device' }).click();
+  await section(page)
+    .getByRole('button', { name: 'I agree, turn on push for this device' })
+    .click();
   await expect(section(page).getByRole('status')).toHaveText('Push is on for this device.');
   // Signing out ends the session, and push with it (ADR-0018 §2).
   await page.goto('/security');
@@ -215,7 +227,9 @@ test('a push shows on the device, and tapping it opens its page', async ({
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   await signIn(page, account, `/households/${id}`);
   await page.goto('/notification-settings');
-  await section(page).getByRole('button', { name: 'Turn on push for this device' }).click();
+  await section(page)
+    .getByRole('button', { name: 'I agree, turn on push for this device' })
+    .click();
   await expect(section(page).getByRole('status')).toHaveText('Push is on for this device.');
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
 

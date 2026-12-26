@@ -1,6 +1,10 @@
 import { addAdult, addChild, createHousehold, membership } from '@householdr/application';
 import { keptConsents, onlyGuardian } from '@householdr/application/testing';
-import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
+import {
+  createTestAccount,
+  passkeyInsteadOfPassword,
+  testSignInContext,
+} from '@householdr/auth/testing';
 import { isActionFailure, isHttpError } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { actions, load } from './+page.server';
@@ -119,7 +123,7 @@ describe('correcting a profile (ADR-0012 §6)', () => {
     });
     expect(await keptConsents(test.context.db, householdId)).toMatchObject([
       {
-        text: 'I have parental responsibility for this child, and I agree to them using Householdr.',
+        text: 'I have parental responsibility for this child, and I want them to have a child’s profile.',
         language: 'en',
       },
     ]);
@@ -129,11 +133,7 @@ describe('correcting a profile (ADR-0012 §6)', () => {
     const { locals, householdId, sam } = await founded();
     const { db, clock } = test.context;
     // The second factor that a head needs: a passkey that no device holds.
-    await db.$client.query(
-      `insert into auth.passkeys (id, user_id, public_key, credential_id, counter, device_type, backed_up)
-       values (gen_random_uuid(), $1, 'a-key', $2, 0, 'singleDevice', false)`,
-      [locals.session.accountId, crypto.randomUUID()],
-    );
+    await passkeyInsteadOfPassword(test.context, locals.session.accountId);
     const kim = await addChild(
       { db, clock, ...locals.membership, consentText: { text: 'I agree.', language: 'en' } },
       { name: 'Kim', birthDate: '2016-03-01', consent: true },

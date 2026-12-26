@@ -10,6 +10,8 @@ import { signInWithPassword } from './sign-in';
 import {
   addTestPasskey,
   createTestAccount,
+  giveTestRecoveryCodes,
+  lastTestRecoveryCode,
   testAuthenticator,
   testPasskeyFactor,
   testPasswordFactor,
@@ -153,6 +155,61 @@ describe('checking a password (ADR-0028 §3)', () => {
       await checkFactor(context, session, 'recovery-codes', testPasswordFactor(password, code)),
     ).toEqual({ ok: true });
     expect(await sessionsOf(session.accountId)).toEqual([session.id]);
+  });
+});
+
+describe('checking a password where the account has a passkey but no two-factor (ADR-0037 §1)', () => {
+  const nothing = { ok: false, error: 'incorrect-code' };
+
+  it('needs one of its recovery codes too, which works once', async () => {
+    const { session } = await withPasskey();
+    const [code] = await giveTestRecoveryCodes(context, session.accountId);
+    for (const missing of [undefined, '', '123456', 'AAAA-AAAA-AAAA-AAAA']) {
+      const factor = testPasswordFactor(password, missing);
+      expect(await checkFactor(context, session, 'add-passkey', factor)).toEqual(nothing);
+    }
+    const factor = testPasswordFactor(password, code);
+    expect(await checkFactor(context, session, 'add-passkey', factor)).toEqual({ ok: true });
+    expect(await checkFactor(context, session, 'add-passkey', factor)).toEqual(nothing);
+    expect(await sessionsOf(session.accountId)).toEqual([session.id]);
+  });
+
+  it('uses up no code with a wrong password', async () => {
+    const { session } = await withPasskey();
+    const [code] = await giveTestRecoveryCodes(context, session.accountId);
+    const wrong = testPasswordFactor('wrong', code);
+    expect(await checkFactor(context, session, 'email', wrong)).toEqual({
+      ok: false,
+      error: 'incorrect',
+    });
+    const factor = testPasswordFactor(password, code);
+    expect(await checkFactor(context, session, 'email', factor)).toEqual({ ok: true });
+  });
+
+  it('counts wrong codes as at sign-in, and turns away the next one unchecked', async () => {
+    const { session } = await withPasskey();
+    const [code] = await giveTestRecoveryCodes(context, session.accountId);
+    for (let failure = 0; failure < 6; failure += 1) {
+      const wrong = testPasswordFactor(password, 'AAAA-AAAA-AAAA-AAAA');
+      await checkFactor(context, session, 'email', wrong);
+    }
+    expect(
+      await checkFactor(context, session, 'email', testPasswordFactor(password, code)),
+    ).toMatchObject({ ok: false, error: 'wait' });
+  });
+
+  it('keeps the last code for making new ones, uncounted (ADR-0030 §1)', async () => {
+    const { session } = await withPasskey();
+    const codes = await giveTestRecoveryCodes(context, session.accountId);
+    const last = await lastTestRecoveryCode(context, session.accountId, codes);
+    const factor = testPasswordFactor(password, last);
+    for (let time = 0; time < 7; time += 1) {
+      expect(await checkFactor(context, session, 'email', factor)).toEqual({
+        ok: false,
+        error: 'last-code',
+      });
+    }
+    expect(await checkFactor(context, session, 'recovery-codes', factor)).toEqual({ ok: true });
   });
 });
 

@@ -47,8 +47,18 @@ export interface AuthSettings {
   totpKeys?: TotpKeys;
 }
 
-/** A day in seconds, the unit the library takes session lifetimes in. */
-const day = 24 * 60 * 60;
+/** After how long without use a session ends (ADR-0010 §6). */
+export const unusedSessionEnds = Temporal.Duration.from({ hours: 30 * 24 });
+
+/** The same for a child's managed account, as signing in again needs a guardian (ADR-0010 §6). */
+export const managedUnusedSessionEnds = Temporal.Duration.from({ hours: 90 * 24 });
+
+/**
+ * When a session started at `createdAt` ends, however much it is used: a year later (ADR-0037 §2).
+ * Signing in starts one, and so does confirming it's you.
+ */
+export const sessionYearEnds = (createdAt: Date) =>
+  Temporal.Instant.fromEpochMilliseconds(createdAt.getTime()).add({ hours: 365 * 24 });
 
 /**
  * How recent a sign-in must be for what asks for one, such as removing a member. An older one
@@ -152,9 +162,10 @@ export function createAuth({ db, baseUrl, secret, totpKeys, clearExpired = true 
       },
     },
     session: {
-      // A session lasts 30 days and is extended while used (ADR-0010 §6).
-      expiresIn: 30 * day,
-      updateAge: day,
+      // A session lasts 30 days (ADR-0010 §6). `currentSession` extends one in use, as the library
+      // knows no end to that (ADR-0037 §2).
+      expiresIn: unusedSessionEnds.total('seconds'),
+      disableSessionRefresh: true,
       freshAge: recentSignIn.total('seconds'),
       // The device it was started on, for the security page (ADR-0010 §6).
       additionalFields: {
@@ -207,6 +218,13 @@ export function createAuth({ db, baseUrl, secret, totpKeys, clearExpired = true 
                 ...(session.userAgent ? deviceOf(session.userAgent) : {}),
                 ipAddress: null,
                 userAgent: null,
+                // One in the place of another keeps the date that one was started (ADR-0037 §2).
+                expiresAt: new Date(
+                  Math.min(
+                    session.expiresAt.getTime(),
+                    sessionYearEnds(session.createdAt).epochMilliseconds,
+                  ),
+                ),
               },
             }),
         },
@@ -286,22 +304,6 @@ export function createAuth({ db, baseUrl, secret, totpKeys, clearExpired = true 
 }
 
 export type Auth = ReturnType<typeof createAuth>;
-
-const managedSessions = new WeakMap<Auth, Auth>();
-
-/**
- * The library as `auth` is set up, for the sessions of managed accounts: they last 90 days, extended
- * while used, because signing a child in again needs a guardian (ADR-0010 §6). The library has one
- * lifetime for every session, so theirs has a set-up of its own.
- */
-export function forManagedSessions(auth: Auth): Auth {
-  const made = managedSessions.get(auth);
-  if (made) return made;
-  const { session, ...options } = auth.options;
-  const longer: Auth = betterAuth({ ...options, session: { ...session, expiresIn: 90 * day } });
-  managedSessions.set(auth, longer);
-  return longer;
-}
 
 /** The library as `auth` is set up, with everything it reads and writes inside `tx`. */
 export async function authWithin(auth: Auth, tx: Transaction) {

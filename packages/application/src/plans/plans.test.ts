@@ -1,8 +1,9 @@
-import type { Database } from '@householdr/db';
+import { members, type Database } from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { completeOccurrence } from '../completions/complete-occurrence';
 import { addAdult } from '../households/add-adult';
+import type { HouseholdContext } from '../households/membership';
 import { draftPlan } from './draft-plan';
 import { publishPlan } from './publish-plan';
 import { plannedHousehold, type PlannedHousehold } from './testing';
@@ -639,11 +640,51 @@ describe('viewPlan (ADR-0006 §2, ADR-0007 §5)', () => {
     expect(result.nextWeek).toMatchObject({ status: 'published', publishAt: null, unassigned: [] });
     // Their own points, and nobody else's: another's would tell how hard they find a task
     // (ADR-0003 §5).
-    const [robin, alex] = result.nextWeek?.members ?? [];
+    const [alex, robin] = result.nextWeek?.members ?? [];
+    expect([alex?.name, robin?.name]).toEqual(['Alex', 'Robin']);
     expect(robin?.assignments.length).toBeGreaterThan(0);
     expect(alex?.assignments.length).toBeGreaterThan(0);
     for (const a of robin?.assignments ?? []) expect(a.cost).toBeNull();
     for (const a of alex?.assignments ?? []) expect(a.cost).toBeGreaterThan(0);
+  });
+
+  it('puts whoever looks at it first, then heads, adults and children, each by name', async () => {
+    const h = await household();
+    await chores(h);
+    const { householdId } = h;
+    const [kim] = await h.inIt((tx) =>
+      tx
+        .insert(members)
+        .values([
+          { householdId, name: 'Kim', role: 'child', birthDate: '2015-05-01' },
+          { householdId, name: 'Bo', role: 'child', birthDate: '2017-05-01' },
+          { householdId, name: 'Sam', role: 'head' },
+          { householdId, name: 'Noa', role: 'adult' },
+        ])
+        .returning({ id: members.id }),
+    );
+    if (!kim) throw new Error('No Kim');
+    await drafted(h.scheduler, week1);
+    await publishPlan(h.scheduler, { week: week1 });
+    // Wednesday of the first week, with the next one published as well.
+    h.clock.advance({ hours: 6 * 24 });
+    await drafted(h.scheduler, week2);
+    await publishPlan(h.scheduler, { week: week2 });
+    const orders = async (member: HouseholdContext['member']) => {
+      const result = await viewPlan({ ...h.head, member });
+      if (!result.ok) throw new Error('Not shown');
+      return [result.thisWeek, result.nextWeek].map((week) => week?.members.map((m) => m.name));
+    };
+    const twice = (names: string[]) => [names, names];
+    expect(await orders(h.head.member)).toEqual(
+      twice(['Robin', 'Sam', 'Alex', 'Noa', 'Bo', 'Kim']),
+    );
+    expect(await orders(h.adult.member)).toEqual(
+      twice(['Alex', 'Robin', 'Sam', 'Noa', 'Bo', 'Kim']),
+    );
+    expect(await orders({ id: kim.id, role: 'child', hasAccount: true, twoFactor: false })).toEqual(
+      twice(['Kim', 'Robin', 'Sam', 'Alex', 'Noa', 'Bo']),
+    );
   });
 
   it('shows this week’s plan once it has begun, and what nobody could take to heads only', async () => {
@@ -663,6 +704,26 @@ describe('viewPlan (ADR-0006 §2, ADR-0007 §5)', () => {
     const forAdult = await viewPlan(h.adult);
     if (!forAdult.ok) throw new Error('Not shown');
     expect(forAdult.thisWeek).toMatchObject({ status: 'published', unassigned: [] });
+  });
+
+  it('tells a head whom they act for: members without an account (ADR-0006 §4)', async () => {
+    const h = await household();
+    const { householdId } = h;
+    await h.inIt((tx) =>
+      tx
+        .insert(members)
+        .values({ householdId, name: 'Kim', role: 'child', birthDate: '2015-05-01' }),
+    );
+    await chores(h);
+    await drafted(h.scheduler);
+    await publishPlan(h.scheduler, { week: week1 });
+    const actedFor = async (context: typeof h.head) => {
+      const result = await viewPlan(context);
+      if (!result.ok) throw new Error('Not shown');
+      return result.nextWeek?.members.filter((m) => m.actsFor).map((m) => m.name);
+    };
+    expect(await actedFor(h.head)).toEqual(['Kim']);
+    expect(await actedFor(h.adult)).toEqual([]);
   });
 
   it('is refused to a profile without an account (ADR-0018 §4)', async () => {

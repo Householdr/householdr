@@ -1,5 +1,5 @@
 import { accounts, credentials, passkeys, type Database, type Transaction } from '@householdr/db';
-import { hasTwoFactors, type SignInMethods } from '@householdr/domain';
+import { codeBeside, hasTwoFactors, type CodeBeside, type SignInMethods } from '@householdr/domain';
 import { and, eq, isNotNull, ne } from 'drizzle-orm';
 import { recoveryWait } from '../accounts/recovery-wait';
 import type { Clock } from '../ports';
@@ -34,9 +34,20 @@ export async function signInMethods(
 }
 
 /**
- * Whether the account can do what only heads and guardians can: it signs in with two factors
- * (ADR-0010 §3), nobody got back into it with a recovery code in the last 7 days (ADR-0030 §2), and
- * it isn't managed, so that its address was confirmed (ADR-0010 §7, clarification).
+ * Which code the account's password, or a link e-mailed to it, needs beside it to change how the
+ * account signs in; null for none (ADR-0037 §1). This is the one place that says so.
+ */
+export async function accountCode(
+  db: Database | Transaction,
+  accountId: string,
+): Promise<CodeBeside | null> {
+  return codeBeside(await signInMethods(db, accountId));
+}
+
+/**
+ * Whether the account can do what only heads and guardians can: every way into it takes two factors
+ * (ADR-0010 §3, ADR-0037 §1), nobody got back into it with a recovery code in the last 7 days
+ * (ADR-0030 §2), and it isn't managed, so that its address was confirmed (ADR-0010 §7, clarification).
  */
 export async function hasHeadPowers(
   context: { db: Database | Transaction; clock: Clock },

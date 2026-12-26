@@ -134,6 +134,20 @@ describe('membership (ADR-0017 §2)', () => {
     expect(await membership({ db, clock }, robin, id)).toMatchObject({ twoFactor: false });
   });
 
+  it('has two factors with a password beside a passkey only once TOTP is on (ADR-0037 §1)', async () => {
+    const robin = await newAccount();
+    const id = await household(robin);
+    await addPasskey(robin);
+    expect(await membership({ db, clock }, robin, id)).toMatchObject({ twoFactor: true });
+    await addPassword(robin);
+    expect(await membership({ db, clock }, robin, id)).toMatchObject({
+      role: 'head',
+      twoFactor: false,
+    });
+    await setTotp(robin, true);
+    expect(await membership({ db, clock }, robin, id)).toMatchObject({ twoFactor: true });
+  });
+
   it('has no two factors from TOTP without a password', async () => {
     const robin = await newAccount();
     const id = await household(robin);

@@ -153,21 +153,21 @@ describe('the new-password page (ADR-0010 §8)', () => {
     const { email, token } = await linked();
     expect(await opened(token)).toEqual({
       account: email,
-      code: false,
+      code: null,
       undoes: false,
       first: false,
       passkey: false,
     });
     expect(await opened('not-a-token')).toEqual({
       account: null,
-      code: false,
+      code: null,
       undoes: false,
       first: false,
       passkey: false,
     });
     expect(await opened(undefined)).toEqual({
       account: null,
-      code: false,
+      code: null,
       undoes: false,
       first: false,
       passkey: false,
@@ -175,7 +175,7 @@ describe('the new-password page (ADR-0010 §8)', () => {
     await submit(token, newPassword);
     expect(await opened(token)).toEqual({
       account: null,
-      code: false,
+      code: null,
       undoes: false,
       first: false,
       passkey: false,
@@ -186,7 +186,7 @@ describe('the new-password page (ADR-0010 §8)', () => {
     const { email, token } = await linked(false, true);
     expect(await opened(token)).toEqual({
       account: email,
-      code: false,
+      code: 'recovery',
       undoes: false,
       first: false,
       passkey: true,
@@ -256,14 +256,14 @@ describe('the new-password page with two-factor on (ADR-0010 §8)', () => {
     const { email, token } = await linked(true);
     expect(await opened(token)).toEqual({
       account: email,
-      code: true,
+      code: 'either',
       undoes: false,
       first: false,
       passkey: false,
     });
     expect(await opened('not-a-token')).toEqual({
       account: null,
-      code: false,
+      code: null,
       undoes: false,
       first: false,
       passkey: false,
@@ -288,7 +288,7 @@ describe('the new-password page with two-factor on (ADR-0010 §8)', () => {
     for (const { remove } of [missing, refused]) expect(remove).not.toHaveBeenCalled();
     expect(await opened(token)).toEqual({
       account: email,
-      code: true,
+      code: 'either',
       undoes: false,
       first: false,
       passkey: false,

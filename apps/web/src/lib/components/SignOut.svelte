@@ -13,7 +13,8 @@
   let { childrenStay }: Props = $props();
 </script>
 
-<footer class="mx-auto flex w-full max-w-lg flex-col gap-3 px-4 pb-12">
+<!-- In line with the page above it, whose column may be narrow. -->
+<footer class="mx-auto flex w-full max-w-lg flex-col gap-3 px-4 pb-12 [main.max-w-sm~&]:max-w-sm">
   {#if childrenStay}
     <p>{m['security.children-stay']()}</p>
   {/if}

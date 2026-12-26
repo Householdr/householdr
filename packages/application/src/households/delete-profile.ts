@@ -3,10 +3,11 @@ import {
   inHousehold,
   members,
   parentalConsents,
+  type Database,
   type Transaction,
 } from '@householdr/db';
 import { can, type Member } from '@householdr/domain';
-import { and, eq, or, sql } from 'drizzle-orm';
+import { and, eq, ne, or, sql, type SQL } from 'drizzle-orm';
 import * as v from 'valibot';
 import {
   askOthers,
@@ -17,13 +18,15 @@ import {
   type NotAsked,
 } from '../accounts/guardian-requests';
 import { notifyMembershipEnded } from '../notifications/notify';
-import { planningOf } from '../plans/planning';
+import { planningOf, type Planning } from '../plans/planning';
+import type { Clock } from '../ports';
 import { seen, shareColumns, type ShareRow } from '../shares/member-share';
 import { changeLog } from './change-log';
+import { closeHousehold, isClosed } from './closing';
 import { emptyProfile } from './empty-profile';
 import { endMembership } from './end-membership';
 import { isCurrentMember, isDeletableFormer } from './former-members';
-import { anotherGuardianHasASay, othersWithASay } from './guardians';
+import { anotherGuardianHasASay, guardiansWithASay, othersWithASay } from './guardians';
 import { whom, type RemovingContext } from './remove-member';
 
 /**
@@ -33,21 +36,52 @@ import { whom, type RemovingContext } from './remove-member';
 export const mayDelete = (actor: Member, row: ShareRow & { hadAccount: boolean }) =>
   !row.hadAccount && can(actor, { action: 'profile.delete', member: seen(row) });
 
-/**
- * Member `id` of the household now, or a former member who never had an account (ADR-0012 §6,
- * clarification), locked until the transaction ends.
- */
-async function lockedDeletable(tx: Transaction, id: string) {
+/** Member `id` of the household, now or before, if `which` holds, locked until the transaction ends. */
+async function lockedProfile(tx: Transaction, id: string, which: SQL | undefined) {
   const [row] = await tx
     .select({
       ...shareColumns,
       hadAccount: members.hadAccount,
+      formerAccountId: members.formerAccountId,
       former: sql<boolean>`${members.leftAt} is not null`,
     })
     .from(members)
-    .where(and(eq(members.id, id), or(isCurrentMember, isDeletableFormer)))
+    .where(and(eq(members.id, id), which))
     .for('update');
   return row;
+}
+
+/**
+ * Member `id` of the household now, or a former member who never had an account (ADR-0012 §6,
+ * clarification), locked until the transaction ends.
+ */
+const lockedDeletable = (tx: Transaction, id: string) =>
+  lockedProfile(tx, id, or(isCurrentMember, isDeletableFormer));
+
+/** Deletes the profile in `row`, which its caller locked: by head `by`, or else by the operator. */
+async function endProfile(
+  tx: Transaction,
+  ending: { householdId: string; planning: Planning; now: Temporal.Instant },
+  row: ShareRow & { former: boolean },
+  by?: string,
+) {
+  if (row.former) {
+    await emptyProfile(tx, ending, row);
+    return;
+  }
+  // Only a profile with history is still there after its membership ended.
+  await emptyProfile(tx, ending, row, () =>
+    endMembership(tx, ending, row.id, {
+      showsName: false,
+      ...(by === undefined ? {} : { removedBy: by }),
+    }),
+  );
+  const { householdId, now: at } = ending;
+  await notifyMembershipEnded(
+    tx,
+    { householdId, at, ...(by === undefined ? {} : { actor: by }) },
+    row.id,
+  );
 }
 
 /** Why a profile isn't deleted, or shown to be. */
@@ -209,14 +243,71 @@ export async function deleteProfile(
     // Logged first, while the profile is there to be named.
     if (row.former) await log('profile.deleted', null);
     else await log('member.removed', row.id);
-    const ending = { householdId, planning, now };
-    // Only a profile with history is still there after its membership ended.
-    const end = () =>
-      endMembership(tx, ending, row.id, { showsName: false, removedBy: context.member.id });
-    await emptyProfile(tx, ending, row, row.former ? undefined : end);
-    if (!row.former) {
-      await notifyMembershipEnded(tx, { householdId, at: now, actor: context.member.id }, row.id);
-    }
+    await endProfile(tx, { householdId, planning, now }, row, context.member.id);
     return row.former ? { ok: true, former: true } : { ok: true };
+  });
+}
+
+/** Whose profile the operator deletes, and in which household. */
+const profileNamed = v.object({
+  household: v.pipe(v.string(), v.uuid()),
+  ...whom.entries,
+});
+
+type DeleteByOperatorResult =
+  | {
+      ok: true;
+      /** Whether it is a former member's. */
+      former: boolean;
+      /** Whether an account was linked to it before. */
+      hadAccount: boolean;
+      /** How many parental consent records are kept (ADR-0012 §5, clarifications). */
+      consents: number;
+      /** The accounts of the child's guardians with a say (ADR-0029), for the operator to hear. */
+      guardians: string[];
+    }
+  /** No such profile in that household, or one that is deleted already. */
+  | { ok: false; error: 'not-found' }
+  /**
+   * An account is linked to it, so its holder does this in the app: a member's, or a former member's
+   * that is still there, and has the choice how the household shows them (ADR-0018 §2).
+   */
+  | { ok: false; error: 'has-account' };
+
+/**
+ * The operator deletes the profile of someone who has no account and objects to it (ADR-0012 §6,
+ * clarification): what is left is what a head's deleting leaves. It may have had an account, unlike
+ * one that a head deletes, as it is the person's own wish. So it goes as leaving does (ADR-0018 §2,
+ * §8): the heads are told that a membership ended, and nothing is logged. Whether a guardian
+ * disagrees is the operator's to find out. It changes nothing with `preview`.
+ */
+export async function deleteProfileByOperator(
+  context: { db: Database; clock: Clock },
+  input: unknown,
+  { preview }: { preview: boolean },
+): Promise<DeleteByOperatorResult> {
+  const parsed = v.safeParse(profileNamed, input);
+  if (!parsed.success) return { ok: false, error: 'not-found' };
+  const { household: householdId, member } = parsed.output;
+  return inHousehold(context.db, householdId, async (tx): Promise<DeleteByOperatorResult> => {
+    const [household] = await tx.select({ id: households.id }).from(households);
+    if (!household) return { ok: false, error: 'not-found' };
+    const planning = await planningOf(tx, { lock: true });
+    // One that is deleted already has no name.
+    const row = await lockedProfile(tx, member, ne(members.name, ''));
+    if (!row) return { ok: false, error: 'not-found' };
+    if (row.accountId !== null || row.formerAccountId !== null) {
+      return { ok: false, error: 'has-account' };
+    }
+    const consents = await tx.$count(parentalConsents, eq(parentalConsents.memberId, row.id));
+    const guardians = (await guardiansWithASay(tx, row.id)).map(({ account }) => account);
+    if (!preview) {
+      const now = context.clock.now();
+      await endProfile(tx, { householdId, planning, now }, row);
+      // In one closed already, this clears what closing clears, and keeps the moment it closed.
+      if (await isClosed(tx)) await closeHousehold(tx, now, null);
+    }
+    const { former, hadAccount } = row;
+    return { ok: true, former, hadAccount, consents, guardians };
   });
 }

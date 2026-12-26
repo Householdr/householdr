@@ -7,7 +7,8 @@
 
   /**
    * What a change to how the account signs in asks for, in the form that makes it (ADR-0028 §3):
-   * the current password, with a code while two-factor is on, or one of the account's passkeys.
+   * the current password, or one of the account's passkeys. With `code`, the password needs a code
+   * too: a recovery code, or `either` that or one from the app (ADR-0037 §1).
    * It ends with the button that sends the change, labelled `submit`. With `passkey`, a button asks
    * for a passkey and hands the form to `onpasskey`, to send it with the passkey's answer; for an
    * account without a password, that is the button that sends the change. Where the browser can't
@@ -27,7 +28,7 @@
   }: {
     id: string;
     password: boolean;
-    code: boolean;
+    code: 'either' | 'recovery' | null;
     passkey: boolean | null;
     submit: string;
     onpasskey: (form: HTMLFormElement | null) => void;
@@ -70,11 +71,15 @@
     </div>
     {#if code}
       <div class="flex flex-col gap-2">
-        <Label for="{id}-code">{m['security.factor-code']()}</Label>
+        <Label for="{id}-code">
+          {code === 'recovery' ? m['security.factor-recovery-code']() : m['security.factor-code']()}
+        </Label>
         <Input
           id="{id}-code"
           name="factor-code"
           autocomplete="one-time-code"
+          autocapitalize="none"
+          spellcheck="false"
           required
           data-factor
           aria-invalid={codeProblem ? true : undefined}

@@ -1,5 +1,11 @@
 import type { BreachCheck } from '@householdr/adapters';
-import { recoveryWait, type Logger } from '@householdr/application';
+import {
+  accountCode,
+  recoveryWait,
+  type Clock,
+  type CodeBeside,
+  type Logger,
+} from '@householdr/application';
 import {
   accounts,
   countAllowed,
@@ -7,7 +13,9 @@ import {
   forgetCount,
   withdrawAttempt,
   type CountedAttempt,
+  type Database,
   type JobQueue,
+  type Transaction,
 } from '@householdr/db';
 import { isAPIError } from 'better-auth/api';
 import { and, eq } from 'drizzle-orm';
@@ -27,7 +35,7 @@ import { giveFirstRecoveryCodes, type NewCodes } from './recovery-codes';
 import type { Client, SignInContext } from './sign-in';
 import { knowOnlyThisBrowser } from './known-browsers';
 import { checkOwnCode } from './two-factor-codes';
-import { countCodeAttempt, eitherCode, twoFactorOn } from './two-factor-sign-in';
+import { countCodeAttempt, eitherCode } from './two-factor-sign-in';
 import { hasNoWayIn } from './ways-in';
 
 /** What resetting a password needs from the app. */
@@ -101,28 +109,42 @@ export async function linkAccount(
 /**
  * What the reset link with `token` is for and asks for, if it still works, so a page can say before
  * a new password is typed: its account's address, where the link was e-mailed, whether a code is
- * needed too, as the account has two-factor on (ADR-0010 §8), and whether it undoes a recovery with
- * a code (ADR-0030 §2). They show only to someone who holds a link that works. Null for a link that
- * doesn't.
+ * needed too and which (ADR-0037 §1), and whether it undoes a recovery with a code (ADR-0030 §2).
+ * They show only to someone who holds a link that works. Null for a link that doesn't.
  */
 export async function resetLink(
   context: Pick<SignInContext, 'auth' | 'db' | 'clock'>,
   token: string | undefined,
-): Promise<{ email: string; code: boolean; undoes: boolean } | null> {
+): Promise<{ email: string; code: CodeBeside | null; undoes: boolean } | null> {
   const link = await linkAccount(context, token);
   if (!link) return null;
   const [account] = await context.db
-    .select({ email: accounts.email, code: accounts.twoFactorEnabled })
+    .select({ email: accounts.email })
     .from(accounts)
     .where(eq(accounts.id, link.accountId));
   if (!account) return null;
   const undoes = !link.byCode && (await recoveryWait(context, link.accountId)) !== null;
-  return { ...account, code: account.code && !link.byCode, undoes };
+  return { ...account, code: await codeForLink(context, link), undoes };
+}
+
+/**
+ * Which code the link needs beside it (ADR-0037 §1): what the account's ways of signing in ask for.
+ * Not one that a recovery code was given for, and one that undoes a recovery only asks with
+ * two-factor on, as whoever recovered may have the codes (ADR-0030 §2).
+ */
+export async function codeForLink(
+  context: { db: Database | Transaction; clock: Clock },
+  { accountId, byCode }: ResetLink,
+): Promise<CodeBeside | null> {
+  if (byCode) return null;
+  const code = await accountCode(context.db, accountId);
+  if (code === 'recovery' && (await recoveryWait(context, accountId))) return null;
+  return code;
 }
 
 /** Why what a reset link does wasn't done, for want of a right code (ADR-0010 §8). */
 export type LinkCodeFailure =
-  /** The account has two-factor on, and no code came (ADR-0010 §8). */
+  /** The account has two-factor on or a passkey, and no code came (ADR-0037 §1). */
   | { ok: false; error: 'needs-code' }
   /** The code is wrong, used already, or not a code at all. */
   | { ok: false; error: 'incorrect-code' }
@@ -132,16 +154,16 @@ export type LinkCodeFailure =
 type LinkCode = v.InferOutput<typeof eitherCode>;
 
 /**
- * The code that came with a reset link, not checked yet; none if its account has no two-factor on,
- * or a recovery code got this far. It is asked for only once the link is known to work, so it shows
- * nothing to anyone else.
+ * The code that came with a reset link, not checked yet; none if the link needs none
+ * (`codeForLink`). It is asked for only once the link is known to work, so it shows nothing to
+ * anyone else.
  */
 export async function linkCode(
-  context: Pick<SignInContext, 'db'>,
-  { accountId, byCode }: ResetLink,
+  context: Pick<SignInContext, 'db' | 'clock'>,
+  link: ResetLink,
   input: unknown,
 ): Promise<{ ok: true; code?: LinkCode } | LinkCodeFailure> {
-  if (byCode || !(await twoFactorOn(context, accountId))) return { ok: true };
+  if (!(await codeForLink(context, link))) return { ok: true };
   const typed = typeof input === 'string' ? input.trim() : '';
   if (typed === '') return { ok: false, error: 'needs-code' };
   const parsed = v.safeParse(eitherCode, typed);
@@ -176,6 +198,9 @@ export async function checkLinkCode(
   return { ok: true, counted: { key, attempt: attempt.counted }, ...newCodes };
 }
 
+/** The link came to need a code while it was used, thrown so that the transaction keeps nothing. */
+class CodeNeeded extends Error {}
+
 export type NewPasswordResult =
   | ({ ok: true } & NewCodes)
   /** At least 12 characters and at most 128 (ADR-0010 §2). */
@@ -188,10 +213,9 @@ export type NewPasswordResult =
 
 /**
  * Sets a new password with the token of a reset link (ADR-0010 §8). If the account has two-factor
- * on, it also needs a code from the app or a recovery code, so a stolen mailbox alone is not
- * enough. The code is checked before the link is used or anything changes: a wrong one leaves the
- * link working until it expires, and counts towards the same waits as wrong codes at sign-in
- * (§2, clarification); a right one works once, as at sign-in. The new password ends every session
+ * on or a passkey, it also needs a code from the app or a recovery code (ADR-0037 §1). The code is
+ * checked before the link is used or anything changes: a wrong one leaves the link working until it
+ * expires, and counts towards the same waits as wrong codes at sign-in (§2, clarification); a right one works once, as at sign-in. The new password ends every session
  * of the account and a change of its address under way, uses up the recovery code that came in the
  * link's place (ADR-0030 §1), forgets the failed sign-ins of its e-mail
  * address and the wrong codes of the account, and e-mails the member that the password was changed.
@@ -229,6 +253,10 @@ export async function setNewPassword(
       await forgetEmailChanges(tx, accountId);
       // From here on no session starts, and a change that puts one in place of another is done.
       await holdAccount(tx, accountId);
+      // A passkey or two-factor may have come since, or the 7 days of a recovery may be over.
+      if (!typed.code && (await codeForLink({ db: tx, clock: context.clock }, link))) {
+        throw new CodeNeeded('The link needs a code by now.');
+      }
       const first = await hasNoWayIn(tx, accountId);
       // The library works through this transaction too, and ends every session as it writes the
       // password. A link that is gone undoes all of it.
@@ -260,6 +288,7 @@ export async function setNewPassword(
   } catch (error) {
     // Whatever went wrong, the code was right: that was no failure.
     if (counted) await withdrawAttempt(context.db, counted.attempt, counted.key);
+    if (error instanceof CodeNeeded) return { ok: false, error: 'needs-code' };
     // The link went in the meantime.
     const gone =
       error instanceof AccountGone ||

@@ -1,6 +1,5 @@
 import { createOTP } from '@better-auth/utils/otp';
 import {
-  accounts,
   countAllowed,
   countAttempt,
   forgetCount,
@@ -136,15 +135,6 @@ export async function appSecret(
   if (!row) return null;
   const { secretConfig } = await context.auth.$context;
   return symmetricDecrypt({ key: secretConfig, data: row.secret });
-}
-
-/** Whether the account has two-factor on, so a password alone doesn't sign in to it. */
-export async function twoFactorOn(context: Pick<SignInContext, 'db'>, accountId: string) {
-  const [account] = await context.db
-    .select({ on: accounts.twoFactorEnabled })
-    .from(accounts)
-    .where(eq(accounts.id, accountId));
-  return account?.on ?? false;
 }
 
 /**

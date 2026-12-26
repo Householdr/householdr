@@ -1,5 +1,6 @@
 import type { Page, TestInfo } from '@playwright/test';
 import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { unfold } from './plan';
 
 // A head has what a child does wait for approval (ADR-0006 §4): turned on per child, shown to the
 // child and to heads who can approve it, and approved or opened again on a page of its own. Two
@@ -90,6 +91,10 @@ for (const javaScriptEnabled of [true, false]) {
 
         // The head sees it in the plan, which leads to where they approve it.
         await page.goto(`/households/${id}/plan`);
+        const week = page.getByRole('region', { name: /^This week: / });
+        const kims = week.getByRole('region', { name: 'Kim' });
+        await expect(kims).toContainText('2 wait for approval');
+        await unfold(kims);
         await expect(page.getByText('This counts once a head approves it.')).toHaveCount(2);
         await page.getByRole('link', { name: 'Approval of children’s tasks' }).click();
         const list = page.getByRole('list', { name: 'Waiting for approval' });

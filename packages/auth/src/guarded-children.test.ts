@@ -18,7 +18,12 @@ import {
   signOutChildsDevice,
   type GuardedChangeResult,
 } from './guarded-children';
-import { createTestAccount, testSessionOf, testSignInContext } from './testing';
+import {
+  createTestAccount,
+  passkeyInsteadOfPassword,
+  testSessionOf,
+  testSignInContext,
+} from './testing';
 
 // What a guardian sees and does of their children's managed accounts (ADR-0010 §7, §9, ADR-0018 §6),
 // on a real database (TEST-11).
@@ -38,10 +43,7 @@ const adult = async ({ twoFactor = true } = {}) => {
   const email = `guardian-${String(++next)}@example.org`;
   const id = await createTestAccount(test.context.auth, { email, password: 'correct horse' });
   if (twoFactor) {
-    await test.context.db.insert(passkeys).values({
-      ...{ userId: id, publicKey: 'a-key-no-device-holds', credentialID: crypto.randomUUID() },
-      ...{ counter: 0, deviceType: 'singleDevice', backedUp: false },
-    });
+    await passkeyInsteadOfPassword(test.context, id);
   }
   return id;
 };

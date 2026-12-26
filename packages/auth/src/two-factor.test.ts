@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { createHousehold } from '@householdr/application';
-import { recordingLogger } from '@householdr/application/testing';
+import { lockWaits, managedTestAccount, recordingLogger } from '@householdr/application/testing';
 import {
   accountEmails,
   accounts,
@@ -14,8 +14,15 @@ import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createAuth } from './auth';
 import type { Cookie } from './cookies';
+import {
+  approveDevice,
+  askedToSignIn,
+  askToSignIn,
+  collectSession,
+  findAskingDevice,
+} from './device-sign-in';
 import { accountPasskeys, removePasskey } from './passkeys';
-import { currentSession, sessionCookie, type Session } from './sessions';
+import { currentSession, sessionCookie, sessionStands, type Session } from './sessions';
 import { signInWithPassword } from './sign-in';
 import {
   addTestPush,
@@ -26,6 +33,7 @@ import {
   testAuthenticator,
   testPasskeyFactor,
   testPasswordFactor,
+  testSessionOf,
   testSignInContext,
   totpCode,
   turnOnTestTwoFactor,
@@ -313,6 +321,91 @@ describe('turning two-factor on (ADR-0010 §2)', () => {
       .from(sessions)
       .where(eq(sessions.userId, person.session.accountId));
     expect(rows).toEqual([{ id: on.session.id, browser: 'Firefox', system: 'Linux' }]);
+  });
+
+  it('signs the account’s other devices out, and lets no approval be collected (ADR-0037 §1)', async () => {
+    const [person, someone] = [await signedIn(), await signedIn()];
+    const { email, session } = person;
+    const other = await signInWithPassword(test.context, { email, password }, client);
+    if (!other.ok) throw new Error(other.error);
+    const asked = await askToSignIn(context, undefined, client);
+    if (!asked.ok) throw new Error(asked.error);
+    const secret = asked.cookie.value;
+    const shown = await askedToSignIn(context, secret);
+    const found = await findAskingDevice(context, session, shown?.code);
+    if (!found.ok) throw new Error(found.error);
+    const approved = await approveDevice(
+      context,
+      session,
+      { device: found.device.id, account: 'own' },
+      client,
+    );
+    expect(approved).toEqual({ ok: true });
+
+    const factor = testPasswordFactor(password);
+    const on = await turnOnTestTwoFactor(context, session, person.cookie, factor);
+    expect(await collectSession(context, secret, client)).toMatchObject({ ok: false });
+    const left = await test.context.db
+      .select({ id: sessions.id })
+      .from(sessions)
+      .where(eq(sessions.userId, session.accountId));
+    expect(left).toEqual([{ id: on.session.id }]);
+    expect(await sessionStands(test.context, someone.session)).toBe(true);
+  });
+
+  it('leaves the devices of a child whose guardian turns it on signed in (ADR-0037 §1)', async () => {
+    const guardian = await signedIn();
+    const { auth, db } = test.context;
+    const guardians = [guardian.session.accountId];
+    const child = await testSessionOf(auth, await managedTestAccount(db, { guardians }));
+    const factor = testPasswordFactor(password);
+    await turnOnTestTwoFactor(context, guardian.session, guardian.cookie, factor);
+    expect(await sessionStands(test.context, child.session)).toBe(true);
+  });
+
+  it('keeps the other devices signed in while it isn’t finished', async () => {
+    const person = await signedIn();
+    const other = await signInWithPassword(test.context, { email: person.email, password }, client);
+    if (!other.ok) throw new Error(other.error);
+    const started = await startTwoFactor(context, person.session);
+    if (!started.ok) throw new Error(started.error);
+    const { key } = started.setup;
+    const headers = headersWith(person.cookie);
+    const wrong = String((Number(totpCode(key)) + 1) % 1_000_000).padStart(6, '0');
+    const factor = testPasswordFactor(password);
+    const input = { key, code: wrong };
+    expect((await finishTwoFactor(context, person.session, headers, input, factor)).ok).toBe(false);
+    const found = await currentSession(test.context.auth, headersWith(...other.cookies));
+    expect(found.session).not.toBeNull();
+  });
+
+  it('asks a sign-in under way with only the password for a code too (ADR-0037 §1)', async () => {
+    const { session, cookie, email } = await signedIn();
+    // Turning it on has done its work, and waits to queue its e-mail.
+    const [written, goOn] = [Promise.withResolvers<null>(), Promise.withResolvers<null>()];
+    const send = queue.send.bind(queue);
+    vi.spyOn(queue, 'send').mockImplementationOnce(async (...args: Parameters<typeof send>) => {
+      written.resolve(null);
+      await goOn.promise;
+      return send(...args);
+    });
+    const turningOn = turnOnTestTwoFactor(context, session, cookie, testPasswordFactor(password));
+    let signingIn;
+    try {
+      await Promise.race([written.promise, turningOn]);
+      signingIn = signInWithPassword(test.context, { email, password }, client);
+      await expect.poll(() => lockWaits(context.db), { timeout: 4_000 }).toBe(1);
+    } finally {
+      goOn.resolve(null);
+      vi.restoreAllMocks();
+    }
+    const [on, signedInAs] = await Promise.all([turningOn, signingIn]);
+    expect(signedInAs).toMatchObject({ ok: false, error: 'needs-code' });
+    const left = await test.context.db
+      .select({ id: sessions.id })
+      .from(sessions)
+      .where(eq(sessions.userId, session.accountId));
+    expect(left).toEqual([{ id: on.session.id }]);
   });
 
   it('asks for a factor to finish, however recent the sign-in (ADR-0028 §3)', async () => {
@@ -1036,25 +1129,28 @@ describe('two changes to two-factor at the same moment', () => {
     ]);
   });
 
-  it('finishes turning it on, and then turns it off', async () => {
+  // The other device is signed out by then, and its password alone is no factor any more (ADR-0037 §1).
+  const tooLate = { status: 'fulfilled', value: { ok: false, error: 'incorrect-code' } };
+
+  it('finishes turning it on, and then no longer turns it off from the other device', async () => {
     const { other, finish } = await finishing();
     expect(
       await meetingMidway(test.context.db, finish, () =>
         turnOffTwoFactor(context, other, testPasswordFactor(password)),
       ),
-    ).toMatchObject([done, done]);
-    expect(await accountTwoFactor(context, other)).toEqual({ on: false });
-    expect(await waiting(other.accountId)).toEqual(['two-factor-on', 'two-factor-off']);
+    ).toMatchObject([done, tooLate]);
+    expect(await accountTwoFactor(context, other)).toEqual({ on: true });
+    expect(await waiting(other.accountId)).toEqual(['two-factor-on']);
   });
 
-  it('finishes turning it on, and then makes new recovery codes', async () => {
+  it('finishes turning it on, and then no longer makes new recovery codes there', async () => {
     const { other, finish } = await finishing();
     expect(
       await meetingMidway(test.context.db, finish, () =>
         replaceRecoveryCodes(context, other, testPasswordFactor(password)),
       ),
-    ).toMatchObject([done, done]);
+    ).toMatchObject([done, tooLate]);
     expect(await accountTwoFactor(context, other)).toEqual({ on: true });
-    expect(await waiting(other.accountId)).toEqual(['two-factor-on', 'recovery-codes-changed']);
+    expect(await waiting(other.accountId)).toEqual(['two-factor-on']);
   });
 });

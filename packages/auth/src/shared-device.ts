@@ -1,6 +1,7 @@
 import { accounts, sessions, type Database, type Transaction } from '@householdr/db';
 import { and, eq, inArray } from 'drizzle-orm';
 import * as v from 'valibot';
+import { managedUnusedSessionEnds } from './auth';
 import type { Cookie } from './cookies';
 import { forgetAddingConfirmation } from './passkeys';
 import { replaceSession, sessionCookie, type Session, type SessionsContext } from './sessions';
@@ -15,9 +16,6 @@ export const restingCookie = '__Host-householdr.resting';
 
 /** The most children on one device, the one using it included: what fits in a cookie with room. */
 export const mostOnDevice = 10;
-
-/** As long as a session that nobody uses lasts for a managed account (ADR-0010 §6). */
-const restingFor = Temporal.Duration.from({ hours: 90 * 24 });
 
 /** Between two sessions in the cookie. No signed session has one. */
 const between = '~';
@@ -115,7 +113,10 @@ export const restingOnDevice = async (
 const cookieOf = (resting: Resting[]): Cookie => ({
   name: restingCookie,
   value: resting.map(({ value }) => value).join(between),
-  options: { ...options, maxAge: resting.length > 0 ? restingFor.total('seconds') : 0 },
+  options: {
+    ...options,
+    maxAge: resting.length > 0 ? managedUnusedSessionEnds.total('seconds') : 0,
+  },
 });
 
 /** The browser's children once the one using it rests too, the last to use it first. */

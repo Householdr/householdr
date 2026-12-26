@@ -11,6 +11,7 @@ import { managedTestAccount, onlyGuardian, recordingLogger } from '@householdr/a
 import type { PasskeysContext, Session } from '@householdr/auth';
 import {
   createTestAccount,
+  passkeyInsteadOfPassword,
   startTestQueue,
   testSessionOf,
   testSignInContext,
@@ -45,11 +46,7 @@ const adult = async ({ twoFactor = true } = {}) => {
   const email = `guardian-${String(++next)}@example.org`;
   const id = await createTestAccount(context.auth, { email, password: 'correct horse battery' });
   if (twoFactor) {
-    await context.db.$client.query(
-      `insert into auth.passkeys (id, user_id, public_key, credential_id, counter, device_type, backed_up)
-       values (gen_random_uuid(), $1, 'a-key', $2, 0, 'singleDevice', false)`,
-      [id, email],
-    );
+    await passkeyInsteadOfPassword(context, id);
   }
   return (await testSessionOf(context.auth, id)).session;
 };

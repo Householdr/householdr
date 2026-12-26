@@ -74,7 +74,7 @@ export const actions = {
       version: Number(form.get('version')),
     };
     // The sentence the page showed beside the box, never words the browser sends (ADR-0010 §9).
-    const consentText = { text: m['household.child-consent'](), language: getLocale() };
+    const consentText = { text: m['profile.child-consent'](), language: getLocale() };
     const result = await correctProfile(
       { ...context, consentText, ...(form.has('ask') && asker(locals, context)) },
       { member: params.member, ...values },

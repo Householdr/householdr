@@ -38,6 +38,7 @@ import { confirmAddingPasskey } from './passkeys';
 import { currentSession, signOutOtherDevices, type Session } from './sessions';
 import {
   createTestAccount,
+  passkeyInsteadOfPassword,
   startTestQueue,
   testPasswordFactor,
   testSessionOf,
@@ -83,14 +84,7 @@ const adult = async ({ twoFactor = true } = {}) => {
   const email = `person-${String(++next)}@example.org`;
   const id = await createTestAccount(context.auth, { email, password: 'correct horse battery' });
   if (twoFactor) {
-    await context.db.insert(passkeys).values({
-      userId: id,
-      publicKey: 'a-key-no-device-holds',
-      credentialID: crypto.randomUUID(),
-      counter: 0,
-      deviceType: 'singleDevice',
-      backedUp: false,
-    });
+    await passkeyInsteadOfPassword(context, id);
   }
   const { session } = await testSessionOf(context.auth, id);
   // Signed in by themselves just now, not by an approval.
@@ -482,6 +476,20 @@ describe('a child’s device once it is signed in', () => {
     }
     await left(-1);
     expect((await currentSession(context.auth, headers)).session).toBeNull();
+  });
+
+  it('is approved again after a year, however much it is used (ADR-0037 §2)', async () => {
+    const { session, headers } = await collect((await withTablet()).secret);
+    const used = async (age: number) => {
+      const createdAt = new Date(Date.now() - age * 86_400_000);
+      const expiresAt = new Date(Date.now() + 86_400_000);
+      const row = eq(sessions.id, session.id);
+      await context.db.update(sessions).set({ createdAt, expiresAt }).where(row);
+      const { cookies } = await currentSession(context.auth, headers);
+      return [await expiry(session.id), Math.round((cookies[0]?.options.maxAge ?? 0) / 86_400)];
+    };
+    expect(await used(270)).toEqual([90, 90]);
+    expect(await used(300)).toEqual([65, 65]);
   });
 
   it('can add a passkey for 10 minutes, as the guardian just approved it (§7)', async () => {

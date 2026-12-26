@@ -33,7 +33,12 @@ import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { answerRequest } from './guardian-requests';
 import type { Session } from './sessions';
-import { createTestAccount, testSessionOf, testSignInContext } from './testing';
+import {
+  createTestAccount,
+  passkeyInsteadOfPassword,
+  testSessionOf,
+  testSignInContext,
+} from './testing';
 
 // What the guardians of a child decide together (ADR-0029, ADR-0033), on a real database
 // (TEST-11).
@@ -56,10 +61,7 @@ const adult = async (): Promise<Guardian> => {
   const { auth, db } = test.context;
   const email = `guardian-${String(++next)}@example.org`;
   const id = await createTestAccount(auth, { email, password: 'correct horse' });
-  await db.insert(passkeys).values({
-    ...{ userId: id, publicKey: 'a-key-no-device-holds', credentialID: crypto.randomUUID() },
-    ...{ counter: 0, deviceType: 'singleDevice', backedUp: false },
-  });
+  await passkeyInsteadOfPassword(test.context, id);
   const { session } = await testSessionOf(auth, id);
   // Signed in here, not from another device, which would have to be confirmed first.
   await db.update(sessions).set({ approved: false }).where(eq(sessions.id, session.id));

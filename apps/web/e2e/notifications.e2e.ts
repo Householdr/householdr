@@ -1,5 +1,6 @@
 import { calendarDays } from '../src/lib/intl';
 import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { toggleChoices } from './plan';
 
 // A member's own notifications from a household, newest first, each a link to the plan it is
 // about, which nobody else sees (ADR-0014 §7, clarification): heads hear that a draft is ready,
@@ -126,9 +127,10 @@ test('a member hears of a swap offered to them, and its proposer of the answer',
     const other = await device.newPage();
     await signIn(other, alex, `/households/${id}`);
     await other.goto(`/households/${id}/plan`);
-    const swap = other.locator('details').filter({ hasText: 'Swap or hand off' }).first();
+    const swap = other.getByRole('listitem').filter({ hasText: 'Swap or hand off' }).first();
+    await toggleChoices(swap);
     await swap.getByText('Swap or hand off').click();
-    await swap.getByLabel('Offer it to').selectOption({ label: 'Robin, for nothing in return' });
+    await swap.getByLabel('Offer it for').selectOption({ label: 'Nothing in return, to Robin' });
     await swap.getByRole('button', { name: /^Offer: Dishes/ }).click();
     await expect(other.getByText('Dishes is offered. It moves once they accept.')).toBeVisible();
 
@@ -140,6 +142,12 @@ test('a member hears of a swap offered to them, and its proposer of the answer',
       .getByRole('link', { name: 'Alex offers you Dishes, for nothing in return.' });
     await expect(offered).toBeVisible();
     await expectAccessible(page, 'a swap offered');
+    // Down to its lower edge, it is the link that is pressed, not the day under it (UI-8).
+    const pressed = await offered.evaluate((link) => {
+      const { left, bottom } = link.getBoundingClientRect();
+      return document.elementFromPoint(left + 5, bottom - 2) === link;
+    });
+    expect(pressed).toBe(true);
     await offered.click();
     await expect(page).toHaveURL(`/households/${id}/plan`);
     await page.getByRole('button', { name: 'Accept' }).click();

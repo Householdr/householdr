@@ -14,6 +14,7 @@ import {
   addTestPasskey,
   createTestAccount,
   startTestQueue,
+  testCodeFactor,
   testPasswordFactor,
   testSignInContext,
   totpCode,
@@ -89,9 +90,10 @@ const changes: Record<string, () => Promise<Person & { change: () => Promise<{ o
       const { session, cookie } = person;
       await addTestPasskey(context, session, cookie, client, factor);
       const [passkey] = await accountPasskeys(context, session);
+      const withCode = await testCodeFactor(context, session.accountId, password);
       return {
         ...person,
-        change: () => removePasskey(context, session, { passkey: passkey?.id }, factor),
+        change: () => removePasskey(context, session, { passkey: passkey?.id }, withCode),
       };
     },
     'turning two-factor on': async () => {

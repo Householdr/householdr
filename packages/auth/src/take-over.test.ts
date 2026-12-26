@@ -54,6 +54,7 @@ import { requestTakeOver, takeOver } from './take-over';
 import {
   addTestPasskey,
   createTestAccount,
+  passkeyInsteadOfPassword,
   startTestQueue,
   testAuthenticator,
   testPasskeyFactor,
@@ -95,14 +96,7 @@ const newAddress = () => `mia-${String(++next)}@example.org`;
 const adult = async () => {
   const email = `person-${String(++next)}@example.org`;
   const id = await createTestAccount(context.auth, { email, password });
-  await context.db.insert(passkeys).values({
-    userId: id,
-    publicKey: 'a-key-no-device-holds',
-    credentialID: crypto.randomUUID(),
-    counter: 0,
-    deviceType: 'singleDevice',
-    backedUp: false,
-  });
+  await passkeyInsteadOfPassword(context, id);
   return { id, email };
 };
 

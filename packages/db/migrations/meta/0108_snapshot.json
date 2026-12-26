@@ -1,6 +1,6 @@
 {
-  "id": "39b78987-410f-46b4-a058-90f251acf56c",
-  "prevId": "bac8b200-c318-4961-bd04-be38da3eacd5",
+  "id": "bac8b200-c318-4961-bd04-be38da3eacd5",
+  "prevId": "8b55877b-da97-4e7d-9e3e-6c8ced5e42ed",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -64,9 +64,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "absences_member": {
           "name": "absences_member",
@@ -79,39 +79,39 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "absences_household_id_households_id_fk": {
           "name": "absences_household_id_households_id_fk",
           "tableFrom": "absences",
+          "tableTo": "households",
           "columnsFrom": [
             "household_id"
           ],
-          "tableTo": "households",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "absences_member_household": {
           "name": "absences_member_household",
           "tableFrom": "absences",
+          "tableTo": "members",
           "columnsFrom": [
             "household_id",
             "member_id"
           ],
-          "tableTo": "members",
           "columnsTo": [
             "household_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -214,50 +214,50 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "activity_log_household_id_households_id_fk": {
           "name": "activity_log_household_id_households_id_fk",
           "tableFrom": "activity_log",
+          "tableTo": "households",
           "columnsFrom": [
             "household_id"
           ],
-          "tableTo": "households",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "activity_log_actor_id_members_id_fk": {
           "name": "activity_log_actor_id_members_id_fk",
           "tableFrom": "activity_log",
+          "tableTo": "members",
           "columnsFrom": [
             "actor_id"
           ],
-          "tableTo": "members",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         },
         "activity_log_subject_id_members_id_fk": {
           "name": "activity_log_subject_id_members_id_fk",
           "tableFrom": "activity_log",
+          "tableTo": "members",
           "columnsFrom": [
             "subject_id"
           ],
-          "tableTo": "members",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -277,7 +277,7 @@
       "checkConstraints": {
         "activity_log_action": {
           "name": "activity_log_action",
-          "value": "\"activity_log\".\"action\" in ('household.name', 'household.timeZone', 'household.language',\n        'household.country', 'household.started', 'completion.logged', 'completion.undone',\n        'completion.picked-up', 'share.changed', 'temporary-share.added',\n        'temporary-share.removed', 'absence.added', 'absence.removed', 'unavailable.reported',\n        'unavailable.ended', 'away.added', 'away.removed', 'member.removed', 'one-off.added',\n        'one-off.removed', 'assignment.given', 'assignment.taken', 'swap.proposed',\n        'swap.answered', 'profile.corrected', 'member.promoted',\n        'profile.deleted', 'account.unlinked', 'member.succeeded', 'balance.corrected',\n        'deletion.started', 'deletion.confirmed', 'deletion.cancelled',\n        'deletion.restored', 'approval.changed', 'pattern.changed')"
+          "value": "\"activity_log\".\"action\" in ('household.name', 'household.timeZone', 'household.language',\n        'household.country', 'household.started', 'completion.logged', 'completion.undone',\n        'completion.picked-up', 'share.changed', 'temporary-share.added',\n        'temporary-share.removed', 'absence.added', 'absence.removed', 'unavailable.reported',\n        'unavailable.ended', 'away.added', 'away.removed', 'member.removed', 'one-off.added',\n        'one-off.removed', 'assignment.given', 'assignment.taken', 'swap.proposed',\n        'swap.answered', 'profile.corrected', 'member.promoted',\n        'profile.deleted', 'account.unlinked', 'member.succeeded', 'balance.corrected',\n        'deletion.started', 'deletion.confirmed', 'deletion.cancelled',\n        'deletion.restored', 'approval.changed', 'pattern.changed', 'limits.changed')"
         },
         "activity_log_task_name": {
           "name": "activity_log_task_name",
@@ -285,11 +285,11 @@
         },
         "activity_log_subject": {
           "name": "activity_log_subject",
-          "value": "\"activity_log\".\"subject_id\" is null or \"activity_log\".\"action\" in ('completion.logged', 'completion.undone', 'completion.picked-up',\n  'share.changed', 'temporary-share.added', 'temporary-share.removed', 'absence.added',\n  'absence.removed', 'unavailable.reported', 'unavailable.ended', 'member.removed',\n  'member.promoted', 'member.succeeded', 'assignment.given', 'assignment.taken', 'swap.proposed', 'swap.answered', 'profile.corrected',\n  'account.unlinked', 'balance.corrected', 'approval.changed',\n  'pattern.changed')"
+          "value": "\"activity_log\".\"subject_id\" is null or \"activity_log\".\"action\" in ('completion.logged', 'completion.undone', 'completion.picked-up',\n  'share.changed', 'temporary-share.added', 'temporary-share.removed', 'absence.added',\n  'absence.removed', 'unavailable.reported', 'unavailable.ended', 'member.removed',\n  'member.promoted', 'member.succeeded', 'assignment.given', 'assignment.taken', 'swap.proposed', 'swap.answered', 'profile.corrected',\n  'account.unlinked', 'balance.corrected', 'approval.changed',\n  'pattern.changed', 'limits.changed')"
         },
         "activity_log_set_before_start": {
           "name": "activity_log_set_before_start",
-          "value": "(\"activity_log\".\"action\" = 'household.started') = (\"activity_log\".\"set_before_start\" is not null)\n        and case\n          when \"activity_log\".\"set_before_start\" is null then true\n          when jsonb_typeof(\"activity_log\".\"set_before_start\") <> 'object' then false\n          else \"activity_log\".\"set_before_start\" ?& array['shares', 'daysAway']\n            and not jsonb_path_exists(\"activity_log\".\"set_before_start\", '$.keyvalue() ? ((@.key != \"shares\" && @.key != \"daysAway\" && @.key != \"profiles\")\n  || @.value.type() != \"array\"\n  || exists(@.value[*] ? (@.type() != \"string\"\n    || !(@ like_regex \"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$\"))))')\n        end"
+          "value": "(\"activity_log\".\"action\" = 'household.started') = (\"activity_log\".\"set_before_start\" is not null)\n        and case\n          when \"activity_log\".\"set_before_start\" is null then true\n          when jsonb_typeof(\"activity_log\".\"set_before_start\") <> 'object' then false\n          else \"activity_log\".\"set_before_start\" ?& array['shares', 'daysAway']\n            and not jsonb_path_exists(\"activity_log\".\"set_before_start\", '$.keyvalue() ? ((@.key != \"shares\" && @.key != \"daysAway\" && @.key != \"profiles\" && @.key != \"limits\")\n  || @.value.type() != \"array\"\n  || exists(@.value[*] ? (@.type() != \"string\"\n    || !(@ like_regex \"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$\"))))')\n        end"
         }
       },
       "isRLSEnabled": false
@@ -336,15 +336,15 @@
             },
             {
               "expression": "lower(\"name\")",
-              "isExpression": true,
               "asc": true,
+              "isExpression": true,
               "nulls": "last"
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "areas_household_template": {
           "name": "areas_household_template",
@@ -363,35 +363,35 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "areas_household_id_households_id_fk": {
           "name": "areas_household_id_households_id_fk",
           "tableFrom": "areas",
+          "tableTo": "households",
           "columnsFrom": [
             "household_id"
           ],
-          "tableTo": "households",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "areas_household_area": {
           "name": "areas_household_area",
+          "nullsNotDistinct": false,
           "columns": [
             "household_id",
             "id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {
@@ -511,9 +511,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "assignments_unlisted": {
           "name": "assignments_unlisted",
@@ -526,89 +526,89 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"assignments\".\"unlisted_on\" is not null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
         "assignments_household_id_households_id_fk": {
           "name": "assignments_household_id_households_id_fk",
           "tableFrom": "assignments",
+          "tableTo": "households",
           "columnsFrom": [
             "household_id"
           ],
-          "tableTo": "households",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "assignments_plan": {
           "name": "assignments_plan",
           "tableFrom": "assignments",
+          "tableTo": "plans",
           "columnsFrom": [
             "household_id",
             "plan_id"
           ],
-          "tableTo": "plans",
           "columnsTo": [
             "household_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "assignments_occurrence": {
           "name": "assignments_occurrence",
           "tableFrom": "assignments",
+          "tableTo": "occurrences",
           "columnsFrom": [
             "household_id",
             "occurrence_id"
           ],
-          "tableTo": "occurrences",
           "columnsTo": [
             "household_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "assignments_member": {
           "name": "assignments_member",
           "tableFrom": "assignments",
+          "tableTo": "members",
           "columnsFrom": [
             "household_id",
             "member_id"
           ],
-          "tableTo": "members",
           "columnsTo": [
             "household_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "assignments_plan_occurrence": {
           "name": "assignments_plan_occurrence",
+          "nullsNotDistinct": false,
           "columns": [
             "plan_id",
             "occurrence_id"
-          ],
-          "nullsNotDistinct": false
+          ]
         },
         "assignments_household_id": {
           "name": "assignments_household_id",
+          "nullsNotDistinct": false,
           "columns": [
             "household_id",
             "id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {
@@ -741,9 +741,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "availability_patterns_current": {
           "name": "availability_patterns_current",
@@ -756,40 +756,40 @@
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"availability_patterns\".\"last_day\" is null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
         "availability_patterns_household_id_households_id_fk": {
           "name": "availability_patterns_household_id_households_id_fk",
           "tableFrom": "availability_patterns",
+          "tableTo": "households",
           "columnsFrom": [
             "household_id"
           ],
-          "tableTo": "households",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "availability_patterns_member": {
           "name": "availability_patterns_member",
           "tableFrom": "availability_patterns",
+          "tableTo": "members",
           "columnsFrom": [
             "household_id",
             "member_id"
           ],
-          "tableTo": "members",
           "columnsTo": [
             "household_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -872,24 +872,24 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "away_periods_household_id_households_id_fk": {
           "name": "away_periods_household_id_households_id_fk",
           "tableFrom": "away_periods",
+          "tableTo": "households",
           "columnsFrom": [
             "household_id"
           ],
-          "tableTo": "households",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -974,9 +974,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "comparisons_household_harder_task": {
           "name": "comparisons_household_harder_task",
@@ -995,9 +995,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "comparisons_household_easier_task": {
           "name": "comparisons_household_easier_task",
@@ -1016,56 +1016,56 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "comparisons_member": {
           "name": "comparisons_member",
           "tableFrom": "comparisons",
+          "tableTo": "members",
           "columnsFrom": [
             "household_id",
             "member_id"
           ],
-          "tableTo": "members",
           "columnsTo": [
             "household_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "comparisons_harder_task": {
           "name": "comparisons_harder_task",
           "tableFrom": "comparisons",
+          "tableTo": "tasks",
           "columnsFrom": [
             "household_id",
             "harder_task_id"
           ],
-          "tableTo": "tasks",
           "columnsTo": [
             "household_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "comparisons_easier_task": {
           "name": "comparisons_easier_task",
           "tableFrom": "comparisons",
+          "tableTo": "tasks",
           "columnsFrom": [
             "household_id",
             "easier_task_id"
           ],
-          "tableTo": "tasks",
           "columnsTo": [
             "household_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1137,56 +1137,56 @@
         "completion_credits_household_id_households_id_fk": {
           "name": "completion_credits_household_id_households_id_fk",
           "tableFrom": "completion_credits",
+          "tableTo": "households",
           "columnsFrom": [
             "household_id"
           ],
-          "tableTo": "households",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "completion_credits_completion": {
           "name": "completion_credits_completion",
           "tableFrom": "completion_credits",
+          "tableTo": "completions",
           "columnsFrom": [
             "household_id",
             "completion_id"
           ],
-          "tableTo": "completions",
           "columnsTo": [
             "household_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "completion_credits_member": {
           "name": "completion_credits_member",
           "tableFrom": "completion_credits",
+          "tableTo": "members",
           "columnsFrom": [
             "household_id",
             "member_id"
           ],
-          "tableTo": "members",
           "columnsTo": [
             "household_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "completion_credits_once": {
           "name": "completion_credits_once",
+          "nullsNotDistinct": false,
           "columns": [
             "completion_id",
             "member_id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {
@@ -1260,79 +1260,79 @@
         "completions_household_id_households_id_fk": {
           "name": "completions_household_id_households_id_fk",
           "tableFrom": "completions",
+          "tableTo": "households",
           "columnsFrom": [
             "household_id"
           ],
-          "tableTo": "households",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "completions_occurrence": {
           "name": "completions_occurrence",
           "tableFrom": "completions",
+          "tableTo": "occurrences",
           "columnsFrom": [
             "household_id",
             "occurrence_id"
           ],
-          "tableTo": "occurrences",
           "columnsTo": [
             "household_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "completions_plan": {
           "name": "completions_plan",
           "tableFrom": "completions",
+          "tableTo": "plans",
           "columnsFrom": [
             "household_id",
             "plan_id"
           ],
-          "tableTo": "plans",
           "columnsTo": [
             "household_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "completions_logged_by": {
           "name": "completions_logged_by",
           "tableFrom": "completions",
+          "tableTo": "members",
           "columnsFrom": [
             "household_id",
             "logged_by"
           ],
-          "tableTo": "members",
           "columnsTo": [
             "household_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "completions_household_id": {
           "name": "completions_household_id",
+          "nullsNotDistinct": false,
           "columns": [
             "household_id",
             "id"
-          ],
-          "nullsNotDistinct": false
+          ]
         },
         "completions_once": {
           "name": "completions_once",
+          "nullsNotDistinct": false,
           "columns": [
             "household_id",
             "occurrence_id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {
@@ -1416,52 +1416,52 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "feedback_member": {
           "name": "feedback_member",
           "tableFrom": "feedback",
+          "tableTo": "members",
           "columnsFrom": [
             "household_id",
             "member_id"
           ],
-          "tableTo": "members",
           "columnsTo": [
             "household_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "feedback_completion": {
           "name": "feedback_completion",
           "tableFrom": "feedback",
+          "tableTo": "completions",
           "columnsFrom": [
             "household_id",
             "completion_id"
           ],
-          "tableTo": "completions",
           "columnsTo": [
             "household_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "feedback_once": {
           "name": "feedback_once",
+          "nullsNotDistinct": false,
           "columns": [
             "completion_id",
             "member_id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {
@@ -1525,56 +1525,56 @@
         "head_proposals_household_id_households_id_fk": {
           "name": "head_proposals_household_id_households_id_fk",
           "tableFrom": "head_proposals",
+          "tableTo": "households",
           "columnsFrom": [
             "household_id"
           ],
-          "tableTo": "households",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "head_proposals_member": {
           "name": "head_proposals_member",
           "tableFrom": "head_proposals",
+          "tableTo": "members",
           "columnsFrom": [
             "household_id",
             "member_id"
           ],
-          "tableTo": "members",
           "columnsTo": [
             "household_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "head_proposals_proposed_by": {
           "name": "head_proposals_proposed_by",
           "tableFrom": "head_proposals",
+          "tableTo": "members",
           "columnsFrom": [
             "household_id",
             "proposed_by"
           ],
-          "tableTo": "members",
           "columnsTo": [
             "household_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "head_proposals_one_each": {
           "name": "head_proposals_one_each",
+          "nullsNotDistinct": false,
           "columns": [
             "household_id",
             "member_id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {
@@ -1844,62 +1844,62 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "invitations_member_id_members_id_fk": {
           "name": "invitations_member_id_members_id_fk",
           "tableFrom": "invitations",
+          "tableTo": "members",
           "columnsFrom": [
             "member_id"
           ],
-          "tableTo": "members",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "invitations_household_id_households_id_fk": {
           "name": "invitations_household_id_households_id_fk",
           "tableFrom": "invitations",
+          "tableTo": "households",
           "columnsFrom": [
             "household_id"
           ],
-          "tableTo": "households",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "invitations_invited_again_by": {
           "name": "invitations_invited_again_by",
           "tableFrom": "invitations",
+          "tableTo": "members",
           "columnsFrom": [
             "household_id",
             "invited_again_by"
           ],
-          "tableTo": "members",
           "columnsTo": [
             "household_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "invitations_token_hash": {
           "name": "invitations_token_hash",
+          "nullsNotDistinct": false,
           "columns": [
             "token_hash"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {
@@ -2001,10 +2001,10 @@
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"ledger_entries\".\"kind\" = 'settlement'",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "ledger_entries_member_week": {
           "name": "ledger_entries_member_week",
@@ -2029,69 +2029,69 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "ledger_entries_household_id_households_id_fk": {
           "name": "ledger_entries_household_id_households_id_fk",
           "tableFrom": "ledger_entries",
+          "tableTo": "households",
           "columnsFrom": [
             "household_id"
           ],
-          "tableTo": "households",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "ledger_entries_member": {
           "name": "ledger_entries_member",
           "tableFrom": "ledger_entries",
+          "tableTo": "members",
           "columnsFrom": [
             "household_id",
             "member_id"
           ],
-          "tableTo": "members",
           "columnsTo": [
             "household_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "ledger_entries_corrected_by": {
           "name": "ledger_entries_corrected_by",
           "tableFrom": "ledger_entries",
+          "tableTo": "members",
           "columnsFrom": [
             "household_id",
             "corrected_by"
           ],
-          "tableTo": "members",
           "columnsTo": [
             "household_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "ledger_entries_week": {
           "name": "ledger_entries_week",
           "tableFrom": "ledger_entries",
+          "tableTo": "plans",
           "columnsFrom": [
             "household_id",
             "week"
           ],
-          "tableTo": "plans",
           "columnsTo": [
             "household_id",
             "week_start"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2277,9 +2277,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "members_account": {
           "name": "members_account",
@@ -2298,9 +2298,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "members_former_account": {
           "name": "members_former_account",
@@ -2313,63 +2313,63 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "members_household_id_households_id_fk": {
           "name": "members_household_id_households_id_fk",
           "tableFrom": "members",
+          "tableTo": "households",
           "columnsFrom": [
             "household_id"
           ],
-          "tableTo": "households",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "members_account_id_accounts_id_fk": {
           "name": "members_account_id_accounts_id_fk",
           "tableFrom": "members",
+          "tableTo": "accounts",
+          "schemaTo": "auth",
           "columnsFrom": [
             "account_id"
           ],
-          "tableTo": "accounts",
-          "schemaTo": "auth",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         },
         "members_former_account_id_accounts_id_fk": {
           "name": "members_former_account_id_accounts_id_fk",
           "tableFrom": "members",
+          "tableTo": "accounts",
+          "schemaTo": "auth",
           "columnsFrom": [
             "former_account_id"
           ],
-          "tableTo": "accounts",
-          "schemaTo": "auth",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "members_household_member": {
           "name": "members_household_member",
+          "nullsNotDistinct": false,
           "columns": [
             "household_id",
             "id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {
@@ -2552,9 +2552,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "notifications_push_after": {
           "name": "notifications_push_after",
@@ -2573,10 +2573,10 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"notifications\".\"push_after\" is not null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "notifications_email_after": {
           "name": "notifications_email_after",
@@ -2595,10 +2595,10 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"notifications\".\"email_after\" is not null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "notifications_same_day_after": {
           "name": "notifications_same_day_after",
@@ -2617,83 +2617,83 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"notifications\".\"same_day_after\" is not null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
         "notifications_household_id_households_id_fk": {
           "name": "notifications_household_id_households_id_fk",
           "tableFrom": "notifications",
+          "tableTo": "households",
           "columnsFrom": [
             "household_id"
           ],
-          "tableTo": "households",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "notifications_subject_id_members_id_fk": {
           "name": "notifications_subject_id_members_id_fk",
           "tableFrom": "notifications",
+          "tableTo": "members",
           "columnsFrom": [
             "subject_id"
           ],
-          "tableTo": "members",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         },
         "notifications_member": {
           "name": "notifications_member",
           "tableFrom": "notifications",
+          "tableTo": "members",
           "columnsFrom": [
             "household_id",
             "member_id"
           ],
-          "tableTo": "members",
           "columnsTo": [
             "household_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "notifications_plan": {
           "name": "notifications_plan",
           "tableFrom": "notifications",
+          "tableTo": "plans",
           "columnsFrom": [
             "household_id",
             "week"
           ],
-          "tableTo": "plans",
           "columnsTo": [
             "household_id",
             "week_start"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "notifications_swap": {
           "name": "notifications_swap",
           "tableFrom": "notifications",
+          "tableTo": "swaps",
           "columnsFrom": [
             "household_id",
             "swap_id"
           ],
-          "tableTo": "swaps",
           "columnsTo": [
             "household_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2832,9 +2832,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "occurrences_window_end": {
           "name": "occurrences_window_end",
@@ -2853,9 +2853,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "occurrences_listed_for": {
           "name": "occurrences_listed_for",
@@ -2868,88 +2868,88 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"occurrences\".\"listed_for\" is not null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
         "occurrences_household_id_households_id_fk": {
           "name": "occurrences_household_id_households_id_fk",
           "tableFrom": "occurrences",
+          "tableTo": "households",
           "columnsFrom": [
             "household_id"
           ],
-          "tableTo": "households",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "occurrences_listed_for_members_id_fk": {
           "name": "occurrences_listed_for_members_id_fk",
           "tableFrom": "occurrences",
+          "tableTo": "members",
           "columnsFrom": [
             "listed_for"
           ],
-          "tableTo": "members",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         },
         "occurrences_task": {
           "name": "occurrences_task",
           "tableFrom": "occurrences",
+          "tableTo": "tasks",
           "columnsFrom": [
             "household_id",
             "task_id"
           ],
-          "tableTo": "tasks",
           "columnsTo": [
             "household_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "occurrences_closed_by_plan": {
           "name": "occurrences_closed_by_plan",
           "tableFrom": "occurrences",
+          "tableTo": "plans",
           "columnsFrom": [
             "household_id",
             "closed_by_plan"
           ],
-          "tableTo": "plans",
           "columnsTo": [
             "household_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "occurrences_household_id": {
           "name": "occurrences_household_id",
+          "nullsNotDistinct": false,
           "columns": [
             "household_id",
             "id"
-          ],
-          "nullsNotDistinct": false
+          ]
         },
         "occurrences_task_date": {
           "name": "occurrences_task_date",
+          "nullsNotDistinct": false,
           "columns": [
             "household_id",
             "task_id",
             "date"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {
@@ -3086,9 +3086,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "parental_consents_child_account": {
           "name": "parental_consents_child_account",
@@ -3101,54 +3101,54 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "parental_consents_child_account_id_accounts_id_fk": {
           "name": "parental_consents_child_account_id_accounts_id_fk",
           "tableFrom": "parental_consents",
+          "tableTo": "accounts",
+          "schemaTo": "auth",
           "columnsFrom": [
             "child_account_id"
           ],
-          "tableTo": "accounts",
-          "schemaTo": "auth",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         },
         "parental_consents_given_by_accounts_id_fk": {
           "name": "parental_consents_given_by_accounts_id_fk",
           "tableFrom": "parental_consents",
+          "tableTo": "accounts",
+          "schemaTo": "auth",
           "columnsFrom": [
             "given_by"
           ],
-          "tableTo": "accounts",
-          "schemaTo": "auth",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         },
         "parental_consents_member": {
           "name": "parental_consents_member",
           "tableFrom": "parental_consents",
+          "tableTo": "members",
           "columnsFrom": [
             "household_id",
             "member_id"
           ],
-          "tableTo": "members",
           "columnsTo": [
             "household_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -3245,34 +3245,34 @@
         "plans_household_id_households_id_fk": {
           "name": "plans_household_id_households_id_fk",
           "tableFrom": "plans",
+          "tableTo": "households",
           "columnsFrom": [
             "household_id"
           ],
-          "tableTo": "households",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "plans_household_id": {
           "name": "plans_household_id",
+          "nullsNotDistinct": false,
           "columns": [
             "household_id",
             "id"
-          ],
-          "nullsNotDistinct": false
+          ]
         },
         "plans_week": {
           "name": "plans_week",
+          "nullsNotDistinct": false,
           "columns": [
             "household_id",
             "week_start"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {
@@ -3357,40 +3357,40 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "profile_guardians_account_id_accounts_id_fk": {
           "name": "profile_guardians_account_id_accounts_id_fk",
           "tableFrom": "profile_guardians",
+          "tableTo": "accounts",
+          "schemaTo": "auth",
           "columnsFrom": [
             "account_id"
           ],
-          "tableTo": "accounts",
-          "schemaTo": "auth",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "profile_guardians_member": {
           "name": "profile_guardians_member",
           "tableFrom": "profile_guardians",
+          "tableTo": "members",
           "columnsFrom": [
             "household_id",
             "member_id"
           ],
-          "tableTo": "members",
           "columnsTo": [
             "household_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -3460,26 +3460,26 @@
         "schedules_household_id_households_id_fk": {
           "name": "schedules_household_id_households_id_fk",
           "tableFrom": "schedules",
+          "tableTo": "households",
           "columnsFrom": [
             "household_id"
           ],
-          "tableTo": "households",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "schedules_household_id": {
           "name": "schedules_household_id",
+          "nullsNotDistinct": false,
           "columns": [
             "household_id",
             "id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {
@@ -3566,39 +3566,39 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "share_changes_household_id_households_id_fk": {
           "name": "share_changes_household_id_households_id_fk",
           "tableFrom": "share_changes",
+          "tableTo": "households",
           "columnsFrom": [
             "household_id"
           ],
-          "tableTo": "households",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "share_changes_member": {
           "name": "share_changes_member",
           "tableFrom": "share_changes",
+          "tableTo": "members",
           "columnsFrom": [
             "household_id",
             "member_id"
           ],
-          "tableTo": "members",
           "columnsTo": [
             "household_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -3702,10 +3702,10 @@
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"swaps\".\"status\" = 'pending'",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "swaps_to_member": {
           "name": "swaps_to_member",
@@ -3730,95 +3730,95 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "swaps_household_id_households_id_fk": {
           "name": "swaps_household_id_households_id_fk",
           "tableFrom": "swaps",
+          "tableTo": "households",
           "columnsFrom": [
             "household_id"
           ],
-          "tableTo": "households",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "swaps_from_member": {
           "name": "swaps_from_member",
           "tableFrom": "swaps",
+          "tableTo": "members",
           "columnsFrom": [
             "household_id",
             "from_member"
           ],
-          "tableTo": "members",
           "columnsTo": [
             "household_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "swaps_to_member": {
           "name": "swaps_to_member",
           "tableFrom": "swaps",
+          "tableTo": "members",
           "columnsFrom": [
             "household_id",
             "to_member"
           ],
-          "tableTo": "members",
           "columnsTo": [
             "household_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "swaps_give": {
           "name": "swaps_give",
           "tableFrom": "swaps",
+          "tableTo": "assignments",
           "columnsFrom": [
             "household_id",
             "give"
           ],
-          "tableTo": "assignments",
           "columnsTo": [
             "household_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "swaps_take": {
           "name": "swaps_take",
           "tableFrom": "swaps",
+          "tableTo": "assignments",
           "columnsFrom": [
             "household_id",
             "take"
           ],
-          "tableTo": "assignments",
           "columnsTo": [
             "household_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "swaps_household_id": {
           "name": "swaps_household_id",
+          "nullsNotDistinct": false,
           "columns": [
             "household_id",
             "id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {
@@ -3890,54 +3890,54 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "task_constraints_household_id_households_id_fk": {
           "name": "task_constraints_household_id_households_id_fk",
           "tableFrom": "task_constraints",
+          "tableTo": "households",
           "columnsFrom": [
             "household_id"
           ],
-          "tableTo": "households",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "task_constraints_task_household": {
           "name": "task_constraints_task_household",
           "tableFrom": "task_constraints",
+          "tableTo": "tasks",
           "columnsFrom": [
             "household_id",
             "task_id"
           ],
-          "tableTo": "tasks",
           "columnsTo": [
             "household_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "task_constraints_member_household": {
           "name": "task_constraints_member_household",
           "tableFrom": "task_constraints",
+          "tableTo": "members",
           "columnsFrom": [
             "household_id",
             "member_id"
           ],
-          "tableTo": "members",
           "columnsTo": [
             "household_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -4141,95 +4141,95 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "tasks_household_id_households_id_fk": {
           "name": "tasks_household_id_households_id_fk",
           "tableFrom": "tasks",
+          "tableTo": "households",
           "columnsFrom": [
             "household_id"
           ],
-          "tableTo": "households",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "tasks_schedule": {
           "name": "tasks_schedule",
           "tableFrom": "tasks",
+          "tableTo": "schedules",
           "columnsFrom": [
             "household_id",
             "schedule_id"
           ],
-          "tableTo": "schedules",
           "columnsTo": [
             "household_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "tasks_linked_to": {
           "name": "tasks_linked_to",
           "tableFrom": "tasks",
+          "tableTo": "tasks",
           "columnsFrom": [
             "household_id",
             "linked_to"
           ],
-          "tableTo": "tasks",
           "columnsTo": [
             "household_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "tasks_area": {
           "name": "tasks_area",
           "tableFrom": "tasks",
+          "tableTo": "areas",
           "columnsFrom": [
             "household_id",
             "area_id"
           ],
-          "tableTo": "areas",
           "columnsTo": [
             "household_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "tasks_added_by": {
           "name": "tasks_added_by",
           "tableFrom": "tasks",
+          "tableTo": "members",
           "columnsFrom": [
             "household_id",
             "added_by"
           ],
-          "tableTo": "members",
           "columnsTo": [
             "household_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "tasks_household_task": {
           "name": "tasks_household_task",
+          "nullsNotDistinct": false,
           "columns": [
             "household_id",
             "id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {
@@ -4358,37 +4358,37 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "temporary_shares_household_id_households_id_fk": {
           "name": "temporary_shares_household_id_households_id_fk",
           "tableFrom": "temporary_shares",
+          "tableTo": "households",
           "columnsFrom": [
             "household_id"
           ],
-          "tableTo": "households",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "temporary_shares_member_id_members_id_fk": {
           "name": "temporary_shares_member_id_members_id_fk",
           "tableFrom": "temporary_shares",
+          "tableTo": "members",
           "columnsFrom": [
             "member_id"
           ],
-          "tableTo": "members",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -4471,39 +4471,39 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "unavailabilities_household_id_households_id_fk": {
           "name": "unavailabilities_household_id_households_id_fk",
           "tableFrom": "unavailabilities",
+          "tableTo": "households",
           "columnsFrom": [
             "household_id"
           ],
-          "tableTo": "households",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "unavailabilities_member": {
           "name": "unavailabilities_member",
           "tableFrom": "unavailabilities",
+          "tableTo": "members",
           "columnsFrom": [
             "household_id",
             "member_id"
           ],
-          "tableTo": "members",
           "columnsTo": [
             "household_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -4576,16 +4576,16 @@
         "account_emails_account_id_accounts_id_fk": {
           "name": "account_emails_account_id_accounts_id_fk",
           "tableFrom": "account_emails",
+          "tableTo": "accounts",
+          "schemaTo": "auth",
           "columnsFrom": [
             "account_id"
           ],
-          "tableTo": "accounts",
-          "schemaTo": "auth",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -4636,39 +4636,39 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "account_guardians_child_id_accounts_id_fk": {
           "name": "account_guardians_child_id_accounts_id_fk",
           "tableFrom": "account_guardians",
+          "tableTo": "accounts",
+          "schemaTo": "auth",
           "columnsFrom": [
             "child_id"
           ],
-          "tableTo": "accounts",
-          "schemaTo": "auth",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "account_guardians_guardian_id_accounts_id_fk": {
           "name": "account_guardians_guardian_id_accounts_id_fk",
           "tableFrom": "account_guardians",
+          "tableTo": "accounts",
+          "schemaTo": "auth",
           "columnsFrom": [
             "guardian_id"
           ],
-          "tableTo": "accounts",
-          "schemaTo": "auth",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -4830,10 +4830,10 @@
       "uniqueConstraints": {
         "accounts_email_unique": {
           "name": "accounts_email_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "email"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -4959,9 +4959,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "credentials_one_password": {
           "name": "credentials_one_password",
@@ -4974,26 +4974,26 @@
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"auth\".\"credentials\".\"provider_id\" = 'credential'",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
         "credentials_user_id_accounts_id_fk": {
           "name": "credentials_user_id_accounts_id_fk",
           "tableFrom": "credentials",
+          "tableTo": "accounts",
+          "schemaTo": "auth",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "accounts",
-          "schemaTo": "auth",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -5051,35 +5051,35 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "data_exports_account_id_accounts_id_fk": {
           "name": "data_exports_account_id_accounts_id_fk",
           "tableFrom": "data_exports",
+          "tableTo": "accounts",
+          "schemaTo": "auth",
           "columnsFrom": [
             "account_id"
           ],
-          "tableTo": "accounts",
-          "schemaTo": "auth",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "data_exports_accountId_unique": {
           "name": "data_exports_accountId_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "account_id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -5177,9 +5177,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "device_requests_account": {
           "name": "device_requests_account",
@@ -5192,9 +5192,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "device_requests_session": {
           "name": "device_requests_session",
@@ -5207,9 +5207,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "device_requests_expires_at": {
           "name": "device_requests_expires_at",
@@ -5222,49 +5222,49 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "device_requests_account_id_accounts_id_fk": {
           "name": "device_requests_account_id_accounts_id_fk",
           "tableFrom": "device_requests",
+          "tableTo": "accounts",
+          "schemaTo": "auth",
           "columnsFrom": [
             "account_id"
           ],
-          "tableTo": "accounts",
-          "schemaTo": "auth",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "device_requests_approved_by_session_sessions_id_fk": {
           "name": "device_requests_approved_by_session_sessions_id_fk",
           "tableFrom": "device_requests",
+          "tableTo": "sessions",
+          "schemaTo": "auth",
           "columnsFrom": [
             "approved_by_session"
           ],
-          "tableTo": "sessions",
-          "schemaTo": "auth",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "device_requests_codeHash_unique": {
           "name": "device_requests_codeHash_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "code_hash"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -5328,9 +5328,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "known_browsers_used_at": {
           "name": "known_browsers_used_at",
@@ -5343,25 +5343,25 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "known_browsers_account_id_accounts_id_fk": {
           "name": "known_browsers_account_id_accounts_id_fk",
           "tableFrom": "known_browsers",
+          "tableTo": "accounts",
+          "schemaTo": "auth",
           "columnsFrom": [
             "account_id"
           ],
-          "tableTo": "accounts",
-          "schemaTo": "auth",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -5416,16 +5416,16 @@
         "notification_preferences_account_id_accounts_id_fk": {
           "name": "notification_preferences_account_id_accounts_id_fk",
           "tableFrom": "notification_preferences",
+          "tableTo": "accounts",
+          "schemaTo": "auth",
           "columnsFrom": [
             "account_id"
           ],
-          "tableTo": "accounts",
-          "schemaTo": "auth",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -5544,35 +5544,35 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "passkeys_user_id_accounts_id_fk": {
           "name": "passkeys_user_id_accounts_id_fk",
           "tableFrom": "passkeys",
+          "tableTo": "accounts",
+          "schemaTo": "auth",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "accounts",
-          "schemaTo": "auth",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "passkeys_credentialID_unique": {
           "name": "passkeys_credentialID_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "credential_id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -5645,9 +5645,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "push_subscriptions_session": {
           "name": "push_subscriptions_session",
@@ -5660,49 +5660,49 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "push_subscriptions_account_id_accounts_id_fk": {
           "name": "push_subscriptions_account_id_accounts_id_fk",
           "tableFrom": "push_subscriptions",
+          "tableTo": "accounts",
+          "schemaTo": "auth",
           "columnsFrom": [
             "account_id"
           ],
-          "tableTo": "accounts",
-          "schemaTo": "auth",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "push_subscriptions_session_id_sessions_id_fk": {
           "name": "push_subscriptions_session_id_sessions_id_fk",
           "tableFrom": "push_subscriptions",
+          "tableTo": "sessions",
+          "schemaTo": "auth",
           "columnsFrom": [
             "session_id"
           ],
-          "tableTo": "sessions",
-          "schemaTo": "auth",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "push_subscriptions_endpoint_unique": {
           "name": "push_subscriptions_endpoint_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "endpoint"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -5755,9 +5755,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -5794,16 +5794,16 @@
         "recovery_codes_account_id_accounts_id_fk": {
           "name": "recovery_codes_account_id_accounts_id_fk",
           "tableFrom": "recovery_codes",
+          "tableTo": "accounts",
+          "schemaTo": "auth",
           "columnsFrom": [
             "account_id"
           ],
-          "tableTo": "accounts",
-          "schemaTo": "auth",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -5892,9 +5892,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "security_records_account": {
           "name": "security_records_account",
@@ -5913,9 +5913,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "security_records_occurred_at": {
           "name": "security_records_occurred_at",
@@ -5928,39 +5928,39 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "security_records_account_id_accounts_id_fk": {
           "name": "security_records_account_id_accounts_id_fk",
           "tableFrom": "security_records",
+          "tableTo": "accounts",
+          "schemaTo": "auth",
           "columnsFrom": [
             "account_id"
           ],
-          "tableTo": "accounts",
-          "schemaTo": "auth",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "security_records_approved_by_accounts_id_fk": {
           "name": "security_records_approved_by_accounts_id_fk",
           "tableFrom": "security_records",
+          "tableTo": "accounts",
+          "schemaTo": "auth",
           "columnsFrom": [
             "approved_by"
           ],
-          "tableTo": "accounts",
-          "schemaTo": "auth",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -6024,25 +6024,25 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "sent_pushes_account_id_accounts_id_fk": {
           "name": "sent_pushes_account_id_accounts_id_fk",
           "tableFrom": "sent_pushes",
+          "tableTo": "accounts",
+          "schemaTo": "auth",
           "columnsFrom": [
             "account_id"
           ],
-          "tableTo": "accounts",
-          "schemaTo": "auth",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -6138,35 +6138,35 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "sessions_user_id_accounts_id_fk": {
           "name": "sessions_user_id_accounts_id_fk",
           "tableFrom": "sessions",
+          "tableTo": "accounts",
+          "schemaTo": "auth",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "accounts",
-          "schemaTo": "auth",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "sessions_token_unique": {
           "name": "sessions_token_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "token"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -6236,10 +6236,10 @@
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"auth\".\"suspensions\".\"ended_at\" is null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "suspensions_account": {
           "name": "suspensions_account",
@@ -6252,25 +6252,25 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "suspensions_account_id_accounts_id_fk": {
           "name": "suspensions_account_id_accounts_id_fk",
           "tableFrom": "suspensions",
+          "tableTo": "accounts",
+          "schemaTo": "auth",
           "columnsFrom": [
             "account_id"
           ],
-          "tableTo": "accounts",
-          "schemaTo": "auth",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -6357,26 +6357,26 @@
         "two_factors_user_id_accounts_id_fk": {
           "name": "two_factors_user_id_accounts_id_fk",
           "tableFrom": "two_factors",
+          "tableTo": "accounts",
+          "schemaTo": "auth",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "accounts",
-          "schemaTo": "auth",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "two_factors_userId_unique": {
           "name": "two_factors_userId_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "user_id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -6427,25 +6427,25 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "unsubscribe_tokens_account_id_accounts_id_fk": {
           "name": "unsubscribe_tokens_account_id_accounts_id_fk",
           "tableFrom": "unsubscribe_tokens",
+          "tableTo": "accounts",
+          "schemaTo": "auth",
           "columnsFrom": [
             "account_id"
           ],
-          "tableTo": "accounts",
-          "schemaTo": "auth",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -6516,9 +6516,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "verifications_purpose": {
           "name": "verifications_purpose",
@@ -6537,9 +6537,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -6559,10 +6559,10 @@
   "schemas": {
     "auth": "auth"
   },
-  "views": {},
   "sequences": {},
   "roles": {},
   "policies": {},
+  "views": {},
   "_meta": {
     "columns": {},
     "schemas": {},

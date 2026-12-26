@@ -1,4 +1,9 @@
-import { guardianRequestsFor, managedChildrenOf, mayTakeOver } from '@householdr/application';
+import {
+  accountCode,
+  guardianRequestsFor,
+  managedChildrenOf,
+  mayTakeOver,
+} from '@householdr/application';
 import {
   accountAddress,
   accountHasPassword,
@@ -97,7 +102,7 @@ export const load = (async ({ cookies, locals, url }) => {
   const now = context.clock.now();
   const devices = await signedInDevices(context, session);
   const twoFactor = await accountTwoFactor(context, session);
-  const offered = await offersTwoFactor(context);
+  const offered = locals.flags['two-factor'] && (await offersTwoFactor(context));
   const owned = await accountPasskeys(context, session);
   const passkeys = locals.flags.passkeys ? listed(owned, now) : null;
   const changeable = await signedInRecently(context, session);
@@ -149,13 +154,15 @@ export const load = (async ({ cookies, locals, url }) => {
     // Nothing about it for an account without a password, whose passkeys are two factors, nor where
     // the instance has no TOTP keys, unless it is on already (ADR-0017 §7).
     twoFactor: locals.flags['two-factor'] && (offered || twoFactor?.on) ? twoFactor : null,
+    // Without it, heads and guardians with a password can't do what only they can (ADR-0037).
+    twoFactorOffered: offered,
     // How many are left (ADR-0030 §1).
     recoveryCodesLeft: await recoveryCodesLeft(context, session),
-    // What the account can confirm a change with (ADR-0028 §3): its password, with a code while
-    // two-factor is on, or one of its passkeys.
+    // What the account can confirm a change with (ADR-0028 §3): its password, with the code that
+    // takes (ADR-0037 §1), or one of its passkeys.
     factor: {
       password: twoFactor !== null,
-      code: twoFactor?.on ?? false,
+      code: await accountCode(context.db, session.accountId),
       passkey: owned.length > 0,
     },
     // Whether the sign-in is in the last 10 minutes; an older one confirms it's you first, with a
