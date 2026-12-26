@@ -706,6 +706,26 @@ describe('viewPlan (ADR-0006 §2, ADR-0007 §5)', () => {
     expect(forAdult.thisWeek).toMatchObject({ status: 'published', unassigned: [] });
   });
 
+  it('tells a head whom they act for: members without an account (ADR-0006 §4)', async () => {
+    const h = await household();
+    const { householdId } = h;
+    await h.inIt((tx) =>
+      tx
+        .insert(members)
+        .values({ householdId, name: 'Kim', role: 'child', birthDate: '2015-05-01' }),
+    );
+    await chores(h);
+    await drafted(h.scheduler);
+    await publishPlan(h.scheduler, { week: week1 });
+    const actedFor = async (context: typeof h.head) => {
+      const result = await viewPlan(context);
+      if (!result.ok) throw new Error('Not shown');
+      return result.nextWeek?.members.filter((m) => m.actsFor).map((m) => m.name);
+    };
+    expect(await actedFor(h.head)).toEqual(['Kim']);
+    expect(await actedFor(h.adult)).toEqual([]);
+  });
+
   it('is refused to a profile without an account (ADR-0018 §4)', async () => {
     const h = await household();
     expect(

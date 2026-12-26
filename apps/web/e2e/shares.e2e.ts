@@ -258,9 +258,11 @@ test('without head powers, a member sees only their own share', async ({
   await signIn(page, account, `/households/${id}`);
   await page.getByRole('link', { name: 'Shares' }).click();
   await expect(items(page)).toHaveText([/Robin \(you\).*100% this week, the default/]);
+  // They are a head all the same, in what the page says.
   await expect(
-    page.getByText(/^Only you and the household’s heads see your share, and which tasks /),
+    page.getByText(/^Only the heads, each member themselves and a child’s parents /),
   ).toBeVisible();
+  await expect(page.getByText(/^Only you and the household’s heads /)).toHaveCount(0);
   await expect(page.getByRole('textbox')).toHaveCount(0);
   await expect(page.getByRole('spinbutton')).toHaveCount(0);
   await expectAccessible(page);
@@ -283,6 +285,29 @@ test('a guardian also sees their own child’s share, which they can’t change'
   await expect(items(page)).toHaveText([/^Alex \(you\)/, /^Kim.*this week, by age/]);
   await expect(page.getByRole('spinbutton')).toHaveCount(0);
   await expectAccessible(page);
+});
+
+test('a label on two lines keeps them apart (UI-16)', async ({ page, accounts, account }) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  const other = { email: `m-${account.email}`, password: account.password };
+  await accounts.add(other);
+  await accounts.addMember(other.email, id, 'Maximiliaan-Alexander Vandenbroucke');
+  await page.setViewportSize({ width: 320, height: 800 });
+  await signIn(page, account, `/households/${id}`);
+  await page.goto(`/households/${id}/shares`);
+  const label = page.locator('label').filter({ hasText: 'Maximiliaan-Alexander' }).first();
+  const { size, height, lines } = await label.evaluate((element) => {
+    const style = getComputedStyle(element);
+    const line = parseFloat(style.lineHeight);
+    return {
+      size: parseFloat(style.fontSize),
+      height: line,
+      lines: element.getBoundingClientRect().height / line,
+    };
+  });
+  expect(lines).toBeGreaterThan(1.5);
+  expect(height / size).toBeGreaterThan(1.3);
 });
 
 test('a member sees which tasks are always or never theirs, and nobody else’s (ADR-0039 §1)', async ({

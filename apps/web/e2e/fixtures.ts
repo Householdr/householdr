@@ -10,6 +10,7 @@ import {
   type Response,
 } from '@playwright/test';
 import { testFlagsCookie } from '../src/lib/server/forced-flags';
+import { likeOldestBrowser } from './oldest-browser';
 import { ownNetwork } from './proxy';
 
 /** WCAG 2.2 AA, which is the target (ADR-0011 §1). */
@@ -27,7 +28,8 @@ async function codeFor(email: string) {
 /**
  * Playwright's `test`, failing any test during which the browser reports a Content Security Policy
  * violation (ADR-0017 §4, §10), with an account of the test's own to sign in to, and with pages
- * that run their scripts before a test acts on them (`waitsForHydration`).
+ * that run their scripts before a test acts on them (`waitsForHydration`), in a browser without what
+ * our oldest supported one lacks (`likeOldestBrowser`).
  */
 export const test = base.extend<
   { cspViolations: string[]; account: TestAccount },
@@ -56,6 +58,7 @@ export const test = base.extend<
     await use(account);
   },
   context: async ({ context, javaScriptEnabled }, use) => {
+    await likeOldestBrowser(context);
     if (javaScriptEnabled) waitsForHydration(context);
     await use(context);
   },
@@ -295,10 +298,11 @@ export async function signInToSecurity(page: Page, account: TestAccount) {
 
 /**
  * `who`'s device, another person's or another of the account's own: a browser context of its own,
- * set up as the test sets devices up, from a network of its own (`ownNetwork`). It runs JavaScript
- * unless `javaScriptEnabled` is false. With JavaScript, `goto` and `reload` on its pages wait until
- * the app has run its scripts on the page (`waitsForHydration`). `userAgent` makes it another
- * browser, and `flags` are forced on it.
+ * set up as the test sets devices up, from a network of its own (`ownNetwork`) and without what our
+ * oldest supported browser lacks (`likeOldestBrowser`). It runs JavaScript unless
+ * `javaScriptEnabled` is false. With JavaScript, `goto` and `reload` on its pages wait until the app
+ * has run its scripts on the page (`waitsForHydration`). `userAgent` makes it another browser, and
+ * `flags` are forced on it.
  *
  * Playwright gives a context a test makes every option of the test's own that it doesn't set, such
  * as the project's viewport and `javaScriptEnabled`, so this always sets `javaScriptEnabled` and
@@ -324,6 +328,7 @@ export async function deviceOf(
     // Left out rather than undefined: Playwright fills in only the options a context doesn't name.
     ...(userAgent === undefined ? {} : { userAgent }),
   });
+  await likeOldestBrowser(context);
   if (javaScriptEnabled) waitsForHydration(context);
   if (flags) await forceFlags(context, project.use.baseURL, flags);
   return context;

@@ -175,9 +175,9 @@ test.describe('an account with only a passkey', () => {
     await expect(confirm.getByRole('button')).toHaveText(['Confirm with a passkey']);
     await expect(confirm.getByLabel('Password')).toHaveCount(0);
 
-    // A browser without WebAuthn's JSON form.
+    // A browser without WebAuthn.
     await page.addInitScript(() => {
-      Reflect.deleteProperty(PublicKeyCredential, 'parseRequestOptionsFromJSON');
+      Reflect.deleteProperty(globalThis, 'PublicKeyCredential');
     });
     await page.reload();
     const fields = email.getByRole('group', { name: 'One of your passkeys' });

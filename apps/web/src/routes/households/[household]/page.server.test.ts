@@ -202,7 +202,7 @@ describe('a household’s page (ADR-0007 §1)', () => {
   it('has the privacy policy for a head to pass on, where there is one (ADR-0012 §9)', async () => {
     const membership = withTwoFactor(await founded());
     vi.stubEnv('PRIVACY_URL', 'https://householdr.example.org/privacy');
-    expect(await opened({ flags: { onboarding: true }, membership })).toMatchObject({
+    expect(await opened({ membership })).toMatchObject({
       privacy: 'https://householdr.example.org/privacy',
     });
     vi.unstubAllEnvs();

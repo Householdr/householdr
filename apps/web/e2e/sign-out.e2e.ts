@@ -2,28 +2,39 @@ import { expect, expectAccessible, signIn, signInWithForm, test } from './fixtur
 
 // Every page that needs a sign-in ends with a button to sign out (ADR-0010 §6, clarification).
 
+/** Two tests, as each page takes a sign-in of its own. */
+const pages = {
+  'in a household': ['', '/plan', '/tasks', '/balances', '/settings', '/availability'].map(
+    (path) => `/households/[household]${path}`,
+  ),
+  'outside one': [
+    ...['/', '/account', '/account/delete', '/security', '/notification-settings'],
+    ...['/how-it-works', '/households/new', '/approve-device', '/paused'],
+  ],
+};
+
 for (const javaScriptEnabled of [true, false]) {
   test.describe(javaScriptEnabled ? 'with JavaScript' : 'without JavaScript (CODE-13)', () => {
     test.use({ javaScriptEnabled });
 
-    test('signs out from any page that needs a sign-in', async ({ page, accounts, account }) => {
-      await accounts.addSecondFactor(account.email);
-      const id = await accounts.addHousehold(account.email, 'Ash Lane');
-      const household = ['', '/plan', '/tasks', '/balances', '/settings', '/availability'];
-      const pages = [
-        ...household.map((path) => `/households/${id}${path}`),
-        ...['/', '/account', '/account/delete', '/security', '/notification-settings'],
-        ...['/how-it-works', '/households/new', '/approve-device', '/paused'],
-      ];
-      for (const path of pages) {
-        await signIn(page, account, `/households/${id}`);
-        await page.goto(path);
-        await page.getByRole('button', { name: 'Sign out', exact: true }).click();
-        await expect(page).toHaveURL('/sign-in');
-        await page.goto(`/households/${id}`);
-        await expect(page).toHaveURL('/sign-in');
-      }
-    });
+    for (const [where, paths] of Object.entries(pages)) {
+      test(`signs out from any page that needs a sign-in, ${where}`, async ({
+        page,
+        accounts,
+        account,
+      }) => {
+        await accounts.addSecondFactor(account.email);
+        const id = await accounts.addHousehold(account.email, 'Ash Lane');
+        for (const path of paths) {
+          await signIn(page, account, `/households/${id}`);
+          await page.goto(path.replace('[household]', id));
+          await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+          await expect(page).toHaveURL('/sign-in');
+          await page.goto(`/households/${id}`);
+          await expect(page).toHaveURL('/sign-in');
+        }
+      });
+    }
   });
 }
 
@@ -47,6 +58,26 @@ test('the button is the last thing the keyboard reaches, and fits 320 px at 200%
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL('/sign-in');
 });
+
+for (const width of [390, 844, 1280]) {
+  test(`the button starts where the page does, at ${String(width)} px wide`, async ({
+    page,
+    accounts,
+    account,
+  }) => {
+    await accounts.addSecondFactor(account.email);
+    const id = await accounts.addHousehold(account.email, 'Ash Lane');
+    await signIn(page, account, `/households/${id}`);
+    await page.setViewportSize({ width, height: 800 });
+    // The second has the narrow column.
+    for (const path of ['', '/settings']) {
+      await page.goto(`/households/${id}${path}`);
+      const heading = await page.getByRole('heading', { level: 1 }).boundingBox();
+      const button = await page.getByRole('button', { name: 'Sign out' }).boundingBox();
+      expect(button?.x, path).toBe(heading?.x);
+    }
+  });
+}
 
 test('comes and goes with the pages, without loading them anew', async ({
   page,

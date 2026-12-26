@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { toggleChoices } from './plan';
 
 // Swaps on the plan's page: a task handed off or traded for another, each member seeing what it does
 // to their own balance alone before they answer (ADR-0002 §5, clarification). `notifications.e2e.ts`
@@ -15,6 +16,7 @@ const offer = async (page: Page, task: string, to: string, choice: string | RegE
     .filter({ has: page.getByText('Swap or hand off') })
     .filter({ hasText: task })
     .first();
+  await toggleChoices(item);
   await item.getByText('Swap or hand off').click();
   // What it is for comes before whom, by member, so a long name cuts off neither.
   const option = item
@@ -80,6 +82,8 @@ for (const javaScriptEnabled of [true, false]) {
         if (javaScriptEnabled) await expectAccessible(page, 'a swap to answer');
         await waiting(page).getByRole('button', { name: 'Accept' }).click();
         await expect(waiting(page).getByRole('status')).toHaveText('The swap is done.');
+        // Nothing is left to list, so neither is an empty box.
+        await expect(waiting(page).getByRole('list')).toHaveCount(0);
         // The button left, so the focus goes to the heading it was under (UI-7).
         if (javaScriptEnabled) {
           await expect(waiting(page).getByRole('heading', { name: 'Swaps' })).toBeFocused();
@@ -96,6 +100,8 @@ for (const javaScriptEnabled of [true, false]) {
         );
         await waiting(other).getByRole('button', { name: 'Decline' }).click();
         await expect(waiting(other).getByRole('status')).toHaveText('The swap is declined.');
+        // Nothing is left to list, so neither is an empty box.
+        await expect(waiting(other).getByRole('list')).toHaveCount(0);
         await page.goto(`/households/${id}/plan`);
         await expect(waiting(page)).toHaveCount(0);
         await expect(robins).toHaveCount(1);
@@ -171,6 +177,7 @@ for (const [size, viewport] of [
     await signIn(page, account, `/households/${id}`);
     await page.goto(`/households/${id}/plan`);
     const task = page.getByRole('listitem').filter({ hasText: 'Dishes' });
+    await toggleChoices(task);
     await task.getByText('Swap or hand off').click();
     await task.getByRole('button', { name: 'Offer: Dishes' }).dblclick();
 

@@ -165,7 +165,9 @@ for (const { what, confirmFor, allowed, back } of [
     await expect(
       page.getByRole('status').filter({ hasText: 'Confirmed. For the next 10 minutes' }),
     ).toHaveText(`Confirmed. For the next 10 minutes, you can ${allowed}`);
-    await expect(page.getByRole('link', { name: back.name })).toHaveAttribute('href', back.url);
+    // The page's own way back at its end can be the same as this one.
+    const straightBack = page.getByRole('link', { name: back.name }).first();
+    await expect(straightBack).toHaveAttribute('href', back.url);
   });
 }
 

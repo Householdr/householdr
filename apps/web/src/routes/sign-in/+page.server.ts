@@ -1,6 +1,6 @@
 import { signInWithPassword } from '@householdr/auth';
 import { fail, redirect } from '@sveltejs/kit';
-import { afterSignIn } from '#lib/after-sign-in.js';
+import { afterSignIn, onTheWayBack } from '#lib/after-sign-in.js';
 import { authContext } from '#lib/server/auth.js';
 import { clientOf, startSession } from '#lib/server/client.js';
 import type { Actions, PageServerLoad } from './$types';
@@ -35,7 +35,7 @@ export const actions = {
     // The password was right, and two-factor is on: a code comes next (ADR-0010 §2).
     if (result.error === 'needs-code') {
       for (const cookie of result.cookies) cookies.set(cookie.name, cookie.value, cookie.options);
-      redirect(303, '/sign-in/two-factor');
+      redirect(303, onTheWayBack('/sign-in/two-factor', url));
     }
     if (result.error === 'suspended') redirect(303, '/suspended');
     // The e-mail address stays in the form; the password never comes back (UI-10).

@@ -46,9 +46,11 @@
   <title>{m['plan.page-title']({ household: data.household })}</title>
 </svelte:head>
 
+<!-- In a wide window it starts where every page does, and takes the room after that too, for the
+     lists side by side (ADR-0011 §2). -->
 <main
   data-unsent={plan.unsent ? '' : undefined}
-  class="mx-auto flex w-full max-w-lg flex-col gap-6 px-4 py-12"
+  class="mx-auto flex w-full max-w-lg flex-col gap-6 px-4 py-12 lg:ms-[calc(50%-16rem)] lg:me-0 lg:w-auto lg:max-w-300"
 >
   <div class="flex flex-col gap-2">
     <h1 class="text-2xl font-semibold">{m['plan.title']()}</h1>
@@ -85,9 +87,18 @@
     </a>
   {/if}
 
+  {#if plan.nextDraft}
+    <a
+      href="#{plan.nextDraft}"
+      class="flex min-h-11 items-center self-start underline underline-offset-4"
+    >
+      {m['plan.next-draft']()}
+    </a>
+  {/if}
+
   <!-- Swaps waiting for an answer, with what each does to the reader's own balance (ADR-0002 §5). -->
   {#if plan.swaps.length > 0 || plan.swapStatus() || plan.swapProblem()}
-    <section aria-labelledby="swaps" class="flex flex-col gap-3">
+    <section aria-labelledby="swaps" class="flex max-w-120 flex-col gap-3">
       <h2 id="swaps" class="text-xl font-semibold">{m['plan.swaps']()}</h2>
       <p role="status" class="wrap-break-word empty:hidden">{plan.swapStatus()}</p>
       {#key form}
@@ -95,50 +106,52 @@
           <ErrorSummary heading={m['plan.swap-failed']()} message={plan.swapProblem()} />
         {/if}
       {/key}
-      <ul aria-labelledby="swaps" class="flex flex-col divide-y rounded-lg border">
-        {#each plan.swaps as swap (swap.id)}
-          <li class="flex flex-col gap-2 p-4">
-            <p id="swap-{swap.id}" class="font-medium wrap-break-word">{swap.said}</p>
-            {#if swap.balance}
-              <p class="text-sm wrap-break-word">{swap.balance}</p>
-            {/if}
-            {#if swap.mayAnswer}
-              <form
-                method="POST"
-                action="?/answer"
-                use:enhance={plan.answer}
-                class="flex flex-wrap gap-3"
-              >
-                <input type="hidden" name="swap" value={swap.id} />
-                <Button
-                  type="submit"
-                  name="answer"
-                  value="accept"
-                  aria-describedby="swap-{swap.id}"
+      {#if plan.swaps.length > 0}
+        <ul aria-labelledby="swaps" class="flex flex-col divide-y rounded-lg border">
+          {#each plan.swaps as swap (swap.id)}
+            <li class="flex flex-col gap-2 p-4">
+              <p id="swap-{swap.id}" class="font-medium wrap-break-word">{swap.said}</p>
+              {#if swap.balance}
+                <p class="text-sm wrap-break-word">{swap.balance}</p>
+              {/if}
+              {#if swap.mayAnswer}
+                <form
+                  method="POST"
+                  action="?/answer"
+                  use:enhance={plan.answer}
+                  class="flex flex-wrap gap-3"
                 >
-                  {m['plan.swap-accept']()}
-                </Button>
-                <Button
-                  type="submit"
-                  name="answer"
-                  value="decline"
-                  variant="outline"
-                  aria-describedby="swap-{swap.id}"
-                >
-                  {m['plan.swap-decline']()}
-                </Button>
-              </form>
-            {:else}
-              <p class="text-sm wrap-break-word text-muted-foreground">{swap.waiting}</p>
-            {/if}
-          </li>
-        {/each}
-      </ul>
+                  <input type="hidden" name="swap" value={swap.id} />
+                  <Button
+                    type="submit"
+                    name="answer"
+                    value="accept"
+                    aria-describedby="swap-{swap.id}"
+                  >
+                    {m['plan.swap-accept']()}
+                  </Button>
+                  <Button
+                    type="submit"
+                    name="answer"
+                    value="decline"
+                    variant="outline"
+                    aria-describedby="swap-{swap.id}"
+                  >
+                    {m['plan.swap-decline']()}
+                  </Button>
+                </form>
+              {:else}
+                <p class="text-sm wrap-break-word text-muted-foreground">{swap.waiting}</p>
+              {/if}
+            </li>
+          {/each}
+        </ul>
+      {/if}
     </section>
   {/if}
 
   {#each plan.weeks as week (week.id)}
-    <section aria-labelledby={week.id} class="flex flex-col gap-4">
+    <section aria-labelledby={week.id} class="@container flex flex-col gap-4">
       <PlanWeek
         {week}
         bind:heading={headings[week.id]}
@@ -151,7 +164,8 @@
         submit={plan.thenFocus}
         takeBack={plan.takeBack}
         skipFeedback={plan.skipFeedback}
-        {drag}
+        drag={drag.current}
+        mayDrag={data.flags['drag-in-draft']}
       />
     </section>
   {/each}

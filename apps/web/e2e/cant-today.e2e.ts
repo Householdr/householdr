@@ -1,5 +1,6 @@
 import { weekDay } from '../src/lib/intl';
 import { deviceOf, expect, expectAccessible, signIn, test } from './fixtures';
+import { unfold } from './plan';
 
 // "I can't today": a member says it with one tap, to the end of today or a later day of the
 // week, and "I can after all"; everyone else sees only until which day (ADR-0005 §3, ADR-0018 §3).
@@ -152,6 +153,7 @@ test('what the member can no longer do this week goes to someone else (ADR-0005 
   await expect(week.getByRole('region', { name: 'Robin (you)' })).toContainText(
     'Nothing this week.',
   );
+  await unfold(week.getByRole('region', { name: 'Alex' }));
   const theirs = week.getByRole('region', { name: 'Alex' }).getByRole('listitem');
   await expect(theirs).not.toHaveCount(0);
   await expect(

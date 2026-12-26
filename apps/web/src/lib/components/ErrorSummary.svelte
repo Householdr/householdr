@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { followToField } from '#lib/follow-to-field.js';
   import type { ResolvedPathname } from '$app/types';
   import type { Attachment } from 'svelte/attachments';
 
@@ -41,7 +42,11 @@
     <ul class="mt-2 flex list-disc flex-col gap-1 ps-5">
       {#each fields as field (field.id)}
         <li>
-          <a href="#{field.id}" class="flex min-h-11 items-center underline underline-offset-4">
+          <a
+            href="#{field.id}"
+            onclick={followToField}
+            class="flex min-h-11 items-center underline underline-offset-4"
+          >
             {field.problem}
           </a>
         </li>

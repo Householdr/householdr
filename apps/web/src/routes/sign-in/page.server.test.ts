@@ -200,6 +200,15 @@ describe('the sign-in page with two-factor on (ADR-0010 §2)', () => {
       status: 303,
       location: '/sign-in/two-factor',
     });
+    // The code step knows the way back too (ADR-0010 §5), and nothing else of the address.
+    for (const [next, location] of [
+      ['invitation', '/sign-in/two-factor?next=invitation'],
+      ['https://example.com', '/sign-in/two-factor'],
+    ] as const) {
+      const from = `https://householdr.example.org/sign-in?${String(new URLSearchParams({ next }))}`;
+      const asked = await submit({ email, password }, from);
+      expect(isRedirect(asked.thrown) && asked.thrown.location).toBe(location);
+    }
     expect(set).toHaveBeenCalledWith(
       '__Host-householdr.two_factor',
       expect.stringMatching(/.+/),

@@ -1,6 +1,7 @@
 import { onMount } from 'svelte';
 import { languageName } from '#lib/intl.js';
 import { passkeysSupported } from '#lib/hooks/use-passkeys.svelte.js';
+import { answerOf, creationOptionsOf } from '#lib/webauthn-json.js';
 
 /** A field of the new account of someone accepting an invitation, by its endpoints' name. */
 export type JoinField = 'name' | 'language' | 'terms';
@@ -84,14 +85,14 @@ export function useInvitationSignUp(
         await refused(started);
         return;
       }
-      const publicKey = PublicKeyCredential.parseCreationOptionsFromJSON(
+      const publicKey = creationOptionsOf(
         (await started.json()) as PublicKeyCredentialCreationOptionsJSON,
       );
       const credential = await navigator.credentials.create({ publicKey });
       if (!(credential instanceof PublicKeyCredential)) throw new Error('No passkey made.');
       const finished = await post('/invitation/passkey', {
         ...fields,
-        response: credential.toJSON(),
+        response: answerOf(credential),
       });
       if (!finished.ok) {
         await refused(finished);

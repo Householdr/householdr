@@ -1,5 +1,6 @@
 import type { Page, TestInfo } from '@playwright/test';
 import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { toggleChoices, unfold } from './plan';
 
 // Marking the tasks of this week's published plan done, and undoing it (ADR-0006 §4): one tap for
 // one's own, a choice of who did it for anything else, the day for others and the time for those
@@ -83,10 +84,9 @@ for (const javaScriptEnabled of [true, false]) {
       try {
         const other = await theirs.newPage();
         await signIn(other, alex, `/households/${id}`);
-        const seen = (await thisWeek(other, id))
-          .getByRole('region', { name: 'Robin' })
-          .getByRole('listitem')
-          .first();
+        const robins = (await thisWeek(other, id)).getByRole('region', { name: 'Robin' });
+        await unfold(robins);
+        const seen = robins.getByRole('listitem').first();
         await expect(seen).toContainText(new RegExp(`Done today by Robin\\.`));
         await expect(seen).not.toContainText(new RegExp(` at ${time}`));
         await expect(seen.getByRole('button', { name: /^Undo: / })).toHaveCount(0);
@@ -117,6 +117,7 @@ for (const javaScriptEnabled of [true, false]) {
       const week = await thisWeek(page, id);
       const own = week.getByRole('region', { name: 'Robin (you)' }).getByRole('listitem').first();
       // A disclosure's summary has no role of its own to find it by (TEST-3).
+      await toggleChoices(own);
       await own.getByText('Done together, or by someone else?', { exact: true }).click();
       const who = own.getByRole('group', { name: 'Who did it?' });
       await expect(who.getByRole('checkbox', { name: 'Robin (you)' })).toBeChecked();
@@ -143,10 +144,9 @@ for (const javaScriptEnabled of [true, false]) {
       try {
         const other = await theirs.newPage();
         await signIn(other, alex, `/households/${id}`);
-        const seen = (await thisWeek(other, id))
-          .getByRole('region', { name: 'Robin' })
-          .getByRole('listitem')
-          .first();
+        const robins = (await thisWeek(other, id)).getByRole('region', { name: 'Robin' });
+        await unfold(robins);
+        const seen = robins.getByRole('listitem').first();
         await expect(seen).toContainText(new RegExp(`Done today at ${time} by you and Robin\\.`));
         await expect(seen).toContainText('Logged by Robin.');
         await expect(seen.getByRole('button', { name: /^Undo: Dishes, / })).toBeVisible();
@@ -186,10 +186,9 @@ test('of two members marking a task done at once, the second is told who did it 
   try {
     const other = await theirs.newPage();
     await signIn(other, alex, `/households/${id}`);
-    const seen = (await thisWeek(other, id))
-      .getByRole('region', { name: 'Robin' })
-      .getByRole('listitem')
-      .first();
+    const robins = (await thisWeek(other, id)).getByRole('region', { name: 'Robin' });
+    await unfold(robins);
+    const seen = robins.getByRole('listitem').first();
     // A disclosure's summary has no role of its own to find it by (TEST-3).
     await seen.getByText('Someone did it?', { exact: true }).click();
     const who = seen.getByRole('group', { name: 'Who did it?' });
@@ -237,12 +236,12 @@ test('a member’s own task done by someone else shows ticked, and they may not 
 
   // Robin picks up Alex's first task.
   await signIn(page, account, `/households/${id}`);
-  const picked = (await thisWeek(page, id))
-    .getByRole('region', { name: 'Alex' })
-    .getByRole('listitem')
-    .first();
+  const alexs = (await thisWeek(page, id)).getByRole('region', { name: 'Alex' });
+  await unfold(alexs);
+  const picked = alexs.getByRole('listitem').first();
   await expect(picked.getByRole('checkbox', { name: /^Done: / })).toHaveCount(0);
   // A disclosure's summary has no role of its own to find it by (TEST-3).
+  await toggleChoices(picked);
   await picked.getByText('Someone did it?', { exact: true }).click();
   const who = picked.getByRole('group', { name: 'Who did it?' });
   await who.getByRole('checkbox', { name: 'Alex' }).uncheck();
@@ -302,4 +301,32 @@ test('what next week’s draft takes over is still this week’s to do, and done
     'Points',
   );
   await expectAccessible(page, 'carried over and done');
+});
+
+test('a task done earlier this week names its day, as the plan opens from a link', async ({
+  page,
+  accounts,
+  account,
+}, testInfo) => {
+  const { id } = await household(accounts, account.email, testInfo, account.password);
+  await signIn(page, account, `/households/${id}`);
+  const week = await thisWeek(page, id);
+  const own = week.getByRole('region', { name: 'Robin (you)' }).getByRole('listitem').first();
+  await own.getByRole('checkbox', { name: /^Done: Dishes, / }).click();
+  await expect(own).toContainText('Done today');
+  await page.goto(`/households/${id}`);
+  // Early in a week it has no such day, so the plan's data says so of today (TEST-2).
+  let changed = 0;
+  await page.route(/\/plan\/__data\.json/, async (route) => {
+    const response = await route.fetch();
+    const body = await response.text();
+    const earlier = body.replaceAll('"today"', '"some-days-ago"');
+    if (earlier !== body) changed += 1;
+    await route.fulfill({ response, body: earlier });
+  });
+  await thisWeek(page, id);
+  expect(changed).toBeGreaterThan(0);
+  await expect(own).toContainText(/Done on [A-Z][a-z]+day at /);
+  // The plan loads once more as its live updates start: that answer is still on its way here.
+  await page.unrouteAll({ behavior: 'wait' });
 });

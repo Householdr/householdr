@@ -1,14 +1,9 @@
 import { refreshAll } from '$app/navigation';
 import { onMount } from 'svelte';
+import { answerOf, creationOptionsOf, requestOptionsOf } from '#lib/webauthn-json.js';
 
-/**
- * Whether the browser makes and uses passkeys through WebAuthn's JSON form, which the app's
- * passkey steps need. Only a browser can tell.
- */
-export const passkeysSupported = () =>
-  typeof PublicKeyCredential !== 'undefined' &&
-  typeof PublicKeyCredential.parseCreationOptionsFromJSON === 'function' &&
-  typeof PublicKeyCredential.parseRequestOptionsFromJSON === 'function';
+/** Whether the browser makes and uses passkeys (WebAuthn). Only a browser can tell. */
+export const passkeysSupported = () => typeof PublicKeyCredential !== 'undefined';
 
 /**
  * Adds passkeys, signs in with them and confirms changes with them, with the browser's own WebAuthn
@@ -49,13 +44,13 @@ export function usePasskeys() {
     try {
       const started = await post('/security/passkeys/options');
       if (started.ok) {
-        const publicKey = PublicKeyCredential.parseCreationOptionsFromJSON(
+        const publicKey = creationOptionsOf(
           (await started.json()) as PublicKeyCredentialCreationOptionsJSON,
         );
         const credential = await navigator.credentials.create({ publicKey });
         if (!(credential instanceof PublicKeyCredential)) throw new Error('No passkey made.');
         sent = true;
-        const finished = await post('/security/passkeys', { response: credential.toJSON() });
+        const finished = await post('/security/passkeys', { response: answerOf(credential) });
         if (finished.ok) outcome = 'added';
         else outcome = finished.status === 403 ? 'expired' : 'refused';
       } else {
@@ -83,12 +78,12 @@ export function usePasskeys() {
     try {
       const started = await post(`${path}/options`);
       if (!started.ok) throw new Error('No challenge.');
-      const publicKey = PublicKeyCredential.parseRequestOptionsFromJSON(
+      const publicKey = requestOptionsOf(
         (await started.json()) as PublicKeyCredentialRequestOptionsJSON,
       );
       const credential = await navigator.credentials.get({ publicKey });
       if (!(credential instanceof PublicKeyCredential)) throw new Error('No passkey used.');
-      const finished = await post(path, { response: credential.toJSON() });
+      const finished = await post(path, { response: answerOf(credential) });
       if (finished.ok) return true;
       const { error } = (await finished.json()) as { error?: string };
       if (error !== 'suspended') throw new Error('Not accepted.');
@@ -121,14 +116,14 @@ export function usePasskeys() {
       failedChange = null;
       const started = await post('/security/factor', { change });
       if (!started.ok) throw new Error('No challenge.');
-      const publicKey = PublicKeyCredential.parseRequestOptionsFromJSON(
+      const publicKey = requestOptionsOf(
         (await started.json()) as PublicKeyCredentialRequestOptionsJSON,
       );
       const credential = await navigator.credentials.get({ publicKey });
       if (!(credential instanceof PublicKeyCredential)) throw new Error('No passkey used.');
       const answer = form.elements.namedItem('factor-passkey');
       if (!(answer instanceof HTMLInputElement)) throw new Error('Nowhere to send the answer.');
-      answer.value = JSON.stringify(credential.toJSON());
+      answer.value = JSON.stringify(answerOf(credential));
       // The form's data is read as it is sent, so the answer goes once, and the fields come back.
       form.requestSubmit();
       answer.value = '';
