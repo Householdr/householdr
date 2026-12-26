@@ -2302,6 +2302,10 @@
     "note": "Heading, for heads, of the tasks nobody could take this week (ADR-0001 §7).",
     "needsReview": ["nl"]
   },
+  "plan.unassigned-done": {
+    "note": "Below plan.unassigned-intro, for heads, while such a task can be marked done: whoever presses {done} (plan.done-button) is the one it counts for (ADR-0002 §1).",
+    "needsReview": ["nl"]
+  },
   "plan.unassigned-intro": {
     "note": "Explains to heads what happens to a task nobody could take (ADR-0001 §7, clarification). Calm, never blaming anyone.",
     "needsReview": ["nl"]
