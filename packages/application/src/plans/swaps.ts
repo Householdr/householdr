@@ -113,7 +113,7 @@ type ProposeSwapResult =
   | { ok: false; error: 'not-swappable' }
   /** The rules of the task asked for keep it from the proposer, whom only this tells. */
   | { ok: false; error: 'not-for-them' }
-  /** It is offered in another swap that waits for an answer already. */
+  /** It is offered in a swap that waits for an answer already, to someone else or for something else. */
   | { ok: false; error: 'already-proposed' };
 
 /**
@@ -123,7 +123,8 @@ type ProposeSwapResult =
  * head proposing for a profile without an account is logged (ADR-0018 §5). It holds the
  * household's planning lock, as leaving does, so that a member leaving at the same moment leaves
  * first and isn't offered a swap that would wait for them (ADR-0019 §6). It refuses a task whose
- * rules keep it from the proposer. When they keep `give` from `to`, it says nothing: only heads see
+ * rules keep it from the proposer. The same offer sent twice, as by a second press of its button, is
+ * one offer. When they keep `give` from `to`, it says nothing: only heads see
  * constraints, so `to` learns that themselves when they accept (ADR-0002 §5, clarification).
  */
 export async function proposeSwap(
@@ -167,7 +168,15 @@ export async function proposeSwap(
       })
       .onConflictDoNothing()
       .returning({ id: swaps.id });
-    if (!added) return { ok: false, error: 'already-proposed' };
+    if (!added) {
+      const [waiting] = await tx
+        .select({ id: swaps.id, to: swaps.toMember, take: swaps.take })
+        .from(swaps)
+        .where(and(eq(swaps.give, give), eq(swaps.status, 'pending')));
+      return waiting?.to === to && waiting.take === (take ?? null)
+        ? { ok: true, swapId: waiting.id }
+        : { ok: false, error: 'already-proposed' };
+    }
     await notify(tx, context.householdId, context.clock.now(), context.member.id, {
       event: { kind: 'swap.proposed', to },
       week: Temporal.PlainDate.from(given.weekStart),
