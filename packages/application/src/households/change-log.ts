@@ -19,6 +19,7 @@ type SetForMember = Extract<
   | 'profile.corrected'
   | 'balance.corrected'
   | 'approval.changed'
+  | 'limits.changed'
   | 'swap.proposed'
   | 'swap.answered'
 >;

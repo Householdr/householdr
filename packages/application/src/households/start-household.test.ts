@@ -443,6 +443,7 @@ describe('the start entry of the activity log (ADR-0007 §2, ADR-0018 §5, clari
           shares: [h.robin, h.alex, sam].sort(),
           daysAway: [kim, sam].sort(),
           profiles: [],
+          limits: [],
         },
       },
     ]);
@@ -469,7 +470,8 @@ describe('the start entry of the activity log (ADR-0007 §2, ADR-0018 §5, clari
           shares: ['Robin', 'Sam'],
           daysAway: ['Kim', 'Sam'],
           profiles: [],
-          reader: { shares: true, daysAway: false, profiles: false },
+          limits: [],
+          reader: { shares: true, daysAway: false, profiles: false, limits: false },
         },
         byReader: false,
         toReader: false,
@@ -486,7 +488,7 @@ describe('the start entry of the activity log (ADR-0007 §2, ADR-0018 §5, clari
       {
         actorId: h.robin,
         action: 'household.started',
-        setBeforeStart: { shares: [h.robin], daysAway: [], profiles: [] },
+        setBeforeStart: { shares: [h.robin], daysAway: [], profiles: [], limits: [] },
       },
     ]);
     expect(await householdActivity(h.head)).toMatchObject({
@@ -535,7 +537,7 @@ describe('the start entry of the activity log (ADR-0007 §2, ADR-0018 §5, clari
     });
     await started(h, 'week start');
     expect(await entries(h)).toMatchObject([
-      { setBeforeStart: { shares: [], daysAway: [], profiles: [kim, sam].sort() } },
+      { setBeforeStart: { shares: [], daysAway: [], profiles: [kim, sam].sort(), limits: [] } },
     ]);
     // The marks are gone with it.
     const marks = await h.inIt((tx) =>
