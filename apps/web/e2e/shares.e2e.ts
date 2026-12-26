@@ -288,3 +288,26 @@ test('a guardian also sees their own child’s share, which they can’t change'
   await expect(page.getByRole('spinbutton')).toHaveCount(0);
   await expectAccessible(page);
 });
+
+test('a label on two lines keeps them apart (UI-16)', async ({ page, accounts, account }) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  const other = { email: `m-${account.email}`, password: account.password };
+  await accounts.add(other);
+  await accounts.addMember(other.email, id, 'Maximiliaan-Alexander Vandenbroucke');
+  await page.setViewportSize({ width: 320, height: 800 });
+  await signIn(page, account, `/households/${id}`);
+  await page.goto(`/households/${id}/shares`);
+  const label = page.locator('label').filter({ hasText: 'Maximiliaan-Alexander' }).first();
+  const { size, height, lines } = await label.evaluate((element) => {
+    const style = getComputedStyle(element);
+    const line = parseFloat(style.lineHeight);
+    return {
+      size: parseFloat(style.fontSize),
+      height: line,
+      lines: element.getBoundingClientRect().height / line,
+    };
+  });
+  expect(lines).toBeGreaterThan(1.5);
+  expect(height / size).toBeGreaterThan(1.3);
+});

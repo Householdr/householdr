@@ -86,6 +86,8 @@ for (const javaScriptEnabled of [true, false]) {
         if (javaScriptEnabled) await expectAccessible(page, 'a swap to answer');
         await waiting(page).getByRole('button', { name: 'Accept' }).click();
         await expect(waiting(page).getByRole('status')).toHaveText('The swap is done.');
+        // Nothing is left to list, so neither is an empty box.
+        await expect(waiting(page).getByRole('list')).toHaveCount(0);
         // The button left, so the focus goes to the heading it was under (UI-7).
         if (javaScriptEnabled) {
           await expect(waiting(page).getByRole('heading', { name: 'Swaps' })).toBeFocused();
@@ -102,6 +104,8 @@ for (const javaScriptEnabled of [true, false]) {
         );
         await waiting(other).getByRole('button', { name: 'Decline' }).click();
         await expect(waiting(other).getByRole('status')).toHaveText('The swap is declined.');
+        // Nothing is left to list, so neither is an empty box.
+        await expect(waiting(other).getByRole('list')).toHaveCount(0);
         await page.goto(`/households/${id}/plan`);
         await expect(waiting(page)).toHaveCount(0);
         await expect(robins).toHaveCount(1);

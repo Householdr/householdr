@@ -32,7 +32,8 @@
   {#if list.notifications.length > 0}
     <ul aria-labelledby="notifications" class="flex flex-col divide-y rounded-lg border">
       {#each list.notifications as notification (notification.id)}
-        <li class="flex flex-col gap-1 p-4">
+        <!-- Far enough apart that pressing the link doesn't show the exact day instead (UI-8). -->
+        <li class="flex flex-col gap-3 p-4">
           <!-- Each leads to where it can be acted on (ADR-0014 §7, clarification). -->
           <a
             href={pages[notification.leadsTo]}
