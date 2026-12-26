@@ -2,9 +2,12 @@ import { assignments, members, occurrences, type Database } from '@householdr/db
 import { testDatabase } from '@householdr/db/testing';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { householdActivity } from '../households/activity';
+import { startHousehold } from '../households/start-household';
 import { draftPlan } from '../plans/draft-plan';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
 import { editTask } from './edit-task';
+import { removeTask } from './remove-task';
 import { taskToEdit } from './task-to-edit';
 
 // A task's minimum age and constraints (ADR-0001 §3 with its clarification): set by heads on the
@@ -167,5 +170,103 @@ describe('minimum ages and constraints (ADR-0001 §3, clarification)', () => {
     const kims = await assigned(h2, cat2);
     expect(kims).toHaveLength(7);
     expect(kims.every(({ memberId }) => memberId === kim2)).toBe(true);
+  });
+});
+
+describe('the activity log of constraints (ADR-0018 §5, clarification)', () => {
+  /** The entries about constraints, as the log shows them to Robin. */
+  const logged = async (h: PlannedHousehold) => {
+    const result = await householdActivity(h.head);
+    if (!result.ok) throw new Error(result.error);
+    return result.entries.filter(({ action }) => action === 'limits.changed');
+  };
+
+  it('names each member whose own constraint changed, a head’s own too, and nothing else', async () => {
+    const h = await plannedHousehold(db);
+    const kim = await withChild(h);
+    const taskId = await h.task('Feed the cat', 5, 'daily', '2026-10-12');
+    const first = [
+      { memberId: h.alex, constraint: 'excluded' },
+      { memberId: h.robin, constraint: 'bound' },
+    ];
+    await editTask(h.head, { ...daily(taskId, 1), constraints: first });
+    const entries = await logged(h);
+    expect(entries.map(({ actor, subject }) => [actor, subject]).toSorted()).toEqual([
+      ['Robin', 'Alex'],
+      ['Robin', 'Robin'],
+    ]);
+    // Neither the task nor what was set is in the entry (ADR-0001 §3, clarification).
+    for (const { task } of entries) expect(task).toBeNull();
+    expect(JSON.stringify(entries)).not.toMatch(/cat|excluded|bound/);
+    // Alex's changes to something else, Robin's goes, Kim's is new.
+    h.clock.advance({ hours: 1 });
+    const before = new Set(entries.map(({ id }) => id));
+    await editTask(h.head, {
+      ...daily(taskId, 2),
+      constraints: [
+        { memberId: h.alex, constraint: 'bound' },
+        { memberId: kim, constraint: 'allowed' },
+      ],
+    });
+    const later = (await logged(h)).filter(({ id }) => !before.has(id));
+    expect(later.map(({ subject }) => subject).toSorted()).toEqual(['Alex', 'Kim', 'Robin']);
+  });
+
+  it('says nothing of a member whose constraint stays, nor of the minimum age or anything else', async () => {
+    const h = await plannedHousehold(db);
+    const taskId = await h.task('Feed the cat', 5, 'daily', '2026-10-12');
+    const constraints = [{ memberId: h.alex, constraint: 'excluded' }];
+    await editTask(h.head, { ...daily(taskId, 1), constraints });
+    expect(await logged(h)).toHaveLength(1);
+    // Saved again, with another duration and a minimum age.
+    const again = { ...daily(taskId, 2), duration: 10, minimumAge: 12, constraints };
+    expect(await editTask(h.head, again)).toEqual({ ok: true });
+    // Alex's stays while Robin gets one.
+    const both = [...constraints, { memberId: h.robin, constraint: 'bound' }];
+    await editTask(h.head, { ...again, version: 3, constraints: both });
+    expect((await logged(h)).map(({ subject }) => subject).toSorted()).toEqual(['Alex', 'Robin']);
+  });
+
+  it('says nothing when a change is refused', async () => {
+    const h = await plannedHousehold(db);
+    const taskId = await h.task('Feed the cat', 5, 'daily', '2026-10-12');
+    await editTask(h.head, { ...daily(taskId, 1), duration: 10 });
+    const constraints = [{ memberId: h.alex, constraint: 'excluded' }];
+    expect(await editTask(h.head, { ...daily(taskId, 1), constraints })).toMatchObject({
+      error: 'conflict',
+    });
+    expect(await logged(h)).toEqual([]);
+  });
+
+  it('waits for the entry at Start before that, which lists for whom tasks have one', async () => {
+    const h = await plannedHousehold(db, { started: null });
+    const kim = await withChild(h);
+    const cat = await h.task('Feed the cat', 5, 'daily', '2026-10-12');
+    const dog = await h.task('Walk the dog', 5, 'daily', '2026-10-12');
+    await editTask(h.head, {
+      ...daily(cat, 1),
+      constraints: [
+        { memberId: h.alex, constraint: 'excluded' },
+        { memberId: h.robin, constraint: 'bound' },
+      ],
+    });
+    // Kim's is on a task that is removed again, so nothing is set for them at Start.
+    await editTask(h.head, {
+      ...daily(dog, 1),
+      name: 'Walk the dog',
+      constraints: [
+        { memberId: h.alex, constraint: 'excluded' },
+        { memberId: kim, constraint: 'allowed' },
+      ],
+    });
+    expect(await removeTask(h.head, { taskId: dog, version: 2 })).toMatchObject({ ok: true });
+    expect(await logged(h)).toEqual([]);
+    expect(await startHousehold(h.head, { when: 'week start' })).toMatchObject({ ok: true });
+    const seen = async (reader: typeof h.head) => {
+      const result = await householdActivity(reader);
+      return result.ok ? result.entries.map(({ setBeforeStart }) => setBeforeStart) : result.error;
+    };
+    expect(await seen(h.head)).toMatchObject([{ limits: ['Alex'], reader: { limits: true } }]);
+    expect(await seen(h.adult)).toMatchObject([{ limits: ['Robin'], reader: { limits: true } }]);
   });
 });
