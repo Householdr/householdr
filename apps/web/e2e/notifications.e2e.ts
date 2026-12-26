@@ -140,6 +140,12 @@ test('a member hears of a swap offered to them, and its proposer of the answer',
       .getByRole('link', { name: 'Alex offers you Dishes, for nothing in return.' });
     await expect(offered).toBeVisible();
     await expectAccessible(page, 'a swap offered');
+    // Down to its lower edge, it is the link that is pressed, not the day under it (UI-8).
+    const pressed = await offered.evaluate((link) => {
+      const { left, bottom } = link.getBoundingClientRect();
+      return document.elementFromPoint(left + 5, bottom - 2) === link;
+    });
+    expect(pressed).toBe(true);
     await offered.click();
     await expect(page).toHaveURL(`/households/${id}/plan`);
     await page.getByRole('button', { name: 'Accept' }).click();

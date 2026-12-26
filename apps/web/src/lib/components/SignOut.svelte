@@ -7,7 +7,8 @@
   /** Signs out of this device, after the page itself (ADR-0010 §6, clarification). */
 </script>
 
-<footer class="mx-auto w-full max-w-lg px-4 pb-12">
+<!-- In line with the page above it, whose column may be narrow. -->
+<footer class="mx-auto w-full max-w-lg px-4 pb-12 [main.max-w-sm~&]:max-w-sm">
   <form method="POST" action={resolve('/security?/signOut')} data-send-anyway use:enhance>
     <Button type="submit" variant="outline">{m['security.sign-out']()}</Button>
   </form>
