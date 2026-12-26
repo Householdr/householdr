@@ -456,6 +456,13 @@ home screen) at the moments it would have helped, at most once a week.
 > ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §6), turning two-factor on or
 > signing in again. It then goes on with the new session.
 
+> **Clarification (2026-12-26):** push is offered on every browser and stays **off until someone turns
+> it on**, per device. The push services of Apple, Google, Microsoft and Mozilla are American, and not
+> all of them are covered by an EU decision. So the text above the button says through whom messages
+> go, what that company sees, where the data can go and what the risk is, and the button says that the
+> person **agrees**. The whole text is there before the button, not behind a link. When it changes in a
+> way that matters, everyone is asked again.
+
 ### 8. Promotional communication: product news and offers
 
 The platform needs a way to tell people about new features and about offers such as a discount on
