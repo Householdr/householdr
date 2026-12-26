@@ -149,9 +149,9 @@ test.describe('with JavaScript and passkeys', () => {
 
 test('says so where the browser can’t make a passkey', async ({ page, context, baseURL }) => {
   await forceFlags(context, baseURL, flags);
-  // A browser without WebAuthn's JSON form.
+  // A browser without WebAuthn.
   await page.addInitScript(() => {
-    Reflect.deleteProperty(PublicKeyCredential, 'parseCreationOptionsFromJSON');
+    Reflect.deleteProperty(globalThis, 'PublicKeyCredential');
   });
   await openSignUpLink(page);
   await expect(

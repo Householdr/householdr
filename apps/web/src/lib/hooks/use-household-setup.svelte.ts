@@ -2,6 +2,7 @@ import { onMount } from 'svelte';
 import { getLocale } from '#lib/paraglide/runtime.js';
 import { useHouseholdFields, type SetupField } from '#lib/hooks/use-household-fields.svelte.js';
 import { passkeysSupported } from '#lib/hooks/use-passkeys.svelte.js';
+import { answerOf, creationOptionsOf } from '#lib/webauthn-json.js';
 
 /**
  * Fills in the first step of onboarding and creates the household with a passkey (ADR-0007 §2,
@@ -66,14 +67,14 @@ export function useHouseholdSetup(languages: readonly string[]) {
         await refused(started);
         return;
       }
-      const publicKey = PublicKeyCredential.parseCreationOptionsFromJSON(
+      const publicKey = creationOptionsOf(
         (await started.json()) as PublicKeyCredentialCreationOptionsJSON,
       );
       const credential = await navigator.credentials.create({ publicKey });
       if (!(credential instanceof PublicKeyCredential)) throw new Error('No passkey made.');
       const finished = await post('/sign-up/household/passkey', {
         ...body,
-        response: credential.toJSON(),
+        response: answerOf(credential),
       });
       if (!finished.ok) {
         await refused(finished);

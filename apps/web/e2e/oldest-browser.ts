@@ -15,6 +15,10 @@ const playwrightNeeds = 'Element.prototype.checkVisibility';
 export const newerThanOldest = {
   Temporal: '27.3',
   [playwrightNeeds]: '17.4',
+  // Passkeys work without these, by our own conversion (`webauthn-json.ts`).
+  'PublicKeyCredential.parseCreationOptionsFromJSON': '18.4',
+  'PublicKeyCredential.parseRequestOptionsFromJSON': '18.4',
+  'PublicKeyCredential.prototype.toJSON': '18.4',
   'HTMLElement.prototype.showPopover': '17',
   'HTMLElement.prototype.hidePopover': '17',
   'HTMLElement.prototype.togglePopover': '17',
