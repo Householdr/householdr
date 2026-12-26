@@ -14,7 +14,10 @@
 <p aria-live="polite" class="sr-only">{waiting ? m['live.waiting']() : said}</p>
 
 {#if waiting}
-  <div data-live-waiting class="bottom-0 mx-auto w-full max-w-lg px-4 pb-4 roomy:sticky">
+  <div
+    data-live-waiting
+    class="bottom-(--menu-height) mx-auto w-full max-w-lg px-4 pb-4 roomy:sticky"
+  >
     <div
       class="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-background p-4 shadow-lg"
     >

@@ -2178,8 +2178,16 @@
     "note": "Why the last day wasn't accepted, next to its field: usually one that passed while the page was open.",
     "needsReview": ["nl"]
   },
+  "menu.title": {
+    "note": "Accessible name of the menu on a household's pages: plan, tasks, balances and the household.",
+    "needsReview": ["nl"]
+  },
+  "menu.household": {
+    "note": "Link in the menu to the household's own page, with its members and everything else. One short word: four links share the width of a phone.",
+    "needsReview": ["nl"]
+  },
   "plan.title": {
-    "note": "Heading of the page with the week's plan, and the link to it on the household's page (ADR-0006).",
+    "note": "Heading of the page with the week's plan, and the link to it in the menu (ADR-0006).",
     "needsReview": ["nl"]
   },
   "plan.page-title": {

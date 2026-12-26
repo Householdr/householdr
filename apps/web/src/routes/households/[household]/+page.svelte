@@ -527,12 +527,27 @@
   {/if}
 
   <nav aria-label={m['household.more']()} class="flex flex-wrap gap-x-6 gap-y-2">
-    <a
-      href={resolve('/households/[household]/plan', params)}
-      class="flex min-h-11 items-center self-start underline underline-offset-4"
-    >
-      {m['plan.title']()}
-    </a>
+    <!-- In the menu, on the pages that have one. -->
+    {#if !data.menu}
+      <a
+        href={resolve('/households/[household]/plan', params)}
+        class="flex min-h-11 items-center self-start underline underline-offset-4"
+      >
+        {m['plan.title']()}
+      </a>
+      <a
+        href={resolve('/households/[household]/balances', params)}
+        class="flex min-h-11 items-center self-start underline underline-offset-4"
+      >
+        {m['household.balances']()}
+      </a>
+      <a
+        href={resolve('/households/[household]/tasks', params)}
+        class="flex min-h-11 items-center self-start underline underline-offset-4"
+      >
+        {m['tasks.title']()}
+      </a>
+    {/if}
     <a
       href={resolve('/households/[household]/notifications', params)}
       class="flex min-h-11 items-center self-start underline underline-offset-4"
@@ -563,22 +578,10 @@
       {m['household.activity']()}
     </a>
     <a
-      href={resolve('/households/[household]/balances', params)}
-      class="flex min-h-11 items-center self-start underline underline-offset-4"
-    >
-      {m['household.balances']()}
-    </a>
-    <a
       href={resolve('/households/[household]/shares', params)}
       class="flex min-h-11 items-center self-start underline underline-offset-4"
     >
       {m['household.shares']()}
-    </a>
-    <a
-      href={resolve('/households/[household]/tasks', params)}
-      class="flex min-h-11 items-center self-start underline underline-offset-4"
-    >
-      {m['tasks.title']()}
     </a>
     <a
       href={resolve('/households/[household]/comparisons', params)}

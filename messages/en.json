@@ -665,6 +665,8 @@
   "availability.available-today": "Noted: can after all. Can still be done today: {tasks}.",
   "availability.already-available": "That had already ended.",
   "availability.cant-invalid-day": "Choose today or a later day of this week.",
+  "menu.title": "Main menu",
+  "menu.household": "Household",
   "plan.title": "Plan",
   "plan.page-title": "Plan · {household} · Householdr",
   "plan.intro": "Who does what, week by week. Each task says why it went to whoever has it.",
