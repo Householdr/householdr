@@ -42,18 +42,6 @@ describe('codeBeside (ADR-0037 §1)', () => {
   });
 });
 
-describe('codeBeside (ADR-0037 §1)', () => {
-  it('is one from the app or a recovery code with TOTP, and a recovery code with only a passkey', () => {
-    expect(
-      Object.entries(combinations)
-        .map(([name, methods]) => `${name}:${codeBeside(methods) ?? 'none'}`)
-        .join(' '),
-    ).toBe(
-      '---:none --t:either -p-:none -pt:either k--:recovery k-t:either kp-:recovery kpt:either',
-    );
-  });
-});
-
 describe('mayTurnOffTotp (ADR-0010 §3)', () => {
   it('refuses a head without a passkey', () => {
     expect(row((methods) => mayTurnOffTotp(methods, true))).toBe(
