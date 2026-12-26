@@ -330,6 +330,10 @@
     "note": "What two-factor authentication does, in plain words. Only shown to accounts with a password.",
     "needsReview": ["nl"]
   },
+  "security.two-factor-powers": {
+    "note": "After security.two-factor-intro, whose subject 'it' is; also what someone reads before turning it off (ADR-0037 §1). Only shown to accounts with a password.",
+    "needsReview": ["nl"]
+  },
   "security.two-factor-on": {
     "note": "The section's state, and the status message once it was turned on.",
     "needsReview": ["nl"]
@@ -3231,11 +3235,11 @@
     "needsReview": ["nl"]
   },
   "new-household.two-factors": {
-    "note": "In place of the form, for an account without two factors (ADR-0010 §3).",
+    "note": "In place of the form, for an account that has a password without two-factor authentication (ADR-0010 §3, ADR-0037 §1).",
     "needsReview": ["nl"]
   },
-  "new-household.two-factors-passkey": {
-    "note": "Instead of new-household.two-factors where the instance has no keys for two-factor authentication, so only a passkey gives two factors.",
+  "new-household.two-factors-not-offered": {
+    "note": "Instead of new-household.two-factors where the operator of this instance set no keys for two-factor authentication (ADR-0037, consequences).",
     "needsReview": ["nl"]
   },
   "household.leave": {
@@ -3275,11 +3279,11 @@
     "needsReview": ["nl"]
   },
   "household.two-factors": {
-    "note": "Head powers wait until the account signs in with two factors: a passkey, or a password with two-factor authentication (ADR-0010 §3, clarification). Use the security page's words for both.",
+    "note": "Head powers wait while the account has a password without two-factor authentication (ADR-0010 §3, ADR-0037 §1). Use the security page's words for it.",
     "needsReview": ["nl"]
   },
-  "household.two-factors-passkey": {
-    "note": "Instead of household.two-factors where the operator of this instance set no keys for two-factor authentication, so only a passkey gives two factors (ADR-0010 §3).",
+  "household.two-factors-not-offered": {
+    "note": "Instead of household.two-factors where the operator of this instance set no keys for two-factor authentication (ADR-0037, consequences).",
     "needsReview": ["nl"]
   },
   "household.two-factors-link": {
@@ -4228,6 +4232,14 @@
   },
   "security.no-password": {
     "note": "Under the password heading, for an account that signs in with passkeys only (ADR-0010 §2).",
+    "needsReview": ["nl"]
+  },
+  "security.password-powers": {
+    "note": "Under security.no-password, before a first password is added (ADR-0037 §1).",
+    "needsReview": ["nl"]
+  },
+  "security.password-no-two-factor": {
+    "note": "Under the password heading, where the operator of this instance set no keys for two-factor authentication (ADR-0037, consequences). Shown before a first password is added, and after.",
     "needsReview": ["nl"]
   },
   "security.new-password": {
@@ -5479,7 +5491,7 @@
     "needsReview": ["nl"]
   },
   "household.asked-two-factors": {
-    "note": "Instead of the accept button, for someone asked to become head whose account doesn't sign in with two factors yet (ADR-0010 §3). Followed by a link, household.two-factors-link.",
+    "note": "Instead of the accept button, for someone asked to become head whose account has a password without two-factor authentication (ADR-0010 §3, ADR-0037 §1). Followed by a link, household.two-factors-link.",
     "needsReview": ["nl"]
   },
   "household.accept-head": {
@@ -5515,7 +5527,7 @@
     "needsReview": ["nl"]
   },
   "propose-head.intro": {
-    "note": "What proposing does (ADR-0010 §3).",
+    "note": "What proposing does (ADR-0010 §3, ADR-0037 §1).",
     "needsReview": ["nl"]
   },
   "propose-head.means": {
@@ -5571,7 +5583,7 @@
     "needsReview": ["nl"]
   },
   "step-down.two-factors": {
-    "note": "For the last head without two factors (ADR-0010 §3). Followed by a link, household.two-factors-link.",
+    "note": "For the last head who has a password without two-factor authentication (ADR-0010 §3, ADR-0037 §1). Followed by a link, household.two-factors-link.",
     "needsReview": ["nl"]
   },
   "step-down.submit": {
@@ -6411,7 +6423,7 @@
     "needsReview": ["nl"]
   },
   "restore-household.two-factors": {
-    "note": "In place of the button, for a head without two factors (ADR-0010 §3).",
+    "note": "In place of the button, for a head who has a password without two-factor authentication (ADR-0010 §3, ADR-0037 §1).",
     "needsReview": ["nl"]
   },
   "household.restored": {
