@@ -224,6 +224,10 @@ until a year after the suspension ended.
   you lift the suspension.
 - **`only guardian of`**: profiles of children without another guardian.
 
+For `misuse`, write to the account's address yourself, as the app sends it nothing: what happened, which
+rule it is about, how long it lasts and how to object, never who reported it. After a take-over or lost
+access, send nothing ([ADR-0039](adr/0039-what-our-policies-promise.md) §4).
+
 `suspend`, `lift` and `invite-head` take the account by its address, with `--email`, or by its id, with
 `--account <id>`. `suspend` prints the id, and the list of suspensions below shows it. An address can
 change; the id doesn't. Neither is proof of who someone is.
