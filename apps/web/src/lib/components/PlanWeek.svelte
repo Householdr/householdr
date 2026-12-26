@@ -6,8 +6,8 @@
   import { Button } from '#lib/components/ui/button/index.js';
   import { enhance } from '#lib/enhance.js';
   import type { ShownItem, ShownMember, ShownWeek } from '#lib/hooks/use-plan.svelte.js';
-  import type { TaskDrag } from '#lib/hooks/use-task-drag.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
+  import type { TaskDrag } from '#lib/task-drag.svelte.js';
 
   /**
    * One week's plan: who does what, each with why it went to them (ADR-0007 §5), and for heads, a
@@ -52,16 +52,15 @@
     takeBack: (occurrence: string, ...targets: string[]) => Promise<void>;
     /** Takes away the question how a task was, with the focus kept (UI-7). */
     skipFeedback: (completion: string, ...targets: string[]) => void;
-    /** Dragging a draft's tasks to other members. */
-    drag: TaskDrag;
+    /** Dragging a draft's tasks to other members, for whoever can. */
+    drag: TaskDrag | undefined;
     /** The week's heading, which takes the focus once publishing takes its button with it. */
     heading?: HTMLElement;
   } = $props();
 
-  const draggable = $derived(drag.able && week.draft !== null);
+  const dragging = $derived(week.draft === null ? undefined : drag);
   /** What `item` is dragged by, for a head who may move it. */
-  const handleOf = (item: ShownItem) =>
-    draggable && item.move ? drag.handle(week.id, item) : undefined;
+  const handleOf = (item: ShownItem) => (item.move ? dragging?.handle(week.id, item) : undefined);
 </script>
 
 <div class="flex max-w-120 flex-col gap-4">
@@ -79,7 +78,7 @@
   {#if week.draft}
     <div class="flex flex-col gap-2 rounded-lg border p-4">
       <p>{week.draft}</p>
-      {#if draggable}
+      {#if dragging}
         <p>{m['plan.drag']({ move: m['plan.move']() })}</p>
       {/if}
     </div>
@@ -155,13 +154,13 @@
     <!-- While a task is dragged, a dashed line marks who can get it, and a solid one who will. A
          folded list takes it as well as an open one. -->
     <section
-      {@attach drag.target(week.id, member.id)}
+      {@attach dragging?.target(week.id, member.id)}
       aria-labelledby="{week.id}-{member.id}"
       class={[
         'min-w-0 rounded-lg border',
-        drag.takes(week.id, member.id) && [
+        dragging?.takes(week.id, member.id) && [
           'outline-offset-4',
-          drag.isOver(week.id, member.id)
+          dragging.isOver(week.id, member.id)
             ? 'outline-3 outline-primary'
             : 'outline-2 outline-input outline-dashed',
         ],

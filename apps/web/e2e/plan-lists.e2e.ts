@@ -218,6 +218,10 @@ for (const [size, viewport, beside] of [
     expect(alexs.x >= robins.x + robins.width).toBe(beside);
     expect(alexs.y >= robins.y + robins.height).toBe(!beside);
     expect(await sideways(page)).toBe(0);
+    if (beside) {
+      const menu = await page.getByRole('navigation', { name: 'Main menu' }).boundingBox();
+      expect((menu?.x ?? 0) + (menu?.width ?? Infinity)).toBeLessThanOrEqual(robins.x);
+    }
     // Everything that opens is large enough for a finger (UI-8).
     for (const summary of await page.locator('summary:visible').all()) {
       expect((await summary.boundingBox())?.height).toBeGreaterThanOrEqual(44);

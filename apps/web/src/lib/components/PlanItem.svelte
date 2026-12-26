@@ -7,7 +7,6 @@
   import { Button } from '#lib/components/ui/button/index.js';
   import { enhance } from '#lib/enhance.js';
   import type { ShownItem } from '#lib/hooks/use-plan.svelte.js';
-  import { moveFormId } from '#lib/hooks/use-task-drag.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
   import type { Attachment } from 'svelte/attachments';
 
@@ -355,11 +354,11 @@
           </Button>
         </form>
       {/if}
-      <!-- Dropping the task on a member's list sends this form too (`useTaskDrag`). -->
+      <!-- Dropping the task on a member's list sends this form too (`taskDrag`). -->
       <form
-        id={moveFormId(key)}
         method="POST"
         action="?/move"
+        data-move
         use:enhance={submit(...afterMove)}
         class="flex flex-col gap-4 pt-2"
       >

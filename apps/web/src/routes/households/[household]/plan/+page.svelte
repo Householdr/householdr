@@ -162,7 +162,7 @@
         submit={plan.thenFocus}
         takeBack={plan.takeBack}
         skipFeedback={plan.skipFeedback}
-        {drag}
+        drag={drag.current}
       />
     </section>
   {/each}
