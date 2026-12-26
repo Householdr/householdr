@@ -134,7 +134,7 @@ export interface WeekPlan {
    * head publishes (ADR-0007 §3).
    */
   publishAt: Temporal.ZonedDateTime | null;
-  /** Every member, heads first, then adults and children, each by name. */
+  /** The member viewing it, then everyone else: heads, adults and children, each by name. */
   members: MemberPlan[];
   /** What nobody could take: for heads; empty for anyone else. */
   unassigned: UnassignedOccurrence[];
@@ -211,7 +211,14 @@ export async function viewPlan(context: HouseholdContext): Promise<ViewPlanResul
         unlinkedAt: members.unlinkedAt,
       })
       .from(members);
-    people.sort((a, b) => roleOrder[a.role] - roleOrder[b.role] || a.name.localeCompare(b.name));
+    // Whoever looks at the plan finds their own tasks first.
+    const others = (id: string) => Number(id !== context.member.id);
+    people.sort(
+      (a, b) =>
+        others(a.id) - others(b.id) ||
+        roleOrder[a.role] - roleOrder[b.role] ||
+        a.name.localeCompare(b.name),
+    );
     const items =
       visible.length === 0
         ? []
