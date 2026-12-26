@@ -16,6 +16,7 @@ import { error, fail } from '@sveltejs/kit';
 import { m } from '#lib/paraglide/messages.js';
 import { getLocale } from '#lib/paraglide/runtime.js';
 import { authContext } from '#lib/server/auth.js';
+import { privacyPolicy } from '#lib/server/privacy-policy.js';
 import { qrCode } from '#lib/server/qr-code.js';
 import { daysUntil, recoveryWaitDays } from '#lib/server/recovery-wait.js';
 import { newestOf, whatsNewEntries } from '#lib/server/whats-new.js';
@@ -60,6 +61,8 @@ export const load = (async ({ locals, url, cookies }) => {
       invitationDaysLeft: invitationExpiresAt ? daysUntil(now, invitationExpiresAt) : null,
     })),
     mayAddMembers: result.mayAddMembers,
+    // For a head to pass on to whom they add (ADR-0012 §9, clarification).
+    privacy: privacyPolicy(),
     mayLeave: result.mayLeave,
     mayChangeSettings: result.mayChangeSettings,
     mayStart: result.mayStart,
@@ -169,7 +172,8 @@ export const actions = {
     if (!result.ok) error(403);
     return { revoked: member };
   },
-  // Adds a child's profile, with the head's parental consent (ADR-0007 §2, ADR-0010 §9).
+  // Adds a child's profile, once the head confirms their parental responsibility (ADR-0007 §2,
+  // ADR-0039 §2).
   addChild: async ({ locals, request }) => {
     const context = await householdContext(locals);
     const form = await request.formData();
