@@ -5,9 +5,10 @@ import {
   removeTemporaryShare,
   type TemporaryShareField,
 } from '@householdr/application';
-import { setShares } from '@householdr/domain';
+import { setShares, type Constraint } from '@householdr/domain';
 import { error, fail } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
+import { namesOf } from '#lib/template-names.js';
 import type { Actions, PageServerLoad } from './$types';
 
 /**
@@ -20,13 +21,29 @@ async function sharesContext(locals: App.Locals) {
   return { db, clock, ...locals.membership };
 }
 
-/** The shares the member may see, and whether they may change them (ADR-0018 §4). */
+/** In the order the page says them. */
+const constraints: readonly Constraint[] = ['bound', 'excluded', 'allowed'];
+
+/**
+ * The shares the member may see, and whether they may change them (ADR-0018 §4), with their own
+ * constraints and their children's, by the tasks' names (ADR-0001 §3, clarification).
+ */
 export const load = (async ({ locals }) => {
   const context = await sharesContext(locals);
   const result = await householdShares(context);
   if (!result.ok) error(403);
   return {
-    shares: result.shares,
+    shares: result.shares.map((share) => ({
+      ...share,
+      limits: constraints.flatMap((constraint) => {
+        const tasks = namesOf(
+          result.limits
+            .filter((limit) => limit.memberId === share.id && limit.constraint === constraint)
+            .map(({ task }) => task),
+        );
+        return tasks.length > 0 ? [{ constraint, tasks }] : [];
+      }),
+    })),
     mayChange: result.mayChange,
     range: setShares,
     temporaryDays: result.temporaryDays,

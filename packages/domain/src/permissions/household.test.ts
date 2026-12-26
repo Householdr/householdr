@@ -42,6 +42,8 @@ const memberMatrix: Record<MemberAction, Record<ActorKind, string>> = {
   },
   // ADR-0018 §4.
   'share.view': { head: 'YYYYYY', pendingHead: 'Y.....', adult: 'Y.....', child: 'Y.....' },
+  // ADR-0001 §3, ADR-0012 §3: heads have them on the task's page, so no one else's here.
+  'limits.view': { head: 'Y.....', pendingHead: 'Y.....', adult: 'Y.....', child: 'Y.....' },
   // ADR-0001 §4; their own included (ADR-0018 §4).
   'share.edit': { head: 'YYYYYY', pendingHead: '......', adult: '......', child: '......' },
   // ADR-0012 §3.
@@ -113,6 +115,7 @@ describe('can, as a guardian (ADR-0012 §3)', () => {
   it('sees their own child’s share, with an account or without, but never changes it', () => {
     expect(asGuardian(actors.adult, 'share.view')).toBe('Y...YY');
     expect(asGuardian(actors.adult, 'share.edit')).toBe('......');
+    expect(asGuardian(actors.adult, 'limits.view')).toBe('Y...YY');
   });
 
   it('sees no adult’s share for being called their guardian, and nothing else of a child’s', () => {

@@ -314,6 +314,7 @@ What is deliberately **not** stored:
 | Plans, completions, balances, history | ✅ | ✅ | ✅ | ✅ | Only as below |
 | Availability: when someone is away | ✅ | Dates only | Dates only; edit only for children and profiles without an account | ✅ (own children) | Only as below |
 | Share | ✅ | ❌ | ✅ | ✅ (own children) | Only as below |
+| Constraints: tasks that are always or never theirs ([ADR-0001](0001-domain-model-and-weekly-allocation.md) §3; row added 2026-12-26) | ✅ | ❌ | ✅ | ✅ (own children) | Only as below |
 | Exact completion times | ✅ (own) | Day only | Day only | Day only | Only as below |
 | Own burden estimates and answers | ✅ | ❌ | ❌ (average only, §3 of ADR-0003) | ❌ | Only as below |
 | Sessions, devices, security records | ✅ | ❌ | ❌ | ✅ for managed accounts, without location | Only as below |
@@ -515,8 +516,8 @@ Self-service wherever possible, so exercising a right never needs an e-mail to u
 >   - profile and role
 >   - share, and its changes
 >   - availability (absences, times they couldn't, temporary shares)
->   - constraints set on them, which in the app only heads see
->     ([ADR-0001](0001-domain-model-and-weekly-allocation.md) §3, clarification)
+>   - constraints set on them, which they also see in the app
+>     ([ADR-0001](0001-domain-model-and-weekly-allocation.md) §3, clarification of 2026-12-26)
 >   - their assignments in each plan
 >   - completions they logged or were credited for, with the exact times of their own
 >   - swaps they proposed or answered ([ADR-0002](0002-balance-ledger.md) §5)

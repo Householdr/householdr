@@ -4,23 +4,38 @@ import {
   members,
   nextVersion,
   profileGuardians,
+  taskConstraints,
+  tasks,
   type Transaction,
 } from '@householdr/db';
-import { can, setShares, temporaryShareDays, type Role } from '@householdr/domain';
-import { and, eq } from 'drizzle-orm';
+import { can, setShares, temporaryShareDays, type Constraint, type Role } from '@householdr/domain';
+import { and, eq, inArray } from 'drizzle-orm';
 import * as v from 'valibot';
 import { changeLog } from '../households/change-log';
 import { isCurrentMember } from '../households/former-members';
 import type { HouseholdContext } from '../households/membership';
 import { planningOf } from '../plans/planning';
+import { byName, taskNameOf, type NamedTask } from '../tasks/task-name';
 import { seen, shareColumns, sharesOf, thisWeek, type MemberShare } from './member-share';
 import { keepShareChange } from './share-changes';
+
+/** What a head set for a member on a task: always, never, or below its minimum age too theirs. */
+interface MemberLimit {
+  memberId: string;
+  constraint: Constraint;
+  task: NamedTask;
+}
 
 type HouseholdSharesResult =
   | {
       ok: true;
       /** Heads first, then adults and children, each by name. */
       shares: MemberShare[];
+      /**
+       * The reader's own constraints and those of the children they are a guardian of, by task;
+       * nobody else's (ADR-0001 §3, ADR-0012 §3, clarifications).
+       */
+      limits: MemberLimit[];
       /** Whether the reader may change them, which only heads do (ADR-0001 §4). */
       mayChange: boolean;
       /** The days a new temporary share can cover, as `YYYY-MM-DD`. */
@@ -60,6 +75,13 @@ export async function householdShares(context: HouseholdContext): Promise<Househ
     const shares = (await sharesOf(tx, visible, now)).sort(
       (a, b) => roleOrder[a.role] - roleOrder[b.role] || a.name.localeCompare(b.name),
     );
+    const limited = rows.filter((row) =>
+      can(context.member, {
+        action: 'limits.view',
+        member: seen(row),
+        guardian: guarded.has(row.id),
+      }),
+    );
     const mayChange = rows.some((row) =>
       can(context.member, { action: 'share.edit', member: seen(row) }),
     );
@@ -67,10 +89,36 @@ export async function householdShares(context: HouseholdContext): Promise<Househ
     return {
       ok: true as const,
       shares,
+      limits: await limitsOf(
+        tx,
+        limited.map(({ id }) => id),
+      ),
       mayChange,
       temporaryDays: { earliest: earliest.toString(), latest: latest.toString() },
     };
   });
+}
+
+/** The constraints of members `ids` on the household's tasks, by task. */
+async function limitsOf(tx: Transaction, ids: string[]): Promise<MemberLimit[]> {
+  const rows = await tx
+    .select({
+      memberId: taskConstraints.memberId,
+      constraint: taskConstraints.constraint,
+      id: tasks.id,
+      name: tasks.name,
+      template: tasks.template,
+    })
+    .from(taskConstraints)
+    .innerJoin(tasks, eq(tasks.id, taskConstraints.taskId))
+    .where(and(inArray(taskConstraints.memberId, ids), eq(tasks.removed, false)));
+  return rows
+    .map(({ memberId, constraint, id, ...row }) => ({
+      memberId,
+      constraint,
+      task: { id, ...taskNameOf(row) },
+    }))
+    .toSorted((a, b) => byName(a.task, b.task));
 }
 
 const memberId = v.pipe(v.string(), v.uuid());

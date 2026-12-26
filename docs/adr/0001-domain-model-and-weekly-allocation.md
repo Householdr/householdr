@@ -118,6 +118,11 @@ the week by default, which makes balancing easier.
 > Constraints stay for heads to see: a refusal tells a member only that the task isn't for them, and
 > tells nobody else anything.
 
+> **Clarification (2026-12-26):** each member also sees **their own** constraints, with the tasks they
+> are on, on the shares page, and a guardian those of their own children there, as with a share
+> ([ADR-0012](0012-privacy-and-data-protection.md) §3). They can't change them. Nobody else sees them
+> but heads, on the task's page, so a refusal still tells other members nothing.
+
 ### 4. Shares
 
 A member's **share** sets their portion of the household's work relative to the others. Only heads can

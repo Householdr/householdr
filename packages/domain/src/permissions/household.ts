@@ -20,6 +20,8 @@ export type MemberAction =
   | 'availability.manage'
   /** ADR-0018 §4. */
   | 'share.view'
+  /** Constraints, away from a task's own page, which heads have (ADR-0001 §3, ADR-0012 §3). */
+  | 'limits.view'
   /** ADR-0001 §4, ADR-0018 §4. */
   | 'share.edit'
   /** ADR-0012 §3. */
@@ -153,6 +155,8 @@ function canFor(
     case 'share.view':
       // A guardian sees their own child's share, in a household they belong to (ADR-0012 §3).
       return self || head || (guardian && child);
+    case 'limits.view':
+      return self || (guardian && child);
     case 'email.view':
       return self || head;
     case 'share.edit':
