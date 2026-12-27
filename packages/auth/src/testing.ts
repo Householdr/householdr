@@ -334,6 +334,9 @@ export async function testAccounts(url: string, totpKey?: string) {
         name: string;
         duration: number;
         frequency: string;
+        /** How long after it was last done it is due, for `since-last-done` (ADR-0004 §8). */
+        everyCount?: number;
+        everyUnit?: string;
         onMiss?: string;
         /** Its times on its day (ADR-0004 §4), for a task at set times. */
         window?: { from: string; to: string };
