@@ -712,6 +712,7 @@
   "plan.list-done": "{done} of {count} done",
   "plan.unassigned": "Not given to anyone",
   "plan.unassigned-intro": "If one is still not given to anyone when the plan is published, it moves on to the next week or is dropped, as its task says. Nobody’s balance is charged for it.",
+  "plan.unassigned-done": "“{done}” gives the points to you. Did someone else do it? Choose them under the task.",
   "plan.reason.lowest-relative-load": "{name} had the least to do so far, for their share.",
   "plan.reason.lowest-relative-load-you": "You had the least to do so far, for your share.",
   "plan.reason.only-eligible": "{name} was the only one who could do it then.",
