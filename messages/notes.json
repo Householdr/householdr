@@ -819,7 +819,7 @@
     "needsReview": ["nl"]
   },
   "sign-up.title": {
-    "note": "Heading of the sign-up page: signing up creates a household; the other way in is an invitation (ADR-0010 §1).",
+    "note": "Heading of the sign-up page, for someone who creates a household and for someone invited: both confirm their address here first (ADR-0010 §1).",
     "needsReview": ["nl"]
   },
   "sign-up.intro": {
@@ -999,7 +999,7 @@
     "needsReview": ["nl"]
   },
   "email.sign-up.request": {
-    "note": "First line of the sign-up e-mail. It doesn't say who asked: anyone can type any address.",
+    "note": "First line of the sign-up e-mail, for someone who creates a household and for someone invited. It doesn't say who asked: anyone can type any address.",
     "needsReview": ["nl"]
   },
   "email.sign-up.action": {

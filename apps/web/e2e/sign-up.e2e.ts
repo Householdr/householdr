@@ -19,7 +19,7 @@ for (const javaScriptEnabled of [true, false]) {
       await page.goto('/sign-in');
       await page.getByRole('link', { name: 'New here? Create a household' }).click();
       await expect(page).toHaveURL('/sign-up');
-      await expect(page).toHaveTitle('Create a household · Householdr');
+      await expect(page).toHaveTitle('Create your account · Householdr');
       if (javaScriptEnabled) await expectAccessible(page);
       // The instance's privacy policy (ADR-0012 §9), in a new tab so the form stays.
       const privacy = page.getByRole('link', {

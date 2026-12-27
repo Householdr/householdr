@@ -88,7 +88,7 @@ describe('the sign-up e-mail (ADR-0010 §1, ADR-0014 §6)', () => {
     expect(subject).toBe('Confirm your e-mail address for Householdr');
     expect(text).toBe(
       [
-        'Someone asked to create a household on Householdr with this e-mail address.',
+        'Someone asked to create an account on Householdr with this e-mail address.',
         `Confirm and continue:\n${link}`,
         'The link works for 30 minutes.',
         'Wasn’t it you? Then ignore this e-mail: nothing is created without the link.',
