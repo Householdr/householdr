@@ -93,7 +93,6 @@ export {
   defaultPreferences,
   isChosen,
   managedCategories,
-  managedChannelChoices,
   managedPreferences,
   notificationCategories,
   type ChannelChoice,
@@ -103,6 +102,7 @@ export {
   type QuietHours,
   withoutEmail,
 } from './notifications/preferences';
+export { managedChannelChoices } from './notifications/managed-channels';
 export { isKnownPushService } from './notifications/push-services';
 export {
   channelsFor,

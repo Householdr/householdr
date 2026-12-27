@@ -125,9 +125,6 @@ export const managedPreferences: Readonly<NotificationPreferences> = {
   emailFallback: false,
 };
 
-/** The choices a guardian has for a child's managed account (ADR-0014 §3). */
-export const managedChannelChoices = ['push', 'app'] as const satisfies ChannelChoice[];
-
 /** The categories only heads or guardians get, so a child never does (ADR-0014 §2). */
 const neverChildren: readonly NotificationCategory[] = [
   'plan.drafted',
