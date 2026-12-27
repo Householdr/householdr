@@ -720,6 +720,7 @@
   "plan.list-done": "{done} van {count} gedaan",
   "plan.unassigned": "Nog niet toegewezen",
   "plan.unassigned-intro": "Is een taak bij het publiceren nog niet toegewezen, dan schuift die door naar de volgende week of vervalt die, zoals de taak zegt. Dat telt bij niemand mee in het saldo.",
+  "plan.unassigned-done": "“{done}” geeft de punten aan jou. Heeft iemand anders het gedaan? Kies die dan onder de taak.",
   "plan.reason.lowest-relative-load": "{name} had tot nu toe het minst te doen, naar verhouding.",
   "plan.reason.lowest-relative-load-you": "Jij had tot nu toe het minst te doen, naar verhouding.",
   "plan.reason.only-eligible": "{name} was de enige die het toen kon doen.",

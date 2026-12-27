@@ -126,6 +126,17 @@ test.describe('a draft with Robin, a head, and Alex', () => {
     expect((await publish.boundingBox())?.y).toBe(before?.y);
   });
 
+  test.describe('without JavaScript (CODE-13)', () => {
+    test.use({ javaScriptEnabled: false });
+
+    test('no room is kept for how to drag', async ({ page, accounts }) => {
+      await accounts.draftNextWeek(id);
+      await page.goto(`/households/${id}/plan`);
+      await expect(nextWeek(page).getByRole('button', { name: 'Publish now' })).toBeVisible();
+      await expect(hint(page)).toHaveCSS('display', 'none');
+    });
+  });
+
   test('a head drags a task to a list that is folded (ADR-0011 §2)', async ({
     page,
     accounts,

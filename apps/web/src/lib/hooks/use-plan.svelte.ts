@@ -9,7 +9,7 @@ import {
   listOf,
   timeOf,
   weekDay,
-  weekdayName,
+  weekdayOn,
 } from '#lib/intl.js';
 import type { ItemOutcome } from '#lib/item-outcome.js';
 import { memberName, memberNames, type Named } from '#lib/member-names.js';
@@ -300,9 +300,7 @@ export function usePlan(
         ? m['plan.done-today']()
         : done.when === 'yesterday'
           ? m['plan.done-yesterday']()
-          : m['plan.done-on']({
-              weekday: weekdayName(Temporal.PlainDate.from(done.day).dayOfWeek, locale),
-            });
+          : m['plan.done-on']({ weekday: weekdayOn(done.day, locale) });
     // The sentence around the day, so the day alone carries the tooltip.
     const sentence =
       done.at === null

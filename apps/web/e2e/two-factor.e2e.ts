@@ -267,6 +267,66 @@ for (const javaScriptEnabled of [true, false]) {
       if (javaScriptEnabled) await expectAccessible(page, 'recovery code used');
     });
 
+    test('leads back to where signing in started, with either code (ADR-0010 §4, §5)', async ({
+      page,
+      accounts,
+      account,
+    }) => {
+      await accounts.addSecondFactor(account.email);
+      const code = page.getByLabel('Code from your authenticator app');
+      const signInButton = page.getByRole('button', { name: 'Sign in', exact: true });
+      const summary = page.getByRole('region', { name: 'Signing in didn’t work' });
+      /** Opens a new device's link, which asks to sign in, and enters the password there. */
+      const fromLink = async () => {
+        await page.goto('/approve-device/ABCD-EFGH');
+        await expect(page).toHaveURL('/sign-in?next=approve-device');
+        await page.getByLabel('E-mail address').fill(account.email);
+        await page.getByLabel('Password').fill(account.password);
+        await signInButton.click();
+        await expect(page).toHaveURL('/sign-in/two-factor?next=approve-device');
+      };
+
+      await fromLink();
+      await page.getByRole('link', { name: 'Start again' }).click();
+      await expect(page).toHaveURL('/sign-in?next=approve-device');
+
+      // The step is over, as after its 10 minutes.
+      await fromLink();
+      await page.context().clearCookies({ name: /two_factor/ });
+      await code.fill(await accounts.appCode());
+      await signInButton.click();
+      if (javaScriptEnabled) {
+        await expect(summary).toContainText('Start again with your password.');
+        await page.getByRole('link', { name: 'Start again' }).click();
+      }
+      await expect(page).toHaveURL('/sign-in?next=approve-device');
+
+      // A wrong code first, then one from the app.
+      await fromLink();
+      await code.fill('AAAAAA');
+      await signInButton.click();
+      await expect(summary).toContainText('The code is incorrect.');
+      await code.fill(await accounts.appCode());
+      await signInButton.click();
+      await expect(page).toHaveURL('/approve-device');
+      await page.goto('/security');
+      await signOut(page);
+
+      // The other kind of code, the last one, which shows ten new ones first (ADR-0030 §1).
+      const recoveryCode = await accounts.leaveOneRecoveryCode(account.email);
+      await fromLink();
+      await code.fill('AAAAAA');
+      await signInButton.click();
+      await expect(summary).toBeVisible();
+      await page.getByText('Use a recovery code instead').click();
+      await page.getByLabel('Recovery code').fill(recoveryCode);
+      await page.getByRole('button', { name: 'Sign in with the recovery code' }).click();
+      const codes = page.getByRole('list', { name: 'Your recovery codes' });
+      await expect(codes.getByRole('listitem')).toHaveCount(10);
+      await page.getByRole('link', { name: 'Continue' }).click();
+      await expect(page).toHaveURL('/approve-device');
+    });
+
     test('asks for a code with a new password from a reset link (ADR-0010 §8)', async ({
       page,
       context,

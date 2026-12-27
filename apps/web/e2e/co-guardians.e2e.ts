@@ -77,8 +77,7 @@ for (const javaScriptEnabled of [true, false]) {
       await theirs.getByRole('button', { name: 'Sign in', exact: true }).click();
       await theirs.getByLabel('Code from your authenticator app').fill(await accounts.appCode());
       await theirs.getByRole('button', { name: 'Sign in', exact: true }).click();
-      await expect(theirs).toHaveURL('/');
-      await theirs.goto(link);
+      await expect(theirs).toHaveURL('/guardian-invitation');
       await expect(theirs.getByRole('heading', { name: 'Look after Mia’s account' })).toBeVisible();
       await expect(theirs.getByText('Ash Lane')).toHaveCount(0);
       const accept = theirs.getByRole('button', { name: 'Accept' });
