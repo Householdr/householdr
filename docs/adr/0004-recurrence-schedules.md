@@ -204,6 +204,20 @@ time it was done, not on the first Monday of the month. These tasks use a second
 > that was never done and whose start date falls while the household is away is due on the first
 > day back.
 
+> **Clarification (2026-12-27):** the next due date is looked at **as soon as the task is done**, not
+> only when a plan is drafted. If it falls in a week that already has a plan, this week's included,
+> the occurrence enters that plan: a draft is drafted again, keeping what heads placed; into a
+> published plan it is allocated on its own, as a one-off task added mid-week is
+> ([ADR-0006](0006-plan-lifecycle-and-completion.md) §3). So a chore due every 3 days can come more
+> than once in a week, and one done just before a new week isn't skipped in it. While it isn't done,
+> it is in the plans of the weeks after as well, as anything carried over.
+>
+> When a completion is **taken back**, the occurrence is open again and the next one it brought
+> leaves the plans, so there is still one at a time. If the task was done again since, the next one
+> stays; the one taken back can be done until its week ends, then closes as missed
+> ([ADR-0002](0002-balance-ledger.md) §2). A due date that already had an occurrence, now done or
+> missed, moves to the next day at home, as when it was done ahead of the day it was due.
+
 The task editor offers it next to the simple frequencies: *every N days/weeks/months, counted from
 when it was last done*. Template tasks without a natural date default to it.
 

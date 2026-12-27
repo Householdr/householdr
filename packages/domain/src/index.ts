@@ -172,6 +172,7 @@ export {
   startChoices,
   type StartChoice,
 } from './plans/start';
+export { nextTime } from './plans/next-time';
 export {
   averageWeeklyMinutes,
   goneDays,

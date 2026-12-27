@@ -1,6 +1,7 @@
 import {
   announceChange,
   assignments,
+  completions,
   nextVersion,
   occurrences,
   plans,
@@ -10,12 +11,19 @@ import {
   allocate,
   goneDays,
   householdDate,
+  occurrenceId,
   rebalanceRates,
+  windowLeft,
   type PlannedOccurrence,
 } from '@householdr/domain';
-import { eq, sum } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
+import { householdBurdens } from '../burdens/household-burdens';
 import { notifyPlanChanged } from '../notifications/notify';
+import { rulesByTask } from '../tasks/task-rules';
 import { membersOf } from './allocation-members';
+import { allocationTasks } from './allocation-tasks';
+import { earlierLinks } from './earlier-links';
+import { linkPartners } from './link-partners';
 import { awayIn, type Planning } from './planning';
 
 /** A plan of the household, as allocating into it needs it. */
@@ -29,10 +37,13 @@ interface Plan {
 /**
  * Allocates `occurrence`, of the task `task`, into `plan` on its own, at `now` (ADR-0006 §3): the
  * normal allocator on that occurrence only, with the members' loads in the plan as its starting
- * point, so no assignment already made changes. The occurrence is stored with its own window,
- * which lies within the plan's week. A draft that changes moves on to a new version, so a head
+ * point, so no assignment already made changes. It goes by the task's rules and each member's
+ * burden, and by who has or did what it is linked to, as re-allocating does (ADR-0001 §7,
+ * clarification); what the plan carried over but was done before its week is no work of it (ADR-0002
+ * §2, clarification). The occurrence is stored with its window, which lies within the plan's week,
+ * unless another plan holds it already. A draft that changes moves on to a new version, so a head
  * publishes it as it is now (ADR-0019 §5). In a published plan, the member it goes to is told their
- * plan changed, unless they are `actor`, who added it (ADR-0014 §2, clarification).
+ * plan changed, unless they are `actor`, whose action it was (ADR-0014 §2, clarification).
  */
 export async function allocateInto(
   tx: Transaction,
@@ -63,46 +74,42 @@ export async function allocateInto(
     ...goneDays(week, householdDate(now, calendar.timeZone)),
   ];
   const people = await membersOf(tx, planning, week, away);
-  const loads = new Map(
-    (
-      await tx
-        .select({ member: assignments.memberId, points: sum(assignments.cost).mapWith(Number) })
-        .from(assignments)
-        .where(eq(assignments.planId, plan.id))
-        .groupBy(assignments.memberId)
-    ).map(({ member, points }) => [member, points]),
-  );
+  const planned = await plannedIn(tx, plan.id, calendar.timeZone);
+  const loads = new Map<string, number>();
+  for (const { memberId, cost, doneIn } of planned) {
+    if (memberId === null || cost === null || (doneIn !== null && doneIn !== plan.id)) continue;
+    loads.set(memberId, (loads.get(memberId) ?? 0) + cost);
+  }
+  const rules = await rulesByTask(tx);
+  const links = await earlierLinks(tx, week.start, calendar.timeZone, rules, [
+    ...planned,
+    occurrence,
+  ]);
   const allocation = allocate({
     week: week.start,
     calendar,
     rebalanceRate: rebalanceRates[planning.rebalance],
     members: people.map((member) => ({ ...member, load: loads.get(member.id) ?? 0 })),
-    // Its burden is the prior, as a one-off is never compared (ADR-0003 §3a, clarification).
-    tasks: [
-      {
-        ...task,
-        burden: new Map(people.map((member) => [member.id, 1])),
-        constraints: new Map(),
-      },
+    // A one-off's burden is the prior, as it is never compared (ADR-0003 §3a, clarification).
+    tasks: allocationTasks(
+      [task],
+      people,
+      rules,
+      await householdBurdens(tx, householdDate(now, calendar.timeZone)),
+    ),
+    // Who can do it goes by what is left of its window, as when drafting.
+    occurrences: [
+      { ...occurrence, window: windowLeft(occurrence.window, now, calendar) ?? occurrence.window },
     ],
-    occurrences: [occurrence],
     preAssigned: new Map(),
-    carried: new Map(),
+    ...links,
+    partners: await linkPartners(tx, rules, planned, new Set([occurrence.id]), links.pairedAmong),
   });
   const window = {
     windowStart: new Date(occurrence.window.start.epochMilliseconds),
     windowEnd: new Date(occurrence.window.end.epochMilliseconds),
   };
-  const [stored] = await tx
-    .insert(occurrences)
-    .values({
-      householdId: householdId,
-      taskId: task.id,
-      date: occurrence.date.toString(),
-      ...window,
-    })
-    .returning({ id: occurrences.id });
-  if (!stored) throw new Error('No occurrence was written.');
+  const occurrenceRow = await store(tx, householdId, occurrence);
   const [assigned] = allocation.assignments;
   const [unassigned] = allocation.unassigned;
   const [added] = await tx
@@ -110,7 +117,7 @@ export async function allocateInto(
     .values({
       householdId: householdId,
       planId: plan.id,
-      occurrenceId: stored.id,
+      occurrenceId: occurrenceRow,
       ...window,
       ...(assigned
         ? { memberId: assigned.member, cost: assigned.cost, reason: assigned.reason }
@@ -131,4 +138,56 @@ export async function allocateInto(
       .set({ version: nextVersion(plans) })
       .where(eq(plans.id, plan.id));
   }
+}
+
+/** What plan `planId` holds, as linking and counting loads need it. */
+async function plannedIn(tx: Transaction, planId: string, timeZone: string) {
+  const rows = await tx
+    .select({
+      stored: occurrences.id,
+      task: occurrences.taskId,
+      date: occurrences.date,
+      windowStart: assignments.windowStart,
+      windowEnd: assignments.windowEnd,
+      memberId: assignments.memberId,
+      cost: assignments.cost,
+      /** The plan of the week it was done in, if it is. */
+      doneIn: completions.planId,
+    })
+    .from(assignments)
+    .innerJoin(occurrences, eq(occurrences.id, assignments.occurrenceId))
+    .leftJoin(completions, eq(completions.occurrenceId, occurrences.id))
+    .where(eq(assignments.planId, planId));
+  const zoned = (at: Date) =>
+    Temporal.Instant.fromEpochMilliseconds(at.getTime()).toZonedDateTimeISO(timeZone);
+  return rows.map(({ windowStart, windowEnd, ...row }) => {
+    const date = Temporal.PlainDate.from(row.date);
+    const window = { start: zoned(windowStart), end: zoned(windowEnd) };
+    return { ...row, id: occurrenceId(row.task, date), date, window };
+  });
+}
+
+/**
+ * Stores an occurrence with its own window, unless another plan holds it already and it is open: then
+ * it stays as it is. Gives its row's id.
+ */
+async function store(tx: Transaction, householdId: string, occurrence: PlannedOccurrence) {
+  const [row] = await tx
+    .insert(occurrences)
+    .values({
+      householdId,
+      taskId: occurrence.task,
+      date: occurrence.date.toString(),
+      windowStart: new Date(occurrence.window.start.epochMilliseconds),
+      windowEnd: new Date(occurrence.window.end.epochMilliseconds),
+    })
+    .onConflictDoUpdate({
+      target: [occurrences.householdId, occurrences.taskId, occurrences.date],
+      // No plan closes it any more.
+      set: { closedByPlan: null },
+      setWhere: eq(occurrences.status, 'open'),
+    })
+    .returning({ id: occurrences.id });
+  if (!row) throw new Error('No occurrence was written.');
+  return row.id;
 }
