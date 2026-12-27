@@ -239,6 +239,35 @@ access, send nothing ([ADR-0039](adr/0039-what-our-policies-promise.md) §4).
 `--account <id>`. `suspend` prints the id, and the list of suspensions below shows it. An address can
 change; the id doesn't. Neither is proof of who someone is.
 
+**When the account is a guardian's**, also look at the accounts of the children it guards. This lists
+who guards each of them, the devices that are signed in and the passkeys, by the guardian's id. For a
+guardian, the date is when they last agreed to the use of the child's data, if they did:
+
+```sh
+docker compose exec postgres psql --username postgres --dbname householdr --command "
+  with children as (select c.id, c.name from auth.accounts c
+    join auth.account_guardians g on g.child_id = c.id where g.guardian_id = '<id>')
+  select c.id as account, c.name, 'guardian' as what, a.email as which,
+    (select max(p.given_at) from parental_consents p
+      where p.child_account_id = c.id and p.given_by = a.id) as since
+  from children c join auth.account_guardians g on g.child_id = c.id
+    join auth.accounts a on a.id = g.guardian_id
+  union all select c.id, c.name, 'device', concat_ws(', ', s.browser, s.system), s.created_at
+  from children c join auth.sessions s on s.user_id = c.id where s.expires_at > now()
+  union all select c.id, c.name, 'passkey', concat_ws(', ', k.browser, k.system), k.created_at
+  from children c join auth.passkeys k on k.user_id = c.id order by 2, 1, 3, 5"
+```
+
+Go through it with another guardian, or with the person themselves once you are certain who they are:
+
+- **Guardians**: first end the guardianship of someone who shouldn't have it, as
+  [below](#ending-one-while-another-guardian-remains), or
+  [move it](#when-the-child-has-an-account) if nobody else guards the child.
+- **Devices and passkeys**: another guardian signs out the devices and removes the passkeys they don't
+  recognise, on **Your children**. Without another guardian, suspend the child's account too, by its
+  id. That signs out all its devices. Lift it once a guardian can act for the child again, and have
+  them remove the passkeys right away.
+
 This lifts it again, always:
 
 ```sh
@@ -575,8 +604,8 @@ docker compose exec postgres psql --username postgres --dbname householdr --comm
 Here too it must say `UPDATE 1`. After an error about a duplicate, delete that one row instead, with
 `delete from auth.account_guardians` and the same `where`. The child stays signed in on their devices.
 Ask the new guardian to look through **Your children** right away, to sign out the devices
-and remove the passkeys they don't recognise. They need a passkey or two-factor authentication for
-that. A child who has made the account their own has no guardians on it, only on their profile.
+and remove the passkeys they don't recognise. If they have a password, they need two-factor
+authentication on for that. A child who has made the account their own has no guardians on it, only on their profile.
 
 ### Ending one while another guardian remains
 
