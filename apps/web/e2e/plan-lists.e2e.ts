@@ -134,6 +134,10 @@ for (const javaScriptEnabled of [true, false]) {
       await signIn(page, account, `/households/${id}`);
       await page.goto(`/households/${id}/plan`);
       const nobodys = thisWeek(page).getByRole('region', { name: 'Not given to anyone' });
+      // Who gets the points is said before (ADR-0002 §1).
+      await expect(nobodys).toContainText(
+        '“Done” gives the points to you. Did someone else do it? Choose them under the task.',
+      );
       await nobodys.getByRole('checkbox', { name: /^Done: Dishes, / }).click();
       await expect(thisWeek(page).getByText(/Done today .*by you\./)).toBeVisible();
     });

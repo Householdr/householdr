@@ -82,10 +82,11 @@
     <div class="flex flex-col gap-2 rounded-lg border p-4">
       <p>{week.draft}</p>
       {#if mayDrag}
-        <!-- Its place is there from the start, so that nothing below it moves under a pointer. -->
+        <!-- Its place is there from the start, so that nothing below it moves under a pointer;
+             not where it never comes, without JavaScript, as far as the browser says so. -->
         <p
           class={[
-            'hidden [@media(hover:hover)_and_(pointer:fine)]:block',
+            'hidden [@media(hover:hover)_and_(pointer:fine)]:block [@media(scripting:none)]:hidden',
             !dragging && 'invisible',
           ]}
         >
@@ -144,6 +145,9 @@
       <section aria-labelledby="{week.id}-unassigned" class="flex flex-col gap-2">
         <h3 id="{week.id}-unassigned" class="font-semibold">{m['plan.unassigned']()}</h3>
         <p>{m['plan.unassigned-intro']()}</p>
+        {#if week.unassigned.some(({ check }) => check?.action === 'complete')}
+          <p>{m['plan.unassigned-done']({ done: m['plan.done-button']() })}</p>
+        {/if}
         <ul aria-labelledby="{week.id}-unassigned" class="flex flex-col divide-y rounded-lg border">
           {#each week.unassigned as item (item.id)}
             <PlanItem {item} {submit} {takeBack} {skipFeedback} handle={handleOf(item)} />
