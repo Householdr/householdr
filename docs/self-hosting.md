@@ -179,6 +179,7 @@ your domain over HTTPS:
 }
 
 householdr.example.org {
+	encode
 	reverse_proxy 127.0.0.1:3000
 }
 ```
@@ -192,6 +193,10 @@ needs nothing for that. Another proxy must pass such an answer (`text/event-stre
 without buffering it, and leave the connection open while something passes at least every 25 seconds.
 Serve browsers over HTTP/2 or later, as Caddy does: over HTTP/1.1 they allow only a few connections
 to a site at once, which open pages would use up.
+
+The app compresses its scripts and styles, but leaves its pages to your proxy, as `encode` does here.
+Another proxy should compress `text/html` and `application/json`, and leave alone `text/event-stream`
+and what the app already compressed.
 
 The app limits signing in, sending e-mails and making invitations. It doesn't limit requests in
 general: that is up to your proxy, per address
