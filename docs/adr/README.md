@@ -39,6 +39,7 @@
 | [0035](0035-members-are-told-when-their-household-closes.md) | Members are told when their household closes | Accepted |
 | [0037](0037-a-weaker-way-in-never-opens-a-stronger-one.md) | A weaker way in never opens what a stronger one guards | Accepted |
 | [0039](0039-what-our-policies-promise.md) | What our policies promise, the product does | Accepted |
+| [0040](0040-fair-over-many-weeks.md) | The division stays fair over many weeks | Draft |
 
 ## Planned
 
