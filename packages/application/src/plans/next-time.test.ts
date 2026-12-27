@@ -2,7 +2,9 @@ import {
   assignments,
   awayPeriods,
   ledgerEntries,
+  members,
   notifications,
+  swaps,
   taskConstraints,
   tasks,
   type Database,
@@ -17,6 +19,7 @@ import { draftPlan } from './draft-plan';
 import { closeDueOccurrences } from './closing';
 import { moveAssignment } from './move-assignment';
 import { publishPlan } from './publish-plan';
+import { proposeSwap } from './swaps';
 import { plannedHousehold, type PlannedHousehold } from './testing';
 
 // The next time of a "since last done" task in plans already made (ADR-0004 §8, clarification of
@@ -213,7 +216,7 @@ describe('a chore done once next week has a plan', () => {
     }
     const before = (await h.plan(week2))?.version ?? 0;
     await done(h, week1, '2026-10-14');
-    expect(await times(h, week2)).toEqual(['2026-10-24 open']);
+    expect(await times(h, week2)).toEqual(['2026-10-14 done', '2026-10-24 open']);
     const plan = await h.plan(week2);
     expect(plan).toMatchObject({ status: 'draft' });
     expect(plan?.version).toBeGreaterThan(before);
@@ -248,6 +251,7 @@ describe('a chore done once next week has a plan', () => {
 
   it('is carried over into a plan that was published early', async () => {
     const h = await plannedHousehold(db);
+    await h.share(h.robin, 0);
     await h.sinceLastDone('Laundry', 30, every(3), '2026-10-13');
     await published(h, week1);
     on(h, '2026-10-13');
@@ -255,6 +259,56 @@ describe('a chore done once next week has a plan', () => {
     await done(h, week1, '2026-10-13');
     expect(await times(h, week1)).toEqual(['2026-10-13 done', '2026-10-16 open']);
     expect(await times(h, week2)).toEqual(['2026-10-13 done', '2026-10-16 open']);
+    // Whoever has it in both is told of one change.
+    const news = await h.inIt((tx) =>
+      tx
+        .select({ changed: notifications.changed })
+        .from(notifications)
+        .where(eq(notifications.kind, 'plan.changed')),
+    );
+    expect(news.map(({ changed }) => changed?.length)).toEqual([1]);
+  });
+});
+
+describe('the rest of a draft', () => {
+  it('isn’t touched when the next time isn’t in its week, whoever joined since', async () => {
+    const h = await plannedHousehold(db);
+    await h.sinceLastDone('Laundry', 60, every(60), '2026-10-13');
+    await h.task('Dishes', 20, 'daily', '2026-10-08');
+    await published(h, week1);
+    on(h, '2026-10-17');
+    await drafted(h, week2);
+    await join(h);
+    const before = await h.plan(week2);
+    const completion = await done(h, week1, '2026-10-13');
+    const others = (plan: Awaited<ReturnType<typeof h.plan>>) =>
+      plan?.rows.filter(({ task }) => task === 'Dishes');
+    expect((await h.plan(week2))?.version).toBe(before?.version);
+    expect(others(await h.plan(week2))).toEqual(others(before));
+    await takenBack(h, completion);
+    expect(await h.plan(week2)).toEqual(before);
+  });
+
+  it('stays as it is when the next time enters it, and when it leaves again', async () => {
+    const h = await plannedHousehold(db);
+    await h.sinceLastDone('Laundry', 60, every(3), '2026-10-14');
+    await h.task('Dishes', 20, 'daily', '2026-10-08');
+    await published(h, week1);
+    on(h, '2026-10-17');
+    await drafted(h, week2);
+    await join(h);
+    const others = async () => (await h.plan(week2))?.rows.filter(({ task }) => task === 'Dishes');
+    const before = { dishes: await others(), version: (await h.plan(week2))?.version ?? 0 };
+    const completion = await done(h, week1, '2026-10-14');
+    expect(await times(h, week2)).toEqual(['2026-10-14 done', '2026-10-20 open']);
+    expect(await others()).toEqual(before.dishes);
+    const entered = (await h.plan(week2))?.version ?? 0;
+    expect(entered).toBeGreaterThan(before.version);
+    await takenBack(h, completion);
+    expect(await times(h, week2)).toEqual(['2026-10-14 open']);
+    expect(await others()).toEqual(before.dishes);
+    // A head publishes the draft as it is now (ADR-0019 §5).
+    expect((await h.plan(week2))?.version).toBeGreaterThan(entered);
   });
 });
 
@@ -291,13 +345,61 @@ describe('taking back that a chore was done', () => {
     }
   });
 
+  it('closes an earlier one with its week, also when next week was planned before', async () => {
+    const h = await plannedHousehold(db);
+    await h.sinceLastDone('Laundry', 30, every(3), '2026-10-13');
+    await published(h, week1);
+    on(h, '2026-10-13');
+    const first = await done(h, week1, '2026-10-13');
+    on(h, '2026-10-17');
+    await done(h, week1, '2026-10-16');
+    await published(h, week2);
+    on(h, '2026-10-18');
+    await takenBack(h, first);
+    expect(await times(h, week1)).toEqual(['2026-10-13 open', '2026-10-16 done']);
+    expect(await times(h, week2)).toEqual(['2026-10-20 open']);
+    on(h, '2026-10-19');
+    await closeDueOccurrences(h.scheduler);
+    expect(await times(h, week1)).toEqual(['2026-10-13 missed', '2026-10-16 done']);
+  });
+
+  it('takes an earlier one out of the weeks after, which had carried it over', async () => {
+    const h = await plannedHousehold(db);
+    await h.sinceLastDone('Laundry', 30, every(1), '2026-10-13');
+    await published(h, week1);
+    on(h, '2026-10-16');
+    await published(h, week2);
+    const first = await done(h, week1, '2026-10-13');
+    on(h, '2026-10-17');
+    await done(h, week1, '2026-10-17');
+    expect(await times(h, week2)).toEqual([
+      '2026-10-13 done',
+      '2026-10-17 done',
+      '2026-10-18 open',
+    ]);
+    await takenBack(h, first);
+    expect(await times(h, week2)).toEqual(['2026-10-17 done', '2026-10-18 open']);
+    expect(await times(h, week1)).toEqual([
+      '2026-10-13 open',
+      '2026-10-17 done',
+      '2026-10-18 open',
+    ]);
+    on(h, '2026-10-19');
+    await closeDueOccurrences(h.scheduler);
+    expect((await h.occurrences()).map(({ date, status }) => `${date} ${status}`)).toEqual([
+      '2026-10-13 missed',
+      '2026-10-17 done',
+      '2026-10-18 open',
+    ]);
+  });
+
   it('keeps with whom a head placed it in next week’s draft', async () => {
     const h = await plannedHousehold(db);
     await h.sinceLastDone('Laundry', 30, every(3), '2026-10-14');
     await published(h, week1);
     on(h, '2026-10-17');
-    await drafted(h, week2);
     const completion = await done(h, week1, '2026-10-14');
+    await drafted(h, week2);
     const { occurrence, member } = await rowOf(h, week2, '2026-10-20');
     const to = member === 'Robin' ? 'Alex' : 'Robin';
     await moveAssignment(h.head, {
@@ -307,7 +409,26 @@ describe('taking back that a chore was done', () => {
     });
     await takenBack(h, completion);
     expect(await times(h, week2)).toEqual(['2026-10-14 open']);
-    expect(await rowOf(h, week2, '2026-10-14')).toMatchObject({ member: to });
+    expect(await rowOf(h, week2, '2026-10-14')).toMatchObject({
+      member: to,
+      reason: 'assigned by head',
+    });
+  });
+
+  it('takes a swap waiting for an answer along, as removing a one-off does', async () => {
+    const h = await plannedHousehold(db);
+    await h.sinceLastDone('Laundry', 30, every(3), '2026-10-13');
+    await published(h, week1);
+    on(h, '2026-10-13');
+    const completion = await done(h, week1, '2026-10-13');
+    const next = await rowOf(h, week1, '2026-10-16');
+    const isAlex = next.member === 'Alex';
+    const [context, from, to] = isAlex ? [h.adult, h.alex, h.robin] : [h.head, h.robin, h.alex];
+    const give = await inPlan(h, week1, next.occurrence);
+    expect((await proposeSwap(context, { from, give, to })).ok).toBe(true);
+    await takenBack(h, completion);
+    expect(await h.inIt((tx) => tx.select().from(swaps))).toEqual([]);
+    expect(await times(h, week1)).toEqual(['2026-10-13 open']);
   });
 
   it('leaves the next one when it was done again since, and closes it with its week', async () => {
@@ -339,6 +460,19 @@ describe('taking back that a chore was done', () => {
     ]);
   });
 });
+
+/** An adult who joins now. */
+async function join(h: PlannedHousehold) {
+  await h.inIt((tx) =>
+    tx.insert(members).values({
+      householdId: h.householdId,
+      name: 'Sam',
+      role: 'adult',
+      joinedAt: new Date(h.clock.now().epochMilliseconds),
+    }),
+  );
+  h.clock.advance({ minutes: 5 });
+}
 
 /** The assignment of `occurrence` in the plan of `week`. */
 async function inPlan(h: PlannedHousehold, week: string, occurrence: string) {

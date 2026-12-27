@@ -85,10 +85,11 @@ current loads of the week as its starting point.
 > The plan and the balances keep it as done work.
 
 > **Clarification (2026-12-27):** the next time of a task counted from when it was last done
-> ([ADR-0004](0004-recurrence-schedules.md) §8) enters a published plan like a one-off task added
-> mid-week: allocated on its own, by the task's rules, and counted in the week's fair portions. Whoever
-> gets it is told their plan changed, unless they marked the task done themselves (§5,
-> [ADR-0014](0014-notifications-and-reminders.md) §2). If that is taken back, it leaves the plan again.
+> ([ADR-0004](0004-recurrence-schedules.md) §8) enters a plan already made, draft or published, like a
+> one-off task added mid-week: allocated on its own, by the task's rules, and counted in the week's
+> fair portions. In a published plan, whoever gets it is told their plan changed, once, unless they
+> marked the task done themselves (§5, [ADR-0014](0014-notifications-and-reminders.md) §2). If that is
+> taken back, it leaves the plan again.
 
 ### 4. Completion
 

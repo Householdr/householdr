@@ -99,6 +99,21 @@ describe('nextTime', () => {
       takenBack: '2026-10-12',
     });
     expect(shown(next)).toEqual({ date: '2026-10-18', enters: [], leaves: [] });
+    // It closes with its week.
+    expect(next.closes).toEqual(['2026-10-12']);
+  });
+
+  it('gives way to an earlier one taken back when that is still to come', () => {
+    // Thursday's was done on Monday, and Friday's on Tuesday, which brought Saturday's.
+    const next = nextTime({
+      recurrence: everyDays(3, '2026-10-13', ['2026-10-16']),
+      away: [],
+      open: open('2026-10-15', '2026-10-17'),
+      plans: [plan(week1, '2026-10-15', '2026-10-16', '2026-10-17')],
+      takenBack: '2026-10-15',
+    });
+    expect(shown(next)).toEqual({ date: '2026-10-15', enters: [], leaves: ['2026-10-17'] });
+    expect(next.closes).toEqual([]);
   });
 
   it('keeps the one taken back, whatever its interval is by now', () => {

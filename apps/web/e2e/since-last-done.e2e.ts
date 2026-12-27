@@ -37,8 +37,9 @@ test('a chore that is done is due again in the plans already made', async ({
   // Due tomorrow, which on a Sunday is next week.
   const sunday = Temporal.Now.plainDateISO('Europe/Brussels').dayOfWeek === 7;
   await expect(toDo).toHaveCount(sunday ? 0 : 1);
-  await expect(nextWeek.getByRole('listitem')).toHaveCount(1);
-  await expect(nextWeek.getByText(/^Done /)).toHaveCount(0);
+  // The draft shows the one that is done, as it had carried it over, and the next.
+  await expect(nextWeek.getByRole('listitem')).toHaveCount(2);
+  await expect(nextWeek.getByRole('listitem').filter({ hasText: 'Done today' })).toHaveCount(1);
 
   await ticked.click();
   await expect(ticked).toHaveCount(0);

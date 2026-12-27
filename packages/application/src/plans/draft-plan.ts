@@ -126,10 +126,8 @@ export async function draftPlan(context: PlanContext, input: unknown): Promise<D
 
 /**
  * Drafts again, at `now`, the drafts of weeks not yet over, as the household now is: without a
- * member who just left (ADR-0005 §4, clarifications), or with the next time of a "since last done"
- * task that was just done (ADR-0004 §8, clarification). What heads moved stays where they put it
- * (ADR-0006 §2). Its caller holds the household's planning lock, as drafting does. Gives how many
- * there were.
+ * member who just left (ADR-0005 §4, clarifications). Its caller holds the household's planning
+ * lock, as drafting does.
  */
 export async function redraftOpen(
   tx: Transaction,
@@ -146,11 +144,9 @@ export async function redraftOpen(
     .where(and(eq(plans.status, 'draft'), gt(plans.weekEnd, today.toString())));
   for (const draft of drafts) {
     const week = planWeek(Temporal.PlainDate.from(draft.weekStart), planning.calendar);
-    const preAssigned = await headAssigned(tx, draft.id);
     await undoDraft(tx, draft.id);
-    await draftWeek(tx, { householdId, planning, week, now, replacing: draft.id, preAssigned });
+    await draftWeek(tx, { householdId, planning, week, now, replacing: draft.id });
   }
-  return drafts.length;
 }
 
 /**
@@ -274,11 +270,6 @@ export async function draftWeek(tx: Transaction, draft: Draft): Promise<string |
   const people = await membersOf(tx, planning, week, [...away, ...goneDays(week, today)]);
   const rules = await rulesByTask(tx);
   const burdenOf = await householdBurdens(tx, today);
-  const sinceLastDone = new Set(
-    household
-      .filter(({ task }) => task.recurrence.kind === 'sinceLastDone')
-      .map(({ task }) => task.id),
-  );
   const allocation = allocate({
     week: week.start,
     calendar,
@@ -297,11 +288,12 @@ export async function draftWeek(tx: Transaction, draft: Draft): Promise<string |
       window: windowLeft(o.window, draft.now, calendar) ?? o.window,
     })),
     // Those still in the week, for members who are still in the allocation.
-    preAssigned: placedAgain(
-      draft.preAssigned ?? new Map<string, string>(),
-      weekResult.occurrences,
-      sinceLastDone,
-      people,
+    preAssigned: new Map(
+      [...(draft.preAssigned ?? [])].filter(
+        ([occurrence, member]) =>
+          weekResult.occurrences.some((o) => o.id === occurrence) &&
+          people.some((person) => person.id === member),
+      ),
     ),
     // The occurrences of earlier weeks that links are worked out over too, and who a link from one
     // assigned last week goes to: the same member (ADR-0001 §7).
@@ -363,30 +355,6 @@ export async function draftWeek(tx: Transaction, draft: Draft): Promise<string |
     await closeDue(tx, draft.now, calendar.timeZone);
   }
   return planId;
-}
-
-/**
- * Who has which of `list`, by occurrence id, as heads `placed` them in the draft being replaced:
- * those still in the week, for members still among `people`. One of a "since last done" task keeps
- * its member also when it is on another day now, as it is the only one the week has (ADR-0004 §8).
- */
-function placedAgain(
-  placed: ReadonlyMap<string, string>,
-  list: readonly PlannedOccurrence[],
-  sinceLastDone: ReadonlySet<string>,
-  people: readonly { id: string }[],
-) {
-  const byTask = new Map(
-    Array.from(placed, ([id, member]) => [id.slice(0, id.indexOf('@')), member]),
-  );
-  return new Map(
-    list.flatMap(({ id, task }) => {
-      const member = placed.get(id) ?? (sinceLastDone.has(task) ? byTask.get(task) : undefined);
-      return member !== undefined && people.some((person) => person.id === member)
-        ? [[id, member] as const]
-        : [];
-    }),
-  );
 }
 
 /** The plan's row: drafted now, as a new one or the same one again. */

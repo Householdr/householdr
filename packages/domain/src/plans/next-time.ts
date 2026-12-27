@@ -21,6 +21,11 @@ export interface NextTime {
   enters: PlanWeek[];
   /** The open occurrences that aren't its next any more, which leave the plans they are in. */
   leaves: string[];
+  /**
+   * The open ones from before it was last done: this week's work, which no later plan holds and
+   * which closes as missed once this week is over (ADR-0002 §2).
+   */
+  closes: string[];
 }
 
 /**
@@ -28,15 +33,15 @@ export interface NextTime {
  * (ADR-0004 §8, clarification). Its next occurrence is in the plan of the week it is due in and in
  * those after it, as it is when these are drafted: until it is done, it is carried over. The one
  * that was next until now gives way to it. An occurrence taken back is the next one itself, unless
- * the task was done again since: then the next stays as it is, and the one taken back can be done
- * until its week is over (ADR-0006 §2, clarification).
+ * the task was done again since, on its day or later: then the next stays as it is, and the one taken
+ * back can be done until its week is over (ADR-0006 §2, clarification).
  */
 export function nextTime({ recurrence, away, open, plans, takenBack }: NextTimeInput): NextTime {
   const { lastDone } = recurrence;
   // What was due by the last time it was done was that time's work, not the next.
-  const later = open.filter(
-    ({ date }) => !lastDone || Temporal.PlainDate.compare(date, lastDone) > 0,
-  );
+  const isLater = ({ date }: { date: Temporal.PlainDate }) =>
+    !lastDone || Temporal.PlainDate.compare(date, lastDone) > 0;
+  const later = open.filter(isLater);
   const date = later.find(({ id }) => id === takenBack)?.date ?? nextDate(recurrence, away);
   return {
     date,
@@ -47,5 +52,6 @@ export function nextTime({ recurrence, away, open, plans, takenBack }: NextTimeI
       )
       .map(({ week }) => week),
     leaves: later.filter((o) => !o.date.equals(date)).map(({ id }) => id),
+    closes: open.filter((o) => !isLater(o)).map(({ id }) => id),
   };
 }

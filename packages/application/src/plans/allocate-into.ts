@@ -18,7 +18,7 @@ import {
 } from '@householdr/domain';
 import { eq } from 'drizzle-orm';
 import { householdBurdens } from '../burdens/household-burdens';
-import { notifyPlanChanged } from '../notifications/notify';
+import type { PlanChange } from '../notifications/notify';
 import { rulesByTask } from '../tasks/task-rules';
 import { membersOf } from './allocation-members';
 import { allocationTasks } from './allocation-tasks';
@@ -42,8 +42,8 @@ interface Plan {
  * clarification); what the plan carried over but was done before its week is no work of it (ADR-0002
  * §2, clarification). The occurrence is stored with its window, which lies within the plan's week,
  * unless another plan holds it already. A draft that changes moves on to a new version, so a head
- * publishes it as it is now (ADR-0019 §5). In a published plan, the member it goes to is told their
- * plan changed, unless they are `actor`, whose action it was (ADR-0014 §2, clarification).
+ * publishes it as it is now (ADR-0019 §5). Gives the change for the member it goes to, if any: in a
+ * published plan, its caller tells them (ADR-0014 §2, clarification).
  */
 export async function allocateInto(
   tx: Transaction,
@@ -62,7 +62,9 @@ export async function allocateInto(
   },
   occurrence: PlannedOccurrence,
   task: { id: string; duration: number },
-) {
+  /** Who a head gave it to in this draft (ADR-0006 §2), if they are still in the allocation. */
+  placedWith?: string,
+): Promise<PlanChange | undefined> {
   const { calendar } = planning;
   const week = {
     start: Temporal.PlainDate.from(plan.weekStart),
@@ -101,7 +103,9 @@ export async function allocateInto(
     occurrences: [
       { ...occurrence, window: windowLeft(occurrence.window, now, calendar) ?? occurrence.window },
     ],
-    preAssigned: new Map(),
+    preAssigned: new Map(
+      people.filter(({ id }) => id === placedWith).map(({ id }) => [occurrence.id, id]),
+    ),
     ...links,
     partners: await linkPartners(tx, rules, planned, new Set([occurrence.id]), links.pairedAmong),
   });
@@ -125,12 +129,6 @@ export async function allocateInto(
     })
     .returning({ id: assignments.id });
   if (!added) throw new Error('No assignment was written.');
-  if (plan.status === 'published' && assigned) {
-    await notifyPlanChanged(tx, householdId, now, actor, {
-      week: week.start,
-      changes: [{ member: assigned.member, assignment: added.id }],
-    });
-  }
   await announceChange(tx, plan.status === 'draft' ? 'draft' : 'plan', actor);
   if (plan.status === 'draft') {
     await tx
@@ -138,6 +136,7 @@ export async function allocateInto(
       .set({ version: nextVersion(plans) })
       .where(eq(plans.id, plan.id));
   }
+  return assigned && { member: assigned.member, assignment: added.id };
 }
 
 /** What plan `planId` holds, as linking and counting loads need it. */
