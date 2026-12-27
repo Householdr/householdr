@@ -1,5 +1,7 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
+  import { page } from '$app/state';
+  import { nextOf } from '#lib/after-sign-in.js';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import PrivacyLink from '#lib/components/PrivacyLink.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
@@ -10,6 +12,11 @@
   import type { PageProps } from './$types';
 
   let { data, form }: PageProps = $props();
+  /** Signing in instead keeps the way back to an invitation (ADR-0010 §5). */
+  const signIn = $derived.by(() => {
+    const next = nextOf(page.url);
+    return next ? resolve(`/sign-in?next=${next}`) : resolve('/sign-in');
+  });
 
   /** The error code of a refused request, in words (CODE-13). */
   const problem = $derived.by(() => {
@@ -54,10 +61,7 @@
     <Button type="submit" class="mt-2 w-full">{m['sign-up.submit']()}</Button>
   </form>
 
-  <a
-    href={resolve('/sign-in')}
-    class="flex min-h-11 items-center self-start underline underline-offset-4"
-  >
+  <a href={signIn} class="flex min-h-11 items-center self-start underline underline-offset-4">
     {m['sign-up.have-account']()}
   </a>
 </main>

@@ -70,7 +70,7 @@
   <!-- The sign-up link stopped working while the form was filled in: a new one starts again. -->
   <ErrorSummary heading={m['invitation.failed']()} message={m['invitation.sign-up-expired']()} />
   <a
-    href={resolve('/sign-up')}
+    href={resolve('/sign-up?next=invitation')}
     class="flex min-h-11 items-center self-start underline underline-offset-4"
   >
     {m['invitation.ask-again']()}

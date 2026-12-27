@@ -100,6 +100,51 @@ for (const javaScriptEnabled of [true, false]) {
       await invitee.context().close();
     });
 
+    test('leads back from signing up, for someone who has an account after all', async ({
+      page,
+      browser,
+      accounts,
+      account,
+    }, testInfo) => {
+      const { id, link } = await inviteKim(page, accounts, account);
+      const sam = { email: `${testInfo.testId}-sam@example.org`, password };
+      await accounts.add(sam);
+      await accounts.addSecondFactor(sam.email);
+      const invitee = await someoneElse(browser, javaScriptEnabled);
+      await invitee.goto(link);
+      await invitee.getByRole('link', { name: 'New here? Create an account' }).click();
+      // The page's name only: the invitation's token stays in its cookie (ADR-0017 §4).
+      await expect(invitee).toHaveURL('/sign-up?next=invitation');
+
+      // An address that is refused, and one that isn't.
+      await invitee.locator('form').evaluate((form: HTMLFormElement) => {
+        form.noValidate = true;
+      });
+      await invitee.getByLabel('E-mail address').fill('sam');
+      await invitee.getByRole('button', { name: 'Send the link' }).click();
+      await expect(
+        invitee.getByRole('region', { name: 'Sending the link didn’t work' }),
+      ).toBeVisible();
+      await expect(invitee).toHaveURL('/sign-up?next=invitation');
+      await invitee.getByLabel('E-mail address').fill(sam.email);
+      await invitee.getByRole('button', { name: 'Send the link' }).click();
+      await expect(invitee.getByRole('status')).toContainText(sam.email);
+
+      // Signing in with a password and a code leads back to the invitation too (ADR-0010 §5).
+      await invitee.getByRole('link', { name: 'Already have an account? Sign in' }).click();
+      await expect(invitee).toHaveURL('/sign-in?next=invitation');
+      await invitee.getByLabel('E-mail address').fill(sam.email);
+      await invitee.getByLabel('Password').fill(sam.password);
+      await invitee.getByRole('button', { name: 'Sign in', exact: true }).click();
+      await expect(invitee).toHaveURL('/sign-in/two-factor?next=invitation');
+      await invitee.getByLabel('Code from your authenticator app').fill(await accounts.appCode());
+      await invitee.getByRole('button', { name: 'Sign in', exact: true }).click();
+      await expect(invitee).toHaveURL('/invitation');
+      await invitee.getByRole('button', { name: 'Join the household' }).click();
+      await expect(invitee).toHaveURL(`/households/${id}`);
+      await invitee.context().close();
+    });
+
     test('a revoked or replaced link no longer works', async ({
       page,
       browser,
@@ -254,7 +299,7 @@ async function confirmNewAddress(invitee: Page, link: string, email: string) {
   // What most who are invited need, so as easy to tap as anything else (UI-8).
   expect((await newHere.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   await newHere.click();
-  await expect(invitee).toHaveURL('/sign-up');
+  await expect(invitee).toHaveURL('/sign-up?next=invitation');
   await invitee.getByLabel('E-mail address').fill(email);
   await invitee.getByRole('button', { name: 'Send the link' }).click();
   await expect(invitee.getByRole('status')).toContainText(email);

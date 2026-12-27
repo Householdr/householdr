@@ -94,7 +94,7 @@
       <!-- An account is created by confirming an address first (ADR-0010 §1, clarification); the
            link in that e-mail comes back here. -->
       <a
-        href={resolve('/sign-up')}
+        href={resolve('/sign-up?next=invitation')}
         class="flex min-h-11 items-center self-start underline underline-offset-4"
       >
         {m['invitation.create-account']()}
