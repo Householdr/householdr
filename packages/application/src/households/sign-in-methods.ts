@@ -17,15 +17,21 @@ export async function signInMethods(
     eq(passkeys.userId, accountId),
     withoutPasskey === undefined ? undefined : ne(passkeys.id, withoutPasskey),
   );
-  const [[passkey], [password], [account]] = await Promise.all([
-    db.select({ id: passkeys.id }).from(passkeys).where(otherPasskeys).limit(1),
-    db
-      .select({ id: credentials.id })
-      .from(credentials)
-      .where(and(eq(credentials.userId, accountId), isNotNull(credentials.password)))
-      .limit(1),
-    db.select({ totp: accounts.twoFactorEnabled }).from(accounts).where(eq(accounts.id, accountId)),
-  ]);
+  // One after the other: a transaction has one connection, which takes one query at a time.
+  const [passkey] = await db
+    .select({ id: passkeys.id })
+    .from(passkeys)
+    .where(otherPasskeys)
+    .limit(1);
+  const [password] = await db
+    .select({ id: credentials.id })
+    .from(credentials)
+    .where(and(eq(credentials.userId, accountId), isNotNull(credentials.password)))
+    .limit(1);
+  const [account] = await db
+    .select({ totp: accounts.twoFactorEnabled })
+    .from(accounts)
+    .where(eq(accounts.id, accountId));
   return {
     passkey: passkey !== undefined,
     password: password !== undefined,
