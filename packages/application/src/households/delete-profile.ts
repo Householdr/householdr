@@ -179,7 +179,7 @@ export async function deleteProfile(
   return inHousehold(context.db, householdId, async (tx): Promise<DeleteProfileResult> => {
     // Before the member's row, the order Start locks them in; it holds the planning lock too.
     const log = await changeLog(tx, context);
-    const planning = await planningOf(tx, { lock: true, flags: context.flags });
+    const planning = await planningOf(tx, { lock: true });
     const row = await lockedDeletable(tx, parsed.output.member);
     if (!row) return { ok: false, error: 'not-found' };
     if (!mayDelete(context.member, row)) {

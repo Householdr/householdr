@@ -2,7 +2,6 @@ import { ownCalendar, type CalendarEntry } from '@householdr/application';
 import { error } from '@sveltejs/kit';
 import { m } from '#lib/paraglide/messages.js';
 import { authContext } from '#lib/server/auth.js';
-import { flagsOf } from '#lib/server/flags-of.js';
 import { icalendar } from '#lib/server/icalendar.js';
 import { nameOf, namesOf } from '#lib/template-names.js';
 import type { RequestHandler } from './$types';
@@ -24,7 +23,7 @@ function wordsOf(entry: CalendarEntry): { summary: string; description?: string 
 export const GET: RequestHandler = async ({ locals, params }) => {
   if (!locals.flags['calendar-address']) error(404);
   const { db, clock } = await authContext();
-  const entries = await ownCalendar({ db, clock, flags: flagsOf(locals) }, params.token);
+  const entries = await ownCalendar({ db, clock }, params.token);
   if (!entries) error(404);
   const events = entries.map((entry) => ({
     uid: `${entry.id}@householdr`,

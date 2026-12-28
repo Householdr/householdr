@@ -69,10 +69,9 @@ const send = async (name: keyof typeof actions, locals: object, fields: Record<s
   for (const [key, value] of Object.entries(fields)) body.set(key, value);
   const request = new Request('https://householdr.example.org/', { method: 'POST', body });
   try {
-    return await actions[name]({
-      locals: { flags: {}, ...locals },
-      request,
-    } as unknown as Parameters<(typeof actions)[typeof name]>[0]);
+    return await actions[name]({ locals, request } as unknown as Parameters<
+      (typeof actions)[typeof name]
+    >[0]);
   } catch (thrown) {
     if (isHttpError(thrown)) return thrown.status;
     throw thrown;

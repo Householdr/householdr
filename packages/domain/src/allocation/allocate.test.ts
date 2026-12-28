@@ -19,7 +19,6 @@ const member = (id: string, fields: Partial<AllocationMember> = {}): AllocationM
   availability: { absences: [], unavailable: [] },
   balance: 0,
   load: 0,
-  lastWeek: new Set(),
   hadTwice: new Set(),
   ...fields,
 });
@@ -272,27 +271,6 @@ describe('catching up (ADR-0002 §3)', () => {
     const input = iron({ ann: -40 }, { ann: 0.9 });
     expect(who(input)).toEqual({ iron: 'ann' });
     expect(reasons(input).iron).toBe('lowest relative load');
-  });
-});
-
-describe('rotation (ADR-0001 §7, step 5)', () => {
-  const vacuum = (burden: number) =>
-    week({
-      members: [member('ann', { lastWeek: new Set(['vacuum']) }), member('bob')],
-      tasks: [task('vacuum', 30, { burden: { ann: burden } })],
-      occurrences: [occurrence('vacuum', 'vacuum', '2026-10-13T10:00', 8)],
-    });
-
-  it('passes a task on when the last holder only minds it a little less', () => {
-    // 28.5 points plus 10% is more than Bob's 30.
-    expect(who(vacuum(0.95))).toEqual({ vacuum: 'bob' });
-  });
-
-  it('keeps it with the last holder when they mind it much less, at the plain cost', () => {
-    // 25.5 points plus 10% is still less than 30.
-    expect(allocate(vacuum(0.85)).assignments).toEqual([
-      { occurrence: 'vacuum', member: 'ann', cost: 25.5, reason: 'lowest relative load' },
-    ]);
   });
 });
 
