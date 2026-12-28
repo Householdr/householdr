@@ -98,6 +98,13 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
+  'access-keys': {
+    kind: 'release',
+    description:
+      'An adult’s own tasks in their own tools and AI assistants, with a key they make: the public API and the MCP server (ADR-0025, ADR-0026).',
+    owner: 'Jens',
+    expires: '2027-03-31',
+  },
   'drag-in-draft': {
     kind: 'release',
     description:

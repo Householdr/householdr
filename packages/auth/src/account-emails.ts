@@ -79,6 +79,7 @@ export type EmailToAccount =
         | 'email-changed'
         | 'data-export-ready'
         | 'calendar-address-made'
+        | 'access-key-made'
         | GuardianEmailKind
         | Warning['kind']
       >;
@@ -101,6 +102,7 @@ export type EmailToAccount =
   | { kind: 'data-export-ready'; to: string; link: string }
   /** That a calendar address was made, with a link to the page that ends it (ADR-0041 §2). */
   | { kind: 'calendar-address-made'; to: string; link: string }
+  | { kind: 'access-key-made'; to: string; link: string }
   | Warning;
 
 /**
@@ -314,6 +316,7 @@ async function emailToAccount(
   if (kind === 'email-changed') return address ? { kind, to: address, account: accountId } : null;
   if (kind === 'data-export-ready' || kind === 'calendar-address-made')
     return { kind, to, link: `${origin(context.auth)}/account` };
+  if (kind === 'access-key-made') return { kind, to, link: `${origin(context.auth)}/security` };
   if (kind === 'password-reset') return resetEmail(context, accountId);
   if (isGuardianEmail(kind)) return { kind, to, link: `${origin(context.auth)}/children` };
   return { kind, to };

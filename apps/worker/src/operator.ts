@@ -166,15 +166,18 @@ async function signOutAll(
   { confirm, 'show-name': showName, ...named }: { confirm: boolean; 'show-name': boolean },
 ): Promise<Answer> {
   if (showName || Object.values(named).some((value) => value !== undefined)) return refused(usage);
-  const { sessions, deviceRequests, calendarAddresses } = await signOutEveryone(context, {
-    preview: !confirm,
-  });
+  const { sessions, deviceRequests, calendarAddresses, accessKeys } = await signOutEveryone(
+    context,
+    {
+      preview: !confirm,
+    },
+  );
   return {
     ok: true,
     lines: [
       `${confirm ? 'Signed out' : 'Would sign out'}: everyone`,
       `Sessions: ${String(sessions)}, requests to sign in a new device: ${String(deviceRequests)}`,
-      `Calendar addresses: ${String(calendarAddresses)}`,
+      `Calendar addresses: ${String(calendarAddresses)}, access keys: ${String(accessKeys)}`,
       ...(confirm ? [] : ['Nothing has changed. Add --confirm to do it.']),
     ],
   };

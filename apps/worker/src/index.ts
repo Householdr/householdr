@@ -31,6 +31,7 @@ import {
   createAuth,
   deleteExpiredLinks,
   deleteExpiredSecurityRecords,
+  deleteExpiredAccessKeys,
   deleteExpiredSessions,
   deleteForgottenCounts,
   deleteInactiveAccounts,
@@ -187,6 +188,7 @@ export async function workQueues(context: WorkerContext) {
       () => deleteExpiredLinks(context),
       () => logDeleted('expired-unsubscribe-links', deleteExpiredUnsubscribeLinks(context)),
       () => logDeleted('expired-sessions', deleteExpiredSessions(context)),
+      () => logDeleted('expired-access-keys', deleteExpiredAccessKeys(context)),
       () => logDeleted('expired-guardian-requests', deleteExpiredGuardianRequests(context)),
       () => logDeleted('expired-guardian-links', deleteExpiredGuardianInvitations(context)),
     );

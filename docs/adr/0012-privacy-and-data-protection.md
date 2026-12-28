@@ -355,6 +355,12 @@ touches it, and how people exercise their rights.
 > (b): only its token's hash and the day it was made. It is kept until the address ends, and *Download
 > my data* says since when there is one.
 
+> **Clarification (2026-12-28):** the **access keys** someone makes for their own tools
+> ([ADR-0025](0025-public-api-and-connected-apps.md) §2) are account data on the basis of the contract
+> (b): each key's hash, its name, whether it may mark tasks done, and the day it was made. With a key go the
+> devices on which the notice about it was seen. It is all kept until the key ends, a year after it was made
+> at the latest. How often a key is used is counted for an hour, as other limits are.
+
 > **Clarification (2026-12-28):** for the **weekly summary**
 > ([ADR-0014](0014-notifications-and-reminders.md) §2, clarification), the **notification
 > preferences** also keep since when it is on, so that it starts with the next plan. A **member's**

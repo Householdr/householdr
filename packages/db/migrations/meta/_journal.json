@@ -876,6 +876,13 @@
       "when": 1798480580201,
       "tag": "0124_device-request-children",
       "breakpoints": true
+    },
+    {
+      "idx": 125,
+      "version": "7",
+      "when": 1798496011844,
+      "tag": "0125_access-keys",
+      "breakpoints": true
     }
   ]
 }

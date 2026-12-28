@@ -115,7 +115,7 @@ describe('signOutEveryone (ADR-0017 §11)', () => {
       [robin, alex].map(({ session }) => giveTestCalendar(context.db, session.accountId)),
     );
     const working = () => Promise.all(calendars.map((has) => has()));
-    const ends = { sessions: 2, deviceRequests: 2, calendarAddresses: 2 };
+    const ends = { sessions: 2, deviceRequests: 2, calendarAddresses: 2, accessKeys: 0 };
     expect(await signOutEveryone(context, { preview: true })).toEqual(ends);
     expect(await left()).toEqual({ sessions: 3, subscriptions: 3, requests: 2 });
     expect(await working()).toEqual([true, true]);
@@ -168,7 +168,12 @@ describe('signOutEveryone (ADR-0017 §11)', () => {
         expiresAt: new Date(test.context.clock.now().add({ hours: 1 }).epochMilliseconds),
       });
     });
-    expect(await ending).toEqual({ sessions: 2, deviceRequests: 0, calendarAddresses: 0 });
+    expect(await ending).toEqual({
+      sessions: 2,
+      deviceRequests: 0,
+      calendarAddresses: 0,
+      accessKeys: 0,
+    });
     expect(await left()).toMatchObject({ sessions: 0 });
   });
 });
