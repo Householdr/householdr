@@ -47,13 +47,22 @@
     <input type="hidden" name="version" value={version} />
     <div class="flex flex-col gap-2">
       <Label for="language">{m['household-setup.your-language']()}</Label>
-      <NativeSelect id="language" name="language" class="w-full" required value={shown.language}>
+      <NativeSelect
+        id="language"
+        name="language"
+        class="w-full"
+        required
+        value={shown.language}
+        aria-describedby="language-cookie"
+      >
         {#each choice.languages as language (language.code)}
           <NativeSelectOption value={language.code} lang={language.code}>
             {language.name}
           </NativeSelectOption>
         {/each}
       </NativeSelect>
+      <!-- This browser keeps it for after signing out (ADR-0012 §1). -->
+      <p id="language-cookie" class="text-sm text-muted-foreground">{m['language.cookie']()}</p>
     </div>
     <div class="flex flex-col gap-2">
       <Label for="country">{m['household-setup.country']()}</Label>

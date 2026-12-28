@@ -19,7 +19,7 @@ import {
 import { error, fail } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
 import { getLocale } from '#lib/paraglide/runtime.js';
-import { nameOf, namesOf } from '#lib/template-names.js';
+import { byName, nameOf } from '#lib/template-names.js';
 import type { Actions, PageServerLoad } from './$types';
 
 /**
@@ -124,11 +124,12 @@ export const load = (async ({ locals }) => {
     mayPublish: result.mayPublish,
     swaps: result.swaps,
     // For a head to give new dates to (ADR-0042 §3).
-    runOut: runOut.map(({ tasks, last }) => ({
-      task: { id: tasks[0].id, name: nameOf(tasks[0]) },
-      names: namesOf(tasks),
-      last: last.toString(),
-    })),
+    runOut: runOut.flatMap(({ tasks, last }) => {
+      const named = byName(tasks.map((task) => ({ id: task.id, name: nameOf(task) })));
+      // The one it names first is the one it leads to.
+      const [task] = named;
+      return task ? [{ task, names: named.map(({ name }) => name), last: last.toString() }] : [];
+    }),
     // From the plan, as from the tasks page.
     mayAddOneOffs: result.mayAddOneOffs,
     you: context.member.id,
