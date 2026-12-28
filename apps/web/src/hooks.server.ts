@@ -10,6 +10,7 @@ import {
   type HandleServerError,
   type ServerInit,
 } from '@sveltejs/kit/hooks';
+import { signInFor } from './lib/after-sign-in.js';
 import { paraglideMiddleware } from './lib/paraglide/server.js';
 import { authContext, checkOrigin, checkSessionSecret, checkTotpKeys } from './lib/server/auth';
 import { currentFlags } from './lib/server/current-flags';
@@ -125,14 +126,18 @@ export const authenticate: Handle = async ({ event, resolve }) => {
 };
 
 /**
- * One guard, deny by default: without a session, a route sends to the sign-in page, and a route in a
- * household needs a membership of it, or is not found, whether or not the household exists
- * (ADR-0017 §2).
+ * One guard, deny by default: without a session, a route sends to the sign-in page, which leads back
+ * to a page of a household or the account (ADR-0010 §2, clarification), and a route in a household
+ * needs a membership of it, or is not found, whether or not the household exists (ADR-0017 §2).
  */
 export const guard: Handle = async ({ event, resolve }) => {
   const route = event.route.id;
   const { session } = event.locals;
-  if (route !== null && !openRoutes.has(route) && !session) redirect(303, '/sign-in');
+  if (route !== null && !openRoutes.has(route) && !session) {
+    // Only an opened page is worth going back to: what a form sent is gone.
+    const opened = event.request.method === 'GET';
+    redirect(303, opened ? signInFor(event.url.pathname) : '/sign-in');
+  }
   event.locals.membership = null;
   const householdId = event.params.household;
   if (householdId !== undefined) {
