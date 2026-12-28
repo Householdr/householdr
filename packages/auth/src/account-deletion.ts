@@ -1,6 +1,6 @@
 import { accountEmails, accounts, sessions, verifications, type Transaction } from '@householdr/db';
 import { eq, like, or } from 'drizzle-orm';
-import { forgetEmailChanges } from './account-emails';
+import { forgetEmailChanges, forgetStopLinks } from './account-emails';
 import { factorChallengesOf } from './factor';
 import { addingConfirmationsOf } from './passkeys';
 import { settledPasswordHash } from './stored-password';
@@ -52,6 +52,7 @@ export async function holdForDeletion(
 ): Promise<HeldForDeletion> {
   await tx.delete(accountEmails).where(eq(accountEmails.accountId, accountId));
   await forgetEmailChanges(tx, accountId);
+  await forgetStopLinks(tx, accountId);
   await tx.delete(verifications).where(addingConfirmationsOf(accountId));
   const [held] = await tx
     .select({ id: accounts.id })

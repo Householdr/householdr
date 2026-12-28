@@ -9,7 +9,7 @@ import {
   test,
   withAuthenticator,
 } from './fixtures';
-import { emailChangeLink, forgetMail, mailTo } from './mail';
+import { emailChangeLink, forgetMail, mailTo, takenOverLink } from './mail';
 
 // A child's whole path in the households of two parents (ADR-0010 §1, §4, §7, §9; ADR-0006 §4;
 // ADR-0033), from their first device to an account of their own. Each step has tests of its own: this
@@ -168,6 +168,9 @@ test('a child of two parents, from the first device to an account of their own',
   await mia.goto(await emailChangeLink(own));
   await mia.getByLabel('I accept the terms').check();
   await mia.getByRole('button', { name: 'Make it my own' }).click();
+  await expect(mia.getByRole('status')).toContainText('It has started.');
+  await accounts.endTakeOverWait(own);
+  await mia.goto(await takenOverLink(own));
   // A password, as the device would offer the passkey from before too, which is gone now.
   const password = 'a password of my own';
   await mia.getByLabel('New password').fill(password);

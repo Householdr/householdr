@@ -71,6 +71,11 @@ export const accounts = auth.table(
      */
     managed: boolean().notNull().default(false),
     /**
+     * Whether a child was to take the account over, and hasn't seen in the app yet that it ended
+     * (ADR-0043 §4).
+     */
+    takeOverEnded: boolean().notNull().default(false),
+    /**
      * A child's birth date, also once they took their account over; none for an adult, of whom none
      * is stored (ADR-0010 §1, ADR-0012 §2). Its guardians keep it, and every profile linked to the
      * account has the same (ADR-0010 §1, clarification).
@@ -144,6 +149,28 @@ export const accountGuardians = auth.table(
 /** Why the operator suspended an account: a fixed list, without free text (ADR-0012 §2). */
 export const suspensionReasons = ['taken-over', 'lost-access', 'misuse'] as const;
 export type SuspensionReason = (typeof suspensionReasons)[number];
+
+/**
+ * A child who takes their managed account over, from when they confirmed their address until it is
+ * made their own, 7 days later, or that ends: one at a time (ADR-0043 §1, §6). Then the row goes.
+ */
+export const takeOvers = auth.table(
+  'take_overs',
+  {
+    accountId: uuid()
+      .primaryKey()
+      .references(() => accounts.id, { onDelete: 'cascade' }),
+    /** The address it gets: never on a page of the child's, nor shown to a guardian. */
+    email: text().notNull(),
+    /** Which of the instance's terms the child accepted, and when, if it has them. */
+    termsVersion: text(),
+    termsAcceptedAt: timestamp({ withTimezone: true }),
+    startedAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (t) => [
+    check('take_overs_terms', sql`(${t.termsVersion} is null) = (${t.termsAcceptedAt} is null)`),
+  ],
+);
 
 /**
  * The operator's log of suspended accounts (ADR-0012 §2, §5, ADR-0018 §8, clarifications). An account
@@ -444,14 +471,14 @@ export const verifications = auth.table(
      * What an e-mailed link is for, so a newer link replaces the older one; the hashed identifier
      * can't tell (ADR-0014 §7, clarification). Empty for the library's other checks.
      */
-    purpose: text().$type<LinkKind>(),
+    purpose: text().$type<LinkPurpose>(),
   },
   (t) => [
     index('verifications_identifier').on(t.identifier),
     index('verifications_purpose').on(t.purpose, t.value),
     check(
       'verifications_purpose',
-      sql`${t.purpose} in ('password-reset', 'sign-up', 'email-change')`,
+      sql`${t.purpose} in ('password-reset', 'sign-up', 'email-change', 'take-over-stop')`,
     ),
   ],
 );
@@ -485,6 +512,18 @@ export type AccountEmailKind =
    * joined with one (ADR-0010 §5, §7).
    */
   | 'child-took-over'
+  /**
+   * To a guardian, that a child asked to take their managed account over, and the day that happens
+   * (ADR-0043 §4).
+   */
+  | 'child-takes-over'
+  /**
+   * To the new address, that the account becomes the child's own on that day, with a link that stops
+   * it; that this ended; and, once it is their own, with a link to make a way to sign in (ADR-0043).
+   */
+  | 'take-over-started'
+  | 'take-over-ended'
+  | 'took-over'
   /** To a guardian, that a head removed the child from a household (ADR-0010 §10). */
   | 'child-removed'
   /** To a guardian, about what happened to a child's managed account (ADR-0014 §2). */
@@ -501,10 +540,15 @@ export type GuardianEmailKind =
   | 'child-passkey-added'
   | 'child-passkey-removed'
   | 'child-new-browser'
-  | 'child-unlinked';
+  | 'child-unlinked'
+  /** That the child doesn't take their account over any more, without why (ADR-0043 §4). */
+  | 'child-take-over-ended';
 
 /** The account e-mails with a token link, which `auth.verifications` marks by purpose. */
 export type LinkKind = Extract<AccountEmailKind, 'sign-up' | 'password-reset' | 'email-change'>;
+
+/** What a link in `auth.verifications` is for: also to stop taking an account over (ADR-0043 §2). */
+export type LinkPurpose = LinkKind | 'take-over-stop';
 
 /**
  * An account e-mail waiting to be sent: deleted once it is, and holding nothing the e-mail can't
@@ -524,8 +568,8 @@ export const accountEmails = auth.table(
      */
     householdId: uuid(),
     /**
-     * The child whose managed account it is about: none but the warning to its guardians that it is
-     * deleted keeps which one (ADR-0033).
+     * The child whose managed account it is about: only what tells its guardians a day keeps which one,
+     * the warning that it is deleted (ADR-0033) and that the child takes it over (ADR-0043).
      */
     childId: uuid().references(() => accounts.id, { onDelete: 'cascade' }),
     /**
@@ -536,7 +580,10 @@ export const accountEmails = auth.table(
     createdAt: createdAt(),
   },
   (t) => [
-    check('account_emails_child', sql`(${t.kind} = 'child-inactive') = (${t.childId} is not null)`),
+    check(
+      'account_emails_child',
+      sql`(${t.kind} in ('child-inactive', 'child-takes-over')) = (${t.childId} is not null)`,
+    ),
     check(
       'account_emails_language',
       sql`${t.language} is null or (${t.kind} = 'sign-up' and ${t.language} ~ '^[a-z]{2,3}$')`,
@@ -547,16 +594,16 @@ export const accountEmails = auth.table(
     ),
     check(
       'account_emails_kind',
-      sql`${t.kind} in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'email-change', 'email-changed', 'passkey-added', 'passkey-recovered', 'recovered-with-code', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed', 'account-unlinked', 'data-export-ready', 'device-approved', 'new-browser', 'calendar-address-made', 'account-inactive', 'household-inactive', 'child-device-approved', 'child-passkey-added', 'child-passkey-removed', 'child-new-browser', 'child-unlinked', 'child-removed', 'child-took-over', 'child-inactive', 'guardians-asked', 'guardian-joined', 'guardian-left')`,
+      sql`${t.kind} in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'email-change', 'email-changed', 'passkey-added', 'passkey-recovered', 'recovered-with-code', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed', 'account-unlinked', 'data-export-ready', 'device-approved', 'new-browser', 'calendar-address-made', 'account-inactive', 'household-inactive', 'child-device-approved', 'child-passkey-added', 'child-passkey-removed', 'child-new-browser', 'child-unlinked', 'child-removed', 'child-took-over', 'child-takes-over', 'child-take-over-ended', 'take-over-started', 'take-over-ended', 'took-over', 'child-inactive', 'guardians-asked', 'guardian-joined', 'guardian-left')`,
     ),
     // A sign-up's goes to an address, every other one to an account. A change of address is the
     // account's and holds the address it goes to: the new one to confirm, or the previous one to
-    // tell. Both sides are true or false, never null, which a check would let through.
+    // tell. So does what the new address of a managed account is told, before it is the account's. Both sides are true or false, never null, which a check would let through.
     check(
       'account_emails_recipient',
       sql`(${t.kind} = 'sign-up' and ${t.accountId} is null and ${t.email} is not null)
-        or (${t.kind} in ('email-change', 'email-changed') and ${t.accountId} is not null and ${t.email} is not null)
-        or (${t.kind} not in ('sign-up', 'email-change', 'email-changed') and ${t.accountId} is not null and ${t.email} is null)`,
+        or (${t.kind} in ('email-change', 'email-changed', 'take-over-started', 'take-over-ended') and ${t.accountId} is not null and ${t.email} is not null)
+        or (${t.kind} not in ('sign-up', 'email-change', 'email-changed', 'take-over-started', 'take-over-ended') and ${t.accountId} is not null and ${t.email} is null)`,
     ),
   ],
 );
@@ -650,7 +697,15 @@ export const pushSubscriptions = auth.table(
 );
 
 /** What a guardian is pushed, besides its e-mail (ADR-0014 §2). */
-export type AccountPushKind = Extract<AccountEmailKind, 'child-removed' | 'child-took-over'>;
+export type AccountPushKind = Extract<
+  AccountEmailKind,
+  | 'child-removed'
+  | 'child-took-over'
+  | 'child-takes-over'
+  | 'child-take-over-ended'
+  | 'take-over-started'
+  | 'take-over-ended'
+>;
 
 /**
  * The push of an account message that comes from no household (ADR-0014 §2, clarification): to a
@@ -672,7 +727,10 @@ export const accountPushes = auth.table(
   },
   (t) => [
     index('account_pushes_account').on(t.accountId),
-    check('account_pushes_kind', sql`${t.kind} in ('child-removed', 'child-took-over')`),
+    check(
+      'account_pushes_kind',
+      sql`${t.kind} in ('child-removed', 'child-took-over', 'child-takes-over', 'child-take-over-ended', 'take-over-started', 'take-over-ended')`,
+    ),
   ],
 );
 
