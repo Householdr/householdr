@@ -1306,12 +1306,18 @@ export const occurrences = pgTable(
      */
     settledReminders: text().array().$type<ReminderKind[]>().notNull().default([]),
     /**
+     * For one of several people's reminders (ADR-0014 §2, clarification), for whom each kind was
+     * decided so far, as each has their own quiet hours: until it was for all, and is in
+     * `settledReminders`.
+     */
+    settledFor: jsonb().$type<Partial<Record<ReminderKind, string[]>>>().notNull().default({}),
+    /**
      * For a fixed task's, the members whose morning e-mails listed it, so that each lists it once
      * (ADR-0014 §5, clarification): whoever has it, or who gets their reminders (§2, clarification),
      * each until they no longer do, their membership ends or its window has closed.
      */
     listedTo: uuid().array().notNull().default([]),
-    /** What `listedTo` replaced, for the version before it: nothing reads or writes it any more. */
+    /** Whose it was as they listed it: `listedTo` counts only while it still is. */
     listedFor: uuid().references(() => members.id, { onDelete: 'set null' }),
   },
   (t) => [
@@ -1373,7 +1379,7 @@ export const assignments = pgTable(
     cost: doublePrecision(),
     /**
      * Once swapped, the cost it had before its first swap, which is still what the week's settlement
-     * charges: swaps don't change what anyone owes (ADR-0002 §1, §5). Shown to nobody.
+     * charges, unless everyone owes their part of what was done (ADR-0040 §2): swaps don't change what anyone owes (ADR-0002 §1, §5). Shown to nobody.
      */
     chargedCost: doublePrecision(),
     reason: text().$type<Reason>(),
@@ -1840,8 +1846,8 @@ export const notifications = pgTable(
       sql`${t.given} is null or (jsonb_typeof(${t.given}) = 'object' and ${t.kind} in ('plan.published', 'plan.changed', 'swap.accepted'))`,
     ),
     // Only a notice that a member is no longer in the household, that a guardianship ended, or that a
-    // child turned 18, and a reminder of someone else's tasks, name one. The first two are in the list alone: never pushed or e-mailed, so
-    // that leaving stays quiet (ADR-0018 §8, ADR-0029).
+    // child turned 18, and a reminder of someone else's tasks, name one. The first two are in the
+    // list alone: never pushed or e-mailed, so that leaving stays quiet (ADR-0018 §8, ADR-0029).
     check(
       'notifications_subject_id',
       sql`${t.kind} in ('membership.ended', 'guardianship.ended', 'member.came-of-age', 'reminder.due') or ${t.subjectId} is null`,

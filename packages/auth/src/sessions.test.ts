@@ -21,6 +21,7 @@ import { suspendAccount } from './suspension';
 import {
   addTestPush,
   createTestAccount,
+  giveTestCalendar,
   testPasswordFactor,
   testPushes,
   testSignInContext,
@@ -348,11 +349,15 @@ describe('signing devices out (ADR-0010 §6, ADR-0018 §2)', () => {
     const email = await newAccount();
     const phone = await signIn(email, safari);
     const { session } = await signIn(email);
+    const hasCalendar = await giveTestCalendar(test.context.db, session.accountId);
     expect(await signOutDevice(test.context, session, { session: phone.session.id })).toEqual({
       ok: true,
     });
     expect(await exists(phone.session)).toBe(false);
     expect(await exists(session)).toBe(true);
+    // One device’s end says nothing of the calendar’s address (ADR-0041 §2), nor does this one’s.
+    await signOut(test.context, session);
+    expect(await hasCalendar()).toBe(true);
   });
 
   it('never signs out another account’s device', async () => {
@@ -368,13 +373,16 @@ describe('signing devices out (ADR-0010 §6, ADR-0018 §2)', () => {
     });
   });
 
-  it('signs every other device out, and keeps this one', async () => {
+  it('signs every other device out, with the calendar’s address, and keeps this one', async () => {
     const email = await newAccount();
     const phone = await signIn(email, safari);
     const tablet = await signIn(email, safari);
     const { session } = await signIn(email);
     const someoneElse = await signIn(await newAccount());
+    const hasCalendar = await giveTestCalendar(test.context.db, session.accountId);
+    const theirs = await giveTestCalendar(test.context.db, someoneElse.session.accountId);
     await signOutOtherDevices(test.context, session);
+    expect([await hasCalendar(), await theirs()]).toEqual([false, true]);
     expect(await exists(phone.session)).toBe(false);
     expect(await exists(tablet.session)).toBe(false);
     expect(await exists(session)).toBe(true);

@@ -1,5 +1,5 @@
 {
-  "id": "dfa64790-837f-4c3e-8efd-632fd7253267",
+  "id": "6f726c33-2c02-49b8-bc96-a04926971baa",
   "prevId": "4174f472-570f-4364-946a-d82302d7d881",
   "version": "7",
   "dialect": "postgresql",
@@ -2737,7 +2737,7 @@
         },
         "notifications_subject_id": {
           "name": "notifications_subject_id",
-          "value": "\"notifications\".\"kind\" in ('membership.ended', 'guardianship.ended', 'member.came-of-age', 'reminder.due') or \"notifications\".\"subject_id\" is null"
+          "value": "\"notifications\".\"kind\" in ('membership.ended', 'guardianship.ended', 'member.came-of-age') or \"notifications\".\"subject_id\" is null"
         },
         "notifications_in_app_only": {
           "name": "notifications_in_app_only",
@@ -2807,13 +2807,6 @@
           "notNull": true,
           "default": "'{}'"
         },
-        "listed_to": {
-          "name": "listed_to",
-          "type": "uuid[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'"
-        },
         "listed_for": {
           "name": "listed_for",
           "type": "uuid",
@@ -2860,22 +2853,6 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "occurrences_listed_to": {
-          "name": "occurrences_listed_to",
-          "columns": [
-            {
-              "expression": "household_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"occurrences\".\"listed_to\" <> '{}'",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -4747,6 +4724,60 @@
           "value": "(\"auth\".\"accounts\".\"recovered_at\" is null) = (\"auth\".\"accounts\".\"waits_until\" is null)"
         }
       },
+      "isRLSEnabled": false
+    },
+    "auth.calendar_addresses": {
+      "name": "calendar_addresses",
+      "schema": "auth",
+      "columns": {
+        "account_id": {
+          "name": "account_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "token_hash": {
+          "name": "token_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "made_on": {
+          "name": "made_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "calendar_addresses_account_id_accounts_id_fk": {
+          "name": "calendar_addresses_account_id_accounts_id_fk",
+          "tableFrom": "calendar_addresses",
+          "tableTo": "accounts",
+          "schemaTo": "auth",
+          "columnsFrom": [
+            "account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "calendar_addresses_token_hash": {
+          "name": "calendar_addresses_token_hash",
+          "nullsNotDistinct": false,
+          "columns": [
+            "token_hash"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "auth.credentials": {

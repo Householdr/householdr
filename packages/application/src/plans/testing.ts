@@ -24,7 +24,8 @@ import type { TellingContext } from '../households/closing';
 import type { InvitingContext } from '../households/invitations';
 import { membership, type HouseholdContext } from '../households/membership';
 import { addTask } from '../tasks/add-task';
-import { settableClock } from '../testing';
+import type { Flags } from '../ports';
+import { settableClock, settableFlags } from '../testing';
 import type { PlanContext } from './planning';
 
 // A task's own name, or its template's slug for a copy that follows it (ADR-0016 §6).
@@ -102,7 +103,13 @@ export async function plannedHousehold(
   };
   const head = await as(robin);
   const adult = await as(alex);
-  const scheduler: PlanContext = { db, clock, householdId, member: 'scheduler' };
+  const scheduler: PlanContext & { flags: Flags } = {
+    db,
+    clock,
+    flags: settableFlags(),
+    householdId,
+    member: 'scheduler',
+  };
   const inIt = <T>(work: Parameters<typeof inHousehold<T>>[2]) =>
     inHousehold(db, householdId, work);
   return {
