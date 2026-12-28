@@ -52,6 +52,7 @@ const on = {
   'offline-completions': false,
   'live-updates': true,
   'drag-in-draft': false,
+  'not-three-times': false,
 };
 let next = 0;
 

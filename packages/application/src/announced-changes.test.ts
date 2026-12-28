@@ -7,7 +7,6 @@ import { reportUnavailable } from './availability/unavailability';
 import { answerComparison } from './burdens/answer-comparison';
 import { completeOccurrence } from './completions/complete-occurrence';
 import { undoCompletion } from './completions/undo-completion';
-import type { HouseholdContext } from './households/context';
 import { leaveHousehold, leaveOptions } from './households/leave';
 import { removeMember } from './households/remove-member';
 import { changeHouseholdSettings, householdSettings } from './households/settings';
@@ -16,7 +15,7 @@ import { draftPlan } from './plans/draft-plan';
 import { moveAssignment } from './plans/move-assignment';
 import { publishPlan } from './plans/publish-plan';
 import { answerSwap, proposeSwap } from './plans/swaps';
-import { plannedHousehold, type PlannedHousehold } from './plans/testing';
+import { plannedHousehold, type PlannedHousehold, type FlaggedContext } from './plans/testing';
 import { addOneOff } from './tasks/add-one-off';
 import { removeTask } from './tasks/remove-task';
 
@@ -86,7 +85,7 @@ const offer = async (h: PlannedHousehold) => {
   return result.swapId;
 };
 
-const recently = (context: HouseholdContext) => ({ ...context, recentSignIn: true });
+const recently = (context: FlaggedContext) => ({ ...context, recentSignIn: true });
 
 describe('what open pages hear of (ADR-0019 §1)', () => {
   it('a task done, and undone, with whose action it was', async () => {
@@ -143,7 +142,7 @@ describe('what open pages hear of (ADR-0019 §1)', () => {
 
   it('“I can’t today” that moves tasks, never whose or why; not one that moves none', async () => {
     const h = await household();
-    const report = (context: HouseholdContext, member: string) => () =>
+    const report = (context: FlaggedContext, member: string) => () =>
       reportUnavailable(context, { member, lastDay: '2026-10-11' });
     // Robin has nothing to move.
     expect(await announced(report(h.head, h.robin))).toEqual([]);

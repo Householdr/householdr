@@ -231,6 +231,10 @@ const reasons: Record<Reason, { other: (name: string) => string; you: () => stri
     you: m['plan.reason.only-eligible-you'],
   },
   'catching up': { other: () => m['plan.reason.catching-up'](), you: m['plan.reason.catching-up'] },
+  'someone else had it twice': {
+    other: () => m['plan.reason.had-twice'](),
+    you: m['plan.reason.had-twice'],
+  },
   bound: { other: (name) => m['plan.reason.bound']({ name }), you: m['plan.reason.bound-you'] },
   'assigned by head': {
     other: (name) => m['plan.reason.assigned-by-head']({ name }),

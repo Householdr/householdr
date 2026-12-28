@@ -88,7 +88,10 @@ const household = async (
   const householdId = created.householdId;
   const head = { id: created.memberId, role: 'head' as const, hasAccount: true, twoFactor: true };
   await setUp({ db, clock, householdId, member: head });
-  await draftPlan({ db, clock, householdId, member: 'scheduler' }, { week: '2026-10-12' });
+  await draftPlan(
+    { db, clock, flags: settableFlags(), householdId, member: 'scheduler' },
+    { week: '2026-10-12' },
+  );
   const [notification] = await notificationsOf({
     db,
     clock,
@@ -427,7 +430,13 @@ describe('the pushes’ jobs (ADR-0014 §7)', () => {
       });
       expect(cook).toMatchObject({ ok: true });
     });
-    const scheduler = { db: context.db, clock, householdId, member: 'scheduler' as const };
+    const scheduler = {
+      db: context.db,
+      clock,
+      householdId,
+      flags: settableFlags(),
+      member: 'scheduler' as const,
+    };
     await publishPlan(scheduler, { week: '2026-10-12' });
     // The plans' part of the tick fails, on another household.
     const failing = await household(context.db, clock);

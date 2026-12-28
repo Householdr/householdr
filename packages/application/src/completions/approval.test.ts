@@ -14,7 +14,6 @@ import { and, asc, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { householdExport } from '../accounts/export-household';
 import { makeGrownAdultsIn } from '../households/coming-of-age';
-import type { HouseholdContext } from '../households/context';
 import { correctProfile } from '../households/correct-profile';
 import { membership } from '../households/membership';
 import { removeMember } from '../households/remove-member';
@@ -23,7 +22,7 @@ import { closedQuestions } from '../notifications/about';
 import { householdNotifications } from '../notifications/household-notifications';
 import { draftPlan } from '../plans/draft-plan';
 import { publishPlan } from '../plans/publish-plan';
-import { plannedHousehold } from '../plans/testing';
+import { plannedHousehold, type FlaggedContext } from '../plans/testing';
 import { viewPlan } from '../plans/view-plan';
 import { lockWaits, settableFlags } from '../testing';
 import { approveCompletion, setApproval } from './approval';
@@ -86,7 +85,7 @@ const household = async ({ on = true } = {}) => {
   await plan(week1);
   h.clock.advance({ hours: 6 * 24 });
   if (on) expect(await setApproval(h.head, { member: kim.id, on: true })).toEqual(ok);
-  const child: HouseholdContext = { ...h.adult, member };
+  const child: FlaggedContext = { ...h.adult, member };
   return { ...h, account: account.id, kim: kim.id, lou: lou.id, child, publish: plan };
 };
 type Household = Awaited<ReturnType<typeof household>>;
@@ -94,7 +93,7 @@ type Household = Awaited<ReturnType<typeof household>>;
 /** Completes an open occurrence of week `week` as `context`, for `doers` if given. */
 const done = async (
   h: Household,
-  context: HouseholdContext,
+  context: FlaggedContext,
   { doers, week = week1 }: { doers?: string[]; week?: string } = {},
 ) => {
   const occurrence = (await h.plan(week))?.rows.find((row) => row.status === 'open')?.occurrence;
@@ -428,7 +427,7 @@ describe('approving at the same moment as something else (TEST-10)', () => {
 });
 
 describe('a head logging what a child did already (ADR-0006 §4, clarification)', () => {
-  const again = async (h: Household, context: HouseholdContext, doers: string[]) => {
+  const again = async (h: Household, context: FlaggedContext, doers: string[]) => {
     const occurrence = (await h.plan(week1))?.rows.find((row) => row.status === 'done')?.occurrence;
     return completeOccurrence(context, { occurrence, doers });
   };
@@ -501,7 +500,7 @@ describe('what the plan shows of it (ADR-0018 §4)', () => {
   it('says that it waits to the child and heads who can approve it, and to nobody else', async () => {
     const h = await household();
     const completion = await done(h, h.adult, { doers: [h.kim, h.alex] });
-    const waits = async (context: HouseholdContext) => {
+    const waits = async (context: FlaggedContext) => {
       const plan = await viewPlan(context);
       if (!plan.ok) throw new Error(plan.error);
       const items = plan.thisWeek?.members.flatMap((member) => member.assignments) ?? [];

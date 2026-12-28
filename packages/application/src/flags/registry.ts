@@ -91,6 +91,13 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
+  'not-three-times': {
+    kind: 'release',
+    description:
+      'Nobody gets a task that comes once in a plan three times in a row, if someone else can do it, instead of the penalty for having had it last week (ADR-0040 §1). Plans changed because someone left still go by that penalty until the flag is removed.',
+    owner: 'Jens',
+    expires: '2027-03-31',
+  },
 } as const satisfies Record<string, Flag>;
 
 export type FlagKey = keyof typeof flags;

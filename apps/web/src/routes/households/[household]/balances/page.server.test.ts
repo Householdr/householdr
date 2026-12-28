@@ -64,14 +64,20 @@ const settled = async ({ sam = false } = {}) => {
     { name: 'Vacuum', duration: 30, frequency: 'weekly', start: '2026-10-14', onMiss: 'roll over' },
   );
   await startTestHousehold(db, householdId, '2026-10-12');
-  const scheduler = { db, clock, householdId, member: 'scheduler' as const };
+  const scheduler = {
+    db,
+    clock,
+    flags: test.context.flags,
+    householdId,
+    member: 'scheduler' as const,
+  };
   await draftPlan(scheduler, { week: '2026-10-12' });
   await publishPlan(scheduler, { week: '2026-10-12' });
   // Monday 19 October in Brussels: the week is over.
   clock.advance({ hours: 11 * 24 });
   await settlePlanWeek(scheduler, { week: '2026-10-12' });
   if (added?.ok) {
-    await removeMember({ db, clock, ...head, recentSignIn: true }, { member: added.memberId });
+    await removeMember({ ...scheduler, ...head, recentSignIn: true }, { member: added.memberId });
   }
   return { ...head, sam: added?.ok ? added.memberId : null };
 };

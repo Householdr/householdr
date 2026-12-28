@@ -3,6 +3,11 @@ import { flagValues, type FlagKey, type Flags } from '@householdr/application';
 import type { Cookies } from '@sveltejs/kit';
 import { testFlagsCookie, withForcedFlags } from './forced-flags';
 
+/** The flags of a request, as `locals` has them, for the use cases that read them. */
+export const flagsOf = ({ flags }: Pick<App.Locals, 'flags'>): Flags => ({
+  isOn: (flag) => flags[flag],
+});
+
 let flags: Flags | undefined;
 
 /**

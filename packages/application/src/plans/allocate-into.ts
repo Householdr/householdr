@@ -19,6 +19,7 @@ import {
 import { eq } from 'drizzle-orm';
 import { householdBurdens } from '../burdens/household-burdens';
 import type { PlanChange } from '../notifications/notify';
+import type { Flags } from '../ports';
 import { rulesByTask } from '../tasks/task-rules';
 import { membersOf } from './allocation-members';
 import { allocationTasks } from './allocation-tasks';
@@ -53,12 +54,14 @@ export async function allocateInto(
     plan,
     now,
     actor,
+    flags,
   }: {
     householdId: string;
     planning: Planning;
     plan: Plan;
     now: Temporal.Instant;
     actor: string;
+    flags: Flags;
   },
   occurrence: PlannedOccurrence,
   task: { id: string; duration: number },
@@ -75,11 +78,14 @@ export async function allocateInto(
     ...(await awayIn(tx, week)),
     ...goneDays(week, householdDate(now, calendar.timeZone)),
   ];
-  const people = await membersOf(tx, planning, week, away);
   const planned = await plannedIn(tx, plan.id, calendar.timeZone);
+  const people = await membersOf(tx, planning, week, away, {
+    inPlan: [...planned.filter(isWorkOf(plan.id)).map((other) => other.task), task.id],
+    flags,
+  });
   const loads = new Map<string, number>();
-  for (const { memberId, cost, doneIn } of planned) {
-    if (memberId === null || cost === null || (doneIn !== null && doneIn !== plan.id)) continue;
+  for (const { memberId, cost } of planned.filter(isWorkOf(plan.id))) {
+    if (memberId === null || cost === null) continue;
     loads.set(memberId, (loads.get(memberId) ?? 0) + cost);
   }
   const rules = await rulesByTask(tx);
@@ -138,6 +144,15 @@ export async function allocateInto(
   }
   return assigned && { member: assigned.member, assignment: added.id };
 }
+
+/**
+ * Whether an occurrence in plan `planId`, done in plan `doneIn` if it is, is work of its week: not one
+ * carried over but done before that began (ADR-0002 §2, clarification).
+ */
+export const isWorkOf =
+  (planId: string) =>
+  ({ doneIn }: { doneIn: string | null }) =>
+    doneIn === null || doneIn === planId;
 
 /** What plan `planId` holds, as linking and counting loads need it. */
 async function plannedIn(tx: Transaction, planId: string, timeZone: string) {

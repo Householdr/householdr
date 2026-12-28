@@ -21,6 +21,8 @@ export interface AllocationMember extends Candidate {
   load: number;
   /** The tasks they had in last week's plan. */
   lastWeek: ReadonlySet<string>;
+  /** The tasks that come once in this plan and that they had the last two times (ADR-0040 §1). */
+  hadTwice: ReadonlySet<string>;
 }
 
 export interface AllocationInput {
@@ -60,6 +62,8 @@ export type Reason =
   | 'only eligible member'
   | 'lowest relative load'
   | 'catching up'
+  /** Whoever would have got it had it the last two times (ADR-0040 §1). */
+  | 'someone else had it twice'
   | 're-allocated: member unavailable'
   /** Taken over in a swap the member accepted or proposed (ADR-0002 §5). */
   | 'swapped';
@@ -87,7 +91,8 @@ const rotationPenalty = 0.1;
 /**
  * Who does what this week (ADR-0001 §7 with its clarifications): head pre-assignments, links from
  * last week and units that go to a linked part's partner first, then bound units, then the rest,
- * most constrained and longest first, each to the eligible member with the lowest relative load.
+ * most constrained and longest first, each to the eligible member with the lowest relative load, not
+ * to one who had it the last two times if someone else can do it (ADR-0040 §1).
  */
 export function allocate(input: AllocationInput): Allocation {
   const tasks = new Map(input.tasks.map((t) => [t.id, t]));
@@ -205,9 +210,15 @@ export function allocate(input: AllocationInput): Allocation {
     } else if (among.length === 1) {
       give(unit, first, 'only eligible member');
     } else {
-      const winner = best(unit, among, true);
-      const changed = best(unit, among, false) !== winner;
-      give(unit, winner, changed ? 'catching up' : 'lowest relative load');
+      const others = among.filter((m) => !unit.some((part) => m.hadTwice.has(part.task)));
+      const allowed = others.length > 0 ? others : among;
+      const winner = best(unit, allowed, true);
+      if (best(unit, among, true) !== winner) {
+        give(unit, winner, 'someone else had it twice');
+      } else {
+        const changed = best(unit, allowed, false) !== winner;
+        give(unit, winner, changed ? 'catching up' : 'lowest relative load');
+      }
     }
   }
 

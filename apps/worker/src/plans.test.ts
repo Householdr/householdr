@@ -56,7 +56,7 @@ const started = async (db: Database, clock: WorkerContext['clock']) => {
   const head = { id: created.memberId, role: 'head' as const, hasAccount: true, twoFactor: true };
   return {
     householdId: created.householdId,
-    head: { db, clock, householdId: created.householdId, member: head },
+    head: { db, clock, flags: settableFlags(), householdId: created.householdId, member: head },
   };
 };
 
@@ -157,7 +157,13 @@ describe('the plans’ jobs (ADR-0006 §2, ADR-0008 §10)', () => {
       start: '2026-10-14',
       onMiss: 'roll over',
     });
-    const scheduler = { db: head.db, clock, householdId, member: 'scheduler' as const };
+    const scheduler = {
+      db: head.db,
+      clock,
+      householdId,
+      flags: settableFlags(),
+      member: 'scheduler' as const,
+    };
     await draftPlan(scheduler, { week: '2026-10-12' });
     await publishPlan(scheduler, { week: '2026-10-12' });
     const shown = await viewPlan(head);
@@ -186,7 +192,13 @@ describe('the plans’ jobs (ADR-0006 §2, ADR-0008 §10)', () => {
       flags: settableFlags(),
     };
     const { householdId, head } = await started(context.db, clock);
-    const scheduler = { db: head.db, clock, householdId, member: 'scheduler' as const };
+    const scheduler = {
+      db: head.db,
+      clock,
+      householdId,
+      flags: settableFlags(),
+      member: 'scheduler' as const,
+    };
     await draftPlan(scheduler, { week: '2026-10-12' });
     await publishPlan(scheduler, { week: '2026-10-12' });
     // Monday 19 October in Brussels: week 1 is over.
@@ -229,7 +241,13 @@ describe('the plans’ jobs (ADR-0006 §2, ADR-0008 §10)', () => {
       start: '2026-10-14',
       onMiss: 'roll over',
     });
-    const scheduler = { db: head.db, clock, householdId, member: 'scheduler' as const };
+    const scheduler = {
+      db: head.db,
+      clock,
+      householdId,
+      flags: settableFlags(),
+      member: 'scheduler' as const,
+    };
     await draftPlan(scheduler, { week: '2026-10-12' });
     await publishPlan(scheduler, { week: '2026-10-12' });
     // Monday 19 October in Brussels: week 1 is over, and nobody vacuumed.

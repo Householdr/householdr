@@ -24,6 +24,7 @@ import {
 import { householdDate } from '@householdr/domain';
 import { and, eq, gt, gte, inArray, lte, or, sql } from 'drizzle-orm';
 import { endApproval } from '../completions/approval';
+import { defaultFlags } from '../flags/values';
 import { notify } from '../notifications/notify';
 import { redraftOpen } from '../plans/draft-plan';
 import type { Planning } from '../plans/planning';
@@ -171,8 +172,10 @@ export async function endMembership(
   // Leaving tells nobody, not even whoever gets their tasks (ADR-0018 §8); a head removing them
   // tells those, as any re-allocation does (ADR-0014 §2, clarification).
   const telling = removedBy === undefined ? undefined : { householdId, actor: removedBy };
-  await reallocateLeaver(tx, { planning, now }, memberId, telling);
-  await redraftOpen(tx, { householdId, planning, now });
+  // By the old rotation until `not-three-times` goes: the many ways a membership ends don't read flags.
+  const flags = defaultFlags;
+  await reallocateLeaver(tx, { planning, now, flags }, memberId, telling);
+  await redraftOpen(tx, { householdId, planning, now, flags });
   // Open pages don't move at the moment someone leaves: it shows when they next load
   // (ADR-0018 §8; ADR-0019 §1, clarification).
   if (removedBy !== undefined) {

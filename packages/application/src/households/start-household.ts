@@ -21,6 +21,7 @@ import {
 } from '@householdr/domain';
 import { and, asc, eq, exists, isNotNull, isNull, or } from 'drizzle-orm';
 import * as v from 'valibot';
+import { defaultFlags } from '../flags/values';
 import { notify } from '../notifications/notify';
 import { draftWeek } from '../plans/draft-plan';
 import { planningOf } from '../plans/planning';
@@ -154,6 +155,8 @@ export async function startHousehold(
       week,
       now,
       replacing: undefined,
+      // Nobody had a task in a plan before this first one, whatever the flags.
+      flags: defaultFlags,
     });
     if (planId === undefined) return { ok: true, when, firstWeek: week.start, drafted: false };
     await announceChange(tx, 'draft', context.member.id);

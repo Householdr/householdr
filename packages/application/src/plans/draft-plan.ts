@@ -30,6 +30,7 @@ import { and, eq, gt, gte, inArray, lt, lte, notExists, sql } from 'drizzle-orm'
 import * as v from 'valibot';
 import { householdBurdens } from '../burdens/household-burdens';
 import { notify } from '../notifications/notify';
+import type { Flags } from '../ports';
 import { closeDue } from './closing';
 import { closedDatesOf, lastDoneOf } from '../tasks/last-done';
 import { scheduleOf } from '../tasks/stored-schedule';
@@ -76,7 +77,10 @@ type DraftPlanResult =
  * §5); one drafted again once it has begun, such as the week a household started in, is planned
  * for the days left (ADR-0007 §3).
  */
-export async function draftPlan(context: PlanContext, input: unknown): Promise<DraftPlanResult> {
+export async function draftPlan(
+  context: PlanContext & { flags: Flags },
+  input: unknown,
+): Promise<DraftPlanResult> {
   if (!mayDraft(context)) return { ok: false, error: 'not-allowed' };
   const parsed = v.safeParse(weekInput, input);
   if (!parsed.success) return { ok: false, error: 'invalid' };
@@ -107,6 +111,7 @@ export async function draftPlan(context: PlanContext, input: unknown): Promise<D
       week,
       now,
       replacing: existing?.id,
+      flags: context.flags,
       preAssigned,
     });
     const actor = context.member === 'scheduler' ? undefined : context.member.id;
@@ -135,7 +140,8 @@ export async function redraftOpen(
     householdId,
     planning,
     now,
-  }: { householdId: string; planning: Planning; now: Temporal.Instant },
+    flags,
+  }: { householdId: string; planning: Planning; now: Temporal.Instant; flags: Flags },
 ) {
   const today = householdDate(now, planning.calendar.timeZone);
   const drafts = await tx
@@ -145,7 +151,7 @@ export async function redraftOpen(
   for (const draft of drafts) {
     const week = planWeek(Temporal.PlainDate.from(draft.weekStart), planning.calendar);
     await undoDraft(tx, draft.id);
-    await draftWeek(tx, { householdId, planning, week, now, replacing: draft.id });
+    await draftWeek(tx, { householdId, planning, week, now, replacing: draft.id, flags });
   }
 }
 
@@ -230,6 +236,7 @@ interface Draft {
   now: Temporal.Instant;
   /** The draft of the week being drafted again, if any. */
   replacing: string | undefined;
+  flags: Flags;
   /** Members by occurrence id, `task@date`, as heads moved them in the draft it replaces. */
   preAssigned?: ReadonlyMap<string, string>;
 }
@@ -267,7 +274,10 @@ export async function draftWeek(tx: Transaction, draft: Draft): Promise<string |
     return undefined;
   }
   // Shares and availability count over the days at home still to come (ADR-0005 §5, ADR-0007 §3).
-  const people = await membersOf(tx, planning, week, [...away, ...goneDays(week, today)]);
+  const people = await membersOf(tx, planning, week, [...away, ...goneDays(week, today)], {
+    inPlan: weekResult.occurrences.map(({ task }) => task),
+    flags: draft.flags,
+  });
   const rules = await rulesByTask(tx);
   const burdenOf = await householdBurdens(tx, today);
   const allocation = allocate({

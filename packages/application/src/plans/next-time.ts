@@ -9,6 +9,7 @@ import {
 import { householdDate, nextTime, occurrenceId } from '@householdr/domain';
 import { and, asc, eq, gt, inArray } from 'drizzle-orm';
 import { notifyPlanChanged } from '../notifications/notify';
+import type { Flags } from '../ports';
 import { allocateInto } from './allocate-into';
 import { removeUnplanned, tasksOf } from './draft-plan';
 import { awaySince, type Planning } from './planning';
@@ -32,7 +33,7 @@ interface Change {
  */
 export async function planNextTime(
   tx: Transaction,
-  { householdId, planning, now, actor }: Change & { planning: Planning },
+  { householdId, planning, now, actor, flags }: Change & { planning: Planning; flags: Flags },
   taskId: string,
   /** The occurrence whose completion was taken back, if that is what happened. */
   takenBack?: string,
@@ -87,7 +88,7 @@ export async function planNextTime(
     if (!next.enters.includes(week)) continue;
     const change = await allocateInto(
       tx,
-      { householdId, planning, plan, now, actor },
+      { householdId, planning, plan, now, actor, flags },
       {
         id: occurrenceId(taskId, next.date),
         task: taskId,

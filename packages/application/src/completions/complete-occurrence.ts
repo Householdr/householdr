@@ -23,6 +23,7 @@ import { householdBurdens } from '../burdens/household-burdens';
 import { notifyWaiting } from '../notifications/notify';
 import { planNextTime } from '../plans/next-time';
 import { planningOf } from '../plans/planning';
+import type { Flags } from '../ports';
 import { rulesAgainst } from '../tasks/rules-against';
 import { named, type Named } from '../households/former-members';
 import { approveCredits } from './approval';
@@ -80,7 +81,7 @@ type CompleteOccurrenceResult =
  * also in a plan already made (ADR-0004 §8, clarification).
  */
 export async function completeOccurrence(
-  context: HouseholdContext,
+  context: HouseholdContext & { flags: Flags },
   input: unknown,
 ): Promise<CompleteOccurrenceResult> {
   const parsed = v.safeParse(completeInput, input);
@@ -199,7 +200,11 @@ export async function completeOccurrence(
       await notifyWaiting(tx, { householdId, at: now, actor: actor.id });
     }
     await announceChange(tx, 'completion', actor.id);
-    await planNextTime(tx, { householdId, planning, now, actor: actor.id }, occurrence.taskId);
+    await planNextTime(
+      tx,
+      { householdId, planning, now, actor: actor.id, flags: context.flags },
+      occurrence.taskId,
+    );
     return { ok: true, completionId: completion.id };
   });
 }

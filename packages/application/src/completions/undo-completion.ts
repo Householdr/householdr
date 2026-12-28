@@ -12,6 +12,7 @@ import * as v from 'valibot';
 import type { HouseholdContext } from '../households/context';
 import { planNextTime } from '../plans/next-time';
 import { planningOf } from '../plans/planning';
+import type { Flags } from '../ports';
 import { creditedMembers, inPlanWeek, thisPlanWeek } from './completion-week';
 
 /** What undoing sends (CODE-12): the completion, as the member saw it. */
@@ -36,7 +37,7 @@ type UndoCompletionResult =
  * the next one it brought gives way to it (ADR-0004 §8, clarification).
  */
 export async function undoCompletion(
-  context: HouseholdContext,
+  context: HouseholdContext & { flags: Flags },
   input: unknown,
 ): Promise<UndoCompletionResult> {
   const parsed = v.safeParse(undoInput, input);
@@ -97,7 +98,7 @@ export async function undoCompletion(
     await announceChange(tx, 'completion', actor.id);
     await planNextTime(
       tx,
-      { householdId, planning, now, actor: actor.id },
+      { householdId, planning, now, actor: actor.id, flags: context.flags },
       occurrence.taskId,
       found.occurrenceId,
     );

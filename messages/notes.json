@@ -2330,6 +2330,10 @@
     "note": "Why a task went to whoever has it: it evens out the balances of earlier weeks (ADR-0001 §7, ADR-0002 §3). Never blaming: catching up isn't a punishment.",
     "needsReview": ["nl"]
   },
+  "plan.reason.had-twice": {
+    "note": "Why a task went to someone (ADR-0040 §1): whoever would have got it had it the last two times it came, and nobody gets a task three times in a row if someone else can do it. 'It' is the task.",
+    "needsReview": ["nl"]
+  },
   "plan.reason.bound": {
     "note": "Why a task went to {name}: it is always theirs (ADR-0001 §7, bound).",
     "needsReview": ["nl"]

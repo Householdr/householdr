@@ -17,12 +17,11 @@ import { answerComparison } from '../burdens/answer-comparison';
 import { completeOccurrence } from '../completions/complete-occurrence';
 import { undoCompletion } from '../completions/undo-completion';
 import { addAdult } from '../households/add-adult';
-import type { HouseholdContext } from '../households/context';
 import { draftPlan } from '../plans/draft-plan';
 import { moveAssignment } from '../plans/move-assignment';
 import { publishPlan } from '../plans/publish-plan';
 import { answerSwap, proposeSwap } from '../plans/swaps';
-import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
+import { plannedHousehold, type PlannedHousehold, type FlaggedContext } from '../plans/testing';
 import { viewPlan } from '../plans/view-plan';
 import { reportUnavailable } from '../availability/unavailability';
 import { changeShare } from '../shares/shares';
@@ -78,7 +77,7 @@ const planned = async (h: PlannedHousehold, week: string) => {
 };
 
 /** Robin, signed in with two factors, as only such a head changes shares (ADR-0010 §3). */
-const withTwoFactors = (h: PlannedHousehold): HouseholdContext => ({
+const withTwoFactors = (h: PlannedHousehold): FlaggedContext => ({
   ...h.head,
   member: { ...h.head.member, twoFactor: true },
 });
@@ -90,7 +89,7 @@ const openFor = async (h: PlannedHousehold, name: string, week = week1) =>
     .map((row) => row.occurrence);
 
 /** Completes `occurrence` as `context`, for `doers` if given. */
-const complete = async (context: HouseholdContext, occurrence: string, doers?: string[]) => {
+const complete = async (context: FlaggedContext, occurrence: string, doers?: string[]) => {
   const result = await completeOccurrence(context, { occurrence, doers });
   if (!result.ok) throw new Error(`Not completed: ${result.error}`);
 };
@@ -449,7 +448,7 @@ describe('settling a week with a swap (ADR-0002 §1, §5)', () => {
     if (!by || !answering) throw new Error('Nobody');
     const proposed = await proposeSwap(by, { from, give, to });
     if (!proposed.ok) throw new Error(proposed.error);
-    const effect = async (context: HouseholdContext) => {
+    const effect = async (context: FlaggedContext) => {
       const view = await viewPlan(context);
       const balance = view.ok ? view.swaps[0]?.balance : undefined;
       return balance ? balance.after - balance.now : null;

@@ -86,6 +86,7 @@ describe('settlement invariants (ADR-0002 §1)', () => {
             balance: 0,
             load: 0,
             lastWeek: new Set(),
+            hadTwice: new Set(),
           })),
           tasks: durations.map((duration, i) => ({
             id: `t${String(i)}`,

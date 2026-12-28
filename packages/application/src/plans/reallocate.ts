@@ -1,6 +1,7 @@
 import {
   announceChange,
   assignments,
+  completions,
   nextVersion,
   occurrences,
   plans,
@@ -29,12 +30,15 @@ import { householdBurdens } from '../burdens/household-burdens';
 import { balancesOf } from '../ledger/balances';
 import { notifyPlanChanged } from '../notifications/notify';
 import { settleQuietMoves } from '../notifications/reminders';
+import type { Flags } from '../ports';
 import { rulesByTask } from '../tasks/task-rules';
+import { isWorkOf } from './allocate-into';
 import { allocationTasks } from './allocation-tasks';
 import { earlierLinks } from './earlier-links';
 import { fairPortions } from './fair-portions';
 import { linkPartners } from './link-partners';
 import { awayIn, type Planning } from './planning';
+import { rotationOf } from './rotation';
 
 // Re-allocation after publishing (ADR-0006 §3): the normal allocator on some occurrences of a
 // published plan only, with the week's current loads as its starting point.
@@ -43,6 +47,7 @@ import { awayIn, type Planning } from './planning';
 interface Moment {
   planning: Planning;
   now: Temporal.Instant;
+  flags: Flags;
 }
 
 /**
@@ -155,7 +160,7 @@ interface Rule {
  */
 async function reallocateIn(
   tx: Transaction,
-  { planning, now }: Moment,
+  { planning, now, flags }: Moment,
   plan: Plan,
   memberId: string,
   rule: Rule,
@@ -175,10 +180,13 @@ async function reallocateIn(
       date: occurrences.date,
       status: occurrences.status,
       duration: tasks.duration,
+      /** The plan of the week it was done in, if it is. */
+      doneIn: completions.planId,
     })
     .from(assignments)
     .innerJoin(occurrences, eq(occurrences.id, assignments.occurrenceId))
     .innerJoin(tasks, eq(tasks.id, occurrences.taskId))
+    .leftJoin(completions, eq(completions.occurrenceId, occurrences.id))
     .where(eq(assignments.planId, plan.id));
 
   // The members as the plan was made for, from its draft (ADR-0002 §1, clarification), with what
@@ -192,7 +200,11 @@ async function reallocateIn(
     timeZone,
   );
   const away = [...(await awayIn(tx, week)), ...goneDays(week, draftedOn)];
-  const people = await membersOf(tx, planning, week, away, plan.draftedAt);
+  const people = await membersOf(tx, planning, week, away, {
+    draftedAt: plan.draftedAt,
+    inPlan: rows.filter(isWorkOf(plan.id)).map(({ taskId }) => taskId),
+    flags,
+  });
   const availability = people.find((member) => member.id === memberId)?.availability;
 
   const zoned = (at: Date) =>
@@ -325,25 +337,21 @@ async function reallocateIn(
  * The members as the allocator sees them in plan week `week`, as drafting does (ADR-0001 §6–§7):
  * their fair portion as it now stands, which one who joined after the plan was drafted at
  * `draftedAt` has none of (ADR-0002 §1, clarification); a child's birth date; their balance as the
- * draft caught up on it, settled up to the week before last (ADR-0002 §3, clarification); and the
- * tasks they had in last week's plan. Their loads are the caller's.
+ * draft caught up on it, settled up to the week before last (ADR-0002 §3, clarification); and which of
+ * the tasks `inPlan`, one for each occurrence in the plan, they had in the plans before. Their loads
+ * are the caller's.
  */
 async function membersOf(
   tx: Transaction,
   planning: Planning,
   week: PlanWeek,
   away: readonly Absence[],
-  draftedAt: Date,
+  { draftedAt, inPlan, flags }: { draftedAt: Date; inPlan: readonly string[]; flags: Flags },
 ): Promise<AllocationMember[]> {
   const portions = await fairPortions(tx, planning.calendar, week, away, { draftedAt });
   const lastWeekStart = planWeek(week.start.subtract({ days: 1 }), planning.calendar).start;
   const balances = await balancesOf(tx, { before: lastWeekStart });
-  const lastWeek = await tx
-    .select({ memberId: assignments.memberId, taskId: occurrences.taskId })
-    .from(assignments)
-    .innerJoin(plans, eq(plans.id, assignments.planId))
-    .innerJoin(occurrences, eq(occurrences.id, assignments.occurrenceId))
-    .where(eq(plans.weekEnd, week.start.toString()));
+  const rotation = await rotationOf(tx, week, inPlan, flags);
   return portions.map(({ id, birthDate, availability, fairFraction }) => ({
     id,
     fairFraction,
@@ -351,6 +359,6 @@ async function membersOf(
     ...(birthDate === undefined ? {} : { birthDate }),
     balance: balances.get(id) ?? 0,
     load: 0,
-    lastWeek: new Set(lastWeek.filter((a) => a.memberId === id).map((a) => a.taskId)),
+    ...rotation(id),
   }));
 }

@@ -16,6 +16,7 @@ import type { HouseholdContext } from '../households/context';
 import { planningOf, weekInput } from '../plans/planning';
 import { releaseReminders } from '../notifications/reminders';
 import { reallocateUnavailable } from '../plans/reallocate';
+import type { Flags } from '../ports';
 import { taskNameOf, type TaskName } from '../tasks/task-name';
 import { memberOf } from './whose';
 
@@ -55,7 +56,7 @@ type ReportUnavailableResult =
  * started, never until when (ADR-0018 §5); anyone else's own isn't logged.
  */
 export async function reportUnavailable(
-  context: HouseholdContext,
+  context: HouseholdContext & { flags: Flags },
   input: unknown,
 ): Promise<ReportUnavailableResult> {
   const target = v.safeParse(whose, input);
@@ -92,7 +93,7 @@ export async function reportUnavailable(
       } else {
         await releaseReminders(tx, member.id, new Date(now.epochMilliseconds));
       }
-      await reallocateUnavailable(tx, { planning, now }, member.id, {
+      await reallocateUnavailable(tx, { planning, now, flags: context.flags }, member.id, {
         householdId: context.householdId,
         actor: context.member.id,
       });
