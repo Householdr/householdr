@@ -5,7 +5,8 @@
   [ADR-0039](0039-what-our-policies-promise.md) §1; that what a member owes follows the work
   allocated (§1), that the effect a swap shows is exactly what the balance becomes (§5), and that
   balances don't sum to zero when work is skipped (Consequences), are superseded by
-  [ADR-0040](0040-fair-over-many-weeks.md) §2
+  [ADR-0040](0040-fair-over-many-weeks.md) §2; in §6, for a household of one, that balances are
+  visible is superseded by [ADR-0036](0036-a-household-of-one.md) §2
 - **Date:** 2026-10-03
 - **Deciders:** Jens
 - **Related:** [ADR-0001](0001-domain-model-and-weekly-allocation.md)
