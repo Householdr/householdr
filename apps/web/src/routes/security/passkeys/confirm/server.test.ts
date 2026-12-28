@@ -52,7 +52,6 @@ const on = {
   'offline-completions': false,
   'live-updates': true,
   'calendar-address': false,
-  'drag-in-draft': false,
   'choose-language': false,
   'household-of-one': false,
 };

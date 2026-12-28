@@ -70,6 +70,12 @@ last done" tasks pause. What the member entered for themselves before:
 - A **weekly pattern**, such as never on Tuesdays, doesn't count and isn't shown. It counts again with
   a second member.
 
+> **Clarification (2026-12-28):** what someone alone is offered is still their time away, in one list.
+> New dates are kept as the **member's own**. While there is one member they count as the household's:
+> nothing is planned, and the clocks pause. Once someone joins, they count only for the member who
+> entered them, so the newcomer's plan goes on. A household's time away from before stays in the list,
+> to remove.
+
 Texts on the pages that are left don't speak of "everyone in the household" or of sharing fairly. The
 page on how the app works stays the same for everyone: whoever starts a household reads it before
 anyone could join.
