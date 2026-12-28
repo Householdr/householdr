@@ -1,5 +1,6 @@
 import { applyAction, type ActionResult, type SubmitFunction } from '$app/forms';
 import { tick } from 'svelte';
+import { SvelteSet } from 'svelte/reactivity';
 import { balancePoints } from '#lib/balance-points.js';
 import {
   calendarDays,
@@ -685,6 +686,9 @@ export function usePlan(
   const stayOpen = (status: number, problem: 'unsure' | 'no-answer') =>
     applyAction({ type: 'failure', status, location: location.href, data: { problem } });
 
+  /** Says on the plan that no answer came, so that it isn't known whether it went through. */
+  const noAnswer = () => stayOpen(504, offline.waiting ? 'unsure' : 'no-answer');
+
   /**
    * Leaves the plan open when a form ends in an error while tasks marked done still wait: the error
    * page in its place would lose them. The page then says so (`unsure`).
@@ -710,11 +714,17 @@ export function usePlan(
     target?.focus();
   };
 
-  /** Takes back a task marked done without a connection, then moves the focus. */
+  /**
+   * Takes back a task marked done without a connection, then moves the focus: to the summary when it
+   * may be done already.
+   */
   const takeBack = async (occurrence: string, ...targets: string[]) => {
-    await offline.takeBack(occurrence);
-    await focusFirst(targets);
+    if (await offline.takeBack(occurrence)) await focusFirst(targets);
+    else await noAnswer();
   };
+
+  /** The tasks whose being marked done is on its way, without an answer yet. */
+  const marking = new SvelteSet<string>();
 
   return {
     /** What became of tasks marked done without a connection, once sent, in words (UI-12). */
@@ -883,7 +893,8 @@ export function usePlan(
         const marksDone = ['?/complete', '?/completeBy'].includes(action.search);
         const sent = formData.get('occurrence');
         const occurrence = typeof sent === 'string' ? sent : '';
-        const keep = async () => {
+        const { you } = data();
+        const keep = async (tried: boolean) => {
           const task = itemOf(occurrence)?.task ?? '';
           // Nobody chosen is a problem to solve now, as the server would say.
           if (action.search === '?/completeBy' && !formData.has('doer')) {
@@ -895,17 +906,27 @@ export function usePlan(
             });
             return;
           }
-          await offline.keep(occurrence, task, action, formData);
-          await focusFirst(targets);
+          const kept = await offline.keep(occurrence, you, {
+            task,
+            action,
+            body: formData,
+            tried,
+          });
+          if (kept) await focusFirst(targets);
         };
         if (marksDone && offline.has(occurrence)) {
           cancel();
           void takeBack(occurrence, ...targets);
           return;
         }
+        // Tapped again meanwhile, it could wait again once taken back.
+        if (marksDone && marking.has(occurrence)) {
+          cancel();
+          return;
+        }
         if (marksDone && offline.keeps() && !navigator.onLine) {
           cancel();
-          void keep();
+          void keep(false);
           return;
         }
         const limited = offline.keeps() && (marksDone || action.search === '?/undo');
@@ -913,11 +934,17 @@ export function usePlan(
          * What comes of it without an answer from the server: marked done, it waits as if there was no
          * connection. Undoing isn't kept, but the plan is: loading it would fail or hang as well.
          */
-        const unanswered = () =>
-          marksDone ? keep() : stayOpen(504, offline.waiting ? 'unsure' : 'no-answer');
+        const unanswered = () => {
+          marking.delete(occurrence);
+          return marksDone ? keep(true) : noAnswer();
+        };
         const answered = limited ? limitWait(controller, unanswered) : undefined;
+        if (limited && marksDone) marking.add(occurrence);
         return async ({ result, update }) => {
           answered?.();
+          marking.delete(occurrence);
+          // Someone else signed in meanwhile: what came of it isn't for them.
+          if (data().you !== you) return;
           if (limited && result.type === 'error' && result.error.status >= 500) {
             await unanswered();
             return;

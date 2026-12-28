@@ -27,6 +27,8 @@ interface Waiting {
   body: FormData;
   /** Once sent, it waits for the page to load what the server made of it. */
   state: 'waiting' | 'sending' | 'sent';
+  /** Whether it was sent without an answer, so that the server may have it. */
+  tried: boolean;
 }
 
 /** Why a task that was sent later couldn't be marked done after all. */
@@ -53,7 +55,11 @@ async function send(
       signal,
     });
     if (response.status >= 500) return null;
-    if (response.status === 404) return 'not-theirs';
+    if (response.status === 404) {
+      // What stands before the app, as while it restarts, answers with a page instead.
+      const byApp = response.headers.get('content-type')?.includes('application/json');
+      return byApp ? 'not-theirs' : null;
+    }
     const result: ActionResult = deserialize(await response.text());
     if (result.type === 'redirect') {
       const { pathname } = new URL(result.location, location.href);
@@ -85,6 +91,8 @@ export function useOfflineCompletions(
   let sent = $state<string[]>([]);
   let refused = $state<Refused[]>([]);
   let sending = false;
+  /** Counts what was forgotten, which ends the sending of it. */
+  let forgotten = 0;
   /** Whether sending needs signing in again first. */
   let signedOut = $state(false);
   /** The request on its way. */
@@ -117,6 +125,9 @@ export function useOfflineCompletions(
 
   /** Forgets everything, and what the page says of it, as it isn't for whoever is signed in now. */
   const forget = () => {
+    forgotten += 1;
+    sending = false;
+    request?.abort();
     queue.clear();
     sent = [];
     refused = [];
@@ -142,6 +153,7 @@ export function useOfflineCompletions(
     const waiting = [...queue.keys()].filter(waits);
     if (waiting.length === 0) return;
     sending = true;
+    const before = forgotten;
     const done: string[] = [];
     const not: Refused[] = [];
     for (const occurrence of waiting) {
@@ -150,16 +162,16 @@ export function useOfflineCompletions(
       if (!entry) continue;
       queue.set(occurrence, { ...entry, state: 'sending' });
       const result = await sendOne(entry);
-      // Forgotten meanwhile.
+      if (forgotten !== before) return;
+      // Leaving the page.
       if (!queue.has(occurrence)) continue;
       if (result !== null) signedOut = result === 'signed-out';
       if (result === null || result === 'signed-out') {
-        // No answer: it waits for the next occasion.
-        queue.set(occurrence, entry);
+        // Not done yet, as far as known: it waits for the next occasion.
+        queue.set(occurrence, { ...entry, tried: entry.tried || result === null });
         continue;
       }
       if (result === 'not-theirs') {
-        sending = false;
         forget();
         await load();
         return;
@@ -260,18 +272,28 @@ export function useOfflineCompletions(
     },
     /** Whether tasks marked done are kept at all while they can't be sent. */
     keeps: () => page().flags['offline-completions'],
-    /** Keeps `body`, sent to `action`, which marks `occurrence` of `task` done. */
-    keep: async (occurrence: string, task: string, action: URL, body: FormData) => {
-      // Someone else may have signed in by the time it is sent; it isn't theirs.
-      body.set('by', page().you);
-      queue.set(occurrence, { task, action, body, state: 'waiting' });
+    /**
+     * Keeps what member `by` sent to mark `occurrence` done, unless someone else signed in since.
+     * Returns whether it did.
+     */
+    keep: async (occurrence: string, by: string, entry: Omit<Waiting, 'state'>) => {
+      if (by !== page().you) return false;
+      // They may still by the time it is sent.
+      entry.body.set('by', by);
+      queue.set(occurrence, { ...entry, state: 'waiting' });
       await answer({ occurrence, waiting: true });
+      return true;
     },
-    /** Takes `occurrence` back, unless it is on its way; once it was sent, the page shows that. */
+    /**
+     * Takes `occurrence` back, unless it is on its way; once it was sent, the page shows that.
+     * Returns false when the server may have it already, so that nobody knows whether it is done.
+     */
     takeBack: async (occurrence: string) => {
-      const state = queue.get(occurrence)?.state;
+      const entry = queue.get(occurrence);
+      const state = entry?.state;
       if (state === 'waiting') {
         queue.delete(occurrence);
+        if (entry?.tried) return false;
         await answer({ occurrence, undone: true });
       } else if (state === 'sending') {
         await answer({ occurrence, waiting: true });
@@ -279,6 +301,7 @@ export function useOfflineCompletions(
         await answer({ occurrence, completed: true });
         await load();
       }
+      return true;
     },
   };
 }
