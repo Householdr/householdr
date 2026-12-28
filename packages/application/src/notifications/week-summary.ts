@@ -8,7 +8,7 @@ import {
   type Transaction,
 } from '@householdr/db';
 import { emailTime, householdDate, isSummarised, type QuietHours } from '@householdr/domain';
-import { and, asc, eq, gt, inArray, isNotNull, min, ne, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNotNull, lte, min, ne, sql } from 'drizzle-orm';
 import type { Flags } from '../ports';
 import { taskNameOf, type TaskName } from '../tasks/task-name';
 import type { PlanDays } from './about';
@@ -126,17 +126,20 @@ interface Reader {
   since: Temporal.Instant | null;
   quiet: QuietHours;
   timeZone: string;
-  /** For the same-day e-mail about a plan, the first day of its week: that plan's, already now. */
+  /**
+   * For the same-day e-mail about a plan, the first day of its week: that plan's, already now, and
+   * those still waiting of plans published before it, as only the last one they had is kept.
+   */
   week?: string | null;
 }
 
 /**
  * Takes the summaries that are due for a member, for the e-mail being made (ADR-0014 §2,
  * clarification): in the morning, of every plan whose morning e-mail it is; or of the plan a same-day
- * e-mail is about. Each lists the open tasks the member has in the plan now, in the order they can be
- * done, but none that came to them today without notice, as nothing e-mails them that day (§2,
- * clarification). They are taken as a whole, so a job that runs again, or the other e-mail, finds
- * none (§7).
+ * e-mail is about and those before it. Each lists the open tasks the member has in the plan now, in
+ * the order they can be done, but none that came to them today without notice, as nothing e-mails
+ * them that day (§2, clarification). They are taken as a whole, so a job that runs again, or the
+ * other e-mail, finds none (§7).
  */
 export async function takeSummaries(
   tx: Transaction,
@@ -148,14 +151,15 @@ export async function takeSummaries(
   // Held, so that the other e-mail doesn't take the same ones meanwhile.
   const [before] = await tx.select(had).from(members).where(eq(members.id, member)).for('update');
   if (!before) return [];
-  const due = isDue({ ...times, since, now });
-  const summarised = (await recentPlans(tx, now))
+  const recent = await recentPlans(tx, now);
+  const own = recent.find(({ weekStart }) => weekStart === week);
+  const isUpToOwn = ({ publishedAt }: { publishedAt: Temporal.Instant }) =>
+    own !== undefined &&
+    Temporal.Instant.compare(publishedAt, own.publishedAt) <= 0 &&
+    isSummarised(publishedAt, since, now);
+  const summarised = recent
     .filter(mayGet(before, now))
-    .filter((plan) =>
-      week === undefined
-        ? due(plan)
-        : plan.weekStart === week && isSummarised(plan.publishedAt, since, now),
-    );
+    .filter(week === undefined ? isDue({ ...times, since, now }) : isUpToOwn);
   const last = summarised
     .toSorted((a, b) => Temporal.Instant.compare(a.publishedAt, b.publishedAt))
     .at(-1);
@@ -216,6 +220,13 @@ export async function takeSummaries(
     ];
   });
 }
+
+/** Forgets of which plan a member had a summary, for a plan published by `until`, or any. */
+export const forgetSummaries = (tx: Transaction, until?: Temporal.Instant) =>
+  tx
+    .update(members)
+    .set({ weekSummaryOf: null, weekSummaryRetryAfter: null })
+    .where(until ? lte(members.weekSummaryOf, asDate(until)) : isNotNull(members.weekSummaryOf));
 
 /** Gives back the `summaries` of an e-mail that couldn't be sent, to be taken again from `again` on. */
 export async function giveBackSummaries(

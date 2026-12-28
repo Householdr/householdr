@@ -311,6 +311,22 @@ export async function prepareSameDayEmail(
             now,
           )
         : [];
+    // Nor does it say that the plan of one of these is published, or an e-mail of that plan's own.
+    if (summaries.length > 0) {
+      await tx
+        .update(notifications)
+        .set({ emailAfter: null, sameDayAfter: null })
+        .where(
+          and(
+            eq(notifications.memberId, row.memberId),
+            eq(notifications.kind, 'plan.published'),
+            inArray(
+              notifications.week,
+              summaries.map(({ week }) => week.first.toString()),
+            ),
+          ),
+        );
+    }
     const [described] = await aboutEach(tx, [row], now);
     if (!described) throw new Error('A notification without what it is about.');
     return {

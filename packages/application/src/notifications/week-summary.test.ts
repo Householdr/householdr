@@ -13,9 +13,10 @@ import {
   type Jobs,
 } from '@householdr/db';
 import { startTestQueue, testDatabase } from '@householdr/db/testing';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNotNull, or } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { completeOccurrence } from '../completions/complete-occurrence';
+import { closeHousehold } from '../households/closing';
 import { leaveHousehold } from '../households/leave';
 import { draftPlan } from '../plans/draft-plan';
 import { moveAssignment } from '../plans/move-assignment';
@@ -429,6 +430,19 @@ describe('the weekly summary (ADR-0014 §2, clarification)', () => {
     expect(await after()).toBe('2026-10-08T08:00:00.000Z');
     goTo(h, '2026-10-10T03:41');
     expect(await after()).toBeNull();
+
+    // The clean-up visits no closed household, so closing it forgets at once.
+    const closed = await household();
+    goTo(closed.h, '2026-10-09T07:30');
+    await morning(closed.context, closed.h.alex);
+    await closed.h.inIt((tx) => closeHousehold(tx, closed.h.clock.now(), null));
+    const kept = await closed.h.inIt((tx) =>
+      tx.$count(
+        members,
+        or(isNotNull(members.weekSummaryOf), isNotNull(members.weekSummaryRetryAfter)),
+      ),
+    );
+    expect(kept).toBe(0);
   });
 });
 
@@ -471,6 +485,35 @@ describe('the weekly summary in a same-day e-mail (ADR-0014 §2, §5, clarificat
     await morningEmailFailed(context, { ...next, household: h.householdId, member: h.alex });
     h.clock.advance({ minutes: 5 });
     expect((await morning(context, h.alex))?.summaries).toEqual(next.summaries);
+  });
+
+  it('brings along that of a plan published before it, which the morning then doesn’t tell of', async () => {
+    const { h, context } = await household({ published: false });
+    // Next week's plan first, and then this week's, late.
+    goTo(h, `${week}T09:00`);
+    await plan(h, '2026-10-19');
+    goTo(h, `${week}T10:00`);
+    await plan(h);
+    const [told] = await h.inIt((tx) =>
+      tx
+        .select({ id: notifications.id })
+        .from(notifications)
+        .where(
+          and(
+            eq(notifications.memberId, h.alex),
+            eq(notifications.kind, 'plan.published'),
+            eq(notifications.week, week),
+          ),
+        ),
+    );
+    const job = { household: h.householdId, notification: told?.id ?? '' };
+    const email = await prepareSameDayEmail(context, job);
+    expect(email?.summaries.map(({ week: { first } }) => first.toString())).toEqual([
+      week,
+      '2026-10-19',
+    ]);
+    goTo(h, '2026-10-13T07:30');
+    expect(await morning(context, h.alex)).toBeNull();
   });
 
   it('is given back if that fails', async () => {

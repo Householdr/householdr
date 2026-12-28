@@ -10,6 +10,7 @@ import {
 import { and, eq, isNotNull, isNull, max, ne } from 'drizzle-orm';
 import type { Clock } from '../ports';
 import { forgetTold } from '../notifications/reminders';
+import { forgetSummaries } from '../notifications/week-summary';
 import { isCurrentMember } from './former-members';
 import { hasHeadPowers } from './sign-in-methods';
 
@@ -164,7 +165,9 @@ export async function closeHousehold(
       await queueJob(tell.queue, tx, 'household-closed-email', job, now.add(toldAfter));
     }
   }
-  // The clean-up of what the reminders and the morning e-mails' lists keep visits it no more (ADR-0012 §1).
+  // The clean-up of what the reminders, the morning e-mails' lists and the weekly summaries keep
+  // visits it no more (ADR-0012 §1).
   await forgetTold(tx);
+  await forgetSummaries(tx);
   await tx.update(assignments).set({ unlistedOn: null }).where(isNotNull(assignments.unlistedOn));
 }

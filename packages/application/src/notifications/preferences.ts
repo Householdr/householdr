@@ -118,7 +118,8 @@ type NotificationPreferencesResult =
 
 /**
  * The account's notification preferences, for its settings page (ADR-0014 §3, clarifications): a
- * channel for each category, quiet hours, the e-mail fallback and the weekly summary, the defaults until it chooses.
+ * channel for each category, quiet hours, the e-mail fallback and the weekly summary, the defaults
+ * until it chooses.
  */
 export async function notificationPreferencesOf(
   context: AccountContext,

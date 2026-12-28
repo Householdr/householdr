@@ -205,10 +205,11 @@ messages, re-engagement nudges ("we miss you"), and promotional **push** notific
 > - It is part of the **next morning e-mail** after the plan is published (§5), so it comes once a
 >   week for each household and has no time or unsubscribe link of its own. The one-click
 >   unsubscribe turns it off too (§6).
-> - It comes **in place of** *your week's plan is published*, which that morning e-mail then doesn't
->   say. If that notification needs the same day (§5, clarification), the summary goes with its
->   e-mail instead, and not again in the morning. So nobody gets two e-mails about one plan. A push
->   that the plan is published is a choice of its own, and stays as it is.
+> - It comes **in place of** *your week's plan is published*, which that morning e-mail then
+>   doesn't say. If that notification needs the same day (§5, clarification), the summary goes with
+>   its e-mail instead, with any still waiting of a plan published before it, and not again in the
+>   morning. So nobody gets two e-mails about one plan. A push that the plan is published is a
+>   choice of its own, and stays as it is.
 > - A head who published the plan early gets it too: they chose it, and it tells what they have to
 >   do, not what they did.
 > - It leaves out what no e-mail may tell that day (clarification of 2026-12-22: work that a leave

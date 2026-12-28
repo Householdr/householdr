@@ -32,9 +32,10 @@ export async function tickSameDayEmails(
 
 /**
  * What a same-day e-mail says (ADR-0014 §5–§6, clarifications): the household, the notification in
- * the sentence of its list, each fixed task it is for with its window, in the household's time
- * zone, the summary of the week if they chose it, and a link to the plan, where a swap is answered; then what every e-mail that isn't
- * mandatory ends with, as the morning e-mail does. Names are cut and escaped as there.
+ * the sentence of its list, each fixed task it is for with its window, in the household's time zone,
+ * the summary of the week if they chose it, and a link to the plan, where a swap is answered; then
+ * what every e-mail that isn't mandatory ends with, as the morning e-mail does. Names are cut and
+ * escaped as there.
  */
 export function sameDayEmail(
   email: PreparedSameDayEmail,
