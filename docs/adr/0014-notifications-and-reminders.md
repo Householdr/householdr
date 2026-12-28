@@ -66,6 +66,10 @@ No SMS: it costs money per message and needs phone numbers, which we otherwise d
 | Verification, invitation, password reset | Recipient | — | ✅ | **No** (only sent on request) |
 | Data export ready, account inactivity warning | Account owner | — | ✅ | **No** |
 
+> **Clarification (2026-12-28):** one more security e-mail, with the same channels as a new device:
+> **a calendar address was made** ([ADR-0041](0041-your-own-tasks-in-your-calendar.md) §2), to the
+> account's owner. It never holds the address.
+
 The Push and E-mail columns are the **defaults**. For every row marked *Yes*, each member chooses
 how they get it (§3). Rows marked **No** keep their channels: security and account messages always
 reach the person, and a member leaving is shown to heads in the app only, so that leaving stays

@@ -230,7 +230,11 @@ describe('the e-mails about two-factor and new devices (ADR-0010 §2, ADR-0014 �
     expect(browser.text).toContain(
       'remove any passkeys you don’t recognise and sign out all other devices.',
     );
-    for (const mail of [on, off, codes, approved, browser]) {
+    const calendar = written({ kind: 'calendar-address-made', to: 'robin@example.org' });
+    expect(calendar.subject).toBe('An address was made for your Householdr calendar');
+    expect(calendar.text).toContain('Whoever has it can read your tasks');
+    expect(calendar.text).toContain('sign out all other devices: that ends the address too.');
+    for (const mail of [on, off, codes, approved, browser, calendar]) {
       expect(mail.html).not.toContain('<a ');
       expect(mail.text).not.toMatch(/[A-Z2-9]{4}(-[A-Z2-9]{4}){3}/);
     }

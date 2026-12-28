@@ -206,6 +206,7 @@
     if (data.confirmFor === 'remove-member') return m['security.confirmed-member']();
     if (data.confirmFor === 'delete-profile') return m['security.confirmed-profile']();
     if (data.confirmFor === 'data-export') return m['security.confirmed-export']();
+    if (data.confirmFor === 'calendar-address') return m['security.confirmed-calendar']();
     if (data.confirmFor === 'approve-device') return m['security.confirmed-device']();
     if (data.confirmFor === 'head-role') return m['security.confirmed-head']();
     if (data.confirmFor === 'delete-account') return m['security.confirmed-deletion']();
@@ -218,7 +219,11 @@
   const back = $derived.by(() => {
     if (data.confirmFor === 'approve-device')
       return { href: resolve('/approve-device'), text: m['security.back-to-device']() };
-    if (data.confirmFor === 'data-export' || data.confirmFor === 'delete-account')
+    if (
+      data.confirmFor === 'data-export' ||
+      data.confirmFor === 'calendar-address' ||
+      data.confirmFor === 'delete-account'
+    )
       return { href: resolve('/account'), text: m['security.back-to-account']() };
     return { href: resolve('/'), text: m['notification-settings.back']() };
   });
@@ -310,6 +315,8 @@
           {m['security.confirm-intro-profile']()}
         {:else if data.confirmFor === 'data-export'}
           {m['security.confirm-intro-export']()}
+        {:else if data.confirmFor === 'calendar-address'}
+          {m['security.confirm-intro-calendar']()}
         {:else if data.confirmFor === 'approve-device'}
           {m['security.confirm-intro-device']()}
         {:else if data.confirmFor === 'head-role'}

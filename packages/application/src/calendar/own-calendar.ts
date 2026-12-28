@@ -12,9 +12,11 @@ import { householdAccess } from '../households/membership';
 import { viewPlan, type PlannedAssignment, type WeekPlan } from '../plans/view-plan';
 import type { Clock } from '../ports';
 import type { TaskName } from '../tasks/task-name';
+import { isChildAnywhere } from './child-account';
 
 /** What an address is stored as (ADR-0041 §2). */
-const hashOf = (token: string) => createHash('sha256').update(token).digest('base64url');
+export const calendarTokenHash = (token: string) =>
+  createHash('sha256').update(token).digest('base64url');
 
 /** A calendar address's token, as making one draws it: 32 random bytes. */
 const calendarToken = v.pipe(v.string(), v.regex(/^[\w-]{43}$/));
@@ -68,18 +70,17 @@ export async function ownCalendar(
     .innerJoin(accounts, eq(accounts.id, calendarAddresses.accountId))
     .where(
       and(
-        eq(calendarAddresses.tokenHash, hashOf(parsed.output)),
+        eq(calendarAddresses.tokenHash, calendarTokenHash(parsed.output)),
         not(accountSuspended(accounts.id)),
       ),
     );
-  if (!holder) return null;
+  // A child has none, whatever their other households (§3).
+  if (!holder || (await isChildAnywhere(db, holder.id))) return null;
   const plans = [];
   for (const householdId of await accountHouseholds(db, holder.id)) {
     const member = await householdAccess(context, holder.id, householdId, { opens: false });
-    // It closed since it was found.
-    if (!member) continue;
-    // A child has none, whatever their other households (§3).
-    if (member === 'paused' || member.role === 'child') return null;
+    // It closed, or they became a child in it, since it was looked at.
+    if (!member || member === 'paused' || member.role === 'child') continue;
     const seen = await viewPlan({ db, clock, householdId, member });
     if (seen.ok) plans.push({ ...seen, member: member.id });
   }

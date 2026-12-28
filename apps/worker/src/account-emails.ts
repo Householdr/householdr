@@ -155,6 +155,11 @@ const notices = {
     m['email.device-approved.done'],
     m['email.device-approved.not-you'],
   ],
+  'calendar-address-made': [
+    m['email.calendar-address-made.subject'],
+    m['email.calendar-address-made.done'],
+    m['email.calendar-address-made.not-you'],
+  ],
 } as const;
 
 /**

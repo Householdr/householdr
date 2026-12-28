@@ -14,6 +14,8 @@ type CounterKind =
   | 'email-changes:day'
   | 'data-exports:hour'
   | 'data-exports:day'
+  | 'calendar-addresses:hour'
+  | 'calendar-addresses:day'
   | 'invitations:day'
   | 'device-sign-in:device'
   | 'device-sign-in:address'

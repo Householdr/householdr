@@ -80,6 +80,7 @@ const confirmingFor = [
   'remove-member',
   'delete-profile',
   'data-export',
+  'calendar-address',
   'approve-device',
   'head-role',
   'unlink-account',

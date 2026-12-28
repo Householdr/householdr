@@ -2280,5 +2280,28 @@
       }
     }
   ],
-  "own-calendar.in-household": "{name} ({household})"
+  "own-calendar.in-household": "{name} ({household})",
+  "own-calendar.title": "Your calendar",
+  "own-calendar.intro": "See your own tasks in Google, Apple, Outlook or another calendar app, at a private address. It has your tasks of this week and the next, from every household you’re in.",
+  "own-calendar.who": "The calendar service you choose will know these tasks, and anyone with the address can read them.",
+  "own-calendar.late": "Your calendar app decides when it looks again, so a swap can take a day to show. Householdr is always right.",
+  "own-calendar.make": "Make an address",
+  "own-calendar.address": "The address of your calendar",
+  "own-calendar.address-help": "Copy it now: it’s shown only this once. Add it in your calendar app as a calendar from a web address (URL).",
+  "own-calendar.copy": "Copy the address",
+  "own-calendar.copied": "The address is copied.",
+  "own-calendar.since": "You have an address, made on {day}. It works until you end it here or sign out all your other devices.",
+  "own-calendar.again": "Make a new address",
+  "own-calendar.again-help": "Lost the address? A new one ends the one you have.",
+  "own-calendar.end": "End the address",
+  "own-calendar.ended": "The address has ended. You can remove the calendar from your calendar app too.",
+  "own-calendar.failed": "No address was made",
+  "own-calendar.later": "You made several addresses in a short time. Try again later.",
+  "security.confirm-intro-calendar": "Making an address for your calendar asks for a sign-in in the last 10 minutes. Confirm it’s you here, then go back to your account.",
+  "security.confirmed-calendar": "Confirmed. For the next 10 minutes, you can make an address for your calendar without confirming again. Go back to your account to do that.",
+  "leave.calendar": "Your calendar has a private address. This household’s tasks go from it, but whoever has the address keeps seeing your tasks in your other households, and in ones you join later. You can end it on your account page.",
+  "leave.calendar-link": "Go to your account",
+  "email.calendar-address-made.subject": "An address was made for your Householdr calendar",
+  "email.calendar-address-made.done": "A private address for a calendar was just made in your Householdr account. Whoever has it can read your tasks of this week and the next.",
+  "email.calendar-address-made.not-you": "Wasn’t it you? Then someone else is signed in to your account. On the security page, change your password if you have one, remove any passkeys you don’t recognise, and sign out all other devices: that ends the address too."
 }
