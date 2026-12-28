@@ -22,7 +22,7 @@ import { draftPlan } from '../plans/draft-plan';
 import { moveAssignment } from '../plans/move-assignment';
 import { publishPlan } from '../plans/publish-plan';
 import { answerSwap, proposeSwap } from '../plans/swaps';
-import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
+import { closeHouseholds, plannedHousehold, type PlannedHousehold } from '../plans/testing';
 import { addTask } from '../tasks/add-task';
 import type { Logger } from '../ports';
 import { recordingLogger, settableFlags } from '../testing';
@@ -53,14 +53,8 @@ afterAll(async () => {
 });
 
 /** The households of the test that runs. */
-let opened: PlannedHousehold[] = [];
-// Closed after it: the jobs visit every open household, so each later test would wait for them all.
-afterEach(async () => {
-  for (const h of opened) {
-    await h.inIt((tx) => tx.update(households).set({ closedAt: new Date() }));
-  }
-  opened = [];
-});
+const opened: PlannedHousehold[] = [];
+afterEach(() => closeHouseholds(opened));
 
 const local = (text: string) =>
   Temporal.PlainDateTime.from(text).toZonedDateTime('Europe/Brussels').toInstant();
