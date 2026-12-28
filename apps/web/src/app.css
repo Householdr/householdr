@@ -9,7 +9,7 @@
 
 /*
  * Dark by the system's setting, unless someone chose light or dark themselves: the page says so as
- * `data-theme` (ADR-0011 §3).
+ * `data-theme` (ADR-0011 §3). Paper stays light, whatever they chose.
  */
 @custom-variant dark {
   @media (prefers-color-scheme: dark) {
@@ -17,8 +17,10 @@
       @slot;
     }
   }
-  &:where([data-theme='dark'], [data-theme='dark'] *) {
-    @slot;
+  @media not print {
+    &:where([data-theme='dark'], [data-theme='dark'] *) {
+      @slot;
+    }
   }
 }
 
@@ -51,8 +53,10 @@
 :root[data-theme='light'] {
   color-scheme: light;
 }
-:root[data-theme='dark'] {
-  color-scheme: dark;
+@media not print {
+  :root[data-theme='dark'] {
+    color-scheme: dark;
+  }
 }
 
 :root {

@@ -56,9 +56,14 @@ for (const javaScriptEnabled of [true, false]) {
       expect(html).toMatch(/^<!doctype html>\s*<html lang="en" data-theme="dark">/);
       await expectTheme(page, 'dark');
 
-      await page.emulateMedia({ colorScheme: 'dark' });
+      // On paper it stays light.
+      await page.emulateMedia({ media: 'print' });
+      await expectTheme(page, 'light');
+      await page.emulateMedia({ media: 'screen' });
+
       await page.goto('/account');
       if (javaScriptEnabled) await expectAccessible(page, 'the account page, always dark');
+      await page.emulateMedia({ colorScheme: 'dark' });
       await choose(page, 'Always light');
       await expectTheme(page, 'light');
       if (javaScriptEnabled) await expectAccessible(page, 'the account page, always light');

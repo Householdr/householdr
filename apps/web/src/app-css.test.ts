@@ -140,9 +140,11 @@ describe('the design tokens (ADR-0011 §4)', () => {
     // In the first `:root` rule, which holds in every theme, not one of a media query.
     const everywhere = /:root\s*{([^}]*)}/.exec(css)?.[1];
     expect(everywhere).toMatch(/color-scheme\s*:\s*light dark\s*;/);
-    for (const theme of ['light', 'dark']) {
-      expect(css).toContain(`:root[data-theme='${theme}'] {\n  color-scheme: ${theme};\n}`);
-    }
+    expect(css).toContain(":root[data-theme='light'] {\n  color-scheme: light;\n}");
+    // Paper stays light.
+    expect(css).toContain(
+      "@media not print {\n  :root[data-theme='dark'] {\n    color-scheme: dark;\n  }\n}",
+    );
   });
 
   it('reads each theme’s own tokens', () => {
