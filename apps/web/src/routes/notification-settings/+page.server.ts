@@ -58,7 +58,6 @@ export const load = (async ({ locals }) => {
   return {
     preferences: formValues(result.preferences),
     offered: notificationCategories.filter((category) => isCategoryReleased(category, flags)),
-    offersSummary: locals.flags['week-summary'],
     push: publicKey && device?.ok ? { publicKey, endpoints: device.endpoints } : null,
   };
 }) satisfies PageServerLoad;

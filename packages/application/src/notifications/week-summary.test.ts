@@ -124,7 +124,7 @@ const household = async ({ chosen = true, published = true } = {}) => {
   const context: MorningEmailContext = {
     db,
     clock: h.clock,
-    flags: settableFlags({ 'week-summary': true, reminders: false }),
+    flags: settableFlags({ reminders: false }),
     pushOffered: true,
   };
   return { h, alex, context };
@@ -370,17 +370,16 @@ describe('the weekly summary (ADR-0014 §2, clarification)', () => {
     expect(await morning(suspended.context, suspended.h.alex)).toBeNull();
   });
 
-  it('doesn’t go until it is released, nor while the morning e-mail is off (CODE-20)', async () => {
+  it('doesn’t go while the morning e-mail is off (ADR-0015 §4)', async () => {
     const { h, context } = await household();
     goTo(h, '2026-10-09T07:30');
-    const unreleased = { ...context, flags: settableFlags({ reminders: false }) };
-    expect(await morning(unreleased, h.alex)).toMatchObject({
-      summaries: [],
-      notifications: [{ kind: 'plan.published' }],
-    });
-    expect(await morning(unreleased, h.alex)).toBeNull();
-    const flags = settableFlags({ 'week-summary': true, 'morning-email': false });
+    const flags = settableFlags({ 'morning-email': false });
     expect(await morning({ ...context, flags }, h.alex)).toBeNull();
+    // Nor is one lost whose job was queued before: it waits until the morning e-mail is on again.
+    const job = await queued(context, h.alex);
+    if (!job) throw new Error('No job');
+    expect(await prepareMorningEmail({ ...context, flags }, job)).toBeNull();
+    expect(await morning(context, h.alex)).toMatchObject({ summaries: [{}] });
   });
 
   it('is tried again 5 minutes after it failed, and not a day after the plan was published', async () => {
