@@ -242,16 +242,16 @@ describe('isAdvancedSchedule (ADR-0004 §3, clarifications)', () => {
   const weekly = { kind: 'weeks', every: 1, days: [2], start } as const;
   const days = (count: number) => Array.from({ length: count }, (_, i) => start.add({ days: i }));
 
-  it('takes up to five rules and up to 50 dates of each kind', () => {
+  it('takes up to five rules, 120 extra dates (ADR-0042 §2) and 50 to leave out', () => {
     const at = (rules: number, extra: number, exceptions: number) =>
       isAdvancedSchedule({
         rules: Array.from<AdvancedRule>({ length: rules }).fill(weekly),
         extraDates: days(extra),
         exceptionDates: days(exceptions),
       });
-    expect(at(5, 50, 50)).toBe(true);
+    expect(at(5, 120, 50)).toBe(true);
     expect(at(6, 0, 0)).toBe(false);
-    expect(at(1, 51, 0)).toBe(false);
+    expect(at(1, 121, 0)).toBe(false);
     expect(at(1, 0, 51)).toBe(false);
   });
 
