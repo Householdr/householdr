@@ -47,7 +47,7 @@ for (const javaScriptEnabled of [true, false]) {
       await accounts.addTask(id, { name: 'Windows, inside', duration: 15, frequency: 'biweekly' });
       await accounts.addTask(id, { name: 'Dust', duration: 15, frequency: 'biweekly' });
       await accounts.publishThisWeek(id);
-      await signIn(page, account, '/');
+      await signIn(page, account, `/households/${id}`);
       await page.goto('/account');
       const section = page.getByRole('region', { name: 'Your calendar' });
       await expect(section).toContainText('anyone with the address can read them');
