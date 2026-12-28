@@ -56,6 +56,11 @@ In a household of one, the app leaves out what is only about dividing:
 What was set before is kept, but shares and who may or must do a task don't count while there is one
 member: every task is theirs, unless they are away.
 
+> **Clarification (2026-12-28):** the balances page also lists **former members**, from where a head
+> deletes the profile of one who never had an account
+> ([ADR-0012](0012-privacy-and-gdpr.md) §6). While there is one member, the household's page lists
+> them instead, with that link and without their balances.
+
 On the availability page, only the household's time away is offered, as "time away"
 ([ADR-0005](0005-membership-and-availability.md) §5): nothing is planned, and the clocks of "since
 last done" tasks pause. What the member entered for themselves before:
