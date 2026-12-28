@@ -105,6 +105,13 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
+  'tasks-own-days': {
+    kind: 'release',
+    description:
+      'A task without set times that comes more than once in a plan week is each time for the days from its date until the next one: they decide who can get it, what “I can’t today” moves and what the household’s time away skips (ADR-0038).',
+    owner: 'Jens',
+    expires: '2027-03-31',
+  },
   'owed-by-done': {
     kind: 'release',
     description:

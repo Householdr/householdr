@@ -1,6 +1,7 @@
 import { leaveHousehold, leaveOptions } from '@householdr/application';
 import { error, fail, redirect } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
+import { flagsOf } from '#lib/server/flags-of.js';
 import { recoveryWaitDays } from '#lib/server/recovery-wait.js';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -11,7 +12,7 @@ import type { Actions, PageServerLoad } from './$types';
 async function householdContext(locals: App.Locals) {
   if (!locals.membership) error(404);
   const { db, clock, queue } = await authContext();
-  return { db, clock, queue, ...locals.membership };
+  return { db, clock, queue, flags: flagsOf(locals), ...locals.membership };
 }
 
 /** What the member is asked before they leave, and the support line (ADR-0018 §2, §8). */

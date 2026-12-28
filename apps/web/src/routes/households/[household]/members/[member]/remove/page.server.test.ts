@@ -85,9 +85,10 @@ const opened = async (locals: object, member: string) => {
 /** Sends the removal; a redirect comes back as where it goes. */
 const remove = async (locals: object, household: string, member: string) => {
   try {
-    return await actions.default({ locals, params: { household, member } } as unknown as Parameters<
-      typeof actions.default
-    >[0]);
+    return await actions.default({
+      locals: { flags: {}, ...locals },
+      params: { household, member },
+    } as unknown as Parameters<typeof actions.default>[0]);
   } catch (thrown) {
     if (isHttpError(thrown)) return thrown.status;
     if (isRedirect(thrown)) return { status: thrown.status, location: thrown.location };
