@@ -11,9 +11,10 @@ import {
   type JobQueue,
 } from '@householdr/db';
 import { startTestQueue } from '@householdr/db/testing';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { prepareAccountEmail } from './account-emails';
+import { deleteByOperator } from './suspended-rights';
 import { suspendAccount } from './suspension';
 import { finishTakeOvers, stopTakeOver, stopTakeOverByLink } from './take-over';
 import {
@@ -315,9 +316,26 @@ describe('the operator’s decision (ADR-0043 §3)', () => {
       if (before === 'yes') await decide(child, 'yes');
       expect(await decide(child, 'no'), before).toMatchObject({ ok: true, outcome: 'ended' });
       expect(await stateOf(child)).toMatchObject({ state: null, managed: true, links: 0 });
+      // One written that it goes ahead isn't sent any more.
       expect((await sentTo(child.id)).emails).toEqual(['take-over-ended']);
       expect(await decide(child, 'no')).toEqual({ ok: false, error: 'not-open' });
     }
+  });
+
+  it('yes: says so when the account was deleted before it was done', async () => {
+    const child = await taking(9);
+    await report(child);
+    const deleted = { shownAs: 'former member', preview: false } as const;
+    const db = Object.assign(Object.create(context.db) as typeof context.db, {
+      transaction: async (work: Parameters<typeof context.db.transaction>[0]) => {
+        const decided = await context.db.transaction(work);
+        await deleteByOperator(context, { account: child.id }, deleted);
+        return decided;
+      },
+    });
+    const yes = await decide(child, 'yes', { as: { ...context, db } });
+    expect(yes).toMatchObject({ ok: true, outcome: 'deleted' });
+    expect(await stateOf(child)).toMatchObject({ managed: undefined, state: null });
   });
 
   it('is refused without a report, an account, or all it takes, and a preview changes nothing', async () => {
@@ -471,6 +489,76 @@ describe('a report and every way on or out, in every order (ADR-0043 §2, §3, �
       }
     },
   );
+});
+
+describe('all at once, none waits for another in a circle (CODE-26)', () => {
+  /** Waits, at most 4 seconds, until `count` connections to this database wait for a lock. */
+  const blocked = async (count: number) => {
+    for (const until = Date.now() + 4_000; Date.now() < until;) {
+      const { rows } = await context.db.execute(
+        sql`select pid from pg_stat_activity
+        where datname = current_database() and cardinality(pg_blocking_pids(pid)) > 0`,
+      );
+      if (rows.length === count) return;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    throw new Error(`Not ${String(count)} waiting for a lock.`);
+  };
+  const suspend = ({ id }: Taking) =>
+    suspendAccount(
+      context,
+      { account: id, reason: 'taken-over', caseNumber: '2026-1' },
+      { preview: false },
+    );
+
+  const erase = ({ id }: Taking) =>
+    deleteByOperator(context, { account: id }, { shownAs: 'former member', preview: false });
+
+  it.each([
+    ['suspended', suspend, { ok: true }],
+    // The link ended it first.
+    ['found not to be', (child: Taking) => decide(child, 'no'), { ok: false, error: 'not-open' }],
+  ] as const)('stopped by the link, a yes meanwhile, and %s', async (_, last, value) => {
+    // The 7 days aren't over, so the yes has an e-mail written that it goes ahead.
+    const child = await taking(1);
+    await report(child);
+    let stopped!: Promise<PromiseSettledResult<boolean>[]>;
+    let other!: Promise<PromiseSettledResult<unknown>[]>;
+    await context.db.transaction(async (tx) => {
+      await tx.select().from(verifications).where(eq(verifications.value, child.id)).for('update');
+      // Past the e-mails, it waits for the link; then another comes, past that new e-mail.
+      stopped = Promise.allSettled([stopTakeOverByLink(context, child.stop)]);
+      await blocked(1);
+      expect(await decide(child, 'yes')).toMatchObject({ outcome: 'goes-ahead' });
+      other = Promise.allSettled([last(child)]);
+      await blocked(2);
+    });
+    expect(await stopped).toEqual([{ status: 'fulfilled', value: true }]);
+    const [result] = await other;
+    expect(result).toMatchObject({ status: 'fulfilled', value });
+    expect(await stateOf(child)).toMatchObject({ managed: true, state: null, links: 0 });
+  });
+
+  it('a report, both decisions, every way to stop, the worker, a suspension and a deletion', async () => {
+    for (let round = 0; round < 12; round += 1) {
+      const child = await taking(round % 2 === 0 ? 1 : 8);
+      if (round % 3 > 0) await report(child);
+      const deletes = round % 4 === 3;
+      const all = await Promise.allSettled([
+        decide(child, 'yes'),
+        report(child),
+        tell(),
+        stopTakeOverByLink(context, child.stop),
+        decide(child, 'no'),
+        stopTakeOver(context, child.session),
+        finishTakeOvers(context),
+        suspend(child),
+        ...(deletes ? [erase(child)] : []),
+      ]);
+      expect(all.filter(({ status }) => status === 'rejected')).toEqual([]);
+      expect(await stateOf(child)).toMatchObject({ state: null, links: 0 });
+    }
+  });
 });
 
 it('turning 18, or losing every guardian, changes nothing of a check under way (ADR-0043 §5)', async () => {

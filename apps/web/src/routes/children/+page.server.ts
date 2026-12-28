@@ -18,7 +18,7 @@ import {
 import { error, fail, redirect } from '@sveltejs/kit';
 import { daysSince } from '#lib/server/days-since.js';
 import { flagsOf } from '#lib/server/flags-of.js';
-import { guardian } from '#lib/server/guardian.js';
+import { guardian, reporter } from '#lib/server/guardian.js';
 import { daysUntil, recoveryWaitDays } from '#lib/server/recovery-wait.js';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -36,11 +36,7 @@ const changes = [
  * ADR-0018 §6). Only of the account: of the households they share, it has just the name.
  */
 export const load = (async ({ locals, url }) => {
-  const { context, account } = await guardian(locals);
-  const now = context.clock.now();
-  const children = await guardedChildren(context, account);
-  // Everyone who guards each child sees the others (ADR-0018 §6, clarification).
-  const guardians = await Promise.all(children.map(({ id }) => guardiansFor(context, account, id)));
+  const { context, account } = await reporter(locals);
   const guarded = await managedChildrenOf(context, account);
   // Who of them takes the account over, and when they run it, which every guardian sees who is signed
   // in, whatever else they can't do for now (ADR-0043 §3).
@@ -49,6 +45,13 @@ export const load = (async ({ locals, url }) => {
     const open = await openTakeOver(context.db, id);
     if (open) takingOver.push({ id, name, ...open });
   }
+  const released = locals.flags['children-accounts'];
+  // Then that is all there is here (CODE-20).
+  if (!released && takingOver.length === 0) error(404);
+  const now = context.clock.now();
+  const children = released ? await guardedChildren(context, account) : [];
+  // Everyone who guards each child sees the others (ADR-0018 §6, clarification).
+  const guardians = await Promise.all(children.map(({ id }) => guardiansFor(context, account, id)));
   const waitDays = await recoveryWaitDays(locals);
   // Without two factors they can't act for a child, but still step down (ADR-0010 §9, clarification).
   const canStop = [];
@@ -56,7 +59,9 @@ export const load = (async ({ locals, url }) => {
     for (const child of guarded)
       if (!(await isLastGuardian(context, child.id))) canStop.push(child);
   }
-  const { requests, held } = await guardianRequestsFor(context, account);
+  const { requests, held } = released
+    ? await guardianRequestsFor(context, account)
+    : { requests: [], held: false };
   return {
     children: children.map(({ id, name, households, devices, passkeys }, index) => ({
       ...{ id, name, households, guardians: guardians[index]?.guardians ?? [] },
@@ -122,7 +127,7 @@ export const actions = {
   },
   // Has the operator check with the child that they asked for it (ADR-0043 §3).
   reportTakeOver: async ({ locals, request }) => {
-    const { context, account } = await guardian(locals);
+    const { context, account } = await reporter(locals);
     const form = await request.formData();
     const result = await reportTakeOver(context, account, { child: form.get('child') });
     if (result.ok) return { done: 'take-over-reported' as const };

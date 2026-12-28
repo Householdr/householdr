@@ -18,7 +18,7 @@ import {
 } from '@householdr/db';
 import { and, asc, eq, isNotNull, isNull, lt, lte, or, sql } from 'drizzle-orm';
 import * as v from 'valibot';
-import { holdStartedEmails, queueTakeOverEmail } from './account-emails';
+import { holdStartedEmail, queueTakeOverEmail } from './account-emails';
 import { AccountGone } from './holds';
 import { signUpRequest } from './sign-up';
 import { caseNumber, theAccount } from './suspension';
@@ -219,8 +219,8 @@ export type TakeOverDecided =
   | {
       ok: true;
       accountId: string;
-      /** It waits for the 7 days, is the child's own now, or ended. */
-      outcome: 'goes-ahead' | 'done' | 'ended';
+      /** It waits for the 7 days, is the child's own now, or ended; or the account is just deleted. */
+      outcome: 'goes-ahead' | 'done' | 'ended' | 'deleted';
       /** The day the 7 days are over, as `YYYY-MM-DD`. */
       day: string;
     }
@@ -283,7 +283,13 @@ export async function decideTakeOver(
     throw error;
   }
   if (result.outcome !== 'done') return result;
-  await finish(context, accountId);
+  try {
+    await finish(context, accountId);
+  } catch (error) {
+    // Between the decision, which is kept, and this.
+    if (error instanceof AccountGone) return { ...result, outcome: 'deleted' };
+    throw error;
+  }
   // The new address may have got an account of its own by now, and then it ended.
   const still = await theAccount(db, { account: accountId });
   return { ...result, outcome: still?.managed ? 'ended' : 'done' };
@@ -297,7 +303,7 @@ async function decide(
 ): Promise<TakeOverDecided> {
   const { clock } = context;
   // Held in the order that ending it takes (`holds.ts`).
-  await holdStartedEmails(tx, accountId);
+  await holdStartedEmail(tx, accountId);
   const guardians = decided.decision === 'yes' ? await holdWithGuardians(tx, accountId) : [];
   const [open] = await tx
     .select({

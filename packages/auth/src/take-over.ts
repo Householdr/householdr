@@ -24,9 +24,12 @@ import {
 import { and, eq, gt, isNotNull, isNull, lte, or } from 'drizzle-orm';
 import * as v from 'valibot';
 import {
+  checkEmails,
   forgetEmailChanges,
+  forgetHeldEmails,
   forgetStopLinks,
-  holdStartedEmails,
+  forgetUnsentEmails,
+  holdStartedEmail,
   queueAccountEmail,
   queueTakeOverEmail,
   resetToken,
@@ -253,7 +256,7 @@ export async function stopTakeOverByLink(
   if (!link) return false;
   const stopping = context.db.transaction(async (tx) => {
     // Held in the order that ending it takes. Without it, it ended, and may have been asked again.
-    await holdStartedEmails(tx, link.accountId);
+    await holdStartedEmail(tx, link.accountId);
     const [held] = await tx
       .select({ id: verifications.id })
       .from(verifications)
@@ -283,6 +286,7 @@ export async function end(
   if (!ended) return false;
   if (unlessApproved && ended.approvedAt) throw new OnlyByLink();
   await notSeenEnded(tx, accountId, true);
+  await forgetHeldEmails(tx, accountId, checkEmails);
   const { email } = ended;
   await queueTakeOverEmail(tx, context.queue, 'take-over-ended', { accountId, email });
   await pushToAccount(tx, context.clock, accountId, 'take-over-ended');
@@ -405,11 +409,12 @@ function taken(
  */
 async function holdAll(tx: Transaction, accountId: string): Promise<string[]> {
   await lockHouseholdsOf(tx, accountId);
-  await tx.delete(accountEmails).where(eq(accountEmails.accountId, accountId));
+  await forgetUnsentEmails(tx, accountId);
   const links = await forgetEmailChanges(tx, accountId);
   await forgetStopLinks(tx, accountId);
   await tx.delete(verifications).where(addingConfirmationsOf(accountId));
   await holdWithGuardians(tx, accountId);
+  await forgetHeldEmails(tx, accountId);
   return links;
 }
 
