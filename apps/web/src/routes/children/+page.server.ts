@@ -3,6 +3,7 @@ import {
   guardiansFor,
   isLastGuardian,
   managedChildrenOf,
+  takesOverOn,
   withdrawRequest,
 } from '@householdr/application';
 import {
@@ -39,6 +40,13 @@ export const load = (async ({ locals, url }) => {
   // Everyone who guards each child sees the others (ADR-0018 §6, clarification).
   const guardians = await Promise.all(children.map(({ id }) => guardiansFor(context, account, id)));
   const guarded = await managedChildrenOf(context, account);
+  // Who of them takes the account over, and when they run it, which every guardian sees who is signed
+  // in, whatever else they can't do for now (ADR-0043 §3).
+  const takingOver = [];
+  for (const { id, name } of guarded) {
+    const day = await takesOverOn(context.db, id);
+    if (day) takingOver.push({ id, name, day });
+  }
   const waitDays = await recoveryWaitDays(locals);
   // Without two factors they can't act for a child, but still step down (ADR-0010 §9, clarification).
   const canStop = [];
@@ -53,6 +61,7 @@ export const load = (async ({ locals, url }) => {
       devices: devices.map(({ since, ...device }) => ({ ...device, days: daysSince(now, since) })),
       passkeys: passkeys.map(({ since, ...key }) => ({ ...key, days: daysSince(now, since) })),
     })),
+    takingOver,
     // What they decide together with others, also about a child without an account (ADR-0029,
     // ADR-0033).
     requests: requests.map(({ until, ...request }) => ({
@@ -98,6 +107,7 @@ export const actions = {
     const result = await answerRequest(context, session, input);
     if (result.ok) return { done: answers[result.done] };
     if (result.error === 'not-recent') redirect(303, '/security?confirm=child-request');
+    if (result.error === 'taking-over') return fail(409, { done: 'request-taking-over' as const });
     if (result.error === 'lapsed') return fail(409, { done: 'request-lapsed' as const });
     return fail(404, { done: 'request-gone' as const });
   },

@@ -9,6 +9,7 @@ export {
   type AccountEmail,
   type AccountEmailContext,
   type EmailToAccount,
+  type TakeOverNews,
   type Warning,
 } from './account-emails';
 export { holdForDeletion } from './account-deletion';
@@ -73,7 +74,14 @@ export {
 } from './passkeys';
 export { accountAddress, accountHasPassword, accountLabel } from './account';
 export { confirmEmailChange, emailChangeAddress, requestEmailChange } from './email-change';
-export { requestTakeOver, takeOver } from './take-over';
+export {
+  finishTakeOvers,
+  requestTakeOver,
+  stopLinkWorks,
+  stopTakeOver,
+  stopTakeOverByLink,
+  takeOver,
+} from './take-over';
 export { changePassword } from './password-change';
 export {
   passwordResetRequest,

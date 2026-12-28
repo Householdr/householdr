@@ -40,7 +40,7 @@ beforeAll(async () => {
 });
 afterAll(() => test.close());
 
-const page = '<html lang="%paraglide.lang%"></html>';
+const page = '<html lang="%paraglide.lang%" data-theme="%householdr.theme%"></html>';
 
 /**
  * Runs `work` with the clock far on, given that day in UTC: later than today, the day the database
@@ -119,6 +119,27 @@ describe('the start of the server', () => {
   });
 });
 
+describe('the theme of a page (ADR-0011 §3)', () => {
+  const themeOf = async (kept: string | undefined, on = true) => {
+    const locals = { flags: { 'choose-theme': on }, session: null };
+    const cookies: Record<string, string> = kept ? { '__Host-householdr.theme': kept } : {};
+    const response = await respond(localise, {}, locals, cookies);
+    return /data-theme="([^"]*)"/.exec(await response.text())?.[1];
+  };
+
+  it('is the one chosen on this browser, or the device’s own', async () => {
+    expect(await themeOf('dark')).toBe('dark');
+    expect(await themeOf('light')).toBe('light');
+    expect(await themeOf(undefined)).toBe('system');
+    // Never what else a cookie says, which would be in the page (SEC-4).
+    expect(await themeOf('"><b>')).toBe('system');
+  });
+
+  it('is the device’s own while the flag is off (CODE-20)', async () => {
+    expect(await themeOf('dark', false)).toBe('system');
+  });
+});
+
 describe('the language of a page (ADR-0016 §1)', () => {
   const dutch = { 'accept-language': 'nl-BE,nl;q=0.9' };
   const chosen = (language: string) => ({ '__Host-householdr.language': language });
@@ -131,7 +152,7 @@ describe('the language of a page (ADR-0016 §1)', () => {
   ) => {
     const flags = { 'choose-language': true };
     const response = await respond(localise, headers, { flags, session: null, ...locals }, cookies);
-    return /lang="(.*)"/.exec(await response.text())?.[1];
+    return /lang="([^"]*)"/.exec(await response.text())?.[1];
   };
 
   it('is English for everyone while the flag is off, whatever they chose (CODE-20)', async () => {
@@ -219,6 +240,8 @@ describe('the security headers (ADR-0017 §4)', () => {
       '/change-email',
       '/approve-device/[code]',
       '/approve-device',
+      '/stop-take-over/[token]',
+      '/stop-take-over',
       '/calendar/[token].ics',
     ]) {
       const headers = (await respond(keepReferrer, {}, {}, {}, route)).headers;
@@ -247,8 +270,10 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       'offline-completions': false,
       'live-updates': true,
       'calendar-address': false,
+      'unassign-in-draft': false,
       'choose-language': false,
       'daily-overview': false,
+      'choose-theme': false,
       'push-notifications': true,
       'morning-email': true,
       reminders: true,
@@ -270,8 +295,10 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       'offline-completions': false,
       'live-updates': true,
       'calendar-address': false,
+      'unassign-in-draft': false,
       'choose-language': false,
       'daily-overview': false,
+      'choose-theme': false,
       'push-notifications': true,
       'morning-email': true,
       reminders: true,
@@ -548,6 +575,8 @@ describe('the guard (ADR-0017 §2)', () => {
       '/calendar/[token].ics',
       '/unsubscribe/[token]',
       '/unsubscribe',
+      '/stop-take-over/[token]',
+      '/stop-take-over',
       '/.well-known/security.txt',
     ];
     // Every folder of the routes with a page or an endpoint, so a new one is asked for too.

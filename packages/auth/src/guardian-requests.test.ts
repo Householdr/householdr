@@ -289,6 +289,7 @@ describe('askGuardians', () => {
       ...{ id: request, child: 'Mia', kind: 'account.delete', birthDate: null },
       ...{ name: null, household: null, oldBirthDate: null, adult: false },
       until: clock.now().add({ hours: 168 }),
+      takingOver: false,
     };
     const seen = async ({ id }: Guardian) => (await guardianRequestsFor(test.context, id)).requests;
     expect(await seen(robin)).toEqual([{ ...shown, own: true, agreed: true }]);
@@ -643,6 +644,7 @@ describe('a child’s profile (ADR-0029)', () => {
       ...{ id: request, child: 'Kim', kind: 'profile.correct', ...to, adult: false },
       oldBirthDate: '2014-03-02',
       until: test.context.clock.now().add({ hours: 168 }),
+      takingOver: false,
     };
     const seen = async ({ id }: Guardian) => (await guardianRequestsFor(test.context, id)).requests;
     // Named to its members only, as Alex isn't in it (ADR-0018 §6).

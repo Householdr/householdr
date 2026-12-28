@@ -71,7 +71,9 @@
 
   <p class="wrap-anywhere">{m['child-birth-date.intro']({ name })}</p>
 
-  {#if data.others}
+  {#if data.takingOver}
+    <p class="wrap-anywhere">{m['children.not-while-taking-over']({ name })}</p>
+  {:else if data.others}
     <AskGuardians linked asked={data.asked} confirm={data.confirm}>
       {@render field(m['guardian-requests.ask']())}
     </AskGuardians>

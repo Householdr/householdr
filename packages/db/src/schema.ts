@@ -1455,7 +1455,7 @@ export const assignments = pgTable(
     check(
       'assignments_unassigned_cause',
       sql`${t.unassignedCause} in ('nobody eligible', 'bound member not eligible',
-        'linked member not eligible')`,
+        'linked member not eligible', 'unassigned by head')`,
     ),
   ],
 );
