@@ -1,4 +1,5 @@
 import {
+  cultureFor,
   morningEmailFailed,
   prepareMorningEmail,
   queueDueEmails,
@@ -10,13 +11,12 @@ import {
   type PreparedEmail,
 } from '@householdr/application';
 import { m } from './lib/paraglide/messages.js';
-import { baseLocale } from './lib/paraglide/runtime.js';
 import { mail } from './mail';
 import {
   cut,
   cutNames,
-  localeOf,
   nameLength,
+  sayIn,
   sentence,
   taskWindow,
   weekSummaries,
@@ -51,10 +51,9 @@ export async function tickEmails(
  */
 export function morningEmail(email: PreparedEmail, householdId: string, origin: string): Mail {
   const unsubscribe = `${origin}/unsubscribe/${email.unsubscribe}`;
-  const locale = localeOf(email.culture);
-  const say = { locale: baseLocale };
+  const say = sayIn(email.culture);
   const household = cut(email.household, nameLength);
-  const day = new Intl.DateTimeFormat(locale, { dateStyle: 'full', timeZone: 'UTC' }).format(
+  const day = new Intl.DateTimeFormat(email.culture, { dateStyle: 'full', timeZone: 'UTC' }).format(
     Date.UTC(email.day.year, email.day.month - 1, email.day.day),
   );
   const own = email.reminders.filter(({ member }) => member === undefined);
@@ -89,7 +88,7 @@ export function morningEmail(email: PreparedEmail, householdId: string, origin: 
             m['email.morning.intro']({ household }, say),
             {
               list: email.notifications.map((notification) =>
-                sentence(cutNames(notification), email.culture),
+                sentence(cutNames(notification, email.culture), email.culture),
               ),
             },
           ]
@@ -102,7 +101,7 @@ export function morningEmail(email: PreparedEmail, householdId: string, origin: 
       { text: m['email.morning.settings']({}, say), link: `${origin}/notification-settings` },
       { text: m['email.morning.unsubscribe']({}, say), link: unsubscribe },
     ],
-    baseLocale,
+    say.locale,
   );
   // Not mandatory, so one click turns e-mails off, in the e-mail and its header (ADR-0014 §6).
   return { ...written, unsubscribe };
@@ -119,8 +118,11 @@ export async function deliverMorningEmail(
 ) {
   const prepared = await prepareMorningEmail(delivery(context), job);
   if (!prepared) return;
+  const culture = cultureFor(prepared.culture, context.flags);
   try {
-    await context.mailer.send(morningEmail(prepared, job.household, context.origin));
+    await context.mailer.send(
+      morningEmail({ ...prepared, culture }, job.household, context.origin),
+    );
   } catch (error) {
     const { taken, listed, summaries } = prepared;
     await morningEmailFailed(delivery(context), { ...job, taken, listed, summaries });

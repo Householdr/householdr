@@ -168,7 +168,7 @@ export {
   type SavedPreferences,
 } from './notifications/preferences';
 export { accountCode } from './households/sign-in-methods';
-export type { CodeBeside } from '@householdr/domain';
+export { partsOf, type CodeBeside, type Language } from '@householdr/domain';
 export { recoveryWait, recoveryWaitTime, type RecoveryWaits } from './accounts/recovery-wait';
 export { accountNamed, isAccountNamed } from './accounts/named-account';
 export {
@@ -177,6 +177,7 @@ export {
   changeCulture,
   type AccountDetails,
 } from './accounts/details';
+export { cultureFor, languageFor } from './accounts/language';
 export { accountDeletionOf, deleteAccount, showsAgain } from './accounts/delete-account';
 export {
   askDataExport,

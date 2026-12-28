@@ -470,6 +470,7 @@ describe('confirmEmailChange (ADR-0010 §1, §2, ADR-0014 §2)', () => {
       .where(eq(accountEmails.accountId, session.accountId));
     expect(await prepareAccountEmail(test.context, row?.id ?? '')).toEqual({
       kind: 'email-changed',
+      culture: 'en-BE',
       to: email,
       account: session.accountId,
     });
