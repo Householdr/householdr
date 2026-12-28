@@ -3,15 +3,16 @@ import { getLocale } from '#lib/paraglide/runtime.js';
 import { openRoutes } from '#lib/server/open-routes.js';
 import type { LayoutServerLoad } from './$types';
 
-// Pages get the request's flags with their data, and the locale to write values in: the page's
-// language with the account's conventions (ADR-0008 §6). Components take what they need as props
-// (ADR-0015 §3, CODE-21).
+// Pages get the request's flags with their data, their language, and the locale to write values in:
+// that language with the account's conventions (ADR-0008 §6). Components take what they need as
+// props (ADR-0015 §3, CODE-21).
 //
 // `signOut` is whether the page ends with a button to sign out: every page that needs a session does
 // (ADR-0010 §6, clarification), but for the one that asks whether this is your account, which has
 // its own. A page that anyone may open isn't about the account signed in, such as a step of signing in.
 export const load: LayoutServerLoad = ({ locals, route }) => ({
   flags: locals.flags,
+  language: getLocale(),
   locale: formattingLocale(getLocale(), locals.session?.culture ?? null),
   signOut:
     locals.session !== null &&

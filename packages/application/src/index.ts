@@ -171,7 +171,12 @@ export { accountCode } from './households/sign-in-methods';
 export type { CodeBeside } from '@householdr/domain';
 export { recoveryWait, recoveryWaitTime, type RecoveryWaits } from './accounts/recovery-wait';
 export { accountNamed, isAccountNamed } from './accounts/named-account';
-export { accountDetailsOf, changeAccountName, type AccountDetails } from './accounts/details';
+export {
+  accountDetailsOf,
+  changeAccountName,
+  changeCulture,
+  type AccountDetails,
+} from './accounts/details';
 export { accountDeletionOf, deleteAccount, showsAgain } from './accounts/delete-account';
 export {
   askDataExport,

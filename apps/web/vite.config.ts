@@ -16,13 +16,12 @@ export default defineConfig(({ mode }) => {
     plugins: [
       // Styles from Tailwind, with the design tokens as CSS custom properties (ADR-0008 §5).
       tailwindcss(),
-      // Messages compile into typed functions (ADR-0008 §6). Everyone reads English for now: Dutch
-      // is maintained but sits behind a release flag until it is offered (ADR-0016 §1), so the
-      // locale follows the base language until flags and accounts can choose it.
+      // Messages compile into typed functions (ADR-0008 §6). The server says which language
+      // each request is in, with Paraglide's cookie (hooks.server.ts).
       paraglideVitePlugin({
         project: production ? '../../project.inlang' : writePseudoProject('../..', '.pseudo'),
         outdir: './src/lib/paraglide',
-        strategy: production ? ['baseLocale'] : ['cookie', 'baseLocale'],
+        strategy: ['cookie', 'baseLocale'],
         // Real files, as the CLI writes, rather than Paraglide 3's virtual modules for Vite: the
         // end-to-end tests import formatting helpers that use messages, outside Vite.
         outputStructure: 'message-modules',

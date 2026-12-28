@@ -57,8 +57,10 @@ const outcome = async <T>(work: () => Promise<T>) => {
   }
 };
 
-const opened = (locals: object) =>
-  outcome(() => load({ locals } as unknown as Parameters<typeof load>[0]));
+const opened = (locals: object, search = '') => {
+  const url = new URL(`https://householdr.example.org/account${search}`);
+  return outcome(() => load({ locals, url } as unknown as Parameters<typeof load>[0]));
+};
 
 const named = (locals: object, fields: Record<string, string>) => {
   const body = new FormData();
@@ -69,12 +71,74 @@ const named = (locals: object, fields: Record<string, string>) => {
   );
 };
 
+describe('the language and country (ADR-0016 §2)', () => {
+  const offered = { ...on, 'choose-language': true };
+  const choose = async (locals: object, fields: Record<string, string>) => {
+    const body = new FormData();
+    for (const [key, value] of Object.entries(fields)) body.set(key, value);
+    const request = new Request('https://householdr.example.org/account', { method: 'POST', body });
+    const set = vi.fn();
+    const event = { cookies: { set }, locals, request };
+    const result = await outcome(() =>
+      actions.culture(event as unknown as Parameters<typeof actions.culture>[0]),
+    );
+    return { result, set };
+  };
+
+  it('are saved, kept for this browser, and shown on the page that comes anew', async () => {
+    const { session } = await signedIn();
+    const locals = { flags: offered, session };
+    expect(await opened(locals)).toMatchObject({
+      culture: { language: 'en', country: 'BE' },
+      cultureSaved: false,
+    });
+    const { result, set } = await choose(locals, { language: 'nl', country: 'NL', version: '1' });
+    expect(result).toBe('/account?language=saved');
+    expect(set).toHaveBeenCalledExactlyOnceWith('__Host-householdr.language', 'nl', {
+      ...{ path: '/', httpOnly: true, secure: true, sameSite: 'lax' },
+      maxAge: 31_536_000,
+    });
+    expect(await opened(locals, '?language=saved')).toMatchObject({
+      culture: { language: 'nl', country: 'NL' },
+      cultureSaved: true,
+    });
+  });
+
+  it('stay chosen when they aren’t saved, with what they are now after a conflict', async () => {
+    const { session } = await signedIn();
+    const locals = { flags: offered, session };
+    const wrong = await choose(locals, { language: 'fr', country: 'BE', version: '1' });
+    expect(wrong.result).toEqual({
+      status: 400,
+      data: { culture: { language: 'fr', country: 'BE', now: null } },
+    });
+    await choose(locals, { language: 'nl', country: 'BE', version: '1' });
+    const late = await choose(locals, { language: 'en', country: 'NL', version: '1' });
+    expect(late.result).toEqual({
+      status: 409,
+      data: {
+        culture: { language: 'en', country: 'NL', now: { language: 'nl', country: 'BE' } },
+      },
+    });
+    for (const { set } of [wrong, late]) expect(set).not.toHaveBeenCalled();
+  });
+
+  it('can’t be chosen while the flag is off (CODE-20), nor without signing in', async () => {
+    const { session } = await signedIn();
+    const fields = { language: 'nl', country: 'BE', version: '1' };
+    expect((await choose({ flags: on, session }, fields)).result).toBe(404);
+    expect((await choose({ flags: offered, session: null }, fields)).result).toBe('/sign-in');
+  });
+});
+
 describe('the account page (ADR-0012 §6)', () => {
   it('shows the name and e-mail address, saves a corrected name, and shows it', async () => {
     const { session, email } = await signedIn();
     const locals = { flags: on, session };
     expect(await opened(locals)).toEqual({
       details: { name: 'Robin', email, version: 1 },
+      culture: null,
+      cultureSaved: false,
       dataExport: { state: 'none', confirm: false },
       calendar: null,
       waitDays: null,
@@ -84,6 +148,8 @@ describe('the account page (ADR-0012 §6)', () => {
     expect(await named(locals, { name: 'Robin Peeters', version: '1' })).toEqual({ saved: true });
     expect(await opened(locals)).toEqual({
       details: { name: 'Robin Peeters', email, version: 2 },
+      culture: null,
+      cultureSaved: false,
       dataExport: { state: 'none', confirm: false },
       calendar: null,
       waitDays: null,
