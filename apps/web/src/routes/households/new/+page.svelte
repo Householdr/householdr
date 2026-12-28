@@ -9,12 +9,13 @@
   import type { PageProps } from './$types';
 
   let { data, form }: PageProps = $props();
-  // The form starts with the account's name, or with what was entered when it was refused without
+  // The form starts with the account's name and language, or with what was entered when it was refused without
   // JavaScript; from then on it keeps what is entered.
   // svelte-ignore state_referenced_locally
   const household = useHouseholdFields(
     data.languages,
     data.locale,
+    data.chosenLanguage,
     form?.values ?? { headName: data.form?.name ?? '' },
   );
   const invalid = $derived(form?.invalid ?? []);

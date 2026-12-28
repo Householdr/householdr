@@ -85,13 +85,6 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
-  'withdraw-swap': {
-    kind: 'release',
-    description:
-      'Withdrawing a swap offer on the plan before it is answered, by whoever proposed it, or a head for a profile without an account (ADR-0002 §5, clarification).',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
   'live-updates': {
     kind: 'kill-switch',
     description:
