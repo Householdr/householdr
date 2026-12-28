@@ -15,6 +15,7 @@ import { cookieName } from './lib/paraglide/runtime.js';
 import { paraglideMiddleware } from './lib/paraglide/server.js';
 import { authContext, checkOrigin, checkSessionSecret, checkTotpKeys } from './lib/server/auth';
 import { currentFlags } from './lib/server/current-flags';
+import { flagsOf } from './lib/server/flags-of';
 import { pageLanguage } from './lib/server/language';
 import { openRoutes } from './lib/server/open-routes';
 import { reportContact } from './lib/server/report-contact';
@@ -164,7 +165,7 @@ export const guard: Handle = async ({ event, resolve }) => {
       error(404);
     }
     if (member === 'paused') redirect(303, '/paused');
-    event.locals.membership = { householdId, member };
+    event.locals.membership = { householdId, member, flags: flagsOf(event.locals) };
   }
   return resolve(event);
 };
