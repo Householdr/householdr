@@ -98,6 +98,13 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
+  'owed-by-done': {
+    kind: 'release',
+    description:
+      'Settling a week by what was done instead of what was planned, so its changes add up to zero, and the sentence about that on the balances page (ADR-0040 §2). Each week is settled once, by what the flag says then, and stays as it was settled.',
+    owner: 'Jens',
+    expires: '2027-03-31',
+  },
 } as const satisfies Record<string, Flag>;
 
 export type FlagKey = keyof typeof flags;

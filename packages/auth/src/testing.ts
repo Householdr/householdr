@@ -563,15 +563,20 @@ export async function testAccounts(url: string, totpKey?: string) {
     /**
      * Takes household `householdId` out of setup from last plan week on, gives it `tasks` and
      * plans that week as the scheduler did before it began, has the accounts at `doneBy` do every
-     * task it gave them, and settles it, now that it is over (ADR-0002 §1, §7). Returns the
-     * week's first day.
+     * task it gave them, and settles it, now that it is over (ADR-0002 §1, §7), by what was done if
+     * `owedByDone` (ADR-0040 §2). Returns the week's first day.
      */
     settleLastWeek: async (
       householdId: string,
       {
         tasks,
         doneBy,
-      }: { tasks: { name: string; duration: number; frequency: string }[]; doneBy: string[] },
+        owedByDone = false,
+      }: {
+        tasks: { name: string; duration: number; frequency: string }[];
+        doneBy: string[];
+        owedByDone?: boolean;
+      },
     ) => {
       const timeZone = 'Europe/Brussels';
       const today = Temporal.Now.plainDateISO(timeZone);
@@ -622,7 +627,11 @@ export async function testAccounts(url: string, totpKey?: string) {
         }
       }
       const now = { now: () => Temporal.Now.instant() };
-      const settled = await settlePlanWeek({ ...scheduler, clock: now }, { week: week.toString() });
+      const flags = settableFlags({ 'owed-by-done': owedByDone });
+      const settled = await settlePlanWeek(
+        { ...scheduler, clock: now, flags },
+        { week: week.toString() },
+      );
       if (!settled.ok || !settled.settled) throw new Error('Not settled');
       return week.toString();
     },

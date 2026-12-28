@@ -22,7 +22,10 @@
 
   <div class="flex flex-col gap-2">
     <h1 class="text-2xl font-semibold">{m['balances.title']()}</h1>
-    <p>{m['balances.intro']()}</p>
+    <p>
+      {m['balances.intro']()}
+      {#if data.comeToZero}{m['balances.together']()}{/if}
+    </p>
     <p>{m['balances.evening-out']()} {balances.rate}</p>
   </div>
 
