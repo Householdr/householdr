@@ -115,9 +115,10 @@ type UnsubscribeResult =
   | { ok: false; error: 'expired' };
 
 /**
- * The one-click unsubscribe (ADR-0014 §6, clarification): without signing in, turns off every
- * e-mail choice of the account whose link `token` is, the e-mail fallback and the weekly summary. Account and security
- * e-mails keep coming. The link works once; the settings page then shows the choices as they are.
+ * The one-click unsubscribe (ADR-0014 §6, clarification): without signing in, turns off every e-mail
+ * choice of the account whose link `token` is, the e-mail fallback and the weekly summary. Account
+ * and security e-mails keep coming. The link works once; the settings page then shows the choices as
+ * they are.
  */
 export async function unsubscribe(
   context: UnsubscribeContext,

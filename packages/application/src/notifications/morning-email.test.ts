@@ -369,6 +369,7 @@ describe('prepareMorningEmail (ADR-0014 §3, §5, clarification)', () => {
       timeZone: 'Europe/Brussels',
       day: Temporal.PlainDate.from('2026-10-09'),
       reminders: [],
+      summaries: [],
       notifications: [
         { kind: 'plan.drafted', week: days },
         { kind: 'plan.published', week: days },

@@ -237,6 +237,7 @@ describe('a plan change that gives a fixed task (ADR-0014 §5, clarification)', 
         count: 1,
       },
       tasks: [cookOn(monday)],
+      summaries: [],
       unsubscribe: expect.any(String) as unknown,
     });
     // Once, and not again in the morning.
