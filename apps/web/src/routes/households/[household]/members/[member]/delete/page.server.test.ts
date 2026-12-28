@@ -9,7 +9,7 @@ import {
   unlinkAccount,
   viewHousehold,
 } from '@householdr/application';
-import { onlyGuardian } from '@householdr/application/testing';
+import { onlyGuardian, settableFlags } from '@householdr/application/testing';
 import { currentSession, signInWithPassword } from '@householdr/auth';
 import { createTestAccount, startTestQueue, testSignInContext } from '@householdr/auth/testing';
 import { isHttpError, isRedirect } from '@sveltejs/kit';
@@ -161,6 +161,26 @@ describe('deleting a profile (ADR-0012 §6)', () => {
       location: `/households/${householdId}/balances?deleted`,
     });
     expect(await opened(locals, kim.memberId)).toBe(404);
+  });
+
+  it('goes back to the household’s page after one of someone alone (ADR-0036 §2)', async () => {
+    const { locals, householdId, sam } = await founded();
+    const flags = settableFlags({ 'household-of-one': true });
+    const alone = { ...locals, membership: { ...locals.membership, flags } };
+    const { db, clock, queue } = test.context;
+    const context = { db, clock, queue, ...alone.membership, recentSignIn: true };
+    const kim = await addChild(
+      { ...context, consentText: { text: 'I agree.', language: 'en' } },
+      { name: 'Kim', birthDate: '2016-03-01', consent: true },
+    );
+    if (!kim.ok) throw new Error('No Kim');
+    // The consent record keeps them as a former member; Sam leaves nothing.
+    expect(await removeMember(context, { member: kim.memberId })).toEqual({ ok: true });
+    expect(await deleted(alone, householdId, sam)).toMatchObject({ status: 303 });
+    expect(await deleted(alone, householdId, kim.memberId)).toEqual({
+      status: 303,
+      location: `/households/${householdId}?deleted`,
+    });
   });
 
   it('asks to confirm it’s them first after an old sign-in, and deletes nothing (ADR-0010 §6)', async () => {

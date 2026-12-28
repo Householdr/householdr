@@ -4010,6 +4010,10 @@
     "note": "A household's areas, rooms or parts of the home that group its tasks (ADR-0001 §1). Introduction on the areas page.",
     "needsReview": ["nl"]
   },
+  "areas.intro-alone": {
+    "note": "As areas.intro, for someone who lives alone (ADR-0036 §2).",
+    "needsReview": ["nl"]
+  },
   "areas.none": {
     "note": "A household's areas, rooms or parts of the home that group its tasks (ADR-0001 §1). When the household has no areas.",
     "needsReview": ["nl"]
@@ -6090,6 +6094,10 @@
     "note": "What stays after deleting a former member's profile.",
     "needsReview": ["nl"]
   },
+  "delete-former.history-alone": {
+    "note": "As delete-former.history, for someone who lives alone (ADR-0036 §2).",
+    "needsReview": ["nl"]
+  },
   "delete-former.consent": {
     "note": "Like delete-profile.consent, for a former member, who isn't named.",
     "needsReview": ["nl"]
@@ -6916,6 +6924,10 @@
   },
   "household-deletion.intro": {
     "note": "What deleting a household does.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.intro-alone": {
+    "note": "As household-deletion.intro, for someone who lives alone (ADR-0036 §2).",
     "needsReview": ["nl"]
   },
   "household-deletion.after": {
