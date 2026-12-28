@@ -62,7 +62,7 @@ export const flags = {
   'morning-email': {
     kind: 'kill-switch',
     description:
-      'Sending each member, once a day for each household as their quiet hours end, an e-mail with the notifications they get by e-mail, or by e-mail because push doesn’t reach them (ADR-0014 §5, clarification). The same-day e-mails go off with it. While it is off, what a morning e-mail already queued was to tell is dropped for good, except a weekly summary. That and what isn’t queued yet wait, and are e-mailed once the switch is on again, if it is under a day old.',
+      'Sending each member, once a day for each household as their quiet hours end, an e-mail with the notifications they get by e-mail, or by e-mail because push doesn’t reach them (ADR-0014 §5, clarification). The same-day e-mails go off with it. While it is off, what a morning e-mail already queued was to tell is dropped for good, except a weekly summary. That and what isn’t queued yet wait, and are e-mailed once the switch is on again, if they are under a day old.',
     owner: 'Jens',
   },
   reminders: {
