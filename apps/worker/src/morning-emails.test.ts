@@ -191,6 +191,26 @@ describe('morningEmail (ADR-0014 §5–§6, clarifications)', () => {
     expect(morningEmail(alone, 'h-1', origin).text).not.toContain('New for you');
   });
 
+  it('lists the tasks of someone without an account apart, with whose they are (§2, clarification)', () => {
+    const cook = {
+      name: 'Cook',
+      start: Temporal.Instant.from('2026-10-12T15:00:00Z'),
+      end: Temporal.Instant.from('2026-10-12T17:00:00Z'),
+    };
+    const sams = { ...cook, name: 'Bins', member: `<i>Sam</i> ${'x'.repeat(60)}` };
+    const window = 'from Monday, 12 October at 17:00 until Monday, 12 October at 19:00.';
+    const { text, html } = morningEmail({ ...prepared, reminders: [sams, cook] }, 'h-1', origin);
+    const others = [
+      'Tasks at set times in Ash Lane of someone whose reminders you get:',
+      `- ${sams.member.slice(0, 49)}… – Bins: ${window}`,
+    ].join('\n\n');
+    const own = `Your tasks at set times in Ash Lane:\n\n- Cook: ${window}`;
+    expect(text.startsWith(`${own}\n\n${others}\n\nNew for you`)).toBe(true);
+    expect(html).not.toContain('<i>');
+    const alone = morningEmail({ ...prepared, reminders: [sams] }, 'h-1', origin).text;
+    expect(alone.startsWith(others)).toBe(true);
+  });
+
   it('writes the day with the conventions of the account’s country', () => {
     const { subject } = morningEmail({ ...prepared, culture: 'en-US' }, 'h-1', origin);
     expect(subject).toBe('Ash Lane: your morning e-mail for Friday, October 9, 2026');

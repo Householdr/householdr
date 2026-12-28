@@ -185,7 +185,11 @@ export async function preparePush(
     const decided =
       row.kind === 'reminder.due'
         ? reminderPush(
-            { notifiedAt, occurrences: row.reminded ?? [] },
+            {
+              notifiedAt,
+              of: row.subjectId,
+              occurrences: row.reminded ?? [],
+            },
             row.memberId,
             await remindersOf(tx, now),
             now,
