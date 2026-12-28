@@ -5,7 +5,9 @@ import {
   answerHeadRole,
   firstRounds,
   invite,
+  livesAlone,
   revokeInvitation,
+  viewFormerMembers,
   viewHousehold,
   whatsNewFor,
   withdrawHeadProposal,
@@ -61,6 +63,9 @@ export const load = (async ({ locals, url, cookies }) => {
       firstRound: rounds.children.find(({ child }) => child === member.id) ?? null,
       invitationDaysLeft: invitationExpiresAt ? daysUntil(now, invitationExpiresAt) : null,
     })),
+    // Alone, there is no balances page to list them, from where a head deletes a profile (ADR-0036 §2,
+    // ADR-0012 §6).
+    former: (await livesAlone(context)) ? await viewFormerMembers(context) : [],
     mayAddMembers: result.mayAddMembers,
     // For a head to pass on to whom they add (ADR-0012 §9, clarification).
     privacy: privacyPolicy(),
@@ -94,6 +99,8 @@ export const load = (async ({ locals, url, cookies }) => {
         : null,
     // Right after a head removed a member, who isn't named (ADR-0018 §2, clarification).
     removed: url.searchParams.has('removed'),
+    // Right after a head deleted a former member's profile from this page (ADR-0012 §6).
+    deleted: url.searchParams.has('deleted'),
     // Right after a head unlinked a member's account (ADR-0010 §5).
     unlinked: url.searchParams.has('unlinked'),
     // Right after a head linked a child's account (ADR-0010 §9).
