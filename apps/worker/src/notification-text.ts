@@ -1,6 +1,13 @@
-import type { NotificationAbout, ReminderWindow, TaskName } from '@householdr/application';
+import type {
+  NotificationAbout,
+  ReminderWindow,
+  SummarisedTask,
+  TaskName,
+  WeekSummary,
+} from '@householdr/application';
 import { m } from './lib/paraglide/messages.js';
 import { baseLocale } from './lib/paraglide/runtime.js';
+import type { Block } from './mail';
 import { templateName } from './template-names';
 
 /** A culture's country, such as `BE` of `nl-BE`. */
@@ -192,6 +199,15 @@ export function cutNames(about: NotificationAbout): NotificationAbout {
   }
 }
 
+/** The day `day` in `locale`, such as “Tuesday, 13 October”. */
+const dayName = (day: Temporal.PlainDate, locale: string) =>
+  new Intl.DateTimeFormat(locale, {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    timeZone: 'UTC',
+  }).format(Date.UTC(day.year, day.month - 1, day.day));
+
 /** The day and time of `at` in `timeZone`, in `locale`, such as “Tuesday, 13 October at 18:00”. */
 const dayAndTime = (at: Temporal.Instant, timeZone: string, locale: string) =>
   new Intl.DateTimeFormat(locale, {
@@ -222,4 +238,29 @@ export function taskWindow(
   return member === undefined
     ? m['email.same-day.task'](said, say)
     : m['email.morning.task-of']({ ...said, member: cut(member, nameLength) }, say);
+}
+
+/**
+ * The summaries of a member's weeks in an e-mail from `household`, its name cut already (ADR-0014
+ * §2, clarification): for each, the week and a line for each task, with its window if it is at set
+ * times and otherwise the day it is planned for, if it has one. Names are cut.
+ */
+export function weekSummaries(
+  summaries: readonly WeekSummary[],
+  household: string,
+  written: { timeZone: string; culture: string },
+): Block[] {
+  const locale = localeOf(written.culture);
+  const say = { locale: baseLocale };
+  const line = ({ task, start, end, day }: SummarisedTask) => {
+    if (start) return taskWindow({ ...task, start, end }, written);
+    const named = { task: cut(nameOf(task), nameLength) };
+    return day
+      ? m['email.summary.day']({ ...named, day: dayName(day, locale) }, say)
+      : m['email.summary.any-day'](named, say);
+  };
+  return summaries.flatMap(({ week: { first, last }, tasks }) => [
+    m['email.summary.intro']({ household, days: daysOf(first, last, locale) }, say),
+    { list: tasks.map(line) },
+  ]);
 }

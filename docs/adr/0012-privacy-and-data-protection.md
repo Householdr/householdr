@@ -303,6 +303,14 @@ touches it, and how people exercise their rights.
 > one, each forgotten as the clarification of 2026-12-23 on reminders says. An **in-app
 > notification** of such a reminder also keeps whose tasks it is about.
 
+> **Clarification (2026-12-28):** for the **weekly summary**
+> ([ADR-0014](0014-notifications-and-reminders.md) §2, clarification), the **notification
+> preferences** also keep since when it is on, so that it starts with the next plan. A **member's**
+> record keeps when the plan of their last summary was published, so that none comes twice, and, after
+> one failed, when to try again; never when one was sent. Both are forgotten when their membership
+> ends, and otherwise the night after they are over. They are shown to nobody, and aren't in *Download
+> my data*, like what reminders keep (clarification of 2026-12-23).
+
 What is deliberately **not** stored:
 
 - **No reasons**: not for a reduced share, not for an absence, not for sudden unavailability. "I can't

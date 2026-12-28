@@ -629,7 +629,7 @@ describe('the day’s reminders in the morning e-mail (ADR-0014 §5, clarificati
     const email = await emailTo(h, context);
     if (!email) throw new Error('No e-mail');
     const job = { household: h.householdId, member: h.robin };
-    await morningEmailFailed(context, { ...job, taken: email.taken, listed: email.listed });
+    await morningEmailFailed(context, { ...email, ...job });
     h.clock.advance({ minutes: 4 });
     expect(await emails(h, context)).toEqual(new Map());
     h.clock.advance({ minutes: 1 });

@@ -157,6 +157,7 @@ async function aboutAccount(db: Database, account: string, now: Date) {
       channels: preferences.channels,
       quietHours: preferences.quietHours,
       emailFallback: preferences.emailFallback,
+      weekSummarySince: preferences.weekSummarySince,
     },
     pushSubscriptions: subscriptions.map(({ endpoint, ...device }) => ({
       ...device,

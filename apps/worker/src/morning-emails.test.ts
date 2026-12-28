@@ -83,6 +83,7 @@ const prepared: PreparedEmail = {
   timeZone: 'Europe/Brussels',
   day: Temporal.PlainDate.from('2026-10-09'),
   reminders: [],
+  summaries: [],
   notifications: [
     { kind: 'plan.drafted', week: days },
     { kind: 'plan.published', week: days },
@@ -209,6 +210,35 @@ describe('morningEmail (ADR-0014 §5–§6, clarifications)', () => {
     expect(html).not.toContain('<i>');
     const alone = morningEmail({ ...prepared, reminders: [sams] }, 'h-1', origin).text;
     expect(alone.startsWith(others)).toBe(true);
+  });
+
+  const summary = {
+    week: days,
+    tasks: [
+      {
+        task: { name: `<i>Bins</i> ${'x'.repeat(60)}` },
+        start: Temporal.Instant.from('2026-10-12T15:00:00Z'),
+        end: Temporal.Instant.from('2026-10-12T17:00:00Z'),
+      },
+      { task: { template: 'bin-paper' as const }, day: Temporal.PlainDate.from('2026-10-14') },
+      { task: { name: 'Attic' }, day: null },
+    ],
+  };
+
+  it('has the summary of the week for whoever chose it, with a link to the plan (§2, clarification)', () => {
+    const email = { ...prepared, notifications: [], summaries: [summary] };
+    const { text, html } = morningEmail(email, 'h-1', origin);
+    expect(text.split('\n\n').slice(0, 4)).toEqual([
+      'Your tasks in Ash Lane for 12–18 October 2026:',
+      [
+        `- <i>Bins</i> ${'x'.repeat(37)}…: from Monday, 12 October at 17:00 until Monday, 12 October at 19:00.`,
+        '- Put out the paper and cardboard: Wednesday, 14 October.',
+        '- Attic: any day.',
+      ].join('\n'),
+      `Open the plan:\n${origin}/households/h-1/plan`,
+      `See your notifications from this household:\n${origin}/households/h-1/notifications`,
+    ]);
+    expect(html).not.toContain('<i>');
   });
 
   it('writes the day with the conventions of the account’s country', () => {

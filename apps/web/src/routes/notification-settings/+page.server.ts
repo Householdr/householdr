@@ -18,12 +18,18 @@ import type { Actions, PageServerLoad } from './$types';
 async function accountContext(locals: App.Locals) {
   if (!locals.flags['sign-in']) error(404);
   if (!locals.session) redirect(303, '/sign-in');
-  const { db } = await authContext();
-  return { db, account: locals.session.accountId, session: locals.session.id };
+  const { db, clock } = await authContext();
+  return { db, clock, account: locals.session.accountId, session: locals.session.id };
 }
 
 /** Preferences as the form shows them: quiet hours as `HH:MM`, as a time field takes them. */
-const formValues = ({ channels, quietHours, emailFallback, version }: SavedPreferences) => ({
+const formValues = ({
+  channels,
+  quietHours,
+  emailFallback,
+  weekSummarySince,
+  version,
+}: SavedPreferences) => ({
   'plan.published': channels['plan.published'],
   reminders: channels.reminders,
   'plan.changed': channels['plan.changed'],
@@ -35,6 +41,7 @@ const formValues = ({ channels, quietHours, emailFallback, version }: SavedPrefe
   quietStart: quietHours.start.toString({ smallestUnit: 'minute' }),
   quietEnd: quietHours.end.toString({ smallestUnit: 'minute' }),
   emailFallback,
+  weekSummary: weekSummarySince !== null,
   version,
 });
 
@@ -52,6 +59,7 @@ export const load = (async ({ locals }) => {
   return {
     preferences: formValues(result.preferences),
     offered: notificationCategories.filter((category) => isCategoryReleased(category, flags)),
+    offersSummary: locals.flags['week-summary'] ?? false,
     push: publicKey && device?.ok ? { publicKey, endpoints: device.endpoints } : null,
   };
 }) satisfies PageServerLoad;
@@ -76,6 +84,7 @@ export const actions = {
       quietEnd: text(form.get('quietEnd')),
       // A ticked checkbox sends `on`; one left empty sends nothing.
       emailFallback: form.get('emailFallback') === 'on',
+      weekSummary: form.get('weekSummary') === 'on',
       version: Number(form.get('version')),
     };
     const result = await changeNotificationPreferences(context, values);

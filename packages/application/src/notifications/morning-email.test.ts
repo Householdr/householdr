@@ -486,7 +486,7 @@ describe('morningEmailFailed (ADR-0014 §7)', () => {
     h.clock.advance(h.clock.now().until(friday));
     const prepared = await prepareMorningEmail(context, job);
     if (!prepared) throw new Error('No e-mail');
-    await morningEmailFailed(context, { ...job, taken: prepared.taken, listed: [] });
+    await morningEmailFailed(context, { ...prepared, ...job });
     expect(await emailAfter(h, h.robin)).toEqual([null, '2026-10-09T05:35:00.000Z']);
     const robins = async () =>
       (await waitingFor(h.householdId)).filter((j) => j.member === h.robin);

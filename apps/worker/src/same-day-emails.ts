@@ -12,7 +12,14 @@ import { m } from './lib/paraglide/messages.js';
 import { baseLocale } from './lib/paraglide/runtime.js';
 import { mail } from './mail';
 import type { MorningEmailsContext } from './morning-emails';
-import { cut, cutNames, nameLength, sentence, taskWindow } from './notification-text';
+import {
+  cut,
+  cutNames,
+  nameLength,
+  sentence,
+  taskWindow,
+  weekSummaries,
+} from './notification-text';
 import { delivery } from './pushes';
 
 /** Queues the same-day e-mails that may be due, every minute (ADR-0014 §5, clarification). */
@@ -26,7 +33,7 @@ export async function tickSameDayEmails(
 /**
  * What a same-day e-mail says (ADR-0014 §5–§6, clarifications): the household, the notification in
  * the sentence of its list, each fixed task it is for with its window, in the household's time
- * zone, and a link to the plan, where a swap is answered; then what every e-mail that isn't
+ * zone, the summary of the week if they chose it, and a link to the plan, where a swap is answered; then what every e-mail that isn't
  * mandatory ends with, as the morning e-mail does. Names are cut and escaped as there.
  */
 export function sameDayEmail(
@@ -50,6 +57,7 @@ export function sameDayEmail(
           ...email.tasks.map((task) => taskWindow(task, email)),
         ],
       },
+      ...weekSummaries(email.summaries, household, email),
       {
         text: m['email.same-day.plan']({}, say),
         link: `${origin}/households/${householdId}/plan`,
@@ -82,6 +90,7 @@ export async function deliverSameDayEmail(
       ...job,
       account: prepared.account,
       place: prepared.place,
+      summaries: prepared.summaries,
     });
     throw error;
   }

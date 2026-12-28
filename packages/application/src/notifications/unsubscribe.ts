@@ -116,7 +116,7 @@ type UnsubscribeResult =
 
 /**
  * The one-click unsubscribe (ADR-0014 §6, clarification): without signing in, turns off every
- * e-mail choice of the account whose link `token` is, and the e-mail fallback. Account and security
+ * e-mail choice of the account whose link `token` is, the e-mail fallback and the weekly summary. Account and security
  * e-mails keep coming. The link works once; the settings page then shows the choices as they are.
  */
 export async function unsubscribe(
@@ -140,6 +140,7 @@ export async function unsubscribe(
       quietStart: saved.quietHours.start.toString({ smallestUnit: 'minute' }),
       quietEnd: saved.quietHours.end.toString({ smallestUnit: 'minute' }),
       emailFallback,
+      weekSummarySince: null,
     };
     const table = {
       id: notificationPreferences.accountId,
@@ -150,7 +151,7 @@ export async function unsubscribe(
       .values({ accountId: account, ...values, version: 1 })
       .onConflictDoUpdate({
         target: notificationPreferences.accountId,
-        set: { channels, emailFallback, version: nextVersion(table) },
+        set: { channels, emailFallback, weekSummarySince: null, version: nextVersion(table) },
       });
     return { ok: true };
   });

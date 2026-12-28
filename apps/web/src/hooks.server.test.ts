@@ -210,6 +210,7 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       'drag-in-draft': false,
       'push-notifications': true,
       'morning-email': true,
+      'week-summary': false,
       reminders: true,
     });
   });
@@ -230,6 +231,7 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       'drag-in-draft': false,
       'push-notifications': true,
       'morning-email': true,
+      'week-summary': false,
       reminders: true,
     });
   });

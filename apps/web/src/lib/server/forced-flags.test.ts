@@ -15,6 +15,7 @@ describe('withForcedFlags (ADR-0015 §10)', () => {
     'drag-in-draft': false,
     'push-notifications': true,
     'morning-email': true,
+    'week-summary': false,
     reminders: true,
   };
 

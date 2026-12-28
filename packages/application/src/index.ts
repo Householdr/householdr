@@ -209,6 +209,7 @@ export {
 } from './notifications/push-delivery';
 export type { PushDeliveryContext } from './notifications/push-context';
 export { queueDueReminders } from './notifications/reminders';
+export type { SummarisedTask, WeekSummary } from './notifications/week-summary';
 export {
   devicePushEndpoints,
   removePushSubscription,

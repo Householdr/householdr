@@ -187,6 +187,17 @@ export function isTooLate(notifiedAt: Temporal.Instant, at: Temporal.Instant): b
 }
 
 /**
+ * Whether a plan published at `publishedAt` has a summary for a member who chose them at `since`, at
+ * `now` (ADR-0014 §2, clarification): only a plan published from then on, so the first comes with
+ * the next one, and none a day after it was published, like the e-mail that tells of it.
+ */
+export const isSummarised = (
+  publishedAt: Temporal.Instant,
+  since: Temporal.Instant,
+  now: Temporal.Instant,
+): boolean => Temporal.Instant.compare(publishedAt, since) >= 0 && !isTooLate(publishedAt, now);
+
+/**
  * When a notification of `kind`, first made at `first`, stops gathering more (ADR-0014 §2, §4,
  * clarifications): 5 minutes on for changes to a member's plan, an hour on for what waits for
  * approval. Its push and e-mail are due then.

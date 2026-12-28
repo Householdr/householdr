@@ -12,7 +12,15 @@ import {
 import { m } from './lib/paraglide/messages.js';
 import { baseLocale } from './lib/paraglide/runtime.js';
 import { mail } from './mail';
-import { cut, cutNames, localeOf, nameLength, sentence, taskWindow } from './notification-text';
+import {
+  cut,
+  cutNames,
+  localeOf,
+  nameLength,
+  sentence,
+  taskWindow,
+  weekSummaries,
+} from './notification-text';
 import { delivery, type PushesContext } from './pushes';
 
 /**
@@ -34,7 +42,8 @@ export async function tickEmails(
 
 /**
  * What a morning e-mail says (ADR-0014 §5–§6, clarifications): the household and the day, the
- * day's reminders, each task with its window, the reader's own first, then each notification in the
+ * day's reminders, each task with its window, the reader's own first, the summary of
+ * their week if they chose it, with a link to the plan, then each notification in the
  * sentence of its list, in the order they came, and a link to that list; then why it came, with a
  * link to choose otherwise, and one to turn its e-mails off at once (§6, clarification). The names of the household, its
  * tasks and its members are plain, escaped text, cut to a fixed length, never a link (ADR-0017 §5,
@@ -64,6 +73,15 @@ export function morningEmail(email: PreparedEmail, householdId: string, origin: 
         ? [
             m['email.morning.reminders-of-others']({ household }, say),
             { list: others.map((task) => taskWindow(task, email)) },
+          ]
+        : []),
+      ...weekSummaries(email.summaries, household, email),
+      ...(email.summaries.length > 0
+        ? [
+            {
+              text: m['email.same-day.plan']({}, say),
+              link: `${origin}/households/${householdId}/plan`,
+            },
           ]
         : []),
       ...(email.notifications.length > 0
@@ -104,8 +122,8 @@ export async function deliverMorningEmail(
   try {
     await context.mailer.send(morningEmail(prepared, job.household, context.origin));
   } catch (error) {
-    const { taken, listed } = prepared;
-    await morningEmailFailed(delivery(context), { ...job, taken, listed });
+    const { taken, listed, summaries } = prepared;
+    await morningEmailFailed(delivery(context), { ...job, taken, listed, summaries });
     throw error;
   }
 }
