@@ -1,5 +1,5 @@
 {
-  "id": "d60c951f-34ba-4f9c-8416-5b2adb7c0665",
+  "id": "6f726c33-2c02-49b8-bc96-a04926971baa",
   "prevId": "4174f472-570f-4364-946a-d82302d7d881",
   "version": "7",
   "dialect": "postgresql",
@@ -642,7 +642,7 @@
         },
         "assignments_reason": {
           "name": "assignments_reason",
-          "value": "\"assignments\".\"reason\" in ('bound', 'assigned by head', 'linked', 'only eligible member',\n        'lowest relative load', 'catching up', 're-allocated: member unavailable', 'swapped',\n        'someone else had it twice')"
+          "value": "\"assignments\".\"reason\" in ('bound', 'assigned by head', 'linked', 'only eligible member',\n        'lowest relative load', 'catching up', 're-allocated: member unavailable', 'swapped')"
         },
         "assignments_unassigned_cause": {
           "name": "assignments_unassigned_cause",
@@ -4724,6 +4724,60 @@
           "value": "(\"auth\".\"accounts\".\"recovered_at\" is null) = (\"auth\".\"accounts\".\"waits_until\" is null)"
         }
       },
+      "isRLSEnabled": false
+    },
+    "auth.calendar_addresses": {
+      "name": "calendar_addresses",
+      "schema": "auth",
+      "columns": {
+        "account_id": {
+          "name": "account_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "token_hash": {
+          "name": "token_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "made_on": {
+          "name": "made_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "calendar_addresses_account_id_accounts_id_fk": {
+          "name": "calendar_addresses_account_id_accounts_id_fk",
+          "tableFrom": "calendar_addresses",
+          "tableTo": "accounts",
+          "schemaTo": "auth",
+          "columnsFrom": [
+            "account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "calendar_addresses_token_hash": {
+          "name": "calendar_addresses_token_hash",
+          "nullsNotDistinct": false,
+          "columns": [
+            "token_hash"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "auth.credentials": {

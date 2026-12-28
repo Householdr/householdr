@@ -9,8 +9,9 @@
 - **Supersedes:**
   - in [ADR-0001](0001-domain-model-and-weekly-allocation.md) §7, the rotation penalty (step 5 and the
     clarification of 2026-10-07) (§1)
-  - in [ADR-0002](0002-balance-ledger.md) §1, that what a member owes follows the work allocated, and
-    in its Consequences, that balances don't sum to zero when work is skipped (§2)
+  - in [ADR-0002](0002-balance-ledger.md) §1, that what a member owes follows the work allocated; in
+    §5, that the effect a swap shows is exactly what the balance becomes; and in its Consequences, that
+    balances don't sum to zero when work is skipped (§2)
 
 ## Context
 
@@ -59,6 +60,18 @@ Someone who **joins** still starts at 0 (ADR-0005 §4). That is now level with t
 no rule of their own. The same goes for someone who was **away for a month**.
 
 The **balances page** adds one sentence: "Together, the balances come to zero."
+
+> **Clarification (2026-12-28):**
+>
+> - The sentence is on the page while it is so: not where balances from before, or a head's correction,
+>   keep the sum from zero.
+> - A swap still shows a member what it changes at their own cost
+>   ([ADR-0002](0002-balance-ledger.md) §5). If the two find the work differently hard, everyone also
+>   owes their part of the difference. That is not shown: it would tell how hard the other finds it
+>   ([ADR-0003](0003-burden-estimation.md) §5). So the swap says "about" for what the balance becomes.
+> - A week in which nobody has a fair portion, as everyone was away after all, changes no balance. What
+>   was done in it is that week's own work, and counts for nobody. What a head approved late belongs to
+>   an earlier week, and waits for the next week to count.
 
 ## Alternatives considered
 

@@ -27,6 +27,7 @@ import { proposeSwap } from '../plans/swaps';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
 import { viewPlan } from '../plans/view-plan';
 import { changeShare } from '../shares/shares';
+import { settableFlags } from '../testing';
 import { householdActivity } from './activity';
 import { endOwnMembership } from './end-own-membership';
 import { leaveHousehold, leaveOptions } from './leave';
@@ -206,6 +207,22 @@ describe('leaveHousehold (ADR-0005 §4, ADR-0018 §2)', () => {
     // all, and nobody did the 80 points of dishes yet.
     expect(change.get(h.alex)).toBeCloseTo((-80 * 11) / 107, 6);
     expect(change.get(h.robin)).toBeCloseTo((-80 * 96) / 107, 6);
+  });
+
+  it('counts their portion of what was done, which the others share (ADR-0040 §2)', async () => {
+    const h = await published();
+    const open = (await h.plan(thisWeek))?.rows.find((row) => row.status === 'open');
+    const logged = await completeOccurrence(h.head, { occurrence: open?.occurrence });
+    expect(logged).toMatchObject({ ok: true });
+    expect(await leave(h.adult)).toEqual({ ok: true });
+    h.clock.advance({ hours: 96 });
+    const flags = settableFlags({ 'owed-by-done': true });
+    await settlePlanWeek({ ...h.scheduler, flags }, { week: thisWeek });
+    const entries = await h.inIt((tx) => tx.select().from(ledgerEntries));
+    const change = new Map(entries.map((e) => [e.memberId, e.change]));
+    // One of the dishes of 20 points; Alex was there for 11 of the 107 hours of both.
+    expect(change.get(h.alex)).toBeCloseTo((-20 * 11) / 107, 6);
+    expect(change.get(h.robin)).toBeCloseTo((20 * 11) / 107, 6);
   });
 
   it('counts that portion by the share they had, one set before the start too (ADR-0002 §1)', async () => {

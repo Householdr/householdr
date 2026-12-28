@@ -379,6 +379,49 @@ describe('when approval ends otherwise (ADR-0006 §4, clarification)', () => {
     expect(await turning18(true)).toBe(await turning18(false));
   });
 
+  it('makes everyone owe their part of what is approved late, in the week it counts in (ADR-0040 §2)', async () => {
+    const flags = settableFlags({ 'owed-by-done': true });
+    const h = await household();
+    const scheduler = { ...h.scheduler, flags };
+    const completion = await done(h, h.child);
+    await h.publish(week2);
+    at(h, begins2);
+    await settlePlanWeek(scheduler, { week: week1 });
+    expect(await approveCompletion(h.head, { completion })).toEqual(ok);
+    at(h, begins3);
+    await settlePlanWeek(scheduler, { week: week2 });
+    const changed = async (week: string) =>
+      h.inIt((tx) =>
+        tx
+          .select({ member: ledgerEntries.memberId, change: ledgerEntries.change })
+          .from(ledgerEntries)
+          .where(eq(ledgerEntries.week, week)),
+      );
+    // Nothing counted in week 1; in week 2 only this, 20 points.
+    expect((await changed(week1)).map(({ change }) => change)).toEqual([0, 0, 0, 0]);
+    const second = await changed(week2);
+    expect(second.reduce((sum, { change }) => sum + change, 0)).toBeCloseTo(0, 9);
+    const kim = second.find(({ member }) => member === h.kim)?.change ?? NaN;
+    expect(kim).toBeGreaterThan(0);
+    expect(kim).toBeLessThan(20);
+    expect(second.filter(({ change }) => change < 0)).toHaveLength(3);
+  });
+
+  it('keeps what is approved late for the next week when nobody has a portion of this one (ADR-0040 §2)', async () => {
+    const h = await household();
+    const completion = await done(h, h.child);
+    await h.publish(week2);
+    at(h, begins2);
+    await settled(h, week1);
+    expect(await approveCompletion(h.head, { completion })).toEqual(ok);
+    for (const id of [h.robin, h.alex, h.kim, h.lou]) await h.absent(id, week2, '2026-10-25');
+    at(h, begins3);
+    const flags = settableFlags({ 'owed-by-done': true });
+    await settlePlanWeek({ ...h.scheduler, flags }, { week: week2 });
+    expect(await settled(h, week2)).toBe(0);
+    expect(await credits(h, completion)).toEqual({ Kim: 'late' });
+  });
+
   it('counts what a removed child did last week, also when they owe nothing any more', async () => {
     const h = await household();
     const completion = await done(h, h.child);

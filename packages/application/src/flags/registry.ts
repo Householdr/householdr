@@ -84,6 +84,13 @@ export const flags = {
       'The plan, the household’s page and its settings follow what others change while they are open, over one connection per page (ADR-0019 §1–§4). While it is off, no page opens one, those open end within 25 seconds, and a page shows what changed when it next loads.',
     owner: 'Jens',
   },
+  'calendar-address': {
+    kind: 'release',
+    description:
+      'An adult’s own tasks in their calendar app, at a private address it fetches (ADR-0041).',
+    owner: 'Jens',
+    expires: '2027-03-31',
+  },
   'drag-in-draft': {
     kind: 'release',
     description:
@@ -95,6 +102,13 @@ export const flags = {
     kind: 'release',
     description:
       'Nobody gets a task that comes once in a plan three times in a row, if someone else can do it, instead of the penalty for having had it last week (ADR-0040 §1). Plans changed because someone left still go by that penalty until the flag is removed.',
+    owner: 'Jens',
+    expires: '2027-03-31',
+  },
+  'owed-by-done': {
+    kind: 'release',
+    description:
+      'Settling a week by what was done instead of what was planned, so its changes add up to zero, and the sentence about that on the balances page (ADR-0040 §2). Each week is settled once, by what the flag says then, and stays as it was settled.',
     owner: 'Jens',
     expires: '2027-03-31',
   },
