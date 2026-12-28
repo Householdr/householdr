@@ -52,6 +52,7 @@ const on = {
   'live-updates': true,
   'calendar-address': false,
   'drag-in-draft': false,
+  'tasks-own-days': false,
   'owed-by-done': false,
   'push-notifications': true,
   'morning-email': true,

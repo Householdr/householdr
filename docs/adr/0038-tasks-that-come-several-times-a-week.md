@@ -76,4 +76,9 @@ there on each of those days. If nobody is, it all stays unassigned until a head 
   too late (ADR-0014 §5).
 - The other ADRs named here stay as they are.
 - It counts from the next draft. Plans already made and stored data don't change.
+
+  > **Clarification (2026-12-28):** making the rule count changes nothing in a plan already made. After
+  > that, "I can't today" and a member leaving go by the days in §1 in such a plan too, worked out from
+  > the dates it has, so today's dinner moves to someone else.
+
 - Building it is one small pull request behind a release flag.

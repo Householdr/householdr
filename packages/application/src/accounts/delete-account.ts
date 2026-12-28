@@ -21,7 +21,7 @@ import type { TellingContext } from '../households/closing';
 import { endOwnMembership, leavingOutcome } from '../households/end-own-membership';
 import { forgetFormerNames } from '../households/former-names';
 import type { AccountContext } from '../notifications/preferences';
-import type { Clock } from '../ports';
+import type { Clock, Flags } from '../ports';
 import { recoveryWait, type MayWait, type RecoveryWaits } from './recovery-wait';
 
 // Deleting one's own account (ADR-0010 §10, ADR-0012 §6, ADR-0018 §2, with their clarifications).
@@ -34,6 +34,8 @@ interface DeletionContext extends AccountContext {
 
 interface DeletingContext extends DeletionContext, MayWait, TellingContext {
   clock: Clock;
+  /** For what becomes of the tasks they leave (ADR-0005 §4). */
+  flags?: Flags;
   /**
    * Drops the account's e-mails and links that wait, and holds the account until `tx` ends, unless
    * it is gone already, or the session that asks has ended. Signing in is the authentication
@@ -302,14 +304,14 @@ const longestPause = 200;
 
 async function erase(
   tx: Transaction,
-  { account, clock, queue, holdAccount }: DeletingContext,
+  { account, clock, queue, flags, holdAccount }: DeletingContext,
   { showsName, expected }: { showsName: boolean; expected: string | null },
 ) {
   const ids = await householdsOf(tx, account);
   const effects: Effect[] = [];
   for (const id of ids) {
     const effect = await inHousehold(tx, id, (own) =>
-      endIn(own, { householdId: id, clock, queue }, account, showsName),
+      endIn(own, { householdId: id, clock, queue, flags }, account, showsName),
     );
     if (effect) effects.push(effect);
   }
@@ -342,7 +344,7 @@ async function erase(
  */
 async function endIn(
   tx: Transaction,
-  household: { householdId: string; clock: Clock } & TellingContext,
+  household: { householdId: string; clock: Clock; flags: Flags | undefined } & TellingContext,
   account: string,
   showsName: boolean,
 ): Promise<Effect | null> {
