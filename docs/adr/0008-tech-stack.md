@@ -1,6 +1,7 @@
 # ADR-0008: Tech stack and engineering principles
 
-- **Status:** Accepted
+- **Status:** Accepted; in §7, the number of open tasks on the app's icon is superseded by
+  [ADR-0045](0045-no-number-on-the-apps-icon.md)
 - **Date:** 2026-10-04
 - **Deciders:** Jens
 - **Related:** [ADR-0001](0001-domain-model-and-weekly-allocation.md) (allocator),
