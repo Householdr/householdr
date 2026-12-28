@@ -82,6 +82,7 @@ const on = {
   'child-approval': false,
   'offline-completions': false,
   'live-updates': true,
+  'calendar-address': false,
   'drag-in-draft': false,
   'push-notifications': true,
   'morning-email': true,

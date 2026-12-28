@@ -28,6 +28,7 @@ import {
   accountEmails,
   accounts,
   assignments,
+  calendarAddresses,
   connect,
   forgetCount,
   households,
@@ -668,6 +669,14 @@ export const addTestPush = (
   db
     .insert(pushSubscriptions)
     .values({ accountId, sessionId: id, endpoint, p256dh: 'key', auth: 'secret' });
+
+/** Gives the account an address for its calendar, and returns whether it still has it (ADR-0041 §2). */
+export async function giveTestCalendar(db: Database, accountId: string) {
+  const tokenHash = randomBytes(32).toString('base64url');
+  await db.insert(calendarAddresses).values({ accountId, tokenHash, madeOn: '2026-10-08' });
+  return async () =>
+    (await db.$count(calendarAddresses, eq(calendarAddresses.tokenHash, tokenHash))) > 0;
+}
 
 /** The browsers that get a push for the account of `session`, each with the session it is for. */
 export const testPushes = (db: Database, { accountId }: Session) =>

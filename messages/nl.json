@@ -2269,5 +2269,16 @@
   "approvals.turned-off": "Goedkeuring staat uit voor {name}.",
   "approvals.failed": "Dat is niet gelukt",
   "approvals.gone": "De taak is niet meer gedaan: die werd al ongedaan gemaakt.",
-  "approvals.week-over": "De taak kan niet meer open: de week is voorbij."
+  "approvals.week-over": "De taak kan niet meer open: de week is voorbij.",
+  "own-calendar.week-tasks": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} taak voor deze week",
+        "countPlural=other": "{count} taken voor deze week"
+      }
+    }
+  ],
+  "own-calendar.in-household": "{name} ({household})"
 }

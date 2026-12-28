@@ -2269,5 +2269,16 @@
   "approvals.turned-off": "Approval is off for {name}.",
   "approvals.failed": "That didn’t work",
   "approvals.gone": "The task isn’t done any more: it was undone already.",
-  "approvals.week-over": "The task can’t be opened again: its week is over."
+  "approvals.week-over": "The task can’t be opened again: its week is over.",
+  "own-calendar.week-tasks": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} task for this week",
+        "countPlural=other": "{count} tasks for this week"
+      }
+    }
+  ],
+  "own-calendar.in-household": "{name} ({household})"
 }
