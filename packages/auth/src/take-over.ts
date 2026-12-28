@@ -93,10 +93,11 @@ type Own = Pick<typeof takeOvers.$inferSelect, 'email' | 'termsVersion' | 'terms
 /**
  * Confirms, once, that the managed account of `session` becomes the child's own, with the address
  * that the link with `token` was sent to: that starts the 7 days, in which the account stays as it
- * is, and everyone involved is told (ADR-0043 §1, §4), also for someone who turned 18 (ADR-0044). A link that was used, or that no longer fits the account, changes
- * nothing: the account isn't managed any more, is being taken over already, is gone or suspended, or
- * its child isn't of the consent age. They accept the terms, as whoever makes an account does
- * (ADR-0010 §1, clarification), and the account keeps which version, and when.
+ * is, and everyone involved is told (ADR-0043 §1, §4), also for someone who turned 18 (ADR-0044). A
+ * link that was used, or that no longer fits the account, changes nothing: the account isn't managed
+ * any more, is being taken over already, is gone or suspended, or its child isn't of the consent
+ * age. They accept the terms, as whoever makes an account does (ADR-0010 §1, clarification), and the
+ * account keeps which version, and when.
  */
 export async function takeOver(
   context: TakeOverContext,
