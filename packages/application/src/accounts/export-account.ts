@@ -1,4 +1,5 @@
 import {
+  accessKeys,
   accountDataHouseholds,
   accountGuardians,
   accountHouseholds,
@@ -221,6 +222,12 @@ async function aboutAccount(db: Database, account: string, now: Date) {
     pushesSentAt: pushes.map(({ at }) => at),
     // Since when its calendar has an address, which nothing can show again (ADR-0041 §2).
     calendarAddressSince: calendarAddress?.madeOn ?? null,
+    // The keys for its own tools, without the secret (ADR-0025 §2).
+    accessKeys: await db
+      .select({ name: accessKeys.name, mayMark: accessKeys.mayMark, madeOn: accessKeys.madeOn })
+      .from(accessKeys)
+      .where(eq(accessKeys.accountId, account))
+      .orderBy(asc(accessKeys.madeOn), asc(accessKeys.name)),
     unsubscribeLinksUntil: unsubscribeLinks.map(({ until }) => until),
   };
 }
