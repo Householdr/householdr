@@ -17,7 +17,6 @@ describe('withForcedFlags (ADR-0015 §10)', () => {
     'choose-language': false,
     'push-notifications': true,
     'morning-email': true,
-    'week-summary': false,
     reminders: true,
   };
 

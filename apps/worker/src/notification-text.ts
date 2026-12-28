@@ -44,15 +44,18 @@ const dayTime = (at: Temporal.PlainDateTime, locale: string) =>
 const listOf = (items: string[], locale: string) =>
   new Intl.ListFormat(locale, { style: 'long', type: 'conjunction' }).format(items);
 
-/** A task's name for a reader of `culture`: its own, or its template's until a head renames it (ADR-0016 §6). */
+/**
+ * A task's name for a reader of `culture`: its own, or its template's until a head renames it
+ * (ADR-0016 §6).
+ */
 const nameIn = (culture: string) => (task: TaskName) =>
   task.name ?? templateName(task.template, sayIn(culture).locale);
 
 /**
- * A notification's sentence, as its list says it or less, for an account of `culture` (ADR-0014 §6): what
- * a push says, and each line of a morning e-mail (§5, clarification). A former member who didn't
- * choose their name is “A former member” (ADR-0012 §6). A reminder names `most` tasks at most, and
- * says how many more there are.
+ * A notification's sentence, as its list says it or less, for an account of `culture`
+ * (ADR-0014 §6): what a push says, and each line of a morning e-mail (§5, clarification). A former
+ * member who didn't choose their name is “A former member” (ADR-0012 §6). A reminder names `most`
+ * tasks at most, and says how many more there are.
  */
 export function sentence(about: NotificationAbout, culture: string, most = Infinity) {
   const say = sayIn(culture);
@@ -95,13 +98,15 @@ export function sentence(about: NotificationAbout, culture: string, most = Infin
     }
     case 'guardianship.ended': {
       // Only in the guardians' lists (ADR-0029); said as the list says it.
-      const member = about.member ?? m['activity.former-member']({}, say);
-      return m['notifications.guardianship-ended']({ member }, say);
+      return about.member === null
+        ? m['notifications.guardianship-ended-former']({}, say)
+        : m['notifications.guardianship-ended']({ member: about.member }, say);
     }
     case 'member.came-of-age': {
       // Less than the list says: no age or birthday on a lock screen (ADR-0014 §6).
-      const member = about.member ?? m['activity.former-member']({}, say);
-      return m['notifications.came-of-age-elsewhere']({ member }, say);
+      return about.member === null
+        ? m['notifications.came-of-age-elsewhere-former']({}, say)
+        : m['notifications.came-of-age-elsewhere']({ member: about.member }, say);
     }
     case 'head.named':
       return m['notifications.head-named']({}, say);
@@ -154,9 +159,9 @@ const cutTask = (task: TaskName, culture: string): TaskName => ({
 });
 
 /**
- * `about`, with the names of members and tasks in it, for a reader of `culture`, cut as an e-mail
- * shows them. Each kind is
- * named, so a new one doesn't compile until it says what of it to cut.
+ * `about`, with the names of members and tasks in it, for a reader of `culture`, cut as an
+ * e-mail shows them. Each kind is named, so a new one doesn't compile until it says what of it to
+ * cut.
  */
 export function cutNames(about: NotificationAbout, culture: string): NotificationAbout {
   switch (about.kind) {
@@ -204,6 +209,12 @@ const dayName = (day: Temporal.PlainDate, locale: string) =>
     timeZone: 'UTC',
   }).format(Date.UTC(day.year, day.month - 1, day.day));
 
+/** The time of `at` in `timeZone`, in `locale`, such as “18:00”. */
+const timeName = (at: Temporal.Instant, timeZone: string, locale: string) =>
+  new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', timeZone }).format(
+    at.epochMilliseconds,
+  );
+
 /** The day and time of `at` in `timeZone`, in `locale`, such as “Tuesday, 13 October at 18:00”. */
 const dayAndTime = (at: Temporal.Instant, timeZone: string, locale: string) =>
   new Intl.DateTimeFormat(locale, {
@@ -218,27 +229,41 @@ const dayAndTime = (at: Temporal.Instant, timeZone: string, locale: string) =>
 /**
  * A task at set times with its window, in the household's `timeZone`, for an account of `culture`:
  * a line of an e-mail (ADR-0014 §5, clarification), with the name of whose it is if not the
- * reader's own (§2, clarification), its names cut.
+ * reader's own (§2, clarification), its names cut. A window within one day names that day once.
  */
 export function taskWindow(
   { start, end, member, ...task }: ReminderWindow,
   { timeZone, culture }: { timeZone: string; culture: string },
 ) {
+  const say = sayIn(culture);
+  const named = { task: cut(nameIn(culture)(task), nameLength) };
+  const whose = member === undefined ? null : { member: cut(member, nameLength) };
+  const day = start.toZonedDateTimeISO(timeZone).toPlainDate();
+  if (day.equals(end.toZonedDateTimeISO(timeZone).toPlainDate())) {
+    const said = {
+      ...named,
+      day: dayName(day, culture),
+      from: timeName(start, timeZone, culture),
+      to: timeName(end, timeZone, culture),
+    };
+    return whose
+      ? m['email.morning.task-of-in-day']({ ...said, ...whose }, say)
+      : m['email.same-day.task-in-day'](said, say);
+  }
   const said = {
-    task: cut(nameIn(culture)(task), nameLength),
+    ...named,
     from: dayAndTime(start, timeZone, culture),
     to: dayAndTime(end, timeZone, culture),
   };
-  const say = sayIn(culture);
-  return member === undefined
-    ? m['email.same-day.task'](said, say)
-    : m['email.morning.task-of']({ ...said, member: cut(member, nameLength) }, say);
+  return whose
+    ? m['email.morning.task-of']({ ...said, ...whose }, say)
+    : m['email.same-day.task'](said, say);
 }
 
 /**
  * The summaries of a member's weeks in an e-mail from `household`, its name cut already (ADR-0014
  * §2, clarification): for each, the week and a line for each task, with its window if it is at set
- * times and otherwise the day it is planned for, if it has one. Names are cut.
+ * times and otherwise its day, if it belongs to one. Names are cut.
  */
 export function weekSummaries(
   summaries: readonly WeekSummary[],
