@@ -1,5 +1,5 @@
 {
-  "id": "128ecb35-627d-4e09-84bf-3d468f15144d",
+  "id": "569c2a21-c20c-4f21-8c81-f5434c5055a4",
   "prevId": "6f726c33-2c02-49b8-bc96-a04926971baa",
   "version": "7",
   "dialect": "postgresql",
@@ -277,7 +277,7 @@
       "checkConstraints": {
         "activity_log_action": {
           "name": "activity_log_action",
-          "value": "\"activity_log\".\"action\" in ('household.name', 'household.timeZone', 'household.language',\n        'household.country', 'household.started', 'completion.logged', 'completion.undone',\n        'completion.picked-up', 'share.changed', 'temporary-share.added',\n        'temporary-share.removed', 'absence.added', 'absence.removed', 'unavailable.reported',\n        'unavailable.ended', 'away.added', 'away.removed', 'member.removed', 'one-off.added',\n        'one-off.removed', 'assignment.given', 'assignment.taken', 'swap.proposed',\n        'swap.answered', 'swap.withdrawn', 'profile.corrected', 'member.promoted',\n        'profile.deleted', 'account.unlinked', 'member.succeeded', 'balance.corrected',\n        'deletion.started', 'deletion.confirmed', 'deletion.cancelled',\n        'deletion.restored', 'approval.changed', 'pattern.changed', 'limits.changed')"
+          "value": "\"activity_log\".\"action\" in ('household.name', 'household.timeZone', 'household.language',\n        'household.country', 'household.started', 'completion.logged', 'completion.undone',\n        'completion.picked-up', 'share.changed', 'temporary-share.added',\n        'temporary-share.removed', 'absence.added', 'absence.removed', 'unavailable.reported',\n        'unavailable.ended', 'away.added', 'away.removed', 'member.removed', 'one-off.added',\n        'one-off.removed', 'assignment.given', 'assignment.taken', 'swap.proposed',\n        'swap.answered', 'profile.corrected', 'member.promoted',\n        'profile.deleted', 'account.unlinked', 'member.succeeded', 'balance.corrected',\n        'deletion.started', 'deletion.confirmed', 'deletion.cancelled',\n        'deletion.restored', 'approval.changed', 'pattern.changed', 'limits.changed')"
         },
         "activity_log_task_name": {
           "name": "activity_log_task_name",
@@ -285,7 +285,7 @@
         },
         "activity_log_subject": {
           "name": "activity_log_subject",
-          "value": "\"activity_log\".\"subject_id\" is null or \"activity_log\".\"action\" in ('completion.logged', 'completion.undone', 'completion.picked-up',\n  'share.changed', 'temporary-share.added', 'temporary-share.removed', 'absence.added',\n  'absence.removed', 'unavailable.reported', 'unavailable.ended', 'member.removed',\n  'member.promoted', 'member.succeeded', 'assignment.given', 'assignment.taken', 'swap.proposed', 'swap.answered', 'swap.withdrawn', 'profile.corrected',\n  'account.unlinked', 'balance.corrected', 'approval.changed',\n  'pattern.changed', 'limits.changed')"
+          "value": "\"activity_log\".\"subject_id\" is null or \"activity_log\".\"action\" in ('completion.logged', 'completion.undone', 'completion.picked-up',\n  'share.changed', 'temporary-share.added', 'temporary-share.removed', 'absence.added',\n  'absence.removed', 'unavailable.reported', 'unavailable.ended', 'member.removed',\n  'member.promoted', 'member.succeeded', 'assignment.given', 'assignment.taken', 'swap.proposed', 'swap.answered', 'profile.corrected',\n  'account.unlinked', 'balance.corrected', 'approval.changed',\n  'pattern.changed', 'limits.changed')"
         },
         "activity_log_set_before_start": {
           "name": "activity_log_set_before_start",
@@ -2737,7 +2737,7 @@
         },
         "notifications_subject_id": {
           "name": "notifications_subject_id",
-          "value": "\"notifications\".\"kind\" in ('membership.ended', 'guardianship.ended', 'member.came-of-age') or \"notifications\".\"subject_id\" is null"
+          "value": "\"notifications\".\"kind\" in ('membership.ended', 'guardianship.ended', 'member.came-of-age', 'reminder.due') or \"notifications\".\"subject_id\" is null"
         },
         "notifications_in_app_only": {
           "name": "notifications_in_app_only",
@@ -2807,6 +2807,20 @@
           "notNull": true,
           "default": "'{}'"
         },
+        "settled_for": {
+          "name": "settled_for",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "listed_to": {
+          "name": "listed_to",
+          "type": "uuid[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
+        },
         "listed_for": {
           "name": "listed_for",
           "type": "uuid",
@@ -2853,6 +2867,22 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "occurrences_listed_to": {
+          "name": "occurrences_listed_to",
+          "columns": [
+            {
+              "expression": "household_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"occurrences\".\"listed_to\" <> '{}'",
           "concurrently": false,
           "method": "btree",
           "with": {}

@@ -27,7 +27,7 @@ test.beforeEach(async ({ context, baseURL }) => {
 
 test('without a session, the page sends to the sign-in page (ADR-0017 §2)', async ({ page }) => {
   await page.goto('/security');
-  await expect(page).toHaveURL('/sign-in');
+  await expect(page).toHaveURL('/sign-in?next=/security');
 });
 
 for (const javaScriptEnabled of [true, false]) {
@@ -65,7 +65,7 @@ for (const javaScriptEnabled of [true, false]) {
 
       // The other device is signed out the next time it asks for a page.
       await elsewhere.goto('/security');
-      await expect(elsewhere).toHaveURL('/sign-in');
+      await expect(elsewhere).toHaveURL('/sign-in?next=/security');
       await laptop.close();
     });
 
@@ -104,7 +104,7 @@ for (const javaScriptEnabled of [true, false]) {
       await page.getByRole('contentinfo').getByRole('button', { name: 'Sign out' }).click();
       await expect(page).toHaveURL('/sign-in');
       await page.goto('/security');
-      await expect(page).toHaveURL('/sign-in');
+      await expect(page).toHaveURL('/sign-in?next=/security');
     });
   });
 }
@@ -146,7 +146,7 @@ test('signs every other device out at once', async ({ page, browser, account }) 
   await expect(page.getByRole('button', { name: 'Sign out all other devices' })).toHaveCount(0);
   for (const other of others) {
     await other.goto('/security');
-    await expect(other).toHaveURL('/sign-in');
+    await expect(other).toHaveURL('/sign-in?next=/security');
   }
   await laptop.close();
   await phone.close();

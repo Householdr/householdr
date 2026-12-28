@@ -169,7 +169,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(section(page)).not.toContainText('signs out your other devices');
       // As it said first, the other device is signed out (ADR-0037 §1).
       await elsewhere.goto('/security');
-      await expect(elsewhere).toHaveURL('/sign-in');
+      await expect(elsewhere).toHaveURL('/sign-in?next=/security');
       await other.close();
 
       await expect(
@@ -219,7 +219,7 @@ for (const javaScriptEnabled of [true, false]) {
       if (javaScriptEnabled) await expectAccessible(page, 'code step');
       // No session yet: the security page still sends to the sign-in page.
       await page.goto('/security');
-      await expect(page).toHaveURL('/sign-in');
+      await expect(page).toHaveURL('/sign-in?next=/security');
 
       await password(page, account);
       await page.getByLabel('Code from your authenticator app').fill(wrongCode(key));

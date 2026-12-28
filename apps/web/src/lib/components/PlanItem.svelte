@@ -201,9 +201,7 @@
   {/if}
 
   {#if item.waiting}
-    {#if !item.waiting.sent}
-      <p class="font-medium wrap-break-word">{m['plan.waiting']()}</p>
-    {/if}
+    <p class="font-medium wrap-break-word">{item.waiting.said}</p>
     {#if item.waiting.undo}
       <Button
         id="{key}-undo"
@@ -211,7 +209,7 @@
         variant="outline"
         class="self-start"
         aria-label={item.waiting.undo}
-        onclick={() => takeBack(item.occurrence, ...afterUndo, `${key}-undo`)}
+        onclick={() => takeBack(item.occurrence, ...afterUndo, `${key}-undo`, `${key}-done`)}
       >
         {m['plan.undo']()}
       </Button>

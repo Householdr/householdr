@@ -1308,10 +1308,18 @@ export const occurrences = pgTable(
      */
     settledReminders: text().array().$type<ReminderKind[]>().notNull().default([]),
     /**
-     * For a fixed task's, the member whose morning e-mail listed it last, so that it lists each
-     * once (ADR-0014 §5, clarification): until they no longer have it, their membership ends or its
-     * window has closed.
+     * For one of several people's reminders (ADR-0014 §2, clarification), for whom each kind was
+     * decided so far, as each has their own quiet hours: until it was for all, and is in
+     * `settledReminders`.
      */
+    settledFor: jsonb().$type<Partial<Record<ReminderKind, string[]>>>().notNull().default({}),
+    /**
+     * For a fixed task's, the members whose morning e-mails listed it, so that each lists it once
+     * (ADR-0014 §5, clarification): whoever has it, or who gets their reminders (§2, clarification),
+     * each until they no longer do, their membership ends or its window has closed.
+     */
+    listedTo: uuid().array().notNull().default([]),
+    /** Whose it was as they listed it: `listedTo` counts only while it still is. */
     listedFor: uuid().references(() => members.id, { onDelete: 'set null' }),
   },
   (t) => [
@@ -1333,7 +1341,10 @@ export const occurrences = pgTable(
     index('occurrences_household_status').on(t.householdId, t.status),
     // Those whose window is still open, which the reminders' tick reads every minute.
     index('occurrences_window_end').on(t.householdId, t.windowEnd),
-    // The few that a morning e-mail listed, also for a member who is deleted.
+    // The few that a morning e-mail listed.
+    index('occurrences_listed_to')
+      .on(t.householdId)
+      .where(sql`${t.listedTo} <> '{}'`),
     index('occurrences_listed_for')
       .on(t.listedFor)
       .where(sql`${t.listedFor} is not null`),
@@ -1743,7 +1754,8 @@ export const notifications = pgTable(
      * household's history does when it is read; none once their profile is deleted, when it says
      * "a former member" (ADR-0014 §2, ADR-0012 §6, clarifications). For a notice that a guardianship
      * ended, the member whose profile became an adult's (ADR-0029), and for one that a child turned
-     * 18, that child (ADR-0010 §7).
+     * 18, that child (ADR-0010 §7). For a reminder that isn't of the reader's own tasks, the member
+     * without an account whose they are (ADR-0014 §2, clarification).
      */
     subjectId: uuid().references(() => members.id, { onDelete: 'set null' }),
     /**
@@ -1836,11 +1848,11 @@ export const notifications = pgTable(
       sql`${t.given} is null or (jsonb_typeof(${t.given}) = 'object' and ${t.kind} in ('plan.published', 'plan.changed', 'swap.accepted'))`,
     ),
     // Only a notice that a member is no longer in the household, that a guardianship ended, or that a
-    // child turned 18, names one. The first two are in the list alone: never pushed or e-mailed, so
-    // that leaving stays quiet (ADR-0018 §8, ADR-0029).
+    // child turned 18, and a reminder of someone else's tasks, name one. The first two are in the
+    // list alone: never pushed or e-mailed, so that leaving stays quiet (ADR-0018 §8, ADR-0029).
     check(
       'notifications_subject_id',
-      sql`${t.kind} in ('membership.ended', 'guardianship.ended', 'member.came-of-age') or ${t.subjectId} is null`,
+      sql`${t.kind} in ('membership.ended', 'guardianship.ended', 'member.came-of-age', 'reminder.due') or ${t.subjectId} is null`,
     ),
     check(
       'notifications_in_app_only',

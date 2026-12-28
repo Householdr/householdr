@@ -2635,7 +2635,7 @@
     "needsReview": ["nl"]
   },
   "plan.completed": {
-    "note": "Read out after the reader marked a task done (UI-12). {task} is the task's name as the household typed it.",
+    "note": "Read out after the reader marked a task done (UI-12). Also shown at a task marked done without a connection, from when it is sent until the plan shows who did it and when. {task} is the task's name as the household typed it.",
     "needsReview": ["nl"]
   },
   "plan.reopened": {
@@ -2862,6 +2862,10 @@
     "note": "A reminder of one or more fixed tasks of the reader's, as their window opens or an hour before it closes (ADR-0014 §4). {tasks} is a list of notifications.reminder-task, such as “Bin out (by Tuesday 07:00) and Bottles (by Tuesday 07:00)”. Also a push, read on a lock screen: short, what to do and by when, with no guilt or urgency. A link to the plan.",
     "needsReview": ["nl"]
   },
+  "notifications.reminder-of": {
+    "note": "A reminder like notifications.reminder, for the guardian of someone without an account, such as a young child, or for a head: whose tasks they are, as it isn't the reader who has them (ADR-0014 §2, clarification). {member} is that member's name, or “A former member” (activity.former-member), and starts the sentence; {tasks} is as in notifications.reminder. Also a push, read on a lock screen: short, with no guilt or urgency. A link to the plan.",
+    "needsReview": ["nl"]
+  },
   "notifications.reminder-task": {
     "note": "One task in notifications.reminder: its name as the household wrote it, and the weekday and time until which it can be done, such as “Tuesday 07:00”.",
     "needsReview": ["nl"]
@@ -2896,6 +2900,14 @@
   },
   "email.morning.reminders": {
     "note": "In the morning e-mail, above the list of the member's own tasks at set times that they are reminded of before the next one, each with its window (ADR-0014 §5, clarification); any notifications follow. {household} is the household's name. Calm, and never says how a task came to be theirs.",
+    "needsReview": ["nl"]
+  },
+  "email.morning.reminders-of-others": {
+    "note": "In the morning e-mail, below the reader's own tasks at set times (email.morning.reminders): above the list of those of members without an account whose reminders the reader gets, as their guardian or as a head (ADR-0014 §2, §5, clarifications), each an email.morning.task-of. {household} is the household's name.",
+    "needsReview": ["nl"]
+  },
+  "email.morning.task-of": {
+    "note": "A line of the morning e-mail below email.morning.reminders-of-others: whose task at set times it is, the task and its window. {member} is the member's name and {task} the task's, as the household wrote them; {from} and {to} are a day and a time, such as “Tuesday, 13 October at 18:00”.",
     "needsReview": ["nl"]
   },
   "email.morning.intro": {

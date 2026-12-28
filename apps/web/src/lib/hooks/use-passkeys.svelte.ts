@@ -101,6 +101,15 @@ export function usePasskeys() {
   }
 
   /**
+   * Signs in with a passkey, then loads `next` in full: every page's data is the account's, as after
+   * the password form (ADR-0008 §6), and `next` may be an address that only sends on, such as where
+   * setting up a household resumes, which `goto` refuses.
+   */
+  async function signIn(next: string) {
+    if (await sign('/sign-in/passkey')) location.assign(next);
+  }
+
+  /**
    * Confirms `change` with a passkey in place of the password (ADR-0028 §3): has one of the
    * account's passkeys answer a challenge for that change, and sends `form` with the answer. The
    * form's own fields must be valid first; its password and code are left out.
@@ -160,6 +169,7 @@ export function usePasskeys() {
     },
     add,
     sign,
+    signIn,
     confirm,
     /** Forgets the last outcome, once another change has its own to show. */
     clear() {

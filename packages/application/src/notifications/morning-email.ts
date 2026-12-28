@@ -23,18 +23,37 @@ import {
   listedInMorning,
   mornings,
   readyAt,
+  remindedOccurrences,
   type HouseholdReminders,
   type NotificationKind,
   type QuietHours,
 } from '@householdr/domain';
-import { and, asc, eq, inArray, isNotNull, isNull, lte, notInArray, sql } from 'drizzle-orm';
+import {
+  and,
+  arrayContains,
+  asc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  lte,
+  not,
+  notInArray,
+  sql,
+} from 'drizzle-orm';
 import { eachHousehold } from '../households/each-household';
 import { planningOf } from '../plans/planning';
 import type { Clock, Logger } from '../ports';
-import { taskNameOf } from '../tasks/task-name';
-import { aboutEach, closedQuestions, type NotificationAbout, type TaskWindow } from './about';
+import { taskNameOf, type TaskName } from '../tasks/task-name';
+import {
+  aboutEach,
+  closedQuestions,
+  namesOf,
+  type NotificationAbout,
+  type ReminderWindow,
+} from './about';
 import { quietHoursOf, savedOf, type SavedPreferences } from './preferences';
-import { remindersOf } from './reminders';
+import { remindersOf, unlist } from './reminders';
 import { isReleased } from './released';
 import type { PushDeliveryContext } from './push-context';
 import { newUnsubscribeToken } from './unsubscribe';
@@ -183,7 +202,7 @@ export interface PreparedEmail {
   /** The day it comes, in the household's time zone. */
   day: Temporal.PlainDate;
   /** The fixed tasks whose first reminder is due before the next one, soonest first. */
-  reminders: TaskWindow[];
+  reminders: ReminderWindow[];
   /** What each notification is about, in the order they came. */
   notifications: NotificationAbout[];
   /** The notifications it takes, to give back if sending it fails. */
@@ -217,30 +236,27 @@ async function claimList(tx: Transaction, memberId: string, { now, quiet, timeZo
 }
 
 /**
- * Forgets that a morning e-mail listed an occurrence for member `memberId` who no longer has it, as
- * their list for the day is claimed: one that comes back to them wasn't in the last one (ADR-0014
- * §5, clarification).
+ * Forgets that a morning e-mail listed an occurrence for member `memberId` who no longer has it, nor
+ * is reminded of it for someone else, as their list for the day is claimed: one that comes back to
+ * them wasn't in the last one (ADR-0014 §5, clarification).
  */
 async function forgetLost(tx: Transaction, memberId: string, planned: HouseholdReminders) {
-  const theirs = planned.occurrences.filter(({ member }) => member === memberId);
-  await tx
-    .update(occurrences)
-    .set({ listedFor: null })
-    .where(
-      and(
-        eq(occurrences.listedFor, memberId),
-        notInArray(
-          occurrences.id,
-          theirs.map(({ id }) => id),
-        ),
-      ),
-    );
+  const theirs = remindedOccurrences(planned, memberId);
+  await unlist(
+    tx,
+    memberId,
+    notInArray(
+      occurrences.id,
+      theirs.map(({ id }) => id),
+    ),
+  );
 }
 
 /**
  * Takes the occurrences of `planned` that the morning e-mail lists for member `memberId` and none
- * listed for them before (ADR-0014 §5, clarification), as they are now, each with its window. Work
- * that changed hands without notice isn't e-mailed that day (§2, clarification).
+ * listed for them before as the same member's (ADR-0014 §5, clarification), as they are now, each
+ * with its window. Work that changed hands without notice isn't e-mailed that day (§2,
+ * clarification).
  */
 async function takeReminders(
   tx: Transaction,
@@ -253,23 +269,38 @@ async function takeReminders(
   const mayList = planned.occurrences.filter(({ unlistedOn }) => unlistedOn !== today);
   const due = listedInMorning({ ...planned, occurrences: mayList }, memberId, { now, next });
   if (due.length === 0) return [];
-  const ids = due.map(({ id }) => id);
-  const taken = await tx
-    .update(occurrences)
-    .set({ listedFor: memberId })
-    .from(tasks)
-    .where(
-      and(
-        eq(tasks.id, occurrences.taskId),
-        inArray(occurrences.id, ids),
-        sql`${occurrences.listedFor} is distinct from ${memberId}`,
-      ),
-    )
-    .returning({ id: occurrences.id, name: tasks.name, template: tasks.template });
-  const nameOf = new Map(taken.map(({ id, ...task }) => [id, taskNameOf(task)]));
-  return due.flatMap(({ id, start, end }) => {
+  const nameOf = new Map<string, TaskName>();
+  for (const [member, theirs] of Map.groupBy(due, (occurrence) => occurrence.member)) {
+    if (member === null) continue;
+    // Who was told of it as someone else's wasn't told whose it is now (§2, clarification).
+    const sameMember = sql`${occurrences.listedFor} is not distinct from ${member}::uuid`;
+    const taken = await tx
+      .update(occurrences)
+      .set({
+        listedFor: member,
+        listedTo: sql`case when ${sameMember} then ${occurrences.listedTo} else '{}' end || ${memberId}::uuid`,
+      })
+      .from(tasks)
+      .where(
+        and(
+          eq(tasks.id, occurrences.taskId),
+          inArray(
+            occurrences.id,
+            theirs.map(({ id }) => id),
+          ),
+          not(and(sameMember, arrayContains(occurrences.listedTo, [memberId])) ?? sameMember),
+        ),
+      )
+      .returning({ id: occurrences.id, name: tasks.name, template: tasks.template });
+    for (const { id, ...task } of taken) nameOf.set(id, taskNameOf(task));
+  }
+  const others = due.flatMap(({ member }) => (member && member !== memberId ? [member] : []));
+  const memberName = await namesOf(tx, [...new Set(others)]);
+  return due.flatMap(({ id, start, end, member }) => {
     const name = nameOf.get(id);
-    return name === undefined ? [] : [{ id, task: { ...name, start, end } }];
+    if (name === undefined) return [];
+    const of = member === null ? undefined : memberName.get(member);
+    return [{ id, task: { ...name, start, end, ...(of ? { member: of } : {}) } }];
   });
 }
 
@@ -280,10 +311,11 @@ async function takeReminders(
  * for push: none for a child, none a day after the notification, and none of a kind not yet
  * released (CODE-20). One whose same-day e-mail went already isn't among them (§5, clarification).
  * With them, it lists the day's reminders for a member who gets those by e-mail, while they
- * are switched on: every fixed task of theirs whose first reminder is due before the next one, once each,
- * but none due while they can't (§5, clarifications). What it takes is taken off the notifications
- * first, so a job that runs again never sends it twice (ADR-0014 §7); there is none while it is
- * switched off (ADR-0015 §4).
+ * are switched on: every fixed task of theirs, or of someone whose reminders they get (§2,
+ * clarification), whose first reminder is due before the next one, once each, but none due while
+ * they can't (§5, clarifications). What it takes is taken off the notifications first, so a job that
+ * runs again never sends it twice (ADR-0014 §7); there is none while it is switched off (ADR-0015
+ * §4).
  */
 export async function prepareMorningEmail(
   context: MorningEmailContext,
@@ -427,12 +459,7 @@ export async function morningEmailFailed(
         .update(members)
         .set({ remindersEmailAfter: again })
         .where(eq(members.id, job.member));
-      await tx
-        .update(occurrences)
-        .set({ listedFor: null })
-        .where(
-          and(inArray(occurrences.id, [...job.listed]), eq(occurrences.listedFor, job.member)),
-        );
+      await unlist(tx, job.member, inArray(occurrences.id, [...job.listed]));
     }
     if (job.taken.length === 0) return;
     await tx

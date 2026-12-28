@@ -3,6 +3,7 @@ import {
   dueReminders,
   earlyReminders,
   listedInMorning,
+  remindedInstead,
   reminderPush,
   reminderPushTimes,
   type HouseholdReminders,
@@ -37,6 +38,7 @@ const occurrence = (
   isOpen: true,
   member: 'ann',
   settled: [],
+  settledFor: {},
   ...rest,
 });
 const household = (
@@ -46,6 +48,7 @@ const household = (
   timeZone: 'Europe/Brussels',
   awayPeriods: [],
   members: [ann, bob],
+  through: [],
   occurrences,
   ...rest,
 });
@@ -412,5 +415,118 @@ describe('reminderPushTimes (ADR-0014 §4, clarification)', () => {
 
   it('gives none for someone without an account in the household', () => {
     expect(reminderPushTimes(household([bin], { members: [bob] }), 'ann', [], now)).toEqual([]);
+  });
+});
+
+describe('remindedInstead (ADR-0014 §2, clarification)', () => {
+  const head = { id: 'head', role: 'head', hasAccount: true } as const;
+  const parent = { id: 'parent', role: 'adult', hasAccount: true } as const;
+  const child = { id: 'child', role: 'child', hasAccount: false } as const;
+  const without = { hasAccount: false };
+
+  it('gives the guardians with an account, whether they are heads or not', () => {
+    const everyone = [head, parent, child];
+    expect(remindedInstead(everyone, new Set(['parent']))).toEqual(['parent']);
+    expect(remindedInstead(everyone, new Set(['parent', 'head']))).toEqual(['head', 'parent']);
+  });
+
+  it('gives the heads with an account if no guardian there has one', () => {
+    const other = { ...head, id: 'other', ...without };
+    const everyone = [head, other, parent, child];
+    expect(remindedInstead(everyone, new Set())).toEqual(['head']);
+    expect(remindedInstead(everyone, new Set(['elsewhere']))).toEqual(['head']);
+    expect(remindedInstead([head, { ...parent, ...without }, child], new Set(['parent']))).toEqual([
+      'head',
+    ]);
+    expect(remindedInstead([other, parent, child], new Set())).toEqual([]);
+  });
+});
+
+describe('the reminders of someone without an account (ADR-0014 §2, clarification)', () => {
+  const sams = { ...bin, member: 'sam' };
+  const through = [{ id: 'sam', to: ['ann', 'bob'], cannotUntil: null }];
+  const now = local('2026-10-12T14:00');
+  const settled = [{ occurrence: 'bin', kind: 'start' }];
+
+  it('come to each who gets them, apart from those of their own', () => {
+    const own = occurrence('own', '2026-10-12T14:00', '2026-10-12T18:00');
+    expect(dueReminders(household([sams, own], { through }), now)).toEqual({
+      notifications: [
+        { member: 'ann', occurrences: ['own'] },
+        { member: 'ann', of: 'sam', occurrences: ['bin'] },
+        { member: 'bob', of: 'sam', occurrences: ['bin'] },
+      ],
+      settled: [...settled, { occurrence: 'own', kind: 'start' }],
+    });
+    // As nobody gets them, none comes.
+    expect(dueReminders(household([sams]), now)).toEqual({ notifications: [], settled });
+  });
+
+  describe('around quiet hours', () => {
+    const early = occurrence('bin', '2026-10-13T06:00', '2026-10-13T06:30', { member: 'sam' });
+    const quiet = {
+      start: Temporal.PlainTime.from('20:00'),
+      end: Temporal.PlainTime.from('07:00'),
+    };
+    const both = (rest: Partial<RemindedOccurrence> = {}) =>
+      household([{ ...early, ...rest }], { through, members: [ann, { ...bob, quiet }] });
+    const to = (member: string) => [{ member, of: 'sam', occurrences: ['bin'] }];
+    const bobs = { settledFor: { start: ['bob'] } };
+
+    it('come to each before their own, never by someone else’s', () => {
+      expect(dueReminders(both(), local('2026-10-12T19:58'))).toEqual(none);
+      expect(dueReminders(both(), local('2026-10-12T19:59'))).toEqual({
+        notifications: to('bob'),
+        settled: [{ occurrence: 'bin', kind: 'start', for: ['bob'] }],
+      });
+      expect(dueReminders(both(bobs), local('2026-10-12T21:28'))).toEqual(none);
+      expect(dueReminders(both(bobs), local('2026-10-12T21:29'))).toEqual({
+        notifications: to('ann'),
+        settled,
+      });
+    });
+
+    it('are decided for each once as the work changes hands without notice', () => {
+      expect(earlyReminders(both(), local('2026-10-12T20:00'))).toEqual([
+        { occurrence: 'bin', kind: 'start', for: ['bob'] },
+      ]);
+      expect(earlyReminders(both(bobs), local('2026-10-12T20:00'))).toEqual([]);
+      expect(earlyReminders(both(bobs), local('2026-10-12T21:30'))).toEqual(settled);
+    });
+
+    it('have their room in each one’s day at their own time', () => {
+      const pushed = (member: string, rest = {}) =>
+        reminderPushTimes(both(rest), member, [], local('2026-10-12T19:00'));
+      expect(pushed('ann')).toEqual([local('2026-10-12T21:29')]);
+      expect(pushed('bob')).toEqual([local('2026-10-12T19:59')]);
+      expect(pushed('bob', bobs)).toEqual([]);
+    });
+  });
+
+  it('are pushed while the reader still gets them, and both they and whoever has it can', () => {
+    const reminder = { notifiedAt: now, of: 'sam', occurrences: ['bin'] };
+    const push = (rest: Partial<HouseholdReminders>, task: RemindedOccurrence = sams) =>
+      reminderPush(reminder, 'ann', household([task], { through, ...rest }), now);
+    expect(push({})).toEqual({ kind: 'send', occurrences: ['bin'] });
+    // Given to Ann since, or no longer hers to be reminded of.
+    expect(push({}, bin)).toEqual({ kind: 'drop' });
+    expect(push({ through: [{ id: 'sam', to: ['bob'], cannotUntil: null }] })).toEqual({
+      kind: 'drop',
+    });
+    const until = local('2026-10-12T16:00');
+    const wait = { kind: 'wait', until };
+    expect(push({ members: [{ ...ann, cannotUntil: until }, bob] })).toEqual(wait);
+    expect(push({ through: [{ id: 'sam', to: ['ann'], cannotUntil: until }] })).toEqual(wait);
+  });
+
+  it('are listed in the morning e-mail of each, unless either can’t then', () => {
+    const morning = { now: local('2026-10-12T07:30'), next: local('2026-10-13T07:30') };
+    const listed = (member: string, rest: Partial<HouseholdReminders> = {}) =>
+      listedInMorning(household([sams], { through, ...rest }), member, morning);
+    expect(listed('ann')).toEqual([sams]);
+    expect(listed('bob')).toEqual([sams]);
+    const cannotUntil = local('2026-10-12T16:00');
+    expect(listed('ann', { through: [{ id: 'sam', to: ['ann'], cannotUntil }] })).toEqual([]);
+    expect(listed('ann', { through: [{ id: 'sam', to: ['bob'], cannotUntil: null }] })).toEqual([]);
   });
 });

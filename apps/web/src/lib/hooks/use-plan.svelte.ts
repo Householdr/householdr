@@ -148,10 +148,10 @@ export interface ShownItem {
   /** What opens the choices that involve someone else, where there is more than one. */
   choices: string;
   /**
-   * Marked done here without a connection (ADR-0019 §7), until the plan shows it: whether it was
-   * sent since, and how to take it back, when no box does.
+   * Marked done here without a connection (ADR-0019 §7), until the plan shows it: that it still has
+   * to be sent, or is done since, and how to take it back, when no box does.
    */
-  waiting: { sent: boolean; undo: string | null } | null;
+  waiting: { said: string; undo: string | null } | null;
   /**
    * While it can be marked done: the choice of who did it, starting with its assignee, or the
    * reader for a task nobody has.
@@ -163,6 +163,8 @@ export interface ShownItem {
     /** Why the choice wasn't accepted, which opens it. */
     problem: string | null;
   } | null;
+  /** Whether the reader may move it, also while it is marked done and so isn't offered to be. */
+  mayMove: boolean;
   /**
    * For a head, while it can be moved: the choice of whom to give it to instead, starting with
    * whoever has it, and the version it is moved from (ADR-0006 §2–§3, ADR-0019 §5). Once a rule of
@@ -400,7 +402,9 @@ export function usePlan(
         choices: own ? m['plan.someone-else']() : m['plan.choose-who'](),
         waiting: kept
           ? {
-              sent: !offline.waits(row.occurrence),
+              said: offline.waits(row.occurrence)
+                ? m['plan.waiting']()
+                : m['plan.completed']({ task: row.task }),
               undo: check ? null : m['plan.undo-label']({ task: row.task, day }),
             }
           : null,
@@ -416,22 +420,31 @@ export function usePlan(
                 problem: choiceProblem(row.occurrence),
               }
             : null,
-        move: row.move && {
-          label: m['plan.move-label']({ task: row.task, day }),
-          version: row.move.version,
-          choices: people.map((person) => ({ ...person, checked: person.id === assignee })),
-          warning:
-            warned && last?.rule
-              ? {
-                  member: warned.id,
-                  said: rulesSaid[last.rule]({ task: row.task, name: warned.name }),
-                  button: m['plan.move-anyway']({ name: warned.name }),
-                  label: m['plan.move-anyway-label']({ name: warned.name, task: row.task, day }),
-                }
-              : null,
-        },
+        mayMove: row.move !== null,
+        // Marked done, sent or not, it isn't offered to anyone else, so sending it folds nothing away.
+        move:
+          row.move && !kept
+            ? {
+                label: m['plan.move-label']({ task: row.task, day }),
+                version: row.move.version,
+                choices: people.map((person) => ({ ...person, checked: person.id === assignee })),
+                warning:
+                  warned && last?.rule
+                    ? {
+                        member: warned.id,
+                        said: rulesSaid[last.rule]({ task: row.task, name: warned.name }),
+                        button: m['plan.move-anyway']({ name: warned.name }),
+                        label: m['plan.move-anyway-label']({
+                          name: warned.name,
+                          task: row.task,
+                          day,
+                        }),
+                      }
+                    : null,
+              }
+            : null,
         swap:
-          row.swappable && assignee !== null && !offer
+          row.swappable && !kept && assignee !== null && !offer
             ? {
                 from: assignee,
                 label: m['plan.swap-label']({ task: row.task, day }),
@@ -442,7 +455,7 @@ export function usePlan(
                     const choices = [
                       { value: `${member.id}:`, label: m['plan.swap-hand-off']({ name }) },
                       ...member.assignments
-                        .filter((a) => a.completion === null)
+                        .filter((a) => a.completion === null && !offline.has(a.occurrence))
                         .map((a) => ({
                           value: `${member.id}:${a.id}`,
                           label: m['plan.swap-trade']({
@@ -494,6 +507,10 @@ export function usePlan(
         const last = outcome();
         const { length: count } = member.assignments;
         const completions = member.assignments.flatMap(({ completion }) => completion ?? []);
+        // Done as well, though the plan's own data doesn't have it yet (ADR-0019 §7).
+        const sent = member.assignments.filter(
+          (a) => !a.completion && offline.has(a.occurrence) && !offline.waits(a.occurrence),
+        ).length;
         const waiting = completions.filter(({ waits }) => waits).length;
         return {
           id: member.id,
@@ -501,7 +518,7 @@ export function usePlan(
           yours,
           progress: draft
             ? m['plan.list-tasks']({ count })
-            : m['plan.list-done']({ done: completions.length, count }),
+            : m['plan.list-done']({ done: completions.length + sent, count }),
           waits: waiting > 0 ? m['plan.list-waits']({ count: waiting }) : null,
           // Without JavaScript the page is another one after each form, which shows what it did.
           startsOpen:
@@ -627,7 +644,7 @@ export function usePlan(
     if (last.problem !== 'not-for-them') return m['plan.not-completable']({ task });
     const people = weeks.flatMap((week) => week.members);
     // Whoever may move it can still have it done by them (ADR-0001 §7, clarification).
-    return !itemOf(last.occurrence ?? '')?.move
+    return !itemOf(last.occurrence ?? '')?.mayMove
       ? m['plan.pick-up-not-for-you']({ task })
       : m['plan.pick-up-not-for']({
           task,
