@@ -94,6 +94,12 @@
               ? m['notification-settings.on']()
               : m['notification-settings.off']()}
           </dd>
+          <dt>{m['notification-settings.week-summary']()}</dt>
+          <dd>
+            {current.weekSummary
+              ? m['notification-settings.on']()
+              : m['notification-settings.off']()}
+          </dd>
         </dl>
       </section>
     {:else if refused.length > 0}
@@ -211,6 +217,24 @@
         {m['notification-settings.email-fallback']()}
       </label>
       <FieldProblem id="emailFallback-problem" problem={problemOf('emailFallback')} />
+    </div>
+
+    <div class="flex flex-col gap-1">
+      <label class="flex min-h-11 items-start gap-3 py-2">
+        <input
+          id="weekSummary"
+          name="weekSummary"
+          type="checkbox"
+          class="mt-0.5 size-5 shrink-0 accent-primary"
+          checked={values.weekSummary}
+          {...problemAttributes('weekSummary', 'weekSummary-hint')}
+        />
+        {m['notification-settings.week-summary']()}
+      </label>
+      <p id="weekSummary-hint" class="text-sm text-muted-foreground">
+        {m['notification-settings.week-summary-hint']()}
+      </p>
+      <FieldProblem id="weekSummary-problem" problem={problemOf('weekSummary')} />
     </div>
 
     <Button type="submit" class="w-full">{m['settings.save']()}</Button>

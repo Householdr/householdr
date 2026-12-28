@@ -54,8 +54,7 @@ const on = {
   'live-updates': true,
   'calendar-address': false,
   'drag-in-draft': false,
-  'tasks-own-days': false,
-  'owed-by-done': false,
+  'choose-language': false,
 };
 let next = 0;
 

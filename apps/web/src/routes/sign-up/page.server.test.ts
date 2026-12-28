@@ -2,6 +2,7 @@ import { type JobQueue } from '@householdr/application';
 import { createTestAccount, testSignInContext, startTestQueue } from '@householdr/auth/testing';
 import { isActionFailure, isHttpError } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { inLanguage } from '#lib/testing.js';
 import { actions, load } from './+page.server';
 
 // The sign-up route maps the results of `auth` to the page's answer (TEST-4), against a real
@@ -71,6 +72,14 @@ describe('the sign-up page (ADR-0010 §1)', () => {
       returned: { email: 'new@example.org', sent: true },
     });
     expect(await waiting()).toBe(before + 1);
+  });
+
+  it('queues it in the language of the page (ADR-0014 §6)', async () => {
+    await inLanguage('nl', () => submit('dutch@example.org'));
+    const { rows } = await test.context.db.$client.query(
+      "select language from auth.account_emails where kind = 'sign-up' order by created_at desc limit 1",
+    );
+    expect(rows).toEqual([{ language: 'nl' }]);
   });
 
   it('answers the same for an address with one, and sends nothing (§1, clarification)', async () => {

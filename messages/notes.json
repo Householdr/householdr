@@ -126,6 +126,10 @@
     "note": "Button that signs out every device but the one in use.",
     "needsReview": ["nl"]
   },
+  "security.sign-out-others-calendar": {
+    "note": "Under that button, when their calendar has a private address (ADR-0041).",
+    "needsReview": ["nl"]
+  },
   "security.signed-out": {
     "note": "Status message after signing out another device.",
     "needsReview": ["nl"]
@@ -2330,6 +2334,10 @@
     "note": "Why a task went to whoever has it: it evens out the balances of earlier weeks (ADR-0001 §7, ADR-0002 §3). Never blaming: catching up isn't a punishment.",
     "needsReview": ["nl"]
   },
+  "plan.reason.had-twice": {
+    "note": "Why a task went to someone (ADR-0040 §1): whoever would have got it had it the last two times it came, and nobody gets a task three times in a row if someone else can do it. 'It' is the task.",
+    "needsReview": ["nl"]
+  },
   "plan.reason.bound": {
     "note": "Why a task went to {name}: it is always theirs (ADR-0001 §7, bound).",
     "needsReview": ["nl"]
@@ -2883,7 +2891,11 @@
     "needsReview": ["nl"]
   },
   "notifications.guardianship-ended": {
-    "note": "A notification for the other guardians of a child without an account, in the app only: a head made the child's profile an adult's, at 18, which ends their guardianship, said here as household.child-consent does (ADR-0029, ADR-0014 §2, clarification). {member} is the name on the profile, or “A former member” (activity.former-member) once it was deleted. A link to the household's page.",
+    "note": "A notification for the other guardians of a child without an account, in the app only: a head made the child's profile an adult's, at 18, which ends their guardianship, said here as household.child-consent does (ADR-0029, ADR-0014 §2, clarification). {member} is the name on the profile; once it was deleted, notifications.guardianship-ended-former says it. A link to the household's page.",
+    "needsReview": ["nl"]
+  },
+  "notifications.guardianship-ended-former": {
+    "note": "Says notifications.guardianship-ended of someone whose profile was deleted (ADR-0012 §6). A sentence of its own, as in Dutch “een voormalig lid” is in the middle of it.",
     "needsReview": ["nl"]
   },
   "notifications.came-of-age": {
@@ -2891,7 +2903,11 @@
     "needsReview": ["nl"]
   },
   "notifications.came-of-age-elsewhere": {
-    "note": "What a push or an e-mail to a head says for notifications.came-of-age: only that the profile changed, never the age or the birthday, as others may see a lock screen (ADR-0014 §2, §6). {member} is the name on the profile, or “A former member” (activity.former-member) once it was deleted, so it starts the sentence.",
+    "note": "What a push or an e-mail to a head says for notifications.came-of-age: only that the profile changed, never the age or the birthday, as others may see a lock screen (ADR-0014 §2, §6). {member} is the name on the profile; once it was deleted, notifications.came-of-age-elsewhere-former says it.",
+    "needsReview": ["nl"]
+  },
+  "notifications.came-of-age-elsewhere-former": {
+    "note": "Says notifications.came-of-age-elsewhere of someone whose profile was deleted (ADR-0012 §6). A sentence of its own, as in Dutch “een voormalig lid” is in the middle of it.",
     "needsReview": ["nl"]
   },
   "email.morning.subject": {
@@ -2908,6 +2924,10 @@
   },
   "email.morning.task-of": {
     "note": "A line of the morning e-mail below email.morning.reminders-of-others: whose task at set times it is, the task and its window. {member} is the member's name and {task} the task's, as the household wrote them; {from} and {to} are a day and a time, such as “Tuesday, 13 October at 18:00”.",
+    "needsReview": ["nl"]
+  },
+  "email.morning.task-of-in-day": {
+    "note": "The same as email.morning.task-of, for a window within one day, which it names once. {member} is the member's name and {task} the task's, as the household wrote them; {day} is a day, such as “Tuesday, 13 October”; {from} and {to} are times on it, such as “18:00”.",
     "needsReview": ["nl"]
   },
   "email.morning.intro": {
@@ -2938,8 +2958,24 @@
     "note": "A line of the e-mail sent at once, below the notification's sentence, and of the morning e-mail, below email.morning.reminders (ADR-0014 §5, clarification): a task at set times, and its window. {task} is the task's name, as the household wrote it; {from} and {to} are a day and a time, such as “Tuesday, 13 October at 18:00”.",
     "needsReview": ["nl"]
   },
+  "email.same-day.task-in-day": {
+    "note": "The same as email.same-day.task, for a window within one day, which it names once. {task} is the task's name, as the household wrote it; {day} is a day, such as “Tuesday, 13 October”; {from} and {to} are times on it, such as “18:00”.",
+    "needsReview": ["nl"]
+  },
   "email.same-day.plan": {
     "note": "Link in the e-mail sent at once to the household's plan, where a swap is answered too (ADR-0014 §5, clarification).",
+    "needsReview": ["nl"]
+  },
+  "email.summary.intro": {
+    "note": "In the morning e-mail of a member who chose the weekly summary, or the one sent at once about the plan: above the list of what they have to do in the plan just published (ADR-0014 §2, clarification). {household} is the household's name; {days} are the week's days, such as “12–18 October 2026”.",
+    "needsReview": ["nl"]
+  },
+  "email.summary.day": {
+    "note": "A line of that list: a task without set times that belongs to a day, such as one that comes several times that week (ADR-0038), and that day. {task} is the task's name, as the household wrote it; {day} is a day, such as “Tuesday, 13 October”.",
+    "needsReview": ["nl"]
+  },
+  "email.summary.any-day": {
+    "note": "A line of that list: a task that can be done any day of that week, as plan.any-day-this-week says on the plan. {task} is the task's name.",
     "needsReview": ["nl"]
   },
   "notification-settings.page-title": {
@@ -3088,6 +3124,14 @@
   },
   "notification-settings.email-fallback": {
     "note": "Checkbox, on by default: e-mail what would have been pushed when the account has no working push (ADR-0014 §5).",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.week-summary": {
+    "note": "Checkbox, off by default: a weekly summary by e-mail of what the account's member has to do (ADR-0014 §2, clarification). Also what it is called in the settings as saved after a conflict.",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.week-summary-hint": {
+    "note": "Below that checkbox: when it comes, and that children get no such e-mail (ADR-0014 §2, §3).",
     "needsReview": ["nl"]
   },
   "notification-settings.on": {
@@ -6680,6 +6724,138 @@
   },
   "own-calendar.in-household": {
     "note": "Name of an entry in the member's own calendar app when they belong to more than one household. {name} is a task's name, or how many tasks the week has.",
+    "needsReview": ["nl"]
+  },
+  "own-calendar.title": {
+    "note": "Heading on the account page, above a private address that shows someone's own tasks in Google, Apple or Outlook Calendar. In Dutch “agenda”, never “kalender”.",
+    "needsReview": ["nl"]
+  },
+  "own-calendar.intro": {
+    "note": "Under that heading.",
+    "needsReview": ["nl"]
+  },
+  "own-calendar.who": {
+    "note": "Under that, before an address is made: what to know first. Keep it a plain fact, not a warning.",
+    "needsReview": ["nl"]
+  },
+  "own-calendar.late": {
+    "note": "Under that.",
+    "needsReview": ["nl"]
+  },
+  "own-calendar.make": {
+    "note": "Button that makes the private address.",
+    "needsReview": ["nl"]
+  },
+  "own-calendar.address": {
+    "note": "Label of the field with the address, right after it was made.",
+    "needsReview": ["nl"]
+  },
+  "own-calendar.address-help": {
+    "note": "Under that field.",
+    "needsReview": ["nl"]
+  },
+  "own-calendar.copy": {
+    "note": "Button that puts the address on the clipboard.",
+    "needsReview": ["nl"]
+  },
+  "own-calendar.copied": {
+    "note": "Shown after that button.",
+    "needsReview": ["nl"]
+  },
+  "own-calendar.since": {
+    "note": "On later visits, when the address itself can't be shown any more. {day} is a date, such as “12 October 2026”.",
+    "needsReview": ["nl"]
+  },
+  "own-calendar.again": {
+    "note": "Button, when there is an address already.",
+    "needsReview": ["nl"]
+  },
+  "own-calendar.again-help": {
+    "note": "Above that button.",
+    "needsReview": ["nl"]
+  },
+  "own-calendar.end": {
+    "note": "Button: from then on, the address shows nothing any more.",
+    "needsReview": ["nl"]
+  },
+  "own-calendar.ended": {
+    "note": "Shown after that button.",
+    "needsReview": ["nl"]
+  },
+  "own-calendar.failed": {
+    "note": "Heading of the summary when making an address didn't go through.",
+    "needsReview": ["nl"]
+  },
+  "own-calendar.later": {
+    "note": "Why.",
+    "needsReview": ["nl"]
+  },
+  "security.confirm-intro-calendar": {
+    "note": "On the security page, when someone was sent there from the calendar part of the account page.",
+    "needsReview": ["nl"]
+  },
+  "security.confirmed-calendar": {
+    "note": "On the security page, after confirming for that.",
+    "needsReview": ["nl"]
+  },
+  "leave.calendar": {
+    "note": "On the page to leave a household, only for someone with a calendar address. Keep it calm and neutral: others may see the screen.",
+    "needsReview": ["nl"]
+  },
+  "leave.calendar-link": {
+    "note": "Link under that, to the account page.",
+    "needsReview": ["nl"]
+  },
+  "email.calendar-address-made.subject": {
+    "note": "Subject of the e-mail sent when someone makes a private address for their own calendar (ADR-0041).",
+    "needsReview": ["nl"]
+  },
+  "email.calendar-address-made.done": {
+    "note": "First lines of that e-mail. It never has the address itself.",
+    "needsReview": ["nl"]
+  },
+  "email.calendar-address-made.not-you": {
+    "note": "For someone who didn't make it. “End the address” is the button of own-calendar.end. A link to the account page follows.",
+    "needsReview": ["nl"]
+  },
+  "email.calendar-address-made.action": {
+    "note": "The link to the account page, in that e-mail.",
+    "needsReview": ["nl"]
+  },
+  "email.calendar-address-made.account": {
+    "note": "After that link. “sign out all other devices” is the button of security.sign-out-others.",
+    "needsReview": ["nl"]
+  },
+  "language.title": {
+    "note": "Heading above the choice of a language: on the account page, with the country, and on the sign-in page, with a button for each language in its own name (ADR-0016 §2).",
+    "needsReview": ["nl"]
+  },
+  "account.country-hint": {
+    "note": "Under the country next to the language on the account page: it decides the conventions only, not where a household is.",
+    "needsReview": ["nl"]
+  },
+  "account.save-language": {
+    "note": "The button of the language and the country on the account page.",
+    "needsReview": ["nl"]
+  },
+  "account.language-saved": {
+    "note": "After saving them. The page is in the new language by then.",
+    "needsReview": ["nl"]
+  },
+  "account.language-failed": {
+    "note": "Heading of the box that says why they weren’t saved.",
+    "needsReview": ["nl"]
+  },
+  "account.language-invalid": {
+    "note": "When what was sent isn’t in the lists.",
+    "needsReview": ["nl"]
+  },
+  "account.language-conflict": {
+    "note": "When the account was changed from another device since the page loaded (ADR-0019 §5). Only the person can change it, so it was them, elsewhere.",
+    "needsReview": ["nl"]
+  },
+  "account.language-now": {
+    "note": "After a conflict, what is saved now. {language} is a language in its own name, such as Nederlands; {country} is a country’s name in the reader’s language.",
     "needsReview": ["nl"]
   }
 }

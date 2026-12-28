@@ -8,7 +8,7 @@ import {
 } from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { settableClock } from '../testing';
+import { settableClock, settableFlags } from '../testing';
 import { householdActivity } from './activity';
 import { createHousehold } from './create-household';
 import { membership } from './membership';
@@ -168,6 +168,15 @@ describe('householdSettings and changeHouseholdSettings (ADR-0007 §2)', () => {
     expect(
       await changeHouseholdSettings(head, { ...settings, name: 'Cedar Row', version: 1 }),
     ).toMatchObject({ error: 'conflict', changedBy: 'Robin' });
+  });
+
+  it('takes a language only while it is offered (ADR-0016 §1, §2)', async () => {
+    const head = await household();
+    const inDutch = { ...settings, language: 'nl', version: 1 };
+    expect(await changeHouseholdSettings(head, inDutch)).toMatchObject({ fields: ['language'] });
+    const flags = settableFlags({ 'choose-language': true });
+    expect(await changeHouseholdSettings({ ...head, flags }, inDutch)).toEqual({ ok: true });
+    expect(await householdSettings(head)).toMatchObject({ settings: { language: 'nl' } });
   });
 
   it('says which fields aren’t valid, with a time zone that must be the country’s', async () => {

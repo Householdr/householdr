@@ -1,7 +1,6 @@
 import { startHousehold, startOptions } from '@householdr/application';
 import { error, fail, redirect } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
-import { flagsOf } from '#lib/server/flags-of.js';
 import type { Actions, PageServerLoad } from './$types';
 
 /**
@@ -11,7 +10,7 @@ import type { Actions, PageServerLoad } from './$types';
 async function householdContext(locals: App.Locals) {
   if (!locals.membership) error(404);
   const { db, clock } = await authContext();
-  return { db, clock, flags: flagsOf(locals), ...locals.membership };
+  return { db, clock, ...locals.membership };
 }
 
 /**

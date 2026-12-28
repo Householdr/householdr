@@ -43,7 +43,7 @@ const household = fc.record({
   linked: fc.boolean(),
 });
 
-const planned = ({ week, tasks }: { week: Temporal.PlainDate; tasks: PlanTask[] }, own: boolean) =>
+const planned = ({ week, tasks }: { week: Temporal.PlainDate; tasks: PlanTask[] }) =>
   weekOccurrences({
     week,
     calendar,
@@ -51,19 +51,18 @@ const planned = ({ week, tasks }: { week: Temporal.PlainDate; tasks: PlanTask[] 
     open: [],
     placedEarlier: new Set(),
     away: [],
-    ownDays: own,
   }).occurrences;
 
 describe('tasks that come several times a week (ADR-0038)', () => {
   it('share out the week from their first date, each day to one time', async () => {
     await fc.assert(
       fc.property(household, (h) => {
-        const list = planned(h, true);
+        const list = planned(h);
         for (const { id } of h.tasks) {
           const mine = list.filter((o) => o.task === id);
-          // One that comes once stays exactly as it is.
+          // One that comes once can be any time that week.
           if (mine.length === 1) {
-            expect(mine).toEqual(planned(h, false).filter((o) => o.task === id));
+            expect(mine[0]?.days).toBeUndefined();
             continue;
           }
           mine.forEach((o, i) => {
@@ -91,11 +90,11 @@ describe('tasks that come several times a week (ADR-0038)', () => {
           },
           balance: 0,
           load: 0,
-          lastWeek: new Set(),
+          hadTwice: new Set(),
         }));
         const [, second] = h.tasks;
         const link = h.linked && second ? { linkedTo: second.id } : {};
-        const list = planned(h, true).map((o) => ({ ...o, window: o.days ?? o.window }));
+        const list = planned(h).map((o) => ({ ...o, window: o.days ?? o.window }));
         const { assignments, unassigned } = allocate({
           week: h.week,
           calendar,

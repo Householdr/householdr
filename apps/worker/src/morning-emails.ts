@@ -1,4 +1,5 @@
 import {
+  cultureFor,
   morningEmailFailed,
   prepareMorningEmail,
   queueDueEmails,
@@ -10,9 +11,16 @@ import {
   type PreparedEmail,
 } from '@householdr/application';
 import { m } from './lib/paraglide/messages.js';
-import { baseLocale } from './lib/paraglide/runtime.js';
 import { mail } from './mail';
-import { cut, cutNames, localeOf, nameLength, sentence, taskWindow } from './notification-text';
+import {
+  cut,
+  cutNames,
+  nameLength,
+  sayIn,
+  sentence,
+  taskWindow,
+  weekSummaries,
+} from './notification-text';
 import { delivery, type PushesContext } from './pushes';
 
 /**
@@ -34,7 +42,8 @@ export async function tickEmails(
 
 /**
  * What a morning e-mail says (ADR-0014 §5–§6, clarifications): the household and the day, the
- * day's reminders, each task with its window, the reader's own first, then each notification in the
+ * day's reminders, each task with its window, the reader's own first, the summary of
+ * their week if they chose it, with a link to the plan, then each notification in the
  * sentence of its list, in the order they came, and a link to that list; then why it came, with a
  * link to choose otherwise, and one to turn its e-mails off at once (§6, clarification). The names of
  * the household, its tasks and its members are plain, escaped text, cut to a fixed length, never a
@@ -42,10 +51,9 @@ export async function tickEmails(
  */
 export function morningEmail(email: PreparedEmail, householdId: string, origin: string): Mail {
   const unsubscribe = `${origin}/unsubscribe/${email.unsubscribe}`;
-  const locale = localeOf(email.culture);
-  const say = { locale: baseLocale };
+  const say = sayIn(email.culture);
   const household = cut(email.household, nameLength);
-  const day = new Intl.DateTimeFormat(locale, { dateStyle: 'full', timeZone: 'UTC' }).format(
+  const day = new Intl.DateTimeFormat(email.culture, { dateStyle: 'full', timeZone: 'UTC' }).format(
     Date.UTC(email.day.year, email.day.month - 1, email.day.day),
   );
   const own = email.reminders.filter(({ member }) => member === undefined);
@@ -66,12 +74,21 @@ export function morningEmail(email: PreparedEmail, householdId: string, origin: 
             { list: others.map((task) => taskWindow(task, email)) },
           ]
         : []),
+      ...weekSummaries(email.summaries, household, email),
+      ...(email.summaries.length > 0
+        ? [
+            {
+              text: m['email.same-day.plan']({}, say),
+              link: `${origin}/households/${householdId}/plan`,
+            },
+          ]
+        : []),
       ...(email.notifications.length > 0
         ? [
             m['email.morning.intro']({ household }, say),
             {
               list: email.notifications.map((notification) =>
-                sentence(cutNames(notification), email.culture),
+                sentence(cutNames(notification, email.culture), email.culture),
               ),
             },
           ]
@@ -84,7 +101,7 @@ export function morningEmail(email: PreparedEmail, householdId: string, origin: 
       { text: m['email.morning.settings']({}, say), link: `${origin}/notification-settings` },
       { text: m['email.morning.unsubscribe']({}, say), link: unsubscribe },
     ],
-    baseLocale,
+    say.locale,
   );
   // Not mandatory, so one click turns e-mails off, in the e-mail and its header (ADR-0014 §6).
   return { ...written, unsubscribe };
@@ -101,11 +118,14 @@ export async function deliverMorningEmail(
 ) {
   const prepared = await prepareMorningEmail(delivery(context), job);
   if (!prepared) return;
+  const culture = cultureFor(prepared.culture, context.flags);
   try {
-    await context.mailer.send(morningEmail(prepared, job.household, context.origin));
+    await context.mailer.send(
+      morningEmail({ ...prepared, culture }, job.household, context.origin),
+    );
   } catch (error) {
-    const { taken, listed } = prepared;
-    await morningEmailFailed(delivery(context), { ...job, taken, listed });
+    const { taken, listed, summaries } = prepared;
+    await morningEmailFailed(delivery(context), { ...job, taken, listed, summaries });
     throw error;
   }
 }

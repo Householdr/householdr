@@ -86,6 +86,7 @@ export function useNotificationSettings(locale: string) {
     quietStart: m['notification-settings.invalid-time'],
     quietEnd: m['notification-settings.invalid-quiet-end'],
     emailFallback: m['notification-settings.invalid-fallback'],
+    weekSummary: m['notification-settings.invalid-fallback'],
   };
 
   return {

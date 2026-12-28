@@ -406,6 +406,7 @@ export type AccountEmailKind =
   | 'data-export-ready'
   | 'device-approved'
   | 'new-browser'
+  | 'calendar-address-made'
   | 'account-inactive'
   | 'household-inactive';
 
@@ -429,16 +430,25 @@ export const accountEmails = auth.table(
      * (ADR-0012 §5). It may be gone by the time the e-mail is made, and then none is sent.
      */
     householdId: uuid(),
+    /**
+     * The language to write a sign-up's in, as its page was, such as `nl` (ADR-0014 §6): whoever
+     * gets it has no account to say so. Null when the page didn't say; any other follows its account.
+     */
+    language: text(),
     createdAt: createdAt(),
   },
   (t) => [
+    check(
+      'account_emails_language',
+      sql`${t.language} is null or (${t.kind} = 'sign-up' and ${t.language} ~ '^[a-z]{2,3}$')`,
+    ),
     check(
       'account_emails_household',
       sql`(${t.kind} = 'household-inactive') = (${t.householdId} is not null)`,
     ),
     check(
       'account_emails_kind',
-      sql`${t.kind} in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'email-change', 'email-changed', 'passkey-added', 'passkey-recovered', 'recovered-with-code', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed', 'account-unlinked', 'data-export-ready', 'device-approved', 'new-browser', 'account-inactive', 'household-inactive')`,
+      sql`${t.kind} in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'email-change', 'email-changed', 'passkey-added', 'passkey-recovered', 'recovered-with-code', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed', 'account-unlinked', 'data-export-ready', 'device-approved', 'new-browser', 'calendar-address-made', 'account-inactive', 'household-inactive')`,
     ),
     // A sign-up's goes to an address, every other one to an account. A change of address is the
     // account's and holds the address it goes to: the new one to confirm, or the previous one to
@@ -490,6 +500,8 @@ export const notificationPreferences = auth.table(
     quietStart: time().notNull(),
     quietEnd: time().notNull(),
     emailFallback: boolean().notNull(),
+    /** Since when the weekly summary is e-mailed; null while it isn't (ADR-0014 §2). */
+    weekSummarySince: timestamp({ withTimezone: true }),
     /** What a change is made from (ADR-0019 §5). */
     version: integer().notNull(),
   },

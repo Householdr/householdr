@@ -1,0 +1,88 @@
+import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+
+// Reading the app in Dutch (ADR-0016 §1, §2): the account's language, and before signing in the one
+// chosen on this browser, or else the browser's own.
+
+const flags = { 'sign-in': true, onboarding: true, 'choose-language': true };
+
+test.beforeEach(async ({ context, baseURL }) => {
+  await forceFlags(context, baseURL, flags);
+});
+
+for (const javaScriptEnabled of [true, false]) {
+  test.describe(javaScriptEnabled ? 'with JavaScript' : 'without JavaScript (CODE-13)', () => {
+    test.use({ javaScriptEnabled });
+
+    test('a member chooses Dutch and a country, and keeps it after signing out', async ({
+      page,
+      accounts,
+      account,
+    }) => {
+      const id = await accounts.addHousehold(account.email, 'Ash Lane');
+      await signIn(page, account, `/households/${id}`);
+      await page.goto('/account');
+      await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+      await expect(page.getByLabel('Country')).toHaveValue('BE');
+      if (javaScriptEnabled) await expectAccessible(page, 'choosing a language');
+      await page.getByLabel('Your language').selectOption({ label: 'Nederlands' });
+      await page.getByLabel('Country').selectOption({ label: 'Netherlands' });
+      await page.getByRole('button', { name: 'Save your language and country' }).click();
+
+      await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Je account');
+      await expect(page.getByRole('status')).toHaveText('Je taal en land zijn bewaard.');
+      await expect(page.getByLabel('Land', { exact: true })).toHaveValue('NL');
+      if (javaScriptEnabled) await expectAccessible(page, 'the account page in Dutch');
+      // What the page's own scripts write is in Dutch too.
+      await page.getByRole('link', { name: 'Terug naar je huishoudens' }).click();
+      await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
+
+      await page.getByRole('button', { name: 'Uitloggen' }).click();
+      await expect(page).toHaveURL('/sign-in');
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Inloggen bij Householdr');
+    });
+
+    test('chooses a language on the sign-in page, until the account says otherwise', async ({
+      page,
+      accounts,
+      account,
+    }) => {
+      await accounts.addHousehold(account.email, 'Ash Lane');
+      await page.goto('/sign-in?next=/account');
+      await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+      if (javaScriptEnabled) await expectAccessible(page, 'the sign-in page');
+      await page.getByRole('button', { name: 'Nederlands' }).click();
+      await expect(page).toHaveURL('/sign-in?next=/account');
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Inloggen bij Householdr');
+      await expect(page.getByRole('button', { name: 'Nederlands' })).toHaveAttribute(
+        'aria-current',
+        'true',
+      );
+
+      await page.getByLabel('E-mailadres').fill(account.email);
+      await page.getByLabel('Wachtwoord').fill(account.password);
+      await page.getByRole('button', { name: 'Inloggen', exact: true }).click();
+      // The account is in English: so is every page once signed in.
+      await expect(page).toHaveURL('/account');
+      await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your account');
+    });
+  });
+}
+
+test.describe('a browser in Dutch', () => {
+  test.use({ locale: 'nl-BE' });
+
+  test('gets the sign-in page in Dutch, and in English while the flag is off', async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    await page.goto('/sign-in');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
+    await forceFlags(context, baseURL, { ...flags, 'choose-language': false });
+    await page.goto('/sign-in');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page.getByRole('button', { name: 'Nederlands' })).toHaveCount(0);
+  });
+});

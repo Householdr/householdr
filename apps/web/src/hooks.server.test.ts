@@ -119,9 +119,43 @@ describe('the start of the server', () => {
 });
 
 describe('the language of a page (ADR-0016 §1)', () => {
-  it('is English, even when the browser asks for Dutch, until Dutch is offered', async () => {
-    const response = await respond(localise, { 'accept-language': 'nl-BE,nl;q=0.9' });
-    expect(await response.text()).toBe('<html lang="en"></html>');
+  const dutch = { 'accept-language': 'nl-BE,nl;q=0.9' };
+  const chosen = (language: string) => ({ '__Host-householdr.language': language });
+  const signedIn = (culture: string) => ({ session: { id: 'session', accountId: 'a', culture } });
+  /** The language of the page for a browser that asks for Dutch, unless `headers` says otherwise. */
+  const languageOf = async (
+    locals: object,
+    cookies = {},
+    headers: Record<string, string> = dutch,
+  ) => {
+    const flags = { 'choose-language': true };
+    const response = await respond(localise, headers, { flags, session: null, ...locals }, cookies);
+    return /lang="(.*)"/.exec(await response.text())?.[1];
+  };
+
+  it('is English for everyone while the flag is off, whatever they chose (CODE-20)', async () => {
+    const flags = { 'choose-language': false };
+    expect(await languageOf({ flags })).toBe('en');
+    expect(await languageOf({ flags }, chosen('nl'))).toBe('en');
+    expect(await languageOf({ flags, ...signedIn('nl-BE') })).toBe('en');
+  });
+
+  it('is the browser’s before signing in, or English when the app doesn’t have it', async () => {
+    expect(await languageOf({})).toBe('nl');
+    expect(await languageOf({}, {}, { 'accept-language': 'fr-BE,nl;q=0.8,en;q=0.5' })).toBe('nl');
+    expect(await languageOf({}, {}, { 'accept-language': 'de-BE' })).toBe('en');
+    expect(await languageOf({}, {}, {})).toBe('en');
+  });
+
+  it('is the one chosen on the browser before signing in, if it is one (§2)', async () => {
+    expect(await languageOf({}, chosen('en'))).toBe('en');
+    expect(await languageOf({}, chosen('fr'))).toBe('nl');
+  });
+
+  it('is the account’s once signed in, whatever the browser says (§2)', async () => {
+    expect(await languageOf(signedIn('en-BE'), chosen('nl'))).toBe('en');
+    expect(await languageOf(signedIn('nl-NL'), chosen('en'), {})).toBe('nl');
+    expect(await languageOf(signedIn('de-BE'))).toBe('en');
   });
 });
 
@@ -211,8 +245,7 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       'live-updates': true,
       'calendar-address': false,
       'drag-in-draft': false,
-      'tasks-own-days': false,
-      'owed-by-done': false,
+      'choose-language': false,
       'push-notifications': true,
       'morning-email': true,
       reminders: true,
@@ -235,8 +268,7 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       'live-updates': true,
       'calendar-address': false,
       'drag-in-draft': false,
-      'tasks-own-days': false,
-      'owed-by-done': false,
+      'choose-language': false,
       'push-notifications': true,
       'morning-email': true,
       reminders: true,
@@ -487,6 +519,7 @@ describe('the guard (ADR-0017 §2)', () => {
       '/sign-in/device',
       '/sign-in/device/session',
       '/suspended',
+      '/language',
       '/approve-device/[code]',
       '/forgot-password',
       '/recovery-code',

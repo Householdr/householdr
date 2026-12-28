@@ -23,6 +23,7 @@
     email,
     profile,
     languages,
+    language,
     terms,
     privacy,
     onjoined,
@@ -30,13 +31,15 @@
     email: string;
     profile: string;
     languages: readonly string[];
+    /** The one it starts with: the household's (ADR-0016 §2). */
+    language: string;
     terms: string | null;
     privacy: string | null;
     onjoined: (as: Joined) => void;
   } = $props();
   // The profile and the offered languages don't change while the page is open.
   // svelte-ignore state_referenced_locally
-  const join = useInvitationSignUp(profile, languages, (as) => {
+  const join = useInvitationSignUp(profile, { languages, language }, (as) => {
     onjoined(as);
   });
   const fields = join.fields;

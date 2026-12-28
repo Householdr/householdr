@@ -21,41 +21,36 @@ const fairFractions = fc
 const sum = (values: number[]) => values.reduce((total, v) => total + v, 0);
 
 describe('settlement invariants (ADR-0002 §1)', () => {
-  it('owes exactly what was allocated, between all members', async () => {
+  it('owes exactly what was done, between all members', async () => {
     await fc.assert(
-      fc.property(fairFractions, fc.array(points), fc.array(points), (f, allocated, done) => {
-        const settled = settleWeek(f, allocated, done);
-        expect(sum(settled.map((s) => s.owed))).toBeCloseTo(sum(allocated.map((a) => a.points)), 9);
-        expect(sum(settled.map((s) => s.done))).toBeCloseTo(sum(done.map((d) => d.points)), 9);
+      fc.property(fairFractions, fc.array(points), (f, done) => {
+        const settled = settleWeek(f, done);
+        const total = sum(done.map((d) => d.points));
+        expect(sum(settled.map((s) => s.owed))).toBeCloseTo(total, 9);
+        expect(sum(settled.map((s) => s.done))).toBeCloseTo(total, 9);
         for (const s of settled) expect(s.change).toBeCloseTo(s.done - s.owed, 9);
       }),
     );
   });
 
-  it('changes the balances by nothing overall when owed by what was done, as when the plan is followed exactly (ADR-0040 §2)', async () => {
+  it('changes the balances by nothing overall (ADR-0040 §2)', async () => {
     await fc.assert(
-      fc.property(fairFractions, fc.array(points), (f, plan) => {
-        expect(sum(settleWeek(f, plan, plan).map((s) => s.change))).toBeCloseTo(0, 9);
+      fc.property(fairFractions, fc.array(points), (f, done) => {
+        expect(sum(settleWeek(f, done).map((s) => s.change))).toBeCloseTo(0, 9);
       }),
     );
   });
 
-  it('raises only the doer’s balance for one more completion, by its cost', async () => {
+  it('raises the doer’s balance for one more completion by its cost, less everyone’s part of it', async () => {
     await fc.assert(
-      fc.property(
-        fairFractions,
-        fc.array(points),
-        fc.array(points),
-        points,
-        (f, allocated, done, extra) => {
-          const before = settleWeek(f, allocated, done);
-          const after = settleWeek(f, allocated, [...done, extra]);
-          after.forEach((s, i) => {
-            const raised = s.member === extra.member ? extra.points : 0;
-            expect(s.change - (before[i]?.change ?? 0)).toBeCloseTo(raised, 9);
-          });
-        },
-      ),
+      fc.property(fairFractions, fc.array(points), points, (f, done, extra) => {
+        const before = settleWeek(f, done);
+        settleWeek(f, [...done, extra]).forEach((s, i) => {
+          const credited = s.member === extra.member ? extra.points : 0;
+          const raised = credited - (f.get(s.member) ?? 0) * extra.points;
+          expect(s.change - (before[i]?.change ?? 0)).toBeCloseTo(raised, 9);
+        });
+      }),
     );
   });
 
@@ -85,7 +80,7 @@ describe('settlement invariants (ADR-0002 §1)', () => {
             availability: { absences: [], unavailable: [] },
             balance: 0,
             load: 0,
-            lastWeek: new Set(),
+            hadTwice: new Set(),
           })),
           tasks: durations.map((duration, i) => ({
             id: `t${String(i)}`,
@@ -108,7 +103,7 @@ describe('settlement invariants (ADR-0002 §1)', () => {
         const plan = allocate(input).assignments.map((a) => ({ member: a.member, points: a.cost }));
         const largest = Math.max(0, ...occurrences.map(([task]) => durations[task] ?? 0));
         const fractions = new Map(ids.map((id) => [id, 1 / size]));
-        for (const { change } of settleWeek(fractions, plan, plan)) {
+        for (const { change } of settleWeek(fractions, plan)) {
           expect(Math.abs(change)).toBeLessThanOrEqual(largest + 1e-9);
         }
       }),

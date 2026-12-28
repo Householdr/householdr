@@ -25,14 +25,15 @@ type SignUpRequestResult =
   | { ok: false; error: 'wait' };
 
 /**
- * Asks for a link to sign up with an e-mail address, from `client` (ADR-0010 §1, clarification).
+ * Asks for a link to sign up with an e-mail address, from `client` (ADR-0010 §1, clarification), in
+ * the language their page is in, if it says (ADR-0014 §6).
  * Only an address without an account, within the limit on e-mails to it, gets one. The answer is
  * the same either way, so it never shows whether an address has an account (§2).
  */
 export async function requestSignUp(
   context: SignUpContext,
   input: unknown,
-  client: Pick<Client, 'address'>,
+  client: Pick<Client, 'address'> & { language?: string },
 ): Promise<SignUpRequestResult> {
   const parsed = v.safeParse(signUpRequest, input);
   if (!parsed.success) return { ok: false, error: 'invalid' };
@@ -50,7 +51,7 @@ export async function requestSignUp(
       .where(eq(accounts.email, email));
     if (account) return { ok: true } as const;
     if (await countAllowed(tx, emailAllowances(context.counterKey, email), now)) {
-      await queueSignUpEmail(tx, context.queue, email);
+      await queueSignUpEmail(tx, context.queue, email, client.language);
     }
     return { ok: true } as const;
   });

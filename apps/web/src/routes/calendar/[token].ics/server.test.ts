@@ -8,12 +8,13 @@ import { GET } from './+server';
 
 const token = 'a-token';
 let entries: CalendarEntry[] | null;
+let culture: string;
 const fetched = vi.fn();
 vi.mock('@householdr/application', async (original) => ({
   ...(await original<object>()),
   ownCalendar: (_context: unknown, given: unknown) => {
     fetched(given);
-    return Promise.resolve(entries);
+    return Promise.resolve(entries && { culture, entries });
   },
 }));
 vi.mock('#lib/server/auth.js', () => ({
@@ -26,11 +27,13 @@ vi.mock('#lib/server/auth.js', () => ({
 
 beforeEach(() => {
   entries = [];
+  culture = 'en-BE';
   fetched.mockClear();
 });
 
-const get = async (on = true) => {
-  const event = { params: { token }, locals: { flags: { 'calendar-address': on } } };
+const get = async (on = true, dutch = false) => {
+  const flags = { 'calendar-address': on, 'choose-language': dutch };
+  const event = { params: { token }, locals: { flags } };
   try {
     return await GET(event as unknown as Parameters<typeof GET>[0]);
   } catch (thrown) {
@@ -39,8 +42,8 @@ const get = async (on = true) => {
   }
 };
 
-const text = async () => {
-  const response = await get();
+const text = async (dutch = false) => {
+  const response = await get(true, dutch);
   if (!(response instanceof Response)) throw new Error('Not found');
   return (await response.text()).replaceAll('\r\n ', '');
 };
@@ -79,6 +82,15 @@ describe('/calendar/[token].ics', () => {
     expect(calendar).toContain('DESCRIPTION:Dust\\nVacuum\r\n');
     entries = [{ ...week, tasks: [{ name: 'Dust' }] }];
     expect(await text()).toContain('SUMMARY:1 task for this week\r\n');
+  });
+
+  it('is in the account’s language, behind its flag (ADR-0041 §1, ADR-0016 §1)', async () => {
+    culture = 'nl-BE';
+    entries = [{ ...week, tasks: [{ template: 'clean-oven' }, { name: 'Afwas' }] }];
+    const calendar = await text(true);
+    expect(calendar).toContain('SUMMARY:2 taken voor deze week\r\n');
+    expect(calendar).toContain('DESCRIPTION:Afwas\\nDe oven poetsen\r\n');
+    expect(await text()).toContain('SUMMARY:2 tasks for this week\r\n');
   });
 
   it('names a task from the catalogue, and the household of someone in more than one', async () => {

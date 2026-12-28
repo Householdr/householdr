@@ -85,7 +85,8 @@ const planned = async (options?: Parameters<typeof plannedHousehold>[1]) => {
   return h;
 };
 
-const seenBy = (h: PlannedHousehold, token: unknown) => ownCalendar({ db, clock: h.clock }, token);
+const seenBy = async (h: PlannedHousehold, token: unknown) =>
+  (await ownCalendar({ db, clock: h.clock }, token))?.entries ?? null;
 
 /** An entry as text: its kind, its tasks, and when. */
 const shown = (entry: CalendarEntry) => {
@@ -113,6 +114,28 @@ describe('ownCalendar (ADR-0041 §1)', () => {
     expect(entries?.every(({ household }) => household === null)).toBe(true);
     // Each under an id of its own.
     expect(new Set(entries?.map(({ id }) => id)).size).toBe(3);
+  });
+
+  it('shows one that comes several times a week on its days (ADR-0038 §1)', async () => {
+    const h = await plannedHousehold(db);
+    await h.task('Dust', 15, 'weekly', week);
+    await h.task('Dinner', 30, 'daily', week);
+    await cook(h, 'weekly');
+    await drafted(h);
+    await giveAll(h, h.alex);
+    await publish(h);
+    const token = await address(h, h.alex);
+    const times =
+      'times Cook 2026-10-14T17:00:00+02:00[Europe/Brussels] 2026-10-14T18:30:00+02:00[Europe/Brussels]';
+    const entries = await seenBy(h, token);
+    expect(entries?.map(shown).sort()).toEqual([
+      ...[12, 13, 14, 15, 16, 17, 18].map(
+        (day) => `days Dinner 2026-10-${String(day)} 2026-10-${String(day + 1)}`,
+      ),
+      times,
+      'week Dust 2026-10-12 2026-10-19',
+    ]);
+    expect(new Set(entries?.map(({ id }) => id)).size).toBe(9);
   });
 
   it('puts one at set times that was carried over with those of any time that week', async () => {

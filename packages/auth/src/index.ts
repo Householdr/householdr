@@ -7,10 +7,17 @@ export {
   prepareAccountEmail,
   type AccountEmail,
   type AccountEmailContext,
+  type EmailToAccount,
   type Warning,
 } from './account-emails';
 export { holdForDeletion } from './account-deletion';
 export { createAuth, type Auth, type AuthSettings } from './auth';
+export {
+  calendarAddressOf,
+  endCalendarAddress,
+  makeCalendarAddress,
+  type CalendarAddress,
+} from './calendar-address';
 export { type Cookie } from './cookies';
 export { deleteForgottenCounts } from './forgotten-counts';
 export { counterKeys, type CounterKey } from './counter-keys';
