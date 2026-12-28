@@ -1910,12 +1910,28 @@
     "note": "Browser tab title of the page that shows who in the household is away when. Householdr is the product name, not translated.",
     "needsReview": ["nl"]
   },
+  "availability.page-title-alone": {
+    "note": "As availability.page-title, for someone who lives alone (ADR-0036 §2).",
+    "needsReview": ["nl"]
+  },
   "availability.title": {
     "note": "Heading of the page that shows who in the household is away when, and the household page's link to it.",
     "needsReview": ["nl"]
   },
+  "availability.title-alone": {
+    "note": "As availability.title, for someone who lives alone: also the text of the link on the household's page (ADR-0036 §2).",
+    "needsReview": ["nl"]
+  },
   "availability.intro": {
     "note": "Introduces the page. Others see only that someone is away, as dates; no reason or place is ever asked (ADR-0018 §3).",
+    "needsReview": ["nl"]
+  },
+  "availability.intro-alone": {
+    "note": "As availability.intro and availability.household-intro, for someone who lives alone (ADR-0036 §2).",
+    "needsReview": ["nl"]
+  },
+  "availability.planned-alone": {
+    "note": "Heading above the list of days away, under the page's title 'Time away', for someone who lives alone (ADR-0036 §2).",
     "needsReview": ["nl"]
   },
   "availability.none": {

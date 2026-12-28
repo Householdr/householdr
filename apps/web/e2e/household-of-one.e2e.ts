@@ -185,3 +185,48 @@ test('someone alone sets up without choosing who does what (§2)', async ({
   await page.getByRole('link', { name: 'Back to the previous step' }).click();
   await expect(page).toHaveURL(`/households/${id}/tasks`);
 });
+
+test('someone alone plans time away in one list, with the dates that were their own (§2)', async ({
+  page,
+  context,
+  baseURL,
+  accounts,
+  account,
+}) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  const today = Temporal.Now.plainDateISO('Europe/Brussels');
+  const plan = async (from: number, to: number) => {
+    const form = page.getByRole('group', { name: 'Plan days away' });
+    await form.getByLabel('First day').fill(today.add({ days: from }).toString());
+    await form.getByLabel('Last day').fill(today.add({ days: to }).toString());
+    await page.getByRole('button', { name: 'Add', exact: true }).last().click();
+    await expect(page.getByText('The days away are added.')).toBeVisible();
+  };
+
+  // As planned for themselves before they lived alone.
+  await forceFlags(context, baseURL, { ...flags, 'household-of-one': false });
+  await signIn(page, account, `/households/${id}`);
+  await page.goto(`/households/${id}/availability`);
+  await plan(20, 25);
+
+  await forceFlags(context, baseURL, flags);
+  await page.goto(`/households/${id}`);
+  await page.getByRole('link', { name: 'Time away' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Time away');
+  await plan(10, 12);
+  const days = page.getByRole('list', { name: 'Planned' }).getByRole('listitem');
+  await expect(days).toHaveCount(2);
+  await expect(page.getByRole('button', { name: 'I can’t' })).toHaveCount(0);
+  await expect(page.getByRole('main')).not.toContainText(/Everyone|together|usually here/);
+  await expectFits(page);
+  await expectAccessible(page, 'time away, alone');
+
+  // By first day: the household's, then their own from before.
+  for (const left of [1, 0]) {
+    await days.last().getByRole('button', { name: 'Remove' }).click();
+    await expect(page.getByText('The days away are removed.')).toBeVisible();
+    await expect(days).toHaveCount(left);
+  }
+  await expect(page.getByText('No days away planned.')).toBeVisible();
+});

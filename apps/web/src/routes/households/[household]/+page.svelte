@@ -608,7 +608,7 @@
       href={resolve('/households/[household]/availability', params)}
       class="flex min-h-11 items-center self-start underline underline-offset-4"
     >
-      {m['availability.title']()}
+      {data.alone ? m['availability.title-alone']() : m['availability.title']()}
     </a>
     <a
       href={resolve('/account')}

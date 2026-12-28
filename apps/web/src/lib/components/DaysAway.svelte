@@ -10,6 +10,11 @@
   import type { AbsenceField } from '@householdr/application';
   import type { Snippet } from 'svelte';
 
+  interface Removing {
+    remove: string;
+    removing: string;
+  }
+
   /**
    * Days away as a list and, for whoever manages them, a form to plan more: the household's time
    * away together, or a member's absences (ADR-0005 §2, §5). Only the days, never a reason, a place
@@ -34,10 +39,14 @@
     owner: string;
     heading: string;
     intro?: string;
-    periods: { id: string; from: string; to: string }[];
+    /** `own` in a household of one: planned as its member's, and removed as such (ADR-0036 §2). */
+    periods: { id: string; from: string; to: string; own?: boolean }[];
     mayManage: boolean;
-    /** The forms' actions, the field that names what is removed, and the words that differ. */
-    actions: { add: string; remove: string; removing: string; legend: string; none: string };
+    /**
+     * The forms' actions, the field that names what is removed, for an `own` period too, and the
+     * words that differ.
+     */
+    actions: Removing & { add: string; own?: Removing; legend: string; none: string };
     /** The fields the server refused for these days (CODE-13). */
     refused: AbsenceField[];
     /** What the last change did to these days (UI-12). */
@@ -79,7 +88,7 @@
 {#if intro}
   <p>{intro}</p>
 {/if}
-{#if mayManage}
+{#if mayManage || actions.own}
   <p role="status" class="wrap-break-word empty:hidden">{status}</p>
 {/if}
 {@render children?.()}
@@ -88,6 +97,7 @@
 {#if periods.length > 0}
   <ul aria-labelledby="away-{owner}" class="flex flex-col divide-y rounded-lg border">
     {#each periods as period (period.id)}
+      {@const { remove, removing } = (period.own && actions.own) || actions}
       <li class="flex flex-wrap items-center justify-between gap-3 p-4">
         <dl id="days-{period.id}" class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
           <dt class="text-muted-foreground">{m['availability.first-day']()}</dt>
@@ -95,9 +105,9 @@
           <dt class="text-muted-foreground">{m['availability.last-day']()}</dt>
           <dd><time datetime={period.to}>{absences.day(period.to)}</time></dd>
         </dl>
-        {#if mayManage}
-          <form method="POST" action={actions.remove} use:enhance>
-            <input type="hidden" name={actions.removing} value={period.id} />
+        {#if mayManage || period.own}
+          <form method="POST" action={remove} use:enhance>
+            <input type="hidden" name={removing} value={period.id} />
             <input type="hidden" name="member" value={owner} />
             <Button type="submit" variant="outline" aria-describedby="days-{period.id}">
               {m['availability.remove']()}
