@@ -6,7 +6,7 @@ import { unfold } from './plan';
 // someone else” (ADR-0006 §2, ADR-0011 §6, UI-11). `plans.e2e.ts` tests that form itself. A phone
 // has only the form.
 
-const flags = { 'sign-in': true, onboarding: true, 'drag-in-draft': true };
+const flags = { 'sign-in': true, onboarding: true };
 
 test.beforeEach(async ({ context, baseURL }) => {
   await forceFlags(context, baseURL, flags);
@@ -327,11 +327,8 @@ test('a draft with a long task name fits 320 px, also with text at 200% (UI-16)'
   }
 });
 
-test('shows nothing of it while its flag is off, nor to a member who isn’t a head', async ({
-  page,
+test('shows nothing of it to a member who isn’t a head', async ({
   browser,
-  context,
-  baseURL,
   accounts,
   account,
 }, testInfo) => {
@@ -340,16 +337,8 @@ test('shows nothing of it while its flag is off, nor to a member who isn’t a h
   const alex = { email: `${testInfo.testId}-alex@example.org`, password: account.password };
   await accounts.add(alex);
   await accounts.addMember(alex.email, id, 'Alex');
-  // So that the task is in Robin's own list, which is open.
-  await accounts.setShare(id, alex.email, 0);
   await accounts.addTask(id, { name: 'Vacuum', duration: 30, frequency: 'weekly' });
   await accounts.draftNextWeek(id);
-  await forceFlags(context, baseURL, { ...flags, 'drag-in-draft': false });
-  await signIn(page, account, `/households/${id}`);
-  await page.goto(`/households/${id}/plan`);
-  await expect(nextWeek(page).getByText('Move to someone else')).toBeVisible();
-  await expect(handles(page)).toHaveCount(0);
-  await expect(hint(page)).toHaveCount(0);
 
   const device = await deviceOf(browser, 'alex', flags);
   try {

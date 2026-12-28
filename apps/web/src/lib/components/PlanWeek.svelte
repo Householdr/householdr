@@ -27,7 +27,6 @@
     takeBack,
     skipFeedback,
     drag,
-    mayDrag,
     heading = $bindable(),
   }: {
     week: ShownWeek;
@@ -53,10 +52,8 @@
     takeBack: (occurrence: string, ...targets: string[]) => Promise<void>;
     /** Takes away the question how a task was, with the focus kept (UI-7). */
     skipFeedback: (completion: string, ...targets: string[]) => void;
-    /** Dragging a draft's tasks to other members, for whoever can. */
+    /** Dragging a draft's tasks to other members, for whoever has a mouse, once its code is there. */
     drag: TaskDrag | undefined;
-    /** Whether whoever has a mouse can, once its code is there. */
-    mayDrag: boolean;
     /** The week's heading, which takes the focus once publishing takes its button with it. */
     heading?: HTMLElement;
   } = $props();
@@ -81,18 +78,16 @@
   {#if week.draft}
     <div class="flex flex-col gap-2 rounded-lg border p-4">
       <p>{week.draft}</p>
-      {#if mayDrag}
-        <!-- Its place is there from the start, so that nothing below it moves under a pointer;
-             not where it never comes, without JavaScript, as far as the browser says so. -->
-        <p
-          class={[
-            'hidden [@media(hover:hover)_and_(pointer:fine)]:block [@media(scripting:none)]:hidden',
-            !dragging && 'invisible',
-          ]}
-        >
-          {m['plan.drag']({ move: m['plan.move']() })}
-        </p>
-      {/if}
+      <!-- Its place is there from the start, so that nothing below it moves under a pointer;
+           not where it never comes, without JavaScript, as far as the browser says so. -->
+      <p
+        class={[
+          'hidden [@media(hover:hover)_and_(pointer:fine)]:block [@media(scripting:none)]:hidden',
+          !dragging && 'invisible',
+        ]}
+      >
+        {m['plan.drag']({ move: m['plan.move']() })}
+      </p>
     </div>
   {/if}
 
