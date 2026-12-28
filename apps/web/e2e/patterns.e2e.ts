@@ -36,6 +36,7 @@ for (const javaScriptEnabled of [true, false]) {
       account,
     }) => {
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
+      await accounts.addProfile(id, 'Kim');
       await signIn(page, account, `/households/${id}`);
       await page.goto(`/households/${id}/availability`);
       await open(page, 'When you’re usually here');
@@ -109,6 +110,7 @@ for (const javaScriptEnabled of [true, false]) {
       account,
     }) => {
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
+      await accounts.addProfile(id, 'Kim');
       await signIn(page, account, `/households/${id}`);
       await page.goto(`/households/${id}/availability`);
       await open(page, 'When you’re usually here');
@@ -123,6 +125,7 @@ for (const javaScriptEnabled of [true, false]) {
 
     test('says what won’t do, and keeps it', async ({ page, accounts, account }) => {
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
+      await accounts.addProfile(id, 'Kim');
       await signIn(page, account, `/households/${id}`);
       await page.goto(`/households/${id}/availability`);
       await open(page, 'When you’re usually here');
@@ -196,6 +199,7 @@ test('fits 320 pixels and text at 200%, and works with the keyboard (UI-7, UI-9)
   account,
 }) => {
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await accounts.addProfile(id, 'Kim');
   await page.setViewportSize({ width: 320, height: 640 });
   await signIn(page, account, `/households/${id}`);
   await page.goto(`/households/${id}/availability`);

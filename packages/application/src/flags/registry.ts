@@ -105,6 +105,13 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
+  'unassign-in-draft': {
+    kind: 'release',
+    description:
+      'A head takes a task of a draft plan away from everyone, with the form that moves it (ADR-0006 §2).',
+    owner: 'Jens',
+    expires: '2027-03-31',
+  },
   'choose-language': {
     kind: 'release',
     description:
@@ -112,10 +119,10 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
-  'household-of-one': {
+  'choose-theme': {
     kind: 'release',
     description:
-      'In a household with one member, everything about dividing work is left out and doesn’t count (ADR-0036).',
+      'Choosing light or dark for this browser on the account page, instead of following the device (ADR-0011 §3).',
     owner: 'Jens',
     expires: '2027-03-31',
   },

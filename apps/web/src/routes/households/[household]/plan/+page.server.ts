@@ -206,7 +206,8 @@ export const actions = {
     return fail(409, { week, problem: 'redraft-gone' as const });
   },
 
-  // A head gives a task to someone else: in a draft, or after publishing (ADR-0006 §2–§3).
+  // A head gives a task to someone else: in a draft, or after publishing (ADR-0006 §2–§3). In a
+  // draft, also to nobody.
   move: async ({ locals, request }) => {
     const context = await householdContext(locals);
     const form = await request.formData();
@@ -214,13 +215,18 @@ export const actions = {
     // Which week's: a task carried over is in this week's plan and in next week's draft.
     const assignment = field(form, 'assignment');
     const member = field(form, 'member');
+    const nobody = locals.flags['unassign-in-draft'] && member === 'nobody';
     const result = await moveAssignment(context, {
       assignment,
       version: Number(form.get('version')),
-      member,
+      member: nobody ? null : member,
       despiteRule: form.get('despiteRule') === 'true',
     });
-    if (result.ok) return { occurrence, assignment, moved: true };
+    if (result.ok) {
+      return nobody
+        ? { occurrence, assignment, unassigned: true }
+        : { occurrence, assignment, moved: true };
+    }
     if (result.error === 'not-allowed') error(403);
     if (result.error === 'invalid') error(400);
     // Not theirs by the task's rules: the head is warned, and can go ahead (ADR-0001 §7).

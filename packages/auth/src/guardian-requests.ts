@@ -7,7 +7,6 @@ import {
   dropRequest,
   membership,
   showsAgain,
-  type Flags,
 } from '@householdr/application';
 import type { GuardianRequestKind, JobQueue, Transaction } from '@householdr/db';
 import { holdForDeletion } from './account-deletion';
@@ -26,13 +25,11 @@ export type AnswerRequestResult =
   | { ok: false; error: 'lapsed' }
   /** Over already, or not theirs to answer. */
   | { ok: false; error: 'not-found' }
+  /** Not while the child is taking the account over, which leaves the request open (ADR-0043 §5). */
+  | { ok: false; error: 'taking-over' }
   | { ok: false; error: 'not-recent' };
 
-/** What answering takes, with the flags for what becomes of the tasks of a profile it deletes. */
-interface AnsweringContext extends SessionsContext {
-  queue: JobQueue;
-  flags?: Flags;
-}
+type AnsweringContext = SessionsContext & { queue: JobQueue };
 
 /**
  * Answers a request for the guardian signed in, and carries it out once every other guardian agreed,
@@ -56,6 +53,7 @@ export async function answerRequest(
   const result = await carryOut(context, answer.request);
   if (result.ok) return { ok: true, done: kind };
   if (result.error === 'guarded') return { ok: true, done: 'waiting' };
+  if (result.error === 'taking-over') return { ok: false, error: 'taking-over' };
   // Withdrawn, refused or carried out at that very moment, or it can't be any more.
   return { ok: false, error: (await dropRequest(db, id)) ? 'lapsed' : 'not-found' };
 }
@@ -64,7 +62,7 @@ type Request = Extract<Awaited<ReturnType<typeof answerGuardians>>, { refused: f
 
 /** Does what `request` asks as the one who asked, if every other guardian agreed by now. */
 async function carryOut(
-  { db, clock, queue, flags }: AnsweringContext,
+  { db, clock, queue }: AnsweringContext,
   request: Request,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   // Whoever asked confirmed it is them when they did, if doing it takes that.
@@ -96,5 +94,5 @@ async function carryOut(
   const byHead = { ...asAsked, householdId, member };
   return request.kind === 'profile.correct'
     ? correctAsAgreed(byHead, { member: memberId, name, birthDate })
-    : deleteProfile({ ...byHead, flags }, { member: memberId });
+    : deleteProfile(byHead, { member: memberId });
 }

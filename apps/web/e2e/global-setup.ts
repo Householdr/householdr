@@ -11,6 +11,8 @@ import { addressHeader, protocolHeader } from './proxy';
 export const termsUrl = 'https://householdr.example.org/terms';
 /** And its privacy policy (ADR-0012 §9). */
 export const privacyUrl = 'https://householdr.example.org/privacy';
+/** And its accessibility statement (ADR-0011 §9). */
+export const accessibilityUrl = 'https://householdr.example.org/accessibility';
 
 /**
  * Starts the test build (`pnpm build:test`) and the built worker on a fresh database, and returns
@@ -46,6 +48,7 @@ export default async function startServer(config: FullConfig) {
       TERMS_URL: termsUrl,
       TERMS_VERSION: '2026-10-01',
       PRIVACY_URL: privacyUrl,
+      ACCESSIBILITY_URL: accessibilityUrl,
       // A key of its own for two-factor secrets, as every instance has (ADR-0017 §7).
       TOTP_ENCRYPTION_KEYS: `1:${totpKey}`,
       TOTP_ENCRYPTION_KEY_CURRENT: '1',

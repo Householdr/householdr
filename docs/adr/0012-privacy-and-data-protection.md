@@ -79,6 +79,11 @@ touches it, and how people exercise their rights.
   > like the other, and lasts as long as they can: **90 days**. The names it lets the sign-in page show
   > are read on the server each time, never kept on the device. With a session is kept whether it was
   > **opened by a tap**, as that says a guardian's approval no longer counts there.
+
+  > **Clarification (2026-12-28):** someone who chooses **light or dark** themselves
+  > ([ADR-0011](0011-accessibility-and-responsive-baseline.md) §3, clarification) gets one more. It
+  > holds only that word, for **a year** from choosing it, and goes once they follow the device
+  > again. Nothing about it is stored with their account.
 - **Data stays in the EU/EEA.** The hosting ADR picks a provider within that constraint.
 
 ### 2. What is stored, why, and on what basis

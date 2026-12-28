@@ -79,6 +79,14 @@ export async function resetLink(address: string) {
   return link;
 }
 
+/** The link to choose how to sign in, in the e-mail to `address` once the account is the child's own. */
+export async function takenOverLink(address: string) {
+  const text = await mailTo(address, 'Your Householdr account is your own now');
+  const link = resetLinkPattern.exec(text)?.[0];
+  if (!link) throw new Error(`No link in: ${text}`);
+  return link;
+}
+
 /** A link to confirm a new address, in an e-mail's text. */
 const emailChangeLinkPattern = /https?:\/\/\S+\/change-email\/\S+/;
 
@@ -86,6 +94,20 @@ const emailChangeLinkPattern = /https?:\/\/\S+\/change-email\/\S+/;
 export async function emailChangeLink(address: string) {
   const text = await mailTo(address, 'Confirm your new e-mail address for Householdr');
   const link = emailChangeLinkPattern.exec(text)?.[0];
+  if (!link) throw new Error(`No link in: ${text}`);
+  return link;
+}
+
+/** The subject of the e-mail that a child's account becomes their own, which names the day. */
+const takeOverSubject = /^Your Householdr account becomes your own on /;
+
+/** A link to stop taking a child's account over, in an e-mail's text. */
+const stopTakeOverLinkPattern = /https?:\/\/\S+\/stop-take-over\/\S+/;
+
+/** The link to stop it in the e-mail to the new address `address`, waiting for it to arrive. */
+export async function stopTakeOverLink(address: string) {
+  const text = await mailTo(address, takeOverSubject);
+  const link = stopTakeOverLinkPattern.exec(text)?.[0];
   if (!link) throw new Error(`No link in: ${text}`);
   return link;
 }
