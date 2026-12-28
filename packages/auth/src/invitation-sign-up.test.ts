@@ -4,7 +4,9 @@ import {
   invite,
   membership,
   revokeInvitation,
+  type Flags,
 } from '@householdr/application';
+import { settableFlags } from '@householdr/application/testing';
 import { accounts, inHousehold, members, passkeys, sessions } from '@householdr/db';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -102,16 +104,22 @@ const join = async (
   invitationToken: string | undefined,
   input: Record<string, unknown> = fields,
   {
+    flags,
     between,
     authenticator = testAuthenticator(),
-  }: { between?: () => Promise<unknown>; authenticator?: TestAuthenticator } = {},
+  }: {
+    flags?: Flags;
+    between?: () => Promise<unknown>;
+    authenticator?: TestAuthenticator;
+  } = {},
 ) => {
-  const started = await invitationPasskeyOptions(context, signUpToken, invitationToken, input);
+  const joining = { ...context, ...(flags && { flags }) };
+  const started = await invitationPasskeyOptions(joining, signUpToken, invitationToken, input);
   if (!started.ok) return started;
   const response = authenticator.register(started.options as CreationOptions, site);
   await between?.();
   return joinWithPasskey(
-    context,
+    joining,
     signUpToken,
     invitationToken,
     headersWith(...started.cookies),
@@ -170,6 +178,18 @@ describe('joining with a new account (ADR-0010 §1, §5)', () => {
       ok: false,
       error: 'invitation',
     });
+  });
+
+  it('gives the account the language they chose, once it is offered (ADR-0016 §1, §2)', async () => {
+    const { invitation } = await household();
+    const email = newAddress();
+    const token = await signUpLinkTo(context, email);
+    const inDutch = { ...fields, language: 'nl' };
+    // Not while its flag is off (CODE-20).
+    expect(await join(token, invitation, inDutch)).toMatchObject({ fields: ['language'] });
+    const flags = settableFlags({ 'choose-language': true });
+    expect(await join(token, invitation, inDutch, { flags })).toMatchObject({ ok: true });
+    expect(await accountAt(email)).toMatchObject({ culture: 'nl-BE' });
   });
 
   it('says what isn’t valid before a passkey is made', async () => {

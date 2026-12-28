@@ -1,4 +1,5 @@
 import { addAdult, createHousehold, invite, membership } from '@householdr/application';
+import { settableFlags } from '@householdr/application/testing';
 import type { InvitationSignUpContext } from '@householdr/auth';
 import { createTestAccount, signUpLinkTo, testSignInContext } from '@householdr/auth/testing';
 import { isActionFailure, isHttpError, isRedirect } from '@sveltejs/kit';
@@ -25,20 +26,21 @@ const newAccount = () =>
   });
 
 /** Ash Lane, its head's account, and a link for Kim's profile there. */
-const invited = async () => {
+const invited = async (language = 'en') => {
   const head = await newAccount();
   const created = await createHousehold(
     {
       db: test.context.db,
       actor: { account: head, twoFactor: true },
       account: { id: head, managed: false, guardians: [] },
+      flags: settableFlags({ 'choose-language': true }),
     },
     {
       name: 'Ash Lane',
       headName: 'Robin',
       country: 'BE',
       timeZone: 'Europe/Brussels',
-      language: 'en',
+      language,
       weekStartDay: 1,
       adult: true,
     },
@@ -128,6 +130,18 @@ describe('the invitation page (ADR-0010 §5)', () => {
     // Signed in, the account accepts as it is.
     const signedIn = request(token, await newAccount(), true, signUpToken);
     expect(await opened(signedIn.event)).toMatchObject({ signUp: null });
+  });
+
+  it('starts the account with the household’s language, once it is offered (ADR-0016 §1, §2)', async () => {
+    const { token } = await invited('nl');
+    const signUpToken = await signUpLinkTo(test.context, 'dutch@example.org');
+    const { event } = request(token, undefined, true, signUpToken);
+    expect(await opened(event)).toMatchObject({ signUp: { languages: ['en'], language: 'en' } });
+    const flags = { ...event.locals.flags, 'choose-language': true };
+    const offered = { ...event, locals: { ...event.locals, flags } };
+    expect(await opened(offered)).toMatchObject({
+      signUp: { languages: ['en', 'nl'], language: 'nl' },
+    });
   });
 
   it('links to the instance’s terms for the new account to accept, where it has them (ADR-0010 §1, clarification)', async () => {

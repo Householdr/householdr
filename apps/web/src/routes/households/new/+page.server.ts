@@ -7,6 +7,7 @@ import {
 import { offersTwoFactor } from '@householdr/auth';
 import { error, fail, redirect } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
+import { flagsOf } from '#lib/server/flags-of.js';
 import { recoveryWaitDays } from '#lib/server/recovery-wait.js';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -16,7 +17,7 @@ async function ownContext(locals: App.Locals) {
   if (!locals.flags.onboarding) error(404);
   if (!locals.session) redirect(303, '/sign-in');
   const { db, clock, terms } = await authContext();
-  return { db, clock, terms, account: locals.session.accountId };
+  return { db, clock, terms, account: locals.session.accountId, flags: flagsOf(locals) };
 }
 
 /**
@@ -37,7 +38,7 @@ export const load = (async ({ locals }) => {
         }
       : null,
     // The languages a household can have (ADR-0016 §1, §2).
-    languages: offeredLanguages,
+    languages: offeredLanguages(flagsOf(locals)),
     waitDays: await recoveryWaitDays(locals),
     twoFactorOffered: locals.flags['two-factor'] && (await offersTwoFactor(await authContext())),
   };
