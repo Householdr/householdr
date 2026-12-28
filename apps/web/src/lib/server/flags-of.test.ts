@@ -1,6 +1,7 @@
 import type { Flags } from '@householdr/application';
 import { describe, expect, it, vi } from 'vitest';
 import { actions as accountDelete } from '../../routes/account/delete/+page.server';
+import { actions as approvals } from '../../routes/households/[household]/approvals/+page.server';
 import { actions as availability } from '../../routes/households/[household]/availability/+page.server';
 import { actions as leave } from '../../routes/households/[household]/leave/+page.server';
 import { actions as profileDelete } from '../../routes/households/[household]/members/[member]/delete/+page.server';
@@ -27,6 +28,8 @@ vi.mock('@householdr/application', async (original) => {
     draftPlan: stop,
     startHousehold: stop,
     reportUnavailable: stop,
+    completeOccurrence: stop,
+    undoCompletion: stop,
     leaveHousehold: stop,
     removeMember: stop,
     deleteProfile: stop,
@@ -43,6 +46,10 @@ const routes: [string, (event: never) => Promise<unknown>][] = [
   ['drafting a plan again', plan.redraft],
   ['starting', start.default],
   ['“I can’t today”', availability.unavailable],
+  ['doing a task', plan.complete],
+  ['doing a task for others', plan.completeBy],
+  ['taking it back', plan.undo],
+  ['saying it wasn’t done', approvals.notDone],
   ['leaving', leave.default],
   ['removing a member', remove.default],
   ['deleting a profile', profileDelete.default],
@@ -53,7 +60,7 @@ describe('the request’s flags', () => {
   it.each(routes)('reach %s', async (_, action) => {
     const event = {
       locals: {
-        flags: { 'sign-in': true, 'tasks-own-days': true },
+        flags: { 'sign-in': true, 'tasks-own-days': true, 'child-approval': true },
         session: { id: 'session', accountId: 'account' },
         membership: { householdId: 'household', member: { id: 'member' } },
       },
