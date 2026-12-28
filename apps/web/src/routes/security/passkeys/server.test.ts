@@ -52,6 +52,7 @@ const on = {
   'offline-completions': false,
   'live-updates': true,
   'calendar-address': false,
+  'unassign-in-draft': false,
   'choose-language': false,
   'push-notifications': true,
   'morning-email': true,

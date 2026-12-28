@@ -2442,6 +2442,10 @@
     "note": "Why nobody has a task, for heads: whoever had the task it goes with isn't available (ADR-0001 §7, clarification).",
     "needsReview": ["nl"]
   },
+  "plan.cause.unassigned-by-head": {
+    "note": "Why nobody has a task, for heads: a head chose Nobody for it in the draft (ADR-0006 §2, clarification).",
+    "needsReview": ["nl"]
+  },
   "plan.back": {
     "note": "Link from the plan back to the household's page. {household} is the household's name.",
     "needsReview": ["nl"]
@@ -4222,6 +4226,10 @@
     "note": "Heading of the list of members a head can give a task to.",
     "needsReview": ["nl"]
   },
+  "plan.move-nobody": {
+    "note": "Last choice in the list of members a head can give a task of a draft plan to: it is taken away from everyone (ADR-0006 §2).",
+    "needsReview": ["nl"]
+  },
   "plan.move-button": {
     "note": "Button that gives the task to the member chosen.",
     "needsReview": ["nl"]
@@ -4232,6 +4240,10 @@
   },
   "plan.moved": {
     "note": "Status once a head moved a task to someone else. {task} is the task's name.",
+    "needsReview": ["nl"]
+  },
+  "plan.unassigned-now": {
+    "note": "Status once a head took a task of a draft plan away from everyone. {task} is the task's name.",
     "needsReview": ["nl"]
   },
   "plan.move-failed": {

@@ -21,6 +21,7 @@ import { settlePlanWeek } from '../ledger/settle-plan-week';
 import { remindersOf } from '../notifications/reminders';
 import { listTasks } from '../tasks/list-tasks';
 import { draftPlan } from './draft-plan';
+import { moveAssignment } from './move-assignment';
 import { publishPlan } from './publish-plan';
 import { plannedHousehold } from './testing';
 import { viewPlan } from './view-plan';
@@ -113,6 +114,23 @@ const binsOnMonday = async (h: Household) => {
 };
 
 describe('what counts for the only member (ADR-0036 §2)', () => {
+  it('leaves nothing with nobody: what a head took away before is theirs', async () => {
+    const h = await household();
+    await h.task('Vacuum', 30, 'weekly', '2026-10-14');
+    await drafted(h, week1);
+    const nobody = async () => {
+      const [row] = await h.inIt((tx) => tx.query.assignments.findMany());
+      if (!row) throw new Error('No vacuuming');
+      return moveAssignment(h.head, { assignment: row.id, version: row.version, member: null });
+    };
+    expect(await nobody()).toEqual({ ok: true });
+    expect(await h.whose(week1)).toEqual([['Vacuum', '2026-10-14', 'unassigned by head']]);
+    await h.inIt((tx) => tx.delete(members).where(eq(members.id, h.alex)));
+    expect(await draftPlan(h.head, { week: week1 })).toMatchObject({ ok: true });
+    expect(await h.whose(week1)).toEqual([['Vacuum', '2026-10-14', 'Robin']]);
+    expect(await nobody()).toEqual({ ok: false, error: 'not-movable' });
+  });
+
   it('gives them every task, whatever their share and who may do it', async () => {
     const h = await alone();
     const vacuum = await h.task('Vacuum', 30, 'weekly', '2026-10-12');
