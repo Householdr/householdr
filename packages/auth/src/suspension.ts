@@ -12,7 +12,6 @@ import {
   accounts,
   accountSuspended,
   dataExports,
-  sessions,
   suspensionReasons,
   suspensions,
   verifications,
@@ -23,6 +22,7 @@ import { and, eq, isNull, lt, lte } from 'drizzle-orm';
 import * as v from 'valibot';
 import { forgetEmailChanges } from './account-emails';
 import { holdAccount } from './holds';
+import { endSessions } from './sessions';
 
 // Suspending an account, and lifting that, by the operator (ADR-0018 §8, clarifications; ADR-0030 §4).
 
@@ -98,7 +98,7 @@ export async function suspendAccount(
         .where(
           and(eq(verifications.purpose, 'password-reset'), eq(verifications.value, accountId)),
         );
-      await tx.delete(sessions).where(eq(sessions.userId, accountId));
+      await endSessions(tx, accountId);
       await tx.delete(dataExports).where(eq(dataExports.accountId, accountId));
       const result = { ok: true, accountId, effects } as const;
       if (preview) throw new OnlyPreview(result);
@@ -166,7 +166,7 @@ export async function liftSuspension(
         .set({ lastUsedOn: utcDay(clock), ...unwarned })
         .where(eq(accounts.id, found.id));
       // None is left but one that started just as it was suspended.
-      await tx.delete(sessions).where(eq(sessions.userId, found.id));
+      await endSessions(tx, found.id);
     });
     return { ok: true, accountId: found.id };
   });

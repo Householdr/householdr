@@ -28,6 +28,7 @@ import { suspendAccount } from './suspension';
 import {
   addTestPasskey,
   createTestAccount,
+  giveTestCalendar,
   giveTestRecoveryCodes,
   lastTestRecoveryCode,
   startTestQueue,
@@ -108,6 +109,7 @@ const expired = { ok: false, error: 'expired' };
 describe('getting back in with a recovery code (ADR-0030 §1)', () => {
   it('sets a new password, ends every session and e-mails the address', async () => {
     const { id, email, codes } = await person();
+    const hasCalendar = await giveTestCalendar(context.db, id);
     const token = await tokenFor(email.toUpperCase(), codes[0]?.toLowerCase());
     expect(await resetLink(context, token)).toEqual({ email, code: null, undoes: false });
     // Nothing changed yet, so who stops here loses nothing.
@@ -120,6 +122,7 @@ describe('getting back in with a recovery code (ADR-0030 §1)', () => {
     expect(await setNewPassword(context, { token, password: newPassword }, here)).toEqual({
       ok: true,
     });
+    expect(await hasCalendar()).toBe(false);
     // Only the browser it was set in is known from here on (ADR-0010 §2, clarification).
     const after = await known();
     expect(after).toHaveLength(1);
@@ -163,8 +166,10 @@ describe('getting back in with a recovery code (ADR-0030 §1)', () => {
       site,
     );
     const headers = headersWith(...started.cookies);
+    const hasCalendar = await giveTestCalendar(context.db, id);
     const added = await recoverWithPasskey(context, token, headers, { response }, client);
     if (!added.ok) throw new Error(added.error);
+    expect(await hasCalendar()).toBe(false);
     // It was the last one, so there are ten new ones.
     expect(added.recoveryCodes).toHaveLength(10);
     expect(await standing(id)).toEqual({
@@ -380,6 +385,7 @@ describe('the 7 days after a recovery with a code (ADR-0030 §2)', () => {
     const token = await linkFor(id, email);
     // Its page says so first.
     expect(await resetLink(context, token)).toEqual({ email, code: null, undoes: true });
+    const hasCalendar = await giveTestCalendar(context.db, id);
     const result = await setNewPassword(
       context,
       { token, password: 'one of my own again' },
@@ -387,6 +393,7 @@ describe('the 7 days after a recovery with a code (ADR-0030 §2)', () => {
     );
     if (!result.ok) throw new Error(result.error);
     expect(result.recoveryCodes).toHaveLength(10);
+    expect(await hasCalendar()).toBe(false);
     // The one from before is still there, and only that one.
     expect(await passkeysOf(id)).toEqual(own);
     expect(await waitOf(id)).toEqual({ since: null, until: null });
@@ -408,9 +415,11 @@ describe('the 7 days after a recovery with a code (ADR-0030 §2)', () => {
       site,
     );
     const headers = headersWith(...started.cookies);
+    const hasCalendar = await giveTestCalendar(context.db, id);
     const added = await recoverWithPasskey(context, token, headers, { response }, client);
     if (!added.ok) throw new Error(added.error);
     expect(added.recoveryCodes).toHaveLength(10);
+    expect(await hasCalendar()).toBe(false);
     const left = await passkeysOf(id);
     expect(left).toHaveLength(2);
     expect(left).toEqual(expect.arrayContaining(own));

@@ -6649,5 +6649,13 @@
   "approvals.week-over": {
     "note": "Why, when Not done comes after the end of the task's week.",
     "needsReview": ["nl"]
+  },
+  "own-calendar.week-tasks": {
+    "note": "Name of an entry that lasts all week, in the member's own calendar app: their tasks that can be done any time that week. The entry lists the tasks' names below it.",
+    "needsReview": ["nl"]
+  },
+  "own-calendar.in-household": {
+    "note": "Name of an entry in the member's own calendar app when they belong to more than one household. {name} is a task's name, or how many tasks the week has.",
+    "needsReview": ["nl"]
   }
 }

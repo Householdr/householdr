@@ -84,6 +84,13 @@ export const flags = {
       'The plan, the household’s page and its settings follow what others change while they are open, over one connection per page (ADR-0019 §1–§4). While it is off, no page opens one, those open end within 25 seconds, and a page shows what changed when it next loads.',
     owner: 'Jens',
   },
+  'calendar-address': {
+    kind: 'release',
+    description:
+      'An adult’s own tasks in their calendar app, at a private address it fetches (ADR-0041).',
+    owner: 'Jens',
+    expires: '2027-03-31',
+  },
   'drag-in-draft': {
     kind: 'release',
     description:

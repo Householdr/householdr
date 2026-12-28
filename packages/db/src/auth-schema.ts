@@ -575,6 +575,20 @@ export const unsubscribeTokens = auth.table(
 );
 
 /**
+ * The address of an account's own calendar, which its calendar app fetches (ADR-0041 §2): its token's
+ * hash, as only the page that made it ever shows it. It works until it is ended, also whenever the
+ * account's other devices are all signed out.
+ */
+export const calendarAddresses = auth.table('calendar_addresses', {
+  accountId: uuid()
+    .primaryKey()
+    .references(() => accounts.id, { onDelete: 'cascade' }),
+  tokenHash: text().notNull().unique('calendar_addresses_token_hash'),
+  /** The day it was made, in UTC. */
+  madeOn: date().notNull(),
+});
+
+/**
  * An account's export, *Download my data* (ADR-0012 §6, clarification): one at a time, kept 24 hours
  * (§5). Only the account itself, signed in, can download it.
  */
