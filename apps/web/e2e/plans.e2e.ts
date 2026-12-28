@@ -205,6 +205,52 @@ for (const javaScriptEnabled of [true, false]) {
       }
     });
 
+    test('a head takes a task of the draft away from everyone (ADR-0006 §2)', async ({
+      page,
+      accounts,
+      account,
+      context,
+      baseURL,
+    }, testInfo) => {
+      await forceFlags(context, baseURL, { ...flags, 'unassign-in-draft': true });
+      await accounts.addSecondFactor(account.email);
+      const id = await accounts.addHousehold(account.email, 'Ash Lane');
+      const alex = { email: `${testInfo.testId}-alex@example.org`, password: account.password };
+      await accounts.add(alex);
+      await accounts.addMember(alex.email, id, 'Alex');
+      await accounts.setShare(id, alex.email, 0);
+      await accounts.addTask(id, { name: 'Vacuum', duration: 30, frequency: 'weekly' });
+      await accounts.draftNextWeek(id);
+      await signIn(page, account, `/households/${id}`);
+      await openPlan(page, id);
+      const week = page.getByRole('region', { name: /^Next week: / });
+      const robins = week.getByRole('region', { name: 'Robin (you)' }).getByRole('listitem');
+      await robins.getByText('Move to someone else').click();
+      await robins.getByRole('radio', { name: 'Nobody' }).check();
+      await robins.getByRole('button', { name: /^Move: Vacuum, / }).click();
+
+      await expect(week.getByRole('status')).toHaveText('Vacuum isn’t given to anyone now.');
+      await expect(robins).toHaveCount(0);
+      const nobodys = week.getByRole('region', { name: 'Not given to anyone' });
+      await expect(nobodys.getByRole('listitem')).toContainText(
+        'A head took it away from everyone.',
+      );
+      if (javaScriptEnabled) {
+        await expect(nobodys.locator('summary')).toBeFocused();
+        await expectAccessible(page, 'taken away from everyone');
+      }
+
+      // Drafting it again leaves it there; a head can give it to someone.
+      await week.getByRole('button', { name: 'Draft it again' }).click();
+      await expect(nobodys.getByRole('listitem')).toHaveCount(1);
+      await nobodys.getByText('Move to someone else').click();
+      await expect(nobodys.getByRole('radio', { name: 'Nobody' })).toHaveCount(0);
+      await nobodys.getByRole('radio', { name: 'Alex' }).check();
+      await nobodys.getByRole('button', { name: /^Move: Vacuum, / }).click();
+      await expect(week.getByRole('status')).toHaveText('Vacuum is moved.');
+      await expect(nobodys).toHaveCount(0);
+    });
+
     test('a head is warned that a task is never someone’s, and can move it anyway (ADR-0001 §7)', async ({
       page,
       accounts,

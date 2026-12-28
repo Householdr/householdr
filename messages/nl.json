@@ -749,6 +749,7 @@
   "plan.cause.nobody-eligible": "Niemand kan het dan doen: iedereen is weg of mag het niet doen.",
   "plan.cause.bound-member-not-eligible": "Wie het altijd krijgt, kan het dan niet doen.",
   "plan.cause.linked-member-not-eligible": "Wie de taak had waar het bij hoort, kan het dan niet doen.",
+  "plan.cause.unassigned-by-head": "Een hoofd haalde het bij iedereen weg.",
   "plan.back": "Terug naar {household}",
   "plan.points": [
     {
@@ -1478,10 +1479,12 @@
   "leave.submit-closes": "Vertrekken en het huishouden sluiten",
   "plan.move": "Aan iemand anders geven",
   "plan.move-to": "Wie doet het?",
+  "plan.move-nobody": "Niemand",
   "plan.move-button": "Geven",
   "plan.move-label": "Geven: {task}, {day}",
   "plan.drag": "Met een muis kun je een taak ook bij de puntjes naar de lijst van iemand anders slepen, in plaats van “{move}”.",
   "plan.moved": "{task} is aan iemand anders gegeven.",
+  "plan.unassigned-now": "{task} is nu niet toegewezen.",
   "plan.move-failed": "Aan iemand anders geven is niet gelukt",
   "plan.move-changed": "{task} is veranderd sinds je de planning opende. De planning toont de taak zoals die nu is.",
   "plan.not-movable": "{task} kan niet meer aan iemand anders gegeven worden: de taak is gedaan, of de week is voorbij.",

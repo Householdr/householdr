@@ -19,6 +19,7 @@ const flags = {
   'children-accounts': true,
   'offline-completions': true,
   'drag-in-draft': true,
+  'unassign-in-draft': true,
   'calendar-address': true,
   'choose-language': true,
 };
