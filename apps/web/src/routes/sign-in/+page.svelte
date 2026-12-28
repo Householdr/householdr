@@ -6,6 +6,7 @@
   import { afterSignIn, onTheWayBack } from '#lib/after-sign-in.js';
   import ChildrenHere from '#lib/components/ChildrenHere.svelte';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
+  import LanguageChoice from '#lib/components/LanguageChoice.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { Input } from '#lib/components/ui/input/index.js';
   import { Label } from '#lib/components/ui/label/index.js';
@@ -143,5 +144,8 @@
     >
       {m['sign-in.create-household']()}
     </a>
+  {/if}
+  {#if data.flags['choose-language']}
+    <LanguageChoice action={onTheWayBack(resolve('/language'), page.url)} current={data.language} />
   {/if}
 </main>

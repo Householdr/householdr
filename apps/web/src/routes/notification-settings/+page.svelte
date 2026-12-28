@@ -35,7 +35,6 @@
     <NotificationSettingsForm
       preferences={data.preferences}
       offered={data.offered}
-      offersSummary={data.offersSummary}
       {form}
       locale={data.locale}
       children={data.flags['children-accounts']}

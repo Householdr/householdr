@@ -715,7 +715,10 @@
     {
       "declarations": ["input count", "local countPlural = count: plural"],
       "selectors": ["countPlural"],
-      "match": { "countPlural=one": "{count} task", "countPlural=other": "{count} tasks" }
+      "match": {
+        "countPlural=one": "{count} task",
+        "countPlural=other": "{count} tasks"
+      }
     }
   ],
   "plan.list-done": "{done} of {count} done",
@@ -1059,6 +1062,7 @@
   "email.morning.reminders": "Your tasks at set times in {household}:",
   "email.morning.reminders-of-others": "Tasks at set times in {household} of someone whose reminders you get:",
   "email.morning.task-of": "{member} – {task}: from {from} until {to}.",
+  "email.morning.task-of-in-day": "{member} – {task}: {day}, from {from} to {to}.",
   "email.morning.intro": "New for you in {household}:",
   "email.morning.list": "See your notifications from this household",
   "email.morning.why": "You get this e-mail because you chose e-mail for what it tells you, or because push notifications don’t reach you.",
@@ -1066,6 +1070,7 @@
   "email.same-day.subject-swap": "{household}: a swap waits for your answer",
   "email.same-day.subject-task": "{household}: a task in your plan is coming up",
   "email.same-day.task": "{task}: from {from} until {to}.",
+  "email.same-day.task-in-day": "{task}: {day}, from {from} to {to}.",
   "email.same-day.plan": "Open the plan",
   "email.summary.intro": "Your tasks in {household} for {days}:",
   "email.summary.day": "{task}: {day}.",
@@ -2438,6 +2443,14 @@
   "email.calendar-address-made.not-you": "Wasn’t it you? Then choose “End the address” on your account page. From then on, nobody can read your tasks with it.",
   "email.calendar-address-made.action": "Go to your account",
   "email.calendar-address-made.account": "Someone else may be signed in to your account too. On the security page, change your password if you have one, remove any passkeys you don’t recognise, and sign out all other devices.",
+  "language.title": "Language",
+  "account.country-hint": "For how dates, times and numbers are written. It changes nothing in your households.",
+  "account.save-language": "Save your language and country",
+  "account.language-saved": "Your language and country are saved.",
+  "account.language-failed": "Your language and country weren’t saved",
+  "account.language-invalid": "Choose a language and a country from the lists.",
+  "account.language-conflict": "Your account was changed on another device a moment ago, so this wasn’t saved. Check your choice and save it again if you want it.",
+  "account.language-now": "Now: {language}, {country}",
   "take-over.intro-adult": "You’re 18, so your parents or guardians no longer manage this account. Give it your own e-mail address to run it yourself. Devices and passkeys added earlier keep working until you confirm that address, which signs them all out. Your household stays as it is.",
   "take-over.shared": "Others use this device too. They can open your account here until you confirm that address.",
   "take-over.no-passkey": "Without a passkey, you can’t confirm here that it’s you. Ask a head of your household to invite you again. Once you have the link, sign out on this device first and then open it: you make a new account and keep your place in the household. Are you in no household? Then ask whoever runs this Householdr for help.",

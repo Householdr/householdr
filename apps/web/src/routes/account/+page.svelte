@@ -1,6 +1,7 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
   import CalendarAddress from '#lib/components/CalendarAddress.svelte';
+  import CultureChoice from '#lib/components/CultureChoice.svelte';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
   import PrivacyLink from '#lib/components/PrivacyLink.svelte';
@@ -82,6 +83,16 @@
     >
       {m['account.change-email']()}
     </a>
+  {/if}
+
+  {#if data.culture}
+    <CultureChoice
+      culture={data.culture}
+      version={data.details.version}
+      saved={data.cultureSaved && !form}
+      refused={form?.culture}
+      locale={data.locale}
+    />
   {/if}
 
   {#if former.households.length > 0 || former.problem}

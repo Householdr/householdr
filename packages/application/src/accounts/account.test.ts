@@ -87,7 +87,7 @@ describe('what a managed account may do itself (TEST-4, ADR-0010 §7)', () => {
     const context = { db, account: await managedTestAccount(db) };
     expect(await accountDetailsOf(context)).toEqual({
       ok: true,
-      details: { name: 'Mia', email: null, version: 1 },
+      details: { name: 'Mia', email: null, culture: 'en-BE', version: 1 },
     });
     expect(await changeAccountName(context, { name: 'Mia P', version: 1 })).toEqual({ ok: true });
     const conflict = await changeAccountName(context, { name: 'Mia', version: 1 });

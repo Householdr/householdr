@@ -245,6 +245,13 @@ messages, re-engagement nudges ("we miss you"), and promotional **push** notific
 > - It leaves out what no e-mail may tell that day (clarification of 2026-12-22: work that a leave
 >   moves). With nothing left to do, it doesn't come.
 
+> **Clarification (2026-12-28):** in that summary, a task says *any day* whenever it can be done any
+> day of its week ([ADR-0004](0004-recurrence-schedules.md) §4), so that it doesn't look due on the
+> day it is planned for. One that comes several times that week belongs to its days, and says its day
+> ([ADR-0038](0038-tasks-that-come-several-times-a-week.md) §1). This replaces the part of the
+> clarification above that has every task without set times say its day, unless it comes from an
+> earlier week.
+
 ### 3. Preferences
 
 - Each member chooses, for each category, **how they receive it**: by push, by e-mail, both, or only

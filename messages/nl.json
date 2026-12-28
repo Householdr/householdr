@@ -715,7 +715,10 @@
     {
       "declarations": ["input count", "local countPlural = count: plural"],
       "selectors": ["countPlural"],
-      "match": { "countPlural=one": "{count} taak", "countPlural=other": "{count} taken" }
+      "match": {
+        "countPlural=one": "{count} taak",
+        "countPlural=other": "{count} taken"
+      }
     }
   ],
   "plan.list-done": "{done} van {count} gedaan",
@@ -1059,6 +1062,7 @@
   "email.morning.reminders": "Je taken op vaste tijden in {household}:",
   "email.morning.reminders-of-others": "Taken op vaste tijden in {household} van iemand van wie jij de herinneringen krijgt:",
   "email.morning.task-of": "{member} – {task}: van {from} tot {to}.",
+  "email.morning.task-of-in-day": "{member} – {task}: {day}, van {from} tot {to}.",
   "email.morning.intro": "Nieuw voor jou in {household}:",
   "email.morning.list": "Je meldingen van dit huishouden bekijken",
   "email.morning.why": "Je krijgt deze e-mail omdat je e-mail koos voor wat erin staat, of omdat pushmeldingen je niet bereiken.",
@@ -1066,6 +1070,7 @@
   "email.same-day.subject-swap": "{household}: een ruil wacht op je antwoord",
   "email.same-day.subject-task": "{household}: binnenkort is er een taak uit je planning te doen",
   "email.same-day.task": "{task}: van {from} tot {to}.",
+  "email.same-day.task-in-day": "{task}: {day}, van {from} tot {to}.",
   "email.same-day.plan": "De planning openen",
   "email.summary.intro": "Je taken in {household} voor {days}:",
   "email.summary.day": "{task}: {day}.",
@@ -2438,6 +2443,14 @@
   "email.calendar-address-made.not-you": "Was jij het niet? Kies dan “Het adres beëindigen” op je accountpagina. Vanaf dan kan niemand je taken er nog mee lezen.",
   "email.calendar-address-made.action": "Naar je account",
   "email.calendar-address-made.account": "Misschien is iemand anders ook ingelogd op je account. Wijzig op de beveiligingspagina je wachtwoord als je er een hebt, verwijder passkeys die je niet herkent en kies “Uitloggen op alle andere apparaten”.",
+  "language.title": "Taal",
+  "account.country-hint": "Voor hoe datums, tijden en getallen geschreven worden. In je huishoudens verandert er niets door.",
+  "account.save-language": "Je taal en land bewaren",
+  "account.language-saved": "Je taal en land zijn bewaard.",
+  "account.language-failed": "Je taal en land zijn niet bewaard",
+  "account.language-invalid": "Kies een taal en een land uit de lijsten.",
+  "account.language-conflict": "Je account is net op een ander apparaat gewijzigd, dus dit is niet bewaard. Kijk je keuze na en bewaar die opnieuw als je dat wilt.",
+  "account.language-now": "Nu: {language}, {country}",
   "take-over.intro-adult": "Je bent 18, dus je ouders of voogden beheren dit account niet meer. Geef het je eigen e-mailadres om het zelf te beheren. Apparaten en passkeys van vroeger blijven werken tot je dat adres bevestigt: dan worden ze allemaal uitgelogd. Je huishouden blijft zoals het is.",
   "take-over.shared": "Anderen gebruiken dit apparaat ook. Zij kunnen je account hier openen tot je dat adres bevestigt.",
   "take-over.no-passkey": "Zonder passkey kun je hier niet bevestigen dat jij het bent. Vraag een hoofd van je huishouden om je opnieuw uit te nodigen. Heb je de link, log dan eerst uit op dit apparaat en open hem daarna: je maakt een nieuw account en houdt je plaats in het huishouden. Zit je in geen huishouden? Vraag dan hulp aan wie deze Householdr beheert.",

@@ -6,8 +6,8 @@ import {
 } from '@householdr/application';
 import { error, fail, redirect } from '@sveltejs/kit';
 import { m } from '#lib/paraglide/messages.js';
-import { getLocale } from '#lib/paraglide/runtime.js';
 import { authContext } from '#lib/server/auth.js';
+import { consentIn } from '#lib/server/consent.js';
 import type { Actions, PageServerLoad } from './$types';
 
 /**
@@ -65,16 +65,14 @@ export const actions = {
   default: async ({ locals, params, request }) => {
     const context = await correctingContext(locals);
     const form = await request.formData();
+    const { consent, consentText } = consentIn(form, m['profile.child-consent']);
     const values = {
       name: text(form.get('name')),
       role: text(form.get('role')),
       birthDate: text(form.get('birthDate')),
-      // A ticked checkbox sends `on`; one left empty sends nothing.
-      consent: form.get('consent') === 'on',
+      consent,
       version: Number(form.get('version')),
     };
-    // The sentence the page showed beside the box, never words the browser sends (ADR-0010 §9).
-    const consentText = { text: m['profile.child-consent'](), language: getLocale() };
     const result = await correctProfile(
       { ...context, consentText, ...(form.has('ask') && asker(locals, context)) },
       { member: params.member, ...values },

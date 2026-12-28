@@ -9,6 +9,7 @@
   import { enhance } from '#lib/enhance.js';
   import { dayText } from '#lib/intl.js';
   import { m } from '#lib/paraglide/messages.js';
+  import { getLocale } from '#lib/paraglide/runtime.js';
   import type { ProfileProblem } from '@householdr/application';
   import type { PageProps } from './$types';
 
@@ -160,6 +161,8 @@
     {#if data.details && data.profile.role !== 'child'}
       <div class="hidden flex-col gap-1 group-has-[#role-child:checked]:flex">
         <!-- Never ticked before the head ticks it (PRIN-14). -->
+        <!-- The language of the sentence, which the consent is kept with (ADR-0010 §9). -->
+        <input type="hidden" name="shown-in" value={getLocale()} />
         <label class="flex min-h-11 items-start gap-3 py-2">
           <input
             id="consent"

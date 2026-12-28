@@ -1,6 +1,6 @@
 {
-  "id": "bac8b200-c318-4961-bd04-be38da3eacd5",
-  "prevId": "8b55877b-da97-4e7d-9e3e-6c8ced5e42ed",
+  "id": "8b55877b-da97-4e7d-9e3e-6c8ced5e42ed",
+  "prevId": "b1b59b44-040c-4c48-8a85-486444de9f9f",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -467,12 +467,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "charged_cost": {
-          "name": "charged_cost",
-          "type": "double precision",
-          "primaryKey": false,
-          "notNull": false
-        },
         "reason": {
           "name": "reason",
           "type": "text",
@@ -635,10 +629,6 @@
         "assignments_cost": {
           "name": "assignments_cost",
           "value": "\"assignments\".\"cost\" >= 0"
-        },
-        "assignments_charged_cost": {
-          "name": "assignments_charged_cost",
-          "value": "\"assignments\".\"charged_cost\" >= 0"
         },
         "assignments_reason": {
           "name": "assignments_reason",
@@ -4898,7 +4888,7 @@
         },
         "accounts_managed": {
           "name": "accounts_managed",
-          "value": "not \"auth\".\"accounts\".\"managed\" or (\"auth\".\"accounts\".\"email\" like '%.invalid'\n        and not \"auth\".\"accounts\".\"email_verified\" and not \"auth\".\"accounts\".\"two_factor_enabled\")"
+          "value": "not \"auth\".\"accounts\".\"managed\" or (\"auth\".\"accounts\".\"birth_date\" is not null and \"auth\".\"accounts\".\"email\" like '%.invalid'\n        and not \"auth\".\"accounts\".\"email_verified\" and not \"auth\".\"accounts\".\"two_factor_enabled\")"
         }
       },
       "isRLSEnabled": false

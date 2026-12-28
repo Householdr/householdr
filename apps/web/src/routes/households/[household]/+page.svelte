@@ -15,6 +15,7 @@
   import { dayAndTime, weekDay } from '#lib/intl.js';
   import { memberLink } from '#lib/invitation-words.js';
   import { m } from '#lib/paraglide/messages.js';
+  import { getLocale } from '#lib/paraglide/runtime.js';
   import type { NewChildProblem, Role } from '@householdr/application';
   import { setupStepCount } from '@householdr/domain';
   import type { PageProps } from './$types';
@@ -520,6 +521,8 @@
         <div class="flex flex-col gap-1">
           <!-- Never ticked before the head ticks it (PRIN-14); the label around the box makes the
                whole sentence its target (UI-8). -->
+          <!-- The language of the sentence, which the consent is kept with (ADR-0010 §9). -->
+          <input type="hidden" name="shown-in" value={getLocale()} />
           <label class="flex min-h-11 items-start gap-3 py-2">
             <input
               id="consent"

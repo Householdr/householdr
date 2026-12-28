@@ -2,7 +2,7 @@ import { accounts, type Database } from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { accountDetailsOf, changeAccountName } from './details';
+import { accountDetailsOf, changeAccountName, changeCulture } from './details';
 
 // The account's own details, which only its holder corrects (ADR-0012 §6, ADR-0010 §1), on a real
 // database (TEST-11). Invented accounts (TEST-8).
@@ -31,7 +31,7 @@ describe('accountDetailsOf (ADR-0012 §6)', () => {
     const { context, email } = await signedIn();
     expect(await accountDetailsOf(context)).toEqual({
       ok: true,
-      details: { name: 'Robin', email, version: 1 },
+      details: { name: 'Robin', email, culture: 'en-BE', version: 1 },
     });
   });
 });
@@ -44,7 +44,7 @@ describe('changeAccountName (ADR-0012 §6, ADR-0019 §5)', () => {
     });
     expect(await accountDetailsOf(context)).toEqual({
       ok: true,
-      details: { name: 'Robin Peeters', email, version: 2 },
+      details: { name: 'Robin Peeters', email, culture: 'en-BE', version: 2 },
     });
   });
 
@@ -62,7 +62,7 @@ describe('changeAccountName (ADR-0012 §6, ADR-0019 §5)', () => {
     expect(await changeAccountName(context, { name: 'Robbie', version: 1 })).toEqual({
       ok: false,
       error: 'conflict',
-      current: { name: 'Rob', email, version: 2 },
+      current: { name: 'Rob', email, culture: 'en-BE', version: 2 },
     });
   });
 
@@ -86,5 +86,43 @@ describe('changeAccountName (ADR-0012 §6, ADR-0019 §5)', () => {
     const { context } = await signedIn();
     await changeAccountName(context, { name: '<b>Robin</b>', version: 1 });
     expect(await accountDetailsOf(context)).toMatchObject({ details: { name: '<b>Robin</b>' } });
+  });
+});
+
+describe('changeCulture (ADR-0016 §2, ADR-0019 §5)', () => {
+  it('chooses a language and a country, also one no household can be in', async () => {
+    const { context, email } = await signedIn();
+    const choice = { language: 'nl', country: 'CH', version: 1 };
+    expect(await changeCulture(context, choice)).toEqual({ ok: true });
+    expect(await accountDetailsOf(context)).toEqual({
+      ok: true,
+      details: { name: 'Robin', email, culture: 'nl-CH', version: 2 },
+    });
+  });
+
+  it('changes only its own account', async () => {
+    const [robin, sam] = [await signedIn(), await signedIn()];
+    await changeCulture(robin.context, { language: 'nl', country: 'BE', version: 1 });
+    expect(await accountDetailsOf(sam.context)).toMatchObject({
+      details: { culture: 'en-BE', version: 1 },
+    });
+  });
+
+  it('keeps nothing from a form loaded before another change, and gives the choice now', async () => {
+    const { context } = await signedIn();
+    await changeCulture(context, { language: 'nl', country: 'NL', version: 1 });
+    const late = await changeCulture(context, { language: 'en', country: 'BE', version: 1 });
+    expect(late).toMatchObject({ error: 'conflict', current: { culture: 'nl-NL', version: 2 } });
+  });
+
+  it.each([
+    ['a language the app doesn’t have', { language: 'fr', country: 'BE', version: 1 }],
+    ['no such country', { language: 'nl', country: 'XX', version: 1 }],
+    ['no language', { country: 'BE', version: 1 }],
+    ['no version', { language: 'nl', country: 'BE' }],
+  ])('refuses %s, changing nothing', async (_, input) => {
+    const { context } = await signedIn();
+    expect(await changeCulture(context, input)).toEqual({ ok: false, error: 'invalid' });
+    expect(await accountDetailsOf(context)).toMatchObject({ details: { culture: 'en-BE' } });
   });
 });

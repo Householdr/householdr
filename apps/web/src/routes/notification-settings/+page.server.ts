@@ -36,7 +36,6 @@ export const load = (async ({ cookies, locals }) => {
     offered: offeredNow(locals, notificationCategories),
     // Push reaches one child at a time on a device several use (ADR-0010 §7, clarification).
     shares: await sharesDevice({ cookies, locals }),
-    offersSummary: locals.flags['week-summary'],
     push: publicKey && device?.ok ? { publicKey, endpoints: device.endpoints } : null,
   };
 }) satisfies PageServerLoad;

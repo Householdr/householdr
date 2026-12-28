@@ -69,15 +69,8 @@ export const flags = {
   'morning-email': {
     kind: 'kill-switch',
     description:
-      'Sending each member, once a day for each household as their quiet hours end, an e-mail with the notifications they get by e-mail, or by e-mail because push doesn’t reach them (ADR-0014 §5, clarification). The same-day e-mails go off with it. While it is off, what a morning e-mail already queued was to tell is dropped for good. What isn’t queued yet waits, and is e-mailed once the switch is on again, if it is under a day old.',
+      'Sending each member, once a day for each household as their quiet hours end, an e-mail with the notifications they get by e-mail, or by e-mail because push doesn’t reach them (ADR-0014 §5, clarification). The same-day e-mails go off with it. While it is off, what a morning e-mail already queued was to tell is dropped for good, except a weekly summary. That and what isn’t queued yet wait, and are e-mailed once the switch is on again, if they are under a day old.',
     owner: 'Jens',
-  },
-  'week-summary': {
-    kind: 'release',
-    description:
-      'E-mailing a member who chose it on the settings page what they have to do in the week whose plan was just published, in the next morning e-mail (ADR-0014 §2, clarification). While it is off, the settings page doesn’t offer it and none goes.',
-    owner: 'Jens',
-    expires: '2027-03-31',
   },
   reminders: {
     kind: 'kill-switch',
@@ -109,6 +102,13 @@ export const flags = {
     kind: 'release',
     description:
       'A head drags a task of a draft plan to another member’s list with a mouse, as a second way beside moving it with the form on the task (ADR-0006 §2, ADR-0011 §6).',
+    owner: 'Jens',
+    expires: '2027-03-31',
+  },
+  'choose-language': {
+    kind: 'release',
+    description:
+      'Reading the app in Dutch: choosing a language and country on the account page, or a language on the sign-in page, and pages in the account’s language or, before signing in, the browser’s (ADR-0016 §1, §2). On only for an instance that invites its households, as a trial, until no message needs review any more (§4, clarification).',
     owner: 'Jens',
     expires: '2027-03-31',
   },

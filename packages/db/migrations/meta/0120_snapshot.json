@@ -1,6 +1,6 @@
 {
-  "id": "0a852df7-21d8-4877-b330-8fcebd88ff88",
-  "prevId": "d1eda2aa-11af-4feb-b68a-6c1489870d1f",
+  "id": "d1eda2aa-11af-4feb-b68a-6c1489870d1f",
+  "prevId": "3b23accc-fa53-412b-9307-f4b7b0464d9a",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -467,12 +467,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "charged_cost": {
-          "name": "charged_cost",
-          "type": "double precision",
-          "primaryKey": false,
-          "notNull": false
-        },
         "reason": {
           "name": "reason",
           "type": "text",
@@ -635,10 +629,6 @@
         "assignments_cost": {
           "name": "assignments_cost",
           "value": "\"assignments\".\"cost\" >= 0"
-        },
-        "assignments_charged_cost": {
-          "name": "assignments_charged_cost",
-          "value": "\"assignments\".\"charged_cost\" >= 0"
         },
         "assignments_reason": {
           "name": "assignments_reason",
@@ -6266,13 +6256,6 @@
         },
         "approved": {
           "name": "approved",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "tapped": {
-          "name": "tapped",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,

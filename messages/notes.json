@@ -2950,6 +2950,10 @@
     "note": "A line of the morning e-mail below email.morning.reminders-of-others: whose task at set times it is, the task and its window. {member} is the member's name and {task} the task's, as the household wrote them; {from} and {to} are a day and a time, such as “Tuesday, 13 October at 18:00”.",
     "needsReview": ["nl"]
   },
+  "email.morning.task-of-in-day": {
+    "note": "The same as email.morning.task-of, for a window within one day, which it names once. {member} is the member's name and {task} the task's, as the household wrote them; {day} is a day, such as “Tuesday, 13 October”; {from} and {to} are times on it, such as “18:00”.",
+    "needsReview": ["nl"]
+  },
   "email.morning.intro": {
     "note": "First line of the morning e-mail, and of the one sent at once when a notification can't wait for it (ADR-0014 §5), above the list of notifications, each in the same sentence as in the app. {household} is the household's name.",
     "needsReview": ["nl"]
@@ -2978,6 +2982,10 @@
     "note": "A line of the e-mail sent at once, below the notification's sentence, and of the morning e-mail, below email.morning.reminders (ADR-0014 §5, clarification): a task at set times, and its window. {task} is the task's name, as the household wrote it; {from} and {to} are a day and a time, such as “Tuesday, 13 October at 18:00”.",
     "needsReview": ["nl"]
   },
+  "email.same-day.task-in-day": {
+    "note": "The same as email.same-day.task, for a window within one day, which it names once. {task} is the task's name, as the household wrote it; {day} is a day, such as “Tuesday, 13 October”; {from} and {to} are times on it, such as “18:00”.",
+    "needsReview": ["nl"]
+  },
   "email.same-day.plan": {
     "note": "Link in the e-mail sent at once to the household's plan, where a swap is answered too (ADR-0014 §5, clarification).",
     "needsReview": ["nl"]
@@ -2987,11 +2995,11 @@
     "needsReview": ["nl"]
   },
   "email.summary.day": {
-    "note": "A line of that list: a task without set times, and the day it is planned for. {task} is the task's name, as the household wrote it; {day} is a day, such as “Tuesday, 13 October”.",
+    "note": "A line of that list: a task without set times that belongs to a day, such as one that comes several times that week (ADR-0038), and that day. {task} is the task's name, as the household wrote it; {day} is a day, such as “Tuesday, 13 October”.",
     "needsReview": ["nl"]
   },
   "email.summary.any-day": {
-    "note": "A line of that list: a task from an earlier week, which can be done any day of this one. {task} is the task's name.",
+    "note": "A line of that list: a task that can be done any day of that week, as plan.any-day-this-week says on the plan. {task} is the task's name.",
     "needsReview": ["nl"]
   },
   "notification-settings.page-title": {
@@ -7244,6 +7252,38 @@
   },
   "email.calendar-address-made.account": {
     "note": "After that link. “sign out all other devices” is the button of security.sign-out-others.",
+    "needsReview": ["nl"]
+  },
+  "language.title": {
+    "note": "Heading above the choice of a language: on the account page, with the country, and on the sign-in page, with a button for each language in its own name (ADR-0016 §2).",
+    "needsReview": ["nl"]
+  },
+  "account.country-hint": {
+    "note": "Under the country next to the language on the account page: it decides the conventions only, not where a household is.",
+    "needsReview": ["nl"]
+  },
+  "account.save-language": {
+    "note": "The button of the language and the country on the account page.",
+    "needsReview": ["nl"]
+  },
+  "account.language-saved": {
+    "note": "After saving them. The page is in the new language by then.",
+    "needsReview": ["nl"]
+  },
+  "account.language-failed": {
+    "note": "Heading of the box that says why they weren’t saved.",
+    "needsReview": ["nl"]
+  },
+  "account.language-invalid": {
+    "note": "When what was sent isn’t in the lists.",
+    "needsReview": ["nl"]
+  },
+  "account.language-conflict": {
+    "note": "When the account was changed from another device since the page loaded (ADR-0019 §5). Only the person can change it, so it was them, elsewhere.",
+    "needsReview": ["nl"]
+  },
+  "account.language-now": {
+    "note": "After a conflict, what is saved now. {language} is a language in its own name, such as Nederlands; {country} is a country’s name in the reader’s language.",
     "needsReview": ["nl"]
   },
   "take-over.intro-adult": {

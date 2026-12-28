@@ -4,7 +4,7 @@ import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 
 const flags = {
   ...{ 'sign-in': true, onboarding: true, passkeys: true, reminders: true },
-  ...{ 'children-accounts': true, 'week-summary': true },
+  ...{ 'children-accounts': true },
 };
 
 for (const javaScriptEnabled of [true, false]) {

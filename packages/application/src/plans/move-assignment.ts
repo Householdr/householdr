@@ -112,7 +112,6 @@ export async function moveAssignment(
       .set({
         memberId: member,
         cost: row.duration * burdenOf(row.taskId, member),
-        chargedCost: null,
         reason: 'assigned by head',
         unassignedCause: null,
         unlistedOn: null,

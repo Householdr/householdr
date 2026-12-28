@@ -29,8 +29,6 @@
     preferences: Saved;
     /** The categories offered now; the others keep their choice in the form (CODE-20). */
     offered: readonly NotificationCategory[];
-    /** Whether the weekly summary is offered, which no child gets (ADR-0014 §2, clarification). */
-    offersSummary?: boolean;
     /** What the last save answered. */
     form: {
       saved?: boolean;
@@ -48,7 +46,6 @@
   let {
     preferences,
     offered: offeredNow,
-    offersSummary = false,
     form,
     locale,
     child = false,
@@ -112,8 +109,6 @@
               ? m['notification-settings.on']()
               : m['notification-settings.off']()}
           </dd>
-        {/if}
-        {#if offersSummary}
           <dt>{m['notification-settings.week-summary']()}</dt>
           <dd>
             {current.weekSummary
@@ -139,9 +134,6 @@
   {#each kept as category (category.field)}
     <input type="hidden" name={category.field} value={values[category.field]} />
   {/each}
-  {#if !offersSummary && values.weekSummary}
-    <input type="hidden" name="weekSummary" value="on" />
-  {/if}
 
   <fieldset class="flex flex-col gap-4">
     <legend class="mb-2 text-lg font-semibold">{m['notification-settings.channels']()}</legend>
@@ -257,9 +249,7 @@
       </label>
       <FieldProblem id="emailFallback-problem" problem={problemOf('emailFallback')} />
     </div>
-  {/if}
 
-  {#if offersSummary}
     <div class="flex flex-col gap-1">
       <label class="flex min-h-11 items-start gap-3 py-2">
         <input

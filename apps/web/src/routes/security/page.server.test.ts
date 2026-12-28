@@ -87,9 +87,9 @@ const on = {
   'live-updates': true,
   'calendar-address': false,
   'drag-in-draft': false,
+  'choose-language': false,
   'push-notifications': true,
   'morning-email': true,
-  'week-summary': false,
   reminders: true,
 };
 type Locals = App.Locals;
