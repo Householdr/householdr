@@ -302,13 +302,99 @@ test('once sent, a task no longer says that it waits, also before the plan loads
   await expect(page.getByText('Sent and marked done: Dishes.')).toBeVisible();
   await expect(itemOf(page, 'Dishes')).not.toContainText(waits);
   await expect(itemOf(page, 'Dishes')).not.toContainText('Done today');
+  await expect(itemOf(page, 'Dishes')).toContainText('Dishes is marked done.');
   await expect(box(page, 'Dishes')).toBeChecked();
+  await expectAccessible(page, 'a task that was sent, before the plan loads');
+  const size = page.viewportSize();
+  await page.setViewportSize({ width: 320, height: 640 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  if (size) await page.setViewportSize(size);
 
   // A tap on it shows what the server has, instead of taking it back.
   await box(page, 'Dishes').click();
   await expect(itemOf(page, 'Dishes')).toContainText(/Done today .*by you/);
   await expect(box(page, 'Dishes')).toBeChecked();
   await expect(box(page, 'Dishes')).toBeFocused();
+});
+
+test('once sent, a task looks done while the mouse on a list holds the plan back', async ({
+  page,
+  context,
+  browser,
+  accounts,
+  account,
+  isMobile,
+}, testInfo) => {
+  test.skip(isMobile, 'Only a mouse rests on a list.');
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  const alex = { email: `${testInfo.testId}-alex@example.org`, password: account.password };
+  await accounts.add(alex);
+  await accounts.addMember(alex.email, id, 'Alex');
+  await accounts.setShare(id, account.email, 0);
+  for (const name of ['Dishes', 'Vacuum', 'Windows']) {
+    await accounts.addTask(id, { name, duration: 20, frequency: 'weekly' });
+  }
+  await accounts.publishThisWeek(id);
+  await signIn(page, account, `/households/${id}`);
+  await open(page, `/households/${id}/plan`);
+
+  await context.setOffline(true);
+  const alexs = page
+    .getByRole('region', { name: /^This week: / })
+    .getByRole('region', { name: 'Alex' });
+  await unfold(alexs);
+  for (const task of ['Dishes', 'Vacuum']) {
+    const item = itemOf(page, task);
+    await toggleChoices(item);
+    await item.getByText('Someone did it?').click();
+    await item.getByRole('checkbox', { name: 'Alex' }).uncheck();
+    await item.getByRole('checkbox', { name: 'Robin (you)' }).check();
+    await item.getByRole('button', { name: new RegExp(`^Mark as done: ${task}, `) }).click();
+    await expect(item).toContainText(waits);
+    // Marked done, it is no longer offered to be given to someone else.
+    await expect(item.getByText('Move to someone else')).toHaveCount(0);
+  }
+  await expect(alexs).toContainText('0 of 3 done');
+
+  // Meanwhile Alex does one of them, and next week's plan is drafted, which may reorder the lists.
+  const device = await deviceOf(browser, 'alex', flags);
+  try {
+    const other = await device.newPage();
+    await signIn(other, alex, `/households/${id}`);
+    await other.goto(`/households/${id}/plan`);
+    await box(other, 'Vacuum').click();
+    await expect(box(other, 'Vacuum')).toBeChecked();
+
+    await accounts.draftNextWeek(id);
+    await itemOf(page, 'Windows').hover();
+    await context.setOffline(false);
+    await expect(page.getByText('Sent and marked done: Dishes.')).toBeVisible();
+    await expect(page.getByText('Vacuum is done already, by Alex.')).toBeVisible();
+    for (const task of ['Dishes', 'Vacuum']) {
+      await expect(itemOf(page, task)).toContainText(`${task} is marked done.`);
+      await expect(itemOf(page, task)).not.toContainText(waits);
+      await expect(itemOf(page, task).getByText(/Someone did it|Move to/)).toHaveCount(0);
+    }
+    await expect(alexs).toContainText('2 of 3 done');
+    // The plan itself is still held back.
+    await expect(page.getByRole('region', { name: /^Next week: / })).toHaveCount(0);
+    await expectAccessible(page, 'a task that was sent, before the plan loads');
+
+    // Alex undoes it: once the plan loads, what it says goes.
+    await other.reload();
+    await itemOf(other, 'Vacuum')
+      .getByRole('checkbox', { name: /^Done: / })
+      .click();
+    await expect(box(other, 'Vacuum')).not.toBeChecked();
+  } finally {
+    await device.close();
+  }
+  await leaveLists(page);
+  await expect(itemOf(page, 'Dishes')).toContainText(/Done today .*by you/);
+  await expect(itemOf(page, 'Vacuum')).not.toContainText('is marked done.');
+  await expect(itemOf(page, 'Vacuum').getByText('Someone did it?')).toHaveCount(1);
+  await expect(alexs).toContainText('1 of 3 done');
 });
 
 test('a task marked done again while an earlier one is sent goes as it was chosen last', async ({
