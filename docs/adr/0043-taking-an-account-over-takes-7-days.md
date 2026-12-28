@@ -128,6 +128,9 @@ account (ADR-0014 §2). They **never** hold the new address, a device or its pla
 - **The operator's log** keeps the account, the decision, its date and the case number for **1 year**
   after the decision, as for a suspension. The account's id leaves it with the account (ADR-0012 §5).
 
+> **Clarification (2026-12-28):** The account also keeps a yes or no: whether the app still has to tell
+> the child that it ended (§4). It is kept until they press it away or ask again, or the account is gone.
+
 ## Alternatives considered
 
 - **Every guardian agrees first**, as for deleting the account (ADR-0033). The child would need
