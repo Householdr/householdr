@@ -1,3 +1,4 @@
+import { createServer as createHttpServer } from 'node:http';
 import { createServer, type AddressInfo } from 'node:net';
 import { connect } from '@householdr/application';
 import { recordingMailer, settableFlags } from '@householdr/application/testing';
@@ -54,6 +55,46 @@ it('logs a connection that breaks, and stops as usual (CODE-3)', async () => {
   } finally {
     unused.release(true);
     await stop();
+    await close();
+  }
+});
+
+it('lets go of its flags as it stops, or its process would never end (ADR-0015 §3)', async () => {
+  const { url, close } = await serverDatabase();
+  let opened = () => {};
+  let ended = () => {};
+  const streaming = new Promise<void>((resolve) => (opened = resolve));
+  const letGo = new Promise<void>((resolve) => (ended = resolve));
+  // A Flipt without flags, which keeps the stream of changes open.
+  const flipt = createHttpServer((request, response) => {
+    if (!request.url?.endsWith('/stream')) {
+      const none = JSON.stringify({ namespace: { key: 'default' }, flags: [] });
+      response.writeHead(200, { 'content-type': 'application/json' }).end(none);
+      return;
+    }
+    response.writeHead(200, { 'content-type': 'text/event-stream' }).flushHeaders();
+    response.on('close', ended);
+    opened();
+  });
+  await new Promise<void>((resolve) => flipt.listen(0, '127.0.0.1', resolve));
+  vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+  const stop = await startWorker({
+    DATABASE_URL: url,
+    WORKER_HEALTH_PORT: '0',
+    ORIGIN: 'https://householdr.example.org',
+    SESSION_SECRET: 'a-secret-of-at-least-32-characters',
+    SMTP_HOST: 'localhost',
+    SMTP_PORT: '25',
+    MAIL_FROM: 'householdr@example.org',
+    FLIPT_URL: `http://127.0.0.1:${String((flipt.address() as AddressInfo).port)}`,
+  });
+  try {
+    await streaming;
+    await stop();
+    await letGo;
+  } finally {
+    flipt.closeAllConnections();
+    flipt.close();
     await close();
   }
 });

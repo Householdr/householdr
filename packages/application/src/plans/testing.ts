@@ -17,8 +17,9 @@ import {
 } from '@householdr/db';
 import { idleQueue } from '@householdr/db/testing';
 import type { HomePattern } from '@householdr/domain';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { patternColumns } from '../availability/stored-pattern';
+import { completeOccurrence } from '../completions/complete-occurrence';
 import { createHousehold } from '../households/create-household';
 import type { TellingContext } from '../households/closing';
 import type { InvitingContext } from '../households/invitations';
@@ -37,8 +38,8 @@ let next = 0;
 /**
  * A household founded by Robin, a head with two factors, with Alex, an adult with an account. Its
  * weeks start on Mondays in `timeZone`; it is past setup from the week of `started`, unless that
- * is null, having started now if `startedNow`. The clock reads Thursday 8 October 2026, 10:00 in
- * Brussels.
+ * is null, having started now if `startedNow`.
+ * The clock reads Thursday 8 October 2026, 10:00 in Brussels.
  */
 export async function plannedHousehold(
   db: Database,
@@ -47,7 +48,12 @@ export async function plannedHousehold(
     country = 'BE',
     started = '2026-10-12',
     startedNow = false,
-  }: { timeZone?: string; country?: string; started?: string | null; startedNow?: boolean } = {},
+  }: {
+    timeZone?: string;
+    country?: string;
+    started?: string | null;
+    startedNow?: boolean;
+  } = {},
 ) {
   const account = async (name: string) => {
     const [row] = await db
@@ -102,7 +108,12 @@ export async function plannedHousehold(
   };
   const head = await as(robin);
   const adult = await as(alex);
-  const scheduler: PlanContext = { db, clock, householdId, member: 'scheduler' };
+  const scheduler: PlanContext = {
+    db,
+    clock,
+    householdId,
+    member: 'scheduler',
+  };
   const inIt = <T>(work: Parameters<typeof inHousehold<T>>[2]) =>
     inHousehold(db, householdId, work);
   return {
@@ -183,6 +194,21 @@ export async function plannedHousehold(
         if (!row) throw new Error('No task');
         return row.id;
       }),
+    /** Robin does all that is open in the plan of `week`, whoever has it. */
+    doEverything: async (week: string) => {
+      const open = await inIt((tx) =>
+        tx
+          .select({ occurrence: occurrences.id })
+          .from(occurrences)
+          .innerJoin(assignments, eq(assignments.occurrenceId, occurrences.id))
+          .innerJoin(plans, eq(plans.id, assignments.planId))
+          .where(and(eq(plans.weekStart, week), eq(occurrences.status, 'open'))),
+      );
+      for (const { occurrence } of open) {
+        const result = await completeOccurrence(head, { occurrence });
+        if (!result.ok) throw new Error(`Not done: ${result.error}`);
+      }
+    },
     /** Plans an absence for a member, both days included. */
     absent: (memberId: string, firstDay: string, lastDay: string) =>
       inIt((tx) => tx.insert(absences).values({ householdId, memberId, firstDay, lastDay })),

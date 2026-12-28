@@ -7,6 +7,7 @@ import {
   comparisons,
   completionCredits,
   completions,
+  calendarAddresses,
   credentials,
   feedback,
   headProposals,
@@ -87,7 +88,7 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
     why: 'ids and keys; of the endpoint, only the service',
   },
   'auth.notification_preferences': {
-    in: 'channels quiet_start quiet_end email_fallback',
+    in: 'channels quiet_start quiet_end email_fallback week_summary_since',
     out: 'account_id version',
     why: 'an id, and how updates are made',
   },
@@ -108,6 +109,11 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
   'auth.suspensions': {
     out: 'id account_id reason case_number suspended_at ended_at',
     why: 'the operator’s log, given on request (ADR-0012 §2, clarification)',
+  },
+  'auth.calendar_addresses': {
+    in: 'made_on',
+    out: 'account_id token_hash',
+    why: 'an id and a secret',
   },
   'auth.unsubscribe_tokens': {
     in: 'expires_at',
@@ -132,7 +138,7 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
     why: 'an id and secrets',
   },
   'auth.account_emails': {
-    out: 'id kind account_id email household_id created_at',
+    out: 'id kind account_id email household_id language created_at',
     why: 'e-mails on their way, deleted once they are sent',
   },
   'auth.rate_limits': {
@@ -146,7 +152,7 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
   },
   'public.members': {
     in: 'name role birth_date share_percent joined_at left_at shows_name named_head agreed_to_delete corrected_before_start first_round_over needs_approval',
-    out: 'id household_id account_id former_account_id had_account unlinked_at reminders_email_after deletion_day version',
+    out: 'id household_id account_id former_account_id had_account unlinked_at reminders_email_after week_summary_of week_summary_retry_after deletion_day version',
     why: 'ids, that they had this account, when an earlier one was unlinked, what the worker has still to do, a warning that opening the household forgets, and how updates are made',
   },
   'public.profile_guardians': {
@@ -187,8 +193,8 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
   },
   'public.assignments': {
     in: 'plan_id occurrence_id window_start window_end cost reason',
-    out: 'id household_id member_id charged_cost unassigned_cause unlisted_on version',
-    why: 'ids, what it cost another member, nobody’s work, what the worker has still to do, and how updates are made',
+    out: 'id household_id member_id unassigned_cause unlisted_on version',
+    why: 'ids, nobody’s work, what the worker has still to do, and how updates are made',
   },
   'public.completions': {
     in: 'occurrence_id logged_by at',
@@ -247,7 +253,7 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
   },
   'public.occurrences': {
     in: 'task_id date',
-    out: 'id household_id window_start window_end status closed_by_plan settled_reminders listed_for',
+    out: 'id household_id window_start window_end status closed_by_plan settled_reminders settled_for listed_to listed_for',
     why: 'the household’s: who did it is in the completions; and what the worker has still to do',
   },
   'public.invitations': {
@@ -313,7 +319,8 @@ interface Membership {
 }
 
 /** A catalogue task's name in words, as the worker says it. */
-const templateName = (key: string) => `The ${key}`;
+// As a reader of the account's culture reads it (ADR-0016 §6).
+const templateName = (key: string, culture: string) => `The ${key} (${culture})`;
 
 /** The export as the file holds it, once written as JSON and read again. */
 const exported = async (h: Pick<PlannedHousehold, 'clock'>, account: string) => {
@@ -413,6 +420,9 @@ describe('the account in its export (ADR-0012 §6, clarification)', () => {
     });
     await db.insert(sentPushes).values({ accountId: id, sentAt: at });
     await db
+      .insert(calendarAddresses)
+      .values({ accountId: id, tokenHash: 'secret-calendar', madeOn: '2026-10-07' });
+    await db
       .insert(unsubscribeTokens)
       .values({ accountId: id, tokenHash: 'secret-unsubscribe', expiresAt: until });
     await db.insert(verifications).values([
@@ -466,11 +476,13 @@ describe('the account in its export (ADR-0012 §6, clarification)', () => {
         channels: expect.any(Object) as object,
         quietHours: { start: expect.any(String) as string, end: expect.any(String) as string },
         emailFallback: true,
+        weekSummarySince: null,
       },
       pushSubscriptions: [
         { ...device, addedAt: then, service: 'updates.push.services.mozilla.com' },
       ],
       pushesSentAt: [then],
+      calendarAddressSince: '2026-10-07',
       unsubscribeLinksUntil: [until.toISOString()],
     });
     expect(JSON.stringify(file)).not.toContain('secret');
@@ -789,21 +801,23 @@ describe('a household in the export (ADR-0012 §6, clarification)', () => {
 
     const file = await membership();
     expect(file).toMatchObject({
-      constraints: [{ task: 'The clean-windows' }],
-      completions: [{ task: 'The wash-up' }],
-      swaps: [{ give: { task: 'The wash-up' }, take: { task: 'The wash-up' } }],
-      burdens: { answers: [{ harder: 'The clean-windows', easier: 'The wash-up' }] },
+      constraints: [{ task: 'The clean-windows (en-BE)' }],
+      completions: [{ task: 'The wash-up (en-BE)' }],
+      swaps: [{ give: { task: 'The wash-up (en-BE)' }, take: { task: 'The wash-up (en-BE)' } }],
+      burdens: {
+        answers: [{ harder: 'The clean-windows (en-BE)', easier: 'The wash-up (en-BE)' }],
+      },
     });
     expect(file?.assignments).toHaveLength(4);
     for (const assignment of file?.assignments ?? []) {
-      expect(assignment).toMatchObject({ task: 'The wash-up' });
+      expect(assignment).toMatchObject({ task: 'The wash-up (en-BE)' });
     }
     expect(file?.burdens.estimates.map(({ task }) => task).toSorted()).toEqual([
-      'The clean-windows',
-      'The wash-up',
+      'The clean-windows (en-BE)',
+      'The wash-up (en-BE)',
     ]);
     expect(file?.activity).toContainEqual(
-      expect.objectContaining({ action: 'assignment.given', task: 'The wash-up' }),
+      expect.objectContaining({ action: 'assignment.given', task: 'The wash-up (en-BE)' }),
     );
 
     // Renamed, it shows as typed; the log keeps the name it had then.
@@ -811,7 +825,7 @@ describe('a household in the export (ADR-0012 §6, clarification)', () => {
     const renamed = await membership();
     expect(renamed).toMatchObject({ completions: [{ task: 'Pans' }] });
     expect(renamed?.activity).toContainEqual(
-      expect.objectContaining({ action: 'assignment.given', task: 'The wash-up' }),
+      expect.objectContaining({ action: 'assignment.given', task: 'The wash-up (en-BE)' }),
     );
   });
 

@@ -177,6 +177,23 @@ describe('deleteProfile (ADR-0012 §6)', () => {
     expect(await h.inIt((tx) => tx.select().from(activityLog))).toEqual([]);
   });
 
+  it('deletes the reminders of their tasks, which would read as the reader’s own (ADR-0014 §2)', async () => {
+    const h = await plannedHousehold(db, { started: null });
+    const kim = await addKim(h);
+    const own = { householdId: h.householdId, memberId: h.robin, at: new Date() };
+    await h.inIt((tx) =>
+      tx.insert(notifications).values([
+        { ...own, kind: 'reminder.due', subjectId: kim, reminded: [] },
+        { ...own, kind: 'reminder.due', reminded: [] },
+      ]),
+    );
+    expect(await deleteProfile(recently(h.head), { member: kim })).toEqual({ ok: true });
+    const left = await h.inIt((tx) =>
+      tx.select({ to: notifications.memberId, of: notifications.subjectId }).from(notifications),
+    );
+    expect(left).toEqual([{ to: h.robin, of: null }]);
+  });
+
   it('keeps only a nameless record of one the others’ balances depend on (ADR-0002 §7)', async () => {
     const h = await started();
     const task = await h.task('Bins', 10, 'weekly', '2026-10-12');
@@ -402,6 +419,7 @@ describe('deleteProfile (ADR-0012 §6)', () => {
     ] as const) {
       const h = await started(share === undefined ? {} : { share });
       expect(await deleteProfile(recently(h.head), { member: h.kim })).toEqual({ ok: true });
+      await h.doEverything(thisWeek);
       h.clock.advance({ hours: 5 * 24 });
       await settlePlanWeek(h.scheduler, { week: thisWeek });
       const entries = await h.inIt((tx) => tx.select().from(ledgerEntries));
@@ -409,7 +427,7 @@ describe('deleteProfile (ADR-0012 §6)', () => {
       // Kim was there from Monday to Thursday 10:00, 82 of the week's 168 hours.
       const hours = (82 * percent) / 100;
       expect(change.get(h.kim)).toBeCloseTo((-700 * hours) / (168 + 168 + hours), 6);
-      expect(change.get(h.robin)).toBeCloseTo((-700 * 168) / (168 + 168 + hours), 6);
+      expect(change.get(h.robin)).toBeCloseTo((700 * (168 + hours)) / (168 + 168 + hours), 6);
     }
   });
 
@@ -454,6 +472,7 @@ describe('deleteProfile (ADR-0012 §6)', () => {
     const settledAfter = async (end: typeof deleteProfile) => {
       const h = await started();
       expect(await end(recently(h.head), { member: h.kim })).toEqual({ ok: true });
+      await h.doEverything(thisWeek);
       h.clock.advance({ hours: 5 * 24 });
       expect(await settlePlanWeek(h.scheduler, { week: thisWeek })).toMatchObject({
         settled: true,
@@ -632,6 +651,7 @@ describe('deleteProfileByOperator, for whoever objects (ADR-0012 §6, clarificat
       const open = await h.inIt((tx) =>
         tx.select().from(assignments).where(eq(assignments.memberId, h.kim)),
       );
+      await h.doEverything(thisWeek);
       h.clock.advance({ hours: 5 * 24 });
       await settlePlanWeek(h.scheduler, { week: thisWeek });
       const entries = await h.inIt((tx) => tx.select().from(ledgerEntries));

@@ -3,8 +3,9 @@
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
-  import { afterSignIn } from '#lib/after-sign-in.js';
+  import { afterSignIn, onTheWayBack } from '#lib/after-sign-in.js';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
+  import LanguageChoice from '#lib/components/LanguageChoice.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { Input } from '#lib/components/ui/input/index.js';
   import { Label } from '#lib/components/ui/label/index.js';
@@ -16,14 +17,10 @@
   let { data, form }: PageProps = $props();
   const passkeys = usePasskeys();
 
-  /**
-   * Signs in with a passkey, then goes where a password sign-in goes, with every page's data loaded
-   * anew for the account, as after the password form (ADR-0008 §6).
-   */
+  /** Signs in with a passkey, then goes where a password sign-in goes. */
   async function signInWithPasskey() {
-    if (await passkeys.sign('/sign-in/passkey'))
-      await goto(resolve(afterSignIn(page.url)), { refreshAll: true });
-    else if (passkeys.outcome === 'suspended') await goto(resolve('/suspended'));
+    await passkeys.signIn(afterSignIn(page.url));
+    if (passkeys.outcome === 'suspended') await goto(resolve('/suspended'));
   }
 
   /** A password sign-in replaces what a passkey's failure said. */
@@ -102,14 +99,14 @@
   </form>
 
   <a
-    href={resolve('/sign-in/device')}
+    href={onTheWayBack(resolve('/sign-in/device'), page.url)}
     class="flex min-h-11 items-center self-start underline underline-offset-4"
   >
     {m['sign-in.device']()}
   </a>
   {#if data.flags['password-reset']}
     <a
-      href={resolve('/forgot-password')}
+      href={onTheWayBack(resolve('/forgot-password'), page.url)}
       class="flex min-h-11 items-center self-start underline underline-offset-4"
     >
       {m['sign-in.forgot-password']()}
@@ -122,5 +119,8 @@
     >
       {m['sign-in.create-household']()}
     </a>
+  {/if}
+  {#if data.flags['choose-language']}
+    <LanguageChoice action={onTheWayBack(resolve('/language'), page.url)} current={data.language} />
   {/if}
 </main>

@@ -1,5 +1,7 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
+  import CalendarAddress from '#lib/components/CalendarAddress.svelte';
+  import CultureChoice from '#lib/components/CultureChoice.svelte';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
   import PrivacyLink from '#lib/components/PrivacyLink.svelte';
@@ -80,6 +82,16 @@
     {m['account.change-email']()}
   </a>
 
+  {#if data.culture}
+    <CultureChoice
+      culture={data.culture}
+      version={data.details.version}
+      saved={data.cultureSaved && !form}
+      refused={form?.culture}
+      locale={data.locale}
+    />
+  {/if}
+
   {#if former.households.length > 0 || former.problem}
     <section aria-labelledby="former-title" class="flex flex-col gap-4">
       <h2 id="former-title" class="text-lg font-semibold">{m['account.former-title']()}</h2>
@@ -141,6 +153,15 @@
         </form>
       {/each}
     </section>
+  {/if}
+
+  {#if data.calendar}
+    <CalendarAddress
+      calendar={data.calendar}
+      waitDays={data.waitDays}
+      locale={data.locale}
+      sent={form?.calendar}
+    />
   {/if}
 
   <section aria-labelledby="data-title" class="flex flex-col gap-4">

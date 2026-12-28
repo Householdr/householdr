@@ -5,6 +5,7 @@
   import OfflineForms from '#lib/components/OfflineForms.svelte';
   import SignOut from '#lib/components/SignOut.svelte';
   import { useHydrationMark } from '#lib/hooks/use-hydration-mark.svelte.js';
+  import { useLanguage } from '#lib/hooks/use-language.svelte.js';
   import { useMenu } from '#lib/hooks/use-menu.svelte.js';
   import { useOfflineForms } from '#lib/hooks/use-offline-forms.svelte.js';
   import { usePageTransitions } from '#lib/hooks/use-page-transitions.svelte.js';
@@ -15,6 +16,7 @@
 
   usePageTransitions();
   useHydrationMark();
+  useLanguage();
   const forms = useOfflineForms();
   const menu = useMenu();
 </script>

@@ -62,13 +62,13 @@ export const flags = {
   'morning-email': {
     kind: 'kill-switch',
     description:
-      'Sending each member, once a day for each household as their quiet hours end, an e-mail with the notifications they get by e-mail, or by e-mail because push doesn’t reach them (ADR-0014 §5, clarification). The same-day e-mails go off with it. While it is off, what a morning e-mail already queued was to tell is dropped for good. What isn’t queued yet waits, and is e-mailed once the switch is on again, if it is under a day old.',
+      'Sending each member, once a day for each household as their quiet hours end, an e-mail with the notifications they get by e-mail, or by e-mail because push doesn’t reach them (ADR-0014 §5, clarification). The same-day e-mails go off with it. While it is off, what a morning e-mail already queued was to tell is dropped for good, except a weekly summary. That and what isn’t queued yet wait, and are e-mailed once the switch is on again, if they are under a day old.',
     owner: 'Jens',
   },
   reminders: {
     kind: 'kill-switch',
     description:
-      'Reminders of fixed tasks to whoever has them, as their window opens and 1 hour before it closes, around quiet hours (ADR-0014 §2, §4, §7, clarifications), in the list and by push, with their category on the settings page. With morning-email, the morning e-mail lists the day’s for whoever gets them by e-mail (§5). While it is off, none is written, those written before and the category aren’t shown, and a push queued or held until then is dropped for good. A reminder due meanwhile comes once the switch is on again, if its task’s window is still open.',
+      'Reminders of fixed tasks to whoever has them, or to the guardians or heads of someone without an account, as their window opens and 1 hour before it closes, around quiet hours (ADR-0014 §2, §4, §7, clarifications), in the list and by push, with their category on the settings page. With morning-email, the morning e-mail lists the day’s for whoever gets them by e-mail (§5). While it is off, none is written, those written before and the category aren’t shown, and a push queued or held until then is dropped for good. A reminder due meanwhile comes once the switch is on again, if its task’s window is still open.',
     owner: 'Jens',
   },
   'offline-completions': {
@@ -84,10 +84,24 @@ export const flags = {
       'The plan, the household’s page and its settings follow what others change while they are open, over one connection per page (ADR-0019 §1–§4). While it is off, no page opens one, those open end within 25 seconds, and a page shows what changed when it next loads.',
     owner: 'Jens',
   },
+  'calendar-address': {
+    kind: 'release',
+    description:
+      'An adult’s own tasks in their calendar app, at a private address it fetches (ADR-0041).',
+    owner: 'Jens',
+    expires: '2027-03-31',
+  },
   'drag-in-draft': {
     kind: 'release',
     description:
       'A head drags a task of a draft plan to another member’s list with a mouse, as a second way beside moving it with the form on the task (ADR-0006 §2, ADR-0011 §6).',
+    owner: 'Jens',
+    expires: '2027-03-31',
+  },
+  'choose-language': {
+    kind: 'release',
+    description:
+      'Reading the app in Dutch: choosing a language and country on the account page, or a language on the sign-in page, and pages in the account’s language or, before signing in, the browser’s (ADR-0016 §1, §2). On only for an instance that invites its households, as a trial, until no message needs review any more (§4, clarification).',
     owner: 'Jens',
     expires: '2027-03-31',
   },

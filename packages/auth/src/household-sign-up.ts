@@ -1,7 +1,9 @@
 import {
   createHousehold,
+  isNewHouseholdField,
   newHousehold,
   offeredLanguages,
+  type Flags,
   type NewHouseholdField,
 } from '@householdr/application';
 import * as v from 'valibot';
@@ -10,13 +12,15 @@ import {
   createAccountWithPasskey,
   signUpPasskeyOptions,
   type PasskeySignUpContext,
-  type Terms,
 } from './passkey-sign-up';
 import type { Client } from './sign-in';
 import { signUpLinkAddress } from './sign-up';
 
 /** What creating a household with its head's account needs from the app. */
-export type HouseholdSignUpContext = PasskeySignUpContext;
+export type HouseholdSignUpContext = PasskeySignUpContext & {
+  /** Which languages the household and its head can have (ADR-0016 §1). */
+  flags?: Flags;
+};
 
 /** A field of the first step of onboarding: the new household's, or the head's own. */
 export type HouseholdSignUpField = NewHouseholdField | 'headLanguage' | 'terms';
@@ -26,22 +30,21 @@ export type HouseholdSignUpField = NewHouseholdField | 'headLanguage' | 'terms';
  * their culture (ADR-0007 §2, clarification; ADR-0008 §6), and, where the instance has terms,
  * that they accept them.
  */
-const headFields = (terms: Terms | null) => {
-  const headLanguage = v.picklist(offeredLanguages);
+const headFields = ({ terms, flags }: Pick<HouseholdSignUpContext, 'terms' | 'flags'>) => {
+  const headLanguage = v.picklist(offeredLanguages(flags));
   return terms ? v.object({ headLanguage, terms: v.literal(true) }) : v.object({ headLanguage });
 };
 
 const isField = (key: unknown): key is HouseholdSignUpField =>
-  typeof key === 'string' &&
-  (Object.hasOwn(newHousehold.entries, key) || key === 'headLanguage' || key === 'terms');
+  isNewHouseholdField(key) || key === 'headLanguage' || key === 'terms';
 
 /**
  * The new household as its use case takes it and the head's culture, or the fields that aren't
  * valid: the use case's own schema, and the head's fields.
  */
-function parsedFields(context: Pick<HouseholdSignUpContext, 'terms'>, input: unknown) {
-  const household = v.safeParse(newHousehold, input);
-  const head = v.safeParse(headFields(context.terms), input);
+function parsedFields(context: Pick<HouseholdSignUpContext, 'terms' | 'flags'>, input: unknown) {
+  const household = v.safeParse(newHousehold(context.flags), input);
+  const head = v.safeParse(headFields(context), input);
   if (household.success && head.success) {
     const culture = `${head.output.headLanguage}-${household.output.country}`;
     return { ok: true as const, household: household.output, culture };
@@ -120,6 +123,7 @@ export async function createHouseholdWithPasskey(
           // Its passkey is its two factors (ADR-0010 §3).
           actor: { account: accountId, twoFactor: true },
           account: { id: accountId, managed: false, guardians: [] },
+          flags: context.flags,
         },
         fields.household,
       );

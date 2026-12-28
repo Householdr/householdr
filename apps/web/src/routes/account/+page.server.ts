@@ -2,13 +2,21 @@ import {
   accountDetailsOf,
   askDataExport,
   changeAccountName,
+  changeCulture,
   changeShownAs,
   dataExportOf,
   formerHouseholdsOf,
 } from '@householdr/application';
-import { signedInRecently } from '@householdr/auth';
+import {
+  calendarAddressOf,
+  endCalendarAddress,
+  makeCalendarAddress,
+  signedInRecently,
+} from '@householdr/auth';
+import { partsOf } from '@householdr/domain';
 import { error, fail, redirect } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
+import { languageCookie, languageFrom } from '#lib/server/language.js';
 import { privacyPolicy } from '#lib/server/privacy-policy.js';
 import { recoveryWaitDays } from '#lib/server/recovery-wait.js';
 import type { Actions, PageServerLoad } from './$types';
@@ -38,6 +46,22 @@ async function dataExport(locals: App.Locals) {
   return { state: found.state, confirm: found.confirm };
 }
 
+/** Who is signed in, for the address of their own calendar, behind its flag (ADR-0041). */
+async function calendarContext(locals: App.Locals) {
+  if (!locals.flags['calendar-address']) error(404);
+  const context = await accountContext(locals);
+  if (!locals.session) redirect(303, '/sign-in');
+  return { context, session: locals.session };
+}
+
+/** Where the address of their own calendar stands; null for a child, or while it is off. */
+async function calendar(locals: App.Locals) {
+  if (!locals.flags['calendar-address']) return null;
+  const { context, session } = await calendarContext(locals);
+  const found = await calendarAddressOf(context, session);
+  return found && { madeOn: found.madeOn?.toString() ?? null, confirm: found.confirm };
+}
+
 /** The households the account has left. */
 async function formerHouseholds(locals: App.Locals) {
   const found = await formerHouseholdsOf(await accountContext(locals));
@@ -45,13 +69,18 @@ async function formerHouseholds(locals: App.Locals) {
   return found.households;
 }
 
-export const load = (async ({ locals }) => {
+export const load = (async ({ locals, url }) => {
   const result = await accountDetailsOf(await accountContext(locals));
   if (!result.ok) error(403);
+  const { culture, ...details } = result.details;
   return {
-    details: result.details,
+    details,
+    // Their language and country, behind its flag (ADR-0016 §2, CODE-20).
+    culture: locals.flags['choose-language'] ? partsOf(culture) : null,
+    cultureSaved: url.searchParams.get('language') === 'saved',
     waitDays: await recoveryWaitDays(locals),
     dataExport: await dataExport(locals),
+    calendar: await calendar(locals),
     formerHouseholds: await formerHouseholds(locals),
     privacy: privacyPolicy(),
   };
@@ -81,6 +110,29 @@ export const actions = {
       conflict: result.current.name,
     });
   },
+  // Chooses the language and country (ADR-0016 §2), from the version the form was loaded with. Its
+  // page comes anew, in that language.
+  culture: async ({ cookies, locals, request }) => {
+    if (!locals.flags['choose-language']) error(404);
+    const context = await accountContext(locals);
+    const form = await request.formData();
+    const language = sent(form.get('language'));
+    const chosen = { language, country: sent(form.get('country')) };
+    const result = await changeCulture(context, {
+      ...chosen,
+      version: Number(form.get('version')),
+    });
+    if (result.ok) {
+      // This browser keeps it for after signing out.
+      const kept = languageFrom(language);
+      if (kept) cookies.set(languageCookie.name, kept, languageCookie.options);
+      redirect(303, '/account?language=saved');
+    }
+    if (result.error === 'not-allowed') error(403);
+    if (result.error === 'invalid') return fail(400, { culture: { ...chosen, now: null } });
+    // What they chose stays chosen, at the version the page loads now (ADR-0019 §5).
+    return fail(409, { culture: { ...chosen, now: partsOf(result.current.culture) } });
+  },
   // Asks for a copy of the account's data (ADR-0012 §6), which the page then shows is being made.
   export: async ({ locals }) => {
     const context = await exportContext(locals);
@@ -93,6 +145,23 @@ export const actions = {
     if (!result.ok && result.error === 'later') return fail(429, { exportLater: true });
     // Asked for, now or on another device a moment ago: the page shows that one.
     return { exportLater: false };
+  },
+  // Makes an address for their own calendar, which the page shows this once (ADR-0041 §2).
+  makeCalendar: async ({ locals, url }) => {
+    const { context, session } = await calendarContext(locals);
+    const result = await makeCalendarAddress(context, session);
+    if (result.ok) {
+      return { calendar: { address: new URL(`/calendar/${result.token}.ics`, url.origin).href } };
+    }
+    if (result.error === 'not-allowed') error(403);
+    if (result.error === 'later') return fail(429, { calendar: { later: true } });
+    // An old sign-in, or a wait after a recovery: the page says which (ADR-0030 §2).
+    redirect(303, '/account');
+  },
+  endCalendar: async ({ locals }) => {
+    const { context, session } = await calendarContext(locals);
+    await endCalendarAddress(context, session);
+    return { calendar: { ended: true } };
   },
   // Changes how a household the account has left shows the person (ADR-0018 §2, clarifications).
   shown: async ({ locals, request }) => {

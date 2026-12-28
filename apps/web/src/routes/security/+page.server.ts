@@ -27,6 +27,7 @@ import { error, fail, redirect } from '@sveltejs/kit';
 import { addingPasskeyCookie } from '#lib/server/adding-passkey.js';
 import { authContext } from '#lib/server/auth.js';
 import { factorFailed, factorOf, factorProblem } from '#lib/server/factor.js';
+import { hasCalendar } from '#lib/server/has-calendar.js';
 import { passkeysSession } from '#lib/server/passkeys.js';
 import { qrCode } from '#lib/server/qr-code.js';
 import { recoveryWaitDays } from '#lib/server/recovery-wait.js';
@@ -80,6 +81,7 @@ const confirmingFor = [
   'remove-member',
   'delete-profile',
   'data-export',
+  'calendar-address',
   'approve-device',
   'head-role',
   'unlink-account',
@@ -108,6 +110,8 @@ export const load = (async ({ locals, url }) => {
       ...device,
       daysSinceUse: daysSince(now, lastUsed),
     })),
+    // Signing out all other devices ends its address too (ADR-0041 §2).
+    hasCalendar: await hasCalendar(locals),
     passkeys,
     // Whether the account has a password to change, or can add one (ADR-0010 §2), and the address
     // it signs in with, for password managers to save it under (UI-14).

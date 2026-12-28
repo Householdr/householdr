@@ -1,6 +1,7 @@
 import { joinWithPasskey } from '@householdr/auth';
 import { error } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
+import { flagsOf } from '#lib/server/flags-of.js';
 import { clientOf, startSession } from '#lib/server/client.js';
 import { invitationCookie } from '#lib/server/invitation-link.js';
 import { requireSameOrigin } from '#lib/server/same-origin.js';
@@ -16,7 +17,7 @@ export const POST: RequestHandler = async ({ locals, request, url, cookies, getC
   if (!locals.flags.onboarding) error(404);
   requireSameOrigin(request, url);
   const body: unknown = await request.json().catch(() => null);
-  const context = await authContext();
+  const context = { ...(await authContext()), flags: flagsOf(locals) };
   const client = clientOf({ request, cookies, getClientAddress });
   const result = await joinWithPasskey(
     context,

@@ -1,22 +1,24 @@
-import type { Mail, Mailer } from '@householdr/application';
+import { cultureFor, type Flags, type Mail, type Mailer } from '@householdr/application';
 import {
   accountEmailSent,
   forgetAccountEmail,
   prepareAccountEmail,
   type AccountEmail,
   type AccountEmailContext,
+  type EmailToAccount,
   type Warning,
 } from '@householdr/auth';
 import { m } from './lib/paraglide/messages.js';
-import { baseLocale, type Locale } from './lib/paraglide/runtime.js';
+import { baseLocale, isLocale, type Locale } from './lib/paraglide/runtime.js';
 import { mail } from './mail';
-import { longDay } from './notification-text';
+import { longDay, sayIn } from './notification-text';
 
 /**
  * What delivering an account e-mail needs: with where the instance takes reports, if it says, for
  * the notice that the e-mail address changed (ADR-0018 §8, clarification; ADR-0028 §2).
  */
 export interface DeliveryContext extends AccountEmailContext {
+  flags: Flags;
   mailer: Mailer;
   reportContact?: string | null;
 }
@@ -36,12 +38,28 @@ export async function deliverAccountEmail(
   try {
     const email = await prepareAccountEmail(context, id);
     if (!email) return;
-    await context.mailer.send(written(email, context.reportContact ?? null));
+    const theirs = inTheirs(context.flags, email);
+    await context.mailer.send(written(theirs.email, context.reportContact ?? null, theirs.locale));
     await accountEmailSent(context, id, email);
   } catch (error) {
     if (last) await forgetAccountEmail(context, id);
     throw error;
   }
+}
+
+/**
+ * `email` for whoever gets it, and the language to write it in (ADR-0014 §6): their account's, or, to
+ * someone without one, that of the page it was asked for on, if the app has it. English for everyone
+ * while the flag is off.
+ */
+function inTheirs(flags: Flags, email: AccountEmail) {
+  if (email.kind === 'sign-up') {
+    const { language } = email;
+    const theirs = flags.isOn('choose-language') && isLocale(language);
+    return { email, locale: theirs ? language : baseLocale };
+  }
+  const culture = cultureFor(email.culture, flags);
+  return { email: { ...email, culture }, locale: sayIn(culture).locale };
 }
 
 /** What an e-mail says: its subject, and paragraphs, of which some may be links. */
@@ -207,10 +225,31 @@ function warning(email: Warning, say: { locale: Locale }): Content {
   };
 }
 
+/**
+ * That a calendar address was made (ADR-0041 §2). Ending it on the account page always works,
+ * whichever devices are signed in, so that comes first.
+ */
+function calendarMade(link: string, say: { locale: Locale }): Content {
+  return {
+    subject: m['email.calendar-address-made.subject']({}, say),
+    paragraphs: [
+      m['email.calendar-address-made.done']({}, say),
+      m['email.calendar-address-made.not-you']({}, say),
+      { text: m['email.calendar-address-made.action']({}, say), link },
+      m['email.calendar-address-made.account']({}, say),
+    ],
+  };
+}
+
 /** What each account e-mail says, in `locale`, with where the instance takes reports, if it says. */
-function content(email: AccountEmail, locale: Locale, contact: string | null): Content {
+function content(
+  email: AccountEmail | EmailToAccount,
+  locale: Locale,
+  contact: string | null,
+): Content {
   const say = { locale };
   if ('deletionDay' in email) return warning(email, say);
+  if (email.kind === 'calendar-address-made') return calendarMade(email.link, say);
   if ('link' in email) {
     const [subject, request, action, expiry, notYou] = links[email.kind];
     return {
@@ -236,12 +275,14 @@ function content(email: AccountEmail, locale: Locale, contact: string | null): C
 }
 
 /**
- * The e-mail in the recipient's language, as plain text and as accessible HTML (ADR-0014 §6), with
- * the `contact` the instance takes reports at, if it has one. Until accounts have a culture, everyone reads
- * the base language (ADR-0016 §1).
+ * The e-mail in the recipient's language, `locale`, as plain text and as accessible HTML (ADR-0014 §6), with
+ * the `contact` the instance takes reports at, if it has one.
  */
-export function written(email: AccountEmail, contact: string | null = null): Mail {
-  const locale = baseLocale;
+export function written(
+  email: AccountEmail | EmailToAccount,
+  contact: string | null = null,
+  locale: Locale = baseLocale,
+): Mail {
   const { subject, paragraphs } = content(email, locale, contact);
   return mail(email.to, subject, paragraphs, locale);
 }

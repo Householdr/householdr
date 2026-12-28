@@ -1,5 +1,6 @@
 import { askDataExport, dataExportOf } from '@householdr/application';
 import { recordingMailer, settableFlags } from '@householdr/application/testing';
+import { requestSignUp } from '@householdr/auth';
 import {
   createTestAccount,
   testAccounts,
@@ -83,7 +84,12 @@ describe('the password reset e-mail (ADR-0010 §8, ADR-0014 §6)', () => {
 describe('the sign-up e-mail (ADR-0010 §1, ADR-0014 §6)', () => {
   it('says what was asked and how long the link works', () => {
     const link = 'https://householdr.example.org/sign-up/a-token';
-    const { to, subject, text, html } = written({ kind: 'sign-up', to: 'kim@example.org', link });
+    const { to, subject, text, html } = written({
+      kind: 'sign-up',
+      to: 'kim@example.org',
+      link,
+      language: null,
+    });
     expect(to).toBe('kim@example.org');
     expect(subject).toBe('Confirm your e-mail address for Householdr');
     expect(text).toBe(
@@ -274,6 +280,45 @@ describe('delivering an account e-mail (ADR-0014 §7, clarification)', () => {
     // Delivered again, as after a retry, there is nothing left to send.
     await deliverAccountEmail(context, id);
     expect(context.mailer.sent).toEqual([]);
+  });
+
+  it.each([
+    { on: false, subject: 'Choose a new password for Householdr', lang: 'en' },
+    { on: true, subject: 'Kies een nieuw wachtwoord voor Householdr', lang: 'nl' },
+  ])('is in the account’s language, behind its flag: $lang (ADR-0014 §6)', async (is) => {
+    const account = await newAccount();
+    await test.context.db.$client.query(
+      `update auth.accounts set culture = 'nl-BE' where id = $1`,
+      [account.id],
+    );
+    const id = await waitingAccountEmail(test.context.db, account.id);
+    const flags = settableFlags({ 'choose-language': is.on });
+    await deliverAccountEmail({ ...context, flags }, id);
+    const [mail] = context.mailer.sent.splice(0);
+    expect(mail?.subject).toBe(is.subject);
+    expect(mail?.html).toContain(`<html lang="${is.lang}">`);
+  });
+
+  it.each([
+    { on: true, language: 'nl', subject: 'Bevestig je e-mailadres voor Householdr' },
+    { on: true, language: 'fr', subject: 'Confirm your e-mail address for Householdr' },
+    { on: true, language: undefined, subject: 'Confirm your e-mail address for Householdr' },
+    { on: false, language: 'nl', subject: 'Confirm your e-mail address for Householdr' },
+  ])('to someone without an account is in the language they asked for it in: %o', async (is) => {
+    const email = `new-${String(++next)}@example.org`;
+    const queue = await workQueues({
+      ...context,
+      flags: settableFlags({ 'choose-language': is.on }),
+    });
+    try {
+      const client = { address: '192.0.2.1', ...(is.language && { language: is.language }) };
+      await requestSignUp({ ...test.context, queue }, { email }, client);
+      expect(await queue.drain('account-email')).toMatchObject({ failed: 0 });
+    } finally {
+      await queue.stop({ graceful: false });
+    }
+    const mails = context.mailer.sent.splice(0).filter(({ to }) => to === email);
+    expect(mails.map(({ subject }) => subject)).toEqual([is.subject]);
   });
 
   it('links where the instance takes reports in the notice that the address changed', async () => {
@@ -726,5 +771,21 @@ describe('the account-unlinked e-mail (ADR-0010 §5, ADR-0030 §3)', () => {
     const contact = 'mailto:abuse@example.org';
     const { text } = written({ kind: 'account-unlinked', to: 'sam@example.org' }, contact);
     expect(text).toContain(`Ask for your data:\n${contact}`);
+  });
+});
+
+describe('the e-mail that a calendar address was made (ADR-0041 §2, ADR-0014 §2)', () => {
+  it('leads to ending it, whichever devices are signed in, without the address', () => {
+    const link = 'https://householdr.example.org/account';
+    const mail = written({ kind: 'calendar-address-made', to: 'robin@example.org', link });
+    expect(mail.subject).toBe('An address was made for your Householdr calendar');
+    expect(mail.text).toBe(
+      [
+        'A private address for a calendar was just made in your Householdr account. Whoever has it can read your tasks of this week and the next.',
+        'Wasn’t it you? Then choose “End the address” on your account page. From then on, nobody can read your tasks with it.',
+        `Go to your account:\n${link}`,
+        'Someone else may be signed in to your account too. On the security page, change your password if you have one, remove any passkeys you don’t recognise, and sign out all other devices.',
+      ].join('\n\n'),
+    );
   });
 });

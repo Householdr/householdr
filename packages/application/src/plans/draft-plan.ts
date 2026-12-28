@@ -267,7 +267,8 @@ export async function draftWeek(tx: Transaction, draft: Draft): Promise<string |
     return undefined;
   }
   // Shares and availability count over the days at home still to come (ADR-0005 §5, ADR-0007 §3).
-  const people = await membersOf(tx, planning, week, [...away, ...goneDays(week, today)]);
+  const inPlan = weekResult.occurrences.map(({ task }) => task);
+  const people = await membersOf(tx, planning, week, [...away, ...goneDays(week, today)], inPlan);
   const rules = await rulesByTask(tx);
   const burdenOf = await householdBurdens(tx, today);
   const allocation = allocate({
@@ -282,10 +283,11 @@ export async function draftWeek(tx: Transaction, draft: Draft): Promise<string |
       rules,
       burdenOf,
     ),
-    // Who can do one goes by what is left of its window (ADR-0007 §3, clarification).
+    // Who can do one goes by what is left of its window (ADR-0007 §3, clarification), or of its own
+    // days in it (ADR-0038 §2).
     occurrences: weekResult.occurrences.map((o) => ({
       ...o,
-      window: windowLeft(o.window, draft.now, calendar) ?? o.window,
+      window: windowLeft(o.days ?? o.window, draft.now, calendar) ?? o.window,
     })),
     // Those still in the week, for members who are still in the allocation.
     preAssigned: new Map(

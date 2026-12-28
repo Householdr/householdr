@@ -101,6 +101,7 @@ export {
 } from './households/settings';
 export {
   createHousehold,
+  isNewHouseholdField,
   newHousehold,
   offeredLanguages,
   type CreateHouseholdContext,
@@ -153,7 +154,7 @@ export {
   unsubscribe,
   unsubscribeLinkWorks,
 } from './notifications/unsubscribe';
-export { type NotificationAbout, type PlanDays, type TaskWindow } from './notifications/about';
+export { type NotificationAbout, type PlanDays, type ReminderWindow } from './notifications/about';
 // The page a notification leads to, which the worker's push and the web app's list both need.
 export { leadsTo } from '@householdr/domain';
 export {
@@ -168,10 +169,16 @@ export {
   type SavedPreferences,
 } from './notifications/preferences';
 export { accountCode } from './households/sign-in-methods';
-export type { CodeBeside } from '@householdr/domain';
+export { partsOf, type CodeBeside, type Language } from '@householdr/domain';
 export { recoveryWait, recoveryWaitTime, type RecoveryWaits } from './accounts/recovery-wait';
 export { accountNamed, isAccountNamed } from './accounts/named-account';
-export { accountDetailsOf, changeAccountName, type AccountDetails } from './accounts/details';
+export {
+  accountDetailsOf,
+  changeAccountName,
+  changeCulture,
+  type AccountDetails,
+} from './accounts/details';
+export { cultureFor, languageFor } from './accounts/language';
 export { accountDeletionOf, deleteAccount, showsAgain } from './accounts/delete-account';
 export {
   askDataExport,
@@ -209,11 +216,14 @@ export {
 } from './notifications/push-delivery';
 export type { PushDeliveryContext } from './notifications/push-context';
 export { queueDueReminders } from './notifications/reminders';
+export type { SummarisedTask, WeekSummary } from './notifications/week-summary';
 export {
   devicePushEndpoints,
   removePushSubscription,
   savePushSubscription,
 } from './notifications/push-subscriptions';
+export { isChildAnywhere } from './calendar/child-account';
+export { calendarTokenHash, ownCalendar, type CalendarEntry } from './calendar/own-calendar';
 export { closeDueOccurrences } from './plans/closing';
 export { draftPlan } from './plans/draft-plan';
 export { queueDuePlanSteps, type ScheduleContext } from './plans/plan-schedule';

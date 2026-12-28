@@ -8,6 +8,8 @@ export const openRoutes = new Set([
   '/sign-in/device/session',
   // Where signing in to a suspended account leads; it says nothing of whose it is (ADR-0018 §8).
   '/suspended',
+  // Choosing a language before signing in (ADR-0016 §2).
+  '/language',
   // The link in a waiting device's QR code; the page it leads to needs a session (ADR-0010 §4).
   '/approve-device/[code]',
   '/forgot-password',
@@ -29,6 +31,8 @@ export const openRoutes = new Set([
   // An e-mail's one-click unsubscribe works without signing in (ADR-0014 §6, clarification).
   '/unsubscribe/[token]',
   '/unsubscribe',
+  // A calendar app can't sign in: the address is the key (ADR-0041).
+  '/calendar/[token].ics',
   // How to report a vulnerability, for anyone (ADR-0017 §11).
   '/.well-known/security.txt',
 ]);

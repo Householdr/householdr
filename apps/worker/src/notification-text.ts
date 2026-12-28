@@ -1,20 +1,21 @@
-import type { NotificationAbout, TaskName, TaskWindow } from '@householdr/application';
+import {
+  partsOf,
+  type NotificationAbout,
+  type ReminderWindow,
+  type SummarisedTask,
+  type TaskName,
+  type WeekSummary,
+} from '@householdr/application';
 import { m } from './lib/paraglide/messages.js';
 import { baseLocale } from './lib/paraglide/runtime.js';
+import type { Block } from './mail';
 import { templateName } from './template-names';
 
-/** A culture's country, such as `BE` of `nl-BE`. */
-const cultureCountry = /-([A-Z]{2})$/;
-
 /**
- * The locale to write for an account of `culture` in. Until accounts choose their language,
- * everyone reads the base language, with their culture's conventions (ADR-0016 §1, ADR-0008 §6,
- * clarification).
+ * The language of `culture`, and how its account's e-mails and pushes write values: jobs give the
+ * culture to write in (`cultureFor`), so it is one of the app's (ADR-0016 §1, §7).
  */
-export function localeOf(culture: string) {
-  const country = cultureCountry.exec(culture)?.[1];
-  return country ? `${baseLocale}-${country}` : baseLocale;
-}
+export const sayIn = (culture: string) => ({ locale: partsOf(culture).language ?? baseLocale });
 
 /**
  * The days from `first` to `last` in `locale`, such as “12–18 October 2026”, as the app writes a
@@ -28,9 +29,7 @@ const daysOf = (first: Temporal.PlainDate, last: Temporal.PlainDate, locale: str
 
 /** The day `day` for an account of `culture`, such as “12 October 2026”, as the app writes one. */
 export const longDay = (day: string, culture: string) =>
-  new Intl.DateTimeFormat(localeOf(culture), { dateStyle: 'long', timeZone: 'UTC' }).format(
-    new Date(day),
-  );
+  new Intl.DateTimeFormat(culture, { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(day));
 
 /** The weekday and time of `at` in `locale`, such as “Tuesday 07:00”, as the app writes them. */
 const dayTime = (at: Temporal.PlainDateTime, locale: string) =>
@@ -45,19 +44,24 @@ const dayTime = (at: Temporal.PlainDateTime, locale: string) =>
 const listOf = (items: string[], locale: string) =>
   new Intl.ListFormat(locale, { style: 'long', type: 'conjunction' }).format(items);
 
-/** A task's name: its own, or its template's until a head renames it (ADR-0016 §6). */
-const nameOf = (task: TaskName) => task.name ?? templateName(task.template);
+/**
+ * A task's name for a reader of `culture`: its own, or its template's until a head renames it
+ * (ADR-0016 §6).
+ */
+const nameIn = (culture: string) => (task: TaskName) =>
+  task.name ?? templateName(task.template, sayIn(culture).locale);
 
 /**
- * A notification's sentence, as its list says it or less, for an account of `culture` (ADR-0014 §6): what
- * a push says, and each line of a morning e-mail (§5, clarification). A former member who didn't
- * choose their name is “A former member” (ADR-0012 §6). A reminder names `most` tasks at most, and
- * says how many more there are.
+ * A notification's sentence, as its list says it or less, for an account of `culture`
+ * (ADR-0014 §6): what a push says, and each line of a morning e-mail (§5, clarification). A former
+ * member who didn't choose their name is “A former member” (ADR-0012 §6). A reminder names `most`
+ * tasks at most, and says how many more there are.
  */
 export function sentence(about: NotificationAbout, culture: string, most = Infinity) {
-  const say = { locale: baseLocale };
+  const say = sayIn(culture);
+  const nameOf = nameIn(culture);
   const days = ({ first, last }: { first: Temporal.PlainDate; last: Temporal.PlainDate }) =>
-    daysOf(first, last, localeOf(culture));
+    daysOf(first, last, culture);
   switch (about.kind) {
     case 'plan.drafted':
       return m['notifications.plan-drafted']({ days: days(about.week) }, say);
@@ -94,13 +98,15 @@ export function sentence(about: NotificationAbout, culture: string, most = Infin
     }
     case 'guardianship.ended': {
       // Only in the guardians' lists (ADR-0029); said as the list says it.
-      const member = about.member ?? m['activity.former-member']({}, say);
-      return m['notifications.guardianship-ended']({ member }, say);
+      return about.member === null
+        ? m['notifications.guardianship-ended-former']({}, say)
+        : m['notifications.guardianship-ended']({ member: about.member }, say);
     }
     case 'member.came-of-age': {
       // Less than the list says: no age or birthday on a lock screen (ADR-0014 §6).
-      const member = about.member ?? m['activity.former-member']({}, say);
-      return m['notifications.came-of-age-elsewhere']({ member }, say);
+      return about.member === null
+        ? m['notifications.came-of-age-elsewhere-former']({}, say)
+        : m['notifications.came-of-age-elsewhere']({ member: about.member }, say);
     }
     case 'head.named':
       return m['notifications.head-named']({}, say);
@@ -114,18 +120,21 @@ export function sentence(about: NotificationAbout, culture: string, most = Infin
       return m['notifications.completion-waiting']({}, say);
     case 'reminder.due': {
       if (about.tasks.length === 0) return m['notifications.reminder-gone']({}, say);
-      const locale = localeOf(culture);
       const tasks = about.tasks
         .slice(0, most)
         .map(({ until, ...task }) =>
           m['notifications.reminder-task'](
-            { task: nameOf(task), until: dayTime(until, locale) },
+            { task: nameOf(task), until: dayTime(until, culture) },
             say,
           ),
         );
       const more = about.tasks.length - tasks.length;
       if (more > 0) tasks.push(m['notifications.reminder-more']({ count: more }, say));
-      return m['notifications.reminder']({ tasks: listOf(tasks, locale) }, say);
+      const named = listOf(tasks, culture);
+      if (about.member === undefined) return m['notifications.reminder']({ tasks: named }, say);
+      // Whose they are, as it is someone else who has them (§2, clarification).
+      const member = about.member ?? m['activity.former-member']({}, say);
+      return m['notifications.reminder-of']({ member, tasks: named }, say);
     }
   }
 }
@@ -145,13 +154,16 @@ export function cut(text: string, length: number) {
 }
 
 /** A task's name as it is said, cut as an e-mail shows it. */
-const cutTask = (task: TaskName): TaskName => ({ name: cut(nameOf(task), nameLength) });
+const cutTask = (task: TaskName, culture: string): TaskName => ({
+  name: cut(nameIn(culture)(task), nameLength),
+});
 
 /**
- * `about`, with the names of members and tasks in it cut as an e-mail shows them. Each kind is
- * named, so a new one doesn't compile until it says what of it to cut.
+ * `about`, with the names of members and tasks in it, for a reader of `culture`, cut as an
+ * e-mail shows them. Each kind is named, so a new one doesn't compile until it says what of it to
+ * cut.
  */
-export function cutNames(about: NotificationAbout): NotificationAbout {
+export function cutNames(about: NotificationAbout, culture: string): NotificationAbout {
   switch (about.kind) {
     case 'plan.drafted':
     case 'plan.published':
@@ -163,7 +175,7 @@ export function cutNames(about: NotificationAbout): NotificationAbout {
     case 'completion.waiting':
       return about;
     case 'swap.closed':
-      return { ...about, give: cutTask(about.give) };
+      return { ...about, give: cutTask(about.give, culture) };
     case 'swap.proposed':
     case 'swap.accepted':
     case 'swap.declined': {
@@ -171,14 +183,15 @@ export function cutNames(about: NotificationAbout): NotificationAbout {
       return {
         ...about,
         member: member === null ? null : cut(member, nameLength),
-        give: cutTask(give),
-        take: take && cutTask(take),
+        give: cutTask(give, culture),
+        take: take && cutTask(take, culture),
       };
     }
     case 'reminder.due':
       return {
         ...about,
-        tasks: about.tasks.map(({ until, ...task }) => ({ ...cutTask(task), until })),
+        ...(about.member ? { member: cut(about.member, nameLength) } : {}),
+        tasks: about.tasks.map(({ until, ...task }) => ({ ...cutTask(task, culture), until })),
       };
     case 'membership.ended':
     case 'guardianship.ended':
@@ -186,6 +199,21 @@ export function cutNames(about: NotificationAbout): NotificationAbout {
       return { ...about, member: about.member === null ? null : cut(about.member, nameLength) };
   }
 }
+
+/** The day `day` in `locale`, such as “Tuesday, 13 October”. */
+const dayName = (day: Temporal.PlainDate, locale: string) =>
+  new Intl.DateTimeFormat(locale, {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    timeZone: 'UTC',
+  }).format(Date.UTC(day.year, day.month - 1, day.day));
+
+/** The time of `at` in `timeZone`, in `locale`, such as “18:00”. */
+const timeName = (at: Temporal.Instant, timeZone: string, locale: string) =>
+  new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', timeZone }).format(
+    at.epochMilliseconds,
+  );
 
 /** The day and time of `at` in `timeZone`, in `locale`, such as “Tuesday, 13 October at 18:00”. */
 const dayAndTime = (at: Temporal.Instant, timeZone: string, locale: string) =>
@@ -200,19 +228,59 @@ const dayAndTime = (at: Temporal.Instant, timeZone: string, locale: string) =>
 
 /**
  * A task at set times with its window, in the household's `timeZone`, for an account of `culture`:
- * a line of an e-mail (ADR-0014 §5, clarification), its name cut.
+ * a line of an e-mail (ADR-0014 §5, clarification), with the name of whose it is if not the
+ * reader's own (§2, clarification), its names cut. A window within one day names that day once.
  */
 export function taskWindow(
-  { start, end, ...task }: TaskWindow,
+  { start, end, member, ...task }: ReminderWindow,
   { timeZone, culture }: { timeZone: string; culture: string },
 ) {
-  const locale = localeOf(culture);
-  return m['email.same-day.task'](
-    {
-      task: cut(nameOf(task), nameLength),
-      from: dayAndTime(start, timeZone, locale),
-      to: dayAndTime(end, timeZone, locale),
-    },
-    { locale: baseLocale },
-  );
+  const say = sayIn(culture);
+  const named = { task: cut(nameIn(culture)(task), nameLength) };
+  const whose = member === undefined ? null : { member: cut(member, nameLength) };
+  const day = start.toZonedDateTimeISO(timeZone).toPlainDate();
+  if (day.equals(end.toZonedDateTimeISO(timeZone).toPlainDate())) {
+    const said = {
+      ...named,
+      day: dayName(day, culture),
+      from: timeName(start, timeZone, culture),
+      to: timeName(end, timeZone, culture),
+    };
+    return whose
+      ? m['email.morning.task-of-in-day']({ ...said, ...whose }, say)
+      : m['email.same-day.task-in-day'](said, say);
+  }
+  const said = {
+    ...named,
+    from: dayAndTime(start, timeZone, culture),
+    to: dayAndTime(end, timeZone, culture),
+  };
+  return whose
+    ? m['email.morning.task-of']({ ...said, ...whose }, say)
+    : m['email.same-day.task'](said, say);
+}
+
+/**
+ * The summaries of a member's weeks in an e-mail from `household`, its name cut already (ADR-0014
+ * §2, clarification): for each, the week and a line for each task, with its window if it is at set
+ * times and otherwise its day, if it belongs to one. Names are cut.
+ */
+export function weekSummaries(
+  summaries: readonly WeekSummary[],
+  household: string,
+  written: { timeZone: string; culture: string },
+): Block[] {
+  const { culture } = written;
+  const say = sayIn(culture);
+  const line = ({ task, start, end, day }: SummarisedTask) => {
+    if (start) return taskWindow({ ...task, start, end }, written);
+    const named = { task: cut(nameIn(culture)(task), nameLength) };
+    return day
+      ? m['email.summary.day']({ ...named, day: dayName(day, culture) }, say)
+      : m['email.summary.any-day'](named, say);
+  };
+  return summaries.flatMap(({ week: { first, last }, tasks }) => [
+    m['email.summary.intro']({ household, days: daysOf(first, last, culture) }, say),
+    { list: tasks.map(line) },
+  ]);
 }

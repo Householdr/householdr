@@ -58,7 +58,7 @@ import {
   tickReminders,
   type PushesContext,
 } from './pushes';
-import { templateName } from './template-names';
+import { templateNames } from './template-names';
 import { deliverSameDayEmail, tickSameDayEmails } from './same-day-emails';
 
 /**
@@ -112,6 +112,7 @@ export async function startWorker(env: Environment = process.env) {
   const { db, close } = await connect(settings.database, (error) => {
     logger.error('database.connection-lost', {}, error);
   });
+  const flags = flagSource(env);
   const queue = await workQueues({
     auth: createAuth({ db, baseUrl: settings.origin, secret: settings.secret }),
     db,
@@ -120,7 +121,7 @@ export async function startWorker(env: Environment = process.env) {
     origin: settings.origin,
     reportContact,
     clock: systemClock,
-    flags: flagSource(env),
+    flags,
   });
   const health = await serveHealth(settings.healthPort);
   logger.info('worker.started');
@@ -128,6 +129,7 @@ export async function startWorker(env: Environment = process.env) {
   return async () => {
     await health.close();
     await queue.stop();
+    flags.close?.();
     await close();
   };
 }
@@ -207,7 +209,11 @@ export async function workQueues(context: WorkerContext) {
     async (jobs) => {
       for (const job of jobs) {
         const last = job.retryCount >= job.retryLimit;
-        await buildDataExport({ ...context, queue, templateName }, job.data.id, { last });
+        await buildDataExport(
+          { ...context, queue, templateName: templateNames(context.flags) },
+          job.data.id,
+          { last },
+        );
       }
     },
   );
