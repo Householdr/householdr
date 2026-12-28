@@ -211,6 +211,7 @@ async function aboutAccount(db: Database, account: string, now: Date) {
     notificationPreferences: {
       channels: preferences.channels,
       quietHours: preferences.quietHours,
+      overviewAt: preferences.overviewAt,
       emailFallback: preferences.emailFallback,
       weekSummarySince: preferences.weekSummarySince,
     },

@@ -598,6 +598,8 @@ export const notificationPreferences = auth.table(
     /** Quiet hours, from the start up to the end, as times of day (ADR-0014 §4). */
     quietStart: time().notNull(),
     quietEnd: time().notNull(),
+    /** When the daily overview comes, as a time of day (ADR-0014 §2, §4). */
+    overviewAt: time().notNull().default('07:30'),
     emailFallback: boolean().notNull(),
     /** Since when the weekly summary is e-mailed; null while it isn't (ADR-0014 §2). */
     weekSummarySince: timestamp({ withTimezone: true }),
@@ -609,7 +611,7 @@ export const notificationPreferences = auth.table(
     check(
       'notification_preferences_channels',
       sql`jsonb_typeof(${t.channels}) = 'object'
-        and ${t.channels} - array['plan.published', 'reminders', 'plan.changed', 'swaps', 'plan.drafted', 'approvals', 'head', 'came-of-age'] = '{}'::jsonb
+        and ${t.channels} - array['plan.published', 'reminders', 'daily-overview', 'plan.changed', 'swaps', 'plan.drafted', 'approvals', 'head', 'came-of-age'] = '{}'::jsonb
         and not jsonb_path_exists(${t.channels}, '$.* ? (!(@ == "push-and-email" || @ == "push" || @ == "email" || @ == "app"))')`,
     ),
     // Equal times could mean none or all day (ADR-0014 §3, clarification).

@@ -2970,6 +2970,14 @@
     "note": "The last item of the list in notifications.reminder, in a push only, when there are more tasks than it names: “Bins (by Tuesday 07:00), … and 3 more”. {count} is how many more, 1 or higher.",
     "needsReview": ["nl"]
   },
+  "notifications.daily-overview": {
+    "note": "A notification in the member's list, once a day (ADR-0014 §2, clarification): how many tasks they had to do that day, as it came. The day it came is shown next to it, so it doesn't say “today”. A link to the plan.",
+    "needsReview": ["nl"]
+  },
+  "notifications.daily-overview-today": {
+    "note": "The same, as a push, whose title is the household's name, and as a line of the morning e-mail. It can show on a lock screen, so it names no task.",
+    "needsReview": ["nl"]
+  },
   "notifications.reminder-gone": {
     "note": "In the list only, in place of notifications.reminder, when every task it named has been removed since.",
     "needsReview": ["nl"]
@@ -3096,6 +3104,22 @@
   },
   "notification-settings.reminders-who": {
     "note": "Under “Reminders of tasks at set times”: who gets them, and when.",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.daily-overview": {
+    "note": "A choice on the notification settings page: how someone gets the overview of their day.",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.daily-overview-who": {
+    "note": "Under it: who gets it, and what it says.",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.overview-at": {
+    "note": "Label of the time field under that choice.",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.overview-at-hint": {
+    "note": "Under that label. The morning e-mail comes when their quiet hours end. Not shown for a child, who gets no e-mail.",
     "needsReview": ["nl"]
   },
   "notification-settings.plan-changed": {

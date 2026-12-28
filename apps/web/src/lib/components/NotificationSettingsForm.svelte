@@ -18,6 +18,7 @@
   type Values<Channel = string> = Record<NotificationCategory, Channel> & {
     quietStart: string;
     quietEnd: string;
+    overviewAt: string;
     emailFallback: boolean;
     weekSummary: boolean;
     version: number;
@@ -94,6 +95,10 @@
         {#each offered as category (category.field)}
           <dt>{category.name}</dt>
           <dd>{settings.channelName(current[category.field])}</dd>
+          {#if category.field === 'daily-overview'}
+            <dt>{m['notification-settings.overview-at']()}</dt>
+            <dd>{settings.clockTime(current.overviewAt)}</dd>
+          {/if}
         {/each}
         <dt>{m['notification-settings.quiet-hours']()}</dt>
         <dd>
@@ -133,6 +138,9 @@
   <input type="hidden" name="version" value={values.version} />
   {#each kept as category (category.field)}
     <input type="hidden" name={category.field} value={values[category.field]} />
+    {#if category.field === 'daily-overview'}
+      <input type="hidden" name="overviewAt" value={values.overviewAt} />
+    {/if}
   {/each}
 
   <fieldset class="flex flex-col gap-4">
@@ -157,6 +165,25 @@
         </NativeSelect>
         <FieldProblem id="{idOf(category.field)}-problem" problem={problemOf(category.field)} />
       </div>
+      {#if category.field === 'daily-overview'}
+        <div class="flex flex-col gap-2">
+          <Label for="overviewAt">{m['notification-settings.overview-at']()}</Label>
+          {#if !child}
+            <p id="overviewAt-hint" class="text-sm text-muted-foreground">
+              {m['notification-settings.overview-at-hint']()}
+            </p>
+          {/if}
+          <Input
+            id="overviewAt"
+            name="overviewAt"
+            type="time"
+            required
+            value={values.overviewAt}
+            {...problemAttributes('overviewAt', child ? undefined : 'overviewAt-hint')}
+          />
+          <FieldProblem id="overviewAt-problem" problem={problemOf('overviewAt')} />
+        </div>
+      {/if}
     {/each}
     {#if !child}
       <!-- The fixed rows, shown as on and locked, with the reason (ADR-0014 §3). -->

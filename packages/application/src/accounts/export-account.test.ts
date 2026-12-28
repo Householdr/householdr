@@ -111,7 +111,7 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
     why: 'ids and keys; of the endpoint, only the service',
   },
   'auth.notification_preferences': {
-    in: 'channels quiet_start quiet_end email_fallback week_summary_since',
+    in: 'channels quiet_start quiet_end overview_at email_fallback week_summary_since',
     out: 'account_id version',
     why: 'an id, and how updates are made',
   },
@@ -516,6 +516,7 @@ describe('the account in its export (ADR-0012 §6, clarification)', () => {
         channels: expect.any(Object) as object,
         quietHours: { start: expect.any(String) as string, end: expect.any(String) as string },
         emailFallback: true,
+        overviewAt: '07:30:00',
         weekSummarySince: null,
       },
       pushSubscriptions: [

@@ -28,6 +28,7 @@ import { eachHousehold } from '../households/each-household';
 import type { Clock, Logger, PushOutcome, PushTarget } from '../ports';
 import { aboutEach, closedQuestions, type NotificationAbout } from './about';
 import { giveBackPlace, takePlace, type Place } from './daily-ceiling';
+import { overviewNow } from './daily-overview';
 import { savedOf } from './preferences';
 import type { PushDeliveryContext } from './push-context';
 import { isReleased } from './released';
@@ -113,8 +114,9 @@ function pushOf(
  * day's reminders: the notification stays in the list. One in quiet hours waits until they end, in
  * the household's time zone. A reminder is checked again (`reminderPush`): it names only what is
  * still to do, also waits while its member can't, and may still go out just into quiet hours if it
- * was due before them. A push to send is taken off the notification first, so a job that runs again
- * never sends it twice (ADR-0014 §7).
+ * was due before them. A daily overview counts only what is still to do that day, and doesn't go with
+ * nothing left, or once the day is over (`overviewNow`). A push to send is taken off the notification
+ * first, so a job that runs again never sends it twice (ADR-0014 §7).
  */
 export async function preparePush(
   context: PushDeliveryContext,
@@ -195,6 +197,20 @@ export async function preparePush(
             now,
           )
         : pushOf(notifiedAt, preferences.quietHours, row.timeZone, now);
+    // An overview counts what is still to do today.
+    const counted =
+      push && row.kind === 'daily.overview' && decided.kind === 'send'
+        ? await overviewNow(
+            tx,
+            { member: row.memberId, notifiedAt, timeZone: row.timeZone },
+            now,
+            context.flags,
+          )
+        : null;
+    if (counted?.length === 0) {
+      await noPush(tx, job.notification);
+      return null;
+    }
     if (!push || decided.kind === 'drop' || (await closedQuestions(tx, [asked], now)).size > 0) {
       await noPush(tx, job.notification);
       return null;
@@ -209,7 +225,11 @@ export async function preparePush(
     await noPush(tx, job.notification);
     const place = await takePlace(tx, 'push', { ...asked, account: row.account }, now, room);
     if (!place) return null;
-    const [described] = await aboutEach(tx, [{ ...row, reminded: decided.occurrences }], now);
+    const [described] = await aboutEach(
+      tx,
+      [{ ...row, reminded: counted ?? decided.occurrences }],
+      now,
+    );
     if (!described) throw new Error('A notification without what it is about.');
     return {
       account: row.account,

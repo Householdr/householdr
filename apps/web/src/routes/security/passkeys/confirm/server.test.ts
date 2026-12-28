@@ -55,6 +55,7 @@ const on = {
   'drag-in-draft': false,
   'choose-language': false,
   'household-of-one': false,
+  'daily-overview': false,
 };
 let next = 0;
 

@@ -425,6 +425,8 @@ describe('a child who takes over their account (ADR-0010 §7)', () => {
       ...{
         quietStart: '20:15',
         quietEnd: '07:30',
+        'daily-overview': 'push',
+        overviewAt: '07:00',
         emailFallback: false,
         weekSummary: false,
         version: 0,

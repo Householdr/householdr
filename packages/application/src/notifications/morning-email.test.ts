@@ -391,6 +391,7 @@ describe('prepareMorningEmail (ADR-0014 §3, §5, clarification)', () => {
       ],
       taken: expect.any(Array) as unknown,
       listed: [],
+      overview: false,
       unsubscribe: expect.any(String) as unknown,
     });
     expect(prepared?.taken).toHaveLength(2);
@@ -594,6 +595,7 @@ describe('the one-click unsubscribe (ADR-0014 §6, ADR-0017 §4, clarifications)
       'came-of-age': 'push',
       'plan.published': 'push',
       reminders: 'push',
+      'daily-overview': 'app',
       'plan.changed': 'push',
       swaps: 'push',
     });
