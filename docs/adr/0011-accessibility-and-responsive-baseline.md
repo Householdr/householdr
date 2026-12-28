@@ -196,6 +196,10 @@ a head reviewing a draft, setting up a child's device) are run through with:
 The product publishes an **accessibility statement**: the standard targeted, known gaps with dates
 for fixing them, and how to report a problem. Reports get an answer, and are tracked as bugs (§1).
 
+> **Clarification (2026-12-28):** whoever runs an instance publishes its statement, as with its
+> privacy policy ([ADR-0021](0021-self-hosted-edition.md) §5). A setting holds its address, which the
+> sign-in page and the account page link to; without it, nothing shows.
+
 ## Alternatives considered
 
 - **WCAG 2.1 AA.** Still the most common legal reference, but 2.2 adds exactly what our users need:

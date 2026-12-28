@@ -15,6 +15,7 @@ import {
 } from '@householdr/auth';
 import { partsOf } from '@householdr/domain';
 import { error, fail, redirect } from '@sveltejs/kit';
+import { accessibilityStatement } from '#lib/server/accessibility-statement.js';
 import { authContext } from '#lib/server/auth.js';
 import { languageCookie, languageFrom } from '#lib/server/language.js';
 import { privacyPolicy } from '#lib/server/privacy-policy.js';
@@ -83,6 +84,7 @@ export const load = (async ({ locals, url }) => {
     calendar: await calendar(locals),
     formerHouseholds: await formerHouseholds(locals),
     privacy: privacyPolicy(),
+    accessibility: accessibilityStatement(),
   };
 }) satisfies PageServerLoad;
 

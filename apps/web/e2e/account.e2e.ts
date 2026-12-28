@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
-import { privacyUrl } from './global-setup';
+import { accessibilityUrl, privacyUrl } from './global-setup';
 import type { TestAccount } from '@householdr/auth/testing';
 
 // The account's own page, where its holder corrects their name (ADR-0012 §6, ADR-0010 §1,
@@ -39,6 +39,10 @@ for (const javaScriptEnabled of [true, false]) {
       });
       await expect(privacy).toHaveAttribute('href', privacyUrl);
       await expect(privacy).toHaveAttribute('target', '_blank');
+      // And its accessibility statement (ADR-0011 §9).
+      await expect(
+        page.getByRole('link', { name: 'Read the accessibility statement (opens in a new tab)' }),
+      ).toHaveAttribute('href', accessibilityUrl);
       if (javaScriptEnabled) await expectAccessible(page, 'the account page');
 
       await nameField(page).fill('Robin Peeters');
