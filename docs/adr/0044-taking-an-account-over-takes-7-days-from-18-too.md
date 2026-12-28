@@ -33,7 +33,7 @@ stop what one didn't ask for.**
 
 ## Alternatives considered
 
-- **At once from 18**, as it was to be. Two rules for one change, and no time to stop it.
+- **At once from 18**, as it was to be. That makes two rules for one change.
 
 ## Consequences
 
