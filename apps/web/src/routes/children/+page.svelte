@@ -4,7 +4,7 @@
   import { deviceName } from '#lib/device-name.js';
   import { enhance } from '#lib/enhance.js';
   import { useChildren } from '#lib/hooks/use-children.svelte.js';
-  import { listOf } from '#lib/intl.js';
+  import { dayText, listOf } from '#lib/intl.js';
   import { m } from '#lib/paraglide/messages.js';
   import { getLocale } from '#lib/paraglide/runtime.js';
   import type { PageProps } from './$types';
@@ -80,6 +80,9 @@
                   <p>{correction}</p>
                 {/each}
               {/if}
+              {#if request.takingOver}
+                <p>{m['children.not-while-taking-over']({ name: request.child })}</p>
+              {/if}
               <p class="text-sm text-muted-foreground">
                 {#if request.own}
                   {m['guardian-requests.own']({ count: request.daysLeft })}
@@ -102,7 +105,7 @@
                   {m['guardian-requests.withdraw']()}
                 </Button>
               {:else}
-                {#if !request.agreed}
+                {#if !request.agreed && !request.takingOver}
                   <Button
                     type="submit"
                     name="answer"
@@ -181,6 +184,14 @@
           ),
         })}
       </p>
+      {#if child.becomesOwnOn}
+        <p class="rounded-lg border p-4 wrap-anywhere">
+          {m['children.taking-over']({
+            name: child.name,
+            day: dayText(child.becomesOwnOn, data.locale),
+          })}
+        </p>
+      {/if}
       <h3 id="devices-{child.id}" class="font-semibold">{m['security.devices']()}</h3>
       {#if child.devices.length > 0}
         <ul

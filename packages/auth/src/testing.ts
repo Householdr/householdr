@@ -48,6 +48,7 @@ import {
   queueJob,
   recoveryCodes,
   sessions,
+  takeOvers,
   tasks,
   twoFactors,
   type Database,
@@ -72,6 +73,7 @@ import { codeHash, giveRecoveryCodes } from './recovery-codes';
 import { currentSession, sessionCookie, type Session } from './sessions';
 import { signInWithPassword, type Client, type SignInContext } from './sign-in';
 import { suspendAccount } from './suspension';
+import { finishTakeOvers } from './take-over';
 import type { TotpKeys } from './totp-keys';
 import { finishTwoFactor, startTwoFactor, type TwoFactorContext } from './two-factor';
 import { usedCodeKey } from './two-factor-sign-in';
@@ -610,6 +612,20 @@ export async function testAccounts(url: string, totpKey?: string) {
       const published = await publishPlan(scheduler, { week });
       if (!published.ok) throw new Error(`Not published: ${published.error}`);
     },
+    /** Has the 7 days be over that make `email` the address of a child's account (ADR-0043 §1). */
+    endTakeOverWait: async (email: string) => {
+      await db
+        .update(takeOvers)
+        .set({ startedAt: sql`${takeOvers.startedAt} - interval '7 days'` })
+        .where(eq(takeOvers.email, email));
+      const queue = await startTestQueue(db);
+      try {
+        const clock = { now: () => Temporal.Now.instant() };
+        await finishTakeOvers({ db, clock, queue, logger: recordingLogger() });
+      } finally {
+        await queue.stop({ graceful: false });
+      }
+    },
     /** Writes the reminders due now, as the worker's tick does (ADR-0014 §4, §7), without push. */
     remind: async () => {
       const queue = await startTestQueue(db);
@@ -765,7 +781,7 @@ export const testTotpKeys = (): TotpKeys => ({
 
 /** What signing in needs, over a fresh database and with a clock the test sets (TEST-11). */
 export async function testSignInContext() {
-  const { db, url, close } = await testDatabase();
+  const { db, owner, url, close } = await testDatabase();
   const secret = randomBytes(32).toString('base64');
   const totpKeys = testTotpKeys();
   const context = {
@@ -775,7 +791,7 @@ export async function testSignInContext() {
     counterKey: counterKeys(secret),
     queue: idleQueue,
   } satisfies SignInContext & { queue: JobQueue };
-  return { context, url, close, secret, totpKeys };
+  return { context, owner, url, close, secret, totpKeys };
 }
 
 /** Turns push on in `session`, for the browser that `endpoint` reaches. */

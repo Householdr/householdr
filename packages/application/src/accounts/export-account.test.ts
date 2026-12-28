@@ -133,6 +133,10 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
     out: 'id account_id reason case_number suspended_at ended_at',
     why: 'the operator’s log, given on request (ADR-0012 §2, clarification)',
   },
+  'auth.take_overs': {
+    out: 'account_id email terms_version terms_accepted_at started_at',
+    why: 'only while the account is managed, when its file goes to a guardian (ADR-0043 §1); what is kept of it is the account’s once it is the child’s own',
+  },
   'auth.calendar_addresses': {
     in: 'made_on',
     out: 'account_id token_hash',

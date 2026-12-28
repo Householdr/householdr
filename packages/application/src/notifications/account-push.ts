@@ -22,7 +22,8 @@ import { remindersToPush } from './reminders';
 import { workingPush } from './working-push';
 
 // The pushes of account messages, which come from no household: to a child's guardians, besides
-// their e-mail, whatever they chose (ADR-0014 §2, clarification).
+// their e-mail, whatever they chose (ADR-0014 §2, clarification), and to a child who takes their
+// account over (ADR-0043 §4).
 
 const asDate = (instant: Temporal.Instant) => new Date(instant.epochMilliseconds);
 
@@ -46,6 +47,8 @@ export async function queueDueAccountPushes(context: PushDeliveryContext & { que
 /** The push of an account message to send now, for the worker to write. */
 export interface PreparedAccountPush {
   kind: AccountPushKind;
+  /** When it was written, with the change that caused it. */
+  at: Temporal.Instant;
   account: string;
   /** The account's culture, such as `nl-BE`, to write it in (ADR-0014 §6). */
   culture: string;
@@ -112,7 +115,7 @@ export async function prepareAccountPush(
     }
     // Taken off first, so a job that runs again never sends it twice (ADR-0014 §7).
     await tx.update(accountPushes).set({ pushAfter: null }).where(eq(accountPushes.id, id));
-    return { kind: row.kind, account, culture: to.culture, place, targets };
+    return { kind: row.kind, at, account, culture: to.culture, place, targets };
   });
 }
 

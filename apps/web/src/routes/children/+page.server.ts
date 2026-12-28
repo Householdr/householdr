@@ -3,6 +3,7 @@ import {
   guardiansFor,
   isLastGuardian,
   managedChildrenOf,
+  takesOverOn,
   withdrawRequest,
 } from '@householdr/application';
 import {
@@ -38,6 +39,8 @@ export const load = (async ({ locals, url }) => {
   const children = await guardedChildren(context, account);
   // Everyone who guards each child sees the others (ADR-0018 §6, clarification).
   const guardians = await Promise.all(children.map(({ id }) => guardiansFor(context, account, id)));
+  // When a child who takes the account over runs it (ADR-0043 §3).
+  const ownOn = await Promise.all(children.map(({ id }) => takesOverOn(context.db, id)));
   const guarded = await managedChildrenOf(context, account);
   const waitDays = await recoveryWaitDays(locals);
   // Without two factors they can't act for a child, but still step down (ADR-0010 §9, clarification).
@@ -50,6 +53,7 @@ export const load = (async ({ locals, url }) => {
   return {
     children: children.map(({ id, name, households, devices, passkeys }, index) => ({
       ...{ id, name, households, guardians: guardians[index]?.guardians ?? [] },
+      becomesOwnOn: ownOn[index] ?? null,
       devices: devices.map(({ since, ...device }) => ({ ...device, days: daysSince(now, since) })),
       passkeys: passkeys.map(({ since, ...key }) => ({ ...key, days: daysSince(now, since) })),
     })),
@@ -98,6 +102,7 @@ export const actions = {
     const result = await answerRequest(context, session, input);
     if (result.ok) return { done: answers[result.done] };
     if (result.error === 'not-recent') redirect(303, '/security?confirm=child-request');
+    if (result.error === 'taking-over') return fail(409, { done: 'request-taking-over' as const });
     if (result.error === 'lapsed') return fail(409, { done: 'request-lapsed' as const });
     return fail(404, { done: 'request-gone' as const });
   },

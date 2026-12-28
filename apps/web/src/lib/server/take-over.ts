@@ -1,6 +1,6 @@
-import { mayTakeOver, type TakingOver } from '@householdr/application';
+import { mayTakeOver, takesOverOn, type TakingOver } from '@householdr/application';
 import type { Session } from '@householdr/auth';
-import type { authContext } from './auth.js';
+import { authContext } from './auth.js';
 
 /**
  * Who may take over the managed account of `session` here (ADR-0010 §7), a child from the consent
@@ -15,3 +15,12 @@ export const takesOver = async (
   flags['children-accounts'] && flags['password-reset']
     ? mayTakeOver(context, session.accountId)
     : null;
+
+/**
+ * The day on which the managed account of the session becomes the child's own, or null while they
+ * don't take it over (ADR-0043 §1).
+ */
+export async function becomesOwnOn({ flags, session }: App.Locals): Promise<string | null> {
+  if (!flags['children-accounts'] || !session?.managed) return null;
+  return takesOverOn((await authContext()).db, session.accountId);
+}

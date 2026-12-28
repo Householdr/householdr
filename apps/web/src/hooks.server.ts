@@ -58,6 +58,8 @@ const tokenLinkPages = new Set([
   '/guardian-invitation',
   '/unsubscribe/[token]',
   '/unsubscribe',
+  '/stop-take-over/[token]',
+  '/stop-take-over',
   '/change-email/[token]',
   '/change-email',
   '/approve-device/[code]',

@@ -36,7 +36,7 @@ import type { Clock } from '../ports';
 import { canForGuarded, canForOwnAccount } from './account';
 import { recoveryWait, type MayWait, type RecoveryWaits } from './recovery-wait';
 import { accountWish, endSay, requestStands } from './guardian-requests';
-import { guardiansOf } from './take-over';
+import { guardiansOf, takeOverStarted } from './take-over';
 
 // Deleting an account (ADR-0010 §10, ADR-0012 §6, ADR-0018 §2, with their clarifications): one's own,
 // or a child's managed one, for its guardian (ADR-0033).
@@ -69,13 +69,15 @@ type NotTheirs =
   /** Another guardian has a say too, so nobody deletes it alone (ADR-0033). */
   | 'guarded'
   /** The child's account is suspended, so the operator deletes it by hand (ADR-0018 §2). */
-  | 'suspended';
+  | 'suspended'
+  /** The child is taking the account over, which no guardian stops (ADR-0043 §5). */
+  | 'taking-over';
 
 /**
  * Why who asks may not delete the account, or null if they may: everyone their own, a child too
  * (ADR-0018 §2, ADR-0010 §10), and a managed one only its sole guardian (ADR-0033), with two factors
  * and not while that waits after a recovery (ADR-0010 §3, ADR-0030 §2), nor while the child's account
- * is suspended. The operator is certain who asks, and of the guardians' documents (ADR-0018 §6), and
+ * is suspended or they are taking it over (ADR-0043 §5). The operator is certain who asks, and of the guardians' documents (ADR-0018 §6), and
  * an inactive account asks nobody's leave.
  * Whatever else refuses an account's deletion as a whole belongs here: the page and the deletion
  * both ask this first, and the deletion again once it holds the account.
@@ -96,6 +98,7 @@ async function refusalOf(
     .from(accounts)
     .where(eq(accounts.id, account));
   if (child?.suspended) return 'suspended';
+  if (await takeOverStarted(db, account)) return 'taking-over';
   if (request !== undefined) {
     // Read here before the account is held, and once more after, which is the time that counts.
     const stands = await db.transaction((tx) =>
@@ -254,6 +257,7 @@ type AccountDeletionResult =
     }
   | { ok: false; error: 'not-allowed' }
   | { ok: false; error: 'suspended' }
+  | { ok: false; error: 'taking-over' }
   /** The guardians decide together (ADR-0033); with what warns a sole guardian, for whoever asks. */
   | { ok: false; error: 'guarded'; unguardedElsewhere: boolean };
 

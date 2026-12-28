@@ -1172,6 +1172,28 @@ describe('a child who takes over their account on the security page (ADR-0010 §
     expect(isHttpError(refused.thrown, 403)).toBe(true);
   });
 
+  it('says when it happens, and stops it without more, while released (ADR-0043 §2)', async () => {
+    const session = await child();
+    await test.context.db.$client.query(
+      `insert into auth.take_overs (account_id, email, started_at)
+       values ($1, 'mia-to-be@example.org', '2026-10-08T10:00:00Z')`,
+      [session.accountId],
+    );
+    const page = await loadFor({ session, flags: released });
+    expect(page).toMatchObject({ becomesOwnOn: '2026-10-15', takeOver: null });
+    expect(JSON.stringify(page)).not.toContain('mia-to-be');
+    const again = (await submit('takeOver', session, { email: 'other@example.org' }, released))
+      .returned;
+    expect(isActionFailure(again) && again.data).toMatchObject({ takeOver: 'open' });
+    const stop = async () => (await submit('stopTakeOver', session, {}, released)).returned;
+    expect(await stop()).toEqual({ takeOver: 'stopped' });
+    expect(await stop()).toEqual({ takeOver: 'not-open' });
+    expect(await loadFor({ session, flags: released })).toMatchObject({
+      becomesOwnOn: null,
+      takeOver: { by: 'child' },
+    });
+  });
+
   it('asks for a passkey once the approval is over 10 minutes old (ADR-0028 §3)', async () => {
     const session = await child();
     const at = new Date(context.clock.now().subtract({ minutes: 11 }).epochMilliseconds);

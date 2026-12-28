@@ -160,7 +160,26 @@ describe('the devices of a guardian’s children', () => {
     expect(await given(actions.withdrawRequest, sam, yes)).toMatchObject(gone);
     expect(await given(actions.withdrawRequest, robin, yes)).toEqual({ done: 'request-withdrawn' });
     expect(await given(actions.answerRequest, sam, yes)).toMatchObject(gone);
-    const no = { request: await ask(), answer: 'no' };
+    // Not while the child takes the account over, which each guardian sees (ADR-0043 §3, §5).
+    const waits = await ask();
+    await context.db.$client.query(
+      `insert into auth.take_overs (account_id, email, started_at)
+       values ($1, 'mia@example.org', '2026-10-08T10:00:00Z')`,
+      [child],
+    );
+    const agrees = { request: waits, answer: 'yes' };
+    expect(await given(actions.answerRequest, sam, agrees)).toMatchObject({
+      ...{ status: 409, data: { done: 'request-taking-over' } },
+    });
+    for (const guardian of [robin, sam]) {
+      expect(await given(load, guardian)).toMatchObject({
+        children: [{ becomesOwnOn: '2026-10-15' }],
+        requests: [{ id: waits, takingOver: true }],
+      });
+    }
+    await context.db.$client.query('delete from auth.take_overs where account_id = $1', [child]);
+    expect(await given(load, sam)).toMatchObject({ children: [{ becomesOwnOn: null }] });
+    const no = { request: waits, answer: 'no' };
     expect(await given(actions.answerRequest, sam, no)).toEqual({ done: 'request-refused' });
     const last = { request: await ask(), answer: 'yes' };
     expect(await given(actions.answerRequest, sam, last)).toEqual({ done: 'account-deleted' });
