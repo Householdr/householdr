@@ -111,9 +111,11 @@ const aboutMember = async (name: 'invite' | 'revokeInvitation', locals: object, 
   const url = new URL('https://householdr.example.org/households/x');
   const request = new Request(url, { method: 'POST', body });
   try {
-    return await actions[name]({ locals, request, url } as unknown as Parameters<
-      (typeof actions)['invite']
-    >[0]);
+    return await actions[name]({
+      locals: { flags: {}, ...locals },
+      request,
+      url,
+    } as unknown as Parameters<(typeof actions)['invite']>[0]);
   } catch (thrown) {
     if (isHttpError(thrown)) return thrown.status;
     throw thrown;
@@ -176,6 +178,7 @@ describe('a household’s page (ADR-0007 §1)', () => {
       started: null,
       removed: false,
       unlinked: false,
+      linked: false,
       proposed: false,
       steppedDown: false,
       restored: false,
@@ -292,7 +295,7 @@ describe('a household’s page (ADR-0007 §1)', () => {
 
   it('keeps the consent in the language the page was in, also once they read in another (ADR-0010 §9)', async () => {
     const membership = withTwoFactor(await founded());
-    const locals = { flags: { onboarding: true }, membership };
+    const locals = { membership };
     const kept = () => keptConsents(test.context.db, membership.householdId);
     // They chose Dutch in another tab while this page was open in English.
     await inLanguage('nl', () => addChild(locals, kim));
@@ -310,7 +313,7 @@ describe('a household’s page (ADR-0007 §1)', () => {
 
   it('keeps no consent from a page that doesn’t say its language', async () => {
     const membership = withTwoFactor(await founded());
-    const locals = { flags: { onboarding: true }, membership };
+    const locals = { membership };
     for (const language of ['', 'xx']) {
       expect(await addChild(locals, { ...kim, 'shown-in': language })).toBe(400);
     }
@@ -381,6 +384,20 @@ describe('invitation links on a household’s page (ADR-0010 §5)', () => {
     expect(await opened(locals)).toMatchObject({
       members: [{}, { id: kim, invitable: true, invitationDaysLeft: 7 }],
     });
+  });
+
+  it('is for a child of the consent age only while children’s accounts are released (CODE-20)', async () => {
+    const membership = withTwoFactor(await founded());
+    const off = { flags: { 'children-accounts': false }, membership };
+    const on = { flags: { 'children-accounts': true }, membership };
+    // Belgium's age is 13, and the clock says 2026.
+    await addChild(off, { ...kim, name: 'Mia', birthDate: '2012-03-01' });
+    expect(await opened(off)).toMatchObject({ members: [{}, { invitable: false }] });
+    const page = await opened(on);
+    expect(page).toMatchObject({ members: [{}, { invitable: true }] });
+    const mia = typeof page === 'object' ? (page.members[1]?.id ?? '') : '';
+    expect(isActionFailure(await aboutMember('invite', off, mia))).toBe(true);
+    expect(await aboutMember('invite', on, mia)).toMatchObject({ invited: mia });
   });
 
   it('revokes a link, and refuses both to anyone but a head', async () => {

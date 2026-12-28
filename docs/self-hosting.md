@@ -248,7 +248,8 @@ until a year after the suspension ended.
 - **`new head`**: the member who becomes head. They can act as head once they have two factors.
 - **`paused`**: nobody is left who can run the household, so nothing is planned or sent for it until
   you lift the suspension.
-- **`only guardian of`**: profiles of children without another guardian.
+- **`only guardian of`**: profiles of children without another guardian. A last line gives the accounts
+  of children without another guardian, except those of the profiles above.
 
 For `misuse`, write to the account's address yourself, as the app sends it nothing: what happened, which
 rule it is about, how long it lasts and how to object, never who reported it. After a take-over or lost
@@ -257,6 +258,37 @@ access, send nothing ([ADR-0039](adr/0039-what-our-policies-promise.md) §4).
 `suspend`, `lift` and `invite-head` take the account by its address, with `--email`, or by its id, with
 `--account <id>`. `suspend` prints the id, and the list of suspensions below shows it. An address can
 change; the id doesn't. Neither is proof of who someone is.
+
+**When the account is a guardian's**, also look at the accounts of the children it guards. This lists
+who guards each of them, the devices that are signed in and the passkeys, by the guardian's id. For a
+guardian, the date is when they last confirmed something for the child, if they did: that they agree to
+the use of the child's data, or only that they have parental responsibility. So the date alone doesn't
+say that they agreed:
+
+```sh
+docker compose exec postgres psql --username postgres --dbname householdr --command "
+  with children as (select c.id, c.name from auth.accounts c
+    join auth.account_guardians g on g.child_id = c.id where g.guardian_id = '<id>')
+  select c.id as account, c.name, 'guardian' as what, a.email as which,
+    (select max(p.given_at) from parental_consents p
+      where p.child_account_id = c.id and p.given_by = a.id) as since
+  from children c join auth.account_guardians g on g.child_id = c.id
+    join auth.accounts a on a.id = g.guardian_id
+  union all select c.id, c.name, 'device', concat_ws(', ', s.browser, s.system), s.created_at
+  from children c join auth.sessions s on s.user_id = c.id where s.expires_at > now()
+  union all select c.id, c.name, 'passkey', concat_ws(', ', k.browser, k.system), k.created_at
+  from children c join auth.passkeys k on k.user_id = c.id order by 2, 1, 3, 5"
+```
+
+Go through it with another guardian, or with the person themselves once you are certain who they are:
+
+- **Guardians**: first end the guardianship of someone who shouldn't have it, as
+  [below](#ending-one-while-another-guardian-remains), or
+  [move it](#when-the-child-has-an-account) if nobody else guards the child.
+- **Devices and passkeys**: another guardian signs out the devices and removes the passkeys they don't
+  recognise, on **Your children**. Without another guardian, suspend the child's account too, by its
+  id. That signs out all its devices. Lift it once a guardian can act for the child again, and have
+  them remove the passkeys right away.
 
 This lifts it again, always:
 
@@ -319,25 +351,113 @@ any more then, and it is deleted 14 days later.
 **Someone who is suspended** can't leave a household, delete their account or download their data in the
 app, but can ask you to ([ADR-0018](adr/0018-household-safety.md) §2). Do it once you are certain who
 asks, within a month ([ADR-0012](adr/0012-privacy-and-data-protection.md) §6). These refuse an account
-that isn't suspended, as its holder does this in the app:
+that isn't suspended, as its holder does this in the app, except `data` for
+[a child's account](#the-data-of-a-childs-account) and `delete` for
+[a child's account](#deleting-a-childs-account):
 
 ```sh
 docker compose exec worker /nodejs/bin/node build/operator.js leave --account <id> --household <id>
 docker compose exec worker /nodejs/bin/node build/operator.js delete --account <id>
+umask 077
 docker compose exec -T worker /nodejs/bin/node build/operator.js data --account <id> > data.json
 ```
 
-Without `--confirm`, the first two only show what they would do: which households close and who
-becomes head. `delete` also shows how many children's profiles are left without a guardian. Tell the
-person that first, and that a deleted account can't be brought back. If they agreed to the use of a
-child's data, that is kept as proof, with their name and address. Ask how the households' history
-should show them: as "Former member", or under their name with `--show-name`. Nobody gets an e-mail
-about it, so tell them when it is done. Only if it closes a household do its other members with an
-account get one, a day later: that the household has closed, not who closed it or why
+Without `--confirm`, the first two only show what they would do: which households close and who becomes
+head. `delete` also shows how many profiles and accounts of children are left without a guardian: a
+profile and its account count once, and a child in two households twice. Tell the person that first,
+and that a deleted account can't be brought back. If they agreed to the use of a child's data, that is
+kept as proof, with their name and address. Ask how the households' history should show them: as
+"Former member", or under their name with `--show-name`. Nobody gets an e-mail about it, so tell them
+when it is done. Only if it closes a household do its other members with an account get one, a day
+later: that the household has closed, not who closed it or why
 ([ADR-0035](adr/0035-members-are-told-when-their-household-closes.md)).
 
-The file holds everything about the account. Hand it over in a way only they can open, not by e-mail
-to the account's address, and then delete it.
+The file holds everything about the account, and `umask 077` lets only you read it. Hand it over in a
+way only they can open, not by e-mail to the account's address, and then delete it. For every file, note
+the date, the account, who asked and why: the app keeps no record of it.
+
+### The data of a child's account
+
+A child whose parents or guardians run their account can't download its data, and neither can they, so
+a guardian can ask you for it ([ADR-0012](adr/0012-privacy-and-data-protection.md) §6). Once you are
+certain that it is a guardian who asks, this lists the children whose accounts they guard:
+
+```sh
+docker compose exec postgres psql --username postgres --dbname householdr --command "
+  select c.id as account, c.name, g.guardian_id as guardian from auth.account_guardians g
+  join auth.accounts c on c.id = g.child_id join auth.accounts a on a.id = g.guardian_id
+  where a.email = 'person@example.org'"
+```
+
+With both ids, this makes the file. The child's account needn't be suspended:
+
+```sh
+umask 077
+docker compose exec -T worker /nodejs/bin/node build/operator.js data --account <id> --guardian <id> > data.json
+```
+
+It holds what a guardian may see: not how hard the child finds each task, the points that show it, IP
+addresses or exact times, nor any household this guardian isn't in. Tell them so, and that the child can
+download everything once they have made the account their own. Hand the file over as above. It is
+refused while the guardian's own account is suspended. Someone who is 18 and whose account is still run
+this way has no guardians any more: they can ask for their own file, with `data --account <id>` alone.
+
+### Deleting a child's account
+
+A child's guardians delete the account in the app, on **Your children**: a sole guardian at
+once, and with more than one, once every one of them agreed there
+([ADR-0033](adr/0033-ending-a-childs-managed-account.md)). They come to you when one of them can't
+answer, such as a guardian who can't use their own account. This lists everyone who guards it:
+
+```sh
+docker compose exec postgres psql --username postgres --dbname householdr --command "
+  select a.id as guardian, a.name, a.email from auth.account_guardians g
+  join auth.accounts a on a.id = g.guardian_id where g.child_id = '<account of the child>'"
+```
+
+Be certain that every one of them agrees, or go by documented evidence, such as a court's decision
+([ADR-0018](adr/0018-household-safety.md) §6). `delete --account <id>`, as above, then works without a
+suspension, and `--show-name` changes nothing. Without `--confirm`, it shows the guardians who have to
+agree, by the ids of their accounts. The child's profile stays in every household, with its
+history. Someone who is 18 and whose account is still run this way asks for it themselves; their
+memberships end as an adult's do, so their profile doesn't stay, and `--show-name` counts. Note the
+date, the id, who asked and what you saw.
+
+An account that is still run this way and has no guardian any more, as at 18, isn't deleted by itself
+when nobody uses it, since there is nobody to warn. Once in a while, look for those that weren't used
+for 24 months, and delete each as above:
+
+```sh
+docker compose exec postgres psql --username postgres --dbname householdr --command "
+  select a.id as account, a.last_used_on from auth.accounts a
+  where a.managed and a.last_used_on <= current_date - interval '24 months'
+    and not account_suspended(a.id)
+    and not exists (select from auth.account_guardians g where g.child_id = a.id)"
+```
+
+### Changing the birth date of a child's account
+
+Guardians change it in the app, on the same page and in the same way, but not to a date that makes the
+child 18 or older, nor while the child's account is suspended. Then they come to you. Be as certain as
+above, and look at a document that shows the date. This changes the account and its profile in every
+household together, and drops what the guardians were still deciding.
+
+A child whose account is their own asks you for it themselves, as nobody changes it in the app then. Be
+certain that it is them, and look at a document in the same way. The commands are the same:
+
+```sh
+docker compose exec postgres psql --username postgres --dbname householdr --command "
+  update auth.accounts set birth_date = '<YYYY-MM-DD>'
+    where id = '<account of the child>' and birth_date is not null;
+  update members set birth_date = '<YYYY-MM-DD>', version = version + 1
+    where role = 'child' and account_id = '<account of the child>';
+  delete from auth.guardian_requests where child_id = '<account of the child>'"
+```
+
+The first line must say `UPDATE 1`; the second counts the households. The default share the new age
+gives counts at once, for the week that runs too. Someone who is 18 or older becomes an adult by
+themselves within about an hour, and then has no guardians any more. Note the date, the id, who asked
+and what you saw.
 
 ## Deleting the profile of someone without an account
 
@@ -369,8 +489,8 @@ docker compose exec worker /nodejs/bin/node build/operator.js delete-profile --h
   accepted the invitation. So having had the account isn't enough. Be as sure as you can that you are
   talking to the person the profile is about: by something only they know, and by the address of that
   account. Its holder got an e-mail when it was unlinked. The app doesn't keep which account it was.
-- **`Consent records kept for a year`**: the proof that a guardian agreed to the use of a child's data,
-  with the child's name and birth date.
+- **`Consent records kept`**: the proof of what a guardian confirmed or agreed to for a child, with the
+  child's name and birth date. It is kept until a year after the profile and any account are gone.
 - **`Guardians with a say`**: the accounts of a child's guardians. If one of them may disagree with
   whoever asks, settle that first: the command doesn't
   ([ADR-0029](adr/0029-guardians-approve-changes-to-a-childs-profile.md)).
@@ -441,7 +561,13 @@ working. Two-factor has [keys of its own](#changing-a-two-factor-key).
 
 ## Changing who guards a child
 
-A head can't correct or delete a child's profile while another guardian has a say, and may come to you
+For a child with an account, the guardians do this themselves in the app, on **Your children**: each can
+invite another guardian, and step down while another remains
+([ADR-0010](adr/0010-identity-invitations-and-childrens-accounts.md) §9). Nobody can remove someone else
+there. The rest of this section is for when that isn't enough.
+
+A head can't correct or delete a child's profile alone while another guardian has a say. They ask that
+guardian in the app, and may come to you when that doesn't help, or about a former member's profile
 ([ADR-0029](adr/0029-guardians-approve-changes-to-a-childs-profile.md)). A guardian keeps that say when
 a head removed them from the household, or while their account is suspended.
 
@@ -477,8 +603,128 @@ It must say `UPDATE 1`. An error about a duplicate means that the new guardian i
 delete that one row instead, with `delete from profile_guardians` and the same `where`. The child's
 profile in another household and other children have rows of their own.
 
-Note the date, the three ids and which evidence you saw. The new guardian then makes the change in the
-app, as a head.
+### When the child has an account
+
+A child with a device of their own can have an account, which their guardians run. Move the guardianship
+of **both**: each profile, as above, and the account. When the account is deleted, whoever guards it
+guards the child's profile too, in each household they are a member of. This lists the accounts someone
+guards:
+
+```sh
+docker compose exec postgres psql --username postgres --dbname householdr --command "
+  select c.id as account, c.name, g.guardian_id as guardian from auth.account_guardians g
+  join auth.accounts c on c.id = g.child_id join auth.accounts a on a.id = g.guardian_id
+  where a.email = 'person@example.org'"
+```
+
+And this moves the guardianship of one:
+
+```sh
+docker compose exec postgres psql --username postgres --dbname householdr --command "
+  update auth.account_guardians set guardian_id = '<account of the new guardian>'
+  where child_id = '<account of the child>' and guardian_id = '<account of the old guardian>'"
+```
+
+Here too it must say `UPDATE 1`. After an error about a duplicate, delete that one row instead, with
+`delete from auth.account_guardians` and the same `where`. The child stays signed in on their devices.
+Ask the new guardian to look through **Your children** right away, to sign out the devices
+and remove the passkeys they don't recognise. If they have a password, they need two-factor
+authentication on for that. A child who has made the account their own has no guardians on it, only on their profile.
+
+### Ending one while another guardian remains
+
+On the same evidence, and only while another guardian remains, you can delete someone's guardianship
+instead of moving it, such as when a guardian doesn't know who joined. For the account:
+
+```sh
+docker compose exec postgres psql --username postgres --dbname householdr --command "
+  delete from auth.account_guardians g
+  where child_id = '<account of the child>' and guardian_id = '<account of the guardian who stops>'
+  and exists (select from auth.account_guardians o
+    where o.child_id = g.child_id and o.guardian_id <> g.guardian_id)"
+```
+
+And for each profile of the child that they guard, as listed above:
+
+```sh
+docker compose exec postgres psql --username postgres --dbname householdr --command "
+  delete from profile_guardians g
+  where member_id = '<profile of the child>' and account_id = '<account of the guardian who stops>'
+  and exists (select from profile_guardians o
+    where o.member_id = g.member_id and o.account_id <> g.account_id)"
+```
+
+Each must say `DELETE 1`. `DELETE 0` means that they don't guard it, or that nobody else does: then move
+it instead. A link they made for another guardian stops working by itself. Ask the remaining guardians
+to look through **Your children** right away, to sign out the devices and remove the passkeys they don't
+recognise.
+
+### Deleting a former child's profile
+
+The profile of a child who was removed from a household, and whose account is unlinked or deleted, is
+kept while a guardian still decides about it
+([ADR-0012](adr/0012-privacy-and-data-protection.md) §5). To delete it sooner, be certain that every
+guardian of the profile agrees, or go by documented evidence, as above. This ends their guardianship of
+that profile, and **can't be undone**:
+
+```sh
+docker compose exec postgres psql --username postgres --dbname householdr --command "
+  delete from profile_guardians g where member_id = '<profile of the child>'
+  and exists (select from members m where m.id = g.member_id and m.left_at is not null
+    and m.had_account and m.former_account_id is null and not m.shows_name)"
+```
+
+It says how many guardians there were. Within a day, the app then deletes the name, the birth date and
+all else the profile says about the child. `DELETE 0` means that it isn't such a profile, or that nobody
+guards it, and changes nothing.
+
+### When the child has no guardian left
+
+Then there is nothing to move. On the same evidence, add the new guardian. This lists the children
+without one in the households they are in, with their account, if they have one:
+
+```sh
+docker compose exec postgres psql --username postgres --dbname householdr --command "
+  select c.household_id as household, c.id as child, c.name, c.account_id as account from members c
+  join members m on m.household_id = c.household_id join auth.accounts a on a.id = m.account_id
+  where a.email = 'person@example.org' and c.role = 'child' and c.left_at is null
+  and not exists (select from profile_guardians g where g.member_id = c.id)"
+```
+
+This adds them to the profile, and must say `INSERT 0 1`:
+
+```sh
+docker compose exec postgres psql --username postgres --dbname householdr --command "
+  insert into profile_guardians (household_id, member_id, account_id)
+  select household_id, id, '<account of the new guardian>' from members
+  where id = '<profile of the child>' and role = 'child'"
+```
+
+And this to the account, if the child has one. It also works on its own, when only the account has no
+guardian. `INSERT 0 0` means that the account is the child's own, and needs none:
+
+```sh
+docker compose exec postgres psql --username postgres --dbname householdr --command "
+  insert into auth.account_guardians (child_id, guardian_id)
+  select id, '<account of the new guardian>' from auth.accounts
+  where id = '<account of the child>' and managed and birth_date is not null"
+```
+
+### Afterwards
+
+If the child's account has a new guardian, forget the warning that it is deleted because nobody used
+it, if there was one. The new guardian didn't get it, and is warned first, with 30 new days:
+
+```sh
+docker compose exec postgres psql --username postgres --dbname householdr --command "
+  update auth.accounts set warning_queued_on = null, deletion_day = null
+  where id = '<account of the child>'"
+```
+
+Ask the new guardian whether they agree to the child using the account
+([ADR-0010](adr/0010-identity-invitations-and-childrens-accounts.md) §9). The records of who agreed
+before stay as they are, as proof. Note the date, the ids, which evidence you saw and their answer. The
+new guardian then makes the change in the app: to a profile as a head.
 
 ## Upgrading
 

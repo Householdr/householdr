@@ -66,35 +66,43 @@ const submit = async (
 };
 
 describe('the sign-in page (ADR-0010 §2)', () => {
-  it('says the password is changed when a reset sent it here (ADR-0010 §8)', () => {
+  /** What else the page says: no children on this device (ADR-0010 §7, clarification). */
+  const nothing = { children: [], childGone: false };
+
+  it('says the password is changed when a reset sent it here (ADR-0010 §8)', async () => {
     const opened = (address: string) =>
       load({
+        locals: { flags: {} },
         url: new URL(address),
       } as unknown as Parameters<typeof load>[0]);
-    expect(opened('https://householdr.example.org/sign-in?password=changed')).toEqual({
+    expect(await opened('https://householdr.example.org/sign-in?password=changed')).toEqual({
+      ...nothing,
       passwordChanged: true,
       passkeyAdded: false,
       accountDeleted: false,
     });
-    expect(opened('https://householdr.example.org/sign-in')).toEqual({
+    expect(await opened('https://householdr.example.org/sign-in')).toEqual({
+      ...nothing,
       passwordChanged: false,
       passkeyAdded: false,
       accountDeleted: false,
     });
   });
 
-  it('says the passkey is added when a reset link’s sent it here (ADR-0010 §8)', () => {
+  it('says the passkey is added when a reset link’s sent it here (ADR-0010 §8)', async () => {
     expect(
-      load({
+      await load({
+        locals: { flags: {} },
         url: new URL('https://householdr.example.org/sign-in?passkey=added'),
       } as unknown as Parameters<typeof load>[0]),
-    ).toEqual({ passwordChanged: false, passkeyAdded: true, accountDeleted: false });
+    ).toEqual({ ...nothing, passwordChanged: false, passkeyAdded: true, accountDeleted: false });
   });
 
-  it('says the account is deleted when deleting it led here (ADR-0010 §10)', () => {
+  it('says the account is deleted when deleting it led here (ADR-0010 §10)', async () => {
     const url = new URL('https://householdr.example.org/sign-in?account=deleted');
-    const event = { url };
-    expect(load(event as unknown as Parameters<typeof load>[0])).toEqual({
+    const event = { locals: { flags: {} }, url };
+    expect(await load(event as unknown as Parameters<typeof load>[0])).toEqual({
+      ...nothing,
       passwordChanged: false,
       passkeyAdded: false,
       accountDeleted: true,

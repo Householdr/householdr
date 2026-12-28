@@ -9,7 +9,9 @@
   of 2026-10-14) and §8, that leaving sends nothing to the household, when it closes the household,
   is superseded by [ADR-0035](0035-members-are-told-when-their-household-closes.md); in §8
   (clarification of 2026-12-23), that nothing is sent to a suspended account, for one suspended for
-  misuse, is superseded by [ADR-0039](0039-what-our-policies-promise.md) §4
+  misuse, is superseded by [ADR-0039](0039-what-our-policies-promise.md) §4; in §6, that guardians
+  step back at once when a child takes their account over is superseded by
+  [ADR-0043](0043-taking-an-account-over-takes-7-days.md)
 - **Date:** 2026-10-04
 - **Deciders:** Jens
 - **Related:** [ADR-0001](0001-domain-model-and-weekly-allocation.md) §2 (roles),
@@ -258,6 +260,11 @@ Members notice what is done in their name; disputes have a record.
   so no device can be set up on a child's account behind another guardian's back.
 - At the consent age, the child takes their account over and guardians step back
   ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §7).
+
+> **Clarification (2026-12-24):** the guardians of a child's account see each other's **names**, also
+> without a household in common, so nobody guards a child unseen. They see no e-mail address, and no
+> household they aren't in. Someone invited as a guardian sees only the child's name until they accept
+> ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §9).
 
 ### 7. Never built
 

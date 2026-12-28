@@ -6,6 +6,9 @@ import { forgetMail, signUpLink } from './mail';
 
 const flags = { 'choose-language': true };
 
+// The household's country comes from the browser's time zone.
+test.use({ timezoneId: 'Europe/Brussels' });
+
 test.beforeEach(async ({ context, baseURL }) => {
   await forceFlags(context, baseURL, flags);
 });
@@ -84,6 +87,27 @@ for (const javaScriptEnabled of [true, false]) {
       await page.goto('/sign-in');
       await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
     });
+
+    test('starts a household in the language of the account, not the browser’s', async ({
+      page,
+      accounts,
+      account,
+    }) => {
+      await accounts.addSecondFactor(account.email);
+      await signIn(page, account, '/');
+      await page.goto('/households/new');
+      await expect(page.getByLabel('Household language')).toHaveValue('en');
+      await page.goto('/account');
+      await page.getByLabel('Your language').selectOption({ label: 'Nederlands' });
+      await page.getByRole('button', { name: 'Save your language and country' }).click();
+      await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
+      await page.goto('/households/new');
+      await expect(page.getByLabel('Taal van het huishouden')).toHaveValue('nl');
+      // With JavaScript, the browser's time zone gives the country, and its language isn't taken.
+      if (javaScriptEnabled)
+        await expect(page.getByLabel('Land', { exact: true })).toHaveValue('BE');
+      await expect(page.getByLabel('Taal van het huishouden')).toHaveValue('nl');
+    });
   });
 }
 
@@ -133,4 +157,23 @@ test.describe('a browser in Dutch', () => {
     await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
     await expect(page.getByLabel('Je taal', { exact: true })).toHaveValue('nl');
   });
+});
+
+test('starts a household in the language chosen on the sign-up page, not the browser’s', async ({
+  page,
+}, testInfo) => {
+  const email = `${testInfo.testId}-chose@example.org`;
+  await forgetMail(email);
+  await page.goto('/sign-up');
+  await page.getByRole('button', { name: 'Nederlands' }).click();
+  await page.getByLabel('E-mailadres').fill(email);
+  await page.getByRole('button', { name: 'De link sturen' }).click();
+  await expect(page.getByRole('status')).toContainText(email);
+  await page.goto(await signUpLink(email));
+  await expect(page).toHaveURL('/sign-up/household');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
+  // The browser's time zone gives the country, and its language isn't taken.
+  await expect(page.getByLabel('Land', { exact: true })).toHaveValue('BE');
+  await expect(page.getByLabel('Taal van het huishouden')).toHaveValue('nl');
+  await expect(page.getByLabel('Je taal')).toHaveValue('nl');
 });

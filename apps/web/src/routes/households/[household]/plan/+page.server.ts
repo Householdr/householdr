@@ -9,6 +9,7 @@ import {
   publishPlan,
   undoCompletion,
   viewPlan,
+  withdrawSwap,
   type ChangeType,
   type HouseholdContext,
   type PlanCompletion,
@@ -272,6 +273,18 @@ export const actions = {
     if (result.error === 'not-allowed') error(403);
     if (result.error === 'invalid') error(400);
     // Answered already, it can't go through any more, or its task isn't for them by its rules.
+    return fail(409, { swapProblem: result.error, swap });
+  },
+
+  // Withdraws a swap nobody answered yet, for whoever proposed it (ADR-0002 §5, clarification).
+  withdraw: async ({ locals, request }) => {
+    const context = await householdContext(locals);
+    const swap = field(await request.formData(), 'swap');
+    const result = await withdrawSwap(context, { swap });
+    if (result.ok) return { answered: 'withdrawn' as const };
+    if (result.error === 'not-allowed') error(403);
+    if (result.error === 'invalid') error(400);
+    // Answered in the meantime: the page then shows what there is.
     return fail(409, { swapProblem: result.error, swap });
   },
 

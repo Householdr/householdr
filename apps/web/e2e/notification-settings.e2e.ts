@@ -1,12 +1,12 @@
 import type { Page } from '@playwright/test';
-import { deviceOf, expect, expectAccessible, signIn, test } from './fixtures';
+import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 import { forgetMail, mailTo } from './mail';
 
 // The account's own notification settings (ADR-0014 §3, clarifications): a channel for each
 // category, the locked rows, quiet hours and the e-mail fallback, saved from the version
 // the form was loaded with (ADR-0019 §5).
 
-const published = (page: Page) => page.getByLabel('Your week’s plan is published');
+const published = (page: Page) => page.getByLabel('The week’s plan is published');
 const drafted = (page: Page) => page.getByLabel('A draft plan is ready to check');
 const fallback = (page: Page) =>
   page.getByRole('checkbox', { name: 'When push can’t reach me, send it by e-mail instead' });
@@ -190,4 +190,27 @@ test('the list of notifications leads to the settings', async ({ page, accounts,
   await page.goto(`/households/${id}/notifications`);
   await page.getByRole('link', { name: 'Choose how you get notifications' }).click();
   await expect(page).toHaveURL('/notification-settings');
+});
+
+test('what a guardian is always told of a child shows as a locked row, once children have accounts', async ({
+  page,
+  context,
+  baseURL,
+  accounts,
+  account,
+}) => {
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await signIn(page, account, `/households/${id}`);
+  const name = 'Your child was removed from a household, or now runs their own account';
+  await page.goto('/notification-settings');
+  await expect(page.getByText('Always by e-mail')).toBeVisible();
+  await expect(page.getByText(name)).toHaveCount(0);
+  await forceFlags(context, baseURL, { 'children-accounts': true });
+  await page.reload();
+  await expect(page.getByText(name)).toBeVisible();
+  await expect(page.getByText('Always by push and e-mail')).toBeVisible();
+  // Unlike what the page says of everything else (ADR-0014 §2, clarification).
+  await expect(page.getByText('it isn’t in a household’s notifications')).toBeVisible();
+  await expect(page.getByLabel(name)).toHaveCount(0);
+  await expectAccessible(page, 'the locked row about a child');
 });

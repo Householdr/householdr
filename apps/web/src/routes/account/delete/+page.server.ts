@@ -35,12 +35,13 @@ export const load = (async ({ locals }) => {
   const context = await deletionContext(signedIn(locals));
   const result = await accountDeletionOf(context);
   if (!result.ok) error(403);
-  const { households, children, agreed, confirm, expected } = result;
+  const { households, profiles, children, agreed, confirm, expected } = result;
   // The choice made for each household left before is changed on the account page (ADR-0018 §2).
   const former = await formerHouseholdsOf(context);
   const dataExport = await dataExportOf(context);
   return {
     households,
+    profiles,
     children,
     agreed,
     confirm,
@@ -72,7 +73,14 @@ export const actions = {
       for (const cookie of cleared) cookies.set(cookie.name, cookie.value, cookie.options);
       redirect(303, '/sign-in?account=deleted');
     }
-    if (result.error === 'not-allowed') error(403);
+    // A managed account is its guardians' to delete, whom the others are for.
+    if (
+      result.error === 'not-allowed' ||
+      result.error === 'guarded' ||
+      result.error === 'suspended'
+    ) {
+      error(403);
+    }
     if (result.error === 'signed-out') redirect(303, '/sign-in');
     // An old sign-in: the page asks to confirm it is them first (ADR-0010 §6).
     if (result.error === 'not-recent') redirect(303, '/account/delete');

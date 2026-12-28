@@ -1,5 +1,9 @@
 import { askDataExport, dataExportOf } from '@householdr/application';
-import { recordingMailer, settableFlags } from '@householdr/application/testing';
+import {
+  managedTestAccount,
+  recordingMailer,
+  settableFlags,
+} from '@householdr/application/testing';
 import { requestSignUp } from '@householdr/auth';
 import {
   createTestAccount,
@@ -14,7 +18,10 @@ import { workQueues, type WorkerContext } from './index';
 // Account e-mails from the queue to the mailer (ADR-0014 §6, §7), on a real database (TEST-11).
 
 let test: Awaited<ReturnType<typeof testSignInContext>>;
-let context: WorkerContext & { mailer: ReturnType<typeof recordingMailer> };
+let context: WorkerContext &
+  Pick<typeof test.context, 'queue'> & {
+    mailer: ReturnType<typeof recordingMailer>;
+  };
 beforeAll(async () => {
   test = await testSignInContext();
   context = {
@@ -126,6 +133,150 @@ describe('the password-set e-mail (ADR-0010 §2, ADR-0014 §2)', () => {
     expect(text).toContain('sign out all other devices');
     expect(text).not.toContain('every device was signed out');
     expect(html).not.toContain('<a ');
+  });
+});
+
+describe('the e-mails to a child’s guardians (ADR-0014 §2, ADR-0018 §6)', () => {
+  const link = 'https://householdr.example.org/children';
+  const to = 'robin@example.org';
+
+  it.each([
+    ['child-device-approved', 'approved a new device', 'sign out the devices'],
+    ['child-passkey-added', 'A passkey was just added', 'sign out the devices'],
+    ['child-passkey-removed', 'A passkey was just removed', 'sign out the devices'],
+    ['child-new-browser', 'just signed in with a passkey', 'sign out the devices'],
+    ['child-unlinked', 'just unlinked', 'stay as they are'],
+  ] as const)('%s: says what happened, and links to their devices', (kind, done, next) => {
+    const { subject, text, html } = written({ kind, to, link });
+    expect(subject).toContain('child');
+    expect(text).toContain(done);
+    expect(text).toContain(next);
+    expect(html).toContain(`<a href="${link}">`);
+  });
+
+  it('guardians-asked: says that their answer is needed, not what is asked, who asks or of whom', () => {
+    const { subject, text, html } = written({ kind: 'guardians-asked', to, link });
+    expect(subject).toBe('Your answer is needed about your child in Householdr');
+    expect(text).toContain('There’s a request about your child');
+    expect(text).toContain('within 7 days. Without your answer, nothing changes');
+    expect(text).not.toMatch(/delet|birth|name/);
+    expect(html).toContain(`<a href="${link}">`);
+  });
+
+  it('child-removed: says what happened, without a link', () => {
+    const { subject, text, html } = written({ kind: 'child-removed', to });
+    expect(subject).toBe('Your child was removed from a household in Householdr');
+    expect(text).toContain('just removed a child');
+    expect(text).toContain('stay as they are');
+    expect(html).not.toContain('<a ');
+  });
+
+  it.each([
+    ['guardian-joined', 'Someone just accepted an invitation', 'Sign in to see who it is'],
+    ['guardian-left', 'just stopped looking after', 'ask another parent or guardian to invite you'],
+  ] as const)('%s: says what changed, not who it was or of whom', (kind, done, next) => {
+    const { subject, text } = written({ kind, to, link });
+    expect(text).toContain(done);
+    expect(text).toContain(next);
+    expect(text).toContain(`Your children:\n${link}`);
+    expect(subject + text).not.toContain('{');
+  });
+
+  it('child-took-over: says what changed, and where to report it if it wasn’t the child', () => {
+    const contact = 'https://example.org/report';
+    const { text, html } = written({ kind: 'child-took-over', to }, contact);
+    expect(text).toContain(
+      'now has a Householdr account of their own, with their own e-mail address',
+    );
+    expect(text).toContain('ask a head of the household to unlink the account');
+    expect(text).toContain('tell whoever runs this Householdr right away');
+    expect(html).toContain(`<a href="${contact}">Report it</a>`);
+    expect(written({ kind: 'child-took-over', to }).html).not.toContain('<a ');
+  });
+
+  /** Two guardians of one child, who reads English and Dutch, and the child's account. */
+  const guardiansInTwoLanguages = async () => {
+    const [english, dutch] = [await newAccount(), await newAccount()];
+    const { db } = test.context;
+    await db.$client.query(`update auth.accounts set culture = 'nl-NL' where id = $1`, [dutch.id]);
+    const child = await managedTestAccount(db, { guardians: [english.id, dutch.id] });
+    return { english, dutch, child };
+  };
+  const inTheirLanguage = () => ({
+    ...context,
+    flags: settableFlags({ 'choose-language': true }),
+  });
+
+  it.each([
+    [
+      'child-device-approved',
+      'Een nieuw apparaat kan inloggen op het Householdr-account van je kind',
+    ],
+    ['child-passkey-added', 'Er is een passkey toegevoegd aan het Householdr-account van je kind'],
+    [
+      'child-passkey-removed',
+      'Er is een passkey verwijderd van het Householdr-account van je kind',
+    ],
+    ['child-new-browser', 'Nieuwe login op het Householdr-account van je kind'],
+    ['child-unlinked', 'Het Householdr-account van je kind is losgekoppeld van een huishouden'],
+    ['child-removed', 'Je kind is verwijderd uit een huishouden in Householdr'],
+    ['child-took-over', 'Je kind beheert het eigen Householdr-account nu zelf'],
+    ['child-inactive', 'Het Householdr-account van je kind wordt verwijderd op'],
+    ['guardians-asked', 'Je antwoord is nodig over je kind in Householdr'],
+    ['guardian-joined', 'Je kind heeft er een ouder of voogd bij in Householdr'],
+    ['guardian-left', 'Iemand beheert het Householdr-account van je kind niet meer'],
+  ])('%s: comes to each guardian in their own language (ADR-0014 §6)', async (kind, subject) => {
+    const { db } = test.context;
+    const { english, dutch, child } = await guardiansInTwoLanguages();
+    // Unused for 24 months, as the warning says.
+    await db.$client.query(`update auth.accounts set last_used_on = '2020-01-01' where id = $1`, [
+      child,
+    ]);
+    const mailTo = async (guardian: { id: string }) => {
+      const { rows } = await db.$client.query<{ id: string }>(
+        'insert into auth.account_emails (kind, account_id, child_id) values ($1, $2, $3) returning id',
+        [kind, guardian.id, kind === 'child-inactive' ? child : null],
+      );
+      await deliverAccountEmail(inTheirLanguage(), rows[0]?.id ?? '');
+      const [mail] = context.mailer.sent.splice(0);
+      if (!mail) throw new Error('No e-mail');
+      return { ...mail, said: mail.text.split('\n').filter((line) => /^(?!https:)./.test(line)) };
+    };
+    const [theirs, inEnglish] = [await mailTo(dutch), await mailTo(english)];
+    expect(theirs.to).toBe(dutch.email);
+    expect(theirs.subject).toContain(subject);
+    expect(theirs.html).toContain('<html lang="nl">');
+    expect(inEnglish.html).toContain('<html lang="en">');
+    // Every sentence, not only the subject.
+    expect(theirs.said).toHaveLength(inEnglish.said.length);
+    expect(theirs.said.filter((line) => inEnglish.said.includes(line))).toEqual([]);
+    // So that a later test, of the accounts that are unused, doesn't find it.
+    await db.$client.query('delete from auth.accounts where id = $1', [child]);
+  });
+
+  it('go to each guardian in their own language, in place of the child', async () => {
+    const { db } = test.context;
+    const { english, dutch, child } = await guardiansInTwoLanguages();
+    const guardians = [
+      { ...english, subject: 'Your child was removed from a household in Householdr' },
+      { ...dutch, subject: 'Je kind is verwijderd uit een huishouden in Householdr' },
+    ];
+    const { rows } = await db.$client.query<{ id: string }>(
+      `insert into auth.account_emails (kind, account_id) values ('child-removed', $1) returning id`,
+      [child],
+    );
+    await deliverAccountEmail(inTheirLanguage(), rows[0]?.id ?? '');
+    expect(context.mailer.sent).toEqual([]);
+    for (const { id, email, subject } of guardians) {
+      const theirs = await db.$client.query<{ id: string }>(
+        'select id from auth.account_emails where account_id = $1',
+        [id],
+      );
+      expect(theirs.rows).toHaveLength(1);
+      await deliverAccountEmail(inTheirLanguage(), theirs.rows[0]?.id ?? '');
+      const [mail] = context.mailer.sent.splice(0);
+      expect(mail).toMatchObject({ to: email, subject });
+    }
   });
 });
 
@@ -439,7 +590,10 @@ describe('the e-mails that warn of a deletion (ADR-0012 §5)', () => {
 
   it('say what is deleted, on which day and how to keep the account', () => {
     const keep = 'https://householdr.example.org/sign-in';
-    const email = { kind: 'account-inactive' as const, ...about, culture: 'en-BE', keep };
+    const email = {
+      ...{ kind: 'account-inactive' as const, ...about, culture: 'en-BE', keep },
+      child: false,
+    };
     const { to, subject, text, html } = written(email);
     expect(to).toBe('robin@example.org');
     expect(subject).toBe('Your Householdr account will be deleted on 8 November 2028');
@@ -448,6 +602,23 @@ describe('the e-mails that warn of a deletion (ADR-0012 §5)', () => {
     expect(text).toContain(`Sign in:\n${keep}`);
     expect(text).toContain('you don’t have to do anything');
     expect(html).toContain(`<a href="${keep}">Sign in</a>`);
+    expect(text).toContain('it then shows you as “Former member”');
+    // A child stays (ADR-0010 §10).
+    const ofChild = written({ ...email, child: true }).text;
+    expect(ofChild).toContain('your profile stays there with its history, without an account');
+    expect(ofChild).not.toContain('Former member');
+  });
+
+  it('tell a guardian when a child’s account goes and how it stays, not whose it is', () => {
+    const keep = 'https://householdr.example.org/children';
+    const email = written({ kind: 'child-inactive', ...about, culture: 'en-BE', keep });
+    expect(email.subject).toBe(
+      'Your child’s Householdr account will be deleted on 8 November 2028',
+    );
+    expect(email.text).toContain('hasn’t been used for 24 months');
+    expect(email.text).toContain('Then have the child open Householdr with it before 8 November');
+    expect(email.text).toContain(`Your children:\n${keep}`);
+    expect(email.text).not.toContain('an-account');
   });
 
   it('name the household, and say who can keep it, with the day as the account writes it', () => {

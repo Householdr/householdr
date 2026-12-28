@@ -1,11 +1,21 @@
+import { restingCookie } from '@householdr/auth';
 import { describe, expect, it } from 'vitest';
 import { inLanguage } from '#lib/testing.js';
 import { load } from './+layout.server';
 
-const loaded = (locals: object, route: string | null = '/security') =>
-  load({ locals, route: { id: route } } as unknown as Parameters<typeof load>[0]);
-const flags = { reminders: true };
-const session = { id: 'session', accountId: 'account', culture: 'nl-BE' };
+const loaded = (locals: object, route: string | null = '/security', resting?: string) =>
+  load({
+    ...{ locals, route: { id: route } },
+    cookies: { get: (name: string) => (name === restingCookie ? resting : undefined) },
+  } as unknown as Parameters<typeof load>[0]);
+const flags = { reminders: true, 'children-accounts': false };
+const session = {
+  id: 'session',
+  accountId: 'account',
+  culture: 'nl-BE',
+  managed: false,
+  approved: false,
+};
 
 describe('the layout data', () => {
   it('passes the request’s flags to every page (ADR-0015 §3)', async () => {
@@ -14,6 +24,8 @@ describe('the layout data', () => {
       language: 'en',
       locale: 'en',
       signOut: false,
+      mayChangeChild: false,
+      childrenStay: false,
     });
   });
 
@@ -21,6 +33,44 @@ describe('the layout data', () => {
     expect(await loaded({ flags, session })).toMatchObject({ locale: 'en-BE' });
     const inDutch = await inLanguage('nl', () => Promise.resolve(loaded({ flags, session })));
     expect(inDutch).toMatchObject({ language: 'nl', locale: 'nl-BE' });
+  });
+
+  it('has it only on the security page for a managed account, which says what it takes (§7)', async () => {
+    const at = async (route: string) =>
+      loaded({ flags, session: { ...session, managed: true } }, route);
+    expect(await at('/security')).toMatchObject({ signOut: true });
+    for (const route of ['/', '/change-child', '/households/[household]/plan', '/paused'])
+      expect(await at(route), route).toMatchObject({ signOut: false });
+  });
+
+  it('lets a child a guardian approved change with another, and nobody else (§7)', async () => {
+    const released = { ...flags, 'children-accounts': true };
+    const may = async (as: object, on: object = released) =>
+      (
+        (await loaded({ flags: on, session: { ...session, ...as } })) as object as {
+          mayChangeChild: boolean;
+        }
+      ).mayChangeChild;
+    expect(await may({ managed: true, approved: true })).toBe(true);
+    // Signed in with a passkey, an adult approved on another device, and not released (CODE-20).
+    expect(await may({ managed: true, approved: false })).toBe(false);
+    expect(await may({ managed: false, approved: true })).toBe(false);
+    expect(await may({ managed: true, approved: true }, flags)).toBe(false);
+  });
+
+  it('tells an adult on a device that children use that they stay on it (§7)', async () => {
+    const released = { ...flags, 'children-accounts': true };
+    const said = async (as: object | null, resting = 'a-session', on: object = released) =>
+      (
+        (await loaded({ flags: on, session: as }, '/', resting)) as object as {
+          childrenStay: boolean;
+        }
+      ).childrenStay;
+    expect(await said(session)).toBe(true);
+    expect(await said(session, '')).toBe(false);
+    expect(await said({ ...session, managed: true, approved: true })).toBe(false);
+    expect(await said(null)).toBe(false);
+    expect(await said(session, 'a-session', flags)).toBe(false);
   });
 
   it('has a page that needs a session end with a button to sign out (ADR-0010 §6)', async () => {

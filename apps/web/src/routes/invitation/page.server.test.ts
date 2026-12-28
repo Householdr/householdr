@@ -1,4 +1,11 @@
-import { addAdult, createHousehold, invite, membership } from '@householdr/application';
+import {
+  addAdult,
+  addChild,
+  createHousehold,
+  invite,
+  membership,
+  viewHousehold,
+} from '@householdr/application';
 import { settableFlags } from '@householdr/application/testing';
 import type { InvitationSignUpContext } from '@householdr/auth';
 import { createTestAccount, signUpLinkTo, testSignInContext } from '@householdr/auth/testing';
@@ -25,8 +32,27 @@ const newAccount = () =>
     password: 'correct horse battery staple',
   });
 
-/** Ash Lane, its head's account, and a link for Kim's profile there. */
-const invited = async (language = 'en') => {
+const added = {
+  adult: async (context: Parameters<typeof addAdult>[0]) => {
+    const kim = await addAdult(context, { name: 'Kim' });
+    if (!kim.ok) throw new Error('No profile');
+    return kim.memberId;
+  },
+  child: async (context: Parameters<typeof addAdult>[0]) => {
+    const consentText = { text: 'I agree.', language: 'en' };
+    await addChild(
+      { ...context, consentText },
+      { name: 'Mia', birthDate: '2013-10-08', consent: true },
+    );
+    const viewed = await viewHousehold(context);
+    const mia = viewed.ok && viewed.members.find(({ role }) => role === 'child');
+    if (!mia) throw new Error('No profile');
+    return mia.id;
+  },
+};
+
+/** Ash Lane, its head's account, and a link for Kim's profile there, or for the child Mia's. */
+const invited = async (who: 'adult' | 'child' = 'adult', language = 'en') => {
   const head = await newAccount();
   const created = await createHousehold(
     {
@@ -53,9 +79,7 @@ const invited = async (language = 'en') => {
     householdId: created.householdId,
     member: { ...member, twoFactor: true },
   };
-  const kim = await addAdult(context, { name: 'Kim' });
-  if (!kim.ok) throw new Error('No profile');
-  const link = await invite(context, { member: kim.memberId });
+  const link = await invite({ ...context, children: true }, { member: await added[who](context) });
   if (!link.ok) throw new Error('No link');
   return { head, householdId: created.householdId, token: link.token };
 };
@@ -122,7 +146,7 @@ describe('the invitation page (ADR-0010 §5)', () => {
   });
 
   it('starts the account with the household’s language, once it is offered (ADR-0016 §1, §2)', async () => {
-    const { token } = await invited('nl');
+    const { token } = await invited('adult', 'nl');
     const signUpToken = await signUpLinkTo(test.context, 'dutch@example.org');
     const { event } = request(token, undefined, signUpToken);
     expect(await opened(event)).toMatchObject({ signUp: { languages: ['en'], language: 'en' } });
@@ -184,6 +208,28 @@ describe('the invitation page (ADR-0010 §5)', () => {
     const { event, deleted } = request(token, await newAccount());
     expect(await accepted(event)).toBe(`→ /households/${householdId}`);
     expect(deleted).toHaveBeenCalledWith('__Host-householdr.invitation', expect.anything());
+  });
+
+  it('is a child’s only while children’s accounts are released, and for no adult’s account (§5)', async () => {
+    const { token } = await invited('child');
+    const reader = await newAccount();
+    const off = request(token, reader);
+    expect(await opened(off.event)).toMatchObject({ invitation: null });
+    const on = () => {
+      const { event } = request(token, reader);
+      const flags = { ...event.locals.flags, 'children-accounts': true };
+      return { ...event, locals: { ...event.locals, flags } };
+    };
+    expect(await opened(on())).toMatchObject({
+      invitation: { household: 'Ash Lane', profile: 'Mia' },
+    });
+    const refused = await accepted(on());
+    expect(isActionFailure(refused) && refused).toMatchObject({
+      status: 409,
+      data: { error: 'for-a-child' },
+    });
+    // The link still works, for the child.
+    expect(await opened(on())).toMatchObject({ invitation: { profile: 'Mia' } });
   });
 
   it('says when the account is already a member, or the link no longer works', async () => {

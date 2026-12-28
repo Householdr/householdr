@@ -36,7 +36,7 @@ import { draftPlan } from './draft-plan';
 import { moveAssignment } from './move-assignment';
 import { planningOf } from './planning';
 import { publishPlan } from './publish-plan';
-import { answerSwap, proposeSwap } from './swaps';
+import { answerSwap, proposeSwap, withdrawSwap } from './swaps';
 import { plannedHousehold, type PlannedHousehold } from './testing';
 
 // What the household's planning lock makes wait, and what it lets through (`planningOf`), on a real
@@ -523,5 +523,40 @@ describe('what drafting and settling count on waits for them', () => {
       ok: true,
     });
     expect(await h.inIt((tx) => tx.select().from(awayPeriods))).toEqual([]);
+  });
+});
+
+describe('withdrawing a swap while it is answered (ADR-0002 §5, clarification, ADR-0019 §6)', () => {
+  /** Kim, a profile for whom Robin acts, is offered Robin's chore. */
+  const offered = async () => {
+    const h = await published('robin');
+    const proposed = await proposeSwap(h.head, { from: h.robin, give: h.chore.id, to: h.kim });
+    if (!proposed.ok) throw new Error(proposed.error);
+    const swap = proposed.swapId;
+    /** How the swap ended, and who has the chore. */
+    const outcome = () =>
+      h.inIt(async (tx) => ({
+        swaps: (await tx.query.swaps.findMany()).map(({ status }) => status),
+        chores: (await tx.query.assignments.findMany()).map(({ memberId }) => memberId),
+      }));
+    return {
+      h,
+      outcome,
+      accept: () => answerSwap(h.head, { swap, accept: true }),
+      withdraw: () => withdrawSwap(h.head, { swap }),
+    };
+  };
+  const late = { status: 'fulfilled', value: { ok: false, error: 'not-found' } };
+
+  it('moves nothing when it was withdrawn first', async () => {
+    const { h, outcome, accept, withdraw } = await offered();
+    expect(await overlapping(h, holdHousehold, withdraw, accept)).toEqual([done, late]);
+    expect(await outcome()).toEqual({ swaps: ['void'], chores: [h.robin] });
+  });
+
+  it('stays accepted when it was accepted first', async () => {
+    const { h, outcome, accept, withdraw } = await offered();
+    expect(await overlapping(h, holdHousehold, accept, withdraw)).toEqual([done, late]);
+    expect(await outcome()).toEqual({ swaps: ['accepted'], chores: [h.kim] });
   });
 });

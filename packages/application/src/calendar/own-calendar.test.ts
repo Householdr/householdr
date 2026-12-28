@@ -15,6 +15,8 @@ import { draftPlan } from '../plans/draft-plan';
 import { publishPlan } from '../plans/publish-plan';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
 import { addTask } from '../tasks/add-task';
+import { managedTestAccount } from '../testing';
+import { isChildAnywhere } from './child-account';
 import { ownCalendar, type CalendarEntry } from './own-calendar';
 
 // Someone's own tasks at a private address (ADR-0041), on a real database (TEST-11).
@@ -237,6 +239,23 @@ describe('an address that doesn’t work (ADR-0041 §2, §3)', () => {
         .where(eq(members.id, h.alex)),
     );
     expect(await seenBy(h, token)).toBeNull();
+  });
+
+  it('is one of a child’s account in no household, managed or their own, until they are 18', async () => {
+    const h = await planned();
+    const accountId = await accountOf(h, h.alex);
+    const token = await address(h, h.alex);
+    const set = (birthDate: string | null) =>
+      db.update(accounts).set({ birthDate }).where(eq(accounts.id, accountId));
+    await set('2012-03-02');
+    expect(await seenBy(h, token)).toBeNull();
+    await set(null);
+    expect(await seenBy(h, token)).toHaveLength(1);
+    const mia = await managedTestAccount(db);
+    expect(await isChildAnywhere(db, mia)).toBe(true);
+    // At 18 it has no birth date any more, but stays managed until they take it over.
+    await db.update(accounts).set({ birthDate: null }).where(eq(accounts.id, mia));
+    expect(await isChildAnywhere(db, mia)).toBe(true);
   });
 
   it('is one of someone suspended, until that is lifted', async () => {

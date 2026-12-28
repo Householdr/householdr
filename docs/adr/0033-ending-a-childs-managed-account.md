@@ -1,6 +1,8 @@
 # ADR-0033: Ending a child's managed account
 
-- **Status:** Accepted (2026-12-24, Jens)
+- **Status:** Accepted (2026-12-24, Jens); that guardians can delete the account or change its birth
+  date is superseded, while the child is taking it over, by
+  [ADR-0043](0043-taking-an-account-over-takes-7-days.md) §5
 - **Date:** 2026-12-24
 - **Deciders:** Jens
 - **Related:** [ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §7, §9, §10 (managed

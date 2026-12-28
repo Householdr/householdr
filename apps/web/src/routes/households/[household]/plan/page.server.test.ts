@@ -99,7 +99,7 @@ const opened = async (locals: object) => {
 
 /** Sends the form of `action`, publishing a draft early or drafting it again, with `fields`. */
 const sent =
-  (action: 'publish' | 'redraft' | 'move' | 'propose' | 'answer') =>
+  (action: 'publish' | 'redraft' | 'move' | 'propose' | 'answer' | 'withdraw') =>
   async (locals: object, fields: Record<string, string>) => {
     const body = new FormData();
     for (const [name, value] of Object.entries(fields)) body.set(name, value);
@@ -118,6 +118,7 @@ const redraft = sent('redraft');
 const move = sent('move');
 const propose = sent('propose');
 const answer = sent('answer');
+const withdraw = sent('withdraw');
 
 describe('a household’s plan page (ADR-0006 §2)', () => {
   it('shows a head next week’s draft, with when it is published and why each task went where', async () => {
@@ -491,6 +492,37 @@ describe('a task that isn’t for someone, by its rules (ADR-0001 §3, §7)', ()
     expect(isActionFailure(refused) && refused).toMatchObject({
       status: 409,
       data: { swapProblem: 'not-for-them', swap },
+    });
+  });
+});
+
+describe('withdrawing a swap (ADR-0002 §5, clarification)', () => {
+  it('is for whoever may act for the proposer', async () => {
+    const { head: membership, kim } = await published();
+    const locals = { membership, flags: {} };
+    // Robin acts for Kim, a profile without an account.
+    const [kims] = await itemsOf(locals, 'Kim');
+    if (!kims) throw new Error('Kim has nothing');
+    const { occurrence } = kims;
+    const choice = `${membership.member.id}:`;
+    const proposed = await propose(locals, { occurrence, from: kim, give: kims.id, choice });
+    expect(proposed).toEqual({ occurrence, proposed: true });
+    const swapsOf = async (seen: object) => {
+      const page = await opened(seen);
+      if (typeof page === 'number') throw new Error(`Status ${String(page)}`);
+      return page.swaps;
+    };
+    const [waiting] = await swapsOf(locals);
+    expect(waiting?.mayWithdraw).toBe(true);
+    const swap = waiting?.id ?? '';
+    expect(await withdraw(locals, { swap: 'the dishes' })).toBe(400);
+    expect(await withdraw({ ...locals, membership: null }, { swap })).toBe(404);
+    expect(await withdraw(locals, { swap })).toEqual({ answered: 'withdrawn' });
+    expect(await swapsOf(locals)).toEqual([]);
+    const late = await withdraw(locals, { swap });
+    expect(isActionFailure(late) && late).toMatchObject({
+      status: 409,
+      data: { swapProblem: 'not-found', swap },
     });
   });
 });

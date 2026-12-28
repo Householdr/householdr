@@ -1,0 +1,1 @@
+ALTER TABLE "auth"."device_requests" ADD COLUMN "children" uuid[] DEFAULT '{}' NOT NULL;

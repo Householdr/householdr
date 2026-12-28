@@ -12,6 +12,13 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
+  'children-accounts': {
+    kind: 'release',
+    description:
+      'Children’s accounts: a guardian sets up a child’s managed account by approving their device, and runs it on the page “Your children”, with its devices, notifications, birth date and deletion (ADR-0010 §4, §7, §9, ADR-0033). Children of the consent age are invited to an account of their own, or take over the managed one. Guardians decide together about a child’s account or profile, and invite another guardian (ADR-0029).',
+    owner: 'Jens',
+    expires: '2027-03-31',
+  },
   'push-notifications': {
     kind: 'kill-switch',
     description:
@@ -61,6 +68,13 @@ export const flags = {
     kind: 'release',
     description:
       'Reading the app in Dutch: choosing a language and country on the account page, or a language on the sign-in and sign-up pages, and pages in the account’s language or, before signing in, the browser’s (ADR-0016 §1, §2). On only for an instance that invites its households, as a trial, until no message needs review any more (§4, clarification).',
+    owner: 'Jens',
+    expires: '2027-03-31',
+  },
+  'dates-from-file': {
+    kind: 'release',
+    description:
+      'A head takes a task’s dates from a calendar file, such as a waste collection’s, and picks which of its titles are the task (ADR-0042).',
     owner: 'Jens',
     expires: '2027-03-31',
   },

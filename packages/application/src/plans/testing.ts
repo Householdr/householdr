@@ -18,6 +18,7 @@ import {
 import { idleQueue } from '@householdr/db/testing';
 import type { HomePattern } from '@householdr/domain';
 import { and, eq, sql } from 'drizzle-orm';
+import { accountOf } from '../accounts/account';
 import { patternColumns } from '../availability/stored-pattern';
 import { completeOccurrence } from '../completions/complete-occurrence';
 import { createHousehold } from '../households/create-household';
@@ -76,7 +77,7 @@ export async function plannedHousehold(
     {
       db,
       actor: { account: robin, twoFactor: true },
-      account: { id: robin, managed: false, guardians: [] },
+      account: await accountOf(db, robin),
     },
     {
       name: 'Ash Lane',
@@ -290,3 +291,13 @@ export async function plannedHousehold(
 }
 
 export type PlannedHousehold = Awaited<ReturnType<typeof plannedHousehold>>;
+
+/**
+ * Closes the households `opened` for a test once it is done, and forgets them: the jobs visit every
+ * open household, so each later test in the file would wait for them all.
+ */
+export async function closeHouseholds(opened: PlannedHousehold[]) {
+  for (const h of opened.splice(0)) {
+    await h.inIt((tx) => tx.update(households).set({ closedAt: new Date() }));
+  }
+}

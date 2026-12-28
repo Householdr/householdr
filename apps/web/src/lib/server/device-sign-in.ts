@@ -1,6 +1,7 @@
 import { collectSession, deviceCookie } from '@householdr/auth';
 import type { RequestEvent } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
+import { everyChildHere } from '#lib/server/children-on-device.js';
 import { clientOf, startSession } from '#lib/server/client.js';
 
 /** Signs this browser in if its request was approved (ADR-0010 §4), and sets its session's cookie. */
@@ -12,7 +13,8 @@ export async function collect({
 }: Pick<RequestEvent, 'cookies' | 'getClientAddress' | 'locals' | 'request'>) {
   const context = await authContext();
   const client = clientOf({ request, cookies, getClientAddress });
-  const result = await collectSession(context, cookies.get(deviceCookie), client);
+  const others = (await everyChildHere({ cookies, locals })).map(({ accountId }) => accountId);
+  const result = await collectSession(context, cookies.get(deviceCookie), client, { others });
   if (!result.ok) return result.error;
   await startSession({ cookies, locals }, context, result.cookies, client);
   return 'signed-in';

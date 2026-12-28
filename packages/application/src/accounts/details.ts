@@ -1,37 +1,31 @@
-import { accounts, atVersion, nextVersion, type Database } from '@householdr/db';
-import { canForAccount, cultureCountries, languages } from '@householdr/domain';
+import { accounts, atVersion, nextVersion, ownAddress, type Database } from '@householdr/db';
+import { cultureCountries, languages } from '@householdr/domain';
 import { eq } from 'drizzle-orm';
 import * as v from 'valibot';
 import { name } from '../households/name';
 import type { AccountContext } from '../notifications/preferences';
+import { canForOwnAccount } from './account';
 
 /** An account's own details, as its page shows them (ADR-0012 §6, ADR-0010 §1). */
 export interface AccountDetails {
   name: string;
-  email: string;
+  /** None for a managed account, whose generated one is never shown (ADR-0010 §7, clarification). */
+  email: string | null;
   /** The language they read the app in and the country whose conventions they see, such as `nl-BE`. */
   culture: string;
   /** The version a correction is made from (ADR-0019 §5). */
   version: number;
 }
 
-/**
- * Whether the account signed in may correct these details: only its own (ADR-0012 §6). No managed
- * account exists yet (ADR-0010 §7). Once one does, this reads whether the account is managed, and
- * its details leave out the generated address, which is never shown (§7, clarification).
- */
-const mayCorrect = ({ account }: AccountContext) =>
-  canForAccount({ account, twoFactor: false }, 'account.details', {
-    id: account,
-    managed: false,
-    guardians: [],
-  });
+/** Whether the account signed in may correct these details: only its own (ADR-0012 §6). */
+const mayCorrect = ({ db, account }: AccountContext) =>
+  canForOwnAccount(db, account, 'account.details');
 
 async function detailsOf(db: Database, account: string): Promise<AccountDetails> {
   const [row] = await db
     .select({
       name: accounts.name,
-      email: accounts.email,
+      email: ownAddress,
       culture: accounts.culture,
       version: accounts.version,
     })
@@ -46,7 +40,7 @@ type AccountDetailsResult =
 
 /** The account's own name, e-mail address and culture, for its page (ADR-0012 §6). */
 export async function accountDetailsOf(context: AccountContext): Promise<AccountDetailsResult> {
-  if (!mayCorrect(context)) return { ok: false, error: 'not-allowed' };
+  if (!(await mayCorrect(context))) return { ok: false, error: 'not-allowed' };
   return { ok: true, details: await detailsOf(context.db, context.account) };
 }
 
@@ -81,7 +75,7 @@ export async function changeAccountName(
   context: AccountContext,
   input: unknown,
 ): Promise<ChangeAccountResult> {
-  if (!mayCorrect(context)) return { ok: false, error: 'not-allowed' };
+  if (!(await mayCorrect(context))) return { ok: false, error: 'not-allowed' };
   const parsed = v.safeParse(correction, input);
   if (!parsed.success) return { ok: false, error: 'invalid' };
   const { version, ...change } = parsed.output;
@@ -96,7 +90,7 @@ export async function changeCulture(
   context: AccountContext,
   input: unknown,
 ): Promise<ChangeAccountResult> {
-  if (!mayCorrect(context)) return { ok: false, error: 'not-allowed' };
+  if (!(await mayCorrect(context))) return { ok: false, error: 'not-allowed' };
   const parsed = v.safeParse(choice, input);
   if (!parsed.success) return { ok: false, error: 'invalid' };
   const { language, country, version } = parsed.output;

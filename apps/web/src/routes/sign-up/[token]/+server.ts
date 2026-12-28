@@ -1,7 +1,6 @@
 import { openInvitation } from '@householdr/application';
 import { redirect } from '@sveltejs/kit';
-import { authContext } from '#lib/server/auth.js';
-import { invitationCookie } from '#lib/server/invitation-link.js';
+import { invitationContext, invitationCookie } from '#lib/server/invitation-link.js';
 import { signUpCookie } from '#lib/server/sign-up-link.js';
 import type { RequestHandler } from './$types';
 
@@ -11,8 +10,11 @@ import type { RequestHandler } from './$types';
  * invitation in this browser goes on to joining with their new account, everyone else to creating
  * a household: the two ways in (ADR-0010 §1).
  */
-export const GET: RequestHandler = async ({ params, cookies }) => {
+export const GET: RequestHandler = async ({ locals, params, cookies }) => {
   cookies.set(signUpCookie.name, params.token, signUpCookie.options);
-  const invited = await openInvitation(await authContext(), cookies.get(invitationCookie.name));
+  const invited = await openInvitation(
+    await invitationContext(locals),
+    cookies.get(invitationCookie.name),
+  );
   redirect(303, invited ? '/invitation' : '/sign-up/household');
 };

@@ -70,7 +70,8 @@ for (const javaScriptEnabled of [true, false]) {
         }
         await expect(waiting(other).getByText('Waiting for Robin to answer.')).toBeVisible();
         await expect(waiting(other).getByText(balance)).toHaveCount(1);
-        await expect(waiting(other).getByRole('button')).toHaveCount(0);
+        // They can withdraw it, not answer it.
+        await expect(waiting(other).getByRole('button')).toHaveText(['Withdraw the offer']);
 
         // Robin sees what it does to their own balance, and accepts.
         await signIn(page, account, `/households/${id}`);
@@ -147,7 +148,7 @@ for (const javaScriptEnabled of [true, false]) {
 
         await waiting(page).getByRole('button', { name: 'Accept' }).click();
         const summary = page.getByRole('region', { name: 'The swap didn’t work' });
-        await expect(summary).toContainText('That swap was answered already.');
+        await expect(summary).toContainText('That swap isn’t waiting for an answer any more.');
         await expect(waiting(page).getByRole('button')).toHaveCount(0);
         if (javaScriptEnabled) await expect(summary).toBeFocused();
       } finally {
@@ -189,3 +190,110 @@ for (const [size, viewport] of [
     await expect(waiting(page).getByRole('listitem')).toHaveCount(1);
   });
 }
+
+for (const javaScriptEnabled of [true, false]) {
+  test.describe(
+    javaScriptEnabled ? 'withdrawing, with JavaScript' : 'withdrawing, without JavaScript',
+    () => {
+      test.use({ javaScriptEnabled });
+
+      test('whoever offered a task withdraws it, and it can no longer be accepted', async ({
+        page,
+        context,
+        browser,
+        baseURL,
+        accounts,
+        account,
+      }, testInfo) => {
+        // Live updates are off, so Alex's page still shows the offer once it is withdrawn.
+        const on = { 'live-updates': false };
+        await forceFlags(context, baseURL, on);
+        const id = await accounts.addHousehold(account.email, 'Ash Lane');
+        const alex = { email: `${testInfo.testId}-alex@example.org`, password: account.password };
+        await accounts.add(alex);
+        await accounts.addMember(alex.email, id, 'Alex');
+        await accounts.setShare(id, alex.email, 0);
+        await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
+        await accounts.publishThisWeek(id);
+        await signIn(page, account, `/households/${id}`);
+        await page.goto(`/households/${id}/plan`);
+        await offer(page, 'Dishes', 'Alex', 'Nothing in return, to Alex');
+
+        const device = await deviceOf(browser, 'alex', { flags: on, javaScriptEnabled });
+        try {
+          const other = await device.newPage();
+          await signIn(other, alex, `/households/${id}`);
+          await other.goto(`/households/${id}/plan`);
+          await expect(waiting(other).getByRole('button', { name: 'Accept' })).toBeVisible();
+          // Only whoever offered it withdraws it.
+          await expect(
+            waiting(other).getByRole('button', { name: 'Withdraw the offer' }),
+          ).toHaveCount(0);
+
+          const withdraw = waiting(page).getByRole('button', { name: 'Withdraw the offer' });
+          await expect(withdraw).toHaveAccessibleDescription(/^Robin \(you\) offers Alex: Dishes/);
+          if (javaScriptEnabled) await expectAccessible(page, 'an offer to withdraw');
+          await withdraw.press('Enter');
+          await expect(waiting(page).getByRole('status')).toHaveText('The offer is withdrawn.');
+          await expect(waiting(page).getByRole('list')).toHaveCount(0);
+          if (javaScriptEnabled) {
+            await expect(waiting(page).getByRole('heading', { name: 'Swaps' })).toBeFocused();
+            await expectAccessible(page, 'an offer withdrawn');
+          }
+          // It is Robin's as before, to offer again.
+          const item = page.getByRole('listitem').filter({ hasText: 'Dishes' });
+          await expect(item.getByText('Swap or hand off')).toHaveCount(1);
+
+          await waiting(other).getByRole('button', { name: 'Accept' }).click();
+          await expect(other.getByRole('region', { name: 'The swap didn’t work' })).toContainText(
+            'That swap isn’t waiting for an answer any more.',
+          );
+          await other.goto(`/households/${id}/notifications`);
+          await expect(
+            other.getByText(/^Robin offered you Dishes.*, but the offer no longer applies\.$/),
+          ).toBeVisible();
+        } finally {
+          await device.close();
+        }
+      });
+    },
+  );
+}
+
+test('an offer to withdraw fits 320 px in Dutch, also with text at 200% (UI-16)', async ({
+  page,
+  context,
+  baseURL,
+  accounts,
+  account,
+}, testInfo) => {
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  const alex = { email: `${testInfo.testId}-alex@example.org`, password: account.password };
+  await accounts.add(alex);
+  await accounts.addMember(alex.email, id, 'Alex');
+  await accounts.setShare(id, alex.email, 0);
+  await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
+  await accounts.publishThisWeek(id);
+  await signIn(page, account, `/households/${id}`);
+  await page.goto(`/households/${id}/plan`);
+  await offer(page, 'Dishes', 'Alex', 'Nothing in return, to Alex');
+  if (!baseURL) throw new Error('No base URL');
+  await context.addCookies([{ name: 'PARAGLIDE_LOCALE', value: 'nl', url: baseURL }]);
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.reload();
+  const withdraw = page.getByRole('button', { name: 'Het aanbod intrekken' });
+  await expect(withdraw).toBeVisible();
+  await expectAccessible(page, 'an offer to withdraw, in Dutch at 320 px');
+  for (const size of ['200%', '100%']) {
+    const { scrollWidth, clientWidth } = await page.evaluate((fontSize) => {
+      const root = document.documentElement;
+      root.style.fontSize = fontSize;
+      return { scrollWidth: root.scrollWidth, clientWidth: root.clientWidth };
+    }, size);
+    expect(scrollWidth, `text at ${size}`).toBe(clientWidth);
+  }
+  await withdraw.click();
+  await expect(page.getByRole('status').filter({ hasText: 'Het aanbod' })).toHaveText(
+    'Het aanbod is ingetrokken.',
+  );
+});

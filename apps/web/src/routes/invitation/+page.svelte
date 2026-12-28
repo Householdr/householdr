@@ -20,6 +20,11 @@
     if (form?.error === 'member') {
       return m['invitation.member']({ household: data.invitation.household });
     }
+    if (form?.error === 'for-an-adult') return m['invitation.for-an-adult']();
+    if (form?.error === 'for-a-child') {
+      return m['invitation.for-a-child']({ profile: data.invitation.profile });
+    }
+    if (form?.error === 'birth-date') return m['invitation.birth-date']();
     if (form?.error === 'not-allowed') return m['invitation.not-allowed']();
     return undefined;
   });

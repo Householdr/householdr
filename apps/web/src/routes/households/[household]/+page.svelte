@@ -13,6 +13,7 @@
   import { enhance } from '#lib/enhance.js';
   import { useHeadProposals } from '#lib/hooks/use-head-proposals.svelte.js';
   import { dayAndTime, weekDay } from '#lib/intl.js';
+  import { memberLink } from '#lib/invitation-words.js';
   import { m } from '#lib/paraglide/messages.js';
   import { getLocale } from '#lib/paraglide/runtime.js';
   import type { NewChildProblem, Role } from '@householdr/application';
@@ -39,6 +40,7 @@
     if (data.restored && !form) return m['household.restored']();
     if (data.removed && !form) return m['household.removed']();
     if (data.unlinked && !form) return m['household.unlinked']();
+    if (data.linked && !form) return m['household.linked']();
     if (form?.revoked) return m['household.revoked']({ name: nameOf(form.revoked) });
     if (form?.notInvited === 'later') return m['household.invite-later']();
     if (form?.notInvited) return m['household.not-invitable']();
@@ -100,6 +102,16 @@
 
 <main class="mx-auto flex w-full max-w-lg flex-col gap-6 px-4 py-12">
   <h1 class="text-2xl font-semibold wrap-break-word">{data.name}</h1>
+
+  {#if data.mayChangeChild}
+    <!-- What children who share a device do every day (ADR-0010 §7, clarification). -->
+    <a
+      href={resolve('/change-child')}
+      class="flex min-h-11 items-center self-start underline underline-offset-4"
+    >
+      {m['change-child.title']()}
+    </a>
+  {/if}
 
   <p role="status" class="wrap-break-word empty:hidden">{started}</p>
 
@@ -387,8 +399,7 @@
               <InvitationLink
                 link={form.link}
                 qr={form.qr}
-                name={member.name}
-                household={data.name}
+                words={memberLink({ name: member.name, household: data.name })}
               />
             {:else if member.invitationDaysLeft !== null}
               <p class="text-sm">

@@ -52,6 +52,8 @@ const tokenLinkPages = new Set([
   '/invitation',
   '/invitation/passkey/options',
   '/invitation/passkey',
+  '/guardian-invitations/[token]',
+  '/guardian-invitation',
   '/unsubscribe/[token]',
   '/unsubscribe',
   '/change-email/[token]',

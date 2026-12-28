@@ -18,16 +18,25 @@ beforeAll(async () => {
 });
 afterAll(() => test.close());
 
-/** Opens the page with `token` in the cookie, signed in with `session` if given, and with `flags` on. */
+/**
+ * Opens the page with `token` in the cookie, signed in with `session` if given, with `flags` on, on a
+ * browser where `language` was chosen, if given.
+ */
 const open = (
   token: string | undefined,
   session: { id: string } | null = null,
   flags: Partial<App.Locals['flags']> = {},
+  language?: string,
 ) =>
   load({
     locals: { session, flags },
     cookies: {
-      get: (name: string) => (name === '__Host-householdr.sign-up' ? token : undefined),
+      get: (name: string) =>
+        name === '__Host-householdr.sign-up'
+          ? token
+          : name === '__Host-householdr.language'
+            ? language
+            : undefined,
     },
   } as unknown as Parameters<typeof load>[0]);
 
@@ -37,6 +46,7 @@ describe('setting up a household, from a sign-up link (ADR-0007 §2)', () => {
     expect(await open(token)).toEqual({
       email: 'new@example.org',
       languages: ['en'],
+      chosenLanguage: null,
       terms: null,
       privacy: null,
     });
@@ -49,6 +59,18 @@ describe('setting up a household, from a sign-up link (ADR-0007 §2)', () => {
     });
     expect(await open(token, null, { 'choose-language': false })).toMatchObject({
       languages: ['en'],
+    });
+  });
+
+  it('starts with the language chosen on this browser, once one can be (ADR-0016 §2, CODE-20)', async () => {
+    const token = await signUpLinkTo(test.context, 'chose@example.org');
+    const on = { 'choose-language': true };
+    expect(await open(token, null, on, 'nl')).toMatchObject({ chosenLanguage: 'nl' });
+    // Without a choice, or one the app doesn't have, the form follows the browser.
+    expect(await open(token, null, on)).toMatchObject({ chosenLanguage: null });
+    expect(await open(token, null, on, 'fr')).toMatchObject({ chosenLanguage: null });
+    expect(await open(token, null, { 'choose-language': false }, 'nl')).toMatchObject({
+      chosenLanguage: null,
     });
   });
 

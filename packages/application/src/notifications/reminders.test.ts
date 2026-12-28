@@ -1,5 +1,6 @@
 import { createECDH, randomBytes } from 'node:crypto';
 import {
+  accountPushes,
   accounts,
   assignments,
   households,
@@ -19,7 +20,7 @@ import {
 } from '@householdr/db';
 import { startTestQueue, testDatabase } from '@householdr/db/testing';
 import { and, asc, eq, sql } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { endUnavailable, reportUnavailable } from '../availability/unavailability';
 import { completeOccurrence } from '../completions/complete-occurrence';
 import { leaveHousehold } from '../households/leave';
@@ -27,10 +28,11 @@ import { removeMember } from '../households/remove-member';
 import { draftPlan } from '../plans/draft-plan';
 import { moveAssignment } from '../plans/move-assignment';
 import { publishPlan } from '../plans/publish-plan';
-import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
+import { closeHouseholds, plannedHousehold, type PlannedHousehold } from '../plans/testing';
 import { addTask } from '../tasks/add-task';
 import { removeTask } from '../tasks/remove-task';
 import { lockWaits, recordingLogger, settableFlags } from '../testing';
+import { prepareAccountPush } from './account-push';
 import { householdNotifications } from './household-notifications';
 import { preparePush, pushSent } from './push-delivery';
 import { queueDueReminders } from './reminders';
@@ -49,6 +51,10 @@ afterAll(async () => {
   await queue.stop({ graceful: false });
   await close();
 });
+
+/** The households of the test that runs. */
+const opened: PlannedHousehold[] = [];
+afterEach(() => closeHouseholds(opened));
 
 const at = (text: string) => Temporal.Instant.from(text);
 const local = (text: string) => Temporal.PlainDateTime.from(text);
@@ -77,6 +83,7 @@ const daily = (name: string, fromTime: string, toTime: string) => ({
  */
 const household = async (given = [daily('Cook', '17:00', '19:00')], weeks = [week]) => {
   const h = await plannedHousehold(db);
+  opened.push(h);
   for (const task of given) {
     const added = await addTask(h.head, task);
     if (!added.ok) throw new Error(`Not added: ${added.error}`);
@@ -423,55 +430,61 @@ describe('queueDueReminders (ADR-0014 §4, §7)', () => {
       expect(await whom(h)).toEqual([h.robin, h.alex]);
     });
 
-    it('sends a push only to whoever has it by then', async () => {
-      const before = await overnight('12:00');
-      await before.carry(before.h.robin, before.h.alex);
-      goTo(before.h, sunday);
-      await queueDueReminders(before.context);
-      const job = await jobFor(before.h);
-      await cannot(before.h, at('2026-10-18T22:00:00Z'));
-      expect(await preparePush(before.context, job)).toBeNull();
+    it('sends no push to who had it once it is someone else’s', async () => {
+      const { h, context, carry } = await overnight('12:00');
+      await carry(h.robin, h.alex);
+      goTo(h, sunday);
+      await queueDueReminders(context);
+      const job = await jobFor(h);
+      await cannot(h, at('2026-10-18T22:00:00Z'));
+      expect(await preparePush(context, job)).toBeNull();
       // Robin can again on Monday, when it is Alex's.
-      goTo(before.h, mondayAfter);
-      expect(await preparePush(before.context, job)).toBeNull();
-      expect(await dueAt(before.h)).toBeNull();
-
-      const during = await overnight('12:00');
-      await during.carry(during.h.robin, during.h.alex);
-      goTo(during.h, sunday);
-      await queueDueReminders(during.context);
-      expect(await preparePush(during.context, await jobFor(during.h))).not.toBeNull();
-
-      const after = await overnight('12:00');
-      await after.carry(after.h.alex, after.h.robin);
-      goTo(after.h, mondayAfter);
-      await queueDueReminders(after.context);
-      expect(await whom(after.h)).toEqual([after.h.robin]);
-      expect(await preparePush(after.context, await jobFor(after.h))).not.toBeNull();
+      goTo(h, mondayAfter);
+      expect(await preparePush(context, job)).toBeNull();
+      expect(await dueAt(h)).toBeNull();
     });
 
-    it('settles early reminders of what changed hands for this week only', async () => {
-      // An hour before it closes at 06:00 is in Robin's quiet hours, so it comes at 21:29.
-      const before = await overnight('06:00');
-      await before.carry(before.h.robin, before.h.alex);
-      goTo(before.h, sunday);
-      await queueDueReminders(before.context);
-      goTo(before.h, at('2026-10-18T19:29:00Z'));
-      expect(await leaveHousehold(before.h.adult, { shownAs: 'name' })).toEqual({ ok: true });
-      await queueDueReminders(before.context);
-      // It was Robin's this week all along.
-      expect(await whom(before.h)).toEqual([before.h.robin, before.h.robin]);
+    it('sends a push to whoever has it as its window opens', async () => {
+      const { h, context, carry } = await overnight('12:00');
+      await carry(h.robin, h.alex);
+      goTo(h, sunday);
+      await queueDueReminders(context);
+      expect(await preparePush(context, await jobFor(h))).not.toBeNull();
+    });
 
-      const after = await overnight('06:00');
-      await alexsQuietHours(after.h, '23:00', '04:00');
-      await after.carry(after.h.alex, after.h.alex);
-      goTo(after.h, sunday);
-      await queueDueReminders(after.context);
+    it('sends a push to whoever has it from the next week on', async () => {
+      const { h, context, carry } = await overnight('12:00');
+      await carry(h.alex, h.robin);
+      goTo(h, mondayAfter);
+      await queueDueReminders(context);
+      expect(await whom(h)).toEqual([h.robin]);
+      expect(await preparePush(context, await jobFor(h))).not.toBeNull();
+    });
+
+    it('still reminds early of what changed hands for next week only', async () => {
+      // An hour before it closes at 06:00 is in Robin's quiet hours, so it comes at 21:29.
+      const { h, context, carry } = await overnight('06:00');
+      await carry(h.robin, h.alex);
+      goTo(h, sunday);
+      await queueDueReminders(context);
+      goTo(h, at('2026-10-18T19:29:00Z'));
+      expect(await leaveHousehold(h.adult, { shownAs: 'name' })).toEqual({ ok: true });
+      await queueDueReminders(context);
+      // It was Robin's this week all along.
+      expect(await whom(h)).toEqual([h.robin, h.robin]);
+    });
+
+    it('settles an early reminder of what changed hands for this week', async () => {
+      const { h, context, carry } = await overnight('06:00');
+      await alexsQuietHours(h, '23:00', '04:00');
+      await carry(h.alex, h.alex);
+      goTo(h, sunday);
+      await queueDueReminders(context);
       // Monday 00:30: it becomes Robin's, in the plan of the week that has begun.
-      goTo(after.h, at('2026-10-18T22:30:00Z'));
-      expect(await leaveHousehold(after.h.adult, { shownAs: 'name' })).toEqual({ ok: true });
-      await queueDueReminders(after.context);
-      expect(await whom(after.h)).toEqual([after.h.alex]);
+      goTo(h, at('2026-10-18T22:30:00Z'));
+      expect(await leaveHousehold(h.adult, { shownAs: 'name' })).toEqual({ ok: true });
+      await queueDueReminders(context);
+      expect(await whom(h)).toEqual([h.alex]);
     });
   });
 
@@ -716,6 +729,22 @@ describe('the daily ceiling’s room for reminders (ADR-0014 §4, clarification)
         sentAt: new Date(h.clock.now().epochMilliseconds),
       })),
     );
+
+  it('leaves it when a guardian is told of a child too, whose push comes from no household (§2)', async () => {
+    const pushed = async (before: number) => {
+      const { h, account, context } = await household();
+      goTo(h, at('2026-10-12T08:00:00Z'));
+      await sent(account, h, before);
+      const now = new Date(h.clock.now().epochMilliseconds);
+      const [row] = await db
+        .insert(accountPushes)
+        .values({ kind: 'child-removed', accountId: account, at: now, pushAfter: now })
+        .returning({ id: accountPushes.id });
+      if (!row) throw new Error('No push');
+      return (await prepareAccountPush(context, row)) !== null;
+    };
+    expect([await pushed(2), await pushed(3)]).toEqual([true, false]);
+  });
 
   it('leaves it for the day’s reminders still to come, which then go', async () => {
     const { h, account, context } = await household();

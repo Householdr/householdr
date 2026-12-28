@@ -3,12 +3,14 @@ import { withForcedFlags } from './forced-flags';
 
 describe('withForcedFlags (ADR-0015 §10)', () => {
   const values = {
+    'children-accounts': false,
     'child-approval': false,
     'offline-completions': false,
     'live-updates': true,
     'calendar-address': false,
     'drag-in-draft': false,
     'choose-language': false,
+    'dates-from-file': false,
     'push-notifications': true,
     'morning-email': true,
     reminders: true,

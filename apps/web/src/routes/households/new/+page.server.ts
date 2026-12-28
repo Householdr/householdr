@@ -8,6 +8,7 @@ import { offersTwoFactor } from '@householdr/auth';
 import { error, fail, redirect } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
 import { flagsOf } from '#lib/server/flags-of.js';
+import { chosenLanguage } from '#lib/server/language.js';
 import { recoveryWaitDays } from '#lib/server/recovery-wait.js';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -23,7 +24,7 @@ async function ownContext(locals: App.Locals) {
  * ADR-0018 §4), or what it waits for:
  * two factors (ADR-0010 §3), or the days after a recovery with a code (ADR-0030 §2).
  */
-export const load = (async ({ locals }) => {
+export const load = (async ({ cookies, locals }) => {
   const context = await ownContext(locals);
   const result = await ownHouseholdToCreate(context);
   if (!result.ok && result.error === 'not-allowed') error(403);
@@ -37,6 +38,8 @@ export const load = (async ({ locals }) => {
       : null,
     // The languages a household can have (ADR-0016 §1, §2).
     languages: offeredLanguages(flagsOf(locals)),
+    // The one they chose already, which the form starts with (ADR-0016 §2).
+    chosenLanguage: chosenLanguage({ cookies, locals }) ?? null,
     waitDays: await recoveryWaitDays(locals),
     twoFactorOffered: await offersTwoFactor(await authContext()),
   };

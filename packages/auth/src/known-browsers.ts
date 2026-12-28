@@ -1,11 +1,16 @@
 import type { Clock } from '@householdr/application';
-import { knownBrowsers, type Database, type JobQueue, type Transaction } from '@householdr/db';
+import {
+  isSuspended,
+  knownBrowsers,
+  type Database,
+  type JobQueue,
+  type Transaction,
+} from '@householdr/db';
 import { and, eq, lte } from 'drizzle-orm';
 import { queueAccountEmail } from './account-emails';
 import type { CounterKey } from './counter-keys';
 import { recordSignIn } from './security-records';
 import { endSessions } from './sessions';
-import { isSuspended } from './suspension';
 
 /** How long a browser is known after its last sign-in to the account (ADR-0010 §2). */
 const kept = Temporal.Duration.from({ hours: 365 * 24 });
