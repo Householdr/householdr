@@ -37,6 +37,8 @@ export const openRoutes = new Set([
   '/unsubscribe',
   // A calendar app can't sign in: the address is the key (ADR-0041).
   '/calendar/[token].ics',
+  // Someone's own tools can't either: they send an access key (ADR-0025).
+  '/api/v1/tasks',
   // How to report a vulnerability, for anyone (ADR-0017 §11).
   '/.well-known/security.txt',
 ]);

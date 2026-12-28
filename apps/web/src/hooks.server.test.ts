@@ -380,9 +380,12 @@ describe('who a request is signed in as (ADR-0010 §6)', () => {
     expect(locals.session).toBeNull();
   });
 
-  it('is no one at the address of a calendar, whose cookie isn’t read there (ADR-0041)', async () => {
+  it.each([
+    ['the address of a calendar (ADR-0041)', '/calendar/[token].ics'],
+    ['the API (ADR-0025 §4)', '/api/v1/tasks'],
+  ])('is no one at %s, where the cookie isn’t read', async (_, id) => {
     const reads = vi.fn(() => 'sent');
-    const route = { id: '/calendar/[token].ics' };
+    const route = { id };
     const locals = { session: undefined } as unknown as App.Locals;
     const event = { locals, route, cookies: { get: reads } } as unknown as RequestEvent;
     await authenticate({ event, resolve: () => Promise.resolve(new Response()) });
@@ -550,6 +553,7 @@ describe('the guard (ADR-0017 §2)', () => {
       '/guardian-invitation',
       '/health',
       '/calendar/[token].ics',
+      '/api/v1/tasks',
       '/unsubscribe/[token]',
       '/unsubscribe',
       '/.well-known/security.txt',
