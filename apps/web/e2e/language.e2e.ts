@@ -1,3 +1,4 @@
+import type { BrowserContext } from '@playwright/test';
 import { expect, expectAccessible, forceFlags, signIn, test, withAuthenticator } from './fixtures';
 import { forgetMail, signUpLink } from './mail';
 
@@ -8,6 +9,10 @@ const flags = { 'choose-language': true };
 
 // The household's country comes from the browser's time zone.
 test.use({ timezoneId: 'Europe/Brussels' });
+
+/** The cookies about a language, whoever set them: only the choice before signing in has one. */
+const languageCookies = async (context: BrowserContext) =>
+  (await context.cookies()).filter(({ name }) => /language|locale/i.test(name));
 
 test.beforeEach(async ({ context, baseURL }) => {
   await forceFlags(context, baseURL, flags);
@@ -48,6 +53,7 @@ for (const javaScriptEnabled of [true, false]) {
 
     test('chooses a language on the sign-in page, until the account says otherwise', async ({
       page,
+      context,
       accounts,
       account,
     }) => {
@@ -55,6 +61,8 @@ for (const javaScriptEnabled of [true, false]) {
       await page.goto('/sign-in?next=/account');
       await expect(page.locator('html')).toHaveAttribute('lang', 'en');
       if (javaScriptEnabled) await expectAccessible(page, 'the sign-in page');
+      await expect(page.getByText('We remember this in a cookie for 1 year.')).toBeVisible();
+      expect(await languageCookies(context)).toEqual([]);
       await page.getByRole('button', { name: 'Nederlands' }).click();
       await expect(page).toHaveURL('/sign-in?next=/account');
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('Inloggen bij Householdr');
@@ -62,6 +70,11 @@ for (const javaScriptEnabled of [true, false]) {
         'aria-current',
         'true',
       );
+      await expect(page.getByText('We onthouden dit 1 jaar in een cookie.')).toBeVisible();
+      // Only the language, for a year (ADR-0012 §1).
+      const kept = await languageCookies(context);
+      expect(kept).toMatchObject([{ name: '__Host-householdr.language', value: 'nl' }]);
+      expect(((kept[0]?.expires ?? 0) - Date.now() / 1000) / (24 * 60 * 60)).toBeCloseTo(365, 1);
 
       await page.getByLabel('E-mailadres').fill(account.email);
       await page.getByLabel('Wachtwoord').fill(account.password);
@@ -75,6 +88,7 @@ for (const javaScriptEnabled of [true, false]) {
     test('chooses a language on the sign-up page, and keeps the way back', async ({ page }) => {
       await page.goto('/sign-up?next=invitation');
       await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+      await expect(page.getByText('We remember this in a cookie for 1 year.')).toBeVisible();
       if (javaScriptEnabled) await expectAccessible(page, 'the sign-up page');
       await page.getByRole('button', { name: 'Nederlands' }).click();
       await expect(page).toHaveURL('/sign-up?next=invitation');

@@ -1,12 +1,10 @@
 import type { Page } from '@playwright/test';
-import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { expect, expectAccessible, signIn, test } from './fixtures';
 
 // A head takes a task's dates from a calendar file, such as a waste collection's, and picks which of
 // its titles are the task (ADR-0042 §1, §2). The files are made up, in the shape collectors use.
 
 test.use({ timezoneId: 'Europe/Brussels' });
-
-const flags = { 'dates-from-file': true };
 
 /** A day `days` from now, as a calendar file has it. */
 const fromNow = (days: number) =>
@@ -53,12 +51,9 @@ for (const javaScriptEnabled of [true, false]) {
 
     test('a head picks which titles of a file are the task', async ({
       page,
-      context,
-      baseURL,
       accounts,
       account,
     }) => {
-      await forceFlags(context, baseURL, flags);
       await accounts.addSecondFactor(account.email);
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
       await signIn(page, account, `/households/${id}`);
@@ -133,20 +128,36 @@ for (const javaScriptEnabled of [true, false]) {
   });
 }
 
-test('there is no trace of it while its flag is off (CODE-20)', async ({
+test('a head hears on the plan that a task runs out of dates, until it has new ones (§3)', async ({
   page,
-  context,
-  baseURL,
   accounts,
   account,
 }) => {
-  await forceFlags(context, baseURL, { ...flags, 'dates-from-file': false });
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   await signIn(page, account, `/households/${id}`);
   await openTask(page, id);
-  await expect(page.getByRole('group', { name: 'Rules' })).toBeVisible();
-  await expect(link(page)).toHaveCount(0);
-  const response = await page.goto(`${page.url()}/calendar-file`);
-  expect(response?.status()).toBe(404);
+  const task = page.url();
+  const take = async (count: number) => {
+    await page.goto(`${task}/calendar-file`);
+    await page
+      .getByLabel('Calendar file', { exact: true })
+      .setInputFiles(calendar(every(7, count, 'PMD')));
+    await page.getByRole('button', { name: 'Show what’s in it' }).click();
+    await page.getByRole('checkbox', { name: 'PMD' }).check();
+    await page.getByRole('button', { name: 'Save the dates' }).click();
+    await expect(page.getByRole('status')).toHaveText('The task is saved.');
+    await page.goto(`/households/${id}/plan`);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  };
+
+  // The last in a week, then in ten.
+  await take(1);
+  const told = page.getByRole('list', { name: 'Tasks that need new dates' });
+  await expect(told).toContainText(/“Put the PMD bin out” has no dates after \d+ \w+ \d{4}\./);
+  await expectAccessible(page, 'the plan with a task that runs out of dates');
+  await page.getByRole('link', { name: 'Change the dates of “Put the PMD bin out”' }).click();
+  await expect(page).toHaveURL(task);
+  await take(10);
+  await expect(told).toHaveCount(0);
 });
