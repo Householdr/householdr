@@ -5,8 +5,8 @@ done and undo that: a screen in the kitchen, a script, or an assistant. It never
 tasks, points or balances. What it does and why is in
 [ADR-0025](adr/0025-public-api-and-connected-apps.md).
 
-It sits behind the release flag `access-keys`, which is off by default. While it is off, every request
-gets `404`.
+It sits behind the release flag `access-keys`, which is off by default. While it is off, the requests
+below get `404`.
 
 ## An access key
 
@@ -74,7 +74,8 @@ curl -X DELETE -H "Authorization: Bearer $KEY" -H "Content-Type: application/jso
 ```
 
 Send that `Content-Type`, without a body: without it, the app takes the request for a form of another
-website, and refuses it with a `403`. Both answer `204` without content, also when there was nothing left to change. Marking it is the same as
+website, and refuses it with a `403` in plain text, without a code, before it looks at anything else.
+Both answer `204` without content, also when there was nothing left to change. Marking it is the same as
 your tap in the app. Undoing works in the week of its plan, for what you did alone and logged yourself.
 
 ## Errors
