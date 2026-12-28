@@ -4,13 +4,18 @@ import {
   accounts,
   accountSuspended,
   calendarAddresses,
+  inHousehold,
+  occurrences,
   type Database,
 } from '@householdr/db';
-import { and, eq, not } from 'drizzle-orm';
+import type { Window } from '@householdr/domain';
+import { and, eq, inArray, not } from 'drizzle-orm';
 import * as v from 'valibot';
+import { defaultFlags } from '../flags/values';
 import { householdAccess } from '../households/membership';
+import { ownDaysIn } from '../plans/own-days';
 import { viewPlan, type PlannedAssignment, type WeekPlan } from '../plans/view-plan';
-import type { Clock } from '../ports';
+import type { Clock, Flags } from '../ports';
 import type { TaskName } from '../tasks/task-name';
 import { isChildAnywhere } from './child-account';
 
@@ -58,12 +63,12 @@ export type CalendarEntry = {
  * Being fetched isn't using the account or opening a household (§2).
  */
 export async function ownCalendar(
-  context: { db: Database; clock: Clock },
+  context: { db: Database; clock: Clock; flags?: Flags },
   token: unknown,
 ): Promise<CalendarEntry[] | null> {
   const parsed = v.safeParse(calendarToken, token);
   if (!parsed.success) return null;
-  const { db, clock } = context;
+  const { db, clock, flags = defaultFlags } = context;
   const [holder] = await db
     .select({ id: accounts.id })
     .from(calendarAddresses)
@@ -82,24 +87,69 @@ export async function ownCalendar(
     // It closed, or they became a child in it, since it was looked at.
     if (!member || member === 'paused' || member.role === 'child') continue;
     const seen = await viewPlan({ db, clock, householdId, member });
-    if (seen.ok) plans.push({ ...seen, member: member.id });
+    if (!seen.ok) continue;
+    const weeks = [];
+    for (const week of [seen.thisWeek, seen.nextWeek]) {
+      // Heads see drafts on the page too, but they aren't in the calendar.
+      if (week?.status !== 'published') continue;
+      const own = week.members.find(({ id }) => id === member.id)?.assignments ?? [];
+      const days = flags.isOn('tasks-own-days')
+        ? await daysIn(db, householdId, { week, own, timeZone: seen.timeZone })
+        : new Map<string, Window>();
+      weeks.push({ week, own, days });
+    }
+    plans.push({ household: seen.household, member: member.id, weeks });
   }
   const several = plans.length > 1;
-  return plans.flatMap(({ household, member, thisWeek, nextWeek }) =>
-    [thisWeek, nextWeek]
-      // Heads see drafts on the page too, but they aren't in the calendar.
-      .filter((week) => week?.status === 'published')
-      .flatMap((week) => (week ? entriesOf(week, member, several ? household : null) : [])),
+  return plans.flatMap(({ household, member, weeks }) =>
+    weeks.flatMap((week) => entriesOf(week, member, several ? household : null)),
   );
 }
 
+/** A published week, the member's own tasks in it, and the days of those that have some. */
+interface OwnWeek {
+  week: WeekPlan;
+  own: PlannedAssignment[];
+  days: Map<string, Window>;
+}
+
+/** The days of those of `own` that come several times in `week` (ADR-0038 §1), by occurrence. */
+async function daysIn(
+  db: Database,
+  householdId: string,
+  { week, own, timeZone }: { week: WeekPlan; own: PlannedAssignment[]; timeZone: string },
+) {
+  return inHousehold(db, householdId, async (tx) => {
+    const daysOf = await ownDaysIn(tx, week, timeZone);
+    const rows = await tx
+      .select({ id: occurrences.id, task: occurrences.taskId, date: occurrences.date })
+      .from(occurrences)
+      .where(
+        inArray(
+          occurrences.id,
+          own.map(({ occurrence }) => occurrence),
+        ),
+      );
+    return new Map(
+      rows.flatMap(({ id, task, date }) => {
+        const days = daysOf({ task, date: Temporal.PlainDate.from(date) });
+        return days ? [[id, days] as const] : [];
+      }),
+    );
+  });
+}
+
 /** The entries of `member`'s tasks in `week`. */
-function entriesOf(week: WeekPlan, member: string, household: string | null): CalendarEntry[] {
-  const own = week.members.find(({ id }) => id === member)?.assignments ?? [];
-  const anyTime = own.filter((task) => isAnyTime(task, week));
+function entriesOf(
+  { week, own, days }: OwnWeek,
+  member: string,
+  household: string | null,
+): CalendarEntry[] {
+  const anyTime = own.filter((task) => !days.has(task.occurrence) && isAnyTime(task, week));
   const entries = own
     .filter((task) => !anyTime.includes(task))
-    .map(({ id, task, fixed, window: { start, end } }): CalendarEntry => {
+    .map(({ id, occurrence, task, fixed, window }): CalendarEntry => {
+      const { start, end } = days.get(occurrence) ?? window;
       if (fixed) return { id, household, kind: 'times', task, start, end };
       return { id, household, kind: 'days', task, ...daysOf(start, end) };
     });

@@ -11,6 +11,7 @@ import type { Schedule } from '../schedules/schedule';
 import { dueDate, isAway, type AwayPeriod, type Interval } from '../schedules/since-last-done';
 import { planWeek, type HouseholdCalendar, type PlanWeek } from '../schedules/week';
 import { intervalTimesPerYear, timesPerYear } from '../schedules/yearly';
+import { ownDays } from './own-days';
 
 /** How a task produces occurrences (ADR-0004). */
 export type Recurrence =
@@ -59,6 +60,11 @@ export interface WeekInput {
    * still to come has none.
    */
   now?: Temporal.Instant;
+  /**
+   * Whether a task without set times that comes more than once in the week belongs to its own days
+   * each time (ADR-0038).
+   */
+  ownDays?: boolean;
 }
 
 export interface WeekOccurrences {
@@ -73,8 +79,8 @@ export interface WeekOccurrences {
    */
   missed: string[];
   /**
-   * Occurrences whose whole window falls while the household is away, each with that window: closed
-   * as away.
+   * Occurrences whose whole window, or own days if they have them (ADR-0038 §2), falls while the
+   * household is away, each with its window: closed as away.
    */
   skipped: PlannedOccurrence[];
 }
@@ -121,7 +127,7 @@ export function weekOccurrences(input: WeekInput): WeekOccurrences {
   const skipped: PlannedOccurrence[] = [];
   const consider = (o: PlannedOccurrence) => {
     if (closed(o.window)) return;
-    if (windowAway(o.window)) skipped.push(o);
+    if (windowAway(o.days ?? o.window)) skipped.push(o);
     else due.push(o);
   };
   const float = (o: PlannedOccurrence) => {
@@ -140,14 +146,13 @@ export function weekOccurrences(input: WeekInput): WeekOccurrences {
       );
       for (const o of candidates) float(planned(task.id, o));
     } else if (r.kind === 'schedule') {
-      for (const o of occurrences(
-        r.schedule,
-        r.timing,
-        firstDay,
-        end.subtract({ days: 1 }),
-        calendar,
-      )) {
-        consider(planned(task.id, o));
+      // The dates on days already gone aren't planned, but do count for which days are whose.
+      const all = occurrences(r.schedule, r.timing, start, end.subtract({ days: 1 }), calendar);
+      const dates = input.ownDays && r.timing.kind === 'flexible' ? all.map((o) => o.date) : [];
+      for (const o of all) {
+        if (Temporal.PlainDate.compare(o.date, firstDay) < 0) continue;
+        const days = ownDays(o.date, dates, { start, end }, calendar.timeZone);
+        consider({ ...planned(task.id, o), ...(days && { days }) });
       }
     } else if (r.kind === 'oneOff') {
       const o = planned(task.id, oneOffOccurrence(r.date, r.deadline, calendar));

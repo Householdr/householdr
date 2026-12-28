@@ -82,7 +82,7 @@ export async function draftPlan(context: PlanContext, input: unknown): Promise<D
   if (!parsed.success) return { ok: false, error: 'invalid' };
   const { householdId } = context;
   return inHousehold(context.db, householdId, async (tx): Promise<DraftPlanResult> => {
-    const planning = await planningOf(tx, { lock: true });
+    const planning = await planningOf(tx, { lock: true, flags: context.flags });
     const week = planWeek(parsed.output.week, planning.calendar);
     const { firstWeek } = planning;
     if (!firstWeek || Temporal.PlainDate.compare(week.start, firstWeek) < 0) {
@@ -260,6 +260,7 @@ export async function draftWeek(tx: Transaction, draft: Draft): Promise<string |
     // too, which end before the week and change nothing else about it.
     away: await awaySince(tx, clocksFrom(household) ?? week.start, week),
     now: draft.now,
+    ownDays: planning.ownDays,
   });
   if (!weekResult.planned) {
     if (draft.replacing) await removeDraft(tx, draft.replacing);
@@ -282,10 +283,11 @@ export async function draftWeek(tx: Transaction, draft: Draft): Promise<string |
       rules,
       burdenOf,
     ),
-    // Who can do one goes by what is left of its window (ADR-0007 §3, clarification).
+    // Who can do one goes by what is left of its window (ADR-0007 §3, clarification), or of its own
+    // days in it (ADR-0038 §2).
     occurrences: weekResult.occurrences.map((o) => ({
       ...o,
-      window: windowLeft(o.window, draft.now, calendar) ?? o.window,
+      window: windowLeft(o.days ?? o.window, draft.now, calendar) ?? o.window,
     })),
     // Those still in the week, for members who are still in the allocation.
     preAssigned: new Map(

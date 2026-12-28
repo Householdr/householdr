@@ -3,12 +3,12 @@ import {
   devicePushEndpoints,
   isCategoryReleased,
   notificationPreferencesOf,
-  type FlagKey,
   type SavedPreferences,
 } from '@householdr/application';
 import { notificationCategories } from '@householdr/domain';
 import { error, fail, redirect } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
+import { flagsOf } from '#lib/server/flags-of.js';
 import { pushPublicKey } from '#lib/server/push.js';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -48,7 +48,7 @@ export const load = (async ({ locals }) => {
   const device = publicKey ? await devicePushEndpoints(context) : null;
   // A category is offered while its notifications are released and not switched off; until then the
   // form keeps its choice as it is (CODE-20).
-  const flags = { isOn: (flag: FlagKey) => locals.flags[flag] };
+  const flags = flagsOf(locals);
   return {
     preferences: formValues(result.preferences),
     offered: notificationCategories.filter((category) => isCategoryReleased(category, flags)),

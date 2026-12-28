@@ -1,4 +1,5 @@
 import {
+  addAbsence,
   addTask,
   completeOccurrence,
   createHousehold,
@@ -145,6 +146,23 @@ describe('the plans’ jobs (ADR-0006 §2, ADR-0008 §10)', () => {
       await queue.stop({ graceful: false });
     }
   }, 30_000);
+
+  it('draft by the flags as they are: a daily task’s days are its own (ADR-0038, CODE-20)', async () => {
+    const clock = settableClock(Temporal.Instant.from('2026-10-08T08:00:00Z'));
+    const { householdId, head } = await started(test.context.db, clock);
+    const dinner = { name: 'Dinner', duration: 30, frequency: 'daily', onMiss: 'lapse' };
+    await addTask(head, { ...dinner, start: '2026-10-12' });
+    const wednesday = { firstDay: '2026-10-14', lastDay: '2026-10-14' };
+    expect(await addAbsence(head, { member: head.member.id, ...wednesday })).toMatchObject({
+      ok: true,
+    });
+    const flags = settableFlags({ 'tasks-own-days': true });
+    const job = { household: householdId, week: '2026-10-12' };
+    await draftScheduledPlan({ ...test.context, clock, flags }, job);
+    const shown = await viewPlan(head);
+    const left = (shown.ok && shown.nextWeek?.unassigned) || [];
+    expect(left.map(({ date }) => date.toString())).toEqual(['2026-10-14']);
+  });
 
   it('close what a week no longer carries over, once it begins', async () => {
     // Vacuuming on Wednesdays from 14 October: week 2's replaces week 1's.
@@ -295,7 +313,10 @@ describe('deleting expired notifications (ADR-0014 §7, clarification)', () => {
     });
     const context = { ...test.context, clock };
     // Robin hears that the scheduler's draft is ready.
-    await draftScheduledPlan(context, { household: householdId, week: '2026-10-12' });
+    await draftScheduledPlan(
+      { ...context, flags: settableFlags() },
+      { household: householdId, week: '2026-10-12' },
+    );
     expect(await kept(householdId)).toBe(1);
     // The morning e-mail of Wednesday had no room for the vacuuming (ADR-0014 §5, clarification).
     const leaveOut = "update assignments set unlisted_on = '2026-10-14'";
