@@ -109,7 +109,7 @@ describe('sentTitles (ADR-0042 §1)', () => {
     const titles = [{ name: 'PMD', dates: ['2026-10-12'] }];
     const sent = (value: unknown) => sentTitles(JSON.stringify(value));
     expect(sent(titles)).toEqual(titles);
-    const many = (length: number) => Array.from({length: length}).fill(titles[0]);
+    const many = (length: number) => Array.from({ length: length }).fill(titles[0]);
     expect(sent(many(calendarFile.entries))).toHaveLength(calendarFile.entries);
     const refused = [
       many(calendarFile.entries + 1),
@@ -180,7 +180,7 @@ describe('setDatesFromFile (ADR-0042 §1)', () => {
       ['2028-10-09'],
       'none',
       undefined,
-      Array.from({length: calendarFile.entries + 1}).fill('2026-10-12'),
+      Array.from({ length: calendarFile.entries + 1 }).fill('2026-10-12'),
     ]) {
       expect(await set(dates)).toMatchObject({ ...refused, fields: ['extraDates'] });
     }

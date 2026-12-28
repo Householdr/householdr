@@ -171,9 +171,9 @@ export function advancedScheduleOf(schedule: Schedule): AdvancedSchedule | undef
 
 /**
  * Whether a schedule of the advanced editor can be saved (ADR-0004 §3, clarifications): up to five
- * rules, each within the limits; up to 120 extra dates (ADR-0042 §2) and 50 exception dates, each once; and at least one
- * rule or extra date. Its first times and dates are checked on their own (`isStartDay`,
- * `isScheduleDate`).
+ * rules, each within the limits; up to 120 extra dates (ADR-0042 §2) and 50 exception dates, each
+ * once; and at least one rule or extra date. Its first times and dates are checked on their own
+ * (`isStartDay`, `isScheduleDate`).
  */
 export function isAdvancedSchedule(advanced: AdvancedSchedule): boolean {
   const { rules, extraDates, exceptionDates } = advanced;

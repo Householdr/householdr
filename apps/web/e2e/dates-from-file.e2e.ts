@@ -35,11 +35,12 @@ async function openTask(page: Page, household: string) {
   await form.getByLabel('What needs doing').fill('Put the PMD bin out');
   await form.getByLabel('How long it takes, in minutes').fill('5');
   await form.getByLabel('How often').selectOption({ label: 'Every week' });
-  await form.getByRole('button', { name: 'Add the task' }).click();
+  await form.getByLabel('What needs doing').press('Enter');
   await expect(form.getByRole('status')).toHaveText('Put the PMD bin out is added.');
   // Nothing to take over for a task that isn't there yet.
   await expect(page.getByRole('link', { name: 'calendar file' })).toHaveCount(0);
   await page.getByRole('link', { name: 'Edit Put the PMD bin out' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Edit the task');
   await page.getByLabel('How often').selectOption({ label: 'Advanced schedule' });
 }
 
@@ -71,7 +72,7 @@ for (const javaScriptEnabled of [true, false]) {
       // Something else than a calendar, and a file larger than the server reads.
       const file = page.getByLabel('Calendar file', { exact: true });
       const show = page.getByRole('button', { name: 'Show what’s in it' });
-      const problem = page.getByRole('alert');
+      const problem = page.getByRole('region', { name: 'The file wasn’t read' });
       await file.setInputFiles({ ...calendar(), buffer: Buffer.from('<html></html>') });
       await show.click();
       await expect(problem).toContainText('This isn’t a complete calendar file.');
@@ -114,7 +115,9 @@ for (const javaScriptEnabled of [true, false]) {
       // None ticked, then one, with the keyboard.
       const save = page.getByRole('button', { name: 'Save the dates' });
       await save.click();
-      await expect(problem).toContainText('Tick at least one title');
+      await expect(
+        page.getByRole('region', { name: 'Saving the dates didn’t work' }),
+      ).toContainText('Tick at least one title');
       const pmd = titles.getByRole('checkbox', { name: /^PMD 26 dates, first on / });
       await pmd.focus();
       await page.keyboard.press('Space');

@@ -2352,6 +2352,7 @@
   "account.language-conflict": "Your account was changed on another device a moment ago, so this wasn’t saved. Check your choice and save it again if you want it.",
   "account.language-now": "Now: {language}, {country}",
   "dates-file.link": "Take the dates from a calendar file",
+  "dates-file.link-hint": "Some waste collectors offer such a file. What you changed on this page and haven’t saved isn’t kept.",
   "dates-file.page-title": "Dates of {task} from a file · {household} · Householdr",
   "dates-file.title": "{task}: take the dates from a calendar file",
   "dates-file.intro": "Some waste collectors offer their calendar as a file for a digital calendar, usually with a name that ends in .ics. Add that file here, and then pick which of its dates belong to this task.",
