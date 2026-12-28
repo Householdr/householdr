@@ -7190,8 +7190,12 @@
     "note": "Under that.",
     "needsReview": ["nl"]
   },
+  "own-calendar.agree": {
+    "note": "The last text above the button that makes the address: what pressing it agrees to. Same meaning exactly, in every language.",
+    "needsReview": ["nl"]
+  },
   "own-calendar.make": {
-    "note": "Button that makes the private address.",
+    "note": "Button that makes the private address, and agrees to own-calendar.agree above it.",
     "needsReview": ["nl"]
   },
   "own-calendar.address": {
@@ -7276,6 +7280,10 @@
   },
   "language.title": {
     "note": "Heading above the choice of a language: on the account page, with the country, and on the sign-in page, with a button for each language in its own name (ADR-0016 §2).",
+    "needsReview": ["nl"]
+  },
+  "language.cookie": {
+    "note": "Under the buttons that choose a language on the sign-in page. “This” is the language someone chooses there.",
     "needsReview": ["nl"]
   },
   "account.country-hint": {

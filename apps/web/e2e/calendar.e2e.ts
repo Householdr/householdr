@@ -7,6 +7,13 @@ import { forgetMail, mailTo } from './mail';
 
 const flags = { 'sign-in': true, onboarding: true, 'two-factor': true, 'calendar-address': true };
 
+/** What making an address agrees to, above the button. */
+const agreement =
+  'Google, Apple and Microsoft are American companies, so your tasks can go to the United States. ' +
+  'Your data may be less well protected there than in Europe. We have no contract with your ' +
+  'calendar service about your data. If you press the button, you agree to this. You can end the ' +
+  'address here at any time.';
+
 test.beforeEach(async ({ context, baseURL }) => {
   await forceFlags(context, baseURL, flags);
 });
@@ -51,8 +58,12 @@ for (const javaScriptEnabled of [true, false]) {
       await page.goto('/account');
       const section = page.getByRole('region', { name: 'Your calendar' });
       await expect(section).toContainText('anyone with the address can read them');
+      await expect(
+        section.getByRole('button', { name: 'I agree, make an address' }),
+      ).toHaveAccessibleDescription(agreement);
+      if (javaScriptEnabled) await expectFits(page);
       if (javaScriptEnabled) await expectAccessible(page, 'before an address');
-      await section.getByRole('button', { name: 'Make an address' }).focus();
+      await section.getByRole('button', { name: 'I agree, make an address' }).focus();
       await page.keyboard.press('Enter');
 
       const field = section.getByLabel('The address of your calendar');
@@ -63,6 +74,11 @@ for (const javaScriptEnabled of [true, false]) {
         await expectFits(page);
       }
       await expect(section).toContainText('You have an address, made on');
+      await expect(
+        section.getByRole('button', { name: 'Make a new address' }),
+      ).toHaveAccessibleDescription(
+        `${agreement} Lost the address? A new one ends the one you have.`,
+      );
       const address = await field.inputValue();
       const calendar = await fetched(page, address);
       expect(calendar.status).toBe(200);
@@ -112,7 +128,7 @@ for (const javaScriptEnabled of [true, false]) {
         const elsewhere = await laptop.newPage();
         await signIn(elsewhere, account, '/');
         await elsewhere.goto('/account');
-        await elsewhere.getByRole('button', { name: 'Make an address' }).click();
+        await elsewhere.getByRole('button', { name: 'I agree, make an address' }).click();
         const address = await elsewhere.getByLabel('The address of your calendar').inputValue();
         await signIn(page, account, '/');
         await page.goto('/security');
@@ -154,7 +170,7 @@ for (const javaScriptEnabled of [true, false]) {
       await signIn(page, account, '/');
       await page.goto('/account');
       const section = page.getByRole('region', { name: 'Your calendar' });
-      const make = section.getByRole('button', { name: 'Make an address' });
+      const make = section.getByRole('button', { name: 'I agree, make an address' });
       await expect(make).toBeVisible();
       await accounts.signedInLongAgo(account.email);
       await make.click();
