@@ -13,7 +13,7 @@ beforeAll(async () => {
 });
 afterAll(() => test.close());
 
-const on = { 'sign-in': true };
+const on = { 'sign-in': true, 'week-summary': false };
 
 /** A signed-in account of its own. */
 const signedIn = async () => {
