@@ -1,5 +1,5 @@
 {
-  "id": "a7ebacdb-e39d-49b8-87bd-8edd549f90b3",
+  "id": "88cd632f-2c51-457f-97e8-8dcbd487f8b7",
   "prevId": "569c2a21-c20c-4f21-8c81-f5434c5055a4",
   "version": "7",
   "dialect": "postgresql",
@@ -642,7 +642,7 @@
         },
         "assignments_reason": {
           "name": "assignments_reason",
-          "value": "\"assignments\".\"reason\" in ('bound', 'assigned by head', 'linked', 'only eligible member',\n        'lowest relative load', 'catching up', 're-allocated: member unavailable', 'swapped')"
+          "value": "\"assignments\".\"reason\" in ('bound', 'assigned by head', 'linked', 'only eligible member',\n        'lowest relative load', 'catching up', 're-allocated: member unavailable', 'swapped',\n        'someone else had it twice')"
         },
         "assignments_unassigned_cause": {
           "name": "assignments_unassigned_cause",
@@ -4593,7 +4593,7 @@
         },
         "account_emails_kind": {
           "name": "account_emails_kind",
-          "value": "\"auth\".\"account_emails\".\"kind\" in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'email-change', 'email-changed', 'passkey-added', 'passkey-recovered', 'recovered-with-code', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed', 'account-unlinked', 'data-export-ready', 'device-approved', 'new-browser', 'calendar-address-made', 'account-inactive', 'household-inactive')"
+          "value": "\"auth\".\"account_emails\".\"kind\" in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'email-change', 'email-changed', 'passkey-added', 'passkey-recovered', 'recovered-with-code', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed', 'account-unlinked', 'data-export-ready', 'device-approved', 'new-browser', 'account-inactive', 'household-inactive')"
         },
         "account_emails_recipient": {
           "name": "account_emails_recipient",

@@ -35,6 +35,8 @@ export interface Planning {
   rebalance: RebalancePreset;
   /** Whether tasks that come several times a week belong to their days (ADR-0038, CODE-20). */
   ownDays: boolean;
+  /** Whether nobody gets the same task three times in a row (ADR-0040 §1, CODE-20). */
+  notThreeTimes: boolean;
 }
 
 /**
@@ -77,6 +79,7 @@ export async function planningOf(
     startedNow: row.startedNow,
     rebalance: row.rebalance,
     ownDays: flags.isOn('tasks-own-days'),
+    notThreeTimes: flags.isOn('not-three-times'),
   };
 }
 

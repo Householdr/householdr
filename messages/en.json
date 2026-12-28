@@ -719,6 +719,7 @@
   "plan.reason.only-eligible": "{name} was the only one who could do it then.",
   "plan.reason.only-eligible-you": "You were the only one who could do it then.",
   "plan.reason.catching-up": "It evens out the weeks before.",
+  "plan.reason.had-twice": "Someone else had it the last two times.",
   "plan.reason.bound": "It’s always {name}’s task.",
   "plan.reason.bound-you": "It’s always your task.",
   "plan.reason.assigned-by-head": "A head gave it to {name}.",

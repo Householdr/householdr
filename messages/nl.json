@@ -719,6 +719,7 @@
   "plan.reason.only-eligible": "{name} was de enige die het toen kon doen.",
   "plan.reason.only-eligible-you": "Jij was de enige die het toen kon doen.",
   "plan.reason.catching-up": "Zo komen de saldo’s weer gelijk.",
+  "plan.reason.had-twice": "Iemand anders had het de laatste twee keer.",
   "plan.reason.bound": "Het is altijd de taak van {name}.",
   "plan.reason.bound-you": "Het is altijd jouw taak.",
   "plan.reason.assigned-by-head": "Een hoofd gaf het aan {name}.",

@@ -105,6 +105,13 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
+  'not-three-times': {
+    kind: 'release',
+    description:
+      'Nobody gets a task that comes once in a plan three times in a row, if someone else can do it, instead of the penalty for having had it last week (ADR-0040 §1).',
+    owner: 'Jens',
+    expires: '2027-03-31',
+  },
   'owed-by-done': {
     kind: 'release',
     description:

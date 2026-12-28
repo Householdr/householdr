@@ -268,7 +268,8 @@ export async function draftWeek(tx: Transaction, draft: Draft): Promise<string |
     return undefined;
   }
   // Shares and availability count over the days at home still to come (ADR-0005 §5, ADR-0007 §3).
-  const people = await membersOf(tx, planning, week, [...away, ...goneDays(week, today)]);
+  const inPlan = weekResult.occurrences.map(({ task }) => task);
+  const people = await membersOf(tx, planning, week, [...away, ...goneDays(week, today)], inPlan);
   const rules = await rulesByTask(tx);
   const burdenOf = await householdBurdens(tx, today);
   const allocation = allocate({
