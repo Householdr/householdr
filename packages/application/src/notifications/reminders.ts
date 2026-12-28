@@ -46,7 +46,7 @@ import { eachHousehold } from '../households/each-household';
 import { isCurrentMember } from '../households/former-members';
 import { onlyMemberOf } from '../households/household-of-one';
 import { awayPeriodsOf, planningOf } from '../plans/planning';
-import type { Flags, Logger } from '../ports';
+import type { Logger } from '../ports';
 import { quietHoursOf, savedOf } from './preferences';
 import type { PushDeliveryContext } from './push-context';
 import { isReleased } from './released';

@@ -299,6 +299,7 @@ test('a household with no week settled yet shows 0 for everyone, and says why', 
   account,
 }) => {
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await accounts.addProfile(id, 'Kim');
   await signIn(page, account, `/households/${id}`);
   await page.goto(`/households/${id}/balances`);
   const robin = page.getByRole('region', { name: 'Robin (you)' });
