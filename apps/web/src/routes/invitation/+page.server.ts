@@ -1,7 +1,13 @@
-import { acceptInvitation, offeredLanguages, openInvitation } from '@householdr/application';
+import {
+  acceptInvitation,
+  offeredLanguages,
+  openInvitation,
+  type OpenInvitation,
+} from '@householdr/application';
 import { signUpLinkAddress } from '@householdr/auth';
 import { error, fail, redirect } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
+import { flagsOf } from '#lib/server/flags-of.js';
 import { invitationCookie } from '#lib/server/invitation-link.js';
 import { privacyPolicy } from '#lib/server/privacy-policy.js';
 import { signUpCookie } from '#lib/server/sign-up-link.js';
@@ -10,6 +16,16 @@ import type { Actions, PageServerLoad } from './$types';
 /** The page exists only while onboarding's release flag is on (CODE-20). */
 function needsFlag(locals: App.Locals) {
   if (!locals.flags.onboarding) error(404);
+}
+
+/**
+ * The languages a new account can have, and the one it starts with: the household's, or English while
+ * that isn't offered (ADR-0016 §1, §2).
+ */
+function languagesFor(invitation: OpenInvitation | null, locals: App.Locals) {
+  const languages = offeredLanguages(flagsOf(locals));
+  const language = languages.find((code) => code === invitation?.language) ?? 'en';
+  return { languages, language };
 }
 
 /**
@@ -38,7 +54,7 @@ export const load = (async ({ locals, cookies }) => {
     // The address the sign-up link confirmed, and the account's choices (ADR-0016 §2).
     signUp: email && {
       email,
-      languages: offeredLanguages,
+      ...languagesFor(found, locals),
       terms: context.terms?.url ?? null,
       privacy: privacyPolicy(),
     },

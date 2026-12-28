@@ -101,6 +101,7 @@ export {
 } from './households/settings';
 export {
   createHousehold,
+  isNewHouseholdField,
   newHousehold,
   offeredLanguages,
   type CreateHouseholdContext,

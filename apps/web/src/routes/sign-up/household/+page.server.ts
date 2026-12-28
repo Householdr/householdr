@@ -19,7 +19,7 @@ export const load: PageServerLoad = async ({ locals, cookies }) => {
     // filled in (ADR-0010 §1, clarification).
     email,
     // The languages a household and its head can choose (ADR-0016 §1, §2).
-    languages: offeredLanguages,
+    languages: offeredLanguages(),
     // The instance's terms, if it has any, for the head to accept (ADR-0007 §2, clarification).
     terms: context.terms?.url ?? null,
     privacy: privacyPolicy(),

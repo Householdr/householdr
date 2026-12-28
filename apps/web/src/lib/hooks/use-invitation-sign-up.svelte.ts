@@ -18,16 +18,16 @@ const order: JoinField[] = ['name', 'language', 'terms'];
 /**
  * Fills in the new account of someone accepting an invitation, and creates it with a passkey to
  * join the household (ADR-0010 §1, §5). The name starts as the profile's, which the person can
- * change, and the language as the browser's where it is offered. The passkey is made with the
+ * change, and the language as `language`, the household's (ADR-0016 §2). The passkey is made with the
  * browser's own WebAuthn (PRIN-4); a browser without it can't create the account, which the page
  * says.
  */
 export function useInvitationSignUp(
   profile: string,
-  languages: readonly string[],
+  { languages, language }: { languages: readonly string[]; language: string },
   joined: (as: Joined) => void,
 ) {
-  const fields = $state({ name: profile, language: languages[0] ?? '', terms: false });
+  const fields = $state({ name: profile, language, terms: false });
   /** Whether the browser can make the passkey; unknown until the page runs there. */
   let supported = $state<boolean | null>(null);
   let busy = $state(false);
@@ -38,10 +38,6 @@ export function useInvitationSignUp(
 
   onMount(() => {
     supported = passkeysSupported();
-    const language = navigator.languages
-      .map((tag) => tag.split('-')[0]?.toLowerCase() ?? '')
-      .find((code) => languages.includes(code));
-    if (language) fields.language = language;
   });
 
   const languageOptions = languages.map((code) => ({ code, name: languageName(code) }));
