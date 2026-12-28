@@ -464,16 +464,20 @@ export async function testAccounts(url: string, totpKey?: string) {
       );
     },
     /**
-     * Takes household `householdId` out of setup from this plan week on, and drafts next week's
-     * plan as the scheduler does at its draft time (ADR-0006 §2, ADR-0007 §2). Returns the next
-     * week's first day.
+     * Takes household `householdId` out of setup from next plan week on, unless it is out of it
+     * already, and drafts that week's plan as the scheduler does at its draft time (ADR-0006 §2,
+     * ADR-0007 §2). From this week on, the worker's next tick would draft this week too, in the
+     * middle of a test. Returns the next week's first day.
      */
     draftNextWeek: async (householdId: string) => {
       const today = Temporal.Now.plainDateISO('Europe/Brussels');
       // Weeks start on Mondays in Brussels, as `addHousehold` makes them.
       const monday = today.subtract({ days: today.dayOfWeek - 1 });
       const week = monday.add({ weeks: 1 }).toString();
-      await startTestHousehold(db, householdId, monday.toString());
+      const [household] = await inHousehold(db, householdId, (tx) =>
+        tx.select({ firstWeek: households.firstPlanWeek }).from(households),
+      );
+      if (!household?.firstWeek) await startTestHousehold(db, householdId, week);
       const scheduler = {
         db,
         clock: { now: () => Temporal.Now.instant() },
