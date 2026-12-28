@@ -18,7 +18,7 @@
 | [0014](0014-notifications-and-reminders.md) | Notifications and reminders | Accepted, superseded in part by 0032 and 0035 |
 | [0015](0015-feature-flags-and-experiments.md) | Feature flags, segments and experiments (public copy; how our Flipt runs is private) | Accepted, superseded in part by 0032 |
 | [0016](0016-localisation.md) | Localisation | Accepted, superseded in part by 0032 |
-| [0017](0017-security-baseline.md) | Security baseline | Accepted, superseded in part by 0031 |
+| [0017](0017-security-baseline.md) | Security baseline | Accepted, superseded in part by 0031 and 0041 |
 | [0018](0018-household-safety.md) | Safety inside the household | Accepted, superseded in part by 0029, 0030, 0035 and 0039 |
 | [0019](0019-live-updates-and-concurrent-edits.md) | Live updates and concurrent edits | Accepted |
 | 0020 | Hosting and operations | Private |
@@ -40,8 +40,8 @@
 | [0037](0037-a-weaker-way-in-never-opens-a-stronger-one.md) | A weaker way in never opens what a stronger one guards | Accepted |
 | [0038](0038-tasks-that-come-several-times-a-week.md) | Tasks that come several times a week belong to their days | Accepted |
 | [0039](0039-what-our-policies-promise.md) | What our policies promise, the product does | Accepted |
-| [0041](0041-your-own-tasks-in-your-calendar.md) | Your own tasks in your calendar | Draft |
 | [0040](0040-fair-over-many-weeks.md) | The division stays fair over many weeks | Accepted |
+| [0041](0041-your-own-tasks-in-your-calendar.md) | Your own tasks in your calendar | Accepted |
 
 ## Planned
 
