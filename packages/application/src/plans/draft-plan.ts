@@ -26,7 +26,7 @@ import {
   type Schedule,
   type Window,
 } from '@householdr/domain';
-import { and, eq, gt, gte, inArray, lt, lte, notExists, sql } from 'drizzle-orm';
+import { and, eq, gt, gte, inArray, lt, lte, notExists, or, sql } from 'drizzle-orm';
 import * as v from 'valibot';
 import { householdBurdens } from '../burdens/household-burdens';
 import { onlyMemberOf } from '../households/household-of-one';
@@ -83,7 +83,7 @@ export async function draftPlan(context: PlanContext, input: unknown): Promise<D
   if (!parsed.success) return { ok: false, error: 'invalid' };
   const { householdId } = context;
   return inHousehold(context.db, householdId, async (tx): Promise<DraftPlanResult> => {
-    const planning = await planningOf(tx, { lock: true, flags: context.flags });
+    const planning = await planningOf(tx, { lock: true });
     const week = planWeek(parsed.output.week, planning.calendar);
     const { firstWeek } = planning;
     if (!firstWeek || Temporal.PlainDate.compare(week.start, firstWeek) < 0) {
@@ -99,7 +99,7 @@ export async function draftPlan(context: PlanContext, input: unknown): Promise<D
       return { ok: true, planned: true, planId: existing.id };
     }
     // What heads moved in the draft they replace stays where they put it (ADR-0006 §2).
-    const preAssigned = existing ? await headAssigned(tx, existing.id) : new Map<string, string>();
+    const preAssigned = existing ? await headAssigned(tx, existing.id) : undefined;
     if (existing) await undoDraft(tx, existing.id);
     const now = context.clock.now();
     const planId = await draftWeek(tx, {
@@ -108,7 +108,7 @@ export async function draftPlan(context: PlanContext, input: unknown): Promise<D
       week,
       now,
       replacing: existing?.id,
-      preAssigned,
+      ...(preAssigned && { preAssigned }),
     });
     const actor = context.member === 'scheduler' ? undefined : context.member.id;
     // Without a plan, one there was before is gone.
@@ -116,7 +116,7 @@ export async function draftPlan(context: PlanContext, input: unknown): Promise<D
     if (planId === undefined) return { ok: true, planned: false };
     // The heads hear of a week's draft once, when it is first made (ADR-0014 §2, clarification), but
     // for someone alone, who has nobody to check it for (ADR-0036 §3).
-    if (!existing && (await onlyMemberOf(tx, context.flags)) === undefined) {
+    if (!existing && (await onlyMemberOf(tx)) === undefined) {
       await notify(tx, householdId, now, actor, {
         event: { kind: 'plan.drafted' },
         week: week.start,
@@ -172,18 +172,27 @@ async function undoDraft(tx: Transaction, planId: string) {
 
 /**
  * The occurrences heads moved in draft `planId`, by their ids, `task@date`, with the members they
- * gave them to (ADR-0006 §2).
+ * gave them to, or null for those they took away from everyone (ADR-0006 §2).
  */
 async function headAssigned(tx: Transaction, planId: string) {
   const rows = await tx
     .select({ task: occurrences.taskId, date: occurrences.date, member: assignments.memberId })
     .from(assignments)
     .innerJoin(occurrences, eq(occurrences.id, assignments.occurrenceId))
-    .where(and(eq(assignments.planId, planId), eq(assignments.reason, 'assigned by head')));
+    .where(
+      and(
+        eq(assignments.planId, planId),
+        or(
+          eq(assignments.reason, 'assigned by head'),
+          eq(assignments.unassignedCause, 'unassigned by head'),
+        ),
+      ),
+    );
   return new Map(
-    rows.flatMap(({ task, date, member }) =>
-      member === null ? [] : [[occurrenceId(task, Temporal.PlainDate.from(date)), member] as const],
-    ),
+    rows.map(({ task, date, member }) => [
+      occurrenceId(task, Temporal.PlainDate.from(date)),
+      member,
+    ]),
   );
 }
 
@@ -232,8 +241,11 @@ interface Draft {
   now: Temporal.Instant;
   /** The draft of the week being drafted again, if any. */
   replacing: string | undefined;
-  /** Members by occurrence id, `task@date`, as heads moved them in the draft it replaces. */
-  preAssigned?: ReadonlyMap<string, string>;
+  /**
+   * Members by occurrence id, `task@date`, as heads moved them in the draft it replaces; null for
+   * nobody.
+   */
+  preAssigned?: ReadonlyMap<string, string | null>;
 }
 
 /**
@@ -249,7 +261,7 @@ export async function draftWeek(tx: Transaction, draft: Draft): Promise<string |
   const today = householdDate(draft.now, calendar.timeZone);
   // What earlier weeks close by now isn't in the pool any more.
   await closeDue(tx, draft.now, calendar.timeZone);
-  const only = await onlyMemberOf(tx, planning.flags);
+  const only = await onlyMemberOf(tx);
   const away = await awayIn(tx, week, only);
   const household = await tasksOf(tx, calendar.timeZone);
   const earlier = await earlierOccurrences(tx, week, calendar.timeZone);
@@ -281,6 +293,11 @@ export async function draftWeek(tx: Transaction, draft: Draft): Promise<string |
   );
   const rules = await rulesByTask(tx, only);
   const burdenOf = await householdBurdens(tx, today);
+  // What a head took away from everyone stays so, whatever it is linked to, but for someone alone,
+  // who has everything (ADR-0006 §2, clarification, ADR-0036 §2).
+  const isLeft = ({ id }: PlannedOccurrence) =>
+    only === undefined && draft.preAssigned?.get(id) === null;
+  const toAllocate = weekResult.occurrences.filter((o) => !isLeft(o));
   const allocation = allocate({
     week: week.start,
     calendar,
@@ -295,16 +312,18 @@ export async function draftWeek(tx: Transaction, draft: Draft): Promise<string |
     ),
     // Who can do one goes by what is left of its window (ADR-0007 §3, clarification), or of its own
     // days in it (ADR-0038 §2).
-    occurrences: weekResult.occurrences.map((o) => ({
+    occurrences: toAllocate.map((o) => ({
       ...o,
       window: windowLeft(o.days ?? o.window, draft.now, calendar) ?? o.window,
     })),
     // Those still in the week, for members who are still in the allocation.
     preAssigned: new Map(
-      [...(draft.preAssigned ?? [])].filter(
-        ([occurrence, member]) =>
-          weekResult.occurrences.some((o) => o.id === occurrence) &&
-          people.some((person) => person.id === member),
+      [...(draft.preAssigned ?? [])].flatMap(([occurrence, member]) =>
+        member !== null &&
+        weekResult.occurrences.some((o) => o.id === occurrence) &&
+        people.some((person) => person.id === member)
+          ? [[occurrence, member] as const]
+          : [],
       ),
     ),
     // The occurrences of earlier weeks that links are worked out over too, and who a link from one
@@ -347,6 +366,11 @@ export async function draftWeek(tx: Transaction, draft: Draft): Promise<string |
       occurrenceId: rowOf(u.occurrence),
       ...windowOf(u.occurrence),
       unassignedCause: u.cause,
+    })),
+    ...weekResult.occurrences.filter(isLeft).map((o) => ({
+      occurrenceId: rowOf(o.id),
+      ...windowOf(o.id),
+      unassignedCause: 'unassigned by head' as const,
     })),
   ];
   if (rows.length > 0) {

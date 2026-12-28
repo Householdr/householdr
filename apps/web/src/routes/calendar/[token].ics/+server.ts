@@ -27,7 +27,7 @@ export const GET: RequestHandler = async ({ locals, params }) => {
   if (!locals.flags['calendar-address']) error(404);
   const { db, clock } = await authContext();
   const flags = flagsOf(locals);
-  const calendar = await ownCalendar({ db, clock, flags }, params.token);
+  const calendar = await ownCalendar({ db, clock }, params.token);
   if (!calendar) error(404);
   // In their own language, which the app that asks doesn't say.
   const locale = languageFor(calendar.culture, flags);

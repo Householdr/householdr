@@ -5,6 +5,8 @@
   import NewAccessKeys from '#lib/components/NewAccessKeys.svelte';
   import OfflineForms from '#lib/components/OfflineForms.svelte';
   import SignOut from '#lib/components/SignOut.svelte';
+  import TakeOverEnded from '#lib/components/TakeOverEnded.svelte';
+  import TakingOver from '#lib/components/TakingOver.svelte';
   import { useHydrationMark } from '#lib/hooks/use-hydration-mark.svelte.js';
   import { useLanguage } from '#lib/hooks/use-language.svelte.js';
   import { useMenu } from '#lib/hooks/use-menu.svelte.js';
@@ -32,7 +34,14 @@
     <Menu household={menu.household} alone={menu.alone} path={menu.path} />
   {/if}
 
-  {#if !page.error && data.newKeys.length > 0}
+  {#if data.becomesOwnOn}
+    <TakingOver day={data.becomesOwnOn} locale={data.locale} />
+  {:else if data.becomesOwnNoMore}
+    <TakeOverEnded />
+  {/if}
+
+  <!-- Not beside a new key, which its button or link would take away for good: it shows only once. -->
+  {#if !page.error && !page.form?.key?.secret && data.newKeys.length > 0}
     <NewAccessKeys keys={data.newKeys} />
   {/if}
 

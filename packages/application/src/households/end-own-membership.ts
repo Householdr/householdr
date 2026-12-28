@@ -3,7 +3,7 @@ import type { Role } from '@householdr/domain';
 import { and, eq } from 'drizzle-orm';
 import { notifyHeadRole, notifyMembershipEnded } from '../notifications/notify';
 import { planningOf } from '../plans/planning';
-import type { Clock, Flags } from '../ports';
+import type { Clock } from '../ports';
 import { closeHousehold, closesWithout, isClosed, type TellingContext } from './closing';
 import { endMembership } from './end-membership';
 import { isCurrentMember } from './former-members';
@@ -70,17 +70,12 @@ export async function leavingOutcome(tx: Transaction, self: { id: string; role: 
  */
 export async function endOwnMembership(
   tx: Transaction,
-  {
-    householdId,
-    clock,
-    queue,
-    flags,
-  }: { householdId: string; clock: Clock; flags?: Flags | undefined } & TellingContext,
+  { householdId, clock, queue }: { householdId: string; clock: Clock } & TellingContext,
   memberId: string,
   { showsName, successor, expected }: OwnEnding,
 ): Promise<EndOwnMembershipResult> {
   // Locked, as drafting locks it: leaving changes plans.
-  const planning = await planningOf(tx, { lock: true, flags });
+  const planning = await planningOf(tx, { lock: true });
   // Their role as it is now: another head leaving a moment ago may have passed theirs to them.
   const [self] = await tx
     .select({ id: members.id, role: members.role })

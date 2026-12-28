@@ -18,7 +18,7 @@
         intro: m['delete-former.intro'](),
         history: data.alone ? m['delete-former.history-alone']() : m['delete-former.history'](),
         consent: data.birthDate ? m['delete-former.consent']() : m['delete-former.consent-name'](),
-        logged: m['delete-former.logged'](),
+        logged: data.alone ? m['delete-former.logged-alone']() : m['delete-former.logged'](),
         guarded: m['delete-former.guarded'](),
         back: data.alone ? m['settings.back']() : m['delete-former.back'](),
       };

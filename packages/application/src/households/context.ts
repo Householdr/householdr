@@ -1,15 +1,13 @@
 import type { Database } from '@householdr/db';
 import type { Member } from '@householdr/domain';
-import type { Clock, Flags } from '../ports';
+import type { Clock } from '../ports';
 
 // The contexts of use cases, in a module of their own so any use case's module can import them
 // without importing another use case (CODE-27).
 
-/** What use cases on households need: the database, and the flags for those that read one. */
+/** What use cases on households need: the database. */
 export interface HouseholdsContext {
   db: Database;
-  /** Without them, every flag is at its safe default (ADR-0015 §4). */
-  flags?: Flags;
 }
 
 /**

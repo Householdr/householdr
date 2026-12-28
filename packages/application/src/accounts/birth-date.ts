@@ -19,7 +19,7 @@ import { keepDefaultShare } from '../shares/share-changes';
 import { canForGuarded } from './account';
 import { accountWish, requestStands } from './guardian-requests';
 import { againIfJoined, holdHomes, sameHomes } from './joined';
-import { guardiansOf } from './take-over';
+import { guardiansOf, takeOverStarted } from './take-over';
 
 // The birth date of a child's managed account, which its guardians keep, for all of the child's
 // households at once (ADR-0010 §1, ADR-0012 §6, clarifications; ADR-0033).
@@ -37,14 +37,18 @@ interface BirthDateContext {
 export async function birthDateToCorrect(
   { db, clock, guardian }: BirthDateContext,
   child: string,
-): Promise<{ birthDate: string; others: boolean } | null> {
+): Promise<{ birthDate: string; others: boolean; takingOver: boolean } | null> {
   if (!(await canForGuarded({ db, clock }, guardian, 'account.birthDate', child))) return null;
   const [row] = await db
     .select({ birthDate: accounts.birthDate })
     .from(accounts)
     .where(eq(accounts.id, child));
   if (!row?.birthDate) return null;
-  return { birthDate: row.birthDate, others: (await guardiansOf(db, child)).length > 1 };
+  return {
+    birthDate: row.birthDate,
+    others: (await guardiansOf(db, child)).length > 1,
+    takingOver: (await takeOverStarted(db, child)) !== null,
+  };
 }
 
 const correction = (today: Temporal.PlainDate) =>
@@ -58,6 +62,8 @@ export type CorrectBirthDateResult =
   | { ok: false; error: 'not-allowed' }
   /** The child's account is suspended, so the operator does it by hand (ADR-0018 §2). */
   | { ok: false; error: 'suspended' }
+  /** The child is taking the account over, so it stays as it is meanwhile (ADR-0043 §5). */
+  | { ok: false; error: 'taking-over' }
   /** The other guardians have a say too, or didn't all agree yet (ADR-0033). */
   | { ok: false; error: 'guarded' }
   /** The sign-in isn't recent: they confirm it is them first (ADR-0010 §6). */
@@ -99,6 +105,7 @@ async function correct(
     return { ok: false, error: 'not-allowed' };
   }
   if (account.suspended) return { ok: false, error: 'suspended' };
+  if (await takeOverStarted(tx, child)) return { ok: false, error: 'taking-over' };
   if ((await guardiansOf(tx, child)).length > 1 || request !== undefined) {
     if (request === undefined) return { ok: false, error: 'guarded' };
     const stands = await requestStands(

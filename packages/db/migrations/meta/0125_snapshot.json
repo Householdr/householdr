@@ -1,5 +1,5 @@
 {
-  "id": "fa768a62-8462-40fe-89ad-92179f7d821f",
+  "id": "9da81b17-0542-4ea7-980c-9168d3ab5bfb",
   "prevId": "efd3ed67-c1a1-41bd-98c9-9a601dad71b7",
   "version": "7",
   "dialect": "postgresql",
@@ -4560,173 +4560,6 @@
       },
       "isRLSEnabled": false
     },
-    "auth.access_keys": {
-      "name": "access_keys",
-      "schema": "auth",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "account_id": {
-          "name": "account_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "secret_hash": {
-          "name": "secret_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "may_mark": {
-          "name": "may_mark",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "made_on": {
-          "name": "made_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "access_keys_account": {
-          "name": "access_keys_account",
-          "columns": [
-            {
-              "expression": "account_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "access_keys_account_id_accounts_id_fk": {
-          "name": "access_keys_account_id_accounts_id_fk",
-          "tableFrom": "access_keys",
-          "tableTo": "accounts",
-          "schemaTo": "auth",
-          "columnsFrom": [
-            "account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "access_keys_secret_hash": {
-          "name": "access_keys_secret_hash",
-          "nullsNotDistinct": false,
-          "columns": [
-            "secret_hash"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "auth.access_keys_seen": {
-      "name": "access_keys_seen",
-      "schema": "auth",
-      "columns": {
-        "key_id": {
-          "name": "key_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "session_id": {
-          "name": "session_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "access_keys_seen_session": {
-          "name": "access_keys_seen_session",
-          "columns": [
-            {
-              "expression": "session_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "access_keys_seen_key_id_access_keys_id_fk": {
-          "name": "access_keys_seen_key_id_access_keys_id_fk",
-          "tableFrom": "access_keys_seen",
-          "tableTo": "access_keys",
-          "schemaTo": "auth",
-          "columnsFrom": [
-            "key_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "access_keys_seen_session_id_sessions_id_fk": {
-          "name": "access_keys_seen_session_id_sessions_id_fk",
-          "tableFrom": "access_keys_seen",
-          "tableTo": "sessions",
-          "schemaTo": "auth",
-          "columnsFrom": [
-            "session_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "access_keys_seen_key_id_session_id_pk": {
-          "name": "access_keys_seen_key_id_session_id_pk",
-          "columns": [
-            "key_id",
-            "session_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "auth.account_emails": {
       "name": "account_emails",
       "schema": "auth",
@@ -4819,7 +4652,7 @@
       "checkConstraints": {
         "account_emails_child": {
           "name": "account_emails_child",
-          "value": "(\"auth\".\"account_emails\".\"kind\" = 'child-inactive') = (\"auth\".\"account_emails\".\"child_id\" is not null)"
+          "value": "(\"auth\".\"account_emails\".\"kind\" in ('child-inactive', 'child-takes-over')) = (\"auth\".\"account_emails\".\"child_id\" is not null)"
         },
         "account_emails_language": {
           "name": "account_emails_language",
@@ -4831,11 +4664,11 @@
         },
         "account_emails_kind": {
           "name": "account_emails_kind",
-          "value": "\"auth\".\"account_emails\".\"kind\" in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'email-change', 'email-changed', 'passkey-added', 'passkey-recovered', 'recovered-with-code', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed', 'account-unlinked', 'data-export-ready', 'device-approved', 'new-browser', 'calendar-address-made', 'access-key-made', 'account-inactive', 'household-inactive', 'child-device-approved', 'child-passkey-added', 'child-passkey-removed', 'child-new-browser', 'child-unlinked', 'child-removed', 'child-took-over', 'child-inactive', 'guardians-asked', 'guardian-joined', 'guardian-left')"
+          "value": "\"auth\".\"account_emails\".\"kind\" in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'email-change', 'email-changed', 'passkey-added', 'passkey-recovered', 'recovered-with-code', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed', 'account-unlinked', 'data-export-ready', 'device-approved', 'new-browser', 'calendar-address-made', 'account-inactive', 'household-inactive', 'child-device-approved', 'child-passkey-added', 'child-passkey-removed', 'child-new-browser', 'child-unlinked', 'child-removed', 'child-took-over', 'child-takes-over', 'child-take-over-ended', 'take-over-started', 'take-over-ended', 'took-over', 'child-inactive', 'guardians-asked', 'guardian-joined', 'guardian-left')"
         },
         "account_emails_recipient": {
           "name": "account_emails_recipient",
-          "value": "(\"auth\".\"account_emails\".\"kind\" = 'sign-up' and \"auth\".\"account_emails\".\"account_id\" is null and \"auth\".\"account_emails\".\"email\" is not null)\n        or (\"auth\".\"account_emails\".\"kind\" in ('email-change', 'email-changed') and \"auth\".\"account_emails\".\"account_id\" is not null and \"auth\".\"account_emails\".\"email\" is not null)\n        or (\"auth\".\"account_emails\".\"kind\" not in ('sign-up', 'email-change', 'email-changed') and \"auth\".\"account_emails\".\"account_id\" is not null and \"auth\".\"account_emails\".\"email\" is null)"
+          "value": "(\"auth\".\"account_emails\".\"kind\" = 'sign-up' and \"auth\".\"account_emails\".\"account_id\" is null and \"auth\".\"account_emails\".\"email\" is not null)\n        or (\"auth\".\"account_emails\".\"kind\" in ('email-change', 'email-changed', 'take-over-started', 'take-over-ended') and \"auth\".\"account_emails\".\"account_id\" is not null and \"auth\".\"account_emails\".\"email\" is not null)\n        or (\"auth\".\"account_emails\".\"kind\" not in ('sign-up', 'email-change', 'email-changed', 'take-over-started', 'take-over-ended') and \"auth\".\"account_emails\".\"account_id\" is not null and \"auth\".\"account_emails\".\"email\" is null)"
         }
       },
       "isRLSEnabled": false
@@ -4998,7 +4831,7 @@
       "checkConstraints": {
         "account_pushes_kind": {
           "name": "account_pushes_kind",
-          "value": "\"auth\".\"account_pushes\".\"kind\" in ('child-removed', 'child-took-over')"
+          "value": "\"auth\".\"account_pushes\".\"kind\" in ('child-removed', 'child-took-over', 'child-takes-over', 'child-take-over-ended', 'take-over-started', 'take-over-ended')"
         }
       },
       "isRLSEnabled": false
@@ -6675,6 +6508,69 @@
       },
       "isRLSEnabled": false
     },
+    "auth.take_overs": {
+      "name": "take_overs",
+      "schema": "auth",
+      "columns": {
+        "account_id": {
+          "name": "account_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "terms_version": {
+          "name": "terms_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "terms_accepted_at": {
+          "name": "terms_accepted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "started_at": {
+          "name": "started_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "take_overs_account_id_accounts_id_fk": {
+          "name": "take_overs_account_id_accounts_id_fk",
+          "tableFrom": "take_overs",
+          "tableTo": "accounts",
+          "schemaTo": "auth",
+          "columnsFrom": [
+            "account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "take_overs_terms": {
+          "name": "take_overs_terms",
+          "value": "(\"auth\".\"take_overs\".\"terms_version\" is null) = (\"auth\".\"take_overs\".\"terms_accepted_at\" is null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "auth.two_factors": {
       "name": "two_factors",
       "schema": "auth",
@@ -6936,7 +6832,7 @@
       "checkConstraints": {
         "verifications_purpose": {
           "name": "verifications_purpose",
-          "value": "\"auth\".\"verifications\".\"purpose\" in ('password-reset', 'sign-up', 'email-change')"
+          "value": "\"auth\".\"verifications\".\"purpose\" in ('password-reset', 'sign-up', 'email-change', 'take-over-stop')"
         }
       },
       "isRLSEnabled": false

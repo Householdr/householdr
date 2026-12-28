@@ -33,7 +33,7 @@ export async function addOneOff(
   const { householdId } = context;
   return inHousehold(context.db, householdId, async (tx): Promise<AddOneOffResult> => {
     // Locked, as drafting locks it, so a draft being made meanwhile sees it or allocates around it.
-    const planning = await planningOf(tx, { lock: true, flags: context.flags });
+    const planning = await planningOf(tx, { lock: true });
     const { calendar } = planning;
     const now = context.clock.now();
     const today = householdDate(now, calendar.timeZone);

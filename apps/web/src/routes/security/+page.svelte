@@ -7,6 +7,7 @@
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FactorFields from '#lib/components/FactorFields.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
+  import ReportContact from '#lib/components/ReportContact.svelte';
   import QrCode from '#lib/components/QrCode.svelte';
   import RecoveryCodes from '#lib/components/RecoveryCodes.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
@@ -16,6 +17,7 @@
   import { enhance } from '#lib/enhance.js';
   import { useFactor, waitFor } from '#lib/hooks/use-factor.svelte.js';
   import { usePasskeys } from '#lib/hooks/use-passkeys.svelte.js';
+  import { dayText } from '#lib/intl.js';
   import { m } from '#lib/paraglide/messages.js';
   import type { PageProps } from './$types';
 
@@ -135,6 +137,13 @@
     form?.email === 'later' || form?.takeOver === 'later' ? undefined : emailProblem,
   );
   const emailFactor = $derived(factorProblemOf('email', { inline: true }));
+  /** What asking to take the account over, or stopping that, did (UI-12). */
+  const takeOverStatus = $derived.by(() => {
+    if (form?.takeOver === 'sent') return m['take-over.sent']({ email: form.to });
+    if (form?.takeOver === 'stopped') return m['take-over.stopped']();
+    if (form?.takeOver === 'not-open') return m['take-over.not-open']();
+    return '';
+  });
   const takeOverFactor = $derived(factorProblemOf('take-over', { inline: true }));
 
   /** Why the new password wasn't saved, in words, next to its field (CODE-13, UI-10). */
@@ -444,92 +453,116 @@
     </section>
   {/if}
 
-  {#if data.takeOver}
+  {#if data.becomesOwnOn || data.takeOver}
     <!-- A child of the consent age makes a managed account their own (ADR-0010 §7). -->
     <section aria-labelledby="take-over" class="flex flex-col gap-4">
       <h2 id="take-over" tabindex="-1" bind:this={takeOverHeading} class="text-lg font-semibold">
         {m['take-over.title']()}
       </h2>
-      <p>
-        {data.takeOver.by === 'adult' ? m['take-over.intro-adult']() : m['take-over.intro']()}
-      </p>
-      {#if data.takeOver.by === 'adult' && data.shares}
-        <!-- As it was before they turned 18, until the account has an address (ADR-0010 §7). -->
-        <p>{m['take-over.shared']()}</p>
-      {/if}
-      {#key form}
-        {#key passkeys.attempts}
-          {#if emailProblem}
-            <ErrorSummary
-              heading={m['security.email-failed']()}
-              message={emailProblem}
-              fields={emailFieldProblem
-                ? [{ id: 'take-over-email', problem: emailFieldProblem }]
-                : []}
-            />
-          {:else if takeOverFactor}
-            <ErrorSummary heading={m['security.email-failed']()} message={takeOverFactor.message} />
-          {/if}
-        {/key}
-      {/key}
-      {#if data.takeOver.approved || data.factor.passkey}
+      {#if data.becomesOwnOn}
+        <!-- They see when that happens, and can stop it (ADR-0043 §2). -->
+        <p>{m['take-over.open']({ day: dayText(data.becomesOwnOn, data.locale) })}</p>
+        <p>{m['take-over.open-stop']()}</p>
         <form
           method="POST"
-          action="?/takeOver"
+          action="?/stopTakeOver"
+          data-send-anyway
           use:enhance={afterChange(() => takeOverHeading)}
-          class="flex flex-col gap-4"
         >
-          <div class="flex flex-col gap-2">
-            <Label for="take-over-email">{m['take-over.email']()}</Label>
-            <Input
-              id="take-over-email"
-              name="email"
-              type="email"
-              autocomplete="email"
-              required
-              maxlength={254}
-              value={form?.typed ?? ''}
-              aria-invalid={emailFieldProblem ? true : undefined}
-              aria-describedby={emailFieldProblem
-                ? 'take-over-hint take-over-problem'
-                : 'take-over-hint'}
-            />
-            <p id="take-over-hint" class="text-sm text-muted-foreground">
-              {m['take-over.hint']()}
-            </p>
-            <FieldProblem id="take-over-problem" problem={emailFieldProblem} />
-          </div>
-          {#if data.takeOver.approved}
-            <Button type="submit" class="self-start">{m['security.change-email']()}</Button>
-          {:else}
-            <FactorFields
-              id="take-over-factor"
-              password={false}
-              code={null}
-              passkey={withPasskey}
-              submit={m['security.change-email']()}
-              onpasskey={confirmWith('take-over')}
-              problem={takeOverFactor?.message}
-            />
-          {/if}
+          <Button type="submit" variant="outline">{m['take-over.stop']()}</Button>
         </form>
-      {/if}
-      {#if data.takeOver.by === 'adult'}
-        {#if !data.takeOver.approved && !data.factor.passkey}
-          <p>{m['take-over.no-passkey']()}</p>
+        <p>{m['take-over.worried']()}</p>
+        <ReportContact contact={data.contact} />
+      {:else if data.takeOver}
+        <p>
+          {data.takeOver.by === 'adult' ? m['take-over.intro-adult']() : m['take-over.intro']()}
+        </p>
+        {#if data.takeOver.by === 'child'}
+          <p>{m['take-over.wait']()}</p>
+          <p>{m['take-over.worried']()}</p>
+          <ReportContact contact={data.contact} />
         {/if}
-      {:else if !data.takeOver.approved}
-        <!-- The other way to say it's them, and the only one without a passkey (ADR-0010 §7). -->
-        <p>{m['take-over.ask']()}</p>
-        <a
-          href={resolve('/sign-in/device?child')}
-          class="flex min-h-11 items-center self-start underline underline-offset-4"
-        >
-          {m['device.child-title']()}
-        </a>
+        {#if data.takeOver.by === 'adult' && data.shares}
+          <!-- As it was before they turned 18, until the account has an address (ADR-0010 §7). -->
+          <p>{m['take-over.shared']()}</p>
+        {/if}
+        {#key form}
+          {#key passkeys.attempts}
+            {#if emailProblem}
+              <ErrorSummary
+                heading={m['security.email-failed']()}
+                message={emailProblem}
+                fields={emailFieldProblem
+                  ? [{ id: 'take-over-email', problem: emailFieldProblem }]
+                  : []}
+              />
+            {:else if takeOverFactor}
+              <ErrorSummary
+                heading={m['security.email-failed']()}
+                message={takeOverFactor.message}
+              />
+            {/if}
+          {/key}
+        {/key}
+        {#if data.takeOver.approved || data.factor.passkey}
+          <form
+            method="POST"
+            action="?/takeOver"
+            use:enhance={afterChange(() => takeOverHeading)}
+            class="flex flex-col gap-4"
+          >
+            <div class="flex flex-col gap-2">
+              <Label for="take-over-email">{m['take-over.email']()}</Label>
+              <Input
+                id="take-over-email"
+                name="email"
+                type="email"
+                autocomplete="email"
+                required
+                maxlength={254}
+                value={form?.typed ?? ''}
+                aria-invalid={emailFieldProblem ? true : undefined}
+                aria-describedby={emailFieldProblem
+                  ? 'take-over-hint take-over-problem'
+                  : 'take-over-hint'}
+              />
+              <p id="take-over-hint" class="text-sm text-muted-foreground">
+                {m['take-over.hint']()}
+              </p>
+              <FieldProblem id="take-over-problem" problem={emailFieldProblem} />
+            </div>
+            {#if data.takeOver.approved}
+              <Button type="submit" class="self-start">{m['security.change-email']()}</Button>
+            {:else}
+              <FactorFields
+                id="take-over-factor"
+                password={false}
+                code={null}
+                passkey={withPasskey}
+                submit={m['security.change-email']()}
+                onpasskey={confirmWith('take-over')}
+                problem={takeOverFactor?.message}
+              />
+            {/if}
+          </form>
+        {/if}
+        {#if data.takeOver.by === 'adult'}
+          {#if !data.takeOver.approved && !data.factor.passkey}
+            <p>{m['take-over.no-passkey']()}</p>
+          {/if}
+        {:else if !data.takeOver.approved}
+          <!-- The other way to say it's them, and the only one without a passkey (ADR-0010 §7). -->
+          <p>{m['take-over.ask']()}</p>
+          <a
+            href={resolve('/sign-in/device?child')}
+            class="flex min-h-11 items-center self-start underline underline-offset-4"
+          >
+            {m['device.child-title']()}
+          </a>
+        {/if}
       {/if}
       <p role="status" class="wrap-break-word">
-        {form?.takeOver === 'sent' ? m['take-over.sent']({ email: form.to }) : ''}
+        {takeOverStatus}
       </p>
     </section>
   {/if}

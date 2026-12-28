@@ -1,8 +1,16 @@
+import { managedTestAccount } from '@householdr/application/testing';
 import { restingCookie } from '@householdr/auth';
-import { describe, expect, it, vi } from 'vitest';
+import { testSignInContext } from '@householdr/auth/testing';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { inLanguage } from '#lib/testing.js';
 import { load } from './+layout.server';
 
+let test: Awaited<ReturnType<typeof testSignInContext>>;
+vi.mock('#lib/server/auth.js', () => ({ authContext: () => Promise.resolve(test.context) }));
+beforeAll(async () => {
+  test = await testSignInContext();
+});
+afterAll(() => test.close());
 vi.mock('#lib/server/access-keys.js', () => ({
   newAccessKeys: ({ session }: App.Locals) => Promise.resolve(session ? [kitchen] : []),
 }));
@@ -16,7 +24,7 @@ const loaded = (locals: object, route: string | null = '/security', resting?: st
 const flags = { 'sign-in': true, 'children-accounts': false };
 const session = {
   id: 'session',
-  accountId: 'account',
+  accountId: crypto.randomUUID(),
   culture: 'nl-BE',
   managed: false,
   approved: false,
@@ -32,6 +40,7 @@ describe('the layout data', () => {
       mayChangeChild: false,
       childrenStay: false,
       newKeys: [],
+      ...{ becomesOwnOn: null, becomesOwnNoMore: false },
     });
   });
 
@@ -81,6 +90,39 @@ describe('the layout data', () => {
     for (const route of ['/sign-in', '/invitation', null])
       expect(await told(route), String(route)).toEqual([]);
     expect(await told('/', null)).toEqual([]);
+  });
+
+  it('tells a child on every page that they take the account over, but where it says more (ADR-0043 §4)', async () => {
+    const { db } = test.context;
+    const child = await managedTestAccount(db);
+    const taking = { ...session, accountId: child, managed: true };
+    const said = async (route: string, as: object = taking) =>
+      ((await loaded({ flags, session: as }, route)) as { becomesOwnOn: string | null })
+        .becomesOwnOn;
+    expect(await said('/')).toBeNull();
+    await db.$client.query(
+      `insert into auth.take_overs (account_id, email, started_at)
+       values ($1, 'mia@example.org', '2026-10-08T10:00:00Z')`,
+      [child],
+    );
+    for (const route of ['/', '/households/[household]/plan', '/paused'])
+      expect(await said(route), route).toBe('2026-10-15');
+    expect(await said('/security')).toBeNull();
+    // Only the child themselves, whatever the flags say, as the worker goes on with it too.
+    expect(await said('/', session)).toBeNull();
+    expect(await said('/', { ...session, managed: true })).toBeNull();
+    // Then that it ended, until they have seen it.
+    await db.$client.query('delete from auth.take_overs where account_id = $1', [child]);
+    await db.$client.query('update auth.accounts set take_over_ended = true where id = $1', [
+      child,
+    ]);
+    const ended = async (route: string, as: object = taking) =>
+      ((await loaded({ flags, session: as }, route)) as { becomesOwnNoMore: boolean })
+        .becomesOwnNoMore;
+    for (const route of ['/', '/paused']) expect(await ended(route), route).toBe(true);
+    expect(await ended('/security')).toBe(false);
+    expect(await ended('/', { ...session, managed: true })).toBe(false);
+    expect(await ended('/', { ...taking, managed: false })).toBe(false);
   });
 
   it('has a page that needs a session end with a button to sign out (ADR-0010 §6)', async () => {
