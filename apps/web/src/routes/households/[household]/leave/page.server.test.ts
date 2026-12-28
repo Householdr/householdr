@@ -124,9 +124,9 @@ describe('the leave page (ADR-0005 §4, ADR-0018 §2, §8)', () => {
     const page = (on: boolean) =>
       opened({ membership, session, flags: { 'calendar-address': on, 'access-keys': on } });
     expect(await page(true)).toMatchObject({ hasCalendar: false, hasKeys: false });
-    await giveTestCalendar(db, accountId);
-    expect(await page(true)).toMatchObject({ hasCalendar: true, hasKeys: false });
     await giveTestAccessKey(db, accountId);
+    expect(await page(true)).toMatchObject({ hasCalendar: false, hasKeys: true });
+    await giveTestCalendar(db, accountId);
     expect(await page(true)).toMatchObject({ hasCalendar: true, hasKeys: true });
     expect(await page(false)).toMatchObject({ hasCalendar: false, hasKeys: false });
   });
