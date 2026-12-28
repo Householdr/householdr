@@ -108,6 +108,11 @@ type HouseholdBalancesResult =
       members: MemberBalance[];
       /** The former members, in the order they left, the latest first. */
       former: FormerMemberBalance[];
+      /**
+       * Whether all of these together are 0, in whole points (ADR-0040 §2): not so where weeks were
+       * settled by what was planned, or a head corrected one balance.
+       */
+      comeToZero: boolean;
       /** Whether the viewer may correct the members' balances: a head, once the household started. */
       mayCorrect: boolean;
     }
@@ -200,6 +205,7 @@ export async function householdBalances(
     return {
       ok: true as const,
       rebalance,
+      comeToZero: wholePoints([...balances.values()].reduce((a, b) => a + b, 0)) === 0,
       mayCorrect: firstWeek !== undefined && can(context.member, { action: 'ledger.correct' }),
       members: people.map(({ id, name }) => ({ id, name, ...balanceOf(id) })),
       // After the current members, frozen, each theirs alone (ADR-0005 §4, clarifications).

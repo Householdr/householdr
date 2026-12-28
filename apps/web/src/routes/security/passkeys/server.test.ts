@@ -51,6 +51,7 @@ const on = {
   'offline-completions': false,
   'live-updates': true,
   'drag-in-draft': false,
+  'owed-by-done': false,
   'push-notifications': true,
   'morning-email': true,
   reminders: true,
