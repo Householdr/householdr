@@ -384,6 +384,9 @@ A child can take part in three ways, in increasing independence:
   > two-factor or recovery codes is refused. Where the app would show its address, it shows its name.
   > It also turns **push** on or off on its own device; what it gets, its guardians choose
   > ([ADR-0014](0014-notifications-and-reminders.md) §3).
+  >
+  > *Added 2026-12-28:* it chooses its own **language and country**
+  > ([ADR-0016](0016-localisation.md) §2), which start as its guardian's.
 
   > **Clarification (2026-12-24):** the account is made **as the child's first device is approved**,
   > in one change, by a guardian of the profile who is a **head** of its household: it adds an account
