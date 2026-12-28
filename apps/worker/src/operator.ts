@@ -6,6 +6,7 @@ import { systemClock } from '@householdr/adapters';
 import {
   closePausedHousehold,
   connect,
+  defaultFlags,
   deleteProfileByOperator,
   inviteHeadAgain,
   jobQueue,
@@ -21,7 +22,7 @@ import {
   signOutEveryone,
   suspendAccount,
 } from '@householdr/auth';
-import { templateName } from './template-names';
+import { templateNames } from './template-names';
 
 const usage = `Usage:
   suspend <account> --reason <taken-over|lost-access|misuse> --case <number> [--confirm]
@@ -104,7 +105,11 @@ export async function operate(context: OperatorContext, args: string[]): Promise
   if (command === 'leave' || command === 'delete') return end(context, command, values);
   if (command === 'sign-out-everyone') return signOutAll(context, values);
   if (command === 'data') {
-    const result = await exportForSuspended({ ...context, templateName }, values);
+    const result = await exportForSuspended(
+      // In English, as this program doesn't wait for a flag server.
+      { ...context, templateName: templateNames(defaultFlags) },
+      values,
+    );
     return result.ok
       ? { ok: true, lines: [JSON.stringify(result.data, null, 2)] }
       : refused(`Refused: ${result.error}`);

@@ -86,7 +86,8 @@ const planned = async (options?: Parameters<typeof plannedHousehold>[1]) => {
   return h;
 };
 
-const seenBy = (h: PlannedHousehold, token: unknown) => ownCalendar({ db, clock: h.clock }, token);
+const seenBy = async (h: PlannedHousehold, token: unknown) =>
+  (await ownCalendar({ db, clock: h.clock }, token))?.entries ?? null;
 
 /** An entry as text: its kind, its tasks, and when. */
 const shown = (entry: CalendarEntry) => {
@@ -128,7 +129,7 @@ describe('ownCalendar (ADR-0041 §1)', () => {
     const times =
       'times Cook 2026-10-14T17:00:00+02:00[Europe/Brussels] 2026-10-14T18:30:00+02:00[Europe/Brussels]';
     const flags = settableFlags({ 'tasks-own-days': true });
-    const entries = await ownCalendar({ db, clock: h.clock, flags }, token);
+    const entries = (await ownCalendar({ db, clock: h.clock, flags }, token))?.entries ?? null;
     expect(entries?.map(shown).sort()).toEqual([
       ...[12, 13, 14, 15, 16, 17, 18].map(
         (day) => `days Dinner 2026-10-${String(day)} 2026-10-${String(day + 1)}`,

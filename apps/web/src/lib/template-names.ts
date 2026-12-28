@@ -136,8 +136,8 @@ export function catalogueAreaNames(): Record<Locale, Record<CatalogueArea, strin
 }
 
 /** A task’s name as the reader reads it: its own, or its template’s in their language. */
-export function nameOf(name: TaskName): string {
-  return name.name ?? templateName(name.template);
+export function nameOf(name: TaskName, options?: Options): string {
+  return name.name ?? templateName(name.template, options);
 }
 
 /**
@@ -159,14 +159,17 @@ export function areaNameText(name: AreaName): string {
  * The list sorted by the names the reader reads, in their language’s order, then by id, so the
  * order never depends on the words it was translated from.
  */
-export function byName<T extends { name: string; id?: string }>(list: readonly T[]): T[] {
-  const locale = getLocale();
+export function byName<T extends { name: string; id?: string }>(
+  list: readonly T[],
+  { locale = getLocale() }: Options = {},
+): T[] {
   return list.toSorted(
     (a, b) => a.name.localeCompare(b.name, locale) || (a.id ?? '').localeCompare(b.id ?? ''),
   );
 }
 
 /** The tasks' names as the reader reads them, in the order of `byName`. */
-export function namesOf(tasks: readonly TaskName[]): string[] {
-  return byName(tasks.map((task) => ({ name: nameOf(task) }))).map(({ name }) => name);
+export function namesOf(tasks: readonly TaskName[], options?: Options): string[] {
+  const named = tasks.map((task) => ({ name: nameOf(task, options) }));
+  return byName(named, options).map(({ name }) => name);
 }

@@ -1,4 +1,5 @@
 import {
+  cultureFor,
   deleteExpiredPushes,
   leadsTo,
   preparePush,
@@ -63,7 +64,7 @@ export function pushContent(push: PreparedPush, householdId: string): PushConten
     title: push.household,
     body:
       about.kind === 'reminder.due'
-        ? sentence(cutNames(about), culture, namedTasks)
+        ? sentence(cutNames(about, culture), culture, namedTasks)
         : sentence(about, culture),
     path: page === 'household' ? household : `${household}/${page}`,
   };
@@ -77,7 +78,8 @@ export async function deliverPush(context: PushesContext, job: Jobs['notificatio
   const { push } = context;
   const prepared = await preparePush(delivery(context), job);
   if (!prepared || !push) return;
-  const content = pushContent(prepared, job.household);
+  const culture = cultureFor(prepared.culture, context.flags);
+  const content = pushContent({ ...prepared, culture }, job.household);
   const outcomes = await Promise.all(
     prepared.targets.map(async (target) => ({
       endpoint: target.endpoint,
