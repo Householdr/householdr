@@ -18,16 +18,25 @@ beforeAll(async () => {
 });
 afterAll(() => test.close());
 
-/** Opens the page with `token` in the cookie, the flag on unless said otherwise. */
+/**
+ * Opens the page with `token` in the cookie, the flag on unless said otherwise, on a browser where
+ * `language` was chosen, if given.
+ */
 const open = (
   token: string | undefined,
-  flags = { onboarding: true },
+  flags: Partial<App.Locals['flags']> = { onboarding: true },
   session: { id: string } | null = null,
+  language?: string,
 ) =>
   load({
     locals: { flags, session },
     cookies: {
-      get: (name: string) => (name === '__Host-householdr.sign-up' ? token : undefined),
+      get: (name: string) =>
+        name === '__Host-householdr.sign-up'
+          ? token
+          : name === '__Host-householdr.language'
+            ? language
+            : undefined,
     },
   } as unknown as Parameters<typeof load>[0]);
 
@@ -41,8 +50,21 @@ describe('setting up a household, from a sign-up link (ADR-0007 §2)', () => {
     expect(await open(token)).toEqual({
       email: 'new@example.org',
       languages: ['en'],
+      chosenLanguage: null,
       terms: null,
       privacy: null,
+    });
+  });
+
+  it('starts with the language chosen on this browser, once one can be (ADR-0016 §2, CODE-20)', async () => {
+    const token = await signUpLinkTo(test.context, 'chose@example.org');
+    const on = { onboarding: true, 'choose-language': true };
+    expect(await open(token, on, null, 'nl')).toMatchObject({ chosenLanguage: 'nl' });
+    // Without a choice, or one the app doesn't have, the form follows the browser.
+    expect(await open(token, on)).toMatchObject({ chosenLanguage: null });
+    expect(await open(token, on, null, 'fr')).toMatchObject({ chosenLanguage: null });
+    expect(await open(token, { ...on, 'choose-language': false }, null, 'nl')).toMatchObject({
+      chosenLanguage: null,
     });
   });
 

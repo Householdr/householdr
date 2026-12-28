@@ -11,9 +11,10 @@
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
-  // The offered languages are the instance's, which don't change while the page is open.
+  // The offered languages are the instance's, and the form starts with the one they chose: neither
+  // changes while the page is open.
   // svelte-ignore state_referenced_locally
-  const setup = useHouseholdSetup(data.languages);
+  const setup = useHouseholdSetup(data.languages, data.chosenLanguage);
 
   function create(event: SubmitEvent) {
     event.preventDefault();

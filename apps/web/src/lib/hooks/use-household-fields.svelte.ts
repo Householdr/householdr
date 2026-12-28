@@ -55,24 +55,27 @@ const zonesOf = (country: string): readonly string[] =>
 
 /**
  * The fields of a new household and its head (ADR-0007 §2), starting with what was `entered`. The
- * country and time zone come from the browser's time zone, never its IP address, and the languages
- * from the browser's where they are offered; the head confirms them. Names are written in `locale`.
+ * country and time zone come from the browser's time zone, never its IP address, and the languages are
+ * the one the head `chose` already (ADR-0016 §2), or else the browser's, where they are offered; the
+ * head confirms them. Names are written in `locale`.
  */
 export function useHouseholdFields(
   languages: readonly string[],
   locale: string,
+  chose: string | null,
   entered: Partial<Entered> = {},
 ) {
-  const offered = languages[0] ?? '';
+  const chosen = languages.find((code) => code === chose);
+  const starts = chosen ?? languages[0] ?? '';
   const country = entered.country ?? '';
   const zones = zonesOf(country);
   const fields = $state({
     name: '',
-    language: offered,
+    language: starts,
     // A select's value: 1 is Monday, the default (ADR-0007 §2).
     weekStartDay: '1',
     headName: '',
-    headLanguage: offered,
+    headLanguage: starts,
     adult: false,
     terms: false,
     ...entered,
@@ -89,6 +92,7 @@ export function useHouseholdFields(
       fields.country = found;
       fields.timeZone = timeZone;
     }
+    if (chosen) return;
     const language = navigator.languages
       .map((tag) => tag.split('-')[0]?.toLowerCase() ?? '')
       .find((code) => languages.includes(code));
