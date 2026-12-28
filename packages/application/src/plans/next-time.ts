@@ -8,6 +8,7 @@ import {
 } from '@householdr/db';
 import { householdDate, nextTime, occurrenceId } from '@householdr/domain';
 import { and, asc, eq, gt, inArray } from 'drizzle-orm';
+import { onlyMemberOf } from '../households/household-of-one';
 import { notifyPlanChanged } from '../notifications/notify';
 import { allocateInto } from './allocate-into';
 import { removeUnplanned, tasksOf } from './draft-plan';
@@ -50,9 +51,10 @@ export async function planNextTime(
     taskId,
     made.map(({ plan }) => plan.id),
   );
+  const only = await onlyMemberOf(tx, planning.flags);
   const next = nextTime({
     recurrence,
-    away: await awaySince(tx, recurrence.lastDone ?? recurrence.start, last.week),
+    away: await awaySince(tx, recurrence.lastDone ?? recurrence.start, last.week, only),
     open: held
       .filter(({ status }) => status === 'open')
       .map(({ id, date }) => ({ id, date: Temporal.PlainDate.from(date) })),

@@ -1,5 +1,4 @@
 import {
-  awayPeriods,
   completions,
   households,
   inHousehold,
@@ -24,9 +23,10 @@ import {
   type PlanTask,
   type WindowEdge,
 } from '@householdr/domain';
-import { and, eq, gte, isNotNull, isNull } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull } from 'drizzle-orm';
+import { onlyMemberOf } from '../households/household-of-one';
 import type { HouseholdContext } from '../households/membership';
-import { planningOf } from '../plans/planning';
+import { awayPeriodsOf, planningOf } from '../plans/planning';
 import { lastDoneOf } from './last-done';
 import { areasOf, type Area } from './areas';
 import { othersOn, tasksBySchedule } from './shared-schedules';
@@ -150,15 +150,7 @@ export async function listTasks(context: HouseholdContext): Promise<ListTasksRes
       if (!from || Temporal.PlainDate.compare(since, from) < 0) from = since;
     }
     const away = from
-      ? (
-          await tx
-            .select({ from: awayPeriods.firstDay, to: awayPeriods.lastDay })
-            .from(awayPeriods)
-            .where(gte(awayPeriods.lastDay, from.toString()))
-        ).map((period) => ({
-          from: Temporal.PlainDate.from(period.from),
-          to: Temporal.PlainDate.from(period.to),
-        }))
+      ? await awayPeriodsOf(tx, { from, only: await onlyMemberOf(tx, context.flags) })
       : [];
     const bySchedule = await tasksBySchedule(tx);
     // Its area, and its link to a task still in the list: one to a removed task no longer counts

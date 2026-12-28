@@ -248,6 +248,7 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       'calendar-address': false,
       'drag-in-draft': false,
       'choose-language': false,
+      'household-of-one': false,
       'push-notifications': true,
       'morning-email': true,
       reminders: true,
@@ -271,6 +272,7 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       'calendar-address': false,
       'drag-in-draft': false,
       'choose-language': false,
+      'household-of-one': false,
       'push-notifications': true,
       'morning-email': true,
       reminders: true,
@@ -626,6 +628,7 @@ describe('the guard (ADR-0017 §2)', () => {
       expect(locals.membership).toEqual({
         householdId: household,
         member: { id: member, role: 'head', hasAccount: true, twoFactor: false },
+        flags: { isOn: expect.any(Function) as unknown },
       });
     });
 

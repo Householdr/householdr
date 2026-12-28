@@ -54,6 +54,7 @@ const on = {
   'calendar-address': false,
   'drag-in-draft': false,
   'choose-language': false,
+  'household-of-one': false,
   'push-notifications': true,
   'morning-email': true,
   reminders: true,

@@ -18,6 +18,7 @@ import {
 } from '@householdr/domain';
 import { eq } from 'drizzle-orm';
 import { householdBurdens } from '../burdens/household-burdens';
+import { onlyMemberOf } from '../households/household-of-one';
 import type { PlanChange } from '../notifications/notify';
 import { rulesByTask } from '../tasks/task-rules';
 import { membersOf } from './allocation-members';
@@ -70,21 +71,22 @@ export async function allocateInto(
     start: Temporal.PlainDate.from(plan.weekStart),
     end: Temporal.PlainDate.from(plan.weekEnd),
   };
+  const only = await onlyMemberOf(tx, planning.flags);
   // Shares and availability count over the days at home still to come, as when drafting.
   const away = [
-    ...(await awayIn(tx, week)),
+    ...(await awayIn(tx, week, only)),
     ...goneDays(week, householdDate(now, calendar.timeZone)),
   ];
   const planned = await plannedIn(tx, plan.id, calendar.timeZone);
   const ofWeek = planned.filter(isWorkOf(plan.id));
   const inPlan = [...ofWeek.map((other) => other.task), task.id];
-  const people = await membersOf(tx, planning, week, away, inPlan);
+  const people = await membersOf(tx, planning, week, away, inPlan, only);
   const loads = new Map<string, number>();
   for (const { memberId, cost } of ofWeek) {
     if (memberId === null || cost === null) continue;
     loads.set(memberId, (loads.get(memberId) ?? 0) + cost);
   }
-  const rules = await rulesByTask(tx);
+  const rules = await rulesByTask(tx, only);
   const links = await earlierLinks(tx, week.start, calendar.timeZone, rules, [
     ...planned,
     occurrence,

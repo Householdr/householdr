@@ -113,7 +113,7 @@ export async function removeMember(
   return inHousehold(context.db, householdId, async (tx): Promise<RemoveMemberResult> => {
     // Before the member's row, the order Start locks them in; it holds the planning lock too.
     const log = await changeLog(tx, context);
-    const planning = await planningOf(tx, { lock: true });
+    const planning = await planningOf(tx, { lock: true, flags: context.flags });
     const row = await removable(tx, parsed.output.member);
     if (!row) return { ok: false, error: 'not-found' };
     if (!can(context.member, { action: 'member.remove', member: asMember(row) })) {
