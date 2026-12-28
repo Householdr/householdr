@@ -6,11 +6,11 @@ import { describe, expect, it } from 'vitest';
 
 const css = readFileSync(new URL('app.css', import.meta.url), 'utf8');
 
-/** The custom properties set in the first `:root` rule after `from` in the stylesheet. */
-function tokensAfter(from: string): Record<string, string> {
-  const start = css.indexOf(from);
-  if (start < 0) throw new Error(`No ${from} in app.css.`);
-  const body = /:root\s*{([^}]*)}/.exec(css.slice(start))?.[1] ?? '';
+/** The custom properties set in the first rule that opens with `opening` in the stylesheet. */
+function tokensIn(opening: string): Record<string, string> {
+  const start = css.indexOf(opening);
+  if (start < 0) throw new Error(`No ${opening} in app.css.`);
+  const [body = ''] = css.slice(start + opening.length).split('}');
   return Object.fromEntries(
     Array.from(body.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g), ([, name = '', value = '']) => [
       name,
@@ -19,9 +19,9 @@ function tokensAfter(from: string): Record<string, string> {
   );
 }
 
-const light = tokensAfter(':root');
-const dark = { ...light, ...tokensAfter('@media (prefers-color-scheme: dark) {') };
-const more = tokensAfter('@media (prefers-contrast: more) {');
+const light = tokensIn(':root {');
+const dark = { ...light, ...tokensIn(':root {\n  @variant dark {') };
+const more = tokensIn('@media (prefers-contrast: more) {\n  :root {');
 const themes = {
   light,
   dark,
@@ -135,10 +135,16 @@ describe('the design tokens (ADR-0011 §4)', () => {
   }
 
   it('have the browser draw its own controls, such as a date’s picker button, in the same theme', () => {
-    // The dark tokens follow the system's setting, so the browser's own drawing has to as well.
+    // The dark tokens follow the system's setting, or someone's own choice (§3), so the browser's own
+    // drawing has to as well.
     // In the first `:root` rule, which holds in every theme, not one of a media query.
     const everywhere = /:root\s*{([^}]*)}/.exec(css)?.[1];
     expect(everywhere).toMatch(/color-scheme\s*:\s*light dark\s*;/);
+    expect(css).toContain(":root[data-theme='light'] {\n  color-scheme: light;\n}");
+    // Paper stays light.
+    expect(css).toContain(
+      "@media not print {\n  :root[data-theme='dark'] {\n    color-scheme: dark;\n  }\n}",
+    );
   });
 
   it('reads each theme’s own tokens', () => {

@@ -1,5 +1,5 @@
 {
-  "id": "46273084-f2cf-4312-b961-961caeb81223",
+  "id": "876a99dd-a9f3-41a0-a90b-92a439ea9dbd",
   "prevId": "dffdaee8-6eb9-403d-b78d-06b8c3fb5e9a",
   "version": "7",
   "dialect": "postgresql",
@@ -277,7 +277,7 @@
       "checkConstraints": {
         "activity_log_action": {
           "name": "activity_log_action",
-          "value": "\"activity_log\".\"action\" in ('household.name', 'household.timeZone', 'household.language',\n        'household.country', 'household.planTimes', 'household.rebalance',\n        'household.started', 'completion.logged', 'completion.undone',\n        'completion.picked-up', 'share.changed', 'temporary-share.added',\n        'temporary-share.removed', 'absence.added', 'absence.removed', 'unavailable.reported',\n        'unavailable.ended', 'away.added', 'away.removed', 'member.removed', 'one-off.added',\n        'one-off.removed', 'assignment.given', 'assignment.taken', 'swap.proposed',\n        'swap.answered', 'swap.withdrawn', 'profile.corrected', 'member.promoted',\n        'profile.deleted', 'account.unlinked', 'member.succeeded', 'balance.corrected',\n        'deletion.started', 'deletion.confirmed', 'deletion.cancelled',\n        'deletion.restored', 'approval.changed', 'pattern.changed', 'limits.changed')"
+          "value": "\"activity_log\".\"action\" in ('household.name', 'household.timeZone', 'household.language',\n        'household.country', 'household.started', 'completion.logged', 'completion.undone',\n        'completion.picked-up', 'share.changed', 'temporary-share.added',\n        'temporary-share.removed', 'absence.added', 'absence.removed', 'unavailable.reported',\n        'unavailable.ended', 'away.added', 'away.removed', 'member.removed', 'one-off.added',\n        'one-off.removed', 'assignment.given', 'assignment.taken', 'swap.proposed',\n        'swap.answered', 'swap.withdrawn', 'profile.corrected', 'member.promoted',\n        'profile.deleted', 'account.unlinked', 'member.succeeded', 'balance.corrected',\n        'deletion.started', 'deletion.confirmed', 'deletion.cancelled',\n        'deletion.restored', 'approval.changed', 'pattern.changed', 'limits.changed')"
         },
         "activity_log_task_name": {
           "name": "activity_log_task_name",
@@ -636,7 +636,7 @@
         },
         "assignments_unassigned_cause": {
           "name": "assignments_unassigned_cause",
-          "value": "\"assignments\".\"unassigned_cause\" in ('nobody eligible', 'bound member not eligible',\n        'linked member not eligible')"
+          "value": "\"assignments\".\"unassigned_cause\" in ('nobody eligible', 'bound member not eligible',\n        'linked member not eligible', 'unassigned by head')"
         }
       },
       "isRLSEnabled": false

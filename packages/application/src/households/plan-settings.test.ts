@@ -351,6 +351,31 @@ describe('another day for weeks to start on (ADR-0006 §1, clarifications)', () 
     );
   });
 
+  it('leaves with nobody what a head took away from everyone in the draft (§2)', async () => {
+    const h = await household();
+    await h.task('Vacuum', 30, 'weekly', '2026-10-14');
+    await draftPlan(h.scheduler, { week: '2026-10-12' });
+    const vacuuming = async () =>
+      (await h.plan('2026-10-12'))?.rows.map(({ date, member, cause }) => ({
+        date,
+        member,
+        cause,
+      }));
+    const [row] = await h.inIt((tx) =>
+      tx.select({ assignment: assignments.id, version: assignments.version }).from(assignments),
+    );
+    expect(await moveAssignment(h.head, { ...row, member: null })).toEqual({ ok: true });
+    const left = { date: '2026-10-14', member: null, cause: 'unassigned by head' };
+    expect(await vacuuming()).toEqual([left]);
+    await startOn(h, 4);
+    // The odd week has the next one too, which someone gets.
+    const [first, second] = (await vacuuming()) ?? [];
+    expect(first).toEqual(left);
+    expect(second).toMatchObject({ date: '2026-10-21', cause: null });
+    await startOn(h, 5);
+    expect(await vacuuming()).toEqual([left]);
+  });
+
   it('leaves a published week as it is: the odd one comes after it', async () => {
     const h = await household();
     await h.task('Dishes', 20, 'daily', '2026-10-12');

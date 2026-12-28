@@ -7,8 +7,22 @@
  * `app-css.test.ts` checks every pair in every theme.
  */
 
-/* The system's light or dark setting, until a member's own choice can override it (ADR-0011 §3). */
-@custom-variant dark (@media (prefers-color-scheme: dark));
+/*
+ * Dark by the system's setting, unless someone chose light or dark themselves: the page says so as
+ * `data-theme` (ADR-0011 §3). Paper stays light, whatever they chose.
+ */
+@custom-variant dark {
+  @media (prefers-color-scheme: dark) {
+    &:not(:where([data-theme='light'], [data-theme='light'] *)) {
+      @slot;
+    }
+  }
+  @media not print {
+    &:where([data-theme='dark'], [data-theme='dark'] *) {
+      @slot;
+    }
+  }
+}
 
 :root {
   /* What the browser draws itself follows the theme too: a date's picker button, checkboxes. */
@@ -36,8 +50,17 @@
   --radius: 0.625rem;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+@media not print {
+  :root[data-theme='dark'] {
+    color-scheme: dark;
+  }
+}
+
+:root {
+  @variant dark {
     --background: oklch(0.145 0 0);
     --foreground: oklch(0.985 0 0);
     --card: oklch(0.205 0 0);
