@@ -54,7 +54,6 @@ const on = {
   'drag-in-draft': false,
   'push-notifications': true,
   'morning-email': true,
-  'week-summary': false,
   reminders: true,
 };
 let next = 0;
