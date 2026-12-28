@@ -7,12 +7,7 @@ import {
   tasks,
   type Transaction,
 } from '@householdr/db';
-import {
-  emailTime,
-  householdDate,
-  isSummarised,
-  type QuietHours,
-} from '@householdr/domain';
+import { emailTime, householdDate, isSummarised, type QuietHours } from '@householdr/domain';
 import { and, asc, eq, gt, inArray, isNotNull, min, ne, sql } from 'drizzle-orm';
 import type { Flags } from '../ports';
 import { taskNameOf, type TaskName } from '../tasks/task-name';
@@ -98,9 +93,7 @@ export async function membersToSummarise(
     })
     .from(members)
     .innerJoin(notificationPreferences, eq(notificationPreferences.accountId, members.accountId))
-    .where(
-      and(ne(members.role, 'child'), isNotNull(notificationPreferences.weekSummarySince)),
-    );
+    .where(and(ne(members.role, 'child'), isNotNull(notificationPreferences.weekSummarySince)));
   return rows.flatMap(({ member, since, of, retryAfter, ...quiet }) => {
     if (!since) return [];
     const theirs = recent.filter(mayGet({ of, retryAfter }, now));
