@@ -1,4 +1,5 @@
 import { addChild, agreeToDeletion, createHousehold, membership } from '@householdr/application';
+import { managedTestAccount } from '@householdr/application/testing';
 import { signInWithPassword } from '@householdr/auth';
 import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -89,6 +90,24 @@ describe('the operator’s commands', () => {
       ok: true,
       lines: [`Lifted: account ${id}`],
     });
+  });
+
+  it('name the accounts of children nobody else guards when suspending (ADR-0018 §8)', async () => {
+    const { email, id } = await head();
+    const child = await managedTestAccount(test.context.db, { guardians: [id] });
+    const { lines } = await run(`suspend --email ${email} --reason misuse --case 11`);
+    expect(lines).toContain(`Only guardian of the accounts ${child}`);
+  });
+
+  it('get a child’s data only for a guardian of theirs (ADR-0012 §6)', async () => {
+    const { id } = await head();
+    const child = await managedTestAccount(test.context.db, { guardians: [id] });
+    expect(await run(`data --account ${child}`)).toEqual({
+      ok: false,
+      lines: ['Refused: guardian-needed'],
+    });
+    const { lines } = await run(`data --account ${child} --guardian ${id}`);
+    expect(JSON.parse(lines.join('\n'))).toMatchObject({ account: { managed: true } });
   });
 
   it('invite the head of a paused household again, and close one once confirmed (ADR-0030 §4)', async () => {
@@ -213,6 +232,42 @@ describe('the operator’s commands', () => {
     });
   });
 
+  it('delete a child’s account once confirmed, and first name the guardians who have to agree (ADR-0033)', async () => {
+    const guardians = [(await head()).id, (await head()).id];
+    const child = await managedTestAccount(test.context.db, { guardians });
+    const agreeing = `Guardians who have to agree: ${guardians.toSorted().join(' ')}`;
+    expect(await run(`delete --account ${child}`)).toEqual({
+      ok: true,
+      lines: [
+        `Would delete: account ${child}`,
+        agreeing,
+        'Nothing has changed. Add --confirm to do it.',
+      ],
+    });
+    expect(await run(`delete --account ${child} --confirm`)).toEqual({
+      ok: true,
+      lines: [`Deleted: account ${child}`],
+    });
+    expect(await run(`delete --account ${child}`)).toEqual({
+      ok: false,
+      lines: ['Refused: not-found'],
+    });
+  });
+
+  it.each(['--guardian', '--household', '--member', '--reason', '--case'])(
+    'never delete an account with %s, which deleting doesn’t use',
+    async (option) => {
+      const { id } = await head();
+      const child = await managedTestAccount(test.context.db, { guardians: [id] });
+      const line = `delete --account ${child} ${option} ${id} --confirm`;
+      expect(await run(line)).toEqual({
+        ok: false,
+        lines: [expect.stringContaining('Usage:') as string],
+      });
+      expect(await run(`delete --account ${child}`)).toMatchObject({ ok: true });
+    },
+  );
+
   it('leave, delete and get the data for a suspended account, in ids and counts (ADR-0018 §2)', async () => {
     const { email, id, household } = await head();
     const named = `--account ${id}`;
@@ -289,7 +344,7 @@ describe('the operator’s commands', () => {
     const deleting = `delete-profile --household ${household} --member ${kim}`;
     const what = [
       `- ${household}: current member`,
-      'Consent records kept for a year: 1',
+      'Consent records kept: 1',
       `Guardians with a say: ${id}`,
     ];
     for (let i = 0; i < 2; i++) {

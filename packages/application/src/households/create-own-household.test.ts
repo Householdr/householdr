@@ -11,7 +11,7 @@ import { testDatabase } from '@householdr/db/testing';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { recoveryWaitTime } from '../accounts/recovery-wait';
-import { settableClock } from '../testing';
+import { managedTestAccount, settableClock } from '../testing';
 import { createOwnHousehold, ownHouseholdToCreate } from './create-own-household';
 
 // Someone with an account starts a household (ADR-0005 §1, ADR-0018 §4, ADR-0007 §2, ADR-0010 §1, §3),
@@ -167,6 +167,17 @@ describe('starting a household with an account (ADR-0018 §4)', () => {
     expect(await create(later, input)).toMatchObject({ ok: true });
     const both = await withPassword(await alex({ twoFactorEnabled: true }));
     expect(await create(both, input)).toMatchObject({ ok: true });
+  });
+
+  it('is for adults, also once a child took their account over (ADR-0010 §1, §7)', async () => {
+    const teenager = await alex({ birthDate: '2010-03-01' });
+    const child = { ...teenager, account: await managedTestAccount(db) };
+    for (const context of [teenager, child]) {
+      const refused = { ok: false, error: 'not-allowed' };
+      expect(await ownHouseholdToCreate(context)).toEqual(refused);
+      expect(await create(context, input)).toEqual(refused);
+      expect(await households(context.account)).toEqual([]);
+    }
   });
 
   it('needs a confirmed e-mail address (ADR-0010 §1)', async () => {

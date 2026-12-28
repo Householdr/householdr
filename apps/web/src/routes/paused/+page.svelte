@@ -15,6 +15,15 @@
   <h1 class="text-2xl font-semibold">{m['paused.title']()}</h1>
   <p>{m['paused.intro']()}</p>
   <ReportContact contact={data.contact} />
+  {#if data.managed}
+    <!-- Where an adult gives the account an address, and the household goes on (ADR-0010 §7). -->
+    <a
+      href={resolve('/security')}
+      class="flex min-h-11 items-center self-start underline underline-offset-4"
+    >
+      {m['security.title']()}
+    </a>
+  {/if}
   <a
     href={resolve('/account')}
     class="flex min-h-11 items-center self-start underline underline-offset-4"

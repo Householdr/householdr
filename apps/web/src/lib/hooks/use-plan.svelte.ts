@@ -60,6 +60,7 @@ export interface SwapData {
   /** The reader's own, now and once they do what they then have; none if they aren't in it. */
   balance: { now: number; after: number } | null;
   mayAnswer: boolean;
+  mayWithdraw: boolean;
 }
 
 /** A swap as the page shows it: what is offered, what it does to the reader's balance, and answering it. */
@@ -69,6 +70,8 @@ export interface ShownSwap {
   balance: string | null;
   /** Whether the reader may accept or decline it; else it waits for the other. */
   mayAnswer: boolean;
+  /** Whether the reader may withdraw it. */
+  mayWithdraw: boolean;
   waiting: string | null;
 }
 
@@ -616,6 +619,7 @@ export function usePlan(
           after: balancePoints(swap.balance.after, data().locale),
         }),
       mayAnswer: swap.mayAnswer,
+      mayWithdraw: swap.mayWithdraw,
       waiting: swap.mayAnswer ? null : m['plan.swap-waiting']({ name: nameOf(swap.to) }),
     }));
   });
@@ -747,17 +751,18 @@ export function usePlan(
     get swaps() {
       return swaps;
     },
-    /** What the last answer to a swap did, or why it didn't go through, in words (UI-12). */
+    /** What the last answer to a swap, or withdrawing it, did, or why it didn't go through, in words (UI-12). */
     swapStatus: () => {
       const last = outcome();
       if (last?.answered === 'accepted') return m['plan.swap-accepted']();
       if (last?.answered === 'declined') return m['plan.swap-declined']();
+      if (last?.answered === 'withdrawn') return m['plan.swap-withdrawn']();
       return '';
     },
     swapProblem: () => {
       const problem = outcome()?.swapProblem;
       if (problem === 'gone') return m['plan.swap-gone']();
-      if (problem === 'not-found') return m['plan.swap-answered-already']();
+      if (problem === 'not-found') return m['plan.swap-not-waiting']();
       if (problem === 'not-for-them') {
         const swap = data().swaps.find(({ id }) => id === outcome()?.swap);
         return notForThem(swap?.give, swap?.to.id);
@@ -932,7 +937,7 @@ export function usePlan(
         if (result.type === 'success') target()?.focus();
       },
     /**
-     * Answers a swap. The plan loads again after a refusal too, as without JavaScript: it may be
+     * Answers a swap, or withdraws it. The plan loads again after a refusal too, as without JavaScript: it may be
      * answered already. The summary of why takes the focus.
      */
     answer: (() =>

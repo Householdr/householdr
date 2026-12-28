@@ -196,6 +196,13 @@ The UI shows the effect on both balances before the other member accepts.
 > can change hands any more. The plan's page no longer shows it, and its notification says that the
 > offer no longer applies. Nobody is told.
 
+> **Clarification (2026-12-28):** whoever proposed a swap can **withdraw** it for as long as nobody
+> answered it, and so can a head for a profile without an account, which the activity log shows
+> ([ADR-0018](0018-household-safety.md) §5). It then closes as one that lapsed: the plan's page no
+> longer shows it, its notification says that the offer no longer applies, and nobody is told. The task
+> can be offered again at once. When withdrawing and answering meet, the first counts, and the other is
+> told that the swap isn't waiting for an answer any more.
+
 ### 6. Balances are visible to the whole household
 
 Every member sees every member's balance and its history (detailed history as far back as the

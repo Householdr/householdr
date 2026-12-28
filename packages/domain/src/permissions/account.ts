@@ -17,15 +17,22 @@ export interface SignedIn {
 }
 
 export type AccountAction =
-  /**
-   * See sessions and devices, approve a device, sign one out (ADR-0010 §4, §6–§7, ADR-0018 §2, §6).
-   */
+  /** See sessions and devices, and sign one out (ADR-0010 §6–§7, ADR-0018 §2, §6). */
   | 'account.sessions'
   /**
-   * E-mail, password, passkeys, two factors; a managed account only has passkeys (ADR-0010 §2–§3,
-   * §7, ADR-0018 §2).
+   * Approve signing a device in: for a managed account only its guardians do, so a child can't let
+   * a device in on their own (ADR-0010 §4, §7).
+   */
+  | 'device.approve'
+  /** Add and remove passkeys, the only sign-in method of a managed account (ADR-0010 §2, §7). */
+  | 'account.passkeys'
+  /**
+   * E-mail address, password, two factors and recovery codes, none of which a managed account has
+   * (ADR-0010 §2–§3, §7, ADR-0018 §2, ADR-0030 §1).
    */
   | 'account.signIn'
+  /** Take over their managed account from its guardians, from the consent age (ADR-0010 §7, §9). */
+  | 'account.takeOver'
   /**
    * Their own name and culture, which only they correct, a child with an account too (ADR-0012
    * §6, ADR-0010 §1).
@@ -33,12 +40,22 @@ export type AccountAction =
   | 'account.details'
   /** ADR-0014 §3, ADR-0010 §7. */
   | 'account.notifications'
-  /** Download the account's data (ADR-0012 §6, ADR-0018 §2). */
+  /**
+   * Turn push on or off for the device in hand, which only whoever holds it can, a child too
+   * (ADR-0014 §3, §7, clarifications).
+   */
+  | 'device.push'
+  /**
+   * Download the account's data (ADR-0012 §6, ADR-0018 §2). Nobody downloads a managed account's: it
+   * says more than its guardians may see (ADR-0012 §6, clarification).
+   */
   | 'account.export'
   /** ADR-0010 §10, ADR-0012 §6, ADR-0018 §2. */
   | 'account.delete'
-  /** Recover a managed account by approving a device again (ADR-0010 §8). */
-  | 'account.recover'
+  /** Correct a child's birth date, which its guardians keep (ADR-0012 §6, clarification). */
+  | 'account.birthDate'
+  /** Link a child's account to their profile in another household (ADR-0010 §9). */
+  | 'account.link'
   /** Invite another adult as co-guardian (ADR-0010 §9). */
   | 'guardian.invite'
   /** ADR-0010 §9, ADR-0018 §6. */
@@ -57,15 +74,22 @@ export function canForAccount(who: SignedIn, action: AccountAction, account: Acc
   const forManaged = account.managed && guardian;
   switch (action) {
     case 'account.sessions':
+    case 'account.passkeys':
       return self || forManaged;
-    case 'account.signIn':
     case 'account.details':
+    case 'device.push':
       return self;
-    case 'account.notifications':
+    case 'account.takeOver':
+      return self && account.managed;
+    case 'account.signIn':
     case 'account.export':
+      return self && !account.managed;
+    case 'device.approve':
+    case 'account.notifications':
     case 'account.delete':
       return account.managed ? forManaged : self;
-    case 'account.recover':
+    case 'account.birthDate':
+    case 'account.link':
     case 'guardian.invite':
       return forManaged;
     case 'guardian.stepDown':

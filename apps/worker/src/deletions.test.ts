@@ -10,6 +10,8 @@ vi.mock('@householdr/application', async (original) => ({
   ...(await original<typeof import('@householdr/application')>()),
   deleteExpiredConsents: vi.fn(() => Promise.reject(new Error('unexpected'))),
   deleteExpiredExports: vi.fn(() => Promise.reject(new Error('unexpected'))),
+  deleteExpiredGuardianInvitations: vi.fn(() => Promise.resolve(7)),
+  deleteExpiredGuardianRequests: vi.fn(() => Promise.resolve(1)),
   deleteExpiredInvitations: vi.fn(() => Promise.resolve(2)),
   deleteFormerNames: vi.fn(() => Promise.resolve(3)),
   deleteExpiredUnsubscribeLinks: vi.fn(() => Promise.resolve(4)),
@@ -53,6 +55,8 @@ it('deletes what expired in the jobs of its schedule, and logs only how many', a
     await expect
       .poll(deleted, { timeout: 4_000 })
       .toEqual([
+        'expired-guardian-links.deleted 7',
+        'expired-guardian-requests.deleted 1',
         'expired-invitations.deleted 2',
         'expired-sessions.deleted 5',
         'expired-unsubscribe-links.deleted 4',

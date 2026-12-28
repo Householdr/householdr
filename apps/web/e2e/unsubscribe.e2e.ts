@@ -24,7 +24,7 @@ for (const javaScriptEnabled of [true, false]) {
       await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
       await signIn(page, account, `/households/${id}`);
       await page.goto('/notification-settings');
-      const published = page.getByLabel('Your week’s plan is published');
+      const published = page.getByLabel('The week’s plan is published');
       const fallback = page.getByRole('checkbox', {
         name: 'When push can’t reach me, send it by e-mail instead',
       });
