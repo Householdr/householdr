@@ -11,7 +11,7 @@
 | [0007](0007-onboarding.md) | Onboarding a new household | Accepted, superseded in part by 0036 and 0039 |
 | [0008](0008-tech-stack.md) | Tech stack and engineering principles | Accepted |
 | [0009](0009-development-workflow-and-releases.md) | Development workflow, CI/CD and releases | Accepted, superseded in part by 0024 and 0027 |
-| [0010](0010-identity-invitations-and-childrens-accounts.md) | Identity, invitations and children's accounts | Accepted, superseded in part by 0028, 0029, 0030, 0033, 0035, 0037, 0039 and 0043 |
+| [0010](0010-identity-invitations-and-childrens-accounts.md) | Identity, invitations and children's accounts | Accepted, superseded in part by 0028, 0029, 0030, 0033, 0035, 0037, 0039, 0043 and 0044 |
 | [0011](0011-accessibility-and-responsive-baseline.md) | Accessibility and responsive-first baseline | Accepted |
 | [0012](0012-privacy-and-data-protection.md) | Privacy and data protection | Accepted, superseded in part by 0029, 0030, 0033, 0034, 0035 and 0039 |
 | [0013](0013-monetisation.md) | Monetisation (public copy; billing operations private) | Draft |
@@ -44,7 +44,8 @@
 | [0040](0040-fair-over-many-weeks.md) | The division stays fair over many weeks | Accepted |
 | [0041](0041-your-own-tasks-in-your-calendar.md) | Your own tasks in your calendar | Accepted |
 | [0042](0042-dates-from-a-calendar-file.md) | A task's dates from a calendar file | Accepted |
-| [0043](0043-taking-an-account-over-takes-7-days.md) | Taking a child's account over takes 7 days | Accepted |
+| [0043](0043-taking-an-account-over-takes-7-days.md) | Taking a child's account over takes 7 days | Accepted, superseded in part by 0044 |
+| [0044](0044-taking-an-account-over-takes-7-days-from-18-too.md) | Taking an account over takes 7 days from 18 too | Accepted |
 
 ## Planned
 
