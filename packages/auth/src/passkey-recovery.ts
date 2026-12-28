@@ -7,7 +7,7 @@ import { createAuth } from './auth';
 import { cookiesFrom, type Cookie } from './cookies';
 import { deviceOf } from './device';
 import { challengeOf } from './factor';
-import { CodeUsed, redeemCode, undoRecovery } from './code-recovery';
+import { CodeUsed, redeemCode, setSinceRecovery, undoRecovery } from './code-recovery';
 import { AccountGone, holdAccount } from './holds';
 import { accountRecovering, hashOf, resetLinkId } from './links';
 import { challengeHeaders } from './passkey-sign-up';
@@ -192,7 +192,13 @@ export async function recoverWithPasskey(
         if (!isAPIError(error)) throw error;
         throw new NotRecovered('failed');
       }
-      await tx.update(passkeys).set(deviceOf(client.userAgent)).where(eq(passkeys.id, added.id));
+      await tx
+        .update(passkeys)
+        .set({
+          ...deviceOf(client.userAgent),
+          createdAt: setSinceRecovery(accountId, passkeys.createdAt),
+        })
+        .where(eq(passkeys.id, added.id));
       await queueAccountEmail(
         tx,
         context.queue,

@@ -7,6 +7,7 @@ import * as v from 'valibot';
 import { accountAddress } from './account';
 import { librarySettings, queueAccountEmail } from './account-emails';
 import { createAuth, recentSignIn } from './auth';
+import { setSinceRecovery } from './code-recovery';
 import { cookiesFrom, type Cookie } from './cookies';
 import { deviceOf } from './device';
 import { checkFactor, signInAgain, type Factor, type FactorFailure } from './factor';
@@ -269,7 +270,10 @@ export async function addPasskey(
     }
     await tx
       .update(passkeys)
-      .set(deviceOf(client.userAgent))
+      .set({
+        ...deviceOf(client.userAgent),
+        createdAt: setSinceRecovery(session.accountId, passkeys.createdAt),
+      })
       .where(and(eq(passkeys.id, added.id), eq(passkeys.userId, session.accountId)));
     await queueAccountEmail(tx, context.queue, session.accountId, 'passkey-added');
     return { ok: true } as const;
