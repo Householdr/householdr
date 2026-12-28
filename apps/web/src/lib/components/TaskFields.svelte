@@ -9,6 +9,7 @@
   import { m } from '#lib/paraglide/messages.js';
   import type { ScheduleValues } from '#lib/task-schedule.js';
   import { edgeDays, edgeDayWords, onMissWords, repeatWords, unitWords } from '#lib/task-words.js';
+  import type { ResolvedPathname } from '$app/types';
   import type { Repeat, TaskField } from '@householdr/application';
   import {
     taskBaseline,
@@ -43,6 +44,7 @@
     submit,
     alone,
     locale,
+    fileHref,
   }: {
     values: ScheduleValues & {
       name: string;
@@ -83,6 +85,8 @@
     /** The words of the form's own button, which Enter presses. */
     submit: string;
     locale: string;
+    /** Where its dates can be taken from a calendar file instead, if they can (ADR-0042 §1). */
+    fileHref?: ResolvedPathname | undefined;
   } = $props();
 
   const onMissChoices: PlanTask['onMiss'][] = ['roll over', 'lapse'];
@@ -253,6 +257,7 @@
     {dates}
     {action}
     {locale}
+    {fileHref}
   />
 {/key}
 <!-- Hidden and disabled while it doesn't apply, so it is neither checked nor sent. -->

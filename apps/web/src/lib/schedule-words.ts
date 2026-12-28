@@ -70,6 +70,9 @@ function datesWords(rule: RuleData, locale: string) {
   }
 }
 
+/** The most extra dates that are each named: a calendar file gives dozens (ADR-0042 §1). */
+const mostNamed = 10;
+
 /**
  * An advanced schedule in words, never as its rules (ADR-0004 §3, clarification): “Every 2nd and
  * 4th Tuesday of the month and every Wednesday; also on 24 December 2026; not on 11 November
@@ -91,8 +94,16 @@ export function scheduleWords(schedule: ScheduleData, locale: string) {
     );
   }
   if (schedule.extraDates.length > 0) {
-    const dates = days(schedule.extraDates);
-    parts.push(parts.length > 0 ? m['schedule.also-on']({ dates }) : m['schedule.on']({ dates }));
+    const also = parts.length > 0;
+    const count = schedule.extraDates.length;
+    if (count > mostNamed) {
+      const last = dayText(schedule.extraDates.toSorted().at(-1) ?? '', locale);
+      const many = also ? m['schedule.also-on-many'] : m['schedule.on-many'];
+      parts.push(many({ count, last }));
+    } else {
+      const dates = days(schedule.extraDates);
+      parts.push(also ? m['schedule.also-on']({ dates }) : m['schedule.on']({ dates }));
+    }
   }
   if (schedule.exceptionDates.length > 0) {
     parts.push(m['schedule.not-on']({ dates: days(schedule.exceptionDates) }));
