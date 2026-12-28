@@ -3,7 +3,6 @@ import {
   inactivityOn,
   showsAgain,
   type Clock,
-  type Flags,
   type Logger,
 } from '@householdr/application';
 import { accountGuardians, accounts, type JobQueue, type Transaction } from '@householdr/db';
@@ -17,11 +16,7 @@ import { unwarned } from './suspension';
 // and they are deleted 30 days later unless the holder signs in, which forgets the warning
 // (`useAccount`). For a child's managed account, its guardians are warned (ADR-0033).
 
-/** What deleting them takes, with the flags for what becomes of the tasks they leave. */
-interface DeletingContext extends InactiveContext {
-  queue: JobQueue;
-  flags?: Flags;
-}
+type DeletingContext = InactiveContext & { queue: JobQueue };
 
 /**
  * Deletes the inactive accounts whose holder was told of it at least 30 days ago, and queues the
@@ -66,8 +61,7 @@ export async function deleteInactiveAccounts(context: DeletingContext & { logger
 }
 
 /** What deleting account `id` takes: nobody is signed in, so what counts is that it is still due. */
-const deleting = ({ db, clock, queue, flags }: DeletingContext, id: string) => ({
-  ...(flags && { flags }),
+const deleting = ({ db, clock, queue }: DeletingContext, id: string) => ({
   db,
   clock,
   queue,

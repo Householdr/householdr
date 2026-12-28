@@ -191,7 +191,7 @@ export async function preparePush(
               occurrences: row.reminded ?? [],
             },
             row.memberId,
-            await remindersOf(tx, now, context.flags),
+            await remindersOf(tx, now),
             now,
           )
         : pushOf(notifiedAt, preferences.quietHours, row.timeZone, now);

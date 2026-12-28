@@ -66,7 +66,7 @@ export async function feedbackAsked(
   if (!v.is(completion, completionId)) return false;
   return inHousehold(context.db, context.householdId, async (tx) => {
     // Alone, how hard it was divides nothing (ADR-0036 §2).
-    if ((await onlyMemberOf(tx, context.flags)) !== undefined) return false;
+    if ((await onlyMemberOf(tx)) !== undefined) return false;
     const { today, start } = await thisPlanWeek(tx, context.clock.now());
     const own = (await ownCompletions(tx, self.id)).filter(({ week }) => week === start.toString());
     const done = own.find((one) => one.completion === completionId);
