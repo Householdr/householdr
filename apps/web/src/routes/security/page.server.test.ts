@@ -81,6 +81,7 @@ const on = {
   walkthrough: false,
   'child-approval': false,
   'offline-completions': false,
+  'withdraw-swap': false,
   'live-updates': true,
   'drag-in-draft': false,
   'push-notifications': true,

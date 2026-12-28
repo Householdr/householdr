@@ -4166,6 +4166,14 @@
     "note": "Status once a swap is declined.",
     "needsReview": ["nl"]
   },
+  "plan.swap-withdraw": {
+    "note": "Button of whoever offered a swap, while nobody answered it: takes the offer back.",
+    "needsReview": ["nl"]
+  },
+  "plan.swap-withdrawn": {
+    "note": "Read out after the reader withdrew a swap they offered (UI-12).",
+    "needsReview": ["nl"]
+  },
   "plan.swap-failed": {
     "note": "Heading of the error summary when a swap didn't go through.",
     "needsReview": ["nl"]
@@ -4174,8 +4182,8 @@
     "note": "When a swap can't go through any more, for any reason: it is void now. Never says why, as that could tell something about the other member.",
     "needsReview": ["nl"]
   },
-  "plan.swap-answered-already": {
-    "note": "When the swap was answered already, by someone else or in another tab.",
+  "plan.swap-not-waiting": {
+    "note": "When someone answers or withdraws a swap that was answered or withdrawn already, by someone else or in another tab.",
     "needsReview": ["nl"]
   },
   "plan.swap-already": {
@@ -4204,6 +4212,10 @@
   },
   "activity.swap-proposed": {
     "note": "Activity log entry: a head proposed a swap for a profile without an account, acting for them (ADR-0002 §5, ADR-0018 §5). {who}: 'you' when the reader did it, '*' otherwise.",
+    "needsReview": ["nl"]
+  },
+  "activity.swap-withdrawn": {
+    "note": "Activity log entry: a head withdrew a swap they had offered for a profile without an account.",
     "needsReview": ["nl"]
   },
   "activity.swap-answered": {

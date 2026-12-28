@@ -50,6 +50,7 @@ const on = {
   'two-factor': false,
   walkthrough: false,
   'offline-completions': false,
+  'withdraw-swap': false,
   'live-updates': true,
   'drag-in-draft': false,
 };

@@ -129,6 +129,8 @@ export function useActivity(data: () => { locale: string; entries: ActivityEntry
         return m['activity.swap-proposed'](toWhom);
       case 'swap.answered':
         return m['activity.swap-answered'](toWhom);
+      case 'swap.withdrawn':
+        return m['activity.swap-withdrawn'](toWhom);
       case 'assignment.given':
         return m['activity.assignment-given']({ ...toWhom, task: entry.task ?? '' });
       case 'assignment.taken':

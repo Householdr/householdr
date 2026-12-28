@@ -618,6 +618,8 @@ export type ActivityAction =
   | 'swap.proposed'
   /** A head accepted or declined a swap for its subject, a profile without an account. */
   | 'swap.answered'
+  /** A head withdrew a swap they had proposed for its subject, a profile without an account. */
+  | 'swap.withdrawn'
   /** A head started deleting the household, confirmed or cancelled it, or restored it (ADR-0012 §6). */
   | 'deletion.started'
   | 'deletion.confirmed'
@@ -632,7 +634,7 @@ const aboutTask = sql.raw(`'one-off.added', 'one-off.removed', 'assignment.given
 const toWhom = sql.raw(`'completion.logged', 'completion.undone', 'completion.picked-up',
   'share.changed', 'temporary-share.added', 'temporary-share.removed', 'absence.added',
   'absence.removed', 'unavailable.reported', 'unavailable.ended', 'member.removed',
-  'member.promoted', 'member.succeeded', 'assignment.given', 'assignment.taken', 'swap.proposed', 'swap.answered', 'profile.corrected',
+  'member.promoted', 'member.succeeded', 'assignment.given', 'assignment.taken', 'swap.proposed', 'swap.answered', 'swap.withdrawn', 'profile.corrected',
   'account.unlinked', 'balance.corrected', 'approval.changed',
   'pattern.changed', 'limits.changed'`);
 
@@ -745,7 +747,7 @@ export const activityLog = pgTable(
         'temporary-share.removed', 'absence.added', 'absence.removed', 'unavailable.reported',
         'unavailable.ended', 'away.added', 'away.removed', 'member.removed', 'one-off.added',
         'one-off.removed', 'assignment.given', 'assignment.taken', 'swap.proposed',
-        'swap.answered', 'profile.corrected', 'member.promoted',
+        'swap.answered', 'swap.withdrawn', 'profile.corrected', 'member.promoted',
         'profile.deleted', 'account.unlinked', 'member.succeeded', 'balance.corrected',
         'deletion.started', 'deletion.confirmed', 'deletion.cancelled',
         'deletion.restored', 'approval.changed', 'pattern.changed', 'limits.changed')`,
@@ -1439,8 +1441,8 @@ export type SwapStatus = 'pending' | 'accepted' | 'declined' | 'void';
 /**
  * A swap (ADR-0002 §5): a proposal from one member to another of an occurrence of theirs in a
  * published plan, for one of the other's (a trade) or for nothing (a hand-off), which the other
- * accepts or declines. One that can no longer go through, as an occurrence was done or moved, is
- * void. The proposal is from `fromMember`, whether they made it or a head did for them; the answer is
+ * accepts or declines. One that can no longer go through, as an occurrence was done or moved, or that
+ * was withdrawn, is void. The proposal is from `fromMember`, whether they made it or a head did for them; the answer is
  * `toMember`'s.
  */
 export const swaps = pgTable(
