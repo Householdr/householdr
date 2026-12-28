@@ -143,6 +143,8 @@ export { approveCompletion, setApproval } from './completions/approval';
 export { viewApprovals } from './completions/view-approvals';
 export { completeOccurrence } from './completions/complete-occurrence';
 export { undoCompletion } from './completions/undo-completion';
+export { livesAlone } from './households/household-of-one';
+export { viewFormerMembers } from './households/view-former-members';
 export { householdBalances, type BalanceChange, type MemberBalance } from './ledger/balances';
 export { balanceToCorrect, correctBalance, type CorrectionField } from './ledger/correct-balance';
 export { settlePlanWeek } from './ledger/settle-plan-week';
@@ -177,7 +179,9 @@ export {
   lockHouseholdsOf,
   mayTakeOver,
   openTakeOver,
+  sawTakeOverEnd,
   takeOverDay,
+  takeOverEnded,
   takeOverStarted,
   takeOverTime,
   type OpenTakeOver,

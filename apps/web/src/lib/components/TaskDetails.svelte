@@ -14,6 +14,7 @@
   let {
     task,
     full = false,
+    alone,
     locale,
   }: {
     task: {
@@ -39,6 +40,8 @@
         | undefined;
     };
     full?: boolean;
+    /** Whether it is of a household of one, so not who does it nor how hard it is (ADR-0036 §2). */
+    alone: boolean;
     /** The locale values are written in: the page's language, the account's conventions (ADR-0008 §6). */
     locale: string;
   } = $props();
@@ -58,7 +61,7 @@
     <dt class="text-muted-foreground">{m['tasks.shared-with']()}</dt>
     <dd class="wrap-break-word">{listOf(task.sharedWith, locale)}</dd>
   {/if}
-  {#if typeof task.linkedTo === 'string'}
+  {#if !alone && typeof task.linkedTo === 'string'}
     <dt class="text-muted-foreground">{m['tasks.linked-to']()}</dt>
     <dd class="wrap-break-word">{task.linkedTo}</dd>
   {/if}
@@ -75,7 +78,7 @@
   {/if}
   <dt class="text-muted-foreground">{m['tasks.how-long']()}</dt>
   <dd>{minutesText(task.duration, locale)}</dd>
-  {#if full && task.burden !== undefined}
+  {#if full && !alone && task.burden !== undefined}
     <dt class="text-muted-foreground">{m['tasks.burden']()}</dt>
     <dd>{factorText(task.burden, locale)}</dd>
   {/if}

@@ -1366,6 +1366,10 @@
     "note": "Above the save button: changes show in the household's activity log, which every member sees (without the new values).",
     "needsReview": ["nl"]
   },
+  "settings.logged-alone": {
+    "note": "As settings.logged, for someone who lives alone (ADR-0036 §2).",
+    "needsReview": ["nl"]
+  },
   "settings.save": {
     "note": "Button that saves the household's settings.",
     "needsReview": ["nl"]
@@ -1404,6 +1408,10 @@
   },
   "activity.intro": {
     "note": "Explains the activity log: actions that affect others, visible to every member, never changed or deleted.",
+    "needsReview": ["nl"]
+  },
+  "activity.intro-alone": {
+    "note": "As activity.intro, for someone who lives alone (ADR-0036 §2).",
     "needsReview": ["nl"]
   },
   "activity.none": {
@@ -2258,6 +2266,10 @@
     "note": "Introduces the plan's page (ADR-0007 §5: each assignment says why it went to them).",
     "needsReview": ["nl"]
   },
+  "plan.intro-alone": {
+    "note": "As plan.intro, for someone who lives alone, with nobody to divide tasks with (ADR-0036 §2).",
+    "needsReview": ["nl"]
+  },
   "plan.none": {
     "note": "Shown instead of a plan when there is none this week or next that the reader may see.",
     "needsReview": ["nl"]
@@ -2434,12 +2446,20 @@
     "note": "Under 'Ready to start?' on the household's page, for heads while the household is in setup (ADR-0007 §2).",
     "needsReview": ["nl"]
   },
+  "household.start-intro-alone": {
+    "note": "As household.start-intro, for someone who lives alone (ADR-0036 §2).",
+    "needsReview": ["nl"]
+  },
   "household.start": {
     "note": "Link, styled as a button, from the household's page to the Start page.",
     "needsReview": ["nl"]
   },
   "household.started": {
     "note": "Status on the household's page right after a head started it on the week start day (ADR-0007 §3). {week} is a day such as “Monday 12 October”; {draft} and {publish} are a day and time such as “Sunday 11 October 2026 at 12:00”.",
+    "needsReview": ["nl"]
+  },
+  "household.started-alone": {
+    "note": "As household.started, for someone who lives alone (ADR-0036 §3).",
     "needsReview": ["nl"]
   },
   "activity.household-started": {
@@ -2490,6 +2510,10 @@
     "note": "Introduces the two ways to start a household (ADR-0007 §3).",
     "needsReview": ["nl"]
   },
+  "start.intro-alone": {
+    "note": "As start.intro, for someone who lives alone (ADR-0036 §2).",
+    "needsReview": ["nl"]
+  },
   "start.when": {
     "note": "Legend of the two choices on the Start page.",
     "needsReview": ["nl"]
@@ -2502,12 +2526,20 @@
     "note": "Explains 'Start now' (ADR-0007 §3). {last} is the last day of this week, such as “Sunday 11 October”.",
     "needsReview": ["nl"]
   },
+  "start.now-hint-alone": {
+    "note": "As start.now-hint, for someone who lives alone, whose first plan is published at once (ADR-0036 §3). {last} is the last day of this week, such as “Sunday 11 October”.",
+    "needsReview": ["nl"]
+  },
   "start.week-start": {
     "note": "The second choice: start on the household's week start day. {day} is that day, such as “Monday 12 October”.",
     "needsReview": ["nl"]
   },
   "start.week-start-hint": {
     "note": "Explains starting on the week start day (ADR-0007 §3). {draft} and {publish} are a day and time, such as “Saturday 10 October 2026 at 00:00”.",
+    "needsReview": ["nl"]
+  },
+  "start.week-start-hint-alone": {
+    "note": "As start.week-start-hint, for someone who lives alone (ADR-0036 §3). {draft} is a day and time.",
     "needsReview": ["nl"]
   },
   "start.submit": {
@@ -2560,6 +2592,14 @@
   },
   "plan.done-at": {
     "note": "Under a task that is done, for those who did it only: when it was done, the time of day in the household's time zone, and who did it. {day} is 'today', 'yesterday' or 'on Monday', as in plan.done; {doers} is a list such as 'you' or 'you and Kim' (ADR-0018 §3).",
+    "needsReview": ["nl"]
+  },
+  "plan.done-alone": {
+    "note": "As plan.done, for someone who lives alone and did it themselves: without who did it (ADR-0036 §2). {day} is 'today', 'yesterday' or 'on Monday'.",
+    "needsReview": ["nl"]
+  },
+  "plan.done-at-alone": {
+    "note": "As plan.done-at, for someone who lives alone and did it themselves: without who did it (ADR-0036 §2).",
     "needsReview": ["nl"]
   },
   "plan.logged-by": {
@@ -3954,6 +3994,10 @@
     "note": "A household's areas, rooms or parts of the home that group its tasks (ADR-0001 §1). Introduction on the areas page.",
     "needsReview": ["nl"]
   },
+  "areas.intro-alone": {
+    "note": "As areas.intro, for someone who lives alone (ADR-0036 §2).",
+    "needsReview": ["nl"]
+  },
   "areas.none": {
     "note": "A household's areas, rooms or parts of the home that group its tasks (ADR-0001 §1). When the household has no areas.",
     "needsReview": ["nl"]
@@ -4044,6 +4088,10 @@
   },
   "tasks.add-one-off-intro": {
     "note": "Under the heading of the one-off form: what a one-off task is for, and that everyone may add one.",
+    "needsReview": ["nl"]
+  },
+  "tasks.add-one-off-intro-alone": {
+    "note": "As tasks.add-one-off-intro, for someone who lives alone (ADR-0036 §2).",
     "needsReview": ["nl"]
   },
   "tasks.one-off-name-hint": {
@@ -4352,6 +4400,26 @@
   },
   "plan.redraft-intro": {
     "note": "For heads, above the 'Draft it again' button of a draft: re-running the allocator keeps what heads moved (ADR-0006 §2).",
+    "needsReview": ["nl"]
+  },
+  "plan.replan-intro": {
+    "note": "For someone who lives alone, above the 'Plan it again' button of next week's plan, which isn't final yet (ADR-0036 §3). Without the word 'draft', as they have nothing to check or publish.",
+    "needsReview": ["nl"]
+  },
+  "plan.replan": {
+    "note": "Button for someone who lives alone: makes next week's plan again from the tasks as they are now (ADR-0036 §3).",
+    "needsReview": ["nl"]
+  },
+  "plan.replanned": {
+    "note": "Status after 'Plan it again'.",
+    "needsReview": ["nl"]
+  },
+  "plan.replan-failed": {
+    "note": "Heading of the summary when 'Plan it again' didn't go through.",
+    "needsReview": ["nl"]
+  },
+  "plan.replan-gone": {
+    "note": "Under plan.replan-failed: the plan became final in the meantime.",
     "needsReview": ["nl"]
   },
   "account.page-title": {
@@ -6010,6 +6078,10 @@
     "note": "What stays after deleting a former member's profile.",
     "needsReview": ["nl"]
   },
+  "delete-former.history-alone": {
+    "note": "As delete-former.history, for someone who lives alone (ADR-0036 §2).",
+    "needsReview": ["nl"]
+  },
   "delete-former.consent": {
     "note": "Like delete-profile.consent, for a former member, who isn't named.",
     "needsReview": ["nl"]
@@ -6838,6 +6910,10 @@
     "note": "What deleting a household does.",
     "needsReview": ["nl"]
   },
+  "household-deletion.intro-alone": {
+    "note": "As household-deletion.intro, for someone who lives alone (ADR-0036 §2).",
+    "needsReview": ["nl"]
+  },
   "household-deletion.after": {
     "note": "What happens after the household closed. What is confirmed for a child is household.child-consent or approve-device.consent, kept until a year after the profile and the child's account, if they have one, are both deleted (ADR-0012 §5).",
     "needsReview": ["nl"]
@@ -7239,7 +7315,7 @@
     "needsReview": ["nl"]
   },
   "own-calendar.again": {
-    "note": "Button, when there is an address already.",
+    "note": "The same button when there is an address already. It agrees to own-calendar.agree above it too.",
     "needsReview": ["nl"]
   },
   "own-calendar.again-help": {
@@ -7303,7 +7379,7 @@
     "needsReview": ["nl"]
   },
   "language.cookie": {
-    "note": "Under the buttons that choose a language on the sign-in page. “This” is the language someone chooses there.",
+    "note": "Under the choice of a language, on the sign-in page and on the account page. “This” is the language someone chooses there.",
     "needsReview": ["nl"]
   },
   "account.country-hint": {
@@ -8188,6 +8264,14 @@
   },
   "take-over.see-more": {
     "note": "Link in the notice above every page, to the part of the security page about it, when it is being checked or was (ADR-0043 §3).",
+    "needsReview": ["nl"]
+  },
+  "take-over.ended": {
+    "note": "Above every page of a child, until they have seen it (ADR-0043 §4). Never says who stopped it.",
+    "needsReview": ["nl"]
+  },
+  "take-over.ended-seen": {
+    "note": "Button that takes away take-over.ended.",
     "needsReview": ["nl"]
   }
 }

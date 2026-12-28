@@ -138,21 +138,29 @@ export async function tellOfChecks(
 /** Tells everyone, once, that `accountId` being taken over is checked first. */
 async function tellFamily(tx: Transaction, context: CheckContext, accountId: string) {
   const guardians = await holdWithGuardians(tx, accountId);
+  const now = context.clock.now();
   const [open] = await tx
     .update(takeOvers)
-    .set({ toldAt: asDate(context.clock.now()) })
+    .set({ toldAt: asDate(now) })
     .where(and(eq(takeOvers.accountId, accountId), waiting, isNull(takeOvers.toldAt)))
     .returning({ email: takeOvers.email });
-  if (open) await tellAll(tx, context, { accountId, guardians, email: open.email }, 'checking');
+  if (!open) return;
+  const to = { accountId, guardians, email: open.email };
+  await tellAll(tx, context.queue, to, 'checking', now);
 }
 
-/** Tells the child, the new address and every guardian of the check, never why (ADR-0043 §4). */
+/**
+ * Tells the child, the new address and every guardian of the check, never why (ADR-0043 §4). `at` is
+ * the moment kept with it, by which a push finds out whether it still holds.
+ */
 async function tellAll(
   tx: Transaction,
-  { clock, queue }: Pick<CheckContext, 'clock' | 'queue'>,
+  queue: JobQueue,
   { accountId, guardians, email }: { accountId: string; guardians: string[]; email: string },
   what: 'checking' | 'goes-ahead',
+  at: Temporal.Instant,
 ) {
+  const clock = { now: () => at };
   await queueTakeOverEmail(tx, queue, `take-over-${what}`, { accountId, email });
   await pushToAccount(tx, clock, accountId, `take-over-${what}`);
   for (const guardian of guardians) {
@@ -322,7 +330,8 @@ async function decide(
   if (Temporal.Instant.compare(over, now) <= 0) {
     return { ok: true, accountId, outcome: 'done', day };
   }
-  await tellAll(tx, context, { accountId, guardians, email: open.email }, 'goes-ahead');
+  const to = { accountId, guardians, email: open.email };
+  await tellAll(tx, context.queue, to, 'goes-ahead', now);
   return { ok: true, accountId, outcome: 'goes-ahead', day };
 }
 

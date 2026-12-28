@@ -1,12 +1,14 @@
-import { households, type Database } from '@householdr/db';
+import { households, members, type Database } from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
 import { catalogueAreas } from '@householdr/domain';
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
 import { addTemplates } from '../tasks/add-templates';
+import { addAdult } from './add-adult';
 import { accountHouseholdList } from './membership';
 import { finishSetupStep, setupProgress } from './setup-steps';
-import { startWithTask } from '../testing';
+import { settableFlags, startWithTask } from '../testing';
 
 // Setting up resumes where the head left off (ADR-0007 §2, clarification), on a real database
 // (TEST-11).
@@ -55,6 +57,17 @@ describe('the steps of setting up (ADR-0007 §2, clarification)', () => {
     expect(await next(h)).toBe(5);
     expect(await finish(h, 5)).toBe(6);
     expect(await next(h)).toBe(6);
+  });
+
+  it('passes over who does what for someone alone, until someone joins (ADR-0036 §2)', async () => {
+    const h = await inSetup();
+    await h.inIt((tx) => tx.delete(members).where(eq(members.id, h.alex)));
+    const head = { ...h.head, flags: settableFlags({ 'household-of-one': true }) };
+    await finish(h, 2, head);
+    expect(await finish(h, 4, head)).toBe(7);
+    expect(await next(h, head)).toBe(7);
+    expect(await addAdult(head, { name: 'Sam' })).toMatchObject({ ok: true });
+    expect(await next(h, head)).toBe(6);
   });
 
   it('is kept for the household, so that any of its heads reads it and moves it on', async () => {

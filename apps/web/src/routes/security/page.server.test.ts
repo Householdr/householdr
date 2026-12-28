@@ -1171,7 +1171,7 @@ describe('a child who takes over their account on the security page (ADR-0010 §
     expect(isHttpError(refused.thrown, 403)).toBe(true);
   });
 
-  it('says when it happens, and stops it without more, while released (ADR-0043 §2)', async () => {
+  it('says when it happens, and stops it without more, whatever the flags say (ADR-0043 §2)', async () => {
     const session = await child();
     await test.context.db.$client.query(
       `insert into auth.take_overs (account_id, email, started_at)
@@ -1184,16 +1184,25 @@ describe('a child who takes over their account on the security page (ADR-0010 §
       takeOver: null,
     });
     expect(JSON.stringify(page)).not.toContain('mia-to-be');
+    expect(await loadFor({ session, flags: on })).toMatchObject({ becomesOwn: { state: 'open' } });
     const again = (await submit('takeOver', session, { email: 'other@example.org' }, released))
       .returned;
     expect(isActionFailure(again) && again.data).toMatchObject({ takeOver: 'open' });
-    const stop = async () => (await submit('stopTakeOver', session, {}, released)).returned;
+    const stop = async () => (await submit('stopTakeOver', session, {}, on)).returned;
     expect(await stop()).toEqual({ takeOver: 'stopped' });
     expect(await stop()).toEqual({ takeOver: 'not-open' });
     expect(await loadFor({ session, flags: released })).toMatchObject({
       becomesOwn: null,
       takeOver: { by: 'child' },
     });
+    // The app says so until they have seen it (§4).
+    const unseen = () =>
+      test.context.db.$client.query('select from auth.accounts where id = $1 and take_over_ended', [
+        session.accountId,
+      ]);
+    expect((await unseen()).rowCount).toBe(1);
+    await submit('sawTakeOverEnd', session, {}, on);
+    expect((await unseen()).rowCount).toBe(0);
   });
 
   it('says that it is being checked, and stops it only until that is done (ADR-0043 §2, §3)', async () => {

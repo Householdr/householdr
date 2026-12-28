@@ -67,8 +67,8 @@ afterAll(() => close());
 const inventory: Record<string, { in?: string; out: string; why: string }> = {
   'auth.accounts': {
     in: 'name email email_verified managed birth_date culture terms_version terms_accepted_at two_factor_enabled recovered_at waits_until whats_new_seen created_at last_used_on',
-    out: 'id image version updated_at warning_queued_on deletion_day',
-    why: 'an id, always empty, how updates are made, and a warning that using the account forgets',
+    out: 'id image version updated_at warning_queued_on deletion_day take_over_ended',
+    why: 'an id, always empty, how updates are made, a warning that using the account forgets, and whether a notice was seen, of a managed account only',
   },
   'auth.account_guardians': {
     in: 'child_id',

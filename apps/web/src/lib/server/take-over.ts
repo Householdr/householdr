@@ -1,6 +1,7 @@
 import {
   mayTakeOver,
   openTakeOver,
+  takeOverEnded,
   type OpenTakeOver,
   type TakingOver,
 } from '@householdr/application';
@@ -23,9 +24,16 @@ export const takesOver = async (
 
 /**
  * When the managed account of the session becomes the child's own, and whether that is checked with
- * them first, or null while they don't take it over (ADR-0043 §1, §3).
+ * them first, or null while they don't take it over (ADR-0043 §1, §3). Behind no
+ * flag, as the worker goes on with one that is open too.
  */
-export async function becomesOwn({ flags, session }: App.Locals): Promise<OpenTakeOver | null> {
-  if (!flags['children-accounts'] || !session?.managed) return null;
+export async function becomesOwn({ session }: App.Locals): Promise<OpenTakeOver | null> {
+  if (!session?.managed) return null;
   return openTakeOver((await authContext()).db, session.accountId);
+}
+
+/** Whether the child whose session it is hasn't seen yet that it ended (ADR-0043 §4). */
+export async function becomesOwnNoMore({ session }: App.Locals): Promise<boolean> {
+  if (!session?.managed) return false;
+  return takeOverEnded((await authContext()).db, session.accountId);
 }

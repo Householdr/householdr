@@ -165,6 +165,13 @@ describe('a report (ADR-0043 §3)', () => {
     expect(await prepareAccountEmail(context, toChild?.id ?? '')).toMatchObject({
       ...{ kind: 'take-over-checking', to: child.email },
     });
+    // By the moment kept with it, a push finds out whether it still holds.
+    const [told] = await db
+      .select()
+      .from(accountPushes)
+      .where(eq(accountPushes.accountId, child.id));
+    const [kept] = await db.select().from(takeOvers).where(eq(takeOvers.accountId, child.id));
+    expect(told?.at).toEqual(kept?.toldAt);
     // Nothing kept of it says who.
     const [row] = await db.select().from(takeOvers).where(eq(takeOvers.accountId, child.id));
     for (const guardian of child.guardians) expect(JSON.stringify(row)).not.toContain(guardian);

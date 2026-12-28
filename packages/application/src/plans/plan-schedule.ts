@@ -59,6 +59,8 @@ export async function queueDuePlanSteps(context: ScheduleContext): Promise<numbe
           .where(eq(plans.weekStart, week.start.toString()));
         const step = duePlanStep(now, week, plan?.status, {
           ...planning,
+          // Nobody checks the draft of a household of one, its first one either (ADR-0036 §3).
+          startedNow: planning.startedNow && only === undefined,
           away: await awayIn(tx, week, only),
         });
         if (!step) continue;

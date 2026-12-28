@@ -13,6 +13,8 @@ import {
   guardianRequestsFor,
   managedChildrenOf,
   notificationPreferencesOf,
+  sawTakeOverEnd,
+  takeOverEnded,
   type SavedPreferences,
 } from '@householdr/application';
 import { lockWaits, managedTestAccount, recordingLogger } from '@householdr/application/testing';
@@ -1009,6 +1011,68 @@ describe('every way out of taking an account over, in every order (ADR-0043 §2,
         stopTakeOver(context, child.session),
       ]);
       expect(await left(child.id)).toEqual(nothing);
+    }
+  });
+
+  it('ends while a guardian’s account is deleted, and tells the other', async () => {
+    const { db } = context;
+    // Whichever of the two is held first, and also when the worker ends it.
+    for (const which of [0, 1] as const) {
+      for (const way of ['stopped in the app', 'stopped by the link', 'finished'] as const) {
+        // In no household, where a guardian who heads one or gave consent isn't deleted like this.
+        const child = await taking({ birthDate: '2010-10-08', countries: [] });
+        const [gone, stays] = [child.guardians[which] ?? '', child.guardians[1 - which] ?? ''];
+        const deleting = await db.$client.connect();
+        let ending;
+        try {
+          await deleting.query('begin');
+          await deleting.query('select from auth.accounts where id = $1 for update', [gone]);
+          ending = way === 'finished' ? finishTakeOvers(later({ hours: 168 })) : ways[way](child);
+          await expect.poll(() => lockWaits(db), { timeout: 4_000 }).toBe(1);
+          await deleting.query('delete from auth.accounts where id = $1', [gone]);
+          await deleting.query('commit');
+        } finally {
+          // Never back into the pool, in case its transaction is still open.
+          deleting.release(true);
+        }
+        expect(await ending, way).toBe(way === 'finished' ? undefined : true);
+        const kind = way === 'finished' ? 'child-took-over' : 'child-take-over-ended';
+        expect((await emailsTo(stays)).map((mail) => mail.kind)).toContain(kind);
+        expect(await db.$count(takeOvers, eq(takeOvers.accountId, child.id))).toBe(0);
+      }
+    }
+  });
+
+  it('is told in the app until it is seen, or is asked again, but not once it is done or suspended (§4)', async () => {
+    const { db } = context;
+    const untold = async (ended: (child: Awaited<ReturnType<typeof taking>>) => unknown) => {
+      const child = await taking();
+      expect(await takeOverEnded(db, child.id)).toBe(false);
+      await ended(child);
+      return { child, told: await takeOverEnded(db, child.id) };
+    };
+    const { child, told } = await untold(ways['stopped by the link']);
+    expect(told).toBe(true);
+    await sawTakeOverEnd(context, child.id);
+    expect(await takeOverEnded(db, child.id)).toBe(false);
+    const inApp = await untold(ways['stopped in the app']);
+    expect(inApp.told).toBe(true);
+    await started(inApp.child, (await linkFor(inApp.child.session)).token);
+    expect(await takeOverEnded(db, inApp.child.id)).toBe(false);
+    expect((await untold(ways['done after 7 days'])).told).toBe(false);
+    expect((await untold(ways.suspended)).told).toBe(false);
+  });
+
+  it('has its first pushes written at the moment it started, by which they still count', async () => {
+    const child = await taking();
+    const { db } = context;
+    const [open] = await db.select().from(takeOvers).where(eq(takeOvers.accountId, child.id));
+    for (const account of [child.id, ...child.guardians]) {
+      const pushes = await db
+        .select()
+        .from(accountPushes)
+        .where(eq(accountPushes.accountId, account));
+      expect(pushes.map(({ at }) => at)).toEqual([open?.startedAt]);
     }
   });
 

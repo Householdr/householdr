@@ -84,7 +84,7 @@
       <!-- The task as it is now, whose dates saving again replaces (ADR-0019 §5). -->
       <section aria-labelledby="current" class="flex flex-col gap-2 rounded-lg border p-4">
         <h2 id="current" class="font-semibold">{m['task.current']()}</h2>
-        <TaskDetails task={form.conflict.current} full locale={data.locale} />
+        <TaskDetails alone={data.alone} task={form.conflict.current} full locale={data.locale} />
       </section>
     {:else if fileProblem}
       <ErrorSummary

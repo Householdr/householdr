@@ -140,6 +140,18 @@ export async function reportTooYoung(tx: Transaction, clock: Clock, account?: st
     .where(and(inArray(takeOvers.accountId, young), isNull(takeOvers.reportedAt)));
 }
 
+/** Whether the app still has to tell the child of `account` that it ended (ADR-0043 §4). */
+export async function takeOverEnded(db: Database, account: string): Promise<boolean> {
+  return (
+    (await db.$count(accounts, and(eq(accounts.id, account), eq(accounts.takeOverEnded, true)))) > 0
+  );
+}
+
+/** The child of `account`, which is their own, has seen that it ended. */
+export async function sawTakeOverEnd({ db }: { db: Database }, account: string): Promise<void> {
+  await db.update(accounts).set({ takeOverEnded: false }).where(eq(accounts.id, account));
+}
+
 /**
  * Locks the households `account` is in until `tx` ends, by id, before the account itself, as
  * everything that needs both does.

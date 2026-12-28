@@ -35,7 +35,7 @@ describe('the layout data', () => {
       signOut: false,
       mayChangeChild: false,
       childrenStay: false,
-      becomesOwn: null,
+      ...{ becomesOwn: null, becomesOwnNoMore: false },
     });
   });
 
@@ -81,10 +81,8 @@ describe('the layout data', () => {
     const { db } = test.context;
     const child = await managedTestAccount(db);
     const taking = { ...session, accountId: child, managed: true };
-    const released = { ...flags, 'children-accounts': true };
-    const said = async (route: string, as: object = taking, on: object = released) =>
-      ((await loaded({ flags: on, session: as }, route)) as { becomesOwn: object | null })
-        .becomesOwn;
+    const said = async (route: string, as: object = taking) =>
+      ((await loaded({ flags, session: as }, route)) as { becomesOwn: object | null }).becomesOwn;
     expect(await said('/')).toBeNull();
     await db.$client.query(
       `insert into auth.take_overs (account_id, email, started_at)
@@ -94,10 +92,21 @@ describe('the layout data', () => {
     for (const route of ['/', '/households/[household]/plan', '/paused'])
       expect(await said(route), route).toEqual({ day: '2026-10-15', state: 'open' });
     expect(await said('/security')).toBeNull();
-    // Only the child themselves, and not before it is released (CODE-20).
+    // Only the child themselves, whatever the flags say, as the worker goes on with it too.
     expect(await said('/', session)).toBeNull();
     expect(await said('/', { ...session, managed: true })).toBeNull();
-    expect(await said('/', taking, flags)).toBeNull();
+    // Then that it ended, until they have seen it.
+    await db.$client.query('delete from auth.take_overs where account_id = $1', [child]);
+    await db.$client.query('update auth.accounts set take_over_ended = true where id = $1', [
+      child,
+    ]);
+    const ended = async (route: string, as: object = taking) =>
+      ((await loaded({ flags, session: as }, route)) as { becomesOwnNoMore: boolean })
+        .becomesOwnNoMore;
+    for (const route of ['/', '/paused']) expect(await ended(route), route).toBe(true);
+    expect(await ended('/security')).toBe(false);
+    expect(await ended('/', { ...session, managed: true })).toBe(false);
+    expect(await ended('/', { ...taking, managed: false })).toBe(false);
   });
 
   it('has a page that needs a session end with a button to sign out (ADR-0010 §6)', async () => {

@@ -4,6 +4,7 @@ import {
   managedChildrenOf,
   mayTakeOver,
   openTakeOver,
+  sawTakeOverEnd,
 } from '@householdr/application';
 import {
   accountAddress,
@@ -284,6 +285,10 @@ export const actions = {
     if (await stopTakeOver(context, session)) return { takeOver: 'stopped' as const };
     const open = await openTakeOver(context.db, session.accountId);
     return { takeOver: open ? ('only-link' as const) : ('not-open' as const) };
+  },
+  // The child has seen, on whatever page, that it ended (ADR-0043 §4).
+  sawTakeOverEnd: async ({ locals }) => {
+    await sawTakeOverEnd(await authContext(), formSession(locals).accountId);
   },
   // Sets a new password, or a first one, with a factor (ADR-0010 §2, ADR-0028 §3). It never comes
   // back into the page (ADR-0011 §6, clarification).

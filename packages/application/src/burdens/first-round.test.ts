@@ -16,7 +16,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHousehold } from '../households/create-household';
 import { membership } from '../households/membership';
 import { addTask } from '../tasks/add-task';
-import { settableClock } from '../testing';
+import { settableClock, settableFlags } from '../testing';
 import { answerComparison } from './answer-comparison';
 import { answerFirstRound, firstRounds, skipFirstRound, viewFirstRound } from './first-round';
 
@@ -177,6 +177,16 @@ describe('a member’s first round (ADR-0007 §4)', () => {
     expect(await viewFirstRound(head, {})).toEqual(nothing);
     expect(await answerFirstRound(head, { tasks: pair, harder: Ironing })).toEqual({ ok: true });
     expect(await answersIn(head.householdId)).toEqual([]);
+  });
+
+  it('is offered to someone alone only once someone joins (ADR-0036 §5)', async () => {
+    const founder = await founded();
+    const head = { ...founder, flags: settableFlags({ 'household-of-one': true }) };
+    await withTasks(head, 'Dishes', 'Ironing');
+    expect(await isFirstRoundOffered(head)).toBe(false);
+    expect(await isFirstRoundOffered(founder)).toBe(true);
+    await joined(head);
+    expect(await isFirstRoundOffered(head)).toBe(true);
   });
 
   it('asks another pair after a skip, which records nothing, also after an answer', async () => {
