@@ -105,10 +105,9 @@ const sent =
     for (const [name, value] of Object.entries(fields)) body.set(name, value);
     const request = new Request('https://householdr.example.org/', { method: 'POST', body });
     try {
-      return await actions[action]({
-        locals: { flags: {}, ...locals },
-        request,
-      } as unknown as Parameters<(typeof actions)[typeof action]>[0]);
+      return await actions[action]({ locals, request } as unknown as Parameters<
+        (typeof actions)[typeof action]
+      >[0]);
     } catch (thrown) {
       if (isHttpError(thrown)) return thrown.status;
       throw thrown;
@@ -348,10 +347,9 @@ const send = async (
   }
   const request = new Request('https://householdr.example.org/', { method: 'POST', body });
   try {
-    return await actions[action]({
-      locals: { flags: {}, ...locals },
-      request,
-    } as unknown as Parameters<(typeof actions)[typeof action]>[0]);
+    return await actions[action]({ locals, request } as unknown as Parameters<
+      (typeof actions)[typeof action]
+    >[0]);
   } catch (thrown) {
     if (isHttpError(thrown)) return thrown.status;
     throw thrown;

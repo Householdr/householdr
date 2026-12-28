@@ -229,7 +229,7 @@ describe('a chore done once next week has a plan', () => {
     expect(await told(h)).toEqual([]);
   });
 
-  it('is added to its published plan, which charges the new one only', async () => {
+  it('is added to its published plan, where only the new one counts', async () => {
     const h = await plannedHousehold(db);
     await h.sinceLastDone('Laundry', 30, every(3), '2026-10-14');
     await published(h, week1);
@@ -238,6 +238,8 @@ describe('a chore done once next week has a plan', () => {
     on(h, '2026-10-18');
     await done(h, week1, '2026-10-14');
     expect(await times(h, week2)).toEqual(['2026-10-14 done', '2026-10-21 open']);
+    on(h, '2026-10-21');
+    await done(h, week2, '2026-10-21');
     on(h, '2026-10-26');
     await settlePlanWeek(h.scheduler, { week: week2 });
     const changes = await h.inIt((tx) =>
@@ -246,7 +248,8 @@ describe('a chore done once next week has a plan', () => {
         .from(ledgerEntries)
         .where(eq(ledgerEntries.week, week2)),
     );
-    expect(changes.reduce((sum, { change }) => sum + change, 0)).toBeCloseTo(-30);
+    // Robin did its 30 points, of which Alex owes half.
+    expect(changes.map(({ change }) => change).toSorted((a, b) => a - b)).toEqual([-15, 15]);
   });
 
   it('is carried over into a plan that was published early', async () => {

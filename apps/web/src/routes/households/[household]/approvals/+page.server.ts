@@ -6,7 +6,6 @@ import {
 } from '@householdr/application';
 import { error, fail } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
-import { flagsOf } from '#lib/server/flags-of.js';
 import { nameOf } from '#lib/template-names.js';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -17,7 +16,7 @@ import type { Actions, PageServerLoad } from './$types';
 async function approvingContext(locals: App.Locals) {
   if (!locals.flags['child-approval'] || !locals.membership) error(404);
   const { db, clock } = await authContext();
-  return { db, clock, flags: flagsOf(locals), ...locals.membership };
+  return { db, clock, ...locals.membership };
 }
 
 /** Which children's tasks wait for approval, and those that wait now (ADR-0006 §4). */
