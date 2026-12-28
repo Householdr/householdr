@@ -140,7 +140,7 @@ async function tasksOf(tx: Transaction, { kind, memberId, swapId, given }: Subje
       closes: assignments.windowEnd,
       start: occurrences.windowStart,
       end: occurrences.windowEnd,
-      listedFor: occurrences.listedFor,
+      listedTo: occurrences.listedTo,
     })
     .from(assignments)
     .innerJoin(occurrences, eq(occurrences.id, assignments.occurrenceId))
@@ -149,8 +149,8 @@ async function tasksOf(tx: Transaction, { kind, memberId, swapId, given }: Subje
     .orderBy(asc(occurrences.windowStart), asc(tasks.name), asc(tasks.template));
   return rows
     .filter(
-      ({ id, member, version, listedFor }) =>
-        offered || (member === memberId && version === gave[id] && listedFor !== memberId),
+      ({ id, member, version, listedTo }) =>
+        offered || (member === memberId && version === gave[id] && !listedTo.includes(memberId)),
     )
     .map(({ name, template, timing, closes, start, end }) => ({
       name: taskNameOf({ name, template }),

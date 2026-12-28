@@ -104,7 +104,11 @@ export function useNotifications(
             until: dayTime(Date.parse(`${until}Z`), 'UTC', locale),
           }),
         );
-        return m['notifications.reminder']({ tasks: listOf(tasks, locale) });
+        const named = listOf(tasks, locale);
+        if (about.member === undefined) return m['notifications.reminder']({ tasks: named });
+        // Whose they are, as it is someone else who has them (ADR-0014 §2, clarification).
+        const member = about.member ?? m['activity.former-member']();
+        return m['notifications.reminder-of']({ member, tasks: named });
       }
     }
   };

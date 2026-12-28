@@ -153,7 +153,7 @@ export {
   unsubscribe,
   unsubscribeLinkWorks,
 } from './notifications/unsubscribe';
-export { type NotificationAbout, type PlanDays, type TaskWindow } from './notifications/about';
+export { type NotificationAbout, type PlanDays, type ReminderWindow } from './notifications/about';
 // The page a notification leads to, which the worker's push and the web app's list both need.
 export { leadsTo } from '@householdr/domain';
 export {

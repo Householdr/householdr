@@ -165,6 +165,6 @@ export async function closeHousehold(
     }
   }
   // The clean-up of what the morning e-mails' lists keep visits it no more (ADR-0012 §1).
-  await tx.update(occurrences).set({ listedFor: null }).where(isNotNull(occurrences.listedFor));
+  await tx.update(occurrences).set({ listedTo: [] }).where(ne(occurrences.listedTo, []));
   await tx.update(assignments).set({ unlistedOn: null }).where(isNotNull(assignments.unlistedOn));
 }

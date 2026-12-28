@@ -173,6 +173,25 @@ messages, re-engagement nudges ("we miss you"), and promotional **push** notific
 > ([ADR-0006](0006-plan-lifecycle-and-completion.md) §4). Nothing is sent if nothing it told of waits
 > any more. By e-mail, for whoever chose that, it joins the next morning e-mail (§5).
 
+> **Clarification (2026-12-28):** the reminder of a fixed task given to someone **without an
+> account** goes to that member's **guardians in the household** who have one, or, if there are
+> none, to the household's **heads** who do. It says whose task it is, so that it doesn't read as the
+> reader's own. For whoever gets it, it follows what §4 and §5 say of any reminder: the reader's own
+> choices, quiet hours and *I can't today*, the second one before the window closes, the morning
+> e-mail and the checks before it goes. Whose tasks they are stays part of it:
+>
+> - It comes to all of them at once, before the first of their quiet hours if it falls in any.
+> - Reminders due within 5 minutes come as one for each member whose tasks they are (§4,
+>   clarification), so a reader's own are never mixed with someone else's.
+> - Its push also waits while the member who has the task can't, as said for them (*I can't today*).
+> - A guardian who isn't a member of the household gets nothing from it, nor does someone who is no
+>   longer the guardian, or no longer a member, when it goes out.
+> - An account that is **suspended** gets nothing (clarification of 2026-12-23). It still counts, so
+>   the heads aren't told in its place, which would show that something is wrong with it.
+>
+> It tells nobody more than the plan does, which shows every member who has which task and by when.
+> Other notifications still go to members with an account only.
+
 ### 3. Preferences
 
 - Each member chooses, for each category, **how they receive it**: by push, by e-mail, both, or only

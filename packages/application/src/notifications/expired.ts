@@ -7,7 +7,7 @@ import {
   openHouseholds,
 } from '@householdr/db';
 import { householdDate } from '@householdr/domain';
-import { and, isNotNull, lt, lte } from 'drizzle-orm';
+import { and, isNotNull, lt, lte, ne } from 'drizzle-orm';
 import type { HouseholdsContext } from '../households/context';
 import { eachHousehold } from '../households/each-household';
 import { planningOf } from '../plans/planning';
@@ -52,10 +52,10 @@ export async function forgetListedReminders(
       const now = context.clock.now();
       await tx
         .update(occurrences)
-        .set({ listedFor: null })
+        .set({ listedTo: [] })
         .where(
           and(
-            isNotNull(occurrences.listedFor),
+            ne(occurrences.listedTo, []),
             lte(occurrences.windowEnd, new Date(now.epochMilliseconds)),
           ),
         );
