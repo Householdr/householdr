@@ -5,6 +5,7 @@ import {
   accessKeysSeen,
   accountSuspended,
   countAllowed,
+  refusedBy,
   type Database,
   type JobQueue,
 } from '@householdr/db';
@@ -165,6 +166,12 @@ export async function unseenAccessKeys(
   return keys.map(shown);
 }
 
+/** What refuses that a key was seen when the key, or the session, isn't there any more. */
+const gone = [
+  'access_keys_seen_key_id_access_keys_id_fk',
+  'access_keys_seen_session_id_sessions_id_fk',
+];
+
 const keysSeen = v.object({
   keys: v.pipe(v.array(v.pipe(v.string(), v.uuid())), v.maxLength(maxAccessKeys)),
 });
@@ -180,17 +187,22 @@ export async function seeAccessKeys(
 ): Promise<{ ok: true } | { ok: false; error: 'invalid' }> {
   const parsed = v.safeParse(keysSeen, input);
   if (!parsed.success) return { ok: false, error: 'invalid' };
-  await db
-    .insert(accessKeysSeen)
-    .select(
-      db
-        .select({ keyId: accessKeys.id, sessionId: sql<string>`${id}::uuid`.as('session_id') })
-        .from(accessKeys)
-        .where(
-          and(eq(accessKeys.accountId, accountId), inArray(accessKeys.id, parsed.output.keys)),
-        ),
-    )
-    .onConflictDoNothing();
+  try {
+    await db
+      .insert(accessKeysSeen)
+      .select(
+        db
+          .select({ keyId: accessKeys.id, sessionId: sql<string>`${id}::uuid`.as('session_id') })
+          .from(accessKeys)
+          .where(
+            and(eq(accessKeys.accountId, accountId), inArray(accessKeys.id, parsed.output.keys)),
+          ),
+      )
+      .onConflictDoNothing();
+  } catch (error) {
+    // A key, or the session, ended just then: there is nothing left to have seen, or nobody to tell.
+    if (!gone.some((constraint) => refusedBy(error, constraint))) throw error;
+  }
   return { ok: true };
 }
 

@@ -104,7 +104,12 @@ const withKey = async (input?: object) => {
 };
 
 const use = (secret: string) => accessKeyHolder(context, `Bearer ${secret}`);
-const works = async (secret: string) => (await use(secret)).ok;
+/** Whether a request with this key gets in; every one that doesn't gets the same answer (§4). */
+const works = async (secret: string) => {
+  const found = await use(secret);
+  if (!found.ok) expect(found).toEqual({ ok: false, error: 'unknown' });
+  return found.ok;
+};
 const emailsOf = async (id: string) =>
   (await context.db.select().from(accountEmails).where(eq(accountEmails.accountId, id))).map(
     ({ kind }) => kind,
@@ -366,6 +371,24 @@ describe('the notice that a key was made (ADR-0025 §2)', () => {
     await made(session, { name: 'Assistant' });
     expect(await unseenAccessKeys(context, session)).toMatchObject([{ name: 'Assistant' }]);
   });
+
+  it.each(['key', 'session'] as const)(
+    'is put away without an error as its %s ends (TEST-10)',
+    async (ending) => {
+      const { session } = await withKey();
+      const id = (await unseenAccessKeys(context, session))[0]?.id ?? '';
+      let seeing: ReturnType<typeof seeAccessKeys> | undefined;
+      await context.db.transaction(async (tx) => {
+        await (ending === 'key'
+          ? tx.delete(accessKeys).where(eq(accessKeys.id, id))
+          : tx.delete(sessions).where(eq(sessions.id, session.id)));
+        seeing = seeAccessKeys(context, session, { keys: [id] });
+        await expect.poll(() => lockWaits(context.db)).toBeGreaterThan(0);
+      });
+      expect(await seeing).toEqual({ ok: true });
+      expect(await context.db.$count(accessKeysSeen, eq(accessKeysSeen.keyId, id))).toBe(0);
+    },
+  );
 
   it('is only its holder’s to see, and what was seen goes with the key', async () => {
     const [one, other] = [await withKey(), await withKey()];
