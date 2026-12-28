@@ -268,10 +268,8 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       'offline-completions': false,
       'live-updates': true,
       'calendar-address': false,
-      'drag-in-draft': false,
       'choose-language': false,
       'choose-theme': false,
-      'household-of-one': false,
       'push-notifications': true,
       'morning-email': true,
       reminders: true,
@@ -293,10 +291,8 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       'offline-completions': false,
       'live-updates': true,
       'calendar-address': false,
-      'drag-in-draft': false,
       'choose-language': false,
       'choose-theme': false,
-      'household-of-one': false,
       'push-notifications': true,
       'morning-email': true,
       reminders: true,
@@ -652,26 +648,23 @@ describe('the guard (ADR-0017 §2)', () => {
       expect(locals.membership).toEqual({
         householdId: household,
         member: { id: member, role: 'head', hasAccount: true, twoFactor: false },
-        flags: { isOn: expect.any(Function) as unknown },
       });
     });
 
     it('leads from what is only about dividing to the household of one, until someone joins (ADR-0036 §2)', async () => {
       const { locals, household, member } = await founder();
-      const on = { ...locals, flags: { 'household-of-one': true } } as App.Locals;
-      const off = { ...locals, flags: { 'household-of-one': false } } as App.Locals;
       const dividing = ['balances', 'balances/[member]', 'shares', 'comparisons'].map(
         (page) => `${route}/${page}`,
       );
       for (const page of [...dividing, `${route}/comparisons/first`]) {
-        expect(await outcome(on, page, { household }), page).toBe(`→ /households/${household}`);
-        expect(await outcome(off, page, { household }), page).toBe(200);
+        expect(await outcome(locals, page, { household }), page).toBe(`→ /households/${household}`);
       }
-      expect(await outcome(on, `${route}/tasks`, { household })).toBe(200);
+      expect(await outcome(locals, `${route}/tasks`, { household })).toBe(200);
       const head = { id: member, role: 'head' as const, hasAccount: true, twoFactor: true };
       const context = { ...test.context, householdId: household, member: head };
       expect(await addAdult(context, { name: 'Kim' })).toMatchObject({ ok: true });
-      for (const page of dividing) expect(await outcome(on, page, { household }), page).toBe(200);
+      for (const page of dividing)
+        expect(await outcome(locals, page, { household }), page).toBe(200);
     });
 
     it('keeps the day a member last opened it (ADR-0012 §2, clarification)', async () => {

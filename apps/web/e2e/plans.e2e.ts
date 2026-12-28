@@ -286,7 +286,9 @@ test('shows heads what nobody could take, and why', async ({ page, accounts, acc
   await accounts.addTask(id, { name: 'Vacuum', duration: 30, frequency: 'weekly' });
   const today = Temporal.Now.plainDateISO('Europe/Brussels');
   const monday = today.subtract({ days: today.dayOfWeek - 1 }).add({ weeks: 1 });
-  await accounts.absent(id, account.email, monday.toString(), monday.add({ days: 6 }).toString());
+  const away: [string, string] = [monday.toString(), monday.add({ days: 6 }).toString()];
+  await accounts.absent(id, account.email, ...away);
+  await accounts.addProfile(id, 'Kim', { away });
   await accounts.draftNextWeek(id);
   await signIn(page, account, `/households/${id}`);
   await openPlan(page, id);
@@ -295,7 +297,7 @@ test('shows heads what nobody could take, and why', async ({ page, accounts, acc
   await expect(page.getByRole('heading', { level: 2, name: `Next week: ${days}` })).toBeVisible();
   const nobody = page.getByRole('region', { name: 'Not given to anyone' });
   await expect(nobody.getByRole('listitem')).toHaveText([
-    /^\s*Vacuum\s*Day\s*.+\s*Why\s*Nobody can do it then: everyone is away, or not allowed to do it\.\s*Move to someone else\s*Who does it\?\s*Robin \(you\)\s*Move\s*$/,
+    /^\s*Vacuum\s*Day\s*.+\s*Why\s*Nobody can do it then: everyone is away, or not allowed to do it\.\s*Move to someone else\s*Who does it\?\s*Robin \(you\)\s*Kim\s*Move\s*$/,
   ]);
   await expect(page.getByRole('region', { name: 'Robin (you)' })).toContainText(
     'Nothing this week.',
@@ -329,6 +331,7 @@ test('a head publishes only the draft they saw (ADR-0019 §5)', async ({
 }) => {
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await accounts.addProfile(id, 'Kim');
   await accounts.draftNextWeek(id);
   await signIn(page, account, `/households/${id}`);
   await openPlan(page, id);
@@ -362,6 +365,7 @@ for (const javaScriptEnabled of [true, false]) {
       await forceFlags(context, baseURL, { ...flags, 'live-updates': false });
       await accounts.addSecondFactor(account.email);
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
+      await accounts.addProfile(id, 'Kim');
       await accounts.draftNextWeek(id);
       await signIn(page, account, `/households/${id}`);
       await openPlan(page, id);

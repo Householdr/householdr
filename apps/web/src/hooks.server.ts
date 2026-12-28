@@ -16,7 +16,6 @@ import { paraglideMiddleware } from './lib/paraglide/server.js';
 import { authContext, checkOrigin, checkSessionSecret, checkTotpKeys } from './lib/server/auth';
 import { currentFlags } from './lib/server/current-flags';
 import { dividingRoutes } from './lib/server/dividing-routes';
-import { flagsOf } from './lib/server/flags-of';
 import { pageLanguage } from './lib/server/language';
 import { openRoutes } from './lib/server/open-routes';
 import { reportContact } from './lib/server/report-contact';
@@ -169,7 +168,7 @@ export const guard: Handle = async ({ event, resolve }) => {
       error(404);
     }
     if (member === 'paused') redirect(303, '/paused');
-    const membership = { householdId, member, flags: flagsOf(event.locals) };
+    const membership = { householdId, member };
     if (
       dividingRoutes.has(route ?? '') &&
       (await livesAlone({ ...(await authContext()), ...membership }))

@@ -134,7 +134,7 @@ export async function startHousehold(
   const { householdId } = context;
   return inHousehold(context.db, householdId, async (tx): Promise<StartHouseholdResult> => {
     // Locked, so a household starts once however many heads start it at the same moment.
-    const planning = await planningOf(tx, { lock: true, flags: context.flags });
+    const planning = await planningOf(tx, { lock: true });
     if (planning.firstWeek) return { ok: false, error: 'already-started' };
     if (!(await hasTasks(tx))) return { ok: false, error: 'no-tasks' };
     const now = context.clock.now();
@@ -161,7 +161,7 @@ export async function startHousehold(
     });
     if (planId === undefined) return { ok: true, when, firstWeek: week.start, drafted: false };
     // Alone, there is nobody to check it for: it is their plan at once (ADR-0036 §3).
-    if ((await onlyMemberOf(tx, context.flags)) !== undefined) {
+    if ((await onlyMemberOf(tx)) !== undefined) {
       await publishDraft(tx, { householdId, plan: planId, week, now, actor: context.member.id });
       return { ok: true, when, firstWeek: week.start, drafted: true };
     }

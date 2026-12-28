@@ -6110,6 +6110,10 @@
     "note": "On the page to delete a former member's profile.",
     "needsReview": ["nl"]
   },
+  "delete-former.logged-alone": {
+    "note": "As delete-former.logged, for someone who lives alone (ADR-0036 §2).",
+    "needsReview": ["nl"]
+  },
   "delete-former.guarded": {
     "note": "Like profile.guarded, for a former member, who isn't named. Shown instead of the button.",
     "needsReview": ["nl"]

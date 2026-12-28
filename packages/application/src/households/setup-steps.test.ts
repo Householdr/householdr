@@ -8,7 +8,7 @@ import { addTemplates } from '../tasks/add-templates';
 import { addAdult } from './add-adult';
 import { accountHouseholdList } from './membership';
 import { finishSetupStep, setupProgress } from './setup-steps';
-import { settableFlags, startWithTask } from '../testing';
+import { startWithTask } from '../testing';
 
 // Setting up resumes where the head left off (ADR-0007 §2, clarification), on a real database
 // (TEST-11).
@@ -62,12 +62,11 @@ describe('the steps of setting up (ADR-0007 §2, clarification)', () => {
   it('passes over who does what for someone alone, until someone joins (ADR-0036 §2)', async () => {
     const h = await inSetup();
     await h.inIt((tx) => tx.delete(members).where(eq(members.id, h.alex)));
-    const head = { ...h.head, flags: settableFlags({ 'household-of-one': true }) };
-    await finish(h, 2, head);
-    expect(await finish(h, 4, head)).toBe(7);
-    expect(await next(h, head)).toBe(7);
-    expect(await addAdult(head, { name: 'Sam' })).toMatchObject({ ok: true });
-    expect(await next(h, head)).toBe(6);
+    await finish(h, 2);
+    expect(await finish(h, 4)).toBe(7);
+    expect(await next(h)).toBe(7);
+    expect(await addAdult(h.head, { name: 'Sam' })).toMatchObject({ ok: true });
+    expect(await next(h)).toBe(6);
   });
 
   it('is kept for the household, so that any of its heads reads it and moves it on', async () => {

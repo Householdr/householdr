@@ -4,11 +4,19 @@ import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 // A household of one (ADR-0036): its pages leave out what is only about dividing, until someone
 // joins.
 
-const flags = { 'sign-in': true, onboarding: true, 'household-of-one': true };
+const flags = { 'sign-in': true, onboarding: true };
 
 test.beforeEach(async ({ context, baseURL }) => {
   await forceFlags(context, baseURL, flags);
 });
+
+/** Removes Kim, whose profile has nothing to keep, so that the head lives alone. */
+const removeKim = async (page: Page, household: string) => {
+  await page.goto(`/households/${household}`);
+  await page.getByRole('link', { name: 'Remove Kim' }).click();
+  await page.getByRole('button', { name: 'Remove Kim' }).click();
+  await expect(page).toHaveURL(new RegExp(`/households/${household}(\\?|$)`));
+};
 
 /** Checks that nothing scrolls sideways at 320 px, also with text at 200% (UI-16). */
 const expectFits = async (page: Page) => {
@@ -125,8 +133,6 @@ test('the pages of someone alone leave out what is about dividing, until someone
 
 test('a task saved by someone alone keeps how hard it is and who it is for (§2)', async ({
   page,
-  context,
-  baseURL,
   accounts,
   account,
 }) => {
@@ -146,14 +152,14 @@ test('a task saved by someone alone keeps how hard it is and who it is for (§2)
   const hard = page.getByLabel('How hard it is for your household', { exact: true });
 
   // As set before they lived alone.
-  await forceFlags(context, baseURL, { ...flags, 'household-of-one': false });
+  await accounts.addProfile(id, 'Kim');
   await signIn(page, account, `/households/${id}`);
   await openTask('Vacuum');
   await hard.fill('1.5');
   await who.getByLabel('Robin').selectOption('Never theirs');
   await save();
 
-  await forceFlags(context, baseURL, flags);
+  await removeKim(page, id);
   await openTask('Vacuum');
   await expect(who).toHaveCount(0);
   await expect(hard).toHaveCount(0);
@@ -198,21 +204,18 @@ const planAway = async (page: Page, form: string, from: number, to: number) => {
 
 test('someone alone plans time away in one list, with the household’s from before (§2)', async ({
   page,
-  context,
-  baseURL,
   accounts,
   account,
 }) => {
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   // As planned for everyone before they lived alone.
-  await forceFlags(context, baseURL, { ...flags, 'household-of-one': false });
+  await accounts.addProfile(id, 'Kim');
   await signIn(page, account, `/households/${id}`);
   await page.goto(`/households/${id}/availability`);
   await planAway(page, 'Plan time away together', 20, 25);
 
-  await forceFlags(context, baseURL, flags);
-  await page.goto(`/households/${id}`);
+  await removeKim(page, id);
   await page.getByRole('link', { name: 'Time away' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Time away');
   await planAway(page, 'Plan days away', 10, 12);
