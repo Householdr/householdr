@@ -624,30 +624,54 @@ function startedEmail(
   });
 }
 
-/** The e-mails to the new address about taking `accountId` over, while it is open, not sent yet. */
-const startedEmailsOf = (accountId: string) =>
-  and(
-    eq(accountEmails.accountId, accountId),
-    inArray(accountEmails.kind, [
-      ...(['take-over-started', 'take-over-checking', 'take-over-goes-ahead'] as const),
-    ]),
-  );
+/** The e-mail that taking `accountId` over started, not sent yet, whose link stops it. */
+const startedEmailOf = (accountId: string) =>
+  and(eq(accountEmails.accountId, accountId), eq(accountEmails.kind, 'take-over-started'));
 
-/** Holds those e-mails until `tx` ends, as ending it takes them before the links (`holds.ts`). */
-export async function holdStartedEmails(tx: Transaction, accountId: string) {
+/** Holds that e-mail until `tx` ends, as ending it takes it before the link (`holds.ts`). */
+export async function holdStartedEmail(tx: Transaction, accountId: string) {
   await tx
     .select({ id: accountEmails.id })
     .from(accountEmails)
-    .where(startedEmailsOf(accountId))
+    .where(startedEmailOf(accountId))
     .for('update');
 }
 
-/** Drops the links to stop taking `accountId` over, and before them the e-mails they'd go out with. */
+/** Drops the link to stop taking `accountId` over, and before it the e-mail it would go out with. */
 export async function forgetStopLinks(tx: Transaction, accountId: string) {
-  await tx.delete(accountEmails).where(startedEmailsOf(accountId));
+  await tx.delete(accountEmails).where(startedEmailOf(accountId));
   await tx
     .delete(verifications)
     .where(and(eq(verifications.purpose, 'take-over-stop'), eq(verifications.value, accountId)));
+}
+
+/** That it is being checked, or goes ahead: what is no longer so once it ended. */
+export const checkEmails = ['take-over-checking', 'take-over-goes-ahead'] as const;
+/** What is written about a take-over while the account is held, and has no link that stops it. */
+const heldEmails = [...checkEmails, 'take-over-ended', 'took-over'] as const;
+
+/**
+ * Drops the account's e-mails not sent yet, before the account is held (`holds.ts`), except those that
+ * are written while it is. Someone else could write one of those after this passed: whoever then dropped
+ * it before holding the account would keep out who holds that and comes for it (`forgetHeldEmails`).
+ */
+export async function forgetUnsentEmails(tx: Transaction, accountId: string) {
+  await tx
+    .delete(accountEmails)
+    .where(
+      and(eq(accountEmails.accountId, accountId), notInArray(accountEmails.kind, [...heldEmails])),
+    );
+}
+
+/** Drops those that are written while the account is held, by who holds it. */
+export async function forgetHeldEmails(
+  tx: Transaction,
+  accountId: string,
+  kinds: readonly (typeof heldEmails)[number][] = heldEmails,
+) {
+  await tx
+    .delete(accountEmails)
+    .where(and(eq(accountEmails.accountId, accountId), inArray(accountEmails.kind, kinds)));
 }
 
 /** Which links to confirm a new address are the account's. */

@@ -183,6 +183,7 @@ async function takeOver(
     'goes-ahead': `it becomes the child's own on ${result.day}`,
     done: "it is the child's own now",
     ended: 'it ended, and the account stays as it was',
+    deleted: 'which was deleted just now, so there is nothing left to do',
   };
   return {
     ok: true,

@@ -86,7 +86,9 @@ const on = {
   'offline-completions': false,
   'live-updates': true,
   'calendar-address': false,
+  'unassign-in-draft': false,
   'choose-language': false,
+  'choose-theme': false,
   'push-notifications': true,
   'morning-email': true,
   reminders: true,
@@ -1201,6 +1203,26 @@ describe('a child who takes over their account on the security page (ADR-0010 §
     expect((await unseen()).rowCount).toBe(1);
     await submit('sawTakeOverEnd', session, {}, on);
     expect((await unseen()).rowCount).toBe(0);
+  });
+
+  it('leads a guardian to where they see it, also while nothing is released (ADR-0043 §3)', async () => {
+    const guardian = await signedIn();
+    const session = await child();
+    const { db } = test.context;
+    await db.$client.query(
+      'insert into auth.account_guardians (child_id, guardian_id) values ($1, $2)',
+      [session.accountId, guardian.accountId],
+    );
+    const leads = async (flags: Record<string, boolean>) =>
+      (await loadFor({ session: guardian, flags })).guards;
+    expect(await leads(released)).toBe(true);
+    expect(await leads(on)).toBe(false);
+    await db.$client.query(
+      `insert into auth.take_overs (account_id, email, started_at)
+       values ($1, 'mia-led@example.org', '2026-10-08T10:00:00Z')`,
+      [session.accountId],
+    );
+    expect(await leads(on)).toBe(true);
   });
 
   it('says that it is being checked, and stops it only until that is done (ADR-0043 §2, §3)', async () => {

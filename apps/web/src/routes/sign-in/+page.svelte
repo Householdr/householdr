@@ -1,4 +1,5 @@
 <script lang="ts">
+  import AccessibilityLink from '#lib/components/AccessibilityLink.svelte';
   import type { SubmitFunction } from '$app/forms';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
@@ -145,6 +146,7 @@
       {m['sign-in.create-household']()}
     </a>
   {/if}
+  <AccessibilityLink href={data.accessibility} />
   {#if data.flags['choose-language']}
     <LanguageChoice action={onTheWayBack(resolve('/language'), page.url)} current={data.language} />
   {/if}

@@ -159,6 +159,34 @@ describe('the devices of a guardian’s children', () => {
     });
   });
 
+  it('aren’t released: only that a child takes the account over, to report (CODE-20, ADR-0043 §3)', async () => {
+    const robin = await adult();
+    const { child, session } = await mia(robin);
+    const off = { ...released, 'children-accounts': false };
+    expect(await given(load, robin, {}, off)).toBe(404);
+    await context.db.$client.query(
+      `insert into auth.take_overs (account_id, email, started_at)
+       values ($1, 'mia@example.org', '2026-10-08T10:00:00Z')`,
+      [child],
+    );
+    const nothing = { children: [], requests: [] };
+    expect(await given(load, robin, {}, off)).toMatchObject({
+      ...nothing,
+      takingOver: [{ id: child, state: 'open' }],
+    });
+    expect(await given(load, await adult(), {}, off)).toBe(404);
+    expect(await given(actions.reportTakeOver, await adult(), { child }, off)).toBe(403);
+    expect(await given(actions.reportTakeOver, robin, { child }, off)).toEqual({
+      done: 'take-over-reported',
+    });
+    expect(await given(load, robin, {}, off)).toMatchObject({
+      ...nothing,
+      takingOver: [{ id: child, state: 'checking' }],
+    });
+    const device = { child, session: session.id };
+    expect(await given(actions.signOutDevice, robin, device, off)).toBe(404);
+  });
+
   it('come with what the guardians decide together, to answer or withdraw (ADR-0033)', async () => {
     const [robin, sam] = [await adult(), await adult()];
     for (const { id } of [robin, sam]) {
