@@ -1,5 +1,7 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
+  import { page } from '$app/state';
+  import { onTheWayBack } from '#lib/after-sign-in.js';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import QrCode from '#lib/components/QrCode.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
@@ -49,21 +51,21 @@
       <dd><code class="text-2xl font-semibold tracking-wider">{data.asked.code}</code></dd>
     </dl>
     <p>{m['device.valid']()}</p>
-    <form method="POST" action="?/collect" use:enhance>
+    <form method="POST" action={onTheWayBack('?/collect', page.url)} use:enhance>
       <Button type="submit" class="w-full">{m['device.continue']()}</Button>
     </form>
-    <form method="POST" action="?/ask" use:enhance>
+    <form method="POST" action={onTheWayBack('?/ask', page.url)} use:enhance>
       <Button type="submit" variant="outline" class="w-full">{m['device.new-code']()}</Button>
     </form>
   {:else}
     <p>{m['device.intro']()}</p>
-    <form method="POST" action="?/ask" use:enhance>
+    <form method="POST" action={onTheWayBack('?/ask', page.url)} use:enhance>
       <Button type="submit" class="w-full">{m['device.show-code']()}</Button>
     </form>
   {/if}
 
   <a
-    href={resolve('/sign-in')}
+    href={onTheWayBack(resolve('/sign-in'), page.url)}
     class="flex min-h-11 items-center self-start underline underline-offset-4"
   >
     {m['device.other-way']()}

@@ -3,7 +3,7 @@
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
-  import { afterSignIn } from '#lib/after-sign-in.js';
+  import { afterSignIn, onTheWayBack } from '#lib/after-sign-in.js';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { Input } from '#lib/components/ui/input/index.js';
@@ -22,7 +22,7 @@
    */
   async function signInWithPasskey() {
     if (await passkeys.sign('/sign-in/passkey'))
-      await goto(resolve(afterSignIn(page.url)), { refreshAll: true });
+      await goto(afterSignIn(page.url), { refreshAll: true });
     else if (passkeys.outcome === 'suspended') await goto(resolve('/suspended'));
   }
 
@@ -102,14 +102,14 @@
   </form>
 
   <a
-    href={resolve('/sign-in/device')}
+    href={onTheWayBack(resolve('/sign-in/device'), page.url)}
     class="flex min-h-11 items-center self-start underline underline-offset-4"
   >
     {m['sign-in.device']()}
   </a>
   {#if data.flags['password-reset']}
     <a
-      href={resolve('/forgot-password')}
+      href={onTheWayBack(resolve('/forgot-password'), page.url)}
       class="flex min-h-11 items-center self-start underline underline-offset-4"
     >
       {m['sign-in.forgot-password']()}
