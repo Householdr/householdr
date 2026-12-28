@@ -41,32 +41,39 @@ A JSON API under **`/api/v1`**, on every instance, in the free core:
 | `PUT /api/v1/tasks/{id}/done` | Marks one of them done, by you |
 | `DELETE /api/v1/tasks/{id}/done` | Undoes that |
 
-- A task has an id, its name, when it can be done, its household's name, and whether it is open or done
-  by you. As in the calendar, it **never** has another member's name, points, balances or why you got it.
-  One that someone else did for you is left out, and so are draft plans.
+- A task has an id, its name, when it can be done and its household's name. As in the calendar, it
+  **never** has another member's name, points, balances or why you got it, and draft plans are left out.
+- **A key that only reads** (§2) gets exactly what the calendar shows: not whether or when a task was done.
+  Marking and undoing are refused for it. A key that may mark tasks done also gets whether each is open or
+  done by you, never when. For that key, a task that someone else did for you is left out.
 - Marking done is the same tap as in the app, with the same rules (ADR-0006 §4): it is credited to you
   only. Undoing works for what you alone did and logged yourself, within the plan week. Doing either
   twice changes nothing more.
-- Any other task, whoever's it is, gives the same "not found" as one that doesn't exist.
+- Any other task, whoever's it is, gives the same "not found" as one that doesn't exist. So does a task in
+  a household that you left, or that is closed or paused.
 - Each route calls one use case, which decides what is allowed. Errors are the use cases' codes, never
   translated text. A version only grows; a breaking change is a new version.
 
 ### 2. An access key that you make yourself
 
-On your account page you can make an **access key**, and paste it into your tool. The tool sends it in the
+On the security page you can make an **access key**, and paste it into your tool. The tool sends it in the
 `Authorization` header.
 
-- You give it a name ("Kitchen screen") and choose what it may do: **read**, or **read and mark done**.
-  Read is chosen beforehand. You can have up to 5.
+- You give it a name ("Kitchen screen") and choose what it may do. It only **reads**, unless you
+  choose that it may also **mark tasks done and undo that**. You can have up to 5.
 - It holds a random secret, shown once. We store only its **hash**, with the name, the choice and the day
   it was made.
 - Making one needs a sign-in in the last 10 minutes, and waits during the 7 days after a recovery with a
   code. The account gets a security e-mail, without the key.
+- An e-mail is easy to miss, so the app also shows a notice: on every device that is signed in, until it
+  was seen on that device. It leads to the security page, which lists the keys with their name, what each
+  may do, and from when until when it works.
 - It works until you end it on that page, and for **one year at most**, like a session (ADR-0037 §2). The
   page shows until when.
 - It also ends whenever the calendar address does: when all other devices are signed out at once, by you,
-  by turning two-factor on, by a recovery or its undoing, or by a suspension. The security page says so.
-  Deleting the account deletes it.
+  by turning two-factor on, by a recovery or its undoing, or by a suspension. Unlike the address, it ends
+  when you **change your password** too. Signing out one device leaves it. The security page says all of
+  this. Deleting the account deletes it.
 - **A key is not a way into the account.** It opens the three requests above and nothing else: no page,
   no settings, no sign-in, no export, and no head's or guardian's powers, whoever made it.
 
@@ -75,20 +82,29 @@ On your account page you can make an **access key**, and paste it into your tool
 Accounts of people **18 or older**, exactly as for the calendar address (ADR-0041 §3): a managed account
 only once its person is 18 **and** has taken it over. This is looked at on every request.
 
-Before the button, the page says in full: whoever has the key can do what you chose; the tool, and the
-company behind it, will know your tasks; that company can be outside Europe, where your data may be less
-well protected; we have no contract with it; and a key is for a tool only you use, not for an account
-you share at work. The button says that the person **agrees**, as for the calendar.
+Before the button, the page says in full:
+
+- Whoever has the key can do what you chose.
+- The tool, and the company behind it, will know your tasks. That can be an AI company. It can be outside
+  Europe, where your data may be less well protected, and we have no contract with it.
+- An AI assistant acts on what it reads, and others in your household typed some of those task names. It
+  can get things wrong, so check what it did.
+- Use a key only in a tool of your own. In a work account, everyone there may be able to use it.
+
+The button says that the person **agrees**, as for the calendar.
 
 ### 4. Requests
 
 - The key is read from the header only, never from the address, and never appears in a log. These routes
   don't look at cookies, and send no permission for other websites to call them from a browser.
 - A key that ended, never existed or belongs to a suspended account gives the same `401`. A household you
-  left, or that is closed or paused, is gone from the list at once.
-- A request doesn't count as using the account or opening the household.
+  left, or that is closed or paused, is gone from the list at once. Answers are never cached.
+- No request, also not one that marks a task done, counts as using the account or opening the household
+  ([ADR-0012](0012-privacy-and-data-protection.md) §5).
 - The proxy limits requests, as everywhere ([ADR-0031](0031-the-proxy-limits-requests-in-general.md)).
-  Only making a key has a limit of its own, the calendar address's.
+  Besides, the app allows **300 requests an hour for each key**, for the API and MCP together, and answers
+  `429` above that. The proxy can't tell keys apart, and a screen that asks every minute stays far below
+  it. Making a key has the calendar address's limit.
 
 ### 5. Not in the first version
 
@@ -124,19 +140,20 @@ Each needs an ADR of its own that says who asked for it.
 ## Consequences
 
 - **New personal data** (ADR-0012 §2): a key's hash, name, choice and day, account data on the basis of
-  the contract, kept until the key ends. *Download my data* lists the keys without the secret.
+  the contract, kept until the key ends. With it go the devices on which its notice was seen, and the count
+  for the limit. *Download my data* lists the keys without the secret.
 - ADR-0012 §8 gains the tool a member chooses. The privacy policy says it before the flag goes on.
-- ADR-0014 §2 gains the security e-mail "an access key was made".
+- ADR-0014 §2 gains the security e-mail and the notice "an access key was made".
 - The leave page mentions the keys, as it does the calendar address.
-- No new dependency. One migration, for the keys' table.
+- No new dependency. One migration, for the keys and their notice.
 - Pull requests, all behind one release flag, off by default:
 
   | | What | Size |
   |---|---|---|
-  | 1 | Keys: the table, making, checking and ending them, everywhere the calendar address ends | Medium |
+  | 1 | Keys: the table, making, checking, limiting and ending them (§2) | Medium |
   | 2 | `GET /api/v1/tasks`, on what the calendar already reads | Small |
   | 3 | Marking done and undoing | Medium |
-  | 4 | The account page, the security e-mail, the export and the leave page, in every language | Large |
+  | 4 | The security page, the security e-mail and the notice, the export and the leave page, in every language | Large |
   | 5 | The documentation of the API, and the privacy policy's text | Small |
 
   The MCP server comes after these ([ADR-0026](0026-mcp-server.md)).

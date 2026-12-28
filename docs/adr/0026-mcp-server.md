@@ -29,7 +29,7 @@ The web app serves MCP at **`/mcp`**, in the free core, on every instance.
 
 - Each tool calls the use case directly, not the API. What it may do and show is ADR-0025's, without
   exception.
-- A key that only reads shows only the first tool.
+- A key that only reads shows only the first tool, and calling another with it is refused too.
 - Tools only: no resources, prompts, or requests from us to the assistant.
 
 ### 2. The same access key
@@ -38,7 +38,8 @@ The web app serves MCP at **`/mcp`**, in the free core, on every instance.
   where a key ends, and is made on the same page.
 - That works in assistants that let you enter a key for a server. Claude does. ChatGPT, on 28 December
   2026, offers only OAuth or no sign-in at all, so it can't connect yet. The page says which kind of
-  assistant works, without promising brands.
+  assistant works, without promising brands, and that a key belongs only in a connector
+  of your own (ADR-0025 §3).
 - The specification makes authorisation optional, and asks servers that offer it over HTTP to use OAuth.
   We don't claim to: `/mcp` publishes no OAuth metadata. If an "Allow" button comes (ADR-0025 §5), it
   serves both.
@@ -50,14 +51,20 @@ The web app serves MCP at **`/mcp`**, in the free core, on every instance.
 - Names that members typed are data: each is a field of its own in the result, and never part of a tool's
   name or description.
 - The tools that change something are marked, so an assistant can ask you first. Whether it does is up to
-  the assistant, and we can't check it. That is why the most it can do is mark your own tasks done, which
-  you can undo.
+  the assistant, and we can't check it. That is why the most our tools let it do is mark your own tasks
+  done, which you can undo. What it does with other tools is outside our reach.
+- The page says before a key is made that an assistant acts on what it reads, and that others in the
+  household typed some of those task names (ADR-0025 §3).
 
 ### 4. The protocol
 
 - The current version, 2026-07-28, where each request stands on its own and nothing is kept between two.
   The official SDK also answers older clients that way, and we leave that on.
-- As the specification requires, a request from another website's page is refused, by its `Origin`.
+- As the specification requires, a request from another website's page is refused, by its `Origin`. The SDK
+  leaves that check and the key to us, so both are ours to build and test.
+- The specification also asks for a limit on tool calls. Each request counts for the key's limit (ADR-0025
+  §4).
+- The list of tools differs for each key, so it is marked private, and answers are never cached.
 
 ## Alternatives considered
 
