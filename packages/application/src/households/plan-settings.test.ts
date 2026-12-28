@@ -438,6 +438,29 @@ describe('another day for weeks to start on (ADR-0006 §1, clarifications)', () 
     expect(days).toHaveLength(28);
   });
 
+  it('plans a monthly task that waited for a quiet week, also when its next date comes late in the odd week (ADR-0004 §4)', async () => {
+    const h = await household({ started: '2026-11-02' });
+    await h.task('Fridge', 30, 'monthly', '2026-11-08');
+    const busy = ['2026-11-02', '2026-11-09', '2026-11-16', '2026-11-23'];
+    for (const week of busy) {
+      await h.oneOff('Paint', 300, week);
+      await plan(h, week);
+    }
+    at(h, '2026-11-24T08:00:00Z');
+    // The next one, of Tuesday 8 December, is on the ninth day of the odd week.
+    await startOn(h, 4);
+    expect(await oddWeek(h)).toEqual(['2026-11-30', '2026-12-10', false]);
+    const fridge = async (week: string) => {
+      await plan(h, week);
+      const rows = (await h.plan(week))?.rows ?? [];
+      return rows.filter(({ task }) => task === 'Fridge').map(({ date }) => date);
+    };
+    expect(await fridge('2026-11-30')).toEqual(['2026-11-08']);
+    at(h, '2026-12-01T08:00:00Z');
+    await h.doEverything('2026-11-30');
+    expect(await fridge('2026-12-10')).toEqual(['2026-12-08']);
+  });
+
   it('counts days away and “since last done” over the odd week’s own days', async () => {
     const h = await household();
     await h.sinceLastDone('Bathroom', 30, { count: 12, unit: 'days' }, '2026-10-20');

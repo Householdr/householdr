@@ -2883,7 +2883,7 @@
     "needsReview": ["nl"]
   },
   "plan.done-on": {
-    "note": "{day} in 'Done {day} by …' earlier this plan week. {weekday} is the day of the week, such as 'Monday'.",
+    "note": "{day} in 'Done {day} by …' earlier this plan week. {weekday} is the day of the week, such as 'Monday', or with its date, such as 'Monday 12 October', when it was seven days ago or more, in a week that is longer because the household's weeks start on another day.",
     "needsReview": ["nl"]
   },
   "activity.away-added": {

@@ -306,13 +306,19 @@ export function usePlan(
   const doneOf = (done: NonNullable<ItemData['completion']>, task: string, day: string) => {
     const { timeZone, locale } = data();
     const doers = names(done.doers);
-    // Today, yesterday, or which day of this plan week (ADR-0008 §6, clarification).
+    // Today, yesterday, or which day of this plan week (ADR-0008 §6, clarification), with its date
+    // where a longer week (ADR-0006 §1) has that weekday twice.
     const when =
       done.when === 'today'
         ? m['plan.done-today']()
         : done.when === 'yesterday'
           ? m['plan.done-yesterday']()
-          : m['plan.done-on']({ weekday: weekdayOn(done.day, locale) });
+          : m['plan.done-on']({
+              weekday:
+                done.when === 'some-days-ago'
+                  ? weekdayOn(done.day, locale)
+                  : weekDay(done.day, locale),
+            });
     // The sentence around the day, so the day alone carries the tooltip.
     const time = done.at === null ? null : timeOf(done.at, timeZone, locale);
     // Alone, that they did it themselves says nothing (ADR-0036 §2); a former member still shows.

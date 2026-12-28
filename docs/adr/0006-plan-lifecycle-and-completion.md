@@ -41,6 +41,12 @@ lengthened to reach the new start day, and its fair portions are computed over i
 > over and settled ([ADR-0002](0002-balance-ledger.md) §1), and the household's settings say from when
 > it can. So there is one change of start day at a time.
 
+> **Clarification (2026-12-29):** where a transition week is longer than seven days, a **floating**
+> occurrence ([ADR-0004](0004-recurrence-schedules.md) §4) whose date falls after its first seven days starts
+> floating in the week after it, and the occurrence before it floats to the end of the transition
+> week. That one may have waited for a quiet week in the days the transition week took over, so it
+> is planned there at the latest, and the next one after it.
+
 ### 2. Draft and publish
 
 | Step | When (default, configurable per household) | What happens |
