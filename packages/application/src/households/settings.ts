@@ -101,7 +101,7 @@ type ChangeHouseholdSettingsResult =
  * value (ADR-0018 §5); a new country's consent age applies from then on (ADR-0010 §9).
  */
 export async function changeHouseholdSettings(
-  context: HouseholdContext,
+  context: HouseholdContext & { flags?: Flags },
   input: unknown,
 ): Promise<ChangeHouseholdSettingsResult> {
   if (!can(context.member, { action: 'household.settings' })) {
