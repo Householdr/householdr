@@ -44,7 +44,7 @@ export async function setupProgress(
     if (!household) throw new Error('The household of a member is gone.');
     if (household.firstPlanWeek !== null) return { ok: false, error: 'already-started' };
     if (!maySetUp(context)) return { ok: false, error: 'not-allowed' };
-    const tasks = await setupTasks(tx, context);
+    const tasks = await setupTasks(tx);
     return { ok: true, next: resumeAt(household.reached, tasks), tasks };
   });
 }
@@ -74,7 +74,7 @@ export async function finishSetupStep(
       .for('no key update');
     if (!household) throw new Error('The household of a member is gone.');
     if (household.firstPlanWeek !== null) return { ok: false, error: 'already-started' };
-    const tasks = await setupTasks(tx, context);
+    const tasks = await setupTasks(tx);
     const reached = reachedAfter(step, household.reached, tasks);
     await reachSetupStep(tx, householdId, reached);
     return { ok: true, next: resumeAt(reached, tasks) };

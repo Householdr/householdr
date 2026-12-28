@@ -4,11 +4,19 @@ import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 // A household of one (ADR-0036): its pages leave out what is only about dividing, until someone
 // joins.
 
-const flags = { 'sign-in': true, onboarding: true, 'household-of-one': true };
+const flags = { 'sign-in': true, onboarding: true };
 
 test.beforeEach(async ({ context, baseURL }) => {
   await forceFlags(context, baseURL, flags);
 });
+
+/** Removes Kim, whose profile has nothing to keep, so that the head lives alone. */
+const removeKim = async (page: Page, household: string) => {
+  await page.goto(`/households/${household}`);
+  await page.getByRole('link', { name: 'Remove Kim' }).click();
+  await page.getByRole('button', { name: 'Remove Kim' }).click();
+  await expect(page).toHaveURL(new RegExp(`/households/${household}(\\?|$)`));
+};
 
 /** Checks that nothing scrolls sideways at 320 px, also with text at 200% (UI-16). */
 const expectFits = async (page: Page) => {
@@ -125,8 +133,6 @@ test('the pages of someone alone leave out what is about dividing, until someone
 
 test('a task saved by someone alone keeps how hard it is and who it is for (§2)', async ({
   page,
-  context,
-  baseURL,
   accounts,
   account,
 }) => {
@@ -146,14 +152,14 @@ test('a task saved by someone alone keeps how hard it is and who it is for (§2)
   const hard = page.getByLabel('How hard it is for your household', { exact: true });
 
   // As set before they lived alone.
-  await forceFlags(context, baseURL, { ...flags, 'household-of-one': false });
+  await accounts.addProfile(id, 'Kim');
   await signIn(page, account, `/households/${id}`);
   await openTask('Vacuum');
   await hard.fill('1.5');
   await who.getByLabel('Robin').selectOption('Never theirs');
   await save();
 
-  await forceFlags(context, baseURL, flags);
+  await removeKim(page, id);
   await openTask('Vacuum');
   await expect(who).toHaveCount(0);
   await expect(hard).toHaveCount(0);
@@ -186,35 +192,33 @@ test('someone alone sets up without choosing who does what (§2)', async ({
   await expect(page).toHaveURL(`/households/${id}/tasks`);
 });
 
-test('someone alone plans time away in one list, with the dates that were their own (§2)', async ({
+/** Plans days away in the form named `form`, that many days from now. */
+const planAway = async (page: Page, form: string, from: number, to: number) => {
+  const today = Temporal.Now.plainDateISO('Europe/Brussels');
+  const fields = page.locator('form').filter({ has: page.getByRole('group', { name: form }) });
+  await fields.getByLabel('First day').fill(today.add({ days: from }).toString());
+  await fields.getByLabel('Last day').fill(today.add({ days: to }).toString());
+  await fields.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(page.getByText('The days away are added.')).toBeVisible();
+};
+
+test('someone alone plans time away in one list, with the household’s from before (§2)', async ({
   page,
-  context,
-  baseURL,
   accounts,
   account,
 }) => {
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
-  const today = Temporal.Now.plainDateISO('Europe/Brussels');
-  const plan = async (from: number, to: number) => {
-    const form = page.getByRole('group', { name: 'Plan days away' });
-    await form.getByLabel('First day').fill(today.add({ days: from }).toString());
-    await form.getByLabel('Last day').fill(today.add({ days: to }).toString());
-    await page.getByRole('button', { name: 'Add', exact: true }).last().click();
-    await expect(page.getByText('The days away are added.')).toBeVisible();
-  };
-
-  // As planned for themselves before they lived alone.
-  await forceFlags(context, baseURL, { ...flags, 'household-of-one': false });
+  // As planned for everyone before they lived alone.
+  await accounts.addProfile(id, 'Kim');
   await signIn(page, account, `/households/${id}`);
   await page.goto(`/households/${id}/availability`);
-  await plan(20, 25);
+  await planAway(page, 'Plan time away together', 20, 25);
 
-  await forceFlags(context, baseURL, flags);
-  await page.goto(`/households/${id}`);
+  await removeKim(page, id);
   await page.getByRole('link', { name: 'Time away' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Time away');
-  await plan(10, 12);
+  await planAway(page, 'Plan days away', 10, 12);
   const days = page.getByRole('list', { name: 'Planned' }).getByRole('listitem');
   await expect(days).toHaveCount(2);
   await expect(page.getByRole('button', { name: 'I can’t' })).toHaveCount(0);
@@ -222,11 +226,31 @@ test('someone alone plans time away in one list, with the dates that were their 
   await expectFits(page);
   await expectAccessible(page, 'time away, alone');
 
-  // By first day: the household's, then their own from before.
+  // By first day: their own, then the household's from before.
   for (const left of [1, 0]) {
     await days.last().getByRole('button', { name: 'Remove' }).click();
     await expect(page.getByText('The days away are removed.')).toBeVisible();
     await expect(days).toHaveCount(left);
   }
+  await expect(page.getByText('No days away planned.')).toBeVisible();
+
+  // What they plan alone is their own, once someone joins (§2, clarification).
+  await planAway(page, 'Plan days away', 10, 12);
+  await accounts.addProfile(id, 'Kim');
+  await page.reload();
+  await expect(page.getByRole('list', { name: /\(you\)$/ }).getByRole('listitem')).toHaveCount(1);
+  await expect(page.getByRole('list', { name: 'The whole household' })).toHaveCount(0);
+});
+
+test('someone alone plans time away without two factors too (§2, TEST-4)', async ({
+  page,
+  accounts,
+  account,
+}) => {
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await signIn(page, account, `/households/${id}`);
+  await page.goto(`/households/${id}/availability`);
+  await planAway(page, 'Plan days away', 10, 12);
+  await page.getByRole('button', { name: 'Remove' }).click();
   await expect(page.getByText('No days away planned.')).toBeVisible();
 });

@@ -30,11 +30,18 @@
     return '';
   };
 
-  /** Every date someone alone is away, planned as theirs or as the household's, by first day. */
+  /**
+   * What someone alone has planned, by first day: their own dates, and those of the household from
+   * when there were others, which count the same (ADR-0036 §2).
+   */
+  const own = $derived(data.members.find(({ id }) => id === data.you));
   const timeAway = $derived(
     [
-      ...data.household.periods,
-      ...data.members.flatMap(({ absences }) => absences.map((days) => ({ ...days, own: true }))),
+      ...(own?.absences ?? []),
+      ...data.household.periods.map((days) => ({
+        ...days,
+        removal: data.household.mayManage ? { remove: '?/removeAway', removing: 'period' } : null,
+      })),
     ].toSorted((a, b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to)),
   );
 </script>
@@ -54,24 +61,23 @@
   </div>
 
   {#if data.alone}
-    <!-- Their own dates and the household's are the same for someone alone (ADR-0036 §2). -->
-    <section aria-labelledby="away-household" class="flex flex-col gap-4">
+    <!-- New dates are their own, so that they are only theirs once someone joins (ADR-0036 §2). -->
+    <section aria-labelledby="away-{data.you}" class="flex flex-col gap-4">
       <DaysAway
-        owner="household"
+        owner={data.you}
         heading={m['availability.planned-alone']()}
         periods={timeAway}
-        mayManage={data.household.mayManage}
+        mayManage={own?.mayManage ?? false}
         actions={{
-          add: '?/addAway',
-          remove: '?/removeAway',
-          removing: 'period',
-          own: { remove: '?/remove', removing: 'absence' },
+          add: '?/add',
+          remove: '?/remove',
+          removing: 'absence',
           legend: m['availability.plan'](),
           none: m['availability.none'](),
         }}
-        refused={refusedFor('household')}
-        status={statusOf('household')}
-        values={valuesOf('household')}
+        refused={refusedFor(data.you)}
+        status={statusOf(data.you) || statusOf('household')}
+        values={valuesOf(data.you)}
         plannable={data.plannable}
         attempt={form}
         locale={data.locale}
