@@ -491,7 +491,7 @@ describe('a report and every way on or out, in every order (ADR-0043 §2, §3, �
   );
 });
 
-describe('all at once, none waits for another in a circle (CODE-26)', () => {
+describe('all at once, none waits for another in a circle (TEST-10)', () => {
   /** Waits, at most 4 seconds, until `count` connections to this database wait for a lock. */
   const blocked = async (count: number) => {
     for (const until = Date.now() + 4_000; Date.now() < until;) {

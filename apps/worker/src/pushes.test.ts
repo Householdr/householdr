@@ -4,6 +4,7 @@ import {
   addTask,
   createHousehold,
   draftPlan,
+  editTask,
   householdNotifications,
   publishPlan,
   savePushSubscription,
@@ -46,12 +47,14 @@ const keys = {
 
 /**
  * Ash Lane, started from the week of 12 October 2026, whose head Robin has push on for a phone;
- * the scheduler then drafts that week, which Robin hears of, once `setUp` added any tasks.
+ * the scheduler then drafts that week, which Robin hears of, once `setUp` added any tasks. Alex, who
+ * has no account, is there too: with someone else, a draft is there to check (ADR-0036 §3).
  */
 const household = async (
   db: Database,
   clock: ReturnType<typeof settableClock>,
-  setUp: (head: Parameters<typeof addTask>[0]) => Promise<void> = () => Promise.resolve(),
+  setUp: (head: Parameters<typeof addTask>[0], alex: string) => Promise<void> = () =>
+    Promise.resolve(),
 ) => {
   const email = `robin-${crypto.randomUUID()}@example.org`;
   const account = await createTestAccount(test.context.auth, { email, password });
@@ -89,9 +92,9 @@ const household = async (
   await savePushSubscription({ db, account, session: session.id }, { endpoint, keys });
   const householdId = created.householdId;
   const head = { id: created.memberId, role: 'head' as const, hasAccount: true, twoFactor: true };
-  await setUp({ db, clock, householdId, member: head });
-  // With someone else, a draft is there to check (ADR-0036 §3).
-  await addAdult({ db, clock, householdId, member: head }, { name: 'Alex' });
+  const alex = await addAdult({ db, clock, householdId, member: head }, { name: 'Alex' });
+  if (!alex.ok) throw new Error('No Alex');
+  await setUp({ db, clock, householdId, member: head }, alex.memberId);
   await draftPlan({ db, clock, householdId, member: 'scheduler' }, { week: '2026-10-12' });
   const [notification] = await notificationsOf({
     db,
@@ -499,8 +502,8 @@ describe('the pushes’ jobs (ADR-0014 §7)', () => {
       origin: 'https://householdr.example.org',
       flags: settableFlags(),
     };
-    const { householdId, endpoint } = await household(context.db, clock, async (head) => {
-      const cook = await addTask(head, {
+    const { householdId, endpoint } = await household(context.db, clock, async (head, alex) => {
+      const cook = {
         name: 'Cook',
         duration: 30,
         frequency: 'daily',
@@ -511,8 +514,15 @@ describe('the pushes’ jobs (ADR-0014 §7)', () => {
         fromTime: '17:00',
         toDay: 0,
         toTime: '19:00',
+      };
+      const added = await addTask(head, cook);
+      if (!added.ok) throw new Error(`Not added: ${added.error}`);
+      // Never Alex's: whose it is would otherwise differ with the members' ids.
+      const constraints = [{ memberId: alex, constraint: 'excluded' }];
+      const { taskId } = added;
+      expect(await editTask(head, { ...cook, taskId, version: 1, constraints })).toEqual({
+        ok: true,
       });
-      expect(cook).toMatchObject({ ok: true });
     });
     const scheduler = { db: context.db, clock, householdId, member: 'scheduler' as const };
     await publishPlan(scheduler, { week: '2026-10-12' });

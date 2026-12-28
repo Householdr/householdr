@@ -45,7 +45,7 @@ import { qrCode } from '#lib/server/qr-code.js';
 import { sharesDevice } from '#lib/server/children-on-device.js';
 import { recoveryWaitDays } from '#lib/server/recovery-wait.js';
 import { reportContact } from '#lib/server/report-contact.js';
-import { becomesOwn, takesOver } from '#lib/server/take-over.js';
+import { becomesOwn, takenOverOf, takesOver } from '#lib/server/take-over.js';
 import type { Actions, PageServerLoad } from './$types';
 
 /** The page exists while sign-in's flag is on (CODE-20), for whoever is signed in. */
@@ -146,10 +146,10 @@ export const load = (async ({ cookies, locals, url }) => {
     // Whether other children can open the account on this device (§7, clarification).
     shares: await sharesDevice({ cookies, locals }),
     // Whether they guard children with an account, whose devices have a page of their own, which
-    // also shows what guardians decide together.
-    guards:
-      locals.flags['children-accounts'] &&
-      ((await managedChildrenOf(context, session.accountId)).length > 0 || (await decides())),
+    // also shows what guardians decide together, and whatever is released, who takes theirs over.
+    guards: locals.flags['children-accounts']
+      ? (await managedChildrenOf(context, session.accountId)).length > 0 || (await decides())
+      : (await takenOverOf(context, session.accountId)).length > 0,
     // Whether the account has a password to change, or can add one (ADR-0010 §2), and the address
     // it signs in with, for password managers to save it under (UI-14); no address of a managed
     // account, which has neither (§7).

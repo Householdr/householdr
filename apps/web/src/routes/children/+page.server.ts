@@ -3,7 +3,6 @@ import {
   guardiansFor,
   isLastGuardian,
   managedChildrenOf,
-  openTakeOver,
   withdrawRequest,
 } from '@householdr/application';
 import {
@@ -19,6 +18,7 @@ import { error, fail, redirect } from '@sveltejs/kit';
 import { daysSince } from '#lib/server/days-since.js';
 import { guardian, reporter } from '#lib/server/guardian.js';
 import { daysUntil, recoveryWaitDays } from '#lib/server/recovery-wait.js';
+import { takenOverOf } from '#lib/server/take-over.js';
 import type { Actions, PageServerLoad } from './$types';
 
 /** What the pages about one child say here once it is done. */
@@ -37,13 +37,7 @@ const changes = [
 export const load = (async ({ locals, url }) => {
   const { context, account } = await reporter(locals);
   const guarded = await managedChildrenOf(context, account);
-  // Who of them takes the account over, and when they run it, which every guardian sees who is signed
-  // in, whatever else they can't do for now (ADR-0043 §3).
-  const takingOver = [];
-  for (const { id, name } of guarded) {
-    const open = await openTakeOver(context.db, id);
-    if (open) takingOver.push({ id, name, ...open });
-  }
+  const takingOver = await takenOverOf(context, account);
   const released = locals.flags['children-accounts'];
   // Then that is all there is here (CODE-20).
   if (!released && takingOver.length === 0) error(404);

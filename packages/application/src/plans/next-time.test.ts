@@ -418,6 +418,26 @@ describe('taking back that a chore was done', () => {
     });
   });
 
+  it('keeps with nobody what a head took away from everyone in next week’s draft', async () => {
+    const h = await plannedHousehold(db);
+    await h.sinceLastDone('Laundry', 30, every(7), '2026-10-14');
+    await published(h, week1);
+    on(h, '2026-10-17');
+    await drafted(h, week2);
+    const { occurrence } = await rowOf(h, week2, '2026-10-14');
+    const moved = await moveAssignment(h.head, {
+      assignment: await inPlan(h, week2, occurrence),
+      version: 1,
+      member: null,
+    });
+    expect(moved.ok).toBe(true);
+    await done(h, week1, '2026-10-14');
+    expect(await rowOf(h, week2, '2026-10-24')).toMatchObject({
+      member: null,
+      cause: 'unassigned by head',
+    });
+  });
+
   it('takes a swap waiting for an answer along, as removing a one-off does', async () => {
     const h = await plannedHousehold(db);
     await h.sinceLastDone('Laundry', 30, every(3), '2026-10-13');

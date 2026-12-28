@@ -1,4 +1,5 @@
 import {
+  managedChildrenOf,
   mayTakeOver,
   openTakeOver,
   takeOverEnded,
@@ -30,6 +31,22 @@ export const takesOver = async (
 export async function becomesOwn({ session }: App.Locals): Promise<OpenTakeOver | null> {
   if (!session?.managed) return null;
   return openTakeOver((await authContext()).db, session.accountId);
+}
+
+/**
+ * Which of the managed accounts that `account` guards are being taken over, as every guardian sees who
+ * is signed in, whatever else they can't do for now (ADR-0043 §3); behind no flag, as `becomesOwn`.
+ */
+export async function takenOverOf(
+  context: Awaited<ReturnType<typeof authContext>>,
+  account: string,
+) {
+  const taking = [];
+  for (const { id, name } of await managedChildrenOf(context, account)) {
+    const open = await openTakeOver(context.db, id);
+    if (open) taking.push({ id, name, ...open });
+  }
+  return taking;
 }
 
 /** Whether the child whose session it is hasn't seen yet that it ended (ADR-0043 §4). */
