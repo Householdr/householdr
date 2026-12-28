@@ -38,10 +38,11 @@ export async function deleteExpiredNotifications(
 
 /**
  * Forgets, household by household, what the morning e-mails' lists of the day's reminders no longer
- * need (ADR-0014 §5, clarification, ADR-0012 §1): for whom one listed an occurrence whose window
- * has closed, or for whom its reminders were decided, which assignments a day now over left out, and, while the lists aren't released, when
- * each member's next was to come, so that they start again with a first one. Running twice forgets
- * nothing more (CODE-19), and one household's error doesn't keep the others' from being forgotten.
+ * need (ADR-0014 §5, clarification, ADR-0012 §1): for whom one listed an occurrence whose window has
+ * closed, or for whom its reminders were decided, which assignments a day now over left out, and,
+ * while the lists aren't released, when each member's next was to come, so that they start again with
+ * a first one. Running twice forgets nothing more (CODE-19), and one household's error doesn't keep
+ * the others' from being forgotten.
  */
 export async function forgetListedReminders(
   context: HouseholdsContext & Pick<MorningEmailContext, 'clock' | 'flags'> & { logger: Logger },
