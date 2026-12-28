@@ -155,7 +155,7 @@ describe('the sign-in page (ADR-0010 §2)', () => {
       submit({ email, password }, undefined, `https://householdr.example.org/sign-in?next=${next}`);
     const back = await at('invitation');
     expect(isRedirect(back.thrown) && back.thrown).toMatchObject({ location: '/invitation' });
-    for (const next of ['https://example.com', '//example.com', '/security']) {
+    for (const next of ['https://example.com', '//example.com', '/health']) {
       const elsewhere = await at(encodeURIComponent(next));
       expect(isRedirect(elsewhere.thrown) && elsewhere.thrown).toMatchObject({ location: '/' });
     }

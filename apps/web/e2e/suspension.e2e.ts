@@ -25,7 +25,7 @@ for (const javaScriptEnabled of [true, false]) {
       if (javaScriptEnabled) await expectAccessible(page);
       // Nobody is signed in.
       await page.goto('/security');
-      await expect(page).toHaveURL('/sign-in');
+      await expect(page).toHaveURL('/sign-in?next=/security');
     });
   });
 }

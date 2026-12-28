@@ -1,5 +1,7 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
+  import { page } from '$app/state';
+  import { onTheWayBack } from '#lib/after-sign-in.js';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
   import RecoveryCodes from '#lib/components/RecoveryCodes.svelte';
@@ -18,11 +20,14 @@
   /** Ten new recovery codes, after the last one was used (ADR-0030 §1), and where they lead. */
   const made = $derived.by(() => {
     if (passkey.added && passkey.recoveryCodes) {
-      return { codes: passkey.recoveryCodes, href: resolve('/sign-in?passkey=added') };
+      return {
+        codes: passkey.recoveryCodes,
+        href: onTheWayBack(resolve('/sign-in?passkey=added'), page.url),
+      };
     }
     if (!sent?.recoveryCodes) return undefined;
     const href = resolve(sent.saved ? '/sign-in?password=changed' : '/forgot-password');
-    return { codes: sent.recoveryCodes, href };
+    return { codes: sent.recoveryCodes, href: onTheWayBack(href, page.url) };
   });
 
   /** Saving a password replaces what the passkey's failure said. */
@@ -100,7 +105,7 @@
     {#if expired}
       <p>{m['reset.expired']()}</p>
       <a
-        href={resolve('/forgot-password')}
+        href={onTheWayBack(resolve('/forgot-password'), page.url)}
         class="flex min-h-11 items-center self-start underline underline-offset-4"
       >
         {m['reset.ask-again']()}
