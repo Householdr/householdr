@@ -13,7 +13,7 @@ import {
   type Jobs,
 } from '@householdr/db';
 import { startTestQueue, testDatabase } from '@householdr/db/testing';
-import { and, eq, isNotNull, or } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, or } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { completeOccurrence } from '../completions/complete-occurrence';
 import { closeHousehold } from '../households/closing';
@@ -76,11 +76,8 @@ const binsOn = (date: string) => ({
   start: local(`${date}T17:00`),
   end: local(`${date}T19:00`),
 });
-/** Every Wednesday, without set times. */
-const windowsOn = (date: string | null) => ({
-  task: { name: 'Windows' },
-  day: date === null ? null : day(date),
-});
+/** Once a week, without set times, so any day of the week will do (ADR-0004 §4). */
+const windows = { task: { name: 'Windows' }, day: null };
 
 const accountOf = async (h: PlannedHousehold, member: string) => {
   const [row] = await h.inIt((tx) =>
@@ -173,7 +170,7 @@ describe('the weekly summary (ADR-0014 §2, clarification)', () => {
     expect(await morning(context, h.alex)).toBeNull();
     goTo(h, '2026-10-09T07:30');
     expect(await morning(context, h.alex)).toMatchObject({
-      summaries: [{ week: days, tasks: [binsOn(week), windowsOn('2026-10-14')] }],
+      summaries: [{ week: days, tasks: [windows, binsOn(week)] }],
       notifications: [],
     });
     expect(await morning(context, h.alex)).toBeNull();
@@ -219,6 +216,55 @@ describe('the weekly summary (ADR-0014 §2, clarification)', () => {
     goTo(h, '2026-10-21T07:30');
     const summary = (await morning(context, h.alex))?.summaries[0];
     expect(summary?.tasks).toContainEqual({ task: { name: 'Attic' }, day: null });
+  });
+
+  it('says so of a task that comes once a week, not of one that comes more often (ADR-0038 §1)', async () => {
+    const { h, context } = await household({ published: false });
+    await h.task('Dishes', 10, 'daily', '2026-10-16');
+    await plan(h);
+    goTo(h, '2026-10-09T07:30');
+    const dishes = ['2026-10-16', '2026-10-17', '2026-10-18'].map((date) => ({
+      task: { name: 'Dishes' },
+      day: day(date),
+    }));
+    expect((await morning(context, h.alex))?.summaries).toEqual([
+      { week: days, tasks: [windows, binsOn(week), ...dishes] },
+    ]);
+  });
+
+  it('says the day of a one-off that can’t wait until the end of the week', async () => {
+    const { h, context } = await household({ published: false });
+    await h.oneOff('Attic', 60, '2026-10-14');
+    await h.oneOff('Parcel', 10, '2026-10-14', { deadline: '2026-10-15' });
+    await plan(h);
+    goTo(h, '2026-10-09T07:30');
+    const tasks = (await morning(context, h.alex))?.summaries[0]?.tasks;
+    expect(tasks).toContainEqual({ task: { name: 'Attic' }, day: null });
+    expect(tasks).toContainEqual({ task: { name: 'Parcel' }, day: day('2026-10-14') });
+  });
+
+  it('keeps the day of the one time of such a task that is theirs', async () => {
+    const { h, context } = await household({ published: false });
+    await h.task('Dishes', 10, 'daily', '2026-10-17');
+    await plan(h);
+    // Saturday's is Robin's; Sunday's is still for Sunday.
+    await h.inIt((tx) =>
+      tx
+        .update(assignments)
+        .set({ memberId: h.robin })
+        .where(
+          inArray(
+            assignments.occurrenceId,
+            tx
+              .select({ id: occurrences.id })
+              .from(occurrences)
+              .where(eq(occurrences.date, '2026-10-17')),
+          ),
+        ),
+    );
+    goTo(h, '2026-10-09T07:30');
+    const summary = (await morning(context, h.alex))?.summaries[0];
+    expect(summary?.tasks.slice(2)).toEqual([{ task: { name: 'Dishes' }, day: days.last }]);
   });
 
   it('comes to a head who published the plan early, who isn’t told that they did', async () => {
@@ -367,7 +413,7 @@ describe('the weekly summary (ADR-0014 §2, clarification)', () => {
     h.clock.advance({ minutes: 1 });
     expect(await morning(context, h.alex)).toMatchObject({
       // On winter's clock.
-      summaries: [{ tasks: [{ start: Temporal.Instant.from('2026-10-26T16:00:00Z') }, {}] }],
+      summaries: [{ tasks: [windows, { start: Temporal.Instant.from('2026-10-26T16:00:00Z') }] }],
     });
     h.clock.advance({ hours: 1 });
     expect(await morning(context, h.alex)).toBeNull();
@@ -470,7 +516,7 @@ describe('the weekly summary in a same-day e-mail (ADR-0014 §2, §5, clarificat
     await plan(made.h);
     return { ...made, job: await jobOf(made.h) };
   };
-  const both = [{ week: days, tasks: [binsOn(week), windowsOn('2026-10-14')] }];
+  const both = [{ week: days, tasks: [windows, binsOn(week)] }];
 
   it('goes with the e-mail that tells of the plan at once, and not again in the morning', async () => {
     const { h, context, job } = await urgent();
