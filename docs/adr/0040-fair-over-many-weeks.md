@@ -60,6 +60,17 @@ no rule of their own. The same goes for someone who was **away for a month**.
 
 The **balances page** adds one sentence: "Together, the balances come to zero."
 
+> **Clarification (2026-12-28):**
+>
+> - The sentence is on the page while it is so: not where balances from before, or a head's correction,
+>   keep the sum from zero.
+> - A swap still shows a member what it changes at their own cost
+>   ([ADR-0002](0002-balance-ledger.md) §5). If the two find the work differently hard, everyone also
+>   owes their part of the difference. That is not shown: it would tell how hard the other finds it
+>   ([ADR-0003](0003-burden-estimation.md) §5).
+> - A week in which nobody has a fair portion, as everyone was away after all, changes no balance.
+>   What a head approved late then counts in the next week.
+
 ## Alternatives considered
 
 A simulation of a year, with the app's own rules and 19 catalogue tasks, compared them. Members found

@@ -2662,6 +2662,10 @@
     "note": "Explains a balance (ADR-0002 §1): what someone did compared with their fair portion of the work. Neutral words: being behind is never a fault (UI-24).",
     "needsReview": ["nl"]
   },
+  "balances.together": {
+    "note": "Right after balances.intro, while it is so (ADR-0040 §2): what one member is ahead, the others are behind, so all balances added up are 0.",
+    "needsReview": ["nl"]
+  },
   "balances.evening-out": {
     "note": "Explains catching up (ADR-0002 §3): the coming plans give a bit more to whoever is behind and a bit less to whoever is ahead.",
     "needsReview": ["nl"]

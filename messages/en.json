@@ -849,6 +849,7 @@
   "balances.page-title": "Balances · Householdr",
   "balances.title": "Balances",
   "balances.intro": "A balance compares what someone did with their fair portion of the household’s work, in points. Positive means ahead of their fair portion, negative means behind.",
+  "balances.together": "Together, the balances come to zero.",
   "balances.evening-out": "The next weeks’ plans even balances out: whoever is behind gets a little more to do, whoever is ahead a little less.",
   "balances.rate-fast": "This household evens them out fast: within two or three weeks.",
   "balances.rate-normal": "This household evens them out at a normal pace: over about a month.",
