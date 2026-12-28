@@ -1,4 +1,11 @@
-import { ledgerEntries, members, taskConstraints, tasks, type Database } from '@householdr/db';
+import {
+  ledgerEntries,
+  members,
+  taskConstraints,
+  tasks,
+  unavailabilities,
+  type Database,
+} from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -74,8 +81,8 @@ const published = async (h: Household, week: string) => {
   expect(await publishPlan(h.scheduler, { week })).toEqual({ ok: true });
 };
 
-/** Never here on Mondays, when the bins, which have set times, go out. */
-const binsOnMonday = async (h: Household) => {
+/** Adds the bins, which go out on Mondays at set times. */
+const binsAtNight = async (h: Household) => {
   const bins = await h.task('Bins', 10, 'weekly', '2026-10-12');
   await h.inIt((tx) =>
     tx
@@ -89,6 +96,11 @@ const binsOnMonday = async (h: Household) => {
       })
       .where(eq(tasks.id, bins)),
   );
+};
+
+/** The bins, with Robin never here on Mondays. */
+const binsOnMonday = async (h: Household) => {
+  await binsAtNight(h);
   await h.usually(
     h.robin,
     {
@@ -119,6 +131,19 @@ describe('what counts for the only member (ADR-0036 §2)', () => {
   it('gives them a task on a day their weekly pattern has them away', async () => {
     const h = await alone();
     await binsOnMonday(h);
+    await drafted(h, week1);
+    expect(await h.whose(week1)).toEqual([['Bins', '2026-10-12', 'Robin']]);
+  });
+
+  it('gives them a task in a time they said they can’t', async () => {
+    const h = await alone();
+    const [startsAt, endsAt] = [new Date('2026-10-12T04:00Z'), new Date('2026-10-12T22:00Z')];
+    await h.inIt((tx) =>
+      tx
+        .insert(unavailabilities)
+        .values({ householdId: h.householdId, memberId: h.robin, startsAt, endsAt }),
+    );
+    await binsAtNight(h);
     await drafted(h, week1);
     expect(await h.whose(week1)).toEqual([['Bins', '2026-10-12', 'Robin']]);
   });
