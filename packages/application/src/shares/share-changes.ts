@@ -131,7 +131,7 @@ export async function keepDefaultShare(
 }
 
 /** The settlement of a plan's week, if there is one. */
-const settlement = (tx: Transaction) =>
+export const settlement = (tx: Transaction) =>
   tx
     .select({ id: ledgerEntries.id })
     .from(ledgerEntries)

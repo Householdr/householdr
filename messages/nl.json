@@ -2788,6 +2788,16 @@
       }
     }
   ],
+  "activity.household-week-start": [
+    {
+      "declarations": ["input who", "input actor"],
+      "selectors": ["who"],
+      "match": {
+        "who=you": "Je hebt de dag gewijzigd waarop de weken van het huishouden beginnen.",
+        "who=*": "{actor} heeft de dag gewijzigd waarop de weken van het huishouden beginnen."
+      }
+    }
+  ],
   "plan-settings.page-title": "De week plannen · Householdr",
   "plan-settings.title": "De week plannen",
   "plan-settings.draft": "Wanneer hoofden het concept zien",
@@ -2805,5 +2815,9 @@
   "plan-settings.invalid-draft-alone": "Kies wanneer je de planning van volgende week ziet.",
   "plan-settings.invalid-publish": "Kies wanneer iedereen de planning ziet.",
   "plan-settings.invalid-rebalance": "Kies hoe snel saldo’s gelijkgetrokken worden.",
-  "plan-settings.back": "Terug naar de instellingen"
+  "plan-settings.back": "Terug naar de instellingen",
+  "plan-settings.week-start-hint": "Met een andere dag duurt een van de volgende weken 4 tot 10 dagen. Deze week blijft zoals ze is.",
+  "plan-settings.odd-week": "De week van {week} heeft {days} dagen, zodat de weken daarna op deze dag kunnen beginnen.",
+  "plan-settings.week-start-fixed": "Weken beginnen op {day}. De week van {week} heeft daarvoor {days} dagen. Je kunt deze dag opnieuw wijzigen vanaf {from}, als die week voorbij is.",
+  "plan-settings.invalid-week-start": "De dag waarop weken beginnen kan pas opnieuw wijzigen als de week met een andere lengte voorbij is."
 }

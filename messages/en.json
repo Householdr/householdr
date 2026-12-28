@@ -2788,6 +2788,16 @@
       }
     }
   ],
+  "activity.household-week-start": [
+    {
+      "declarations": ["input who", "input actor"],
+      "selectors": ["who"],
+      "match": {
+        "who=you": "You changed the day the household’s weeks start on.",
+        "who=*": "{actor} changed the day the household’s weeks start on."
+      }
+    }
+  ],
   "plan-settings.page-title": "Planning the week · Householdr",
   "plan-settings.title": "Planning the week",
   "plan-settings.draft": "When heads can see the draft",
@@ -2805,5 +2815,9 @@
   "plan-settings.invalid-draft-alone": "Choose when you can see next week’s plan.",
   "plan-settings.invalid-publish": "Choose when everyone sees the plan.",
   "plan-settings.invalid-rebalance": "Choose how fast balances even out.",
-  "plan-settings.back": "Back to the settings"
+  "plan-settings.back": "Back to the settings",
+  "plan-settings.week-start-hint": "Another day makes one of the coming weeks 4 to 10 days long. This week stays as it is.",
+  "plan-settings.odd-week": "The week of {week} has {days} days, so that weeks can start on this day from then on.",
+  "plan-settings.week-start-fixed": "Weeks start on {day}. The week of {week} has {days} days to get there. You can change this day again from {from}, once that week is over.",
+  "plan-settings.invalid-week-start": "The day weeks start on can’t change until the week with another length is over."
 }

@@ -80,6 +80,7 @@ const toNobody: ReadonlySet<ActivityAction> = new Set<ActivityAction>([
   'household.country',
   'household.planTimes',
   'household.rebalance',
+  'household.weekStart',
   'household.started',
   'away.added',
   'away.removed',

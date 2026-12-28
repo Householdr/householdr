@@ -1,8 +1,19 @@
-import { assignments, members, type Database, type JobQueue, type Jobs } from '@householdr/db';
+import {
+  assignments,
+  ledgerEntries,
+  members,
+  occurrences,
+  plans,
+  type Database,
+  type JobQueue,
+  type Jobs,
+} from '@householdr/db';
 import { startTestQueue, testDatabase } from '@householdr/db/testing';
 import { eq, sum } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { settlePlanWeek } from '../ledger/settle-plan-week';
 import { draftPlan } from '../plans/draft-plan';
+import { moveAssignment } from '../plans/move-assignment';
 import { queueDuePlanSteps } from '../plans/plan-schedule';
 import { publishPlan } from '../plans/publish-plan';
 import { closeHouseholds, plannedHousehold, type PlannedHousehold } from '../plans/testing';
@@ -34,7 +45,14 @@ const household = async (options: Parameters<typeof plannedHousehold>[1] = {}) =
   return h;
 };
 
-const defaults = { draft: 48, publish: 12, rebalance: 'normal', version: 1 } as const;
+const draftTime = '2026-10-09T22:00:00Z';
+const defaults = {
+  weekStart: 1,
+  draft: 48,
+  publish: 12,
+  rebalance: 'normal',
+  version: 1,
+} as const;
 
 /** What the scheduler does for `h` at `at`: the steps of its weeks that are due. */
 const due = async (h: PlannedHousehold, at: string) => {
@@ -50,10 +68,14 @@ const due = async (h: PlannedHousehold, at: string) => {
 describe('planSettings and changePlanSettings (ADR-0006 §2, ADR-0002 §3)', () => {
   it('shows a head the defaults, and saves what they choose', async () => {
     const { head } = await household();
-    expect(await planSettings(head)).toEqual({ ok: true, settings: defaults });
-    const wanted = { draft: 72, publish: 6, rebalance: 'fast', version: 1 };
+    expect(await planSettings(head)).toEqual({ ok: true, settings: defaults, oddWeek: null });
+    const wanted = { weekStart: 1, draft: 72, publish: 6, rebalance: 'fast', version: 1 };
     expect(await changePlanSettings(head, wanted)).toEqual({ ok: true });
-    expect(await planSettings(head)).toEqual({ ok: true, settings: { ...wanted, version: 2 } });
+    expect(await planSettings(head)).toEqual({
+      ok: true,
+      settings: { ...wanted, version: 2 },
+      oddWeek: null,
+    });
     // And again, from there.
     expect(await changePlanSettings(head, { ...wanted, draft: 48, version: 2 })).toEqual({
       ok: true,
@@ -78,11 +100,11 @@ describe('planSettings and changePlanSettings (ADR-0006 §2, ADR-0002 §3)', () 
 
   it('takes the choices only, and says which fields aren’t one', async () => {
     const { head } = await household();
-    const input = { draft: 24, publish: 47, rebalance: 'at once', version: 1 };
+    const input = { weekStart: 8, draft: 24, publish: 47, rebalance: 'at once', version: 1 };
     expect(await changePlanSettings(head, input)).toEqual({
       ok: false,
       error: 'invalid',
-      fields: ['draft', 'publish', 'rebalance'],
+      fields: ['weekStart', 'draft', 'publish', 'rebalance'],
     });
     expect(await planSettings(head)).toMatchObject({ settings: defaults });
   });
@@ -91,9 +113,8 @@ describe('planSettings and changePlanSettings (ADR-0006 §2, ADR-0002 §3)', () 
     const { head } = await household();
     await changePlanSettings(head, { ...defaults, publish: 24, rebalance: 'slow' });
     expect(await changePlanSettings(head, { draft: 96, version: 2 })).toEqual({ ok: true });
-    expect(await planSettings(head)).toEqual({
-      ok: true,
-      settings: { draft: 96, publish: 24, rebalance: 'slow', version: 3 },
+    expect(await planSettings(head)).toMatchObject({
+      settings: { weekStart: 1, draft: 96, publish: 24, rebalance: 'slow', version: 3 },
     });
   });
 
@@ -219,5 +240,217 @@ describe('what the settings do to plans (ADR-0006 §2, ADR-0002 §3)', () => {
     const slow = await drafted();
     await changePlanSettings(h.head, { ...defaults, rebalance: 'fast', version: 2 });
     expect(await drafted()).toBeLessThan(slow);
+  });
+});
+
+// It is Thursday 8 October 2026, in the week before the first plan's, of Monday 12 October.
+describe('another day for weeks to start on (ADR-0006 §1, clarifications)', () => {
+  /** Changes the day, from the settings as they are. */
+  const startOn = async (h: PlannedHousehold, weekStart: number) => {
+    const now = await planSettings(h.head);
+    if (!now.ok) throw new Error('No settings');
+    return changePlanSettings(h.head, { ...now.settings, weekStart });
+  };
+  /** The odd week of `h`, as its first day, the day after its last and whether it is fixed. */
+  const oddWeek = async (h: PlannedHousehold) => {
+    const now = await planSettings(h.head);
+    if (!now.ok) throw new Error('No settings');
+    const { oddWeek: week } = now;
+    return week && [week.start.toString(), week.end.toString(), week.fixed];
+  };
+  const plansOf = (h: PlannedHousehold) =>
+    h.inIt((tx) =>
+      tx
+        .select({ from: plans.weekStart, to: plans.weekEnd, status: plans.status })
+        .from(plans)
+        .orderBy(plans.weekStart),
+    );
+  /** Drafts and publishes the week of `week` of `h`, as the scheduler does. */
+  const plan = async (h: PlannedHousehold, week: string) => {
+    await draftPlan(h.scheduler, { week });
+    await publishPlan(h.scheduler, { week });
+  };
+  const at = (h: PlannedHousehold, iso: string) => {
+    const now = h.clock.now();
+    h.clock.advance(now.until(Temporal.Instant.from(iso)));
+  };
+
+  it('is simply the day while the household is in setup', async () => {
+    const h = await household({ started: null });
+    expect(await startOn(h, 4)).toEqual({ ok: true });
+    expect(await planSettings(h.head)).toMatchObject({ settings: { weekStart: 4 }, oddWeek: null });
+  });
+
+  it('makes the first week without a published plan the odd one, and logs it, never to what', async () => {
+    const h = await household();
+    expect(await startOn(h, 4)).toEqual({ ok: true });
+    expect(await oddWeek(h)).toEqual(['2026-10-12', '2026-10-22', false]);
+    expect(await householdActivity(h.adult)).toMatchObject({
+      entries: [{ actor: 'Robin', action: 'household.weekStart', subject: null }],
+    });
+    // Its first day is as before, so its times are too.
+    expect(await due(h, draftTime)).toEqual([['plan-draft', '2026-10-12']]);
+  });
+
+  it('replaces a change still to come, and going back takes it away', async () => {
+    const h = await household();
+    await startOn(h, 4);
+    await startOn(h, 5);
+    expect(await oddWeek(h)).toEqual(['2026-10-12', '2026-10-16', false]);
+    await startOn(h, 1);
+    expect(await planSettings(h.head)).toMatchObject({ settings: { weekStart: 1 }, oddWeek: null });
+    expect(await planSettings(h.head)).toMatchObject({ settings: { version: 4 } });
+  });
+
+  it('changes nothing about a pending change when only something else is saved', async () => {
+    const h = await household();
+    await startOn(h, 4);
+    expect(await changePlanSettings(h.head, { draft: 72, version: 2 })).toEqual({ ok: true });
+    expect(await oddWeek(h)).toEqual(['2026-10-12', '2026-10-22', false]);
+  });
+
+  it('drafts a waiting draft again over its new days, with what heads moved', async () => {
+    const h = await household();
+    await h.task('Dishes', 20, 'daily', '2026-10-12');
+    await draftPlan(h.scheduler, { week: '2026-10-12' });
+    const before = await h.inIt((tx) =>
+      tx
+        .select({ id: assignments.id, version: assignments.version, member: assignments.memberId })
+        .from(assignments),
+    );
+    expect(before).toHaveLength(7);
+    const moved = before.find(({ member }) => member === h.robin);
+    if (!moved) throw new Error('Robin has nothing');
+    const result = await moveAssignment(h.head, {
+      assignment: moved.id,
+      version: moved.version,
+      member: h.alex,
+    });
+    expect(result).toMatchObject({ ok: true });
+    const [seen] = await h.inIt((tx) => tx.select({ version: plans.version }).from(plans));
+
+    await startOn(h, 4);
+    expect(await plansOf(h)).toEqual([{ from: '2026-10-12', to: '2026-10-22', status: 'draft' }]);
+    const after = await h.inIt((tx) =>
+      tx.select({ reason: assignments.reason, member: assignments.memberId }).from(assignments),
+    );
+    expect(after).toHaveLength(10);
+    expect(after.filter(({ reason }) => reason === 'assigned by head')).toEqual([
+      { reason: 'assigned by head', member: h.alex },
+    ]);
+    // Who had the old draft open checks the new one first (ADR-0019 §5).
+    expect(await publishPlan(h.head, { week: '2026-10-12', version: seen?.version })).toEqual({
+      ok: false,
+      error: 'conflict',
+    });
+
+    await startOn(h, 5);
+    expect(await plansOf(h)).toEqual([{ from: '2026-10-12', to: '2026-10-16', status: 'draft' }]);
+    expect(await h.inIt((tx) => tx.select({ id: occurrences.id }).from(occurrences))).toHaveLength(
+      4,
+    );
+  });
+
+  it('leaves a published week as it is: the odd one comes after it', async () => {
+    const h = await household();
+    await h.task('Dishes', 20, 'daily', '2026-10-12');
+    await plan(h, '2026-10-12');
+    const published = await h.plan('2026-10-12');
+    await startOn(h, 3);
+    expect(await h.plan('2026-10-12')).toEqual(published);
+    expect(await oddWeek(h)).toEqual(['2026-10-19', '2026-10-28', false]);
+  });
+
+  it('never touches a week that has begun, also without a published plan', async () => {
+    const h = await household({ startedNow: true });
+    at(h, '2026-10-13T08:00:00Z');
+    await draftPlan(h.head, { week: '2026-10-12' });
+    await startOn(h, 4);
+    expect(await plansOf(h)).toEqual([{ from: '2026-10-12', to: '2026-10-19', status: 'draft' }]);
+    expect(await oddWeek(h)).toEqual(['2026-10-19', '2026-10-29', false]);
+  });
+
+  it('fixes the day once the odd week is published, until it is over', async () => {
+    const h = await household();
+    await startOn(h, 4);
+    await plan(h, '2026-10-12');
+    expect(await oddWeek(h)).toEqual(['2026-10-12', '2026-10-22', true]);
+    const refused = { ok: false, error: 'invalid', fields: ['weekStart'] };
+    expect(await startOn(h, 1)).toEqual(refused);
+    // Everything else can still change.
+    expect(await changePlanSettings(h.head, { draft: 72, version: 2 })).toEqual({ ok: true });
+    // Wednesday 21 October, 23:59 in Brussels, its last day.
+    at(h, '2026-10-21T21:59:00Z');
+    expect(await startOn(h, 1)).toEqual(refused);
+    expect(await planSettings(h.head)).toMatchObject({ settings: { weekStart: 4, version: 3 } });
+    h.clock.advance({ minutes: 1 });
+    // Over, but not settled yet, which the scheduler does within a minute.
+    expect(await startOn(h, 1)).toEqual(refused);
+    await settlePlanWeek(h.scheduler, { week: '2026-10-12' });
+    expect(await planSettings(h.head)).toMatchObject({ oddWeek: null });
+    expect(await startOn(h, 1)).toEqual({ ok: true });
+    expect(await oddWeek(h)).toEqual(['2026-10-29', '2026-11-02', false]);
+  });
+
+  it('fixes the day in an odd week that begins without a plan', async () => {
+    const h = await household();
+    await startOn(h, 4);
+    at(h, '2026-10-12T08:00:00Z');
+    expect(await oddWeek(h)).toEqual(['2026-10-12', '2026-10-22', true]);
+  });
+
+  it('plans and settles each day once through two changes, over a clock change (ADR-0040 §2)', async () => {
+    const h = await household();
+    await h.task('Dishes', 20, 'daily', '2026-10-12');
+    await startOn(h, 4);
+    await plan(h, '2026-10-12');
+    at(h, '2026-10-14T08:00:00Z');
+    await h.doEverything('2026-10-12');
+    at(h, '2026-10-20T08:00:00Z');
+    await plan(h, '2026-10-22');
+    at(h, '2026-10-21T22:00:00Z');
+    expect(await settlePlanWeek(h.scheduler, { week: '2026-10-12' })).toEqual({
+      ok: true,
+      settled: true,
+    });
+    const ledger = await h.inIt((tx) =>
+      tx.select({ week: ledgerEntries.week, change: ledgerEntries.change }).from(ledgerEntries),
+    );
+    expect(ledger.map(({ week }) => week)).toEqual(['2026-10-12', '2026-10-12']);
+    expect(ledger.reduce((total, { change }) => total + change, 0)).toBeCloseTo(0);
+    expect(Math.max(...ledger.map(({ change }) => change))).toBeGreaterThan(0);
+    expect(await startOn(h, 1)).toEqual({ ok: true });
+
+    at(h, '2026-10-27T08:00:00Z');
+    await plan(h, '2026-10-29');
+    await plan(h, '2026-11-02');
+    expect(await plansOf(h)).toEqual([
+      { from: '2026-10-12', to: '2026-10-22', status: 'published' },
+      { from: '2026-10-22', to: '2026-10-29', status: 'published' },
+      { from: '2026-10-29', to: '2026-11-02', status: 'published' },
+      { from: '2026-11-02', to: '2026-11-09', status: 'published' },
+    ]);
+    // One wash-up a day, none twice and none left out.
+    const days = await h.inIt((tx) =>
+      tx.select({ date: occurrences.date }).from(occurrences).orderBy(occurrences.date),
+    );
+    expect(new Set(days.map(({ date }) => date)).size).toBe(28);
+    expect(days).toHaveLength(28);
+  });
+
+  it('counts days away and “since last done” over the odd week’s own days', async () => {
+    const h = await household();
+    await h.sinceLastDone('Bathroom', 30, { count: 12, unit: 'days' }, '2026-10-20');
+    await h.task('Dishes', 20, 'daily', '2026-10-12');
+    // Alex is away on the days the odd week adds.
+    await h.absent(h.alex, '2026-10-19', '2026-10-21');
+    await draftPlan(h.scheduler, { week: '2026-10-12' });
+    const names = async () => (await h.plan('2026-10-12'))?.rows.map(({ task }) => task);
+    expect(await names()).not.toContain('Bathroom');
+    await startOn(h, 4);
+    const drafted = (await h.plan('2026-10-12'))?.rows ?? [];
+    expect(drafted.map(({ task }) => task)).toContain('Bathroom');
+    const added = drafted.filter(({ task, date }) => task === 'Dishes' && date >= '2026-10-19');
+    expect(added.map(({ member }) => member)).toEqual(['Robin', 'Robin', 'Robin']);
   });
 });

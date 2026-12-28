@@ -35,6 +35,12 @@ lengthened to reach the new start day, and its fair portions are computed over i
 > occurrence of an extra date or an ended rule gets (ADR-0004 §4) are four plan weeks, so the
 > transition week counts as one of them.
 
+> **Clarification (2026-12-28):** the transition week never is one that **has begun**, also if that
+> one has no published plan: it is the first one after the current week without one. Once the
+> transition week is **published**, or has begun, the start day can't change again until that week is
+> over and settled ([ADR-0002](0002-balance-ledger.md) §1), and the household's settings say from when
+> it can. So there is one change of start day at a time.
+
 ### 2. Draft and publish
 
 | Step | When (default, configurable per household) | What happens |
