@@ -6,9 +6,8 @@ import {
 } from '@householdr/application';
 import { signUpLinkAddress } from '@householdr/auth';
 import { error, fail, redirect } from '@sveltejs/kit';
-import { authContext } from '#lib/server/auth.js';
 import { flagsOf } from '#lib/server/flags-of.js';
-import { invitationCookie } from '#lib/server/invitation-link.js';
+import { invitationContext, invitationCookie } from '#lib/server/invitation-link.js';
 import { privacyPolicy } from '#lib/server/privacy-policy.js';
 import { signUpCookie } from '#lib/server/sign-up-link.js';
 import type { Actions, PageServerLoad } from './$types';
@@ -35,7 +34,7 @@ function languagesFor(invitation: OpenInvitation | null, locals: App.Locals) {
  */
 export const load = (async ({ locals, cookies }) => {
   needsFlag(locals);
-  const context = await authContext();
+  const context = await invitationContext(locals);
   const link = cookies.get(invitationCookie.name);
   // Joining forgets the link: loading the page again after it leads on, to the start page.
   if (link === undefined && locals.session) redirect(303, '/');
@@ -67,7 +66,7 @@ export const actions = {
     needsFlag(locals);
     if (!locals.session) redirect(303, '/sign-in?next=invitation');
     const result = await acceptInvitation(
-      await authContext(),
+      await invitationContext(locals),
       locals.session.accountId,
       cookies.get(invitationCookie.name),
     );

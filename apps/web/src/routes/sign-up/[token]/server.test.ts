@@ -1,4 +1,11 @@
-import { addAdult, createHousehold, invite, membership } from '@householdr/application';
+import {
+  addAdult,
+  addChild,
+  createHousehold,
+  invite,
+  membership,
+  viewHousehold,
+} from '@householdr/application';
 import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
 import { isHttpError, isRedirect } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -14,7 +21,7 @@ beforeAll(async () => {
 });
 afterAll(() => test.close());
 
-const open = async (flags = { onboarding: true }, invitation?: string) => {
+const open = async (flags: object = { onboarding: true }, invitation?: string) => {
   const set = vi.fn();
   const event = {
     locals: { flags },
@@ -31,8 +38,8 @@ const open = async (flags = { onboarding: true }, invitation?: string) => {
   }
 };
 
-/** A link to Kim's profile in a new household. */
-const invitationLink = async () => {
+/** A link to Kim's profile in a new household, an adult or a `child` of the consent age. */
+const invitationLink = async ({ child = false } = {}) => {
   const head = await createTestAccount(test.context.auth, {
     email: `robin-${crypto.randomUUID()}@example.org`,
     password: 'correct horse battery staple',
@@ -61,9 +68,15 @@ const invitationLink = async () => {
     householdId: created.householdId,
     member: { ...member, twoFactor: true },
   };
-  const kim = await addAdult(context, { name: 'Kim' });
-  if (!kim.ok) throw new Error('No profile');
-  const link = await invite(context, { member: kim.memberId });
+  if (child) {
+    const consentText = { text: 'I agree.', language: 'en' };
+    const kim = { name: 'Kim', birthDate: '2013-03-01', consent: true };
+    await addChild({ ...context, consentText }, kim);
+  } else await addAdult(context, { name: 'Kim' });
+  const viewed = await viewHousehold(context);
+  const kim = viewed.ok && viewed.members.find(({ name }) => name === 'Kim');
+  if (!kim) throw new Error('No profile');
+  const link = await invite({ ...context, children: true }, { member: kim.id });
   if (!link.ok) throw new Error('No link');
   return link.token;
 };
@@ -99,5 +112,16 @@ describe('a sign-up link', () => {
     expect(isRedirect(stale.thrown) && stale.thrown).toMatchObject({
       location: '/sign-up/household',
     });
+  });
+
+  it('does so for a child’s invitation too, while children’s accounts are released (CODE-20)', async () => {
+    const link = await invitationLink({ child: true });
+    for (const [released, location] of [
+      [true, '/invitation'],
+      [false, '/sign-up/household'],
+    ] as const) {
+      const { thrown } = await open({ onboarding: true, 'children-accounts': released }, link);
+      expect(isRedirect(thrown) && thrown).toMatchObject({ location });
+    }
   });
 });

@@ -5,6 +5,7 @@ import { inHousehold, type Database } from './connection';
 import {
   accountDataHouseholds,
   accountHouseholds,
+  childConsentHouseholds,
   closedHouseholds,
   deletedProfileHouseholds,
   householdPaused,
@@ -190,6 +191,19 @@ describe('startedHouseholds (ADR-0007 §2, ADR-0008 §10)', () => {
     expect(await startedHouseholds(db)).toContain(paused);
     expect(await inHousehold(db, paused, (tx) => householdPaused(tx, paused))).toBe(false);
   });
+
+  it('leaves out one whose only adult has an account without an address of its own (ADR-0010 §7)', async () => {
+    const account = await newAccount();
+    const id = await newHousehold(account);
+    await inHousehold(db, id, (tx) => tx.update(households).set({ firstPlanWeek: '2026-10-12' }));
+    expect(await startedHouseholds(db)).toContain(id);
+    await db
+      .update(accounts)
+      .set({ managed: true, email: `${account}@managed.invalid`, emailVerified: false })
+      .where(eq(accounts.id, account));
+    expect(await startedHouseholds(db)).not.toContain(id);
+    expect(await inHousehold(db, id, (tx) => householdPaused(tx, id))).toBe(true);
+  });
 });
 
 describe('closedHouseholds (ADR-0018 §2, ADR-0008 §9, clarifications)', () => {
@@ -231,6 +245,29 @@ describe('deletedProfileHouseholds (ADR-0012 §5, ADR-0008 §9, clarifications)'
       await tx.insert(parentalConsents).values({ ...agreed, householdId: kept, memberId: kim.id });
     });
     expect(await deletedProfileHouseholds(db)).toEqual([deleted]);
+  });
+});
+
+describe('childConsentHouseholds (ADR-0012 §5, ADR-0008 §9, clarifications)', () => {
+  it('finds the households with a consent record for the child’s account, once each, and no others', async () => {
+    const [robin, kim, other] = [await newAccount(), await newAccount(), await newAccount()];
+    const agreed = { givenBy: robin, givenAt: new Date(), text: 'I agree.', language: 'en' };
+    const consents = async (householdId: string, childAccountId: string | null) => {
+      const gone = { householdId, childName: 'Kim', profileDeletedAt: new Date(), childAccountId };
+      await inHousehold(db, householdId, (tx) =>
+        tx.insert(parentalConsents).values([
+          { ...agreed, ...gone },
+          { ...agreed, ...gone },
+        ]),
+      );
+      return householdId;
+    };
+    // The second household is gone, and only its records are left.
+    const theirs = [await consents(await newHousehold(), kim), await consents(newId(), kim)];
+    await consents(await newHousehold(), other);
+    await consents(await newHousehold(), null);
+    const found = await db.transaction((tx) => childConsentHouseholds(tx, kim));
+    expect(found.sort()).toEqual(theirs.sort());
   });
 });
 
@@ -285,6 +322,7 @@ describe('the lookup functions (ADR-0008 §9, clarification)', () => {
     expect(rows.map((row) => row.name)).toEqual([
       'account_data_households',
       'account_households',
+      'child_consent_households',
       'closed_households',
       'deleted_profile_households',
       'invitation_household',
@@ -302,6 +340,7 @@ describe('the lookup functions (ADR-0008 §9, clarification)', () => {
     expect(rows.sort((a, b) => a.name.localeCompare(b.name))).toEqual([
       { name: 'account_data_households', result: 'SETOF uuid' },
       { name: 'account_households', result: 'SETOF uuid' },
+      { name: 'child_consent_households', result: 'SETOF uuid' },
       { name: 'closed_households', result: 'SETOF uuid' },
       { name: 'deleted_profile_households', result: 'SETOF uuid' },
       { name: 'invitation_household', result: 'SETOF uuid' },

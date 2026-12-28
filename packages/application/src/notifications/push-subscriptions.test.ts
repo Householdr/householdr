@@ -3,6 +3,7 @@ import { accounts, pushSubscriptions, sessions, type Database } from '@household
 import { testDatabase } from '@householdr/db/testing';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { managedTestAccount } from '../testing';
 import {
   devicePushEndpoints,
   removePushSubscription,
@@ -73,6 +74,15 @@ describe('savePushSubscription (ADR-0014 §7, clarification)', () => {
     // Saving it again changes nothing.
     expect(await savePushSubscription(phone, theirs)).toEqual({ ok: true });
     expect(await endpoints(phone)).toEqual([theirs.endpoint]);
+  });
+
+  it('is a child’s own to turn on and off, on their device (ADR-0014 §3, clarification)', async () => {
+    const tablet = await device(await managedTestAccount(db));
+    const theirs = subscription();
+    expect(await savePushSubscription(tablet, theirs)).toEqual({ ok: true });
+    expect(await endpoints(tablet)).toEqual([theirs.endpoint]);
+    expect(await removePushSubscription(tablet, theirs)).toEqual({ ok: true });
+    expect(await endpoints(tablet)).toEqual([]);
   });
 
   it('refuses an endpoint on any but the known push services (ADR-0017 §6)', async () => {

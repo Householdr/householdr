@@ -53,6 +53,13 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
+  'children-accounts': {
+    kind: 'release',
+    description:
+      'Children’s accounts: a guardian sets up a child’s managed account by approving their device, and runs it on the page “Your children”, with its devices, notifications, birth date and deletion (ADR-0010 §4, §7, §9, ADR-0033). Children of the consent age are invited to an account of their own, or take over the managed one. Guardians decide together about a child’s account or profile, and invite another guardian (ADR-0029).',
+    owner: 'Jens',
+    expires: '2027-03-31',
+  },
   'push-notifications': {
     kind: 'kill-switch',
     description:
@@ -75,6 +82,13 @@ export const flags = {
     kind: 'release',
     description:
       'Marking tasks done on the open plan while there is no connection: they are kept in that page’s memory and sent once there is one (ADR-0019 §7, clarification). Every other form then says that it wasn’t sent, and keeps what was entered.',
+    owner: 'Jens',
+    expires: '2027-03-31',
+  },
+  'withdraw-swap': {
+    kind: 'release',
+    description:
+      'Withdrawing a swap offer on the plan before it is answered, by whoever proposed it, or a head for a profile without an account (ADR-0002 §5, clarification).',
     owner: 'Jens',
     expires: '2027-03-31',
   },

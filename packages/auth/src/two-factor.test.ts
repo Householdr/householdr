@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { createHousehold } from '@householdr/application';
-import { lockWaits, recordingLogger } from '@householdr/application/testing';
+import { lockWaits, managedTestAccount, recordingLogger } from '@householdr/application/testing';
 import {
   accountEmails,
   accounts,
@@ -35,6 +35,7 @@ import {
   testPasskeyFactor,
   testPasswordFactor,
   testPushes,
+  testSessionOf,
   testSignInContext,
   totpCode,
   turnOnTestTwoFactor,
@@ -152,7 +153,13 @@ describe('turning two-factor on (ADR-0010 §2)', () => {
       { method: 'passkey' },
     );
     const { id } = await internal.internalAdapter.createSession(passkeysOnly.id);
-    const session = { id, accountId: passkeysOnly.id, culture: 'en-BE' };
+    const session = {
+      id,
+      accountId: passkeysOnly.id,
+      culture: 'en-BE',
+      managed: false,
+      approved: false,
+    };
     expect(await accountTwoFactor(context, session)).toBeNull();
     expect(await startTwoFactor(context, session)).toEqual({ ok: false, error: 'unavailable' });
   });
@@ -328,7 +335,12 @@ describe('turning two-factor on (ADR-0010 §2)', () => {
     const shown = await askedToSignIn(context, secret);
     const found = await findAskingDevice(context, session, shown?.code);
     if (!found.ok) throw new Error(found.error);
-    const approved = await approveDevice(context, session, { device: found.device.id }, client);
+    const approved = await approveDevice(
+      context,
+      session,
+      { device: found.device.id, account: 'own' },
+      client,
+    );
     expect(approved).toEqual({ ok: true });
     const hasCalendar = await giveTestCalendar(context.db, session.accountId);
 
@@ -343,6 +355,16 @@ describe('turning two-factor on (ADR-0010 §2)', () => {
     // The address of their calendar ends with them (ADR-0041 §2).
     expect(await hasCalendar()).toBe(false);
     expect(await sessionStands(test.context, someone.session)).toBe(true);
+  });
+
+  it('leaves the devices of a child whose guardian turns it on signed in (ADR-0037 §1)', async () => {
+    const guardian = await signedIn();
+    const { auth, db } = test.context;
+    const guardians = [guardian.session.accountId];
+    const child = await testSessionOf(auth, await managedTestAccount(db, { guardians }));
+    const factor = testPasswordFactor(password);
+    await turnOnTestTwoFactor(context, guardian.session, guardian.cookie, factor);
+    expect(await sessionStands(test.context, child.session)).toBe(true);
   });
 
   it('keeps the other devices signed in while it isn’t finished', async () => {

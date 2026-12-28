@@ -36,5 +36,6 @@ test('the page of a paused household says how long it is kept', async ({ page, a
   await page.goto('/paused');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('This household is paused');
   await expect(page.getByText('It is kept for 6 months')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Security' })).toHaveCount(0);
   await expectAccessible(page);
 });

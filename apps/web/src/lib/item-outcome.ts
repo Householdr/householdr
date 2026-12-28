@@ -15,7 +15,7 @@ export interface ItemOutcome {
   undone?: boolean;
   moved?: boolean;
   proposed?: boolean;
-  answered?: 'accepted' | 'declined';
+  answered?: 'accepted' | 'declined' | 'withdrawn';
   swapProblem?: string;
   /** The swap `swapProblem` is about. */
   swap?: string;
