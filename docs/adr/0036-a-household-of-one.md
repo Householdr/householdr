@@ -58,7 +58,7 @@ member: every task is theirs, unless they are away.
 
 > **Clarification (2026-12-28):** the balances page also lists **former members**, from where a head
 > deletes the profile of one who never had an account
-> ([ADR-0012](0012-privacy-and-gdpr.md) §6). While there is one member, the household's page lists
+> ([ADR-0012](0012-privacy-and-data-protection.md) §6). While there is one member, the household's page lists
 > them instead, with that link and without their balances.
 
 On the availability page, only the household's time away is offered, as "time away"
