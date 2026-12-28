@@ -31,7 +31,7 @@ import * as v from 'valibot';
 import { householdBurdens } from '../burdens/household-burdens';
 import { notify } from '../notifications/notify';
 import { closeDue } from './closing';
-import { lastDoneOf } from '../tasks/last-done';
+import { closedDatesOf, lastDoneOf } from '../tasks/last-done';
 import { scheduleOf } from '../tasks/stored-schedule';
 import { timingColumns, timingOf } from '../tasks/stored-task';
 import { rulesByTask } from '../tasks/task-rules';
@@ -250,18 +250,11 @@ export async function draftWeek(tx: Transaction, draft: Draft): Promise<string |
   const away = await awayIn(tx, week);
   const household = await tasksOf(tx, calendar.timeZone);
   const earlier = await earlierOccurrences(tx, week, calendar.timeZone);
-  // A "since last done" task keeps its one open occurrence by its due date, which the domain gives
-  // again each week until it is done, so it isn't carried over as well (ADR-0004 §8).
-  const sinceLastDone = new Set(
-    household
-      .filter(({ task }) => task.recurrence.kind === 'sinceLastDone')
-      .map(({ task }) => task.id),
-  );
   const weekResult = weekOccurrences({
     week: week.start,
     calendar,
     tasks: household.map(({ task }) => task),
-    open: earlier.open.filter((o) => !sinceLastDone.has(o.task)),
+    open: earlier.open,
     placedEarlier: earlier.placed,
     // Days away since a "since last done" clock started don't count towards it (§8): those periods
     // too, which end before the week and change nothing else about it.
@@ -454,7 +447,7 @@ async function storeSkipped(
 }
 
 /** Removes the open occurrences no plan holds: those only a replaced draft had. */
-async function removeUnplanned(tx: Transaction) {
+export async function removeUnplanned(tx: Transaction) {
   await tx
     .delete(occurrences)
     .where(
@@ -481,7 +474,7 @@ interface HouseholdTask {
  * "since last done", with the day in `timeZone` it was last done on, if ever (§8); or one-off, on
  * its date and up to its deadline, if it has one (§4).
  */
-async function tasksOf(tx: Transaction, timeZone: string): Promise<HouseholdTask[]> {
+export async function tasksOf(tx: Transaction, timeZone: string): Promise<HouseholdTask[]> {
   const rows = await tx
     .select({
       id: tasks.id,
@@ -502,6 +495,7 @@ async function tasksOf(tx: Transaction, timeZone: string): Promise<HouseholdTask
     // A removed task is never planned again (ADR-0001 §1, clarification).
     .where(eq(tasks.removed, false));
   const lastDone = await lastDoneOf(tx, timeZone);
+  const closed = await closedDatesOf(tx);
   return rows.map(({ id, duration, onMiss, everyCount, everyUnit, start, ...stored }) => {
     const { once, deadline, rules, extraDates, exceptionDates } = stored;
     if (once !== null) {
@@ -538,6 +532,7 @@ async function tasksOf(tx: Transaction, timeZone: string): Promise<HouseholdTask
           every: { count: everyCount, unit: everyUnit },
           start: Temporal.PlainDate.from(start),
           ...(done && { lastDone: done }),
+          closed: closed.get(id) ?? new Set(),
         },
       },
     };

@@ -1,6 +1,8 @@
 # ADR-0004: Recurrence schedules
 
-- **Status:** Accepted
+- **Status:** Accepted; that a flexible task that comes more than once in a plan week can be done any
+  time in it (§4, and §3, clarification of 2026-10-13) is superseded by
+  [ADR-0038](0038-tasks-that-come-several-times-a-week.md)
 - **Date:** 2026-10-03
 - **Deciders:** Jens
 - **Related:** [ADR-0001](0001-domain-model-and-weekly-allocation.md)
@@ -203,6 +205,22 @@ time it was done, not on the first Monday of the month. These tasks use a second
 > count, so the due date moves on by those days and never falls while the household is away. A task
 > that was never done and whose start date falls while the household is away is due on the first
 > day back.
+
+> **Clarification (2026-12-27):** the next due date is looked at **as soon as the task is done**, not
+> only when a plan is drafted. If it falls in a week that already has a plan, this week's included,
+> the occurrence enters that plan: into a plan already made, draft or published, it is **allocated on
+> its own**, as a one-off task added mid-week is ([ADR-0006](0006-plan-lifecycle-and-completion.md)
+> §3), and nothing else in the plan moves. So a chore due every 3 days can come more than once in a
+> week, and one done just before a new week isn't skipped in it. While it isn't done, it is in the
+> plans of the weeks after as well, as anything carried over. In a draft, it stays with the member a
+> head gave the task to.
+>
+> When a completion is **taken back**, the occurrence is open again and the next one it brought
+> leaves the plans, so there is still one at a time. If the task was done again since, on the day the
+> occurrence was due or later, the next one stays; the one taken back can be done until this week
+> ends, then closes as missed ([ADR-0002](0002-balance-ledger.md) §2). A due date that already had an
+> occurrence, now done or missed, moves to the next day at home, as when it was done ahead of the day
+> it was due.
 
 The task editor offers it next to the simple frequencies: *every N days/weeks/months, counted from
 when it was last done*. Template tasks without a natural date default to it.

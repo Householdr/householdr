@@ -1,6 +1,6 @@
 import { accounts, credentials, passkeys, type Database, type Transaction } from '@householdr/db';
 import { codeBeside, hasTwoFactors, type CodeBeside, type SignInMethods } from '@householdr/domain';
-import { and, eq, isNotNull, ne } from 'drizzle-orm';
+import { and, eq, exists, isNotNull, ne, sql } from 'drizzle-orm';
 import { recoveryWait } from '../accounts/recovery-wait';
 import type { Clock } from '../ports';
 
@@ -17,20 +17,17 @@ export async function signInMethods(
     eq(passkeys.userId, accountId),
     withoutPasskey === undefined ? undefined : ne(passkeys.id, withoutPasskey),
   );
-  const [[passkey], [password], [account]] = await Promise.all([
-    db.select({ id: passkeys.id }).from(passkeys).where(otherPasskeys).limit(1),
-    db
-      .select({ id: credentials.id })
-      .from(credentials)
-      .where(and(eq(credentials.userId, accountId), isNotNull(credentials.password)))
-      .limit(1),
-    db.select({ totp: accounts.twoFactorEnabled }).from(accounts).where(eq(accounts.id, accountId)),
-  ]);
-  return {
-    passkey: passkey !== undefined,
-    password: password !== undefined,
-    totp: account?.totp ?? false,
-  };
+  const password = and(eq(credentials.userId, accountId), isNotNull(credentials.password));
+  // In one query, so that all three are of the same moment.
+  const [methods] = await db
+    .select({
+      passkey: sql<boolean>`${exists(db.select({ id: passkeys.id }).from(passkeys).where(otherPasskeys))}`,
+      password: sql<boolean>`${exists(db.select({ id: credentials.id }).from(credentials).where(password))}`,
+      totp: accounts.twoFactorEnabled,
+    })
+    .from(accounts)
+    .where(eq(accounts.id, accountId));
+  return methods ?? { passkey: false, password: false, totp: false };
 }
 
 /**

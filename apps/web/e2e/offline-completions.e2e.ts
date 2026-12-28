@@ -21,6 +21,13 @@ const itemOf = (page: Page, task: string) =>
 const waits = 'Not sent yet. Keep this page open until it’s sent.';
 
 /**
+ * Takes the mouse off the plan's lists. While it rests on one, a change that may reorder it waits
+ * (ADR-0019 §4), and with it what was sent: such as next week's draft, which the worker makes from
+ * Saturday on.
+ */
+const leaveLists = (page: Page) => page.mouse.move(0, 0);
+
+/**
  * Opens the page at `path` and waits until live updates loaded it once more, as they do for what
  * changed while it opened (ADR-0019 §3). A connection lost during a load ends in an error page.
  */
@@ -66,6 +73,7 @@ test('a task marked done without a connection is sent once there is one', async 
   await expect(box(page, 'Vacuum')).not.toBeChecked();
   await expect(itemOf(page, 'Vacuum')).not.toContainText(waits);
 
+  await leaveLists(page);
   await context.setOffline(false);
   await expect(page.getByText('Sent and marked done: Dishes.')).toBeVisible();
   await expect(itemOf(page, 'Dishes')).toContainText(/Done today .*by you/);
@@ -120,6 +128,7 @@ test('a task that someone else did meanwhile stays theirs, and the page says so'
     await device.close();
   }
 
+  await leaveLists(page);
   await context.setOffline(false);
   await expect(page.getByText('Dishes is done already, by Alex.')).toBeVisible();
   await expect(dishes).toContainText('Done today by Alex.');
@@ -347,6 +356,7 @@ test('a task marked done again while an earlier one is sent goes as it was chose
   await expect(vacuum).toContainText(waits);
 
   await page.unroute('**/plan?/completeBy');
+  await leaveLists(page);
   arrive();
   await expect(vacuum).toContainText('Done today by Alex.');
   await expect(itemOf(page, 'Dishes')).toContainText(/Done today .*by you/);
