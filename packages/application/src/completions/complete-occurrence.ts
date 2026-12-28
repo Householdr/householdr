@@ -25,6 +25,7 @@ import { planNextTime } from '../plans/next-time';
 import { planningOf } from '../plans/planning';
 import { rulesAgainst } from '../tasks/rules-against';
 import { named, type Named } from '../households/former-members';
+import { onlyMemberOf } from '../households/household-of-one';
 import { approveCredits } from './approval';
 import { creditedMembers, membersOf, thisPlanWeek } from './completion-week';
 
@@ -77,11 +78,13 @@ type CompleteOccurrenceResult =
  * clarification). An occurrence is done once: the same completion sent again changes nothing, and
  * any other finds it done, with who did it (ADR-0019 §6), unless a head logs what a child already
  * did, which approves it. A task counted from when it was last done is due again an interval later,
- * also in a plan already made (ADR-0004 §8, clarification).
+ * also in a plan already made (ADR-0004 §8, clarification). With `onlyOwn`, for someone's own tools,
+ * one that isn't the actor's own isn't found, so it is never picked up (ADR-0025 §1).
  */
 export async function completeOccurrence(
   context: HouseholdContext,
   input: unknown,
+  { onlyOwn = false }: { onlyOwn?: boolean } = {},
 ): Promise<CompleteOccurrenceResult> {
   const parsed = v.safeParse(completeInput, input);
   if (!parsed.success) return { ok: false, error: 'invalid' };
@@ -126,6 +129,10 @@ export async function completeOccurrence(
     if (!planned) return { ok: false, error: 'not-this-week' };
     // Done by others than its assignee, it is picked up: their work now (ADR-0006 §3).
     const { assignee, cost } = planned;
+    // What nobody has in a household of one is its member's (ADR-0036 §2).
+    if (onlyOwn && (assignee ?? (await onlyMemberOf(tx, context.flags))) !== actor.id) {
+      return { ok: false, error: 'not-found' };
+    }
     const pickers = assignee === null || doerIds.includes(assignee) ? [] : doerIds;
     const seesRules = can(actor, { action: 'household.tasks' });
     const told = pickers.filter((picker) => seesRules || picker === actor.id);

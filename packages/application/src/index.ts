@@ -271,6 +271,7 @@ export {
 } from './notifications/push-subscriptions';
 export { isChildAnywhere } from './calendar/child-account';
 export { ownTasks, type OwnTask } from './plans/own-tasks';
+export { markOwnTask, unmarkOwnTask } from './completions/mark-own-task';
 export { calendarTokenHash, ownCalendar, type CalendarEntry } from './calendar/own-calendar';
 export { closeDueOccurrences } from './plans/closing';
 export { draftPlan } from './plans/draft-plan';

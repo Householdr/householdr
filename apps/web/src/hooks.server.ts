@@ -103,7 +103,11 @@ export const flag: Handle = ({ event, resolve }) => {
  * The routes that never look at a session: a calendar's address is for whoever has it (ADR-0041), and
  * the API's take an access key, never cookies (ADR-0025 §4).
  */
-const withoutSession = new Set(['/calendar/[token].ics', '/api/v1/tasks']);
+const withoutSession = new Set([
+  '/calendar/[token].ics',
+  '/api/v1/tasks',
+  '/api/v1/tasks/[id]/done',
+]);
 
 /** Who the request is signed in as now, from its session cookie. */
 const signedInAs = async ({ cookies, request }: RequestEvent) => {

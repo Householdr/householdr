@@ -39,6 +39,7 @@ export const openRoutes = new Set([
   '/calendar/[token].ics',
   // Someone's own tools can't either: they send an access key (ADR-0025).
   '/api/v1/tasks',
+  '/api/v1/tasks/[id]/done',
   // How to report a vulnerability, for anyone (ADR-0017 §11).
   '/.well-known/security.txt',
 ]);
