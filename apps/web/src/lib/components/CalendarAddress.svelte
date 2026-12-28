@@ -89,6 +89,8 @@
     </a>
   {:else}
     <form method="POST" action="?/makeCalendar" use:enhance class="flex flex-col gap-2">
+      <!-- Before the button, whole, as whoever presses it agrees to it (ADR-0041 §3). -->
+      <p id="calendar-agree">{m['own-calendar.agree']()}</p>
       {#if calendar.madeOn}
         <p id="calendar-again" class="text-sm text-muted-foreground">
           {m['own-calendar.again-help']()}
@@ -97,7 +99,7 @@
       <Button
         type="submit"
         variant="outline"
-        aria-describedby={calendar.madeOn ? 'calendar-again' : undefined}
+        aria-describedby={calendar.madeOn ? 'calendar-agree calendar-again' : 'calendar-agree'}
       >
         {calendar.madeOn ? m['own-calendar.again']() : m['own-calendar.make']()}
       </Button>

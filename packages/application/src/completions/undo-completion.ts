@@ -45,7 +45,7 @@ export async function undoCompletion(
   const { householdId } = context;
   return inHousehold(context.db, householdId, async (tx): Promise<UndoCompletionResult> => {
     // As settling locks it, so that a week never settles with what is being undone.
-    const planning = await planningOf(tx, { lock: true });
+    const planning = await planningOf(tx, { lock: true, flags: context.flags });
     const [found] = await tx
       .select({ occurrenceId: completions.occurrenceId })
       .from(completions)

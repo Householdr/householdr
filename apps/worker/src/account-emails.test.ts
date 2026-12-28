@@ -250,7 +250,7 @@ describe('the e-mails to a child’s guardians (ADR-0014 §2, ADR-0018 §6)', ()
       'child-passkey-removed',
       'Er is een passkey verwijderd van het Householdr-account van je kind',
     ],
-    ['child-new-browser', 'Nieuwe login op het Householdr-account van je kind'],
+    ['child-new-browser', 'Er is net ingelogd op het Householdr-account van je kind'],
     ['child-unlinked', 'Het Householdr-account van je kind is losgekoppeld van een huishouden'],
     ['child-removed', 'Je kind is verwijderd uit een huishouden in Householdr'],
     ['child-took-over', 'Je kind beheert het eigen Householdr-account nu zelf'],
