@@ -98,13 +98,6 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
-  'drag-in-draft': {
-    kind: 'release',
-    description:
-      'A head drags a task of a draft plan to another member’s list with a mouse, as a second way beside moving it with the form on the task (ADR-0006 §2, ADR-0011 §6).',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
   'choose-language': {
     kind: 'release',
     description:

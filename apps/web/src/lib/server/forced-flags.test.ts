@@ -14,7 +14,6 @@ describe('withForcedFlags (ADR-0015 §10)', () => {
     'offline-completions': false,
     'live-updates': true,
     'calendar-address': false,
-    'drag-in-draft': false,
     'choose-language': false,
     'do-ahead': false,
     'household-of-one': false,

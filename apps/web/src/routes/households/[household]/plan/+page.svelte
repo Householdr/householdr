@@ -18,7 +18,7 @@
     () => form,
     useOfflineCompletions(() => data),
   );
-  const drag = useTaskDrag(() => data.flags['drag-in-draft']);
+  const drag = useTaskDrag();
   /** Each week's heading, which takes the focus once publishing takes its button with it. */
   const headings = $state<Record<string, HTMLElement | undefined>>({});
 
@@ -203,7 +203,6 @@
         takeBack={plan.takeBack}
         skipFeedback={plan.skipFeedback}
         drag={drag.current}
-        mayDrag={data.flags['drag-in-draft']}
       />
     </section>
   {/each}
