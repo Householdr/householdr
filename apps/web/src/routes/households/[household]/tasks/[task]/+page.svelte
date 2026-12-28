@@ -85,9 +85,7 @@
       submit={m['task.save']()}
       alone={data.alone}
       locale={data.locale}
-      fileHref={data.flags['dates-from-file']
-        ? resolve('/households/[household]/tasks/[task]/calendar-file', params)
-        : undefined}
+      fileHref={resolve('/households/[household]/tasks/[task]/calendar-file', params)}
     />
     <TaskRulesFields
       {values}

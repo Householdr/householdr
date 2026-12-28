@@ -10,7 +10,7 @@ export const calendarFile = {
   dates: advancedSchedule.extraDates,
 } as const;
 
-/** The dates of a calendar file that have the same title, in order, each once. */
+/** The dates of a calendar file that have the same whole title, in order, each once. */
 export interface TitledDates {
   /** As plain text, cut to the limit; empty for entries without one. */
   title: string;
@@ -123,13 +123,13 @@ const spaces = /\s+/g;
 const controls = /\p{Cc}/gu;
 
 /** Characters that turn the direction of the text around them, which a title has no need of. */
-const directions = /[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
+const directions = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
 
 const characters = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 
-/** The title of an entry as plain text on one line, cut to the limit, never within a character. */
+/** The title of an entry as plain text on one line. */
 function titleOf(entry: Entry): string {
-  const text = (entry.get('SUMMARY')?.value ?? '')
+  return (entry.get('SUMMARY')?.value ?? '')
     .replace(escapes, (_, escaped: string) => (escaped.toLowerCase() === 'n' ? ' ' : escaped))
     .replace(spaces, ' ')
     .replace(controls, '')
@@ -137,9 +137,13 @@ function titleOf(entry: Entry): string {
     .toWellFormed()
     .normalize()
     .trim();
-  if (text.length <= calendarFile.title) return text;
+}
+
+/** A title cut to the limit, never within a character. */
+function shortened(title: string): string {
+  if (title.length <= calendarFile.title) return title;
   let cut = '';
-  for (const { segment } of characters.segment(text)) {
+  for (const { segment } of characters.segment(title)) {
     if (cut.length + segment.length >= calendarFile.title) break;
     cut += segment;
   }
@@ -222,7 +226,8 @@ export function readCalendarFile(
   return {
     ok: true,
     titles: Array.from(titles, ([title, dates]) => ({
-      title,
+      // Cut only here, so two long titles that start the same stay two.
+      title: shortened(title),
       dates: [...dates.values()].toSorted((a, b) => Temporal.PlainDate.compare(a, b)),
     })),
     repeating,

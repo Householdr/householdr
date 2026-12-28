@@ -124,13 +124,25 @@ describe('readCalendarFile (ADR-0042 §1, §2)', () => {
     expect(title('SUMMARY;LANGUAGE="nl:BE":🥬 Groente\\, fruit\\; tuin\\nafval')).toBe(
       '🥬 Groente, fruit; tuin afval',
     );
-    expect(title('SUMMARY:  \u202ePMD\u0007 \u00a0 bak ')).toBe('PMD bak');
+    expect(title('SUMMARY:  \u202ePMD\u061c\u0007 \u00a0 bak ')).toBe('PMD bak');
     expect(title('SUMMARY:<b>PMD</b>')).toBe('<b>PMD</b>');
     expect(title('CATEGORIES:PMD')).toBe('');
     expect(title(`SUMMARY:${'x'.repeat(100)}`)).toBe('x'.repeat(100));
     expect(title(`SUMMARY:${'x'.repeat(101)}`)).toBe(`${'x'.repeat(99)}…`);
     // Never within a character: this one is 7 long as a string counts.
     expect(title(`SUMMARY:${'👩🏽‍🍳'.repeat(100)}`)).toBe(`${'👩🏽‍🍳'.repeat(14)}…`);
+  });
+
+  it('keeps titles apart that are the same only once they are cut', () => {
+    const long = 'x'.repeat(calendarFile.title);
+    const days = [on('20270105', `${long} PMD`), on('20270106', `${long} Papier`)];
+    const shown = `${'x'.repeat(calendarFile.title - 1)}…`;
+    expect(read(file(days))).toMatchObject({
+      titles: [
+        [shown, '2027-01-05'],
+        [shown, '2027-01-06'],
+      ],
+    });
   });
 
   it('refuses more entries than the limit', () => {

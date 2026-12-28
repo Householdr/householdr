@@ -88,9 +88,7 @@
         dates={data.dates}
         action="?/save"
         locale={data.locale}
-        fileHref={data.flags['dates-from-file']
-          ? resolve('/households/[household]/tasks/[task]/calendar-file?from=setup', params)
-          : undefined}
+        fileHref={resolve('/households/[household]/tasks/[task]/calendar-file?from=setup', params)}
       />
     {/key}
     <Button type="submit" class="w-full">{m['calendar.save']()}</Button>
