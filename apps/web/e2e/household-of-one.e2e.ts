@@ -185,3 +185,21 @@ test('someone alone sets up without choosing who does what (§2)', async ({
   await page.getByRole('link', { name: 'Back to the previous step' }).click();
   await expect(page).toHaveURL(`/households/${id}/tasks`);
 });
+
+test('someone alone reads nothing of others when deleting the household or sorting areas (§2)', async ({
+  page,
+  accounts,
+  account,
+}) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await signIn(page, account, `/households/${id}`);
+  await page.goto(`/households/${id}/delete`);
+  await expect(page.getByRole('button', { name: 'Delete the household' })).toBeVisible();
+  await expect(page.getByText('Your own account stays.')).toBeVisible();
+  await expect(page.getByRole('main')).not.toContainText(/every member|other heads|Other members/);
+  await expectAccessible(page, 'deleting the household, alone');
+  await page.goto(`/households/${id}/tasks/areas`);
+  await expect(page.getByText('Areas group the tasks')).toBeVisible();
+  await expect(page.getByRole('main')).not.toContainText('who does what');
+});

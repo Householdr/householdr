@@ -25,6 +25,7 @@ import { changeShare, householdShares } from '../shares/shares';
 import { householdActivity } from './activity';
 import { invite } from './invitations';
 import { viewHousehold } from './membership';
+import { viewFormerMembers } from './view-former-members';
 
 // Former members (ADR-0005 §4, clarifications): their record stays for the household's history,
 // but they have no place in it any more, and show as "Former member" (ADR-0012 §6). On a real
@@ -73,6 +74,21 @@ describe('former members', () => {
     expect(shares.ok && shares.shares.map((s) => s.name)).toEqual(['Robin', 'Alex']);
     const balances = await householdBalances(h.head);
     expect(balances.ok && balances.members.map((m) => m.name)).toEqual(['Robin', 'Alex']);
+  });
+
+  it('are listed on their own, with the profile a head may delete (ADR-0012 §6)', async () => {
+    const h = await withFormer();
+    expect(await viewFormerMembers(h.head)).toEqual([{ id: null, name: null, deletes: h.sam }]);
+    expect(await viewFormerMembers(h.adult)).toEqual([{ id: null, name: null, deletes: null }]);
+    // Alex had an account, so what is left of them isn't a head's to delete.
+    await alexLeaves(h, new Date('2026-10-08T08:00:00Z'));
+    await h.inIt((tx) =>
+      tx.update(members).set({ hadAccount: true, showsName: true }).where(eq(members.id, h.alex)),
+    );
+    expect(await viewFormerMembers(h.head)).toEqual([
+      { id: h.alex, name: 'Alex', deletes: null },
+      { id: null, name: null, deletes: h.sam },
+    ]);
   });
 
   it('can’t be invited, given days away, said to be unavailable or given a share', async () => {

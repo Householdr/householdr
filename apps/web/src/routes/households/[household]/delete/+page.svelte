@@ -38,14 +38,19 @@
 
   <p role="status" class="empty:hidden">{status}</p>
 
-  <p>{m['household-deletion.intro']()}</p>
+  <p>
+    {data.alone ? m['household-deletion.intro-alone']() : m['household-deletion.intro']()}
+  </p>
   <p>{m['household-deletion.after']()}</p>
   <p class="font-medium wrap-break-word">{deletion.when}</p>
 
   {#if !data.agreed}
-    <p>
-      {data.step === 'start' ? m['household-deletion.told']() : m['household-deletion.untold']()}
-    </p>
+    <!-- Alone, there is nobody to tell (ADR-0036 §2). -->
+    {#if !data.alone}
+      <p>
+        {data.step === 'start' ? m['household-deletion.told']() : m['household-deletion.untold']()}
+      </p>
+    {/if}
     {#if data.confirm}
       <!-- Agreeing needs a recent sign-in (ADR-0010 §6); the security page says so. -->
       <p>{m['remove.confirm']()}</p>
