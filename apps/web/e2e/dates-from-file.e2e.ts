@@ -6,7 +6,7 @@ import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 
 test.use({ timezoneId: 'Europe/Brussels' });
 
-const flags = { 'sign-in': true, onboarding: true, 'dates-from-file': true };
+const flags = { 'sign-in': true, onboarding: true };
 
 /** A day `days` from now, as a calendar file has it. */
 const fromNow = (days: number) =>
@@ -132,24 +132,6 @@ for (const javaScriptEnabled of [true, false]) {
     });
   });
 }
-
-test('there is no trace of it while its flag is off (CODE-20)', async ({
-  page,
-  context,
-  baseURL,
-  accounts,
-  account,
-}) => {
-  await forceFlags(context, baseURL, { ...flags, 'dates-from-file': false });
-  await accounts.addSecondFactor(account.email);
-  const id = await accounts.addHousehold(account.email, 'Ash Lane');
-  await signIn(page, account, `/households/${id}`);
-  await openTask(page, id);
-  await expect(page.getByRole('group', { name: 'Rules' })).toBeVisible();
-  await expect(link(page)).toHaveCount(0);
-  const response = await page.goto(`${page.url()}/calendar-file`);
-  expect(response?.status()).toBe(404);
-});
 
 test('a head hears on the plan that a task runs out of dates, until it has new ones (§3)', async ({
   page,

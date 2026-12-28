@@ -115,7 +115,7 @@ export const load = (async ({ locals }) => {
   const result = await viewPlan(context);
   if (!result.ok) error(403);
   const approval = locals.flags['child-approval'];
-  const runOut = locals.flags['dates-from-file'] ? await datesRunOut(context) : [];
+  const runOut = await datesRunOut(context);
   return {
     household: result.household,
     timeZone: result.timeZone,

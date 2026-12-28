@@ -760,7 +760,7 @@ describe('how a task was, after doing it (ADR-0003 §3b)', () => {
 });
 
 describe('tasks that run out of dates (ADR-0042 §3)', () => {
-  it('names them for a head, with their last date, once it is released (CODE-20)', async () => {
+  it('names them for a head, with their last date', async () => {
     const membership = await founded();
     const { db, clock } = test.context;
     const task = await addTask(
@@ -771,12 +771,10 @@ describe('tasks that run out of dates (ADR-0042 §3)', () => {
       },
     );
     if (!task.ok) throw new Error(`No task: ${task.error}`);
-    const flags = { 'dates-from-file': true };
     const name = 'Put the PMD bin out';
-    expect(await opened({ membership, flags })).toMatchObject({
+    expect(await opened({ membership })).toMatchObject({
       runOut: [{ task: { id: task.taskId, name }, names: [name], last: '2026-10-20' }],
     });
-    expect(await opened({ membership })).toMatchObject({ runOut: [] });
-    expect(await opened({ membership: asAdult(membership), flags })).toMatchObject({ runOut: [] });
+    expect(await opened({ membership: asAdult(membership) })).toMatchObject({ runOut: [] });
   });
 });
