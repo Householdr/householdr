@@ -127,7 +127,7 @@ describe('completeAhead (ADR-0002 §4, clarification)', () => {
     expect(await settled(week2)).toEqual({ [h.robin]: 0, [h.alex]: 0 });
   });
 
-  it('gives nothing to a member of another household (SEC-7)', async () => {
+  it('gives nothing to a member of another household (ADR-0017 §2)', async () => {
     const [h, other] = [await household(), await household()];
     await h.doEverything(week1);
     await other.doEverything(week1);
