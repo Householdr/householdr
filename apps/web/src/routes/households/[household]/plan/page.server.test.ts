@@ -774,4 +774,26 @@ describe('tasks that run out of dates (ADR-0042 §3)', () => {
     });
     expect(await opened({ membership: asAdult(membership) })).toMatchObject({ runOut: [] });
   });
+
+  it('leads to the task it names first, in the reader’s language', async () => {
+    const membership = await founded();
+    const { db, clock } = test.context;
+    const context = { db, clock, ...membership };
+    const out = await addTask(context, {
+      ...{ name: 'Bin out', duration: 5, onMiss: 'roll over', frequency: 'advanced' },
+      ...{ rules: [], extraDates: ['2026-10-20'], exceptionDates: [] },
+    });
+    if (!out.ok) throw new Error(`No task: ${out.error}`);
+    const back = await addTask(context, {
+      ...{ name: 'Take the bin in', duration: 5, onMiss: 'roll over' },
+      ...{ frequency: 'shared', sharedWith: out.taskId },
+    });
+    if (!back.ok) throw new Error(`No task: ${back.error}`);
+    // Named by its template, which the use case can't sort in the reader's language.
+    await followTemplate(context, out.taskId, 'bin-recycling');
+    const name = 'Put out the recycling';
+    expect(await opened({ membership })).toMatchObject({
+      runOut: [{ task: { id: out.taskId, name }, names: [name, 'Take the bin in'] }],
+    });
+  });
 });
