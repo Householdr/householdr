@@ -18,6 +18,7 @@ for (const javaScriptEnabled of [true, false]) {
     }) => {
       // Without a second factor, Robin has no head's powers, but adds one-offs as any member does.
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
+      await accounts.addProfile(id, 'Kim');
       await signIn(page, account, `/households/${id}`);
       await page.goto(`/households/${id}/tasks`);
       const form = adding(page);

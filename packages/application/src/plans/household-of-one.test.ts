@@ -1,6 +1,7 @@
 import {
   ledgerEntries,
   members,
+  notifications,
   taskConstraints,
   tasks,
   unavailabilities,
@@ -9,16 +10,20 @@ import {
 import { testDatabase } from '@householdr/db/testing';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { addAbsence } from '../availability/absences';
+import { completeOccurrence } from '../completions/complete-occurrence';
 import { addAdult } from '../households/add-adult';
+import { livesAlone } from '../households/household-of-one';
 import { leaveHousehold } from '../households/leave';
+import { startHousehold } from '../households/start-household';
 import { balancesOf } from '../ledger/balances';
 import { settlePlanWeek } from '../ledger/settle-plan-week';
 import { remindersOf } from '../notifications/reminders';
 import { listTasks } from '../tasks/list-tasks';
-import { settableFlags } from '../testing';
 import { draftPlan } from './draft-plan';
 import { publishPlan } from './publish-plan';
 import { plannedHousehold } from './testing';
+import { viewPlan } from './view-plan';
 
 // Planning for a household of one (ADR-0036 §2, §4), on a real database with a clock the tests set
 // (TEST-11). Invented data (TEST-8).
@@ -32,17 +37,11 @@ afterAll(() => close());
 
 const [week1, week2] = ['2026-10-12', '2026-10-19'] as const;
 
-/** Robin and Alex, with the flag as given, and what Robin alone needs of them. */
-const household = async (on = true) => {
-  const h = await plannedHousehold(db);
-  const flags = settableFlags({ 'household-of-one': on });
-  const [head, adult, scheduler] = [h.head, h.adult, h.scheduler].map((c) => ({ ...c, flags }));
-  if (!head || !adult || !scheduler) throw new Error('Nobody');
+/** Robin and Alex, and what Robin alone needs of them. */
+const household = async (started: string | null = week1) => {
+  const h = await plannedHousehold(db, { started });
   return {
     ...h,
-    head: head as typeof h.head,
-    adult: adult as typeof h.adult,
-    scheduler,
     /** Moves the clock, which only goes forward, to `day` at 10:00 in Brussels. */
     on: (day: string) => {
       const at = Temporal.ZonedDateTime.from(`${day}T10:00[Europe/Brussels]`).toInstant();
@@ -60,8 +59,8 @@ const household = async (on = true) => {
 type Household = Awaited<ReturnType<typeof household>>;
 
 /** Alex was never there. */
-const alone = async (on?: boolean) => {
-  const h = await household(on);
+const alone = async (started?: string | null) => {
+  const h = await household(started);
   await h.inIt((tx) => tx.delete(members).where(eq(members.id, h.alex)));
   return h;
 };
@@ -159,13 +158,6 @@ describe('what counts for the only member (ADR-0036 §2)', () => {
     ]);
   });
 
-  it('changes nothing while the flag is off', async () => {
-    const h = await alone(false);
-    await neverFor(h, await h.task('Vacuum', 30, 'weekly', '2026-10-12'), h.robin);
-    await drafted(h, week1);
-    expect(await h.whose(week1)).toEqual([['Vacuum', '2026-10-12', 'nobody eligible']]);
-  });
-
   it('counts again from the next draft once someone joins', async () => {
     const h = await alone();
     await neverFor(h, await h.task('Vacuum', 30, 'weekly', '2026-10-12'), h.robin);
@@ -185,6 +177,32 @@ describe('what counts for the only member (ADR-0036 §2)', () => {
     expect(await leaveHousehold(h.adult, { shownAs: 'name' })).toMatchObject({ ok: true });
     expect(await h.whose(week1)).toEqual([['Vacuum', '2026-10-12', 'Robin']]);
     expect((await h.whose(week2))?.map(([, , member]) => member)).not.toContain('nobody eligible');
+  });
+
+  it('shows whoever is left what nobody had as theirs, which doing it makes it', async () => {
+    const h = await household();
+    const vacuum = await h.task('Vacuum', 30, 'weekly', '2026-10-12');
+    await neverFor(h, vacuum, h.robin);
+    await neverFor(h, vacuum, h.alex);
+    await published(h, week1);
+    h.on('2026-10-13');
+    // Without a second factor, a head doesn't see what nobody has.
+    const robin = { ...h.head, member: { ...h.head.member, twoFactor: false } };
+    const seen = async () => {
+      const plan = await viewPlan(robin);
+      if (!plan.ok || !plan.thisWeek) throw new Error('No plan');
+      const { members: people, unassigned } = plan.thisWeek;
+      return { own: people.find(({ id }) => id === h.robin)?.assignments ?? [], unassigned };
+    };
+    expect(await seen()).toEqual({ own: [], unassigned: [] });
+    expect(await leaveHousehold(h.adult, { shownAs: 'name' })).toMatchObject({ ok: true });
+    // The plan stays as it was published.
+    expect(await h.whose(week1)).toEqual([['Vacuum', '2026-10-12', 'nobody eligible']]);
+    const [own] = (await seen()).own;
+    expect(own).toMatchObject({ task: { name: 'Vacuum' }, completable: true });
+    const done = await completeOccurrence(robin, { occurrence: own?.occurrence });
+    expect(done).toMatchObject({ ok: true });
+    expect((await seen()).own).toMatchObject([{ completion: { doers: [{ id: h.robin }] } }]);
   });
 });
 
@@ -207,14 +225,13 @@ describe('dates away the only member entered (ADR-0036 §2)', () => {
   });
 
   it('pause the clock of a task counted from when it was last done', async () => {
-    const due = async (on: boolean) => {
-      const h = await alone(on);
+    const due = async (h: Household) => {
       await h.sinceLastDone('Oven', 40, { count: 1, unit: 'weeks' }, '2026-10-12');
       await h.absent(h.robin, '2026-10-10', '2026-10-13');
       const list = await listTasks(h.head);
       return list.ok ? list.tasks[0]?.dueness : undefined;
     };
-    const [paused, counted] = [await due(true), await due(false)];
+    const [paused, counted] = [await due(await alone()), await due(await household())];
     expect(paused).toMatchObject({ daysUntilDue: 6 });
     expect(counted).toMatchObject({ daysUntilDue: 4 });
   });
@@ -225,13 +242,55 @@ describe('dates away the only member entered (ADR-0036 §2)', () => {
     await published(h, week1);
     await h.absent(h.robin, '2026-10-12', '2026-10-13');
     h.on('2026-10-12');
-    const awayBy = async (on: boolean) => {
-      const flags = settableFlags({ 'household-of-one': on });
-      const now = h.clock.now();
-      return (await h.inIt((tx) => remindersOf(tx, now, flags))).awayPeriods;
+    const { awayPeriods } = await h.inIt((tx) => remindersOf(tx, h.clock.now()));
+    expect(awayPeriods).toHaveLength(1);
+  });
+
+  it('are all that holds a reminder back, not a time they said they can’t', async () => {
+    const until = async (h: Household) => {
+      await binsAtNight(h);
+      await published(h, week1);
+      h.on('2026-10-12');
+      await h.inIt((tx) =>
+        tx.insert(unavailabilities).values({
+          ...{ householdId: h.householdId, memberId: h.robin },
+          ...{ startsAt: new Date('2026-10-12T04:00Z'), endsAt: new Date('2026-10-18T22:00Z') },
+        }),
+      );
+      const { members: people } = await h.inIt((tx) => remindersOf(tx, h.clock.now()));
+      return people.find(({ id }) => id === h.robin)?.cannotUntil?.toString() ?? null;
     };
-    expect(await awayBy(true)).toHaveLength(1);
-    expect(await awayBy(false)).toEqual([]);
+    expect(await until(await alone())).toBeNull();
+    expect(await until(await household())).toBe('2026-10-18T22:00:00Z');
+  });
+
+  it('count as the household’s own do, for the plan and the clocks', async () => {
+    const seen = async (whose: 'own' | 'household') => {
+      const h = await alone();
+      await h.task('Dishes', 15, 'daily', '2026-10-12');
+      await h.sinceLastDone('Oven', 40, { count: 1, unit: 'weeks' }, '2026-10-12');
+      const [from, to] = ['2026-10-10', '2026-10-14'] as const;
+      await (whose === 'own' ? h.absent(h.robin, from, to) : h.away(from, to));
+      const list = await listTasks(h.head);
+      await drafted(h, week1);
+      const occurrences = (await h.occurrences()).map(({ date, status }) => [date, status]);
+      const due = list.ok && list.tasks.map(({ dueness }) => dueness);
+      return { due, plan: await h.whose(week1), occurrences };
+    };
+    expect(await seen('own')).toEqual(await seen('household'));
+  });
+
+  it('count only for them once someone joins, whose plan goes on', async () => {
+    const h = await alone();
+    await h.task('Vacuum', 30, 'weekly', '2026-10-12');
+    // As a head without two factors plans them too.
+    const robin = { ...h.head, member: { ...h.head.member, twoFactor: false } };
+    const days = { firstDay: '2026-10-12', lastDay: '2026-10-18' };
+    expect(await addAbsence(robin, { member: h.robin, ...days })).toMatchObject({ ok: true });
+    expect(await draftPlan(h.scheduler, { week: week1 })).toEqual({ ok: true, planned: false });
+    expect(await addAdult(h.head, { name: 'Sam' })).toMatchObject({ ok: true });
+    await drafted(h, week1);
+    expect(await h.whose(week1)).toEqual([['Vacuum', '2026-10-12', 'Sam']]);
   });
 
   it('stay their own in a household of two', async () => {
@@ -240,6 +299,53 @@ describe('dates away the only member entered (ADR-0036 §2)', () => {
     await h.absent(h.robin, '2026-10-12', '2026-10-18');
     await drafted(h, week1);
     expect(await h.whose(week1)).toEqual([['Vacuum', '2026-10-12', 'Alex']]);
+  });
+});
+
+describe('the plan of a household of one (ADR-0036 §3)', () => {
+  const told = (h: Household) =>
+    h.inIt(async (tx) =>
+      (await tx.select({ kind: notifications.kind }).from(notifications)).map(({ kind }) => kind),
+    );
+
+  it('is published at once on Start now, with nothing to check', async () => {
+    const h = await alone(null);
+    await h.task('Vacuum', 30, 'weekly', '2026-10-12');
+    h.on('2026-10-14');
+    expect(await startHousehold(h.head, { when: 'now' })).toMatchObject({ ok: true });
+    expect((await h.plan(week1))?.status).toBe('published');
+    expect(await told(h)).toEqual([]);
+  });
+
+  it('waits for a head on Start now with someone else', async () => {
+    const h = await household(null);
+    await h.task('Vacuum', 30, 'weekly', '2026-10-12');
+    h.on('2026-10-14');
+    expect(await startHousehold(h.head, { when: 'now' })).toMatchObject({ ok: true });
+    expect((await h.plan(week1))?.status).toBe('draft');
+  });
+
+  it('tells nobody that a draft is ready to check, as it does with someone else', async () => {
+    const drafts = async (h: Household) => {
+      await h.task('Vacuum', 30, 'weekly', '2026-10-12');
+      await drafted(h, week1);
+      return told(h);
+    };
+    expect(await drafts(await alone())).toEqual([]);
+    expect(await drafts(await household())).toEqual(['plan.drafted']);
+  });
+});
+
+describe('livesAlone (ADR-0036 §1)', () => {
+  it('is worked out each time', async () => {
+    const h = await household();
+    expect(await livesAlone(h.head)).toBe(false);
+    expect(await leaveHousehold(h.adult, { shownAs: 'name' })).toMatchObject({ ok: true });
+    expect(await livesAlone(h.head)).toBe(true);
+    // A profile without an account counts too, a child's as well.
+    const sam = { householdId: h.householdId, name: 'Sam', role: 'child' as const };
+    await h.inIt((tx) => tx.insert(members).values({ ...sam, birthDate: '2019-03-01' }));
+    expect(await livesAlone(h.head)).toBe(false);
   });
 });
 
@@ -272,8 +378,8 @@ describe('the ledger, which has no rule of its own for it (ADR-0036 §4)', () =>
   });
 
   it('settles a week that had two by the shares and days of both, though one is left now', async () => {
-    const settled = async (on: boolean) => {
-      const h = await household(on);
+    const settled = async (leaves: boolean) => {
+      const h = await household();
       await h.task('Dishes', 20, 'daily', '2026-10-12');
       await h.share(h.robin, 50);
       await published(h, week1);
@@ -281,12 +387,12 @@ describe('the ledger, which has no rule of its own for it (ADR-0036 §4)', () =>
       h.on('2026-10-16');
       await h.doEverything(week1);
       h.on('2026-10-19');
-      await leaveHousehold(h.adult, { shownAs: 'name' });
+      if (leaves) await leaveHousehold(h.adult, { shownAs: 'name' });
       await settlePlanWeek(h.scheduler, { week: week1 });
       return changes(h, week1);
     };
-    const off = await settled(false);
-    expect(off.Robin).toBeGreaterThan(0);
-    expect(await settled(true)).toEqual(off);
+    const both = await settled(false);
+    expect(both.Robin).toBeGreaterThan(0);
+    expect(await settled(true)).toEqual(both);
   });
 });

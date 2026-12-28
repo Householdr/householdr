@@ -7,6 +7,7 @@ test('fields have text of 16 px on a touch screen, however wide, so Safari doesn
   hasTouch,
 }) => {
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await accounts.addProfile(id, 'Kim');
   // As wide as a phone held sideways.
   await page.setViewportSize({ width: 844, height: 390 });
   await signIn(page, account, `/households/${id}`);

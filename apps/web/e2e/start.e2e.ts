@@ -26,6 +26,7 @@ for (const javaScriptEnabled of [true, false]) {
     }) => {
       await accounts.addSecondFactor(account.email);
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
+      await accounts.addProfile(id, 'Kim', { share: 0 });
       await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'daily' });
       await signIn(page, account, `/households/${id}`);
       if (javaScriptEnabled) await expectAccessible(page, 'household in setup');
@@ -77,6 +78,7 @@ for (const javaScriptEnabled of [true, false]) {
     }) => {
       await accounts.addSecondFactor(account.email);
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
+      await accounts.addProfile(id, 'Kim', { share: 0 });
       await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'daily' });
       await signIn(page, account, `/households/${id}`);
       await openStart(page, id);

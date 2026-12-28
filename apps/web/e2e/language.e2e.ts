@@ -10,7 +10,7 @@ const flags = { 'choose-language': true };
 // The household's country comes from the browser's time zone.
 test.use({ timezoneId: 'Europe/Brussels' });
 
-/** The cookies about a language, whoever set them: only the choice before signing in has one. */
+/** The cookies about a language, whoever set them: there is none until someone chooses one. */
 const languageCookies = async (context: BrowserContext) =>
   (await context.cookies()).filter(({ name }) => /language|locale/i.test(name));
 
@@ -33,7 +33,11 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page.locator('html')).toHaveAttribute('lang', 'en');
       await expect(page.getByLabel('Country')).toHaveValue('BE');
       if (javaScriptEnabled) await expectAccessible(page, 'choosing a language');
-      await page.getByLabel('Your language').selectOption({ label: 'Nederlands' });
+      const language = page.getByLabel('Your language');
+      await expect(language).toHaveAccessibleDescription(
+        'We remember this in a cookie for 1 year.',
+      );
+      await language.selectOption({ label: 'Nederlands' });
       await page.getByLabel('Country').selectOption({ label: 'Netherlands' });
       await page.getByRole('button', { name: 'Save your language and country' }).click();
 

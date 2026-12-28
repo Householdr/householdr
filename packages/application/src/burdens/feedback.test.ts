@@ -110,6 +110,13 @@ describe('feedbackAsked (ADR-0003 §3b, clarification)', () => {
     expect(await feedbackAsked(h.adult, await done(h, h.adult, { drawn: false }))).toBe(false);
   });
 
+  it('asks nothing of someone alone (ADR-0036 §2)', async () => {
+    const h = await household();
+    const completion = await done(h, h.adult);
+    await h.inIt((tx) => tx.delete(members).where(eq(members.id, h.robin)));
+    expect(await feedbackAsked(h.adult, completion)).toBe(false);
+  });
+
   it('asks each only about what they logged themselves', async () => {
     const h = await household();
     const forAlex = await done(h, h.head, { doers: [h.alex] });

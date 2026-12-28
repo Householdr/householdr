@@ -6,12 +6,6 @@ import { unfold } from './plan';
 // someone else” (ADR-0006 §2, ADR-0011 §6, UI-11). `plans.e2e.ts` tests that form itself. A phone
 // has only the form.
 
-const flags = { 'drag-in-draft': true };
-
-test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, flags);
-});
-
 const nextWeek = (page: Page) => page.getByRole('region', { name: /^Next week: / });
 const listOf = (page: Page, name: string) => nextWeek(page).getByRole('region', { name });
 const tasksOf = (page: Page, name: string) => listOf(page, name).getByRole('listitem');
@@ -253,7 +247,7 @@ test.describe('a draft with Robin, a head, and Alex', () => {
     isMobile,
   }) => {
     test.skip(isMobile, 'Only a mouse drags.');
-    await forceFlags(context, baseURL, { ...flags, 'offline-completions': true });
+    await forceFlags(context, baseURL, { 'offline-completions': true });
     await accounts.draftNextWeek(id);
     // Live updates load the page once more as it opens; a connection lost then ends in an error.
     const loaded = page.waitForResponse((response) => response.url().includes('/plan/__data.json'));
@@ -308,6 +302,7 @@ test('a draft with a long task name fits 320 px, also with text at 200% (UI-16)'
 }) => {
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await accounts.addProfile(id, 'Kim', { share: 0 });
   const name = 'Badezimmerspiegelschrankreinigung';
   await accounts.addTask(id, { name, duration: 30, frequency: 'weekly' });
   await accounts.draftNextWeek(id);
@@ -327,11 +322,8 @@ test('a draft with a long task name fits 320 px, also with text at 200% (UI-16)'
   }
 });
 
-test('shows nothing of it while its flag is off, nor to a member who isn’t a head', async ({
-  page,
+test('shows nothing of it to a member who isn’t a head', async ({
   browser,
-  context,
-  baseURL,
   accounts,
   account,
 }, testInfo) => {
@@ -340,18 +332,10 @@ test('shows nothing of it while its flag is off, nor to a member who isn’t a h
   const alex = { email: `${testInfo.testId}-alex@example.org`, password: account.password };
   await accounts.add(alex);
   await accounts.addMember(alex.email, id, 'Alex');
-  // So that the task is in Robin's own list, which is open.
-  await accounts.setShare(id, alex.email, 0);
   await accounts.addTask(id, { name: 'Vacuum', duration: 30, frequency: 'weekly' });
   await accounts.draftNextWeek(id);
-  await forceFlags(context, baseURL, { ...flags, 'drag-in-draft': false });
-  await signIn(page, account, `/households/${id}`);
-  await page.goto(`/households/${id}/plan`);
-  await expect(nextWeek(page).getByText('Move to someone else')).toBeVisible();
-  await expect(handles(page)).toHaveCount(0);
-  await expect(hint(page)).toHaveCount(0);
 
-  const device = await deviceOf(browser, 'alex', { flags });
+  const device = await deviceOf(browser, 'alex');
   try {
     const other = await device.newPage();
     await signIn(other, alex, `/households/${id}`);

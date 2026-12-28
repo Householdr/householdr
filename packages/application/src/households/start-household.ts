@@ -24,7 +24,9 @@ import * as v from 'valibot';
 import { notify } from '../notifications/notify';
 import { draftWeek } from '../plans/draft-plan';
 import { planningOf } from '../plans/planning';
+import { publishDraft } from '../plans/publish-plan';
 import { hasTasks } from '../tasks/has-tasks';
+import { onlyMemberOf } from './household-of-one';
 import type { HouseholdContext } from './membership';
 
 /** What starting sends (CODE-12): when the household starts. */
@@ -98,7 +100,8 @@ type StartHouseholdResult =
       firstWeek: Temporal.PlainDate;
       /**
        * Whether this week's draft is ready for the heads to check and publish: when starting now,
-       * unless the household is away for the rest of the week.
+       * unless the household is away for the rest of the week. In a household of one, it is
+       * published already (ADR-0036 §3).
        */
       drafted: boolean;
     }
@@ -114,7 +117,8 @@ type StartHouseholdResult =
 /**
  * Starts the household, which ends setting it up (ADR-0007 §2 step 7, §3), by a head. It records
  * the first plan week: this one when it starts now, whose draft is made at once for the days left,
- * with the days before today counted as days away, for a head to check and publish; or the next
+ * with the days before today counted as days away, for a head to check and publish, or published
+ * with it in a household of one (ADR-0036 §3); or the next
  * one when it starts on the week start day, which the scheduler drafts and publishes at its times
  * (ADR-0006 §2). The activity log shows who started it, with what was set before, their own
  * share included, never a value (ADR-0018 §5).
@@ -130,7 +134,7 @@ export async function startHousehold(
   const { householdId } = context;
   return inHousehold(context.db, householdId, async (tx): Promise<StartHouseholdResult> => {
     // Locked, so a household starts once however many heads start it at the same moment.
-    const planning = await planningOf(tx, { lock: true, flags: context.flags });
+    const planning = await planningOf(tx, { lock: true });
     if (planning.firstWeek) return { ok: false, error: 'already-started' };
     if (!(await hasTasks(tx))) return { ok: false, error: 'no-tasks' };
     const now = context.clock.now();
@@ -156,6 +160,11 @@ export async function startHousehold(
       replacing: undefined,
     });
     if (planId === undefined) return { ok: true, when, firstWeek: week.start, drafted: false };
+    // Alone, there is nobody to check it for: it is their plan at once (ADR-0036 §3).
+    if ((await onlyMemberOf(tx)) !== undefined) {
+      await publishDraft(tx, { householdId, plan: planId, week, now, actor: context.member.id });
+      return { ok: true, when, firstWeek: week.start, drafted: true };
+    }
     await announceChange(tx, 'draft', context.member.id);
     // Any other head hears that the draft is ready (ADR-0014 §2, clarification).
     await notify(tx, householdId, now, context.member.id, {

@@ -15,6 +15,7 @@ import * as v from 'valibot';
 import { thisPlanWeek } from '../completions/completion-week';
 import type { HouseholdContext } from '../households/context';
 import { isCurrentMember } from '../households/former-members';
+import { onlyMemberOf } from '../households/household-of-one';
 import { burdenTasks, memberBurdens } from './household-burdens';
 
 // How a task was, asked of whoever just did it (ADR-0003 §3b, clarification). Only they ever learn
@@ -64,6 +65,8 @@ export async function feedbackAsked(
   if (!can(self, { action: 'comparison.play', member: self })) return false;
   if (!v.is(completion, completionId)) return false;
   return inHousehold(context.db, context.householdId, async (tx) => {
+    // Alone, how hard it was divides nothing (ADR-0036 §2).
+    if ((await onlyMemberOf(tx)) !== undefined) return false;
     const { today, start } = await thisPlanWeek(tx, context.clock.now());
     const own = (await ownCompletions(tx, self.id)).filter(({ week }) => week === start.toString());
     const done = own.find((one) => one.completion === completionId);

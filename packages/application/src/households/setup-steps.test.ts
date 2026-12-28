@@ -1,9 +1,11 @@
-import { households, type Database } from '@householdr/db';
+import { households, members, type Database } from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
 import { catalogueAreas } from '@householdr/domain';
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
 import { addTemplates } from '../tasks/add-templates';
+import { addAdult } from './add-adult';
 import { accountHouseholdList } from './membership';
 import { finishSetupStep, setupProgress } from './setup-steps';
 import { startWithTask } from '../testing';
@@ -54,6 +56,16 @@ describe('the steps of setting up (ADR-0007 §2, clarification)', () => {
     expect(await choose(h, 'bin-recycling')).toMatchObject({ ok: true, calendarNext: true });
     expect(await next(h)).toBe(5);
     expect(await finish(h, 5)).toBe(6);
+    expect(await next(h)).toBe(6);
+  });
+
+  it('passes over who does what for someone alone, until someone joins (ADR-0036 §2)', async () => {
+    const h = await inSetup();
+    await h.inIt((tx) => tx.delete(members).where(eq(members.id, h.alex)));
+    await finish(h, 2);
+    expect(await finish(h, 4)).toBe(7);
+    expect(await next(h)).toBe(7);
+    expect(await addAdult(h.head, { name: 'Sam' })).toMatchObject({ ok: true });
     expect(await next(h)).toBe(6);
   });
 

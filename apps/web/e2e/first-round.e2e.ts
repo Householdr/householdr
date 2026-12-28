@@ -15,6 +15,7 @@ const pairOn = (page: Page) =>
 async function household(accounts: Awaited<ReturnType<typeof testAccounts>>, email: string) {
   await accounts.addSecondFactor(email);
   const id = await accounts.addHousehold(email, 'Ash Lane');
+  await accounts.addProfile(id, 'Kim');
   await accounts.addTasks(email, id, 'Dishes', 'Ironing', 'Vacuum');
   await accounts.draftNextWeek(id);
   return id;

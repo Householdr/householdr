@@ -7,15 +7,20 @@
    * may open. A phone has it at the bottom of the screen, a wide window beside the page. Where a bar
    * would take too much of the window, it comes before the page and scrolls with it (UI-7).
    */
-  let { household, path }: { household: string; path: string } = $props();
+  let { household, alone, path }: { household: string; alone: boolean; path: string } = $props();
 
   const links = $derived([
     { href: resolve('/households/[household]/plan', { household }), text: m['plan.title']() },
     { href: resolve('/households/[household]/tasks', { household }), text: m['tasks.title']() },
-    {
-      href: resolve('/households/[household]/balances', { household }),
-      text: m['household.balances'](),
-    },
+    // Alone, there is nobody to compare it with (ADR-0036 §2).
+    ...(alone
+      ? []
+      : [
+          {
+            href: resolve('/households/[household]/balances', { household }),
+            text: m['household.balances'](),
+          },
+        ]),
     { href: resolve('/households/[household]', { household }), text: m['menu.household']() },
   ]);
 </script>

@@ -17,6 +17,7 @@
    */
   let {
     week,
+    alone,
     status,
     problem,
     redraftProblem,
@@ -27,10 +28,11 @@
     takeBack,
     skipFeedback,
     drag,
-    mayDrag,
     heading = $bindable(),
   }: {
     week: ShownWeek;
+    /** Whether it is of a household of one, with nobody to divide with (ADR-0036 §2–§3). */
+    alone: boolean;
     /** What publishing it, or marking one of its tasks done or undoing it, did (UI-12). */
     status: string;
     /** Why publishing it didn't go through, if it didn't. */
@@ -53,10 +55,8 @@
     takeBack: (occurrence: string, ...targets: string[]) => Promise<void>;
     /** Takes away the question how a task was, with the focus kept (UI-7). */
     skipFeedback: (completion: string, ...targets: string[]) => void;
-    /** Dragging a draft's tasks to other members, for whoever can. */
+    /** Dragging a draft's tasks to other members, for whoever has a mouse, once its code is there. */
     drag: TaskDrag | undefined;
-    /** Whether whoever has a mouse can, once its code is there. */
-    mayDrag: boolean;
     /** The week's heading, which takes the focus once publishing takes its button with it. */
     heading?: HTMLElement;
   } = $props();
@@ -81,25 +81,26 @@
   {#if week.draft}
     <div class="flex flex-col gap-2 rounded-lg border p-4">
       <p>{week.draft}</p>
-      {#if mayDrag}
-        <!-- Its place is there from the start, so that nothing below it moves under a pointer;
-             not where it never comes, without JavaScript, as far as the browser says so. -->
-        <p
-          class={[
-            'hidden [@media(hover:hover)_and_(pointer:fine)]:block [@media(scripting:none)]:hidden',
-            !dragging && 'invisible',
-          ]}
-        >
-          {m['plan.drag']({ move: m['plan.move']() })}
-        </p>
-      {/if}
+      <!-- Its place is there from the start, so that nothing below it moves under a pointer;
+           not where it never comes, without JavaScript, as far as the browser says so. -->
+      <p
+        class={[
+          'hidden [@media(hover:hover)_and_(pointer:fine)]:block [@media(scripting:none)]:hidden',
+          !dragging && 'invisible',
+        ]}
+      >
+        {m['plan.drag']({ move: m['plan.move']() })}
+      </p>
     </div>
   {/if}
 
   <!-- A new summary for every attempt, so it takes the focus again. -->
   {#key attempt}
     {#if redraftProblem}
-      <ErrorSummary heading={m['plan.redraft-failed']()} message={redraftProblem} />
+      <ErrorSummary
+        heading={alone ? m['plan.replan-failed']() : m['plan.redraft-failed']()}
+        message={redraftProblem}
+      />
     {/if}
   {/key}
 
@@ -113,7 +114,7 @@
       <p id="{week.id}-joined" class="wrap-break-word">{week.redraft.said}</p>
       <input type="hidden" name="week" value={week.redraft.week} />
       <Button type="submit" variant="outline" class="w-full" aria-describedby="{week.id}-joined">
-        {m['plan.redraft']()}
+        {alone ? m['plan.replan']() : m['plan.redraft']()}
       </Button>
     </form>
   {/if}

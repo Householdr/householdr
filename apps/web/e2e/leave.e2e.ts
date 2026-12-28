@@ -101,7 +101,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page).toHaveURL('/?left');
 
       await signIn(page, sam, `/households/${id}`);
-      const members = page.getByRole('list', { name: 'Members' });
+      const members = page.getByRole('list', { name: 'Members', exact: true });
       await expect(members.getByRole('listitem')).toHaveCount(2);
       await expect(members.getByRole('listitem').filter({ hasText: 'Sam (you)' })).toContainText(
         'Head',

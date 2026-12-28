@@ -1,7 +1,7 @@
 import { subscribe } from 'node:diagnostics_channel';
 import type { ServerResponse } from 'node:http';
 import { stdoutLogger } from '@householdr/adapters';
-import { closedHouseholdOf, householdAccess } from '@householdr/application';
+import { closedHouseholdOf, householdAccess, livesAlone } from '@householdr/application';
 import { currentSession, sessionCookie, useAccount } from '@householdr/auth';
 import { error, redirect, type RequestEvent } from '@sveltejs/kit';
 import {
@@ -15,7 +15,7 @@ import { cookieName } from './lib/paraglide/runtime.js';
 import { paraglideMiddleware } from './lib/paraglide/server.js';
 import { authContext, checkSettings } from './lib/server/auth';
 import { currentFlags } from './lib/server/current-flags';
-import { flagsOf } from './lib/server/flags-of';
+import { dividingRoutes } from './lib/server/dividing-routes';
 import { pageLanguage } from './lib/server/language';
 import { openRoutes } from './lib/server/open-routes';
 import { reportContact } from './lib/server/report-contact';
@@ -137,7 +137,8 @@ export const authenticate: Handle = async ({ event, resolve }) => {
 /**
  * One guard, deny by default: without a session, a route sends to the sign-in page, which leads back
  * to a page of a household or the account (ADR-0010 §2, clarification), and a route in a household
- * needs a membership of it, or is not found, whether or not the household exists (ADR-0017 §2).
+ * needs a membership of it, or is not found, whether or not the household exists (ADR-0017 §2). In
+ * a household of one, the routes that are only about dividing lead to its page (ADR-0036 §2).
  */
 export const guard: Handle = async ({ event, resolve }) => {
   const route = event.route.id;
@@ -163,7 +164,14 @@ export const guard: Handle = async ({ event, resolve }) => {
       error(404);
     }
     if (member === 'paused') redirect(303, '/paused');
-    event.locals.membership = { householdId, member, flags: flagsOf(event.locals) };
+    const membership = { householdId, member };
+    if (
+      dividingRoutes.has(route ?? '') &&
+      (await livesAlone({ ...(await authContext()), ...membership }))
+    ) {
+      redirect(303, `/households/${householdId}`);
+    }
+    event.locals.membership = membership;
   }
   return resolve(event);
 };

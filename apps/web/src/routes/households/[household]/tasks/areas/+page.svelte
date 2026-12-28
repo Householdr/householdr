@@ -46,7 +46,7 @@
 
 <main class="mx-auto flex w-full max-w-lg flex-col gap-6 px-4 py-12">
   <h1 id="areas" class="text-2xl font-semibold">{m['areas.title']()}</h1>
-  <p>{m['areas.intro']()}</p>
+  <p>{data.alone ? m['areas.intro-alone']() : m['areas.intro']()}</p>
 
   <!-- A new summary for every attempt, so it takes the focus again. -->
   {#key form}

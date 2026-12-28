@@ -11,6 +11,7 @@ import { eq, sql } from 'drizzle-orm';
 import * as v from 'valibot';
 import { calendarTaskIds } from '../tasks/calendar-tasks';
 import type { HouseholdContext } from './context';
+import { onlyMemberOf } from './household-of-one';
 
 /** Setting up is for heads with two factors, like starting, which ends it (ADR-0007 §2). */
 const maySetUp = (context: HouseholdContext) =>
@@ -25,6 +26,7 @@ type SetupRefusal =
 /** What decides which steps the household has. */
 const setupTasks = async (tx: Transaction): Promise<SetupTasks> => ({
   calendar: (await calendarTaskIds(tx)).length > 0,
+  alone: (await onlyMemberOf(tx)) !== undefined,
 });
 
 /**

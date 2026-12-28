@@ -1,4 +1,4 @@
-import { setupProgress } from '@householdr/application';
+import { livesAlone, setupProgress } from '@householdr/application';
 import { authContext } from '#lib/server/auth.js';
 import type { LayoutServerLoad } from './$types';
 
@@ -9,12 +9,17 @@ import type { LayoutServerLoad } from './$types';
  *
  * For a head with those powers, where setting up the household is, which the pages of its steps show
  * (ADR-0007 §2, clarification); null for anyone else, and once it has started.
+ *
+ * And whether the household is a household of one, whose pages leave out what is about dividing
+ * (ADR-0036 §2).
  */
 export const load = (async ({ locals }) => {
   const { membership } = locals;
-  if (membership?.member.role !== 'head') return { menu: true, setup: null };
+  if (!membership) return { alone: false, menu: true, setup: null };
   const { db, clock } = await authContext();
+  const alone = await livesAlone({ db, clock, ...membership });
+  if (membership.member.role !== 'head') return { alone, menu: true, setup: null };
   const result = await setupProgress({ db, clock, ...membership });
-  if (result.ok) return { menu: false, setup: { next: result.next, tasks: result.tasks } };
-  return { menu: result.error === 'already-started', setup: null };
+  if (result.ok) return { alone, menu: false, setup: { next: result.next, tasks: result.tasks } };
+  return { alone, menu: result.error === 'already-started', setup: null };
 }) satisfies LayoutServerLoad;

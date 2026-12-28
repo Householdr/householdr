@@ -19,6 +19,7 @@ for (const javaScriptEnabled of [true, false]) {
     }) => {
       await accounts.addSecondFactor(account.email);
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
+      await accounts.addProfile(id, 'Kim');
       const at = (path: string) => expect(page).toHaveURL(`/households/${id}${path}`);
       const step = (n: number) =>
         expect(page.getByText(`Step ${String(n)} of 7`, { exact: true })).toBeVisible();
@@ -100,6 +101,7 @@ for (const javaScriptEnabled of [true, false]) {
     }) => {
       await accounts.addSecondFactor(account.email);
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
+      await accounts.addProfile(id, 'Kim');
       await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'daily' });
       await signIn(page, account, `/households/${id}`);
       // Opened before its turn, a later step leads back to the one setup is at, and finishes nothing.

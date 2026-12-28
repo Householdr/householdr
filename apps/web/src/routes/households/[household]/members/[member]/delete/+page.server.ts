@@ -1,4 +1,9 @@
-import { askToDeleteProfile, deleteProfile, profileToDelete } from '@householdr/application';
+import {
+  askToDeleteProfile,
+  deleteProfile,
+  livesAlone,
+  profileToDelete,
+} from '@householdr/application';
 import { signedInRecently } from '@householdr/auth';
 import { error, fail, redirect } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
@@ -32,8 +37,8 @@ export const load = (async ({ locals, params }) => {
 }) satisfies PageServerLoad;
 
 export const actions = {
-  // Deletes the profile, then shows the household without it, or for a former member's, the
-  // balances, whose page led here (ADR-0012 §6, clarification).
+  // Deletes the profile, then shows the household without it, or for a former member's, the page that
+  // led here: the balances (ADR-0012 §6, clarification), or alone, the household's (ADR-0036 §2).
   default: async ({ locals, params, request }) => {
     const context = await deletingContext(locals);
     const again = `/households/${params.household}/members/${params.member}/delete`;
@@ -46,8 +51,9 @@ export const actions = {
     }
     const result = await deleteProfile(context, { member: params.member });
     if (result.ok) {
-      const next = result.former ? '/balances?deleted' : '?removed';
-      redirect(303, `/households/${params.household}${next}`);
+      const household = `/households/${params.household}`;
+      if (!result.former) redirect(303, `${household}?removed`);
+      redirect(303, `${household}${(await livesAlone(context)) ? '' : '/balances'}?deleted`);
     }
     if (result.error === 'not-found') error(404);
     if (result.error === 'not-allowed') error(403);

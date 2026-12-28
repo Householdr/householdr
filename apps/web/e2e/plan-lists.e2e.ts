@@ -129,7 +129,9 @@ for (const javaScriptEnabled of [true, false]) {
       const today = Temporal.Now.plainDateISO('Europe/Brussels');
       const monday = today.subtract({ days: today.dayOfWeek - 1 });
       const sunday = monday.add({ days: 6 });
-      await accounts.absent(id, account.email, monday.toString(), sunday.toString());
+      const away: [string, string] = [monday.toString(), sunday.toString()];
+      await accounts.absent(id, account.email, ...away);
+      await accounts.addProfile(id, 'Kim', { away });
       await accounts.publishThisWeek(id);
       await signIn(page, account, `/households/${id}`);
       await page.goto(`/households/${id}/plan`);

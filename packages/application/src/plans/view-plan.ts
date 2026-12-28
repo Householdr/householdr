@@ -26,6 +26,7 @@ import { eq, inArray } from 'drizzle-orm';
 import { inPlanWeek } from '../completions/completion-week';
 import { isSinceUnlinked } from '../households/account-link';
 import { byShownName, named, shownName, type Named } from '../households/former-members';
+import { onlyMemberOf } from '../households/household-of-one';
 import type { HouseholdContext } from '../households/membership';
 import { planningOf } from './planning';
 import { pendingSwaps, type PendingSwap } from './swaps';
@@ -138,7 +139,7 @@ export interface WeekPlan {
   publishAt: Temporal.ZonedDateTime | null;
   /** The member viewing it, then everyone else: heads, adults and children, each by name. */
   members: MemberPlan[];
-  /** What nobody could take: for heads; empty for anyone else. */
+  /** What nobody could take: for heads; empty for anyone else, and in a household of one. */
   unassigned: UnassignedOccurrence[];
   /**
    * For heads, while it is a draft: the members who joined after it was drafted, so it gives them
@@ -182,6 +183,8 @@ export async function viewPlan(context: HouseholdContext): Promise<ViewPlanResul
   const mayPublish = can(context.member, { action: 'plan.draft' });
   return inHousehold(context.db, context.householdId, async (tx) => {
     const { calendar, timings } = await planningOf(tx);
+    // In a household of one, what nobody has is its member's to do (ADR-0036 §2).
+    const only = await onlyMemberOf(tx);
     const { timeZone } = calendar;
     const [household] = await tx.select({ name: households.name }).from(households);
     if (!household) throw new Error('The household of a member is gone.');
@@ -375,24 +378,26 @@ export async function viewPlan(context: HouseholdContext): Promise<ViewPlanResul
               id !== context.member.id &&
               can(context.member, { action: 'swaps.act', member: asMember(id) }),
             assignments: own
-              .filter((row) => row.memberId === id)
+              .filter((row) => (row.memberId ?? only) === id)
               .map((row) => {
-                if (row.reason === null) throw new Error('An assignment without a reason.');
+                const reason = row.memberId === null ? 'only eligible member' : row.reason;
+                if (reason === null) throw new Error('An assignment without a reason.');
                 return {
                   ...item(row, plan),
                   cost: id === context.member.id && ownPoints && !doneBefore(row) ? row.cost : null,
-                  reason: row.reason,
+                  reason,
                 };
               })
               .sort(inOrder),
           })),
-        unassigned: mayPublish
-          ? own
-              .flatMap((row) =>
-                row.cause === null ? [] : [{ ...item(row, plan), cause: row.cause }],
-              )
-              .sort(inOrder)
-          : [],
+        unassigned:
+          mayPublish && only === undefined
+            ? own
+                .flatMap((row) =>
+                  row.cause === null ? [] : [{ ...item(row, plan), cause: row.cause }],
+                )
+                .sort(inOrder)
+            : [],
         joinedSince:
           mayPublish && plan.status === 'draft'
             ? people

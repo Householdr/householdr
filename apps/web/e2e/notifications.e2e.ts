@@ -274,7 +274,7 @@ test('a head sees that a member is no longer in the household, never how', async
   await expectAccessible(page, 'a member no longer in the household');
   await ended.click();
   await expect(page).toHaveURL(`/households/${id}`);
-  await expect(page.getByRole('heading', { name: 'Members' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Members', exact: true })).toBeVisible();
 });
 
 test('an adult the last head names head hears of it, on the page that asks them', async ({

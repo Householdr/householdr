@@ -14,20 +14,24 @@ import {
   removeMember,
   withdrawRequest,
 } from '@householdr/application';
-import { lockWaits, managedTestAccount } from '@householdr/application/testing';
+import { lockWaits, managedTestAccount, startWithTask } from '@householdr/application/testing';
 import {
   accountEmails,
   accountGuardians,
   accounts,
+  assignments,
   guardianAnswers,
   guardianRequests,
   households as allHouseholds,
   inHousehold,
   members,
   passkeys,
+  plans,
   profileGuardians,
   sessions,
   suspensions,
+  taskConstraints,
+  tasks,
 } from '@householdr/db';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -690,6 +694,33 @@ describe('a child’s profile (ADR-0029)', () => {
     expect(await answer(h.alex, request)).toEqual({ ok: true, done: 'profile.delete' });
     expect(await profileOf(h)).toBeNull();
     expect(await requestAbout(h)).toBeNull();
+  });
+
+  it('leaves its tasks to a head who then lives alone, whatever their rules (ADR-0036 §2)', async () => {
+    const { db } = test.context;
+    const h = await home();
+    const { householdId } = h;
+    await deleteOwn(h.sam);
+    expect(await startWithTask(await inIt(h, h.robin), 'now')).toMatchObject({ ok: true });
+    const robin = (await inIt(h, h.robin)).member.id;
+    // Kim's, and never for Robin.
+    await inHousehold(db, householdId, async (tx) => {
+      const [task] = await tx.select({ id: tasks.id }).from(tasks);
+      if (!task) throw new Error('No task');
+      const never = { taskId: task.id, memberId: robin, constraint: 'excluded' as const };
+      await tx.insert(taskConstraints).values({ householdId, ...never });
+      await tx.update(assignments).set({ memberId: h.kim });
+      await tx.update(plans).set({ status: 'published', publishedAt: new Date() });
+    });
+    expect(await askToDelete(h, h.robin)).toEqual({ ok: true });
+    const agreed = { request: await requestAbout(h), answer: 'yes' };
+    expect(await answerRequest(test.context, h.alex.session, agreed)).toEqual({
+      ...{ ok: true, done: 'profile.delete' },
+    });
+    const whose = await inHousehold(db, householdId, (tx) =>
+      tx.select({ member: assignments.memberId }).from(assignments),
+    );
+    expect(whose).toEqual([{ member: robin }]);
   });
 
   it('is asked by a head only, one thing at a time, and answered by who has a say (TEST-4)', async () => {

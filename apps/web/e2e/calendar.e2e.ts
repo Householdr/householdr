@@ -75,7 +75,7 @@ for (const javaScriptEnabled of [true, false]) {
       }
       await expect(section).toContainText('You have an address, made on');
       await expect(
-        section.getByRole('button', { name: 'Make a new address' }),
+        section.getByRole('button', { name: 'I agree, make a new address' }),
       ).toHaveAccessibleDescription(
         `${agreement} Lost the address? A new one ends the one you have.`,
       );

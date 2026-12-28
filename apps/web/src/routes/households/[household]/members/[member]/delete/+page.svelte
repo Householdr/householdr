@@ -16,11 +16,11 @@
         pageTitle: m['delete-former.page-title']({ household }),
         title: m['delete-former.title'](),
         intro: m['delete-former.intro'](),
-        history: m['delete-former.history'](),
+        history: data.alone ? m['delete-former.history-alone']() : m['delete-former.history'](),
         consent: data.birthDate ? m['delete-former.consent']() : m['delete-former.consent-name'](),
-        logged: m['delete-former.logged'](),
+        logged: data.alone ? m['delete-former.logged-alone']() : m['delete-former.logged'](),
         guarded: m['delete-former.guarded'](),
-        back: m['delete-former.back'](),
+        back: data.alone ? m['settings.back']() : m['delete-former.back'](),
       };
     }
     return {
@@ -103,7 +103,9 @@
 
   <a
     href={resolve(
-      data.name === null ? '/households/[household]/balances' : '/households/[household]',
+      data.name === null && !data.alone
+        ? '/households/[household]/balances'
+        : '/households/[household]',
       params,
     )}
     class="flex min-h-11 items-center self-start underline underline-offset-4"

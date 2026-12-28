@@ -259,6 +259,7 @@ test('a page whose stream is gone stays as it is, and loads again once the strea
 }) => {
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await accounts.addProfile(id, 'Kim', { share: 0 });
   await accounts.setShare(id, account.email, 100);
   await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
   await accounts.publishThisWeek(id);

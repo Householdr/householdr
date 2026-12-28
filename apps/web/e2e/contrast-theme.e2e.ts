@@ -9,6 +9,7 @@ test('shows which control has the focus in a contrast theme', async ({
   account,
 }) => {
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await accounts.addProfile(id, 'Kim');
   await signIn(page, account, `/households/${id}`);
   await page.goto(`/households/${id}/availability`);
   await page.emulateMedia({ forcedColors: 'active' });

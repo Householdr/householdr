@@ -94,8 +94,8 @@ for (const javaScriptEnabled of [true, false]) {
       await page.getByRole('button', { name: 'Add the tasks' }).click();
       await expect(page).toHaveURL(/\/tasks\/calendar\?added=\d+$/);
       await goOn.click();
-      await expect(page).toHaveURL(`${own}/shares`);
-      await goOn.click();
+      // Alone there, so who does what is passed over (ADR-0036 §2).
+      await expect(page).toHaveURL(`${own}/start`);
       await page.getByRole('radio', { name: /^Start on / }).check();
       await page.getByRole('button', { name: 'Start', exact: true }).click();
       await expect(page).toHaveURL(`${own}?started`);
