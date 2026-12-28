@@ -397,6 +397,114 @@ test('once sent, a task looks done while the mouse on a list holds the plan back
   await expect(alexs).toContainText('1 of 3 done');
 });
 
+test('a task marked done isn’t asked for in a swap, and why it was refused stays true', async ({
+  page,
+  context,
+  accounts,
+  account,
+}, testInfo) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  const alex = { email: `${testInfo.testId}-alex@example.org`, password: account.password };
+  await accounts.add(alex);
+  await accounts.addMember(alex.email, id, 'Alex');
+  await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
+  await accounts.addTask(id, { name: 'Vacuum', duration: 20, frequency: 'weekly' });
+  await signIn(page, account, `/households/${id}`);
+  // So Dishes is Robin's and Vacuum Alex's.
+  for (const [task, member] of [
+    ['Dishes', 'Alex'],
+    ['Vacuum', 'Robin'],
+  ] as const) {
+    await page.goto(`/households/${id}/tasks`);
+    await page.getByRole('link', { name: `Edit ${task}` }).click();
+    await page.getByLabel(member, { exact: true }).selectOption('Never theirs');
+    await page.getByRole('button', { name: 'Save the task' }).click();
+    await expect(page.getByRole('status')).toHaveText('The task is saved.');
+  }
+  await accounts.publishThisWeek(id);
+  await open(page, `/households/${id}/plan`);
+
+  const dishes = itemOf(page, 'Dishes');
+  const inReturn = dishes.locator('option').filter({ hasText: 'Vacuum' });
+  await expect(inReturn).toHaveCount(1);
+  const alexs = page
+    .getByRole('region', { name: /^This week: / })
+    .getByRole('region', { name: 'Alex' });
+  await unfold(alexs);
+  const vacuum = alexs.getByRole('listitem');
+  const pickUp = async () => {
+    await context.setOffline(true);
+    await toggleChoices(vacuum);
+    await vacuum.getByText('Someone did it?').click();
+    await vacuum.getByRole('checkbox', { name: 'Alex' }).uncheck();
+    await vacuum.getByRole('checkbox', { name: 'Robin (you)' }).check();
+    await vacuum.getByRole('button', { name: /^Mark as done: Vacuum, / }).click();
+    await expect(vacuum).toContainText(waits);
+  };
+  await pickUp();
+  await expect(inReturn).toHaveCount(0);
+
+  await context.setOffline(false);
+  const refused = page.getByText(
+    /^Vacuum isn’t for Robin \(you\), .* first give it to whoever did it with “Move to someone else”/,
+  );
+  await expect(refused).toBeVisible();
+  await expect(inReturn).toHaveCount(1);
+  // Marked done again, a head can still give it to someone else, so that stays what it says.
+  await pickUp();
+  await expect(refused).toBeVisible();
+});
+
+test('undoing what someone else had done keeps the focus at the task (UI-7)', async ({
+  page,
+  browser,
+  accounts,
+  account,
+}, testInfo) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  const alex = { email: `${testInfo.testId}-alex@example.org`, password: account.password };
+  await accounts.add(alex);
+  await accounts.addMember(alex.email, id, 'Alex');
+  await accounts.setShare(id, alex.email, 0);
+  await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
+  await accounts.addTask(id, { name: 'Vacuum', duration: 20, frequency: 'weekly' });
+  await accounts.publishThisWeek(id);
+
+  const device = await deviceOf(browser, 'alex', flags);
+  try {
+    const other = await device.newPage();
+    await signIn(other, alex, `/households/${id}`);
+    await open(other, `/households/${id}/plan`);
+    await unfold(
+      other.getByRole('region', { name: /^This week: / }).getByRole('region', { name: 'Robin' }),
+    );
+    const dishes = itemOf(other, 'Dishes');
+    await device.setOffline(true);
+    await dishes.getByText('Someone did it?').click();
+    await dishes.getByRole('checkbox', { name: 'Robin' }).uncheck();
+    await dishes.getByRole('checkbox', { name: 'Alex (you)' }).check();
+    await dishes.getByRole('button', { name: /^Mark as done: Dishes, / }).click();
+    await expect(dishes).toContainText(waits);
+    // An open choice keeps live updates from loading the plan (ADR-0019 §3).
+    await itemOf(other, 'Vacuum').getByText('Someone did it?').click();
+
+    await signIn(page, account, `/households/${id}`);
+    await page.goto(`/households/${id}/plan`);
+    await box(page, 'Dishes').click();
+    await expect(box(page, 'Dishes')).toBeChecked();
+
+    await device.setOffline(false);
+    await expect(other.getByText('Dishes is done already, by Robin.')).toBeVisible();
+    // It isn't Alex's to undo: what says who did it takes the button's place.
+    await dishes.getByRole('button', { name: /^Undo/ }).press('Enter');
+    await expect(dishes.getByText(/^Done today by Robin\.$/)).toBeFocused();
+  } finally {
+    await device.close();
+  }
+});
+
 test('a task marked done again while an earlier one is sent goes as it was chosen last', async ({
   page,
   context,

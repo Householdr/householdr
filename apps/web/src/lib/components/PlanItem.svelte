@@ -209,7 +209,7 @@
         variant="outline"
         class="self-start"
         aria-label={item.waiting.undo}
-        onclick={() => takeBack(item.occurrence, ...afterUndo, `${key}-undo`)}
+        onclick={() => takeBack(item.occurrence, ...afterUndo, `${key}-undo`, `${key}-done`)}
       >
         {m['plan.undo']()}
       </Button>

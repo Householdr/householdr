@@ -160,6 +160,8 @@ export interface ShownItem {
     /** Why the choice wasn't accepted, which opens it. */
     problem: string | null;
   } | null;
+  /** Whether the reader may move it, also while it is marked done and so isn't offered to be. */
+  mayMove: boolean;
   /**
    * For a head, while it can be moved: the choice of whom to give it to instead, starting with
    * whoever has it, and the version it is moved from (ADR-0006 §2–§3, ADR-0019 §5). Once a rule of
@@ -415,6 +417,7 @@ export function usePlan(
                 problem: choiceProblem(row.occurrence),
               }
             : null,
+        mayMove: row.move !== null,
         // Marked done, sent or not, it isn't offered to anyone else, so sending it folds nothing away.
         move:
           row.move && !kept
@@ -449,7 +452,7 @@ export function usePlan(
                     const choices = [
                       { value: `${member.id}:`, label: m['plan.swap-hand-off']({ name }) },
                       ...member.assignments
-                        .filter((a) => a.completion === null)
+                        .filter((a) => a.completion === null && !offline.has(a.occurrence))
                         .map((a) => ({
                           value: `${member.id}:${a.id}`,
                           label: m['plan.swap-trade']({
@@ -637,7 +640,7 @@ export function usePlan(
     if (last.problem !== 'not-for-them') return m['plan.not-completable']({ task });
     const people = weeks.flatMap((week) => week.members);
     // Whoever may move it can still have it done by them (ADR-0001 §7, clarification).
-    return !itemOf(last.occurrence ?? '')?.move
+    return !itemOf(last.occurrence ?? '')?.mayMove
       ? m['plan.pick-up-not-for-you']({ task })
       : m['plan.pick-up-not-for']({
           task,
