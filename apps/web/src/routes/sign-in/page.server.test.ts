@@ -68,7 +68,7 @@ const submit = async (
 
 describe('the sign-in page (ADR-0010 §2)', () => {
   /** What else the page says: no children on this device (ADR-0010 §7, clarification). */
-  const nothing = { children: [], childGone: false };
+  const nothing = { children: [], childGone: false, accessibility: null };
 
   it('isn’t there while its flag is off (CODE-20)', async () => {
     const off = { 'sign-in': false };
@@ -98,6 +98,16 @@ describe('the sign-in page (ADR-0010 §2)', () => {
       passkeyAdded: false,
       accountDeleted: false,
     });
+  });
+
+  it('links to the instance’s accessibility statement, where it has one (ADR-0011 §9)', async () => {
+    vi.stubEnv('ACCESSIBILITY_URL', 'https://householdr.example.org/accessibility');
+    const url = new URL('https://householdr.example.org/sign-in');
+    const event = { locals: { flags: { 'sign-in': true } }, url };
+    expect(await load(event as unknown as Parameters<typeof load>[0])).toMatchObject({
+      accessibility: 'https://householdr.example.org/accessibility',
+    });
+    vi.unstubAllEnvs();
   });
 
   it('says the passkey is added when a reset link’s sent it here (ADR-0010 §8)', async () => {

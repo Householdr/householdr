@@ -1,6 +1,7 @@
 import { signInWithPassword } from '@householdr/auth';
 import { error, fail, redirect } from '@sveltejs/kit';
 import { afterSignIn, onTheWayBack } from '#lib/after-sign-in.js';
+import { accessibilityStatement } from '#lib/server/accessibility-statement.js';
 import { authContext } from '#lib/server/auth.js';
 import { childrenOnDevice } from '#lib/server/children-on-device.js';
 import { clientOf, startSession } from '#lib/server/client.js';
@@ -24,6 +25,8 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
     children: locals.session ? [] : (await childrenOnDevice({ cookies, locals })).resting,
     // Right after a tap on one who is signed out here meanwhile.
     childGone: url.searchParams.get('child') === 'gone',
+    // For whoever can't get any further too (ADR-0011 §9).
+    accessibility: accessibilityStatement(),
   };
 };
 

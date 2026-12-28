@@ -1,4 +1,5 @@
 import { expect, expectAccessible, forceFlags, test } from './fixtures';
+import { accessibilityUrl } from './global-setup';
 
 // Signing in with a password (ADR-0010 §2), while its release flag is off by default (CODE-20).
 
@@ -24,6 +25,10 @@ for (const javaScriptEnabled of [true, false]) {
       // What password managers fill in (UI-14).
       await expect(page.getByLabel('E-mail address')).toHaveAttribute('autocomplete', 'username');
       await expect(page.getByLabel('Password')).toHaveAttribute('autocomplete', 'current-password');
+      // The instance's accessibility statement, also for whoever can't get in (ADR-0011 §9).
+      await expect(
+        page.getByRole('link', { name: 'Read the accessibility statement (opens in a new tab)' }),
+      ).toHaveAttribute('href', accessibilityUrl);
       if (javaScriptEnabled) await expectAccessible(page);
       await page.getByLabel('E-mail address').fill(account.email);
       await page.getByLabel('Password').fill(account.password);
