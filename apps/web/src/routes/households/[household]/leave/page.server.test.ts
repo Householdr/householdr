@@ -5,7 +5,12 @@ import {
   invite,
   membership,
 } from '@householdr/application';
-import { createTestAccount, testSignInContext, startTestQueue } from '@householdr/auth/testing';
+import {
+  createTestAccount,
+  giveTestCalendar,
+  startTestQueue,
+  testSignInContext,
+} from '@householdr/auth/testing';
 import { isHttpError, isRedirect } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { actions, load } from './+page.server';
@@ -62,7 +67,8 @@ const as = (role: 'adult' | 'child', { householdId, member }: Membership) => ({
 
 const opened = async (locals: object) => {
   try {
-    return await load({ locals } as unknown as Parameters<typeof load>[0]);
+    const request = { flags: {}, session: null, ...locals };
+    return await load({ locals: request } as unknown as Parameters<typeof load>[0]);
   } catch (thrown) {
     if (isHttpError(thrown)) return thrown.status;
     throw thrown;
@@ -100,9 +106,26 @@ describe('the leave page (ADR-0005 §4, ADR-0018 §2, §8)', () => {
       // The only adult with an account.
       successors: [],
       expected: 'closes',
+      hasCalendar: false,
       waitDays: null,
       support: { name: '1712', phone: '1712', website: 'https://www.1712.be' },
     });
+  });
+
+  it('says whether their calendar has an address, which outlives the household (ADR-0041)', async () => {
+    const membership = await founded();
+    const { db } = test.context;
+    const { rows } = await db.$client.query<{ id: string }>(
+      'select id from auth.accounts order by created_at desc limit 1',
+    );
+    const accountId = rows[0]?.id ?? '';
+    const session = { id: crypto.randomUUID(), accountId, culture: 'en-BE' };
+    const page = (on: boolean) =>
+      opened({ membership, session, flags: { 'calendar-address': on } });
+    expect(await page(true)).toMatchObject({ hasCalendar: false });
+    await giveTestCalendar(db, accountId);
+    expect(await page(true)).toMatchObject({ hasCalendar: true });
+    expect(await page(false)).toMatchObject({ hasCalendar: false });
   });
 
   it('leaves, then goes to the account’s households, which say so', async () => {

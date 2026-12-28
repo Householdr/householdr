@@ -1,6 +1,7 @@
 import type { Flags } from '@householdr/application';
 import { describe, expect, it, vi } from 'vitest';
 import { actions as accountDelete } from '../../routes/account/delete/+page.server';
+import { GET as calendar } from '../../routes/calendar/[token].ics/+server';
 import { actions as approvals } from '../../routes/households/[household]/approvals/+page.server';
 import { actions as availability } from '../../routes/households/[household]/availability/+page.server';
 import { actions as leave } from '../../routes/households/[household]/leave/+page.server';
@@ -9,7 +10,7 @@ import { actions as remove } from '../../routes/households/[household]/members/[
 import { actions as plan } from '../../routes/households/[household]/plan/+page.server';
 import { actions as start } from '../../routes/households/[household]/start/+page.server';
 
-// Each route whose use case drafts a plan or re-allocates in one passes on the request's flags
+// Each route whose use case goes by the days of a plan's tasks passes on the request's flags
 // (ADR-0038, CODE-20, TEST-13): a use case without them takes each at its safe default.
 
 /** Stops a route where it calls its use case, with the context it gave it. */
@@ -34,6 +35,7 @@ vi.mock('@householdr/application', async (original) => {
     removeMember: stop,
     deleteProfile: stop,
     deleteAccount: stop,
+    ownCalendar: stop,
   };
 });
 vi.mock('@householdr/auth', async (original) => ({
@@ -54,13 +56,19 @@ const routes: [string, (event: never) => Promise<unknown>][] = [
   ['removing a member', remove.default],
   ['deleting a profile', profileDelete.default],
   ['deleting an account', accountDelete.default],
+  ['a calendar', async (event) => calendar(event)],
 ];
 
 describe('the request’s flags', () => {
   it.each(routes)('reach %s', async (_, action) => {
     const event = {
       locals: {
-        flags: { 'sign-in': true, 'tasks-own-days': true, 'child-approval': true },
+        flags: {
+          'sign-in': true,
+          'calendar-address': true,
+          'child-approval': true,
+          'tasks-own-days': true,
+        },
         session: { id: 'session', accountId: 'account' },
         membership: { householdId: 'household', member: { id: 'member' } },
       },
