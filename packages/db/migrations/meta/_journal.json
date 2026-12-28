@@ -890,6 +890,13 @@
       "when": 1798493778770,
       "tag": "0126_take-over-ended",
       "breakpoints": true
+    },
+    {
+      "idx": 127,
+      "version": "7",
+      "when": 1798498434513,
+      "tag": "0127_unassigned-by-head",
+      "breakpoints": true
     }
   ]
 }

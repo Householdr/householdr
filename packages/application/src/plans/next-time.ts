@@ -27,7 +27,7 @@ export interface Change {
  * for a task that isn't counted from when it was last done. Its next occurrence is allocated into
  * them on its own, without touching what is assigned (ADR-0006 §3), and one that isn't next any more
  * leaves them; a plan in which neither happens stays as it is. In a draft, it goes to whoever a head
- * gave the one it follows (ADR-0006 §2). Whoever gets it in a published plan is told their plan
+ * gave the one it follows, or to nobody if a head took that away from everyone (ADR-0006 §2). Whoever gets it in a published plan is told their plan
  * changed, once, unless they are `actor` (ADR-0014 §2, clarification). Its caller holds the
  * household's planning lock and has stored what changed.
  */
@@ -142,6 +142,7 @@ async function heldOf(tx: Transaction, taskId: string, planIds: string[]) {
       assignment: assignments.id,
       member: assignments.memberId,
       reason: assignments.reason,
+      cause: assignments.unassignedCause,
       id: occurrences.id,
       date: occurrences.date,
       status: occurrences.status,
@@ -152,9 +153,13 @@ async function heldOf(tx: Transaction, taskId: string, planIds: string[]) {
     .orderBy(asc(occurrences.date));
 }
 
-/** Who a head gave the task to in draft `planId`, by the last of its occurrences there. */
+/**
+ * Who a head gave the task to in draft `planId`, by the last of its occurrences there; `null` if they
+ * took it away from everyone.
+ */
 const placedWith = (held: readonly Held[], planId: string) => {
   const last = held.filter((row) => row.planId === planId).at(-1);
+  if (last?.cause === 'unassigned by head') return null;
   return last?.reason === 'assigned by head' ? (last.member ?? undefined) : undefined;
 };
 

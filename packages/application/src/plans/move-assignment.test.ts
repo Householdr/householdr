@@ -157,6 +157,85 @@ describe('moveAssignment (ADR-0006 §2–§3)', () => {
     expect(await vacuuming(h)).toMatchObject({ member: 'Alex', reason: 'assigned by head' });
   });
 
+  describe('to nobody, in a draft (ADR-0006 §2, clarification)', () => {
+    const nobody = async (h: PlannedHousehold, context = h.head) => {
+      const { id: assignment, version } = await vacuuming(h);
+      return moveAssignment(context, { assignment, version, member: null });
+    };
+    const left = { member: null, cost: null, reason: null, cause: 'unassigned by head' };
+
+    it('takes it away from everyone, which drafting again keeps until a head gives it to someone', async () => {
+      const h = await drafted();
+      const before = await vacuuming(h);
+      expect(await nobody(h)).toEqual({ ok: true });
+      const after = await vacuuming(h);
+      expect(after).toMatchObject(left);
+      expect(after.plan.version).toBe(before.plan.version + 1);
+      // Again changes nothing (CODE-19).
+      expect(await nobody(h)).toEqual({ ok: true });
+      expect((await vacuuming(h)).version).toBe(after.version);
+      for (let i = 0; i < 2; i++) {
+        expect(await draftPlan(h.head, { week })).toMatchObject({ ok: true });
+        expect(await vacuuming(h)).toMatchObject(left);
+      }
+      const { id: assignment, version } = await vacuuming(h);
+      expect(await moveAssignment(h.head, { assignment, version, member: h.alex })).toEqual({
+        ok: true,
+      });
+      await draftPlan(h.head, { week });
+      expect(await vacuuming(h)).toMatchObject({ member: 'Alex', reason: 'assigned by head' });
+      expect(await entries(h)).toEqual([]);
+    });
+
+    it('gives out what it is linked to as if it weren’t there', async () => {
+      const h = await plannedHousehold(db);
+      const vacuum = await h.task('Vacuum', 30, 'weekly', '2026-10-14');
+      const mop = await h.task('Mop', 20, 'weekly', '2026-10-15');
+      await h.inIt((tx) => tx.update(tasks).set({ linkedTo: mop }).where(eq(tasks.id, vacuum)));
+      await draftPlan(h.scheduler, { week });
+      const mopping = async () => (await h.plan(week))?.rows.find(({ task }) => task === 'Mop');
+      expect((await mopping())?.member).toBe((await vacuuming(h)).member);
+      expect(await nobody(h)).toEqual({ ok: true });
+      await draftPlan(h.head, { week });
+      expect(await vacuuming(h)).toMatchObject(left);
+      expect(await mopping()).toMatchObject({ reason: 'lowest relative load' });
+    });
+
+    it('publishes it like any that nobody has: it rolls over, and charges nobody', async () => {
+      const h = await plannedHousehold(db);
+      await h.task('Vacuum', 30, 'biweekly', '2026-10-14');
+      await draftPlan(h.scheduler, { week });
+      await nobody(h);
+      await publishPlan(h.scheduler, { week });
+      expect(await vacuuming(h)).toMatchObject(left);
+      // Once published, a head gives it to someone, and doesn't take it away again (§3).
+      const seen = await viewPlan(h.head);
+      expect(seen).toMatchObject({
+        nextWeek: { unassigned: [{ cause: 'unassigned by head', movable: true }] },
+      });
+      h.clock.advance({ hours: 9 * 24 });
+      expect(await draftPlan(h.scheduler, { week: '2026-10-19' })).toMatchObject({ ok: true });
+      const next = await h.plan('2026-10-19');
+      // The next week's draft gives it to someone.
+      expect(next?.rows).toMatchObject([{ task: 'Vacuum', date: '2026-10-14', cause: null }]);
+      expect(await h.inIt((tx) => tx.query.ledgerEntries.findMany())).toEqual([]);
+    });
+
+    it('refuses it after publishing, to who isn’t a head, and for another household', async () => {
+      const h = await drafted();
+      const before = await vacuuming(h);
+      expect(await nobody(h, h.adult)).toEqual({ ok: false, error: 'not-allowed' });
+      const oneFactor = { ...h.head, member: { ...h.head.member, twoFactor: false } };
+      expect(await nobody(h, oneFactor)).toEqual({ ok: false, error: 'not-allowed' });
+      const elsewhere = await drafted();
+      expect(await nobody(h, elsewhere.head)).toEqual({ ok: false, error: 'not-found' });
+      expect(await vacuuming(h)).toEqual(before);
+      await publishPlan(h.scheduler, { week });
+      expect(await nobody(h)).toEqual({ ok: false, error: 'not-movable' });
+      expect((await vacuuming(h)).member).toBe(before.member);
+    });
+  });
+
   it('refuses a version moved on since (ADR-0019 §5)', async () => {
     const h = await drafted();
     const before = await vacuuming(h);
