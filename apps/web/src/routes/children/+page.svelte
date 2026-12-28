@@ -65,7 +65,12 @@
         <p>{m['children.taking-over-checked']({ name })}</p>
       {:else if state === 'open'}
         <!-- No veto: it has the operator check it with the child (ADR-0043 §3). -->
-        <form method="POST" action="?/reportTakeOver" class="flex flex-col gap-2" use:enhance>
+        <form
+          method="POST"
+          action="?/reportTakeOver"
+          class="flex flex-col gap-2"
+          use:enhance={children.about('requests')}
+        >
           <input type="hidden" name="child" value={id} />
           <Button
             type="submit"

@@ -249,9 +249,8 @@ for (const javaScriptEnabled of [true, false]) {
       await checked(page, 'the guardian’s page with the button');
       const report = page.getByRole('button', { name: 'I don’t think my child asked for this' });
       await report.press('Enter');
-      await expect(page.getByRole('status')).toHaveText(
-        'Thank you. It will be checked with your child first.',
-      );
+      const thanks = 'Thank you. It will be checked with your child first.';
+      await expect(page.getByRole('status').filter({ hasText: thanks })).toBeVisible();
       await expect(page.getByText('It’s being checked with Mia first.')).toBeVisible();
       await expect(report).toHaveCount(0);
       await checked(page, 'the guardian’s page while it is checked');
