@@ -1,6 +1,7 @@
 import { createECDH, randomBytes } from 'node:crypto';
 import {
   assignments,
+  households,
   inHousehold,
   members,
   notificationPreferences,
@@ -17,7 +18,7 @@ import {
 } from '@householdr/db';
 import { startTestQueue, testDatabase } from '@householdr/db/testing';
 import { and, asc, eq, inArray } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { endUnavailable, reportUnavailable } from '../availability/unavailability';
 import { completeOccurrence } from '../completions/complete-occurrence';
 import { leaveHousehold } from '../households/leave';
@@ -26,7 +27,7 @@ import { moveAssignment } from '../plans/move-assignment';
 import { publishPlan } from '../plans/publish-plan';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
 import { addTask } from '../tasks/add-task';
-import { recordingLogger, settableFlags } from '../testing';
+import { managedTestAccount, recordingLogger, settableFlags } from '../testing';
 import { householdNotifications } from './household-notifications';
 import { morningEmailFailed, prepareMorningEmail, queueDueEmails } from './morning-email';
 import { preparePush } from './push-delivery';
@@ -47,6 +48,21 @@ beforeAll(async () => {
 afterAll(async () => {
   await queue.stop({ graceful: false });
   await close();
+});
+
+/** The households of the test that runs. */
+let opened: PlannedHousehold[] = [];
+const ashLane = async () => {
+  const h = await plannedHousehold(db);
+  opened.push(h);
+  return h;
+};
+// Closed after it: the jobs visit every open household, so each later test would wait for them all.
+afterEach(async () => {
+  for (const h of opened) {
+    await h.inIt((tx) => tx.update(households).set({ closedAt: new Date() }));
+  }
+  opened = [];
 });
 
 const local = (text: string) =>
@@ -141,7 +157,7 @@ const household = async (
     weeks?: string[];
   } = {},
 ) => {
-  const h = await plannedHousehold(db);
+  const h = await ashLane();
   for (const task of given) {
     const added = await addTask(h.head, task);
     if (!added.ok) throw new Error(`Not added: ${added.error}`);
@@ -250,6 +266,15 @@ describe('a reminder of a task of someone without an account (ADR-0014 §2, clar
     expect(await whom(h)).toEqual([sams, sams]);
   });
 
+  it('comes to the child instead once they have an account, also a managed one', async () => {
+    const { h, context } = await household(['alex']);
+    const accountId = await managedTestAccount(db, { guardians: [await accountOf(h, h.alex)] });
+    await h.inIt((tx) => tx.update(members).set({ accountId }).where(eq(members.id, h.sam)));
+    goTo(h, `${week}T17:00`);
+    await queueDueReminders(context);
+    expect(await whom(h)).toEqual([{ to: h.sam, of: null }]);
+  });
+
   it('doesn’t come once the task is done, nor its push', async () => {
     const { h, context } = await household(['alex']);
     goTo(h, `${week}T17:00`);
@@ -286,7 +311,7 @@ describe('a reminder of a task of someone without an account (ADR-0014 §2, clar
 
   it('goes to no guardian who lives in another household, or left this one', async () => {
     const { h, context } = await household(['alex']);
-    const elsewhere = await plannedHousehold(db);
+    const elsewhere = await ashLane();
     await guard(h, h.sam, await accountOf(elsewhere, elsewhere.robin));
     expect(await leaveHousehold(h.adult, { shownAs: 'name' })).toMatchObject({
       ok: true,

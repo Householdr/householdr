@@ -236,7 +236,10 @@ describe('deleteClosedHouseholds (ADR-0012 §6, ADR-0018 §2, clarifications)', 
     const templateName = (template: string) => template;
     const file = await accountExport({ db, clock: h.clock, templateName }, h.accountId);
     expect(file?.households).toMatchObject([
-      { name: null, memberships: [], guardianOf: [], consentsGiven: [{ child: { member: true } }] },
+      {
+        ...{ name: null, memberships: [], guardianOf: [], consentsForMe: [] },
+        consentsGiven: [{ child: { member: true } }],
+      },
     ]);
   });
 

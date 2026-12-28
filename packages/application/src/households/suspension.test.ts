@@ -21,6 +21,7 @@ import { settlePlanWeek } from '../ledger/settle-plan-week';
 import { draftPlan } from '../plans/draft-plan';
 import { publishPlan } from '../plans/publish-plan';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
+import { managedTestAccount } from '../testing';
 import { addAdult } from './add-adult';
 import { acceptInvitation, invite as inviteAdult } from './invitations';
 import { leaveHousehold, leaveOptions } from './leave';
@@ -124,9 +125,10 @@ describe('a head whose account is suspended (ADR-0018 §2, §8)', () => {
   it('becomes an adult member, and the longest-standing adult head, by nobody’s doing', async () => {
     const h = await plannedHousehold(db);
     await invite(h);
-    expect(await suspend(h, h.robin)).toEqual([
-      { household: h.householdId, newHead: h.alex, paused: false, onlyGuardianOf: [] },
-    ]);
+    expect(await suspend(h, h.robin)).toEqual({
+      effects: [{ household: h.householdId, newHead: h.alex, paused: false, onlyGuardianOf: [] }],
+      onlyGuardianOf: [],
+    });
     expect(await roles(h)).toEqual({ Robin: 'adult', Alex: 'head', Kim: 'adult' });
     expect(await log(h)).toEqual([{ action: 'member.succeeded', actor: null, subject: h.alex }]);
     expect(await openInvitations(h)).toEqual([]);
@@ -139,7 +141,9 @@ describe('a head whose account is suspended (ADR-0018 §2, §8)', () => {
   it('beside another head, only stops being one', async () => {
     const h = await plannedHousehold(db);
     await h.inIt((tx) => tx.update(members).set({ role: 'head' }).where(eq(members.id, h.alex)));
-    expect(await suspend(h, h.robin)).toMatchObject([{ newHead: null, paused: false }]);
+    expect(await suspend(h, h.robin)).toMatchObject({
+      effects: [{ newHead: null, paused: false }],
+    });
     expect(await roles(h)).toEqual({ Robin: 'adult', Alex: 'head' });
     expect(await log(h)).toEqual([]);
   });
@@ -169,7 +173,42 @@ describe('a head whose account is suspended (ADR-0018 §2, §8)', () => {
       ]);
       return [mia];
     });
-    expect(await suspend(h, h.robin)).toMatchObject([{ onlyGuardianOf: [alone] }]);
+    expect(await suspend(h, h.robin)).toMatchObject({
+      effects: [{ onlyGuardianOf: [alone] }],
+      onlyGuardianOf: [],
+    });
+  });
+
+  it('is told of as the only guardian of a child’s account, each child once (ADR-0010 §9)', async () => {
+    const h = await plannedHousehold(db);
+    const [robin, alex] = [await accountOf(h, h.robin), await accountOf(h, h.alex)];
+    const [linked, alone] = [
+      await managedTestAccount(db, { guardians: [robin] }),
+      await managedTestAccount(db, { guardians: [robin] }),
+    ];
+    await managedTestAccount(db, { guardians: [robin, alex] });
+    const mia = await h.inIt(async (tx) => {
+      const { householdId } = h;
+      const [child] = await tx
+        .insert(members)
+        .values({
+          householdId,
+          name: 'Mia',
+          role: 'child',
+          birthDate: '2014-03-02',
+          accountId: linked,
+        })
+        .returning({ id: members.id });
+      if (!child) throw new Error('No child.');
+      await tx
+        .insert(profileGuardians)
+        .values({ householdId, memberId: child.id, accountId: robin });
+      return child.id;
+    });
+    expect(await suspend(h, h.robin)).toMatchObject({
+      effects: [{ onlyGuardianOf: [mia] }],
+      onlyGuardianOf: [alone],
+    });
   });
 });
 
@@ -177,7 +216,7 @@ describe('an adult member whose account is suspended', () => {
   it('changes nothing for the household, and isn’t who the role passes to', async () => {
     const h = await plannedHousehold(db);
     await invite(h);
-    expect(await suspend(h, h.alex)).toMatchObject([{ newHead: null, paused: false }]);
+    expect(await suspend(h, h.alex)).toMatchObject({ effects: [{ newHead: null, paused: false }] });
     expect(await openInvitations(h)).toHaveLength(1);
     const [sam] = await db
       .insert(accounts)
@@ -235,10 +274,28 @@ describe('a household nobody can run (ADR-0018 §8, clarifications)', () => {
     await suspend(h, h.alex);
     await invite(h);
     expect(await startedHouseholds(db)).toContain(h.householdId);
-    expect(await suspend(h, h.robin)).toMatchObject([{ newHead: null, paused: true }]);
+    expect(await suspend(h, h.robin)).toMatchObject({ effects: [{ newHead: null, paused: true }] });
     expect(await roles(h)).toMatchObject({ Robin: 'head', Alex: 'adult' });
     expect(await openInvitations(h)).toEqual([]);
     expect(await startedHouseholds(db)).not.toContain(h.householdId);
+  });
+
+  it('is paused beside an adult whose account has no address of its own, until it has (ADR-0010 §7)', async () => {
+    const h = await plannedHousehold(db);
+    const accountId = await managedTestAccount(db);
+    await db.update(accounts).set({ birthDate: null }).where(eq(accounts.id, accountId));
+    await h.inIt((tx) => tx.update(members).set({ accountId }).where(eq(members.id, h.alex)));
+    expect(await suspend(h, h.robin)).toMatchObject({ effects: [{ newHead: null, paused: true }] });
+    expect(await roles(h)).toEqual({ Robin: 'head', Alex: 'adult' });
+    // As taking the account over does.
+    await db.transaction((tx) =>
+      resumeInHouseholds(tx, h.clock, accountId, async () => {
+        const own = { managed: false, email: `${accountId}@example.org`, emailVerified: true };
+        await tx.update(accounts).set(own).where(eq(accounts.id, accountId));
+      }),
+    );
+    expect(await paused(h)).toBe(false);
+    expect(await roles(h)).toEqual({ Robin: 'adult', Alex: 'head' });
   });
 
   it('lets nobody in with an invitation it still had when its last adult left', async () => {

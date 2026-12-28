@@ -212,6 +212,8 @@ describe('the security headers (ADR-0017 §4)', () => {
       '/invitation',
       '/invitation/passkey/options',
       '/invitation/passkey',
+      '/guardian-invitations/[token]',
+      '/guardian-invitation',
       '/change-email/[token]',
       '/change-email',
       '/approve-device/[code]',
@@ -239,8 +241,10 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       passkeys: false,
       'two-factor': false,
       walkthrough: false,
+      'children-accounts': false,
       'child-approval': false,
       'offline-completions': false,
+      'withdraw-swap': false,
       'live-updates': true,
       'calendar-address': false,
       'drag-in-draft': false,
@@ -262,8 +266,10 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       passkeys: false,
       'two-factor': false,
       walkthrough: false,
+      'children-accounts': false,
       'child-approval': false,
       'offline-completions': false,
+      'withdraw-swap': false,
       'live-updates': true,
       'calendar-address': false,
       'drag-in-draft': false,
@@ -300,6 +306,8 @@ describe('who a request is signed in as (ADR-0010 §6)', () => {
       id: expect.any(String) as string,
       accountId,
       culture: 'en-BE',
+      managed: false,
+      approved: false,
     });
   });
 
@@ -518,6 +526,7 @@ describe('the guard (ADR-0017 §2)', () => {
       '/sign-in/two-factor',
       '/sign-in/device',
       '/sign-in/device/session',
+      '/change-child',
       '/suspended',
       '/language',
       '/approve-device/[code]',
@@ -536,6 +545,8 @@ describe('the guard (ADR-0017 §2)', () => {
       '/invitation',
       '/invitation/passkey/options',
       '/invitation/passkey',
+      '/guardian-invitations/[token]',
+      '/guardian-invitation',
       '/health',
       '/calendar/[token].ics',
       '/unsubscribe/[token]',
@@ -660,11 +671,19 @@ describe('the guard (ADR-0017 §2)', () => {
 
     it('sends a child of a paused household to the page that says so (ADR-0018 §8)', async () => {
       const { household, email } = await founder();
-      const child = await addTestChild(test.context.auth, test.context.db, household);
+      const child = await addTestChild(test.context.db, household);
       const locals = { session: { id: 'session', accountId: child } } as App.Locals;
       expect(await outcome(locals, route, { household })).toBe(200);
       const suspending = { email, reason: 'lost-access', caseNumber: '1' };
       await suspendAccount(test.context, suspending, { preview: false });
+      expect(await outcome(locals, route, { household })).toBe('→ /paused');
+      // So does someone who turned 18, whose account has no address of its own yet (ADR-0010 §7).
+      await test.context.db.$client.query(
+        `begin; select set_config('householdr.household_id', '${household}', true);
+        update members set role = 'adult', birth_date = null where account_id = '${child}'; commit`,
+      );
+      const now = await membership(test.context, child, household);
+      expect(now?.role).toBe('adult');
       expect(await outcome(locals, route, { household })).toBe('→ /paused');
       await liftSuspension(test.context, { email });
       expect(await outcome(locals, route, { household })).toBe(200);
