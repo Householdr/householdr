@@ -45,7 +45,7 @@ for (const javaScriptEnabled of [true, false]) {
 
       await page.getByRole('button', { name: 'Delete Sam’s profile' }).click();
       await expect(page).toHaveURL(`/households/${id}?removed`);
-      const members = page.getByRole('list', { name: 'Members' });
+      const members = page.getByRole('list', { name: 'Members', exact: true });
       await expect(members.getByRole('listitem')).toHaveCount(1);
       await page.goto(`/households/${id}/activity`);
       await expect(page.getByText('You removed a former member from the household.')).toBeVisible();
