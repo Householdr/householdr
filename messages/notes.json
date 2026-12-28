@@ -126,6 +126,10 @@
     "note": "Button that signs out every device but the one in use.",
     "needsReview": ["nl"]
   },
+  "security.sign-out-others-calendar": {
+    "note": "Under that button, when their calendar has a private address (ADR-0041).",
+    "needsReview": ["nl"]
+  },
   "security.signed-out": {
     "note": "Status message after signing out another device.",
     "needsReview": ["nl"]
@@ -2946,6 +2950,18 @@
     "note": "Link in the e-mail sent at once to the household's plan, where a swap is answered too (ADR-0014 §5, clarification).",
     "needsReview": ["nl"]
   },
+  "email.summary.intro": {
+    "note": "In the morning e-mail of a member who chose the weekly summary, or the one sent at once about the plan: above the list of what they have to do in the plan just published (ADR-0014 §2, clarification). {household} is the household's name; {days} are the week's days, such as “12–18 October 2026”.",
+    "needsReview": ["nl"]
+  },
+  "email.summary.day": {
+    "note": "A line of that list: a task without set times, and the day it is planned for. {task} is the task's name, as the household wrote it; {day} is a day, such as “Tuesday, 13 October”.",
+    "needsReview": ["nl"]
+  },
+  "email.summary.any-day": {
+    "note": "A line of that list: a task from an earlier week, which can be done any day of this one. {task} is the task's name.",
+    "needsReview": ["nl"]
+  },
   "notification-settings.page-title": {
     "note": "Browser tab title of the account's notification settings. Householdr is the product name, not translated.",
     "needsReview": ["nl"]
@@ -3092,6 +3108,14 @@
   },
   "notification-settings.email-fallback": {
     "note": "Checkbox, on by default: e-mail what would have been pushed when the account has no working push (ADR-0014 §5).",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.week-summary": {
+    "note": "Checkbox, off by default: a weekly summary by e-mail of what the account's member has to do (ADR-0014 §2, clarification). Also what it is called in the settings as saved after a conflict.",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.week-summary-hint": {
+    "note": "Below that checkbox: when it comes, and that children get no such e-mail (ADR-0014 §2, §3).",
     "needsReview": ["nl"]
   },
   "notification-settings.on": {
@@ -6672,6 +6696,106 @@
   },
   "own-calendar.in-household": {
     "note": "Name of an entry in the member's own calendar app when they belong to more than one household. {name} is a task's name, or how many tasks the week has.",
+    "needsReview": ["nl"]
+  },
+  "own-calendar.title": {
+    "note": "Heading on the account page, above a private address that shows someone's own tasks in Google, Apple or Outlook Calendar. In Dutch “agenda”, never “kalender”.",
+    "needsReview": ["nl"]
+  },
+  "own-calendar.intro": {
+    "note": "Under that heading.",
+    "needsReview": ["nl"]
+  },
+  "own-calendar.who": {
+    "note": "Under that, before an address is made: what to know first. Keep it a plain fact, not a warning.",
+    "needsReview": ["nl"]
+  },
+  "own-calendar.late": {
+    "note": "Under that.",
+    "needsReview": ["nl"]
+  },
+  "own-calendar.make": {
+    "note": "Button that makes the private address.",
+    "needsReview": ["nl"]
+  },
+  "own-calendar.address": {
+    "note": "Label of the field with the address, right after it was made.",
+    "needsReview": ["nl"]
+  },
+  "own-calendar.address-help": {
+    "note": "Under that field.",
+    "needsReview": ["nl"]
+  },
+  "own-calendar.copy": {
+    "note": "Button that puts the address on the clipboard.",
+    "needsReview": ["nl"]
+  },
+  "own-calendar.copied": {
+    "note": "Shown after that button.",
+    "needsReview": ["nl"]
+  },
+  "own-calendar.since": {
+    "note": "On later visits, when the address itself can't be shown any more. {day} is a date, such as “12 October 2026”.",
+    "needsReview": ["nl"]
+  },
+  "own-calendar.again": {
+    "note": "Button, when there is an address already.",
+    "needsReview": ["nl"]
+  },
+  "own-calendar.again-help": {
+    "note": "Above that button.",
+    "needsReview": ["nl"]
+  },
+  "own-calendar.end": {
+    "note": "Button: from then on, the address shows nothing any more.",
+    "needsReview": ["nl"]
+  },
+  "own-calendar.ended": {
+    "note": "Shown after that button.",
+    "needsReview": ["nl"]
+  },
+  "own-calendar.failed": {
+    "note": "Heading of the summary when making an address didn't go through.",
+    "needsReview": ["nl"]
+  },
+  "own-calendar.later": {
+    "note": "Why.",
+    "needsReview": ["nl"]
+  },
+  "security.confirm-intro-calendar": {
+    "note": "On the security page, when someone was sent there from the calendar part of the account page.",
+    "needsReview": ["nl"]
+  },
+  "security.confirmed-calendar": {
+    "note": "On the security page, after confirming for that.",
+    "needsReview": ["nl"]
+  },
+  "leave.calendar": {
+    "note": "On the page to leave a household, only for someone with a calendar address. Keep it calm and neutral: others may see the screen.",
+    "needsReview": ["nl"]
+  },
+  "leave.calendar-link": {
+    "note": "Link under that, to the account page.",
+    "needsReview": ["nl"]
+  },
+  "email.calendar-address-made.subject": {
+    "note": "Subject of the e-mail sent when someone makes a private address for their own calendar (ADR-0041).",
+    "needsReview": ["nl"]
+  },
+  "email.calendar-address-made.done": {
+    "note": "First lines of that e-mail. It never has the address itself.",
+    "needsReview": ["nl"]
+  },
+  "email.calendar-address-made.not-you": {
+    "note": "For someone who didn't make it. “End the address” is the button of own-calendar.end. A link to the account page follows.",
+    "needsReview": ["nl"]
+  },
+  "email.calendar-address-made.action": {
+    "note": "The link to the account page, in that e-mail.",
+    "needsReview": ["nl"]
+  },
+  "email.calendar-address-made.account": {
+    "note": "After that link. “sign out all other devices” is the button of security.sign-out-others.",
     "needsReview": ["nl"]
   }
 }

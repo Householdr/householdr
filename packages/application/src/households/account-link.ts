@@ -48,6 +48,8 @@ export async function endAccountLink(
       hadAccount: true,
       unlinkedAt: new Date(clock.now().epochMilliseconds),
       remindersEmailAfter: null,
+      weekSummaryOf: null,
+      weekSummaryRetryAfter: null,
       // Its answers go below, so whoever is linked next is offered a first round of their own.
       firstRoundOver: false,
       version: sql`${members.version} + 1`,

@@ -523,8 +523,8 @@ export async function testAccounts(url: string, totpKey?: string) {
     },
     /**
      * Has the worker send the account at `email` its morning e-mail from household `householdId`,
-     * as if what waits for it came an hour ago and the quiet hours it saved ended since (ADR-0014
-     * §5).
+     * as if what waits for it came, and its plan was published, an hour ago, the quiet hours it
+     * saved ended since, and any weekly summary was chosen before (ADR-0014 §2, §5).
      */
     sendMorningEmail: async (householdId: string, email: string) => {
       const now = Temporal.Now.zonedDateTimeISO('Europe/Brussels');
@@ -541,6 +541,15 @@ export async function testAccounts(url: string, totpKey?: string) {
         .where(eq(notificationPreferences.accountId, account.id))
         .returning();
       if (saved.length === 0) throw new Error('No saved settings');
+      await db
+        .update(notificationPreferences)
+        .set({ weekSummarySince: new Date(now.subtract({ hours: 2 }).epochMilliseconds) })
+        .where(
+          and(
+            eq(notificationPreferences.accountId, account.id),
+            isNotNull(notificationPreferences.weekSummarySince),
+          ),
+        );
       const queue = await startTestQueue(db);
       try {
         await inHousehold(db, householdId, async (tx) => {
@@ -554,6 +563,7 @@ export async function testAccounts(url: string, totpKey?: string) {
             .update(notifications)
             .set({ at, emailAfter: at })
             .where(and(eq(notifications.memberId, member.id), isNotNull(notifications.emailAfter)));
+          await tx.update(plans).set({ publishedAt: at }).where(isNotNull(plans.publishedAt));
           await queueJob(queue, tx, 'morning-email', { household: householdId, member: member.id });
         });
       } finally {

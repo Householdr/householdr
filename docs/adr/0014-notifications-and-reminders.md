@@ -66,6 +66,10 @@ No SMS: it costs money per message and needs phone numbers, which we otherwise d
 | Verification, invitation, password reset | Recipient | — | ✅ | **No** (only sent on request) |
 | Data export ready, account inactivity warning | Account owner | — | ✅ | **No** |
 
+> **Clarification (2026-12-28):** one more security e-mail, with the same channels as a new device:
+> **a calendar address was made** ([ADR-0041](0041-your-own-tasks-in-your-calendar.md) §2), to the
+> account's owner. It never holds the address.
+
 The Push and E-mail columns are the **defaults**. For every row marked *Yes*, each member chooses
 how they get it (§3). Rows marked **No** keep their channels: security and account messages always
 reach the person, and a member leaving is shown to heads in the app only, so that leaving stays
@@ -193,6 +197,27 @@ messages, re-engagement nudges ("we miss you"), and promotional **push** notific
 >
 > It tells nobody more than the plan does, which shows every member who has which task and by when.
 > Other notifications still go to members with an account only.
+
+> **Clarification (2026-12-28):** the **plan summary for the coming week** lists, by e-mail, what a
+> member has to do in a published plan: their open tasks in it as the e-mail is made, each with its
+> window if it is at set times, and otherwise with its day, or *any day* if it comes from an earlier
+> week, as the plan shows them.
+>
+> - It is **off until the member turns it on** on the settings page, with one choice for all their
+>   households, and starts with the next plan published after that. Children don't get it (§3), nor
+>   does a suspended account.
+> - It is part of the **next morning e-mail** after the plan is published (§5), so it comes once a
+>   week for each household and has no time or unsubscribe link of its own. The one-click
+>   unsubscribe turns it off too (§6).
+> - It comes **in place of** *your week's plan is published*, which that morning e-mail then
+>   doesn't say. If that notification needs the same day (§5, clarification), the summary goes with
+>   its e-mail instead, with any still waiting of a plan published before it, and not again in the
+>   morning. So nobody gets two e-mails about one plan. A push that the plan is published is a
+>   choice of its own, and stays as it is.
+> - A head who published the plan early gets it too: they chose it, and it tells what they have to
+>   do, not what they did.
+> - It leaves out what no e-mail may tell that day (clarification of 2026-12-22: work that a leave
+>   moves). With nothing left to do, it doesn't come.
 
 ### 3. Preferences
 

@@ -1,6 +1,7 @@
 import { leaveHousehold, leaveOptions } from '@householdr/application';
 import { error, fail, redirect } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
+import { hasCalendar } from '#lib/server/has-calendar.js';
 import { recoveryWaitDays } from '#lib/server/recovery-wait.js';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -25,6 +26,8 @@ export const load = (async ({ locals }) => {
     successors,
     expected,
     support,
+    // It outlives the household (ADR-0041).
+    hasCalendar: await hasCalendar(locals),
     waitDays: await recoveryWaitDays(locals),
   };
 }) satisfies PageServerLoad;

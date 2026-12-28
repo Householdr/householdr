@@ -152,6 +152,7 @@ describe('the morning e-mails’ lists wait for a change to the household (ADR-0
         member: h.robin,
         taken: [],
         listed: [h.chore.occurrenceId],
+        summaries: [],
       }),
     );
     expect(both.map(({ status }) => status)).toEqual(['fulfilled', 'fulfilled']);

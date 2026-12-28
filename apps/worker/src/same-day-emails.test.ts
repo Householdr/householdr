@@ -45,6 +45,7 @@ const prepared: PreparedSameDayEmail = {
   timeZone: 'Europe/Brussels',
   about: { kind: 'plan.changed', week: days, count: 2 },
   tasks: [bins],
+  summaries: [],
   unsubscribe: 'a-token',
 };
 const offer = {
@@ -76,6 +77,25 @@ describe('sameDayEmail (ADR-0014 §5–§6, clarifications)', () => {
     );
     // The same link goes in its List-Unsubscribe header (ADR-0014 §6, clarification).
     expect(unsubscribe).toBe(`${origin}/unsubscribe/a-token`);
+  });
+
+  it('has the summary of the week too, for whoever chose it (§2, clarification)', () => {
+    const { text } = sameDayEmail(
+      {
+        ...prepared,
+        about: { kind: 'plan.published', week: days },
+        summaries: [{ week: days, tasks: [{ task: { name: 'Windows' }, day: days.last }] }],
+      },
+      'h-1',
+      origin,
+    );
+    expect(text).toContain(
+      [
+        'Your tasks in Ash Lane for 12–18 October 2026:',
+        '- Windows: Sunday, 18 October.',
+        `Open the plan:\n${origin}/households/h-1/plan`,
+      ].join('\n\n'),
+    );
   });
 
   it('asks for an answer to a swap, whose task may be at no set times', () => {

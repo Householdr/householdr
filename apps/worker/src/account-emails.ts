@@ -207,10 +207,27 @@ function warning(email: Warning, say: { locale: Locale }): Content {
   };
 }
 
+/**
+ * That a calendar address was made (ADR-0041 §2). Ending it on the account page always works,
+ * whichever devices are signed in, so that comes first.
+ */
+function calendarMade(link: string, say: { locale: Locale }): Content {
+  return {
+    subject: m['email.calendar-address-made.subject']({}, say),
+    paragraphs: [
+      m['email.calendar-address-made.done']({}, say),
+      m['email.calendar-address-made.not-you']({}, say),
+      { text: m['email.calendar-address-made.action']({}, say), link },
+      m['email.calendar-address-made.account']({}, say),
+    ],
+  };
+}
+
 /** What each account e-mail says, in `locale`, with where the instance takes reports, if it says. */
 function content(email: AccountEmail, locale: Locale, contact: string | null): Content {
   const say = { locale };
   if ('deletionDay' in email) return warning(email, say);
+  if (email.kind === 'calendar-address-made') return calendarMade(email.link, say);
   if ('link' in email) {
     const [subject, request, action, expiry, notYou] = links[email.kind];
     return {

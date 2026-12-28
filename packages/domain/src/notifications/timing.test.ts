@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   channelsFor,
   emailTime,
+  isSummarised,
   isTooLate,
   mornings,
   pushTime,
@@ -293,6 +294,18 @@ describe('isTooLate (ADR-0014 §4, clarification)', () => {
     const notified = at('2026-10-08T10:00:00Z');
     expect(isTooLate(notified, at('2026-10-09T09:59:00Z'))).toBe(false);
     expect(isTooLate(notified, at('2026-10-09T10:00:00Z'))).toBe(true);
+  });
+});
+
+describe('isSummarised (ADR-0014 §2, clarification)', () => {
+  const published = at('2026-10-08T10:00:00Z');
+  const [before, after] = [at('2026-10-08T09:59:00Z'), at('2026-10-08T10:01:00Z')];
+  it('is for a plan published once the member had chosen it, for a day', () => {
+    expect(isSummarised(published, before, after)).toBe(true);
+    expect(isSummarised(published, published, after)).toBe(true);
+    expect(isSummarised(published, after, after)).toBe(false);
+    expect(isSummarised(published, before, at('2026-10-09T09:59:00Z'))).toBe(true);
+    expect(isSummarised(published, before, at('2026-10-09T10:00:00Z'))).toBe(false);
   });
 });
 
