@@ -1,14 +1,14 @@
 import { households, members, type Database, type JobQueue, type Jobs } from '@householdr/db';
 import { testDatabase, startTestQueue } from '@householdr/db/testing';
 import { eq } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { settlePlanWeek } from '../ledger/settle-plan-week';
 import { recordingLogger, settableClock, settableFlags } from '../testing';
 import { closeDueOccurrences } from './closing';
 import { draftPlan } from './draft-plan';
 import { queueDuePlanSteps } from './plan-schedule';
 import { publishPlan } from './publish-plan';
-import { plannedHousehold, type PlannedHousehold } from './testing';
+import { closeHouseholds, plannedHousehold, type PlannedHousehold } from './testing';
 
 // The scheduler's tick (ADR-0006 §2, ADR-0008 §10): which households' plan steps are due, in their
 // own time zones, queued once each, on a real database and queue (TEST-11).
@@ -25,6 +25,15 @@ afterAll(async () => {
   await queue.stop({ graceful: false });
   await close();
 });
+
+/** The households of the test that runs. */
+const opened: PlannedHousehold[] = [];
+afterEach(() => closeHouseholds(opened));
+const household = async (options: Parameters<typeof plannedHousehold>[1] = {}) => {
+  const h = await plannedHousehold(db, options);
+  opened.push(h);
+  return h;
+};
 
 /** Ticks at `at`, and returns the steps waiting for `households`, by household and week. */
 const tick = async (at: string, ...households: PlannedHousehold[]) => {
@@ -50,13 +59,13 @@ const publishTime = '2026-10-11T10:00:00Z';
 
 describe('queueDuePlanSteps (ADR-0006 §2, ADR-0008 §10)', () => {
   it('queues the next week’s draft once its draft time has come, and not before', async () => {
-    const h = await plannedHousehold(db);
+    const h = await household();
     expect(await tick(beforeDraft, h)).toEqual([]);
     expect(await tick(draftTime, h)).toEqual([['plan-draft', h.householdId, '2026-10-12']]);
   });
 
   it('queues a step once, however often it ticks while the step waits (CODE-19)', async () => {
-    const h = await plannedHousehold(db);
+    const h = await household();
     const clock = settableClock(Temporal.Instant.from(draftTime));
     expect(await queueDuePlanSteps({ db, clock, queue, logger })).toBeGreaterThanOrEqual(1);
     clock.advance({ minutes: 1 });
@@ -65,11 +74,7 @@ describe('queueDuePlanSteps (ADR-0006 §2, ADR-0008 §10)', () => {
   });
 
   it('goes on to the others after an error in one household, logs it, and fails at the end (CODE-3)', async () => {
-    const [one, two, three] = [
-      await plannedHousehold(db),
-      await plannedHousehold(db),
-      await plannedHousehold(db),
-    ];
+    const [one, two, three] = [await household(), await household(), await household()];
     // Whichever comes first, one that fails comes before another.
     const zone = (h: PlannedHousehold, timeZone: string) =>
       h.inIt((tx) => tx.update(households).set({ timeZone }));
@@ -95,7 +100,7 @@ describe('queueDuePlanSteps (ADR-0006 §2, ADR-0008 §10)', () => {
   });
 
   it('queues the draft’s publishing once its publish time has come, then nothing', async () => {
-    const h = await plannedHousehold(db);
+    const h = await household();
     await draftPlan(h.scheduler, { week: '2026-10-12' });
     expect(await tick(draftTime, h)).toEqual([]);
     expect(await tick(publishTime, h)).toEqual([['plan-publish', h.householdId, '2026-10-12']]);
@@ -104,7 +109,7 @@ describe('queueDuePlanSteps (ADR-0006 §2, ADR-0008 §10)', () => {
   });
 
   it('catches up on a week begun without its plan published, as after a stop (§2, clarification)', async () => {
-    const h = await plannedHousehold(db);
+    const h = await household();
     await draftPlan(h.scheduler, { week: '2026-10-12' });
     // Tuesday 13 October: the scheduler missed Sunday's publish time.
     expect(await tick('2026-10-13T08:00:00Z', h)).toEqual([
@@ -115,32 +120,32 @@ describe('queueDuePlanSteps (ADR-0006 §2, ADR-0008 §10)', () => {
   });
 
   it('catches up on a week begun with no plan at all, drafting it first (§2, clarification)', async () => {
-    const h = await plannedHousehold(db);
+    const h = await household();
     expect(await tick('2026-10-13T08:00:00Z', h)).toEqual([
       ['plan-draft', h.householdId, '2026-10-12'],
     ]);
   });
 
   it('leaves the draft of a household that started now for a head to publish (ADR-0007 §3)', async () => {
-    const h = await plannedHousehold(db, { startedNow: true });
+    const h = await household({ startedNow: true });
     await draftPlan(h.scheduler, { week: '2026-10-12' });
     expect(await tick('2026-10-13T08:00:00Z', h)).toEqual([]);
   });
 
   it('queues nothing for a household in setup, or before its first plan week (ADR-0007 §2)', async () => {
-    const inSetup = await plannedHousehold(db, { started: null });
-    const later = await plannedHousehold(db, { started: '2026-10-19' });
+    const inSetup = await household({ started: null });
+    const later = await household({ started: '2026-10-19' });
     expect(await tick(publishTime, inSetup, later)).toEqual([]);
   });
 
   it('queues nothing for a week the household is away for entirely (ADR-0005 §5)', async () => {
-    const h = await plannedHousehold(db);
+    const h = await household();
     await h.away('2026-10-12', '2026-10-18');
     expect(await tick(publishTime, h)).toEqual([]);
   });
 
   it('queues nothing for a week the only member is away for entirely (ADR-0036 §2)', async () => {
-    const h = await plannedHousehold(db);
+    const h = await household();
     await h.inIt((tx) => tx.delete(members).where(eq(members.id, h.alex)));
     await h.absent(h.robin, '2026-10-12', '2026-10-18');
     const flags = settableFlags({ 'household-of-one': true });
@@ -151,8 +156,8 @@ describe('queueDuePlanSteps (ADR-0006 §2, ADR-0008 §10)', () => {
   });
 
   it('follows each household’s own time zone', async () => {
-    const brussels = await plannedHousehold(db);
-    const lisbon = await plannedHousehold(db, { timeZone: 'Europe/Lisbon', country: 'PT' });
+    const brussels = await household();
+    const lisbon = await household({ timeZone: 'Europe/Lisbon', country: 'PT' });
     // 23:30 on Friday in Lisbon, and already Saturday in Brussels.
     expect(await tick('2026-10-09T22:30:00Z', brussels, lisbon)).toEqual([
       ['plan-draft', brussels.householdId, '2026-10-12'],
@@ -163,8 +168,8 @@ describe('queueDuePlanSteps (ADR-0006 §2, ADR-0008 §10)', () => {
   });
 
   it('queues closing what a week no longer carries over once it begins, in each time zone', async () => {
-    const brussels = await plannedHousehold(db);
-    const lisbon = await plannedHousehold(db, { timeZone: 'Europe/Lisbon', country: 'PT' });
+    const brussels = await household();
+    const lisbon = await household({ timeZone: 'Europe/Lisbon', country: 'PT' });
     // Vacuuming on Wednesdays: week 2's replaces week 1's, which closes as week 2 begins.
     for (const h of [brussels, lisbon]) {
       await h.task('Vacuum', 30, 'weekly', '2026-10-14');
@@ -188,7 +193,7 @@ describe('queueDuePlanSteps (ADR-0006 §2, ADR-0008 §10)', () => {
   });
 
   it('queues no closing once what was due is closed', async () => {
-    const h = await plannedHousehold(db);
+    const h = await household();
     await h.task('Vacuum', 30, 'weekly', '2026-10-14');
     await draftPlan(h.scheduler, { week: '2026-10-12' });
     await publishPlan(h.scheduler, { week: '2026-10-12' });
@@ -222,7 +227,7 @@ describe('queueDuePlanSteps (ADR-0006 §2, ADR-0008 §10)', () => {
       options: Parameters<typeof plannedHousehold>[1] = {},
       publish = true,
     ) => {
-      const h = await plannedHousehold(db, options);
+      const h = await household(options);
       await h.task('Vacuum', 30, 'weekly', '2026-10-14');
       await draftPlan(h.scheduler, { week: '2026-10-12' });
       if (publish) await publishPlan(h.scheduler, { week: '2026-10-12' });

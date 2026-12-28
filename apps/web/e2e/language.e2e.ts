@@ -3,7 +3,15 @@ import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 // Reading the app in Dutch (ADR-0016 §1, §2): the account's language, and before signing in the one
 // chosen on this browser, or else the browser's own.
 
-const flags = { 'sign-in': true, onboarding: true, 'choose-language': true };
+const flags = {
+  'sign-in': true,
+  onboarding: true,
+  'two-factor': true,
+  'choose-language': true,
+};
+
+// The household's country comes from the browser's time zone.
+test.use({ timezoneId: 'Europe/Brussels' });
 
 test.beforeEach(async ({ context, baseURL }) => {
   await forceFlags(context, baseURL, flags);
@@ -66,6 +74,27 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page).toHaveURL('/account');
       await expect(page.locator('html')).toHaveAttribute('lang', 'en');
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your account');
+    });
+
+    test('starts a household in the language of the account, not the browser’s', async ({
+      page,
+      accounts,
+      account,
+    }) => {
+      await accounts.addSecondFactor(account.email);
+      await signIn(page, account, '/');
+      await page.goto('/households/new');
+      await expect(page.getByLabel('Household language')).toHaveValue('en');
+      await page.goto('/account');
+      await page.getByLabel('Your language').selectOption({ label: 'Nederlands' });
+      await page.getByRole('button', { name: 'Save your language and country' }).click();
+      await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
+      await page.goto('/households/new');
+      await expect(page.getByLabel('Taal van het huishouden')).toHaveValue('nl');
+      // With JavaScript, the browser's time zone gives the country, and its language isn't taken.
+      if (javaScriptEnabled)
+        await expect(page.getByLabel('Land', { exact: true })).toHaveValue('BE');
+      await expect(page.getByLabel('Taal van het huishouden')).toHaveValue('nl');
     });
   });
 }

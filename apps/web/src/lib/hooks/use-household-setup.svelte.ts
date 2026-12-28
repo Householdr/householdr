@@ -9,9 +9,9 @@ import { answerOf, creationOptionsOf } from '#lib/webauthn-json.js';
  * ADR-0010 §1, §3). The passkey is made with the browser's own WebAuthn (PRIN-4); a browser without
  * it can't create the household, which the page says.
  */
-export function useHouseholdSetup(languages: readonly string[]) {
+export function useHouseholdSetup(languages: readonly string[], chose: string | null) {
   // Before there is an account, values are written in the page's language alone (ADR-0008 §6).
-  const household = useHouseholdFields(languages, getLocale());
+  const household = useHouseholdFields(languages, getLocale(), chose);
   const { fields } = household;
   /** Whether the browser can make the passkey; unknown until the page runs there. */
   let supported = $state<boolean | null>(null);
