@@ -22,6 +22,7 @@ type SetForMember = Extract<
   | 'limits.changed'
   | 'swap.proposed'
   | 'swap.answered'
+  | 'swap.withdrawn'
 >;
 
 /**

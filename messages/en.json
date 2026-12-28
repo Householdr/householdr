@@ -1512,9 +1512,11 @@
   "plan.swap-waiting": "Waiting for {name} to answer.",
   "plan.swap-accepted": "The swap is done.",
   "plan.swap-declined": "The swap is declined.",
+  "plan.swap-withdraw": "Withdraw the offer",
+  "plan.swap-withdrawn": "The offer is withdrawn.",
   "plan.swap-failed": "The swap didn’t work",
   "plan.swap-gone": "The swap can’t go through any more.",
-  "plan.swap-answered-already": "That swap was answered already.",
+  "plan.swap-not-waiting": "That swap isn’t waiting for an answer any more.",
   "plan.swap-already": "{task} is already offered in a swap that waits for an answer.",
   "plan.swap-not-swappable": "{task} can’t be swapped any more.",
   "plan.swap-not-for-you": "{task} isn’t for you, by the task’s settings, so you can’t take it on in a swap.",
@@ -1528,6 +1530,16 @@
       "match": {
         "who=you": "You proposed a swap for {subject}.",
         "who=*": "{actor} proposed a swap for {subject}."
+      }
+    }
+  ],
+  "activity.swap-withdrawn": [
+    {
+      "declarations": ["input who", "input actor", "input subject"],
+      "selectors": ["who"],
+      "match": {
+        "who=you": "You withdrew a swap offer for {subject}.",
+        "who=*": "{actor} withdrew a swap offer for {subject}."
       }
     }
   ],

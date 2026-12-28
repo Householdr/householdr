@@ -84,6 +84,7 @@ const on = {
   'children-accounts': false,
   'child-approval': false,
   'offline-completions': false,
+  'withdraw-swap': false,
   'live-updates': true,
   'calendar-address': false,
   'drag-in-draft': false,

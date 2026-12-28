@@ -153,6 +153,14 @@
               {:else}
                 <p class="text-sm wrap-break-word text-muted-foreground">{swap.waiting}</p>
               {/if}
+              {#if swap.mayWithdraw}
+                <form method="POST" action="?/withdraw" use:enhance={plan.answer}>
+                  <input type="hidden" name="swap" value={swap.id} />
+                  <Button type="submit" variant="outline" aria-describedby="swap-{swap.id}">
+                    {m['plan.swap-withdraw']()}
+                  </Button>
+                </form>
+              {/if}
             </li>
           {/each}
         </ul>

@@ -5,7 +5,8 @@
   [ADR-0039](0039-what-our-policies-promise.md) §1; that what a member owes follows the work
   allocated (§1), that the effect a swap shows is exactly what the balance becomes (§5), and that
   balances don't sum to zero when work is skipped (Consequences), are superseded by
-  [ADR-0040](0040-fair-over-many-weeks.md) §2
+  [ADR-0040](0040-fair-over-many-weeks.md) §2; in §6, for a household of one, that balances are
+  visible is superseded by [ADR-0036](0036-a-household-of-one.md) §2
 - **Date:** 2026-10-03
 - **Deciders:** Jens
 - **Related:** [ADR-0001](0001-domain-model-and-weekly-allocation.md)
@@ -194,6 +195,13 @@ The UI shows the effect on both balances before the other member accepts.
 > **Clarification (2026-12-25):** a swap nobody answered **lapses when its week ends**, as nothing in it
 > can change hands any more. The plan's page no longer shows it, and its notification says that the
 > offer no longer applies. Nobody is told.
+
+> **Clarification (2026-12-28):** whoever proposed a swap can **withdraw** it for as long as nobody
+> answered it, and so can a head for a profile without an account, which the activity log shows
+> ([ADR-0018](0018-household-safety.md) §5). It then closes as one that lapsed: the plan's page no
+> longer shows it, its notification says that the offer no longer applies, and nobody is told. The task
+> can be offered again at once. When withdrawing and answering meet, the first counts, and the other is
+> told that the swap isn't waiting for an answer any more.
 
 ### 6. Balances are visible to the whole household
 

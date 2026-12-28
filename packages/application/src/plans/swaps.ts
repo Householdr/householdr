@@ -35,6 +35,9 @@ const proposeInput = v.object({
 /** What answering sends (CODE-12). */
 const answerInput = v.object({ swap: id, accept: v.boolean() });
 
+/** What withdrawing sends (CODE-12). */
+const withdrawInput = v.object({ swap: id });
+
 /** Member `memberId` of the household, as permissions see them, if there is one. */
 async function memberOf(tx: Transaction, memberId: string): Promise<Member | undefined> {
   const [row] = await tx
@@ -88,7 +91,7 @@ async function swappable(tx: Transaction, ids: string[], today: Temporal.PlainDa
 async function logForProfile(
   tx: Transaction,
   context: HouseholdContext,
-  action: 'swap.proposed' | 'swap.answered',
+  action: 'swap.proposed' | 'swap.answered' | 'swap.withdrawn',
   subject: Member,
 ) {
   if (subject.id === context.member.id || subject.hasAccount) return;
@@ -187,12 +190,22 @@ export async function proposeSwap(
   });
 }
 
+/** Swap `swapId`, if it waits for an answer, held until `tx` ends so that only one thing ends it. */
+async function waitingSwap(tx: Transaction, swapId: string) {
+  const [swap] = await tx
+    .select()
+    .from(swaps)
+    .where(and(eq(swaps.id, swapId), eq(swaps.status, 'pending')))
+    .for('update');
+  return swap;
+}
+
 type AnswerSwapResult =
   | { ok: true }
   /** Only the member it is proposed to, or a head for a profile without an account. */
   | { ok: false; error: 'not-allowed' }
   | { ok: false; error: 'invalid' }
-  /** No swap waiting for an answer with that id in the household: answered already, say. */
+  /** No swap waiting for an answer with that id in the household: answered or withdrawn already, say. */
   | { ok: false; error: 'not-found' }
   /**
    * The rules of the task offered keep it from the member it is proposed to, whom only this tells.
@@ -227,11 +240,7 @@ export async function answerSwap(
   return inHousehold(context.db, context.householdId, async (tx): Promise<AnswerSwapResult> => {
     // Before the swap and its members, as leaving locks them, so the two never deadlock.
     const { calendar } = await planningOf(tx, { lock: true });
-    const [swap] = await tx
-      .select()
-      .from(swaps)
-      .where(and(eq(swaps.id, swapId), eq(swaps.status, 'pending')))
-      .for('update');
+    const swap = await waitingSwap(tx, swapId);
     if (!swap) return { ok: false, error: 'not-found' };
     const answerer = await memberOf(tx, swap.toMember);
     if (!answerer || !can(context.member, { action: 'swaps.act', member: answerer })) {
@@ -349,6 +358,43 @@ export async function answerSwap(
   });
 }
 
+type WithdrawSwapResult =
+  | { ok: true }
+  /** Only the member who proposed it, or a head for a profile without an account. */
+  | { ok: false; error: 'not-allowed' }
+  | { ok: false; error: 'invalid' }
+  /** No swap waiting for an answer with that id in the household: answered already, say. */
+  | { ok: false; error: 'not-found' };
+
+/**
+ * Withdraws a swap nobody answered yet (ADR-0002 §5, clarification): it is void, as one that no
+ * longer applies, which the notification of the member it was proposed to then says. Nobody is told
+ * anew. A head withdrawing it for a profile without an account is logged (ADR-0018 §5). It locks
+ * what answering locks, in the same order, so of the two only the first counts (ADR-0019 §6).
+ */
+export async function withdrawSwap(
+  context: HouseholdContext,
+  input: unknown,
+): Promise<WithdrawSwapResult> {
+  const parsed = v.safeParse(withdrawInput, input);
+  if (!parsed.success) return { ok: false, error: 'invalid' };
+  return inHousehold(context.db, context.householdId, async (tx): Promise<WithdrawSwapResult> => {
+    await planningOf(tx, { lock: true });
+    const swap = await waitingSwap(tx, parsed.output.swap);
+    if (!swap) return { ok: false, error: 'not-found' };
+    const proposer = await memberOf(tx, swap.fromMember);
+    if (!proposer || !can(context.member, { action: 'swaps.act', member: proposer })) {
+      return { ok: false, error: 'not-allowed' };
+    }
+    await tx
+      .update(swaps)
+      .set({ status: 'void', answeredAt: new Date(context.clock.now().epochMilliseconds) })
+      .where(eq(swaps.id, swap.id));
+    await logForProfile(tx, context, 'swap.withdrawn', proposer);
+    return { ok: true };
+  });
+}
+
 /** A swap waiting for an answer, as the plan's page shows it. */
 export interface PendingSwap {
   id: string;
@@ -365,6 +411,8 @@ export interface PendingSwap {
   balance: { now: number; after: number } | null;
   /** Whether the member viewing may answer it: the member it is proposed to, or a head for them. */
   mayAnswer: boolean;
+  /** Whether they may withdraw it: the member who proposed it, or a head for them. */
+  mayWithdraw: boolean;
 }
 
 /**
@@ -448,7 +496,8 @@ export async function pendingSwaps(
     const to = asMember(row.toMember);
     if (!from || !to) return [];
     const mayAnswer = can(viewer, { action: 'swaps.act', member: to });
-    if (!mayAnswer && !can(viewer, { action: 'swaps.act', member: from })) return [];
+    const mayWithdraw = can(viewer, { action: 'swaps.act', member: from });
+    if (!mayAnswer && !mayWithdraw) return [];
     return [
       {
         id: row.id,
@@ -458,6 +507,7 @@ export async function pendingSwaps(
         take: row.take,
         balance: balanceIn(row),
         mayAnswer,
+        mayWithdraw,
       },
     ];
   });
