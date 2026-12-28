@@ -12,7 +12,11 @@ const left = async (page: Page) => {
     await route.fulfill({ response, body: `${await response.text()}\n${look}` });
   });
   await page.goto('/sign-in');
-  return page.evaluate(() => (globalThis as unknown as { found?: string[] }).found);
+  // The page imports that script itself, so it can still be on its way once the page has loaded.
+  const found = await page.waitForFunction(
+    () => (globalThis as unknown as { found?: string[] }).found,
+  );
+  return found.jsonValue();
 };
 
 test('every page a test opens lacks what our oldest browser lacks (ADR-0011 §2)', async ({
