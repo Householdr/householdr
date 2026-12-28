@@ -127,7 +127,17 @@ const give = (h: PlannedHousehold, task: string, member: string) =>
  */
 const household = async (
   guardians: ('robin' | 'alex')[],
-  { given = [bins], push = true, role = 'child', weeks = [week] } = {},
+  {
+    given = [bins],
+    push = true,
+    role = 'child',
+    weeks = [week],
+  }: {
+    given?: (typeof bins)[];
+    push?: boolean;
+    role?: 'adult' | 'child';
+    weeks?: string[];
+  } = {},
 ) => {
   const h = await plannedHousehold(db);
   for (const task of given) {
