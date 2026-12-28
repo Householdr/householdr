@@ -447,20 +447,28 @@ describe('the weekly summary (ADR-0014 §2, clarification)', () => {
 });
 
 describe('the weekly summary in a same-day e-mail (ADR-0014 §2, §5, clarifications)', () => {
+  /** The same-day job of Alex's notification that this week's plan is published. */
+  const jobOf = async (h: PlannedHousehold) => {
+    const [told] = await h.inIt((tx) =>
+      tx
+        .select({ id: notifications.id })
+        .from(notifications)
+        .where(
+          and(
+            eq(notifications.memberId, h.alex),
+            eq(notifications.kind, 'plan.published'),
+            eq(notifications.week, week),
+          ),
+        ),
+    );
+    return { household: h.householdId, notification: told?.id ?? '' };
+  };
   /** The plan published on the Monday it begins, whose bins can't wait for the next morning. */
   const urgent = async () => {
     const made = await household({ published: false });
     goTo(made.h, `${week}T10:00`);
     await plan(made.h);
-    const [told] = await made.h.inIt((tx) =>
-      tx
-        .select({ id: notifications.id })
-        .from(notifications)
-        .where(
-          and(eq(notifications.memberId, made.h.alex), eq(notifications.kind, 'plan.published')),
-        ),
-    );
-    return { ...made, job: { household: made.h.householdId, notification: told?.id ?? '' } };
+    return { ...made, job: await jobOf(made.h) };
   };
   const both = [{ week: days, tasks: [binsOn(week), windowsOn('2026-10-14')] }];
 
@@ -494,26 +502,24 @@ describe('the weekly summary in a same-day e-mail (ADR-0014 §2, §5, clarificat
     await plan(h, '2026-10-19');
     goTo(h, `${week}T10:00`);
     await plan(h);
-    const [told] = await h.inIt((tx) =>
-      tx
-        .select({ id: notifications.id })
-        .from(notifications)
-        .where(
-          and(
-            eq(notifications.memberId, h.alex),
-            eq(notifications.kind, 'plan.published'),
-            eq(notifications.week, week),
-          ),
-        ),
-    );
-    const job = { household: h.householdId, notification: told?.id ?? '' };
-    const email = await prepareSameDayEmail(context, job);
+    const email = await prepareSameDayEmail(context, await jobOf(h));
     expect(email?.summaries.map(({ week: { first } }) => first.toString())).toEqual([
       week,
       '2026-10-19',
     ]);
     goTo(h, '2026-10-13T07:30');
     expect(await morning(context, h.alex)).toBeNull();
+  });
+
+  it('doesn’t bring along that of a plan published before the member chose it', async () => {
+    const { h, alex, context } = await household({ chosen: false, published: false });
+    goTo(h, `${week}T08:00`);
+    await plan(h, '2026-10-19');
+    goTo(h, `${week}T09:00`);
+    await choose(h, alex);
+    await plan(h);
+    const email = await prepareSameDayEmail(context, await jobOf(h));
+    expect(email?.summaries).toEqual(both);
   });
 
   it('is given back if that fails', async () => {

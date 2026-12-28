@@ -8,7 +8,7 @@ import {
   type Transaction,
 } from '@householdr/db';
 import { emailTime, householdDate, isSummarised, type QuietHours } from '@householdr/domain';
-import { and, asc, eq, gt, inArray, isNotNull, lte, min, ne, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNotNull, min, ne, sql } from 'drizzle-orm';
 import type { Flags } from '../ports';
 import { taskNameOf, type TaskName } from '../tasks/task-name';
 import type { PlanDays } from './about';
@@ -220,13 +220,6 @@ export async function takeSummaries(
     ];
   });
 }
-
-/** Forgets of which plan a member had a summary, for a plan published by `until`, or any. */
-export const forgetSummaries = (tx: Transaction, until?: Temporal.Instant) =>
-  tx
-    .update(members)
-    .set({ weekSummaryOf: null, weekSummaryRetryAfter: null })
-    .where(until ? lte(members.weekSummaryOf, asDate(until)) : isNotNull(members.weekSummaryOf));
 
 /** Gives back the `summaries` of an e-mail that couldn't be sent, to be taken again from `again` on. */
 export async function giveBackSummaries(

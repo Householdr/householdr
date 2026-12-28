@@ -14,7 +14,6 @@ import { planningOf } from '../plans/planning';
 import type { Clock, Logger } from '../ports';
 import { listsReminders, type MorningEmailContext } from './morning-email';
 import { forgetTold } from './reminders';
-import { forgetSummaries } from './week-summary';
 
 /** How long an in-app notification is kept (ADR-0014 §7, ADR-0012 §5). */
 const kept = Temporal.Duration.from({ hours: 90 * 24 });
@@ -59,8 +58,11 @@ export async function forgetListedReminders(
         .update(assignments)
         .set({ unlistedOn: null })
         .where(lt(assignments.unlistedOn, householdDate(now, calendar.timeZone).toString()));
-      // A plan it is too late for by now, whatever came of it.
-      await forgetSummaries(tx, now.subtract({ hours: 24 }));
+      await tx
+        .update(members)
+        .set({ weekSummaryOf: null, weekSummaryRetryAfter: null })
+        // A plan it is too late for by now, whatever came of it.
+        .where(lte(members.weekSummaryOf, new Date(now.subtract({ hours: 24 }).epochMilliseconds)));
       if (listsReminders(context)) return;
       await tx
         .update(members)
