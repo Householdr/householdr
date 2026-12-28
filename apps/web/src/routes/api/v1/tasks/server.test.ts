@@ -85,12 +85,14 @@ describe('GET /api/v1/tasks', () => {
   });
 
   it.each([
-    ['no key that works', { authorization: 'Bearer other' }, 401, 'unknown-key'],
+    ['no key', { authorization: '' }, 401, 'unknown-key'],
+    ['a key that doesn’t work', { authorization: 'Bearer other' }, 401, 'unknown-key'],
     ['the flag off, as if it weren’t there', { on: false }, 404, 'not-found'],
   ])('refuses with %s', async (_, how, status, error) => {
     const response = await get(how);
     expect([response.status, await response.json()]).toEqual([status, { error }]);
     expect(response.headers.get('www-authenticate')).toBe(status === 401 ? 'Bearer' : null);
+    expect(response.headers.get('cache-control')).toBe('no-store');
     expect(read).not.toHaveBeenCalled();
   });
 

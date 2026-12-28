@@ -735,7 +735,7 @@ describe('the log of a failed request (SEC-3, CODE-3)', () => {
     const url = new URL('https://householdr.example.org/reset-password/a-link?next=somewhere');
     const event = {
       url,
-      request: new Request(url, { method: 'POST' }),
+      request: new Request(url, { method: 'POST', headers: { authorization: 'Bearer a-key' } }),
       route: { id: '/reset-password/[token]' },
       params: { token: 'a-link' },
     } as unknown as RequestEvent;
@@ -745,7 +745,7 @@ describe('the log of a failed request (SEC-3, CODE-3)', () => {
     return { answer, lines };
   }
 
-  it('names the method, the route and a failed query’s cause, without its values or the address', async () => {
+  it('names the method, the route and a failed query’s cause, without its values, the address or a key', async () => {
     const error: unknown = await membership(test.context, 'Robin', crypto.randomUUID()).catch(
       (thrown: unknown) => thrown,
     );
@@ -761,7 +761,7 @@ describe('the log of a failed request (SEC-3, CODE-3)', () => {
       message: expect.stringMatching(/^Failed query: /) as string,
       code: '22P02',
     });
-    expect(lines[0]).not.toMatch(/Robin|a-link|somewhere/);
+    expect(lines[0]).not.toMatch(/Robin|a-link|somewhere|a-key/);
   });
 
   it('leaves the answer to the visitor as it is', async () => {
