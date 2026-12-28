@@ -258,7 +258,7 @@ export async function decideTakeOver(
   if (!found) return { ok: false, error: 'not-found' };
   const accountId = found.id;
   const decided = parsed.output;
-  let result: TakeOverDecided;
+  let result: Extract<TakeOverDecided, { ok: true }>;
   try {
     result = await db.transaction(async (tx) => {
       const outcome = await decide(tx, context, accountId, decided);
@@ -274,7 +274,7 @@ export async function decideTakeOver(
     if (error instanceof AccountGone) return { ok: false, error: 'not-found' };
     throw error;
   }
-  if (!result.ok || result.outcome !== 'done') return result;
+  if (result.outcome !== 'done') return result;
   await finish(context, accountId);
   // The new address may have got an account of its own by now, and then it ended.
   const still = await theAccount(db, { account: accountId });
