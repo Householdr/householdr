@@ -45,8 +45,8 @@ export interface FairPortion {
  * week, and settling once it is over, when it has come out as the week ended up (ADR-0002 §1). A
  * member who joined after `draftedAt`, when the week's plan was drafted, has none: the plan didn't
  * include them (ADR-0002 §1, clarification). A former member's counts up to the moment they left,
- * and they have none of a later week (ADR-0005 §4, clarification). In a household of one, the share
- * and the pattern of its `only` member don't count (ADR-0036 §2).
+ * and they have none of a later week (ADR-0005 §4, clarification). In a household of one, the
+ * share, the pattern and an "I can't today" of its `only` member don't count (ADR-0036 §2).
  */
 export async function fairPortions(
   tx: Transaction,
@@ -153,7 +153,7 @@ export async function fairPortions(
       ],
       unavailable: [
         ...unavailable
-          .filter((u) => u.memberId === row.id)
+          .filter((u) => u.memberId === row.id && row.id !== only)
           .map((u): Window => ({ start: zoned(u.startsAt), end: zoned(u.endsAt) })),
         // One who left in the week counts up to the moment they left (ADR-0005 §4, clarification).
         ...(row.leftAt !== null && row.leftAt < weekEnd
