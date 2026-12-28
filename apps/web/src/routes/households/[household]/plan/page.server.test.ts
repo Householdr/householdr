@@ -76,10 +76,7 @@ const drafted = async () => {
     { name: 'Vacuum', duration: 30, frequency: 'weekly', start: '2026-10-14', onMiss: 'roll over' },
   );
   await startTestHousehold(db, householdId, '2026-10-12');
-  await draftPlan(
-    { db, clock, flags: test.context.flags, householdId, member: 'scheduler' },
-    { week: '2026-10-12' },
-  );
+  await draftPlan({ db, clock, householdId, member: 'scheduler' }, { week: '2026-10-12' });
   return head;
 };
 
@@ -221,10 +218,7 @@ describe('a household’s plan page (ADR-0006 §2)', () => {
     }
     await followTemplate({ db, householdId }, ids[1] ?? '', 'clean-oven');
     await startTestHousehold(db, householdId, '2026-10-12');
-    await draftPlan(
-      { db, clock, flags: test.context.flags, householdId, member: 'scheduler' },
-      { week: '2026-10-12' },
-    );
+    await draftPlan({ db, clock, householdId, member: 'scheduler' }, { week: '2026-10-12' });
     const tasks = async (locale: 'en' | 'nl') => {
       const page = await inLanguage(locale, () => opened({ membership: head }));
       if (typeof page === 'number') return page;
@@ -250,10 +244,7 @@ describe('a household’s plan page (ADR-0006 §2)', () => {
       if (!added.ok) throw new Error(`No task: ${added.error}`);
     }
     await startTestHousehold(db, householdId, '2026-10-12');
-    await draftPlan(
-      { db, clock, flags: test.context.flags, householdId, member: 'scheduler' },
-      { week: '2026-10-12' },
-    );
+    await draftPlan({ db, clock, householdId, member: 'scheduler' }, { week: '2026-10-12' });
     expect(await opened({ membership: head })).toMatchObject({
       nextWeek: {
         members: [
@@ -339,13 +330,7 @@ const published = async () => {
   );
   if (!task.ok) throw new Error(`No task: ${task.error}`);
   await startTestHousehold(db, householdId, '2026-10-05');
-  const scheduler = {
-    db,
-    clock,
-    flags: test.context.flags,
-    householdId,
-    member: 'scheduler' as const,
-  };
+  const scheduler = { db, clock, householdId, member: 'scheduler' as const };
   await draftPlan(scheduler, { week: '2026-10-05' });
   await publishPlan(scheduler, { week: '2026-10-05' });
   return { head, kim: kim.memberId, task: task.taskId };

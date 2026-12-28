@@ -16,7 +16,6 @@ import {
   publishPlan,
   queueDueReminders,
   settlePlanWeek,
-  type Flags,
 } from '@householdr/application';
 import {
   makeGrownAdultsIn,
@@ -478,7 +477,6 @@ export async function testAccounts(url: string, totpKey?: string) {
       const scheduler = {
         db,
         clock: { now: () => Temporal.Now.instant() },
-        flags: settableFlags(),
         householdId,
         member: 'scheduler' as const,
       };
@@ -499,7 +497,6 @@ export async function testAccounts(url: string, totpKey?: string) {
       const scheduler = {
         db,
         clock: { now: () => Temporal.Now.instant() },
-        flags: settableFlags(),
         householdId,
         member: 'scheduler' as const,
       };
@@ -609,13 +606,7 @@ export async function testAccounts(url: string, totpKey?: string) {
         const result = await addTask(context, { onMiss: 'roll over', ...task });
         if (!result.ok) throw new Error(`No task: ${result.error}`);
       }
-      const scheduler = {
-        db,
-        clock: before,
-        householdId,
-        flags: settableFlags(),
-        member: 'scheduler' as const,
-      };
+      const scheduler = { db, clock: before, householdId, member: 'scheduler' as const };
       const drafted = await draftPlan(scheduler, { week: week.toString() });
       if (!drafted.ok || !drafted.planned) throw new Error('No draft');
       await publishPlan(scheduler, { week: week.toString() });
@@ -629,8 +620,7 @@ export async function testAccounts(url: string, totpKey?: string) {
             .where(and(eq(plans.weekStart, week.toString()), eq(assignments.memberId, member.id))),
         );
         // On the Sunday that ends it.
-        const { flags } = scheduler;
-        const context = { db, clock: at(week.add({ days: 6 })), flags, householdId, member };
+        const context = { db, clock: at(week.add({ days: 6 })), householdId, member };
         for (const { occurrence } of theirs) {
           const result = await completeOccurrence(context, { occurrence });
           if (!result.ok) throw new Error(`Not done: ${result.error}`);
@@ -672,11 +662,10 @@ export async function testSignInContext() {
   const context = {
     auth: createAuth({ db, baseUrl: 'https://householdr.example.org', secret, totpKeys }),
     db,
-    flags: settableFlags(),
     clock: settableClock(Temporal.Instant.from('2026-10-08T08:00:00Z')),
     counterKey: counterKeys(secret),
     queue: idleQueue,
-  } satisfies SignInContext & { flags: Flags; queue: JobQueue };
+  } satisfies SignInContext & { queue: JobQueue };
   return { context, url, close, secret, totpKeys };
 }
 

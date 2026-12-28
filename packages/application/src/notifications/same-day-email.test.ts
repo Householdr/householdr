@@ -485,6 +485,33 @@ describe('a swap (ADR-0014 §5, clarification)', () => {
     ).toMatchObject({ about: { kind: 'swap.proposed', give: { name: 'Dishes' } }, tasks: [] });
   });
 
+  it('proposed comes at once for a daily task on its day, which the morning would be too late for (ADR-0038)', async () => {
+    const { h, context } = await household();
+    const withDays = { ...context, flags: settableFlags({ 'tasks-own-days': true }) };
+    const mails = async (day: string, with_ = withDays) => {
+      h.clock.advance({ minutes: 1 });
+      await offer(h, 'Dishes', day);
+      return prepareSameDayEmail(with_, await jobOf(h, h.alex, 'swap.proposed'));
+    };
+    expect(await mails(tuesday)).toBeNull();
+    expect(await mails(monday)).toMatchObject({ about: { give: { name: 'Dishes' } }, tasks: [] });
+    h.clock.advance(h.clock.now().until(at('2026-10-14T08:00:00Z')));
+    expect(await mails('2026-10-14', context)).toBeNull();
+    // A day gone by can be done until the week ends (ADR-0038 §3), so it waits until then.
+    h.clock.advance({ hours: 24 });
+    expect(await mails('2026-10-13')).toBeNull();
+  });
+
+  it('proposed comes at once on the week’s last day for an earlier day’s, which closes with the week (ADR-0038 §3)', async () => {
+    const { h, context } = await household();
+    h.clock.advance(h.clock.now().until(at('2026-10-18T10:00:00Z')));
+    await offer(h, 'Dishes', monday);
+    const flags = settableFlags({ 'tasks-own-days': true });
+    expect(
+      await prepareSameDayEmail({ ...context, flags }, await jobOf(h, h.alex, 'swap.proposed')),
+    ).toMatchObject({ about: { give: { name: 'Dishes' } } });
+  });
+
   it('proposed lists no window for a fixed task carried over, which is any time that week (ADR-0002 §2)', async () => {
     const { h, context } = await household();
     // Cooking of the Monday before, rolled over: it closes with this week, long after its window.

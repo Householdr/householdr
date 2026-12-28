@@ -12,10 +12,11 @@ import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { completeOccurrence } from '../completions/complete-occurrence';
 import { undoCompletion } from '../completions/undo-completion';
+import type { HouseholdContext } from '../households/context';
 import { leaveHousehold, leaveOptions } from '../households/leave';
 import { draftPlan } from '../plans/draft-plan';
 import { publishPlan } from '../plans/publish-plan';
-import { plannedHousehold, type FlaggedContext } from '../plans/testing';
+import { plannedHousehold } from '../plans/testing';
 import { lockWaits } from '../testing';
 import { comparisonGame } from './comparison-game';
 import { feedbackAsked, giveFeedback } from './feedback';
@@ -56,7 +57,7 @@ let digits = 0;
  */
 const done = async (
   h: Pick<Household, 'inIt' | 'clock' | 'dishes'>,
-  context: FlaggedContext,
+  context: HouseholdContext,
   { drawn = true, doers }: { drawn?: boolean; doers?: string[] } = {},
 ) => {
   const [open] = await h.inIt((tx) =>
@@ -200,7 +201,7 @@ describe('giveFeedback (ADR-0003 §3b, §4)', () => {
 
   it('shapes the member’s own order of tasks, never another’s (ADR-0003 §5)', async () => {
     const h = await household();
-    const played = (context: FlaggedContext) =>
+    const played = (context: HouseholdContext) =>
       comparisonGame({ ...context, random: { next: () => 0 } }, {});
     const before = await played(h.head);
     // By name while they are as hard as each other.

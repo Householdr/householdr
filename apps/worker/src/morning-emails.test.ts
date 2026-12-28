@@ -68,13 +68,7 @@ const household = async (
   const head = { db, clock, householdId, member: { ...member, twoFactor: true } };
   const dishes = { name: 'Dishes', duration: 20, frequency: 'daily', start: '2026-10-08' };
   const added = await addTask(head, { ...dishes, onMiss: 'roll over', ...times });
-  const scheduler = {
-    db,
-    clock,
-    householdId,
-    flags: settableFlags(),
-    member: 'scheduler' as const,
-  };
+  const scheduler = { db, clock, householdId, member: 'scheduler' as const };
   if (!added.ok) throw new Error('No task');
   await draftPlan(scheduler, { week });
   await publishPlan(scheduler, { week });

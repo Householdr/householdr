@@ -14,10 +14,10 @@ import { testDatabase } from '@householdr/db/testing';
 import { eq, inArray } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { householdActivity } from '../households/activity';
-import { membership } from '../households/membership';
+import { membership, type HouseholdContext } from '../households/membership';
 import { draftPlan } from '../plans/draft-plan';
 import { publishPlan } from '../plans/publish-plan';
-import { plannedHousehold, type PlannedHousehold, type FlaggedContext } from '../plans/testing';
+import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
 import { viewPlan } from '../plans/view-plan';
 import { completeOccurrence } from './complete-occurrence';
 import { undoCompletion } from './undo-completion';
@@ -70,7 +70,7 @@ const household = async ({ publish = true } = {}) => {
   if (!drafted.ok) throw new Error(`Not drafted: ${drafted.error}`);
   if (publish) await publishPlan(h.scheduler, { week: week1 });
   h.clock.advance({ hours: 6 * 24 });
-  const other: FlaggedContext = { ...h.adult, member: sam };
+  const other: HouseholdContext = { ...h.adult, member: sam };
   return { ...h, kim: kim.id, sam: other, samId: sam.id };
 };
 
@@ -125,7 +125,7 @@ const logged = async (h: Household) => {
 };
 
 /** Completes `occurrence` as `context`, for `doers` if given, and returns the completion's id. */
-const completed = async (context: FlaggedContext, occurrence: string, doers?: string[]) => {
+const completed = async (context: HouseholdContext, occurrence: string, doers?: string[]) => {
   const result = await completeOccurrence(context, { occurrence, doers });
   if (!result.ok) throw new Error(`Not completed: ${result.error}`);
   return result.completionId;
@@ -493,7 +493,7 @@ describe('undoCompletion (ADR-0006 §4, clarification)', () => {
 
 describe('viewPlan, with completions (ADR-0006 §4, ADR-0018 §3)', () => {
   /** The item of `occurrence` in this week's plan, as `context` sees it. */
-  const itemOf = async (context: FlaggedContext, occurrence: string) => {
+  const itemOf = async (context: HouseholdContext, occurrence: string) => {
     const result = await viewPlan(context);
     if (!result.ok) throw new Error('Not allowed');
     const items = [

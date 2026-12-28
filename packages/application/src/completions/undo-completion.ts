@@ -12,7 +12,6 @@ import * as v from 'valibot';
 import type { HouseholdContext } from '../households/context';
 import { planNextTime } from '../plans/next-time';
 import { planningOf } from '../plans/planning';
-import type { Flags } from '../ports';
 import { creditedMembers, inPlanWeek, thisPlanWeek } from './completion-week';
 
 /** What undoing sends (CODE-12): the completion, as the member saw it. */
@@ -37,7 +36,7 @@ type UndoCompletionResult =
  * the next one it brought gives way to it (ADR-0004 §8, clarification).
  */
 export async function undoCompletion(
-  context: HouseholdContext & { flags: Flags },
+  context: HouseholdContext,
   input: unknown,
 ): Promise<UndoCompletionResult> {
   const parsed = v.safeParse(undoInput, input);
@@ -46,7 +45,7 @@ export async function undoCompletion(
   const { householdId } = context;
   return inHousehold(context.db, householdId, async (tx): Promise<UndoCompletionResult> => {
     // As settling locks it, so that a week never settles with what is being undone.
-    const planning = await planningOf(tx, { lock: true });
+    const planning = await planningOf(tx, { lock: true, flags: context.flags });
     const [found] = await tx
       .select({ occurrenceId: completions.occurrenceId })
       .from(completions)
@@ -98,7 +97,7 @@ export async function undoCompletion(
     await announceChange(tx, 'completion', actor.id);
     await planNextTime(
       tx,
-      { householdId, planning, now, actor: actor.id, flags: context.flags },
+      { householdId, planning, now, actor: actor.id },
       occurrence.taskId,
       found.occurrenceId,
     );

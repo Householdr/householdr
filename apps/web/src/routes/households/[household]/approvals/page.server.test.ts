@@ -53,8 +53,7 @@ const household = async () => {
   const { householdId } = created;
   const member = await membership({ db, clock }, accountId, householdId);
   if (!member) throw new Error('Not a member');
-  const { flags } = test.context;
-  const head = { db, clock, flags, householdId, member: { ...member, twoFactor: true } };
+  const head = { db, clock, householdId, member: { ...member, twoFactor: true } };
   const kim = await addChild(
     { ...head, consentText: { text: 'I agree.', language: 'en' } },
     { name: 'Kim', birthDate: '2016-03-01', consent: true },
@@ -62,13 +61,7 @@ const household = async () => {
   if (!kim.ok) throw new Error('No Kim');
   await addTask(head, { name: 'Dishes', duration: 20, frequency: 'daily', onMiss: 'lapse' });
   await startTestHousehold(db, householdId, '2026-10-12');
-  const scheduler = {
-    db,
-    clock,
-    flags: test.context.flags,
-    householdId,
-    member: 'scheduler' as const,
-  };
+  const scheduler = { db, clock, householdId, member: 'scheduler' as const };
   await draftPlan(scheduler, { week: '2026-10-12' });
   await publishPlan(scheduler, { week: '2026-10-12' });
   clock.advance({ hours: 48 });

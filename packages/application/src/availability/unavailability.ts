@@ -16,7 +16,6 @@ import type { HouseholdContext } from '../households/context';
 import { planningOf, weekInput } from '../plans/planning';
 import { releaseReminders } from '../notifications/reminders';
 import { reallocateUnavailable } from '../plans/reallocate';
-import type { Flags } from '../ports';
 import { taskNameOf, type TaskName } from '../tasks/task-name';
 import { memberOf } from './whose';
 
@@ -56,7 +55,7 @@ type ReportUnavailableResult =
  * started, never until when (ADR-0018 §5); anyone else's own isn't logged.
  */
 export async function reportUnavailable(
-  context: HouseholdContext & { flags: Flags },
+  context: HouseholdContext,
   input: unknown,
 ): Promise<ReportUnavailableResult> {
   const target = v.safeParse(whose, input);
@@ -74,7 +73,7 @@ export async function reportUnavailable(
       const parsed = v.safeParse(until, input);
       if (!parsed.success) return { ok: false, error: 'invalid' };
       const now = context.clock.now();
-      const planning = await planningOf(tx);
+      const planning = await planningOf(tx, { flags: context.flags });
       const period = suddenUnavailability(now, parsed.output.lastDay, planning.calendar);
       if (!period) return { ok: false, error: 'invalid' };
       const endsAt = new Date(period.end.epochMilliseconds);
@@ -93,7 +92,7 @@ export async function reportUnavailable(
       } else {
         await releaseReminders(tx, member.id, new Date(now.epochMilliseconds));
       }
-      await reallocateUnavailable(tx, { planning, now, flags: context.flags }, member.id, {
+      await reallocateUnavailable(tx, { planning, now }, member.id, {
         householdId: context.householdId,
         actor: context.member.id,
       });

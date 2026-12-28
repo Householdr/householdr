@@ -4,6 +4,7 @@ import { and, eq, inArray } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { reportUnavailable } from '../availability/unavailability';
 import { completeOccurrence } from '../completions/complete-occurrence';
+import { leaveHousehold } from '../households/leave';
 import { draftPlan } from './draft-plan';
 import { publishPlan } from './publish-plan';
 import { answerSwap, proposeSwap } from './swaps';
@@ -195,6 +196,19 @@ describe('a plan already made (ADR-0040 §1, ADR-0006 §3)', () => {
         [released ? 'Sam' : 'Robin', 're-allocated: member unavailable'],
       ]);
     }
+  });
+
+  it('gives what a leaver had to someone who didn’t have it the last two times', async () => {
+    const h = await household();
+    await withSam(h);
+    await h.task('Vacuum', 30, 'weekly', '2026-10-14');
+    await had(h, week1, h.robin);
+    await had(h, week2, h.robin);
+    await had(h, week3, h.alex);
+    on(h, week3);
+    const leaving = { shownAs: 'former member' };
+    expect(await leaveHousehold(h.adult, leaving)).toMatchObject({ ok: true });
+    expect(await whoHas(h, week3)).toEqual([['Sam', 're-allocated: member unavailable']]);
   });
 
   it('gives the next time of a chore just done to someone else after two times', async () => {

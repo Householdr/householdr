@@ -2,7 +2,7 @@ import { assignments, completions, occurrences, plans, type Transaction } from '
 import type { PlanWeek } from '@householdr/domain';
 import { and, countDistinct, eq, inArray, isNotNull, lt, lte, notExists, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
-import type { Flags } from '../ports';
+import type { Planning } from './planning';
 
 /** The tasks of earlier plans that count against giving them to a member again. */
 interface Rotation {
@@ -20,10 +20,10 @@ export async function rotationOf(
   tx: Transaction,
   week: PlanWeek,
   inPlan: readonly string[],
-  flags: Flags,
+  { notThreeTimes }: Planning,
 ): Promise<(member: string) => Rotation> {
   const none: ReadonlySet<string> = new Set();
-  if (!flags.isOn('not-three-times')) {
+  if (!notThreeTimes) {
     const lastWeek = await tx
       .select({ memberId: assignments.memberId, taskId: occurrences.taskId })
       .from(assignments)

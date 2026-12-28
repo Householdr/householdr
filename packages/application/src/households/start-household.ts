@@ -21,7 +21,6 @@ import {
 } from '@householdr/domain';
 import { and, asc, eq, exists, isNotNull, isNull, or } from 'drizzle-orm';
 import * as v from 'valibot';
-import { defaultFlags } from '../flags/values';
 import { notify } from '../notifications/notify';
 import { draftWeek } from '../plans/draft-plan';
 import { planningOf } from '../plans/planning';
@@ -131,7 +130,7 @@ export async function startHousehold(
   const { householdId } = context;
   return inHousehold(context.db, householdId, async (tx): Promise<StartHouseholdResult> => {
     // Locked, so a household starts once however many heads start it at the same moment.
-    const planning = await planningOf(tx, { lock: true });
+    const planning = await planningOf(tx, { lock: true, flags: context.flags });
     if (planning.firstWeek) return { ok: false, error: 'already-started' };
     if (!(await hasTasks(tx))) return { ok: false, error: 'no-tasks' };
     const now = context.clock.now();
@@ -155,8 +154,6 @@ export async function startHousehold(
       week,
       now,
       replacing: undefined,
-      // Nobody had a task in a plan before this first one, whatever the flags.
-      flags: defaultFlags,
     });
     if (planId === undefined) return { ok: true, when, firstWeek: week.start, drafted: false };
     await announceChange(tx, 'draft', context.member.id);

@@ -2,7 +2,6 @@ import { inHousehold, plans, tasks } from '@householdr/db';
 import { can, householdDate, occurrenceId, oneOffOccurrence, planWeek } from '@householdr/domain';
 import { eq } from 'drizzle-orm';
 import * as v from 'valibot';
-import { defaultFlags } from '../flags/values';
 import type { HouseholdContext } from '../households/membership';
 import { notifyPlanChanged } from '../notifications/notify';
 import { allocateInto } from '../plans/allocate-into';
@@ -75,8 +74,7 @@ export async function addOneOff(
     if (plan && withinWeek) {
       const change = await allocateInto(
         tx,
-        // Nobody had a new task before, whatever the flags.
-        { householdId, planning, plan, now, actor: context.member.id, flags: defaultFlags },
+        { householdId, planning, plan, now, actor: context.member.id },
         { id: occurrenceId(task.id, date), task: task.id, date, window: own.window },
         { id: task.id, duration },
       );

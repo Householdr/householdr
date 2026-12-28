@@ -1,4 +1,5 @@
 import {
+  addAbsence,
   addTask,
   completeOccurrence,
   createHousehold,
@@ -56,7 +57,7 @@ const started = async (db: Database, clock: WorkerContext['clock']) => {
   const head = { id: created.memberId, role: 'head' as const, hasAccount: true, twoFactor: true };
   return {
     householdId: created.householdId,
-    head: { db, clock, flags: settableFlags(), householdId: created.householdId, member: head },
+    head: { db, clock, householdId: created.householdId, member: head },
   };
 };
 
@@ -146,6 +147,23 @@ describe('the plans’ jobs (ADR-0006 §2, ADR-0008 §10)', () => {
     }
   }, 30_000);
 
+  it('draft by the flags as they are: a daily task’s days are its own (ADR-0038, CODE-20)', async () => {
+    const clock = settableClock(Temporal.Instant.from('2026-10-08T08:00:00Z'));
+    const { householdId, head } = await started(test.context.db, clock);
+    const dinner = { name: 'Dinner', duration: 30, frequency: 'daily', onMiss: 'lapse' };
+    await addTask(head, { ...dinner, start: '2026-10-12' });
+    const wednesday = { firstDay: '2026-10-14', lastDay: '2026-10-14' };
+    expect(await addAbsence(head, { member: head.member.id, ...wednesday })).toMatchObject({
+      ok: true,
+    });
+    const flags = settableFlags({ 'tasks-own-days': true });
+    const job = { household: householdId, week: '2026-10-12' };
+    await draftScheduledPlan({ ...test.context, clock, flags }, job);
+    const shown = await viewPlan(head);
+    const left = (shown.ok && shown.nextWeek?.unassigned) || [];
+    expect(left.map(({ date }) => date.toString())).toEqual(['2026-10-14']);
+  });
+
   it('close what a week no longer carries over, once it begins', async () => {
     // Vacuuming on Wednesdays from 14 October: week 2's replaces week 1's.
     const clock = settableClock(Temporal.Instant.from('2026-10-08T08:00:00Z'));
@@ -157,13 +175,7 @@ describe('the plans’ jobs (ADR-0006 §2, ADR-0008 §10)', () => {
       start: '2026-10-14',
       onMiss: 'roll over',
     });
-    const scheduler = {
-      db: head.db,
-      clock,
-      householdId,
-      flags: settableFlags(),
-      member: 'scheduler' as const,
-    };
+    const scheduler = { db: head.db, clock, householdId, member: 'scheduler' as const };
     await draftPlan(scheduler, { week: '2026-10-12' });
     await publishPlan(scheduler, { week: '2026-10-12' });
     const shown = await viewPlan(head);
@@ -192,13 +204,7 @@ describe('the plans’ jobs (ADR-0006 §2, ADR-0008 §10)', () => {
       flags: settableFlags(),
     };
     const { householdId, head } = await started(context.db, clock);
-    const scheduler = {
-      db: head.db,
-      clock,
-      householdId,
-      flags: settableFlags(),
-      member: 'scheduler' as const,
-    };
+    const scheduler = { db: head.db, clock, householdId, member: 'scheduler' as const };
     await draftPlan(scheduler, { week: '2026-10-12' });
     await publishPlan(scheduler, { week: '2026-10-12' });
     // Monday 19 October in Brussels: week 1 is over.
@@ -241,13 +247,7 @@ describe('the plans’ jobs (ADR-0006 §2, ADR-0008 §10)', () => {
       start: '2026-10-14',
       onMiss: 'roll over',
     });
-    const scheduler = {
-      db: head.db,
-      clock,
-      householdId,
-      flags: settableFlags(),
-      member: 'scheduler' as const,
-    };
+    const scheduler = { db: head.db, clock, householdId, member: 'scheduler' as const };
     await draftPlan(scheduler, { week: '2026-10-12' });
     await publishPlan(scheduler, { week: '2026-10-12' });
     // Monday 19 October in Brussels: week 1 is over, and nobody vacuumed.
@@ -272,11 +272,11 @@ describe('the plans’ jobs (ADR-0006 §2, ADR-0008 §10)', () => {
       start: '2026-10-14',
       onMiss: 'roll over',
     });
-    const flags = settableFlags({ 'owed-by-done': true });
-    const scheduler = { db: head.db, clock, flags, householdId, member: 'scheduler' as const };
+    const scheduler = { db: head.db, clock, householdId, member: 'scheduler' as const };
     await draftPlan(scheduler, { week: '2026-10-12' });
     await publishPlan(scheduler, { week: '2026-10-12' });
     clock.advance({ hours: 11 * 24 });
+    const flags = settableFlags({ 'owed-by-done': true });
     const job = { household: householdId, week: '2026-10-12' };
     await settleScheduledWeek({ ...test.context, clock, flags }, job);
     const result = await householdBalances(head);
@@ -313,7 +313,10 @@ describe('deleting expired notifications (ADR-0014 §7, clarification)', () => {
     });
     const context = { ...test.context, clock };
     // Robin hears that the scheduler's draft is ready.
-    await draftScheduledPlan(context, { household: householdId, week: '2026-10-12' });
+    await draftScheduledPlan(
+      { ...context, flags: settableFlags() },
+      { household: householdId, week: '2026-10-12' },
+    );
     expect(await kept(householdId)).toBe(1);
     // The morning e-mail of Wednesday had no room for the vacuuming (ADR-0014 §5, clarification).
     const leaveOut = "update assignments set unlisted_on = '2026-10-14'";

@@ -14,6 +14,7 @@ describe('withForcedFlags (ADR-0015 §10)', () => {
     'live-updates': true,
     'calendar-address': false,
     'drag-in-draft': false,
+    'tasks-own-days': false,
     'not-three-times': false,
     'owed-by-done': false,
     'push-notifications': true,

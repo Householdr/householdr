@@ -141,13 +141,7 @@ describe('the notifications page (ADR-0014 §7, clarification)', () => {
       },
     );
     expect(cook).toMatchObject({ ok: true });
-    const scheduler = {
-      db,
-      clock,
-      flags: test.context.flags,
-      householdId: head.householdId,
-      member: 'scheduler' as const,
-    };
+    const scheduler = { db, clock, householdId: head.householdId, member: 'scheduler' as const };
     await draftPlan(scheduler, { week: '2026-10-12' });
     await publishPlan(scheduler, { week: '2026-10-12' });
     // Monday 12 October 2026, 17:00 in Brussels.
@@ -181,13 +175,7 @@ describe('the notifications page (ADR-0014 §7, clarification)', () => {
       { templates: [{ template: 'bin-general' }], areaNames: catalogueAreaNames() },
     );
     expect(added).toMatchObject({ ok: true });
-    const scheduler = {
-      db,
-      clock,
-      flags: test.context.flags,
-      householdId: head.householdId,
-      member: 'scheduler' as const,
-    };
+    const scheduler = { db, clock, householdId: head.householdId, member: 'scheduler' as const };
     await draftPlan(scheduler, { week: '2026-10-12' });
     await publishPlan(scheduler, { week: '2026-10-12' });
     // Weekly from Thursday 8 October 2026: out from Wednesday 14 October, 18:00 in Brussels.

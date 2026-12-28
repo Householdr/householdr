@@ -174,13 +174,7 @@ const household = async () => {
     },
   );
   if (!added.ok) throw new Error('No task');
-  const scheduler = {
-    db,
-    clock,
-    householdId,
-    flags: settableFlags(),
-    member: 'scheduler' as const,
-  };
+  const scheduler = { db, clock, householdId, member: 'scheduler' as const };
   await draftPlan(scheduler, { week });
   clock.advance(clock.now().until(Temporal.Instant.from('2026-10-12T08:00:00Z')));
   await publishPlan(scheduler, { week });

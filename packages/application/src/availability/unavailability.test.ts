@@ -4,12 +4,12 @@ import type { Role } from '@householdr/domain';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { completeOccurrence } from '../completions/complete-occurrence';
 import { householdActivity } from '../households/activity';
-import { membership } from '../households/membership';
+import { membership, type HouseholdContext } from '../households/membership';
 import { draftPlan } from '../plans/draft-plan';
 import { fairPortions } from '../plans/fair-portions';
 import { planningOf } from '../plans/planning';
 import { publishPlan } from '../plans/publish-plan';
-import { plannedHousehold, type PlannedHousehold, type FlaggedContext } from '../plans/testing';
+import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
 import { addTask } from '../tasks/add-task';
 import { viewAvailability } from './absences';
 import { endUnavailable, reportUnavailable } from './unavailability';
@@ -54,12 +54,12 @@ const add = async (household: PlannedHousehold, name: string, role: Role, withAc
   if (!account) return { id: row.id, context: null };
   const member = await membership(household.head, account.id, household.householdId);
   if (!member) throw new Error('Not a member');
-  const context: FlaggedContext = { ...household.head, member };
+  const context: HouseholdContext = { ...household.head, member };
   return { id: row.id, context };
 };
 
 /** A member's context, which the test knows they have. */
-const signedIn = ({ context }: { context: FlaggedContext | null }) => {
+const signedIn = ({ context }: { context: HouseholdContext | null }) => {
   if (!context) throw new Error('A profile without an account');
   return context;
 };
@@ -77,7 +77,7 @@ const stored = (household: PlannedHousehold) =>
   );
 
 /** Until which day each member can't, as `context` sees it. */
-const seen = async (context: FlaggedContext) => {
+const seen = async (context: HouseholdContext) => {
   const view = await viewAvailability(context);
   if (!view.ok) throw new Error(view.error);
   return Object.fromEntries(
@@ -147,7 +147,7 @@ describe('reportUnavailable (ADR-0005 §3)', () => {
     const noa = await add(household, 'Noa', 'child', false);
     const sam = await add(household, 'Sam', 'adult', false);
     const jo = await add(household, 'Jo', 'head', true);
-    const report = (context: FlaggedContext, member: string) =>
+    const report = (context: HouseholdContext, member: string) =>
       reportUnavailable(context, { member, lastDay: '2026-10-08' });
     for (const member of [household.robin, kim.id, noa.id, sam.id]) {
       expect(await report(household.head, member)).toEqual({ ok: true });

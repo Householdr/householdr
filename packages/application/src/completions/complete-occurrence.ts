@@ -23,7 +23,6 @@ import { householdBurdens } from '../burdens/household-burdens';
 import { notifyWaiting } from '../notifications/notify';
 import { planNextTime } from '../plans/next-time';
 import { planningOf } from '../plans/planning';
-import type { Flags } from '../ports';
 import { rulesAgainst } from '../tasks/rules-against';
 import { named, type Named } from '../households/former-members';
 import { approveCredits } from './approval';
@@ -81,7 +80,7 @@ type CompleteOccurrenceResult =
  * also in a plan already made (ADR-0004 §8, clarification).
  */
 export async function completeOccurrence(
-  context: HouseholdContext & { flags: Flags },
+  context: HouseholdContext,
   input: unknown,
 ): Promise<CompleteOccurrenceResult> {
   const parsed = v.safeParse(completeInput, input);
@@ -91,7 +90,7 @@ export async function completeOccurrence(
   const { householdId } = context;
   return inHousehold(context.db, householdId, async (tx): Promise<CompleteOccurrenceResult> => {
     // As settling locks it, so that a week never settles without what is being done in it.
-    const planning = await planningOf(tx, { lock: true });
+    const planning = await planningOf(tx, { lock: true, flags: context.flags });
     const { calendar } = planning;
     const doers = await membersOf(tx, doerIds);
     if (doers.length !== doerIds.length) return { ok: false, error: 'not-found' };
@@ -200,11 +199,7 @@ export async function completeOccurrence(
       await notifyWaiting(tx, { householdId, at: now, actor: actor.id });
     }
     await announceChange(tx, 'completion', actor.id);
-    await planNextTime(
-      tx,
-      { householdId, planning, now, actor: actor.id, flags: context.flags },
-      occurrence.taskId,
-    );
+    await planNextTime(tx, { householdId, planning, now, actor: actor.id }, occurrence.taskId);
     return { ok: true, completionId: completion.id };
   });
 }

@@ -19,7 +19,6 @@ import {
 import { eq } from 'drizzle-orm';
 import { householdBurdens } from '../burdens/household-burdens';
 import type { PlanChange } from '../notifications/notify';
-import type { Flags } from '../ports';
 import { rulesByTask } from '../tasks/task-rules';
 import { membersOf } from './allocation-members';
 import { allocationTasks } from './allocation-tasks';
@@ -54,14 +53,12 @@ export async function allocateInto(
     plan,
     now,
     actor,
-    flags,
   }: {
     householdId: string;
     planning: Planning;
     plan: Plan;
     now: Temporal.Instant;
     actor: string;
-    flags: Flags;
   },
   occurrence: PlannedOccurrence,
   task: { id: string; duration: number },
@@ -79,12 +76,11 @@ export async function allocateInto(
     ...goneDays(week, householdDate(now, calendar.timeZone)),
   ];
   const planned = await plannedIn(tx, plan.id, calendar.timeZone);
-  const people = await membersOf(tx, planning, week, away, {
-    inPlan: [...planned.filter(isWorkOf(plan.id)).map((other) => other.task), task.id],
-    flags,
-  });
+  const ofWeek = planned.filter(isWorkOf(plan.id));
+  const inPlan = [...ofWeek.map((other) => other.task), task.id];
+  const people = await membersOf(tx, planning, week, away, inPlan);
   const loads = new Map<string, number>();
-  for (const { memberId, cost } of planned.filter(isWorkOf(plan.id))) {
+  for (const { memberId, cost } of ofWeek) {
     if (memberId === null || cost === null) continue;
     loads.set(memberId, (loads.get(memberId) ?? 0) + cost);
   }
@@ -146,8 +142,8 @@ export async function allocateInto(
 }
 
 /**
- * Whether an occurrence in plan `planId`, done in plan `doneIn` if it is, is work of its week: not one
- * carried over but done before that began (ADR-0002 §2, clarification).
+ * Whether an occurrence in plan `planId`, done in plan `doneIn` if it is, is work of its week: not
+ * one carried over but done before that began (ADR-0002 §2, clarification).
  */
 export const isWorkOf =
   (planId: string) =>

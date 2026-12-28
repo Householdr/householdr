@@ -33,9 +33,6 @@ const taskNameColumn = sql<string>`coalesce(${tasks.name}, ${tasks.template})`;
 
 // A household to plan for, in the plans' tests (TEST-11): invented, as all test data (TEST-8).
 
-/** A member acting, with the flags as they are for them. */
-export type FlaggedContext = HouseholdContext & { flags: Flags };
-
 let next = 0;
 
 /**
@@ -106,7 +103,7 @@ export async function plannedHousehold(
   const flags = settableFlags(released);
   const as = async (
     accountId: string,
-  ): Promise<FlaggedContext & InvitingContext & TellingContext> => {
+  ): Promise<HouseholdContext & InvitingContext & TellingContext> => {
     const member = await membership({ db, clock }, accountId, householdId);
     if (!member) throw new Error('Not a member');
     const counterKey = (kind: string, household: string) => `${kind} ${household}`;
