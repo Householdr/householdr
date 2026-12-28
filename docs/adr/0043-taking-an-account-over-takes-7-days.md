@@ -17,6 +17,8 @@
   - in [ADR-0014](0014-notifications-and-reminders.md) §2, that guardians are told only once a child
     took their account over
   - in [ADR-0018](0018-household-safety.md) §6, that guardians step back at once
+  - in [ADR-0033](0033-ending-a-childs-managed-account.md), while a take-over is open, that guardians
+    can delete the account or change its birth date
 
 ## Context
 
@@ -50,7 +52,8 @@ can hold it up again.**
 - The child stops it in the app, on any device where the account is signed in, or with the link in the
   e-mail to the new address, as the link that undoes a recovery (ADR-0030 §2). Nothing has changed then,
   and they can ask again at once.
-- Once the operator found that it was the child (§3), only the link to the new address stops it.
+- Once the operator found that it was the child (§3), the app's button is gone. The child can **still
+  stop it at any time**, with the link at the new address, which the operator then knows is theirs.
 
 ### 3. A guardian's report
 
@@ -63,7 +66,10 @@ can hold it up again.**
 - **It wasn't:** it ends. Anything more, such as suspending an account, is a decision of its own
   (ADR-0018 §8).
 - **No decision within 14 days** of the report: it ends, as no answer means no elsewhere (ADR-0033).
-  The child can ask again at once. The worker's log names the open checks, by id, every day.
+  The child can't undo a wrong yes, but after a lapse they can ask again at once.
+- **The operator is reminded**: the app e-mails the abuse contact, if that is an e-mail address, when a
+  report comes in and again after 7 days without a decision, with the account's id only. The worker's
+  log names the open checks, by id, every day.
 - **Nobody is told who reported it**, and it isn't stored. The app says only that it is being checked.
   A child, or a guardian, shouldn't have to answer for it at home.
 - The operator has one command for it. Without a decision it shows, in ids and dates, what is open. With
@@ -85,16 +91,21 @@ address, a device or its place, nor why it ended.
 
 ### 5. What happens meanwhile
 
+- **Guardians can't delete the account or change its birth date** while it is open, also not when all of
+  them agree. The page says that this isn't possible while the child is taking the account over. What
+  they had asked each other can't be agreed to until then, and lapses after its 7 days as usual
+  (ADR-0033). The operator can do both, when the child asks for it or their safety needs it.
+- **Unlinking** the account from a profile, **removing** the child from a household and a guardian who
+  **steps down** or deletes their own account stay possible, and none of them ends it.
 - **The age** is checked when it is asked. A change of country, or another household, changes nothing for
-  one that is open, as it doesn't for existing accounts (ADR-0010 §9). If the birth date is corrected
-  (ADR-0033) and the child was too young for it, it ends.
+  one that is open, as it doesn't for existing accounts (ADR-0010 §9). If the operator corrects the
+  birth date and the child was too young for it, it ends.
 - **Turning 18** changes nothing for one that is open, a check included. Asked from 18, when the account
   has no guardians any more, it takes effect at once, as before (ADR-0010 §7).
 - **Suspending** the account ends it, as it does any change of address under way (ADR-0018 §8), and
-  nobody is told. **Deleting** the account takes it along.
+  nobody is told. If the operator deletes the account, it goes along.
 - It also ends if the new address has an account of its own by then.
-- A **guardian who joins** meanwhile sees it as the others do. One who steps down, or is suspended,
-  changes nothing.
+- A **guardian who joins** meanwhile sees it as the others do. Suspending a guardian changes nothing.
 
 ### 6. What is stored
 
@@ -119,6 +130,7 @@ address, a device or its place, nor why it ended.
 
 - A child waits a week, once. They use the app as before meanwhile.
 - The operator has to look at a report in time. An instance needs an abuse contact for that.
-- Until it is done, the child sees, corrects or deletes their data through a guardian or the operator,
-  as before.
+- Until it is done, a child who wants a copy of their data, a correction or the account deleted asks the
+  operator.
+- An account whose child asked can't be deleted by its guardians for a week, or up to three with a check.
 - This comes before accounts for children are turned on.

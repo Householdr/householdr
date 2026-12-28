@@ -34,7 +34,7 @@
 | [0030](0030-recovery-codes-for-every-account.md) | Recovery codes for every account, and the way back without them | Accepted |
 | [0031](0031-the-proxy-limits-requests-in-general.md) | The proxy limits requests in general | Accepted |
 | [0032](0032-whats-new-ships-with-the-app.md) | What's new ships with the app | Accepted |
-| [0033](0033-ending-a-childs-managed-account.md) | Ending a child's managed account | Accepted |
+| [0033](0033-ending-a-childs-managed-account.md) | Ending a child's managed account | Accepted, superseded in part by 0043 |
 | [0034](0034-no-household-average.md) | No household average of how hard tasks are | Accepted |
 | [0035](0035-members-are-told-when-their-household-closes.md) | Members are told when their household closes | Accepted |
 | [0036](0036-a-household-of-one.md) | A household of one | Accepted |
