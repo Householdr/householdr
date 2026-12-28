@@ -308,6 +308,7 @@ test('a draft with a long task name fits 320 px, also with text at 200% (UI-16)'
 }) => {
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await accounts.addProfile(id, 'Kim', { share: 0 });
   const name = 'Badezimmerspiegelschrankreinigung';
   await accounts.addTask(id, { name, duration: 30, frequency: 'weekly' });
   await accounts.draftNextWeek(id);

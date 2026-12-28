@@ -32,11 +32,11 @@ import {
 } from '../households/guardians';
 import { startYearOf } from '../households/parental-consent';
 import type { AccountContext } from '../notifications/preferences';
-import type { Clock, Flags } from '../ports';
+import type { Clock } from '../ports';
 import { canForGuarded, canForOwnAccount } from './account';
 import { recoveryWait, type MayWait, type RecoveryWaits } from './recovery-wait';
 import { accountWish, endSay, requestStands } from './guardian-requests';
-import { guardiansOf } from './take-over';
+import { guardiansOf, takeOverStarted } from './take-over';
 
 // Deleting an account (ADR-0010 §10, ADR-0012 §6, ADR-0018 §2, with their clarifications): one's own,
 // or a child's managed one, for its guardian (ADR-0033).
@@ -55,8 +55,6 @@ interface DeletionContext extends AccountContext, MayWait {
 }
 
 interface DeletingContext extends DeletionContext, TellingContext {
-  /** For what becomes of the tasks they leave (ADR-0005 §4). */
-  flags?: Flags;
   /**
    * Drops the account's e-mails and links that wait, and holds the account until `tx` ends, unless
    * it is gone already, or the session that asks has ended. Signing in is the authentication
@@ -71,13 +69,15 @@ type NotTheirs =
   /** Another guardian has a say too, so nobody deletes it alone (ADR-0033). */
   | 'guarded'
   /** The child's account is suspended, so the operator deletes it by hand (ADR-0018 §2). */
-  | 'suspended';
+  | 'suspended'
+  /** The child is taking the account over, which no guardian stops (ADR-0043 §5). */
+  | 'taking-over';
 
 /**
  * Why who asks may not delete the account, or null if they may: everyone their own, a child too
  * (ADR-0018 §2, ADR-0010 §10), and a managed one only its sole guardian (ADR-0033), with two factors
  * and not while that waits after a recovery (ADR-0010 §3, ADR-0030 §2), nor while the child's account
- * is suspended. The operator is certain who asks, and of the guardians' documents (ADR-0018 §6), and
+ * is suspended or they are taking it over (ADR-0043 §5). The operator is certain who asks, and of the guardians' documents (ADR-0018 §6), and
  * an inactive account asks nobody's leave.
  * Whatever else refuses an account's deletion as a whole belongs here: the page and the deletion
  * both ask this first, and the deletion again once it holds the account.
@@ -98,6 +98,7 @@ async function refusalOf(
     .from(accounts)
     .where(eq(accounts.id, account));
   if (child?.suspended) return 'suspended';
+  if (await takeOverStarted(db, account)) return 'taking-over';
   if (request !== undefined) {
     // Read here before the account is held, and once more after, which is the time that counts.
     const stands = await db.transaction((tx) =>
@@ -256,6 +257,7 @@ type AccountDeletionResult =
     }
   | { ok: false; error: 'not-allowed' }
   | { ok: false; error: 'suspended' }
+  | { ok: false; error: 'taking-over' }
   /** The guardians decide together (ADR-0033); with what warns a sole guardian, for whoever asks. */
   | { ok: false; error: 'guarded'; unguardedElsewhere: boolean };
 
@@ -401,12 +403,12 @@ async function erase(
   context: DeletingContext,
   { showsName, expected }: { showsName: boolean; expected: string | null },
 ) {
-  const { account, clock, queue, flags, holdAccount } = context;
+  const { account, clock, queue, holdAccount } = context;
   const ids = await householdsOf(tx, account);
   const effects: Effect[] = [];
   for (const id of ids) {
     const effect = await inHousehold(tx, id, (own) =>
-      endIn(own, { householdId: id, clock, queue, flags }, account, showsName),
+      endIn(own, { householdId: id, clock, queue }, account, showsName),
     );
     if (effect) effects.push(effect);
   }
@@ -481,7 +483,7 @@ async function endSayOfProfiles(tx: Transaction, account: string) {
  */
 async function endIn(
   tx: Transaction,
-  household: { householdId: string; clock: Clock; flags: Flags | undefined } & TellingContext,
+  household: { householdId: string; clock: Clock } & TellingContext,
   account: string,
   showsName: boolean,
 ): Promise<Effect | null> {

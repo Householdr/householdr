@@ -10,7 +10,7 @@ import { testDatabase, startTestQueue } from '@householdr/db/testing';
 import { eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { settlePlanWeek } from '../ledger/settle-plan-week';
-import { recordingLogger, settableClock, settableFlags } from '../testing';
+import { recordingLogger, settableClock } from '../testing';
 import { closeDueOccurrences } from './closing';
 import { draftPlan } from './draft-plan';
 import { queueDuePlanSteps } from './plan-schedule';
@@ -155,9 +155,8 @@ describe('queueDuePlanSteps (ADR-0006 §2, ADR-0008 §10)', () => {
     const h = await household();
     await h.inIt((tx) => tx.delete(members).where(eq(members.id, h.alex)));
     await h.absent(h.robin, '2026-10-12', '2026-10-18');
-    const flags = settableFlags({ 'household-of-one': true });
     const clock = settableClock(Temporal.Instant.from(draftTime));
-    await queueDuePlanSteps({ db, clock, queue, logger, flags });
+    await queueDuePlanSteps({ db, clock, queue, logger });
     const waiting = await queue.fetch<Jobs['plan-draft']>('plan-draft', { batchSize: 100 });
     expect(waiting.map((job) => job.data.household)).not.toContain(h.householdId);
   });
@@ -168,8 +167,7 @@ describe('queueDuePlanSteps (ADR-0006 §2, ADR-0008 §10)', () => {
     await draftPlan(h.scheduler, { week: '2026-10-12' });
     const clock = settableClock(Temporal.Instant.from('2026-10-14T08:00:00Z'));
     const publishes = async () => {
-      const flags = settableFlags({ 'household-of-one': true });
-      await queueDuePlanSteps({ db, clock, queue, logger, flags });
+      await queueDuePlanSteps({ db, clock, queue, logger });
       const waiting = await queue.fetch<Jobs['plan-publish']>('plan-publish', { batchSize: 100 });
       return waiting.some((job) => job.data.household === h.householdId);
     };

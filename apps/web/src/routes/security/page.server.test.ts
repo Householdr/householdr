@@ -87,8 +87,9 @@ const on = {
   'live-updates': true,
   'calendar-address': false,
   'access-keys': false,
+  'unassign-in-draft': false,
   'choose-language': false,
-  'household-of-one': false,
+  'choose-theme': false,
   'push-notifications': true,
   'morning-email': true,
   reminders: true,
@@ -1169,6 +1170,37 @@ describe('a child who takes over their account on the security page (ADR-0010 §
     });
     const refused = await send('mia@example.org', on);
     expect(isHttpError(refused.thrown, 403)).toBe(true);
+  });
+
+  it('says when it happens, and stops it without more, whatever the flags say (ADR-0043 §2)', async () => {
+    const session = await child();
+    await test.context.db.$client.query(
+      `insert into auth.take_overs (account_id, email, started_at)
+       values ($1, 'mia-to-be@example.org', '2026-10-08T10:00:00Z')`,
+      [session.accountId],
+    );
+    const page = await loadFor({ session, flags: released });
+    expect(page).toMatchObject({ becomesOwnOn: '2026-10-15', takeOver: null });
+    expect(JSON.stringify(page)).not.toContain('mia-to-be');
+    expect(await loadFor({ session, flags: on })).toMatchObject({ becomesOwnOn: '2026-10-15' });
+    const again = (await submit('takeOver', session, { email: 'other@example.org' }, released))
+      .returned;
+    expect(isActionFailure(again) && again.data).toMatchObject({ takeOver: 'open' });
+    const stop = async () => (await submit('stopTakeOver', session, {}, on)).returned;
+    expect(await stop()).toEqual({ takeOver: 'stopped' });
+    expect(await stop()).toEqual({ takeOver: 'not-open' });
+    expect(await loadFor({ session, flags: released })).toMatchObject({
+      becomesOwnOn: null,
+      takeOver: { by: 'child' },
+    });
+    // The app says so until they have seen it (§4).
+    const unseen = () =>
+      test.context.db.$client.query('select from auth.accounts where id = $1 and take_over_ended', [
+        session.accountId,
+      ]);
+    expect((await unseen()).rowCount).toBe(1);
+    await submit('sawTakeOverEnd', session, {}, on);
+    expect((await unseen()).rowCount).toBe(0);
   });
 
   it('asks for a passkey once the approval is over 10 minutes old (ADR-0028 §3)', async () => {
