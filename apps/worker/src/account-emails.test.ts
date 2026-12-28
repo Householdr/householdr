@@ -84,7 +84,12 @@ describe('the password reset e-mail (ADR-0010 §8, ADR-0014 §6)', () => {
 describe('the sign-up e-mail (ADR-0010 §1, ADR-0014 §6)', () => {
   it('says what was asked and how long the link works', () => {
     const link = 'https://householdr.example.org/sign-up/a-token';
-    const { to, subject, text, html } = written({ kind: 'sign-up', to: 'kim@example.org', link, language: null });
+    const { to, subject, text, html } = written({
+      kind: 'sign-up',
+      to: 'kim@example.org',
+      link,
+      language: null,
+    });
     expect(to).toBe('kim@example.org');
     expect(subject).toBe('Confirm your e-mail address for Householdr');
     expect(text).toBe(
