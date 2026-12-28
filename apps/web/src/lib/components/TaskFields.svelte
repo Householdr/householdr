@@ -42,6 +42,7 @@
     startingOnMiss,
     action,
     submit,
+    alone,
     locale,
     fileHref,
   }: {
@@ -79,6 +80,8 @@
     areas: readonly { id: string; name: string }[];
     startingOnMiss: PlanTask['onMiss'];
     action: string;
+    /** Whether it is of a household of one, which how hard a task is means nothing to (ADR-0036 §2). */
+    alone: boolean;
     /** The words of the form's own button, which Enter presses. */
     submit: string;
     locale: string;
@@ -156,7 +159,10 @@
   />
   <FieldProblem id="duration-problem" problem={problemOf('duration')} />
 </div>
-{#if values.burden !== undefined}
+{#if values.burden !== undefined && alone}
+  <!-- Kept as it is for when someone joins (ADR-0036 §2). -->
+  <input type="hidden" name="burden" value={values.burden} />
+{:else if values.burden !== undefined}
   <!-- The household's baseline (ADR-0003 §3c). -->
   <div class="flex flex-col gap-2">
     <Label for="burden">{m['tasks.burden']()}</Label>

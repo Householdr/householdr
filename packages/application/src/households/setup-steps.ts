@@ -11,6 +11,7 @@ import { eq, sql } from 'drizzle-orm';
 import * as v from 'valibot';
 import { calendarTaskIds } from '../tasks/calendar-tasks';
 import type { HouseholdContext } from './context';
+import { onlyMemberOf } from './household-of-one';
 
 /** Setting up is for heads with two factors, like starting, which ends it (ADR-0007 §2). */
 const maySetUp = (context: HouseholdContext) =>
@@ -23,8 +24,9 @@ type SetupRefusal =
   | { ok: false; error: 'already-started' };
 
 /** What decides which steps the household has. */
-const setupTasks = async (tx: Transaction): Promise<SetupTasks> => ({
+const setupTasks = async (tx: Transaction, { flags }: HouseholdContext): Promise<SetupTasks> => ({
   calendar: (await calendarTaskIds(tx)).length > 0,
+  alone: (await onlyMemberOf(tx, flags)) !== undefined,
 });
 
 /**
@@ -42,7 +44,7 @@ export async function setupProgress(
     if (!household) throw new Error('The household of a member is gone.');
     if (household.firstPlanWeek !== null) return { ok: false, error: 'already-started' };
     if (!maySetUp(context)) return { ok: false, error: 'not-allowed' };
-    const tasks = await setupTasks(tx);
+    const tasks = await setupTasks(tx, context);
     return { ok: true, next: resumeAt(household.reached, tasks), tasks };
   });
 }
@@ -72,7 +74,7 @@ export async function finishSetupStep(
       .for('no key update');
     if (!household) throw new Error('The household of a member is gone.');
     if (household.firstPlanWeek !== null) return { ok: false, error: 'already-started' };
-    const tasks = await setupTasks(tx);
+    const tasks = await setupTasks(tx, context);
     const reached = reachedAfter(step, household.reached, tasks);
     await reachSetupStep(tx, householdId, reached);
     return { ok: true, next: resumeAt(reached, tasks) };

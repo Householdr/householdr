@@ -1,10 +1,11 @@
 import { queueDuePlanSteps } from '@householdr/application';
 import { recordingLogger, settableClock } from '@householdr/application/testing';
 import { connect } from '@householdr/db';
+import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { serverDatabase, startTestQueue, testAccounts } from './testing';
 
-// What the end-to-end tests set up, beside a worker that ticks every minute (ADR-0008 §10).
+// What the end-to-end tests set up, beside a worker of their own (TEST-11).
 
 let database: Awaited<ReturnType<typeof serverDatabase>>;
 let accounts: Awaited<ReturnType<typeof testAccounts>>;
@@ -22,23 +23,27 @@ afterAll(async () => {
   await database.close();
 });
 
-it('drafting next week leaves the scheduler nothing to add to this week meanwhile', async () => {
+it('no tick changes the plans of a test, also when it would, as on a Sunday afternoon', async () => {
+  const { db } = connection;
   const email = 'robin@example.org';
   await accounts.add({ email, password: 'correct horse battery staple' });
   const id = await accounts.addHousehold(email, 'Ash Lane');
   await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
   const nextWeek = Temporal.PlainDate.from(await accounts.draftNextWeek(id));
-  // Noon on this week's Monday, before the scheduler does anything about next week.
-  const noon = nextWeek.subtract({ weeks: 1 }).toZonedDateTime({
+  const sunday = nextWeek.subtract({ days: 1 }).toZonedDateTime({
     timeZone: 'Europe/Brussels',
-    plainTime: '12:00',
+    plainTime: '13:00',
   });
-  const queue = await startTestQueue(connection.db);
+  const queue = await startTestQueue(db);
   try {
-    const clock = settableClock(noon.toInstant());
-    const context = { db: connection.db, clock, queue, logger: recordingLogger() };
-    expect(await queueDuePlanSteps(context)).toBe(0);
+    const clock = settableClock(sunday.toInstant());
+    // It would draft this week, and publish next week's draft (ADR-0006 §2).
+    expect(await queueDuePlanSteps({ db, clock, queue, logger: recordingLogger() })).toBe(2);
   } finally {
     await queue.stop({ graceful: false });
   }
+  const { rows } = await db.execute<{ name: string }>(sql`select name from pgboss.schedule`);
+  const scheduled = rows.map(({ name }) => name);
+  expect(scheduled).toContain('push-tick');
+  expect(scheduled).not.toContain('plan-tick');
 });

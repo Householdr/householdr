@@ -14,6 +14,10 @@ export function useMenu() {
     get household() {
       return household;
     },
+    /** Whether it is a household of one, without a page about dividing (ADR-0036 §2). */
+    get alone() {
+      return Boolean(page.data.alone);
+    },
     /** The page's own address, which one of the menu's links may lead to. */
     get path() {
       return page.url.pathname;

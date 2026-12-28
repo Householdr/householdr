@@ -13,6 +13,7 @@
   const start = useStart(
     () => data.options,
     () => data.locale,
+    () => data.alone,
   );
   /** The choice the form shows: what was sent when it was refused, Start now otherwise. */
   const chosen = $derived(form?.when ?? defaultStart);
@@ -45,7 +46,7 @@
       {m['household.tasks-link']()}
     </Button>
   {:else if start.options.length > 0 && form?.problem !== 'already-started'}
-    <p>{m['start.intro']()}</p>
+    <p>{data.alone ? m['start.intro-alone']() : m['start.intro']()}</p>
     <form method="POST" use:enhance class="flex flex-col gap-6">
       <fieldset class="flex min-w-0 flex-col gap-4">
         <legend class="mb-2 font-semibold">{m['start.when']()}</legend>

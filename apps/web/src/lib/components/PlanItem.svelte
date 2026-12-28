@@ -172,10 +172,12 @@
       </span>
     {/if}
   </div>
-  <p class="pb-1 text-sm wrap-break-word text-muted-foreground">
-    <span class="sr-only">{m['plan.why']()}</span>
-    {item.why}
-  </p>
+  {#if item.why}
+    <p class="pb-1 text-sm wrap-break-word text-muted-foreground">
+      <span class="sr-only">{m['plan.why']()}</span>
+      {item.why}
+    </p>
+  {/if}
 
   {#if item.done}
     <!-- The day only for others, the time too for those it credits (ADR-0018 §3). -->

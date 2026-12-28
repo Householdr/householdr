@@ -15,7 +15,7 @@
 
 <main class="mx-auto flex w-full max-w-lg flex-col gap-6 px-4 py-12">
   <h1 id="activity" class="text-2xl font-semibold">{m['activity.title']()}</h1>
-  <p>{m['activity.intro']()}</p>
+  <p>{data.alone ? m['activity.intro-alone']() : m['activity.intro']()}</p>
 
   {#if activity.entries.length > 0}
     <ul aria-labelledby="activity" class="flex flex-col divide-y rounded-lg border">
