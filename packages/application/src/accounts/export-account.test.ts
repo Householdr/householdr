@@ -1,5 +1,6 @@
 import {
   absences,
+  accessKeys,
   accountEmails,
   accounts,
   activityLog,
@@ -137,6 +138,15 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
     in: 'made_on',
     out: 'account_id token_hash',
     why: 'an id and a secret',
+  },
+  'auth.access_keys': {
+    in: 'name may_mark made_on',
+    out: 'id account_id secret_hash',
+    why: 'ids and a secret',
+  },
+  'auth.access_keys_seen': {
+    out: 'key_id session_id',
+    why: 'ids: which of its devices showed the notice of a key',
   },
   'auth.unsubscribe_tokens': {
     in: 'expires_at',
@@ -449,6 +459,10 @@ describe('the account in its export (ADR-0012 §6, clarification)', () => {
     await db
       .insert(calendarAddresses)
       .values({ accountId: id, tokenHash: 'secret-calendar', madeOn: '2026-10-07' });
+    await db.insert(accessKeys).values({
+      ...{ accountId: id, secretHash: 'secret-key', madeOn: '2026-10-07' },
+      ...{ name: 'Kitchen screen', mayMark: true },
+    });
     await db
       .insert(unsubscribeTokens)
       .values({ accountId: id, tokenHash: 'secret-unsubscribe', expiresAt: until });
@@ -523,6 +537,7 @@ describe('the account in its export (ADR-0012 §6, clarification)', () => {
       ],
       pushesSentAt: [then],
       calendarAddressSince: '2026-10-07',
+      accessKeys: [{ name: 'Kitchen screen', mayMark: true, madeOn: '2026-10-07' }],
       unsubscribeLinksUntil: [until.toISOString()],
     });
     expect(JSON.stringify(file)).not.toContain('secret');
