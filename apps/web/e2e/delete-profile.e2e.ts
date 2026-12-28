@@ -56,13 +56,11 @@ for (const javaScriptEnabled of [true, false]) {
       const left = alone ? ', and lives alone since (ADR-0036 §2)' : '';
       test(`a head deletes the profile of a former member who never had an account${left}`, async ({
         page,
-        context,
-        baseURL,
         accounts,
         account,
       }) => {
-        await forceFlags(context, baseURL, { ...flags, 'household-of-one': alone });
         const id = await household(accounts, account.email);
+        if (!alone) await accounts.addProfile(id, 'Kim');
         await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'daily' });
         await accounts.publishThisWeek(id);
         await signIn(page, account, `/households/${id}`);
