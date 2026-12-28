@@ -177,6 +177,23 @@ describe('deleteProfile (ADR-0012 §6)', () => {
     expect(await h.inIt((tx) => tx.select().from(activityLog))).toEqual([]);
   });
 
+  it('deletes the reminders of their tasks, which would read as the reader’s own (ADR-0014 §2)', async () => {
+    const h = await plannedHousehold(db, { started: null });
+    const kim = await addKim(h);
+    const own = { householdId: h.householdId, memberId: h.robin, at: new Date() };
+    await h.inIt((tx) =>
+      tx.insert(notifications).values([
+        { ...own, kind: 'reminder.due', subjectId: kim, reminded: [] },
+        { ...own, kind: 'reminder.due', reminded: [] },
+      ]),
+    );
+    expect(await deleteProfile(recently(h.head), { member: kim })).toEqual({ ok: true });
+    const left = await h.inIt((tx) =>
+      tx.select({ to: notifications.memberId, of: notifications.subjectId }).from(notifications),
+    );
+    expect(left).toEqual([{ to: h.robin, of: null }]);
+  });
+
   it('keeps only a nameless record of one the others’ balances depend on (ADR-0002 §7)', async () => {
     const h = await started();
     const task = await h.task('Bins', 10, 'weekly', '2026-10-12');

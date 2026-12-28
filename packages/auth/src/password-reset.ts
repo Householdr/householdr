@@ -27,7 +27,7 @@ import {
   queueAccountEmail,
 } from './account-emails';
 import { createAuth } from './auth';
-import { CodeUsed, redeemCode, undoRecovery } from './code-recovery';
+import { CodeUsed, redeemCode, setSinceRecovery, undoRecovery } from './code-recovery';
 import { AccountGone, holdAccount } from './holds';
 import { codeLinkId, passwordResetInTheMaking, resetLinkId } from './links';
 import { passwordBreached, passwordLengthProblem } from './new-password';
@@ -269,7 +269,9 @@ export async function setNewPassword(
       if (byCode) {
         await tx
           .update(credentials)
-          .set({ updatedAt: new Date(context.clock.now().epochMilliseconds) })
+          .set({
+            updatedAt: setSinceRecovery(accountId, new Date(context.clock.now().epochMilliseconds)),
+          })
           .where(eq(credentials.userId, accountId));
       }
       await queueAccountEmail(

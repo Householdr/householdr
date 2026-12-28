@@ -253,7 +253,7 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
   },
   'public.occurrences': {
     in: 'task_id date',
-    out: 'id household_id window_start window_end status closed_by_plan settled_reminders listed_for',
+    out: 'id household_id window_start window_end status closed_by_plan settled_reminders settled_for listed_to listed_for',
     why: 'the household’s: who did it is in the completions; and what the worker has still to do',
   },
   'public.invitations': {

@@ -521,6 +521,28 @@ describe('the guard (ADR-0017 §2)', () => {
     }
   });
 
+  it('keeps the page that was opened signed out, but not what a form sent (ADR-0010 §2)', async () => {
+    const sentTo = async (path: string, method = 'GET') => {
+      const url = new URL(path, 'https://householdr.example.org');
+      const event = {
+        request: new Request(url, { method }),
+        url,
+        route: { id: path.startsWith('/change') ? '/change-email/[token]' : '/security' },
+        params: {},
+        locals: { session: null },
+      } as unknown as RequestEvent;
+      const thrown: unknown = await Promise.resolve(
+        guard({ event, resolve: () => Promise.resolve(new Response()) }),
+      ).catch((error: unknown) => error);
+      return isRedirect(thrown) && thrown.location;
+    };
+    expect(await sentTo('/security')).toBe('/sign-in?next=/security');
+    expect(await sentTo('/security?confirmed')).toBe('/sign-in?next=/security');
+    expect(await sentTo('/security', 'POST')).toBe('/sign-in');
+    // A link with a secret in it goes nowhere else (ADR-0017 §4).
+    expect(await sentTo('/change-email/a-token')).toBe('/sign-in');
+  });
+
   it('lets a request with a session through', async () => {
     expect(await outcome(signedIn, '/security')).toBe(200);
   });

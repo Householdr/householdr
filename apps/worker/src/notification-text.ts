@@ -1,4 +1,4 @@
-import type { NotificationAbout, TaskName, TaskWindow } from '@householdr/application';
+import type { NotificationAbout, ReminderWindow, TaskName } from '@householdr/application';
 import { m } from './lib/paraglide/messages.js';
 import { baseLocale } from './lib/paraglide/runtime.js';
 import { templateName } from './template-names';
@@ -125,7 +125,11 @@ export function sentence(about: NotificationAbout, culture: string, most = Infin
         );
       const more = about.tasks.length - tasks.length;
       if (more > 0) tasks.push(m['notifications.reminder-more']({ count: more }, say));
-      return m['notifications.reminder']({ tasks: listOf(tasks, locale) }, say);
+      const named = listOf(tasks, locale);
+      if (about.member === undefined) return m['notifications.reminder']({ tasks: named }, say);
+      // Whose they are, as it is someone else who has them (§2, clarification).
+      const member = about.member ?? m['activity.former-member']({}, say);
+      return m['notifications.reminder-of']({ member, tasks: named }, say);
     }
   }
 }
@@ -178,6 +182,7 @@ export function cutNames(about: NotificationAbout): NotificationAbout {
     case 'reminder.due':
       return {
         ...about,
+        ...(about.member ? { member: cut(about.member, nameLength) } : {}),
         tasks: about.tasks.map(({ until, ...task }) => ({ ...cutTask(task), until })),
       };
     case 'membership.ended':
@@ -200,19 +205,21 @@ const dayAndTime = (at: Temporal.Instant, timeZone: string, locale: string) =>
 
 /**
  * A task at set times with its window, in the household's `timeZone`, for an account of `culture`:
- * a line of an e-mail (ADR-0014 §5, clarification), its name cut.
+ * a line of an e-mail (ADR-0014 §5, clarification), with the name of whose it is if not the
+ * reader's own (§2, clarification), its names cut.
  */
 export function taskWindow(
-  { start, end, ...task }: TaskWindow,
+  { start, end, member, ...task }: ReminderWindow,
   { timeZone, culture }: { timeZone: string; culture: string },
 ) {
   const locale = localeOf(culture);
-  return m['email.same-day.task'](
-    {
-      task: cut(nameOf(task), nameLength),
-      from: dayAndTime(start, timeZone, locale),
-      to: dayAndTime(end, timeZone, locale),
-    },
-    { locale: baseLocale },
-  );
+  const said = {
+    task: cut(nameOf(task), nameLength),
+    from: dayAndTime(start, timeZone, locale),
+    to: dayAndTime(end, timeZone, locale),
+  };
+  const say = { locale: baseLocale };
+  return member === undefined
+    ? m['email.same-day.task'](said, say)
+    : m['email.morning.task-of']({ ...said, member: cut(member, nameLength) }, say);
 }
