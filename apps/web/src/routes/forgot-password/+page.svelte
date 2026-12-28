@@ -1,5 +1,7 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
+  import { page } from '$app/state';
+  import { onTheWayBack } from '#lib/after-sign-in.js';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { Input } from '#lib/components/ui/input/index.js';
@@ -45,7 +47,10 @@
     <Button type="submit" class="mt-2 w-full">{m['forgot.submit']()}</Button>
   </form>
 
-  <a href={resolve('/recovery-code')} class="flex min-h-11 items-center underline">
+  <a
+    href={onTheWayBack(resolve('/recovery-code'), page.url)}
+    class="flex min-h-11 items-center underline"
+  >
     {m['forgot.use-code']()}
   </a>
 </main>

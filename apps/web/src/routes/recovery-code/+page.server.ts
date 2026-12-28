@@ -1,5 +1,6 @@
 import { recoverWithCode } from '@householdr/auth';
 import { fail, redirect } from '@sveltejs/kit';
+import { onTheWayBack } from '#lib/after-sign-in.js';
 import { authContext } from '#lib/server/auth.js';
 import { resetCookie } from '#lib/server/reset-link.js';
 import type { Actions } from './$types';
@@ -7,7 +8,7 @@ import type { Actions } from './$types';
 export const actions = {
   // Gets back in with the e-mail address and a recovery code (ADR-0030 §1): the page of a reset
   // link then sets the new password or passkey.
-  default: async ({ request, cookies, getClientAddress }) => {
+  default: async ({ request, cookies, getClientAddress, url }) => {
     const form = await request.formData();
     const email = form.get('email');
     const context = await authContext();
@@ -18,7 +19,7 @@ export const actions = {
     );
     if (result.ok) {
       cookies.set(resetCookie.name, result.token, resetCookie.options);
-      redirect(303, '/reset-password');
+      redirect(303, onTheWayBack('/reset-password', url));
     }
     // Only after a right code (ADR-0018 §8, clarifications).
     if (result.error === 'suspended') redirect(303, '/suspended');

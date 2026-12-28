@@ -1,5 +1,7 @@
 import { goto } from '$app/navigation';
 import { resolve } from '$app/paths';
+import { page } from '$app/state';
+import { onTheWayBack } from '#lib/after-sign-in.js';
 import { onMount } from 'svelte';
 import { passkeysSupported } from '#lib/hooks/use-passkeys.svelte.js';
 import { answerOf, creationOptionsOf } from '#lib/webauthn-json.js';
@@ -110,7 +112,7 @@ export function usePasskeyRecovery() {
         return;
       }
       // Every session ended, so the page's data loads anew.
-      await goto(resolve('/sign-in?passkey=added'), { refreshAll: true });
+      await goto(onTheWayBack(resolve('/sign-in?passkey=added'), page.url), { refreshAll: true });
     } catch (error) {
       // No answer came once it was sent; or the browser or the authenticator made none, as it was
       // cancelled, timed out or refused, or as the device already has one for the account.

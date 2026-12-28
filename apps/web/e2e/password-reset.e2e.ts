@@ -174,7 +174,7 @@ test.describe('a new passkey with the link (ADR-0010 §8)', () => {
     await mailTo(account.email, 'A new passkey was added to your Householdr account');
 
     await there.goto('/security');
-    await expect(there).toHaveURL('/sign-in');
+    await expect(there).toHaveURL('/sign-in?next=/security');
     await page.getByRole('button', { name: 'Sign in with a passkey' }).click();
     await expect(page).toHaveURL('/');
     await page.goto('/security');

@@ -192,6 +192,7 @@ describe('the security headers (ADR-0017 §4)', () => {
       '/change-email',
       '/approve-device/[code]',
       '/approve-device',
+      '/calendar/[token].ics',
     ]) {
       const headers = (await respond(keepReferrer, {}, {}, {}, route)).headers;
       expect(headers.get('referrer-policy')).toBe('same-origin');
@@ -211,7 +212,10 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       'child-approval': false,
       'offline-completions': false,
       'live-updates': true,
+      'calendar-address': false,
       'drag-in-draft': false,
+      'tasks-own-days': false,
+      'owed-by-done': false,
       'push-notifications': true,
       'morning-email': true,
       reminders: true,
@@ -225,7 +229,10 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       'child-approval': false,
       'offline-completions': false,
       'live-updates': true,
+      'calendar-address': false,
       'drag-in-draft': false,
+      'tasks-own-days': false,
+      'owed-by-done': false,
       'push-notifications': true,
       'morning-email': true,
       reminders: false,
@@ -328,6 +335,16 @@ describe('who a request is signed in as (ADR-0010 §6)', () => {
     expect(locals.session).toBeNull();
   });
 
+  it('is no one at the address of a calendar, whose cookie isn’t read there (ADR-0041)', async () => {
+    const reads = vi.fn(() => 'sent');
+    const route = { id: '/calendar/[token].ics' };
+    const locals = { session: undefined } as unknown as App.Locals;
+    const event = { locals, route, cookies: { get: reads } } as unknown as RequestEvent;
+    await authenticate({ event, resolve: () => Promise.resolve(new Response()) });
+    expect(locals.session).toBeNull();
+    expect(reads).not.toHaveBeenCalled();
+  });
+
   describe('with a body', () => {
     /** A post with `cookie` whose body the test sends, and what the route it reaches makes of it. */
     const posting = (cookie: Cookie, read = true) => {
@@ -348,6 +365,7 @@ describe('who a request is signed in as (ADR-0010 §6)', () => {
       });
       const event = {
         request,
+        route: { id: '/' },
         locals: {},
         cookies: { get: () => cookie.value, set },
       } as unknown as RequestEvent;
@@ -482,6 +500,7 @@ describe('the guard (ADR-0017 §2)', () => {
       '/invitation/passkey/options',
       '/invitation/passkey',
       '/health',
+      '/calendar/[token].ics',
       '/unsubscribe/[token]',
       '/unsubscribe',
       '/.well-known/security.txt',
@@ -496,6 +515,28 @@ describe('the guard (ADR-0017 §2)', () => {
       const expected = open.includes(route) ? 200 : '→ /sign-in';
       expect(await outcome(signedOut, route), route).toBe(expected);
     }
+  });
+
+  it('keeps the page that was opened signed out, but not what a form sent (ADR-0010 §2)', async () => {
+    const sentTo = async (path: string, method = 'GET') => {
+      const url = new URL(path, 'https://householdr.example.org');
+      const event = {
+        request: new Request(url, { method }),
+        url,
+        route: { id: path.startsWith('/change') ? '/change-email/[token]' : '/security' },
+        params: {},
+        locals: { session: null },
+      } as unknown as RequestEvent;
+      const thrown: unknown = await Promise.resolve(
+        guard({ event, resolve: () => Promise.resolve(new Response()) }),
+      ).catch((error: unknown) => error);
+      return isRedirect(thrown) && thrown.location;
+    };
+    expect(await sentTo('/security')).toBe('/sign-in?next=/security');
+    expect(await sentTo('/security?confirmed')).toBe('/sign-in?next=/security');
+    expect(await sentTo('/security', 'POST')).toBe('/sign-in');
+    // A link with a secret in it goes nowhere else (ADR-0017 §4).
+    expect(await sentTo('/change-email/a-token')).toBe('/sign-in');
   });
 
   it('lets a request with a session through', async () => {

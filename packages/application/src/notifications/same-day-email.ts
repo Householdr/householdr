@@ -25,10 +25,12 @@ import {
   readyAt,
   sameDayTasks,
   type NotificationKind,
+  type Window,
 } from '@householdr/domain';
 import { and, asc, eq, gt, inArray, isNotNull, isNull, lte } from 'drizzle-orm';
 import { aboutEach, closedQuestions, type NotificationAbout, type TaskWindow } from './about';
 import { eachHousehold } from '../households/each-household';
+import { ownDaysIn } from '../plans/own-days';
 import { awayIn } from '../plans/planning';
 import type { Logger } from '../ports';
 import { taskNameOf } from '../tasks/task-name';
@@ -120,18 +122,31 @@ async function inSwap(tx: Transaction, id: string | null): Promise<string[]> {
 /**
  * The open tasks a notification may need the same day for: those in a swap proposed; or, for a plan
  * change, those that very change gave the member, as long as nothing moved them since and no
- * morning e-mail listed them for the member already (§5, clarification). One that was
+ * morning e-mail listed them for the member as theirs already (§2, §5, clarifications). One that was
  * taken off them and came back, as by a leave, isn't among them, however late this is decided
- * (ADR-0014 §2, clarification, ADR-0018 §8).
+ * (ADR-0014 §2, clarification, ADR-0018 §8). One offered on the last of its own days `daysOf` counts
+ * as closing with them, as an answer the next morning would be too late (ADR-0038, consequences).
  */
-async function tasksOf(tx: Transaction, { kind, memberId, swapId, given }: Subject) {
+async function tasksOf(
+  tx: Transaction,
+  { kind, memberId, swapId, given }: Subject,
+  now: Temporal.Instant,
+  daysOf: Awaited<ReturnType<typeof ownDaysIn>>,
+) {
   const offered = kind === 'swap.proposed';
   const gave = given ?? {};
   const ids = offered ? await inSwap(tx, swapId) : Object.keys(gave);
   if (ids.length === 0) return [];
+  // Once its days are over, it can still be done until its window closes (ADR-0038 §3).
+  const closing = (days: Window | undefined) => {
+    const end = days?.end.toInstant();
+    return end && Temporal.Instant.compare(end, now) > 0 ? end : undefined;
+  };
   const rows = await tx
     .select({
       id: assignments.id,
+      task: occurrences.taskId,
+      date: occurrences.date,
       member: assignments.memberId,
       version: assignments.version,
       name: tasks.name,
@@ -140,6 +155,7 @@ async function tasksOf(tx: Transaction, { kind, memberId, swapId, given }: Subje
       closes: assignments.windowEnd,
       start: occurrences.windowStart,
       end: occurrences.windowEnd,
+      listedTo: occurrences.listedTo,
       listedFor: occurrences.listedFor,
     })
     .from(assignments)
@@ -149,12 +165,15 @@ async function tasksOf(tx: Transaction, { kind, memberId, swapId, given }: Subje
     .orderBy(asc(occurrences.windowStart), asc(tasks.name), asc(tasks.template));
   return rows
     .filter(
-      ({ id, member, version, listedFor }) =>
-        offered || (member === memberId && version === gave[id] && listedFor !== memberId),
+      ({ id, member, version, listedTo, listedFor }) =>
+        offered ||
+        (member === memberId &&
+          version === gave[id] &&
+          !(listedFor === memberId && listedTo.includes(memberId))),
     )
-    .map(({ name, template, timing, closes, start, end }) => ({
+    .map(({ task, date, name, template, timing, closes, start, end }) => ({
       name: taskNameOf({ name, template }),
-      closes: asInstant(closes),
+      closes: closing(daysOf({ task, date: Temporal.PlainDate.from(date) })) ?? asInstant(closes),
       // One carried over closes with its new week, after its own window did (ADR-0002 §2).
       setTimes:
         timing === 'fixed' && closes <= end
@@ -273,7 +292,16 @@ export async function prepareSameDayEmail(
     // That e-mail is due by now, as after a worker outage: it takes the notification.
     if (Temporal.Instant.compare(morning, now) <= 0) return null;
     if (await cannot(tx, row.memberId, now)) return null;
-    const urgent = sameDayTasks(kind, await tasksOf(tx, row), {
+    const week = row.weekStart !== null &&
+      row.weekEnd !== null && {
+        start: Temporal.PlainDate.from(row.weekStart),
+        end: Temporal.PlainDate.from(row.weekEnd),
+      };
+    const daysOf =
+      week && context.flags.isOn('tasks-own-days')
+        ? await ownDaysIn(tx, week, timeZone)
+        : () => undefined;
+    const urgent = sameDayTasks(kind, await tasksOf(tx, row, now, daysOf), {
       now,
       morning,
       quiet: preferences.quietHours,

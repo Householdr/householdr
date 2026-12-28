@@ -297,6 +297,18 @@ touches it, and how people exercise their rights.
 > and forgotten as soon as the account is used or the household opened. As an exception to §6, it isn't
 > in *Download my data*: asking for that uses the account, and the e-mail itself told them.
 
+> **Clarification (2026-12-28):** the reminders of someone without an account go to their guardians in
+> the household, or to its heads ([ADR-0014](0014-notifications-and-reminders.md) §2, clarification).
+> So an **occurrence** keeps the **members whose morning e-mail listed it**, no longer only the last
+> one, and whose it was then, each forgotten as the clarification of 2026-12-23 on reminders says. It
+> also keeps **for whom a reminder was decided**, as each has their own quiet hours, only until it was
+> for all of them. An **in-app notification** of such a reminder also keeps whose tasks it is about.
+
+> **Clarification (2026-12-28):** the private **address of a member's own calendar**
+> ([ADR-0041](0041-your-own-tasks-in-your-calendar.md) §2) is account data on the basis of the contract
+> (b): only its token's hash and the day it was made. It is kept until the address ends, and *Download
+> my data* says since when there is one.
+
 What is deliberately **not** stored:
 
 - **No reasons**: not for a reduced share, not for an absence, not for sudden unavailability. "I can't
@@ -670,6 +682,11 @@ Self-service wherever possible, so exercising a right never needs an e-mail to u
 
 > **Clarification (2026-12-24):** the **browser push services** are those of
 > [ADR-0017](0017-security-baseline.md) §6, so Microsoft's too.
+
+> **Clarification (2026-12-28):** a member of 18 or older can let a **calendar service** they choose
+> follow their own tasks ([ADR-0041](0041-your-own-tasks-in-your-calendar.md)). It gets the names and
+> times of those tasks, and the household's name if they belong to more than one. It fetches them at the
+> member's own request; we have no agreement with it.
 
 No other third party receives personal data. Error reporting and monitoring, when added, are
 self-hosted or EU-hosted, and scrub personal data before anything leaves the application.

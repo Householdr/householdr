@@ -7,6 +7,7 @@ import {
   comparisons,
   completionCredits,
   completions,
+  calendarAddresses,
   credentials,
   feedback,
   headProposals,
@@ -108,6 +109,11 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
   'auth.suspensions': {
     out: 'id account_id reason case_number suspended_at ended_at',
     why: 'the operator’s log, given on request (ADR-0012 §2, clarification)',
+  },
+  'auth.calendar_addresses': {
+    in: 'made_on',
+    out: 'account_id token_hash',
+    why: 'an id and a secret',
   },
   'auth.unsubscribe_tokens': {
     in: 'expires_at',
@@ -247,7 +253,7 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
   },
   'public.occurrences': {
     in: 'task_id date',
-    out: 'id household_id window_start window_end status closed_by_plan settled_reminders listed_for',
+    out: 'id household_id window_start window_end status closed_by_plan settled_reminders settled_for listed_to listed_for',
     why: 'the household’s: who did it is in the completions; and what the worker has still to do',
   },
   'public.invitations': {
@@ -413,6 +419,9 @@ describe('the account in its export (ADR-0012 §6, clarification)', () => {
     });
     await db.insert(sentPushes).values({ accountId: id, sentAt: at });
     await db
+      .insert(calendarAddresses)
+      .values({ accountId: id, tokenHash: 'secret-calendar', madeOn: '2026-10-07' });
+    await db
       .insert(unsubscribeTokens)
       .values({ accountId: id, tokenHash: 'secret-unsubscribe', expiresAt: until });
     await db.insert(verifications).values([
@@ -471,6 +480,7 @@ describe('the account in its export (ADR-0012 §6, clarification)', () => {
         { ...device, addedAt: then, service: 'updates.push.services.mozilla.com' },
       ],
       pushesSentAt: [then],
+      calendarAddressSince: '2026-10-07',
       unsubscribeLinksUntil: [until.toISOString()],
     });
     expect(JSON.stringify(file)).not.toContain('secret');

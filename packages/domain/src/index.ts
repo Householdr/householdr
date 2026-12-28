@@ -55,6 +55,7 @@ export {
   type BurdenTask,
   type Evidence,
 } from './burdens/estimate';
+export { ownDays } from './plans/own-days';
 export { asksFeedback } from './burdens/feedback';
 export { firstRound } from './burdens/first-round';
 export { inRandomOrder, nextPair } from './burdens/next-pair';
@@ -119,6 +120,8 @@ export {
   earlyReminders,
   listedInMorning,
   reminderPush,
+  remindedInstead,
+  remindedOccurrences,
   reminderPushTimes,
   type HouseholdReminders,
   type RemindedMember,

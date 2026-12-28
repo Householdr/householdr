@@ -1,7 +1,7 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
-  import { nextOf } from '#lib/after-sign-in.js';
+  import { onTheWayBack } from '#lib/after-sign-in.js';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import PrivacyLink from '#lib/components/PrivacyLink.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
@@ -13,10 +13,7 @@
 
   let { data, form }: PageProps = $props();
   /** Signing in instead keeps the way back to an invitation (ADR-0010 §5). */
-  const signIn = $derived.by(() => {
-    const next = nextOf(page.url);
-    return next ? resolve(`/sign-in?next=${next}`) : resolve('/sign-in');
-  });
+  const signIn = $derived(onTheWayBack(resolve('/sign-in'), page.url));
 
   /** The error code of a refused request, in words (CODE-13). */
   const problem = $derived.by(() => {

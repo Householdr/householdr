@@ -1,4 +1,5 @@
 import {
+  addAbsence,
   addTask,
   completeOccurrence,
   createHousehold,
@@ -146,6 +147,23 @@ describe('the plans’ jobs (ADR-0006 §2, ADR-0008 §10)', () => {
     }
   }, 30_000);
 
+  it('draft by the flags as they are: a daily task’s days are its own (ADR-0038, CODE-20)', async () => {
+    const clock = settableClock(Temporal.Instant.from('2026-10-08T08:00:00Z'));
+    const { householdId, head } = await started(test.context.db, clock);
+    const dinner = { name: 'Dinner', duration: 30, frequency: 'daily', onMiss: 'lapse' };
+    await addTask(head, { ...dinner, start: '2026-10-12' });
+    const wednesday = { firstDay: '2026-10-14', lastDay: '2026-10-14' };
+    expect(await addAbsence(head, { member: head.member.id, ...wednesday })).toMatchObject({
+      ok: true,
+    });
+    const flags = settableFlags({ 'tasks-own-days': true });
+    const job = { household: householdId, week: '2026-10-12' };
+    await draftScheduledPlan({ ...test.context, clock, flags }, job);
+    const shown = await viewPlan(head);
+    const left = (shown.ok && shown.nextWeek?.unassigned) || [];
+    expect(left.map(({ date }) => date.toString())).toEqual(['2026-10-14']);
+  });
+
   it('close what a week no longer carries over, once it begins', async () => {
     // Vacuuming on Wednesdays from 14 October: week 2's replaces week 1's.
     const clock = settableClock(Temporal.Instant.from('2026-10-08T08:00:00Z'));
@@ -240,8 +258,30 @@ describe('the plans’ jobs (ADR-0006 §2, ADR-0008 §10)', () => {
       return result.ok ? result.members.map((m) => [m.balance, m.history.length]) : result.error;
     };
     expect(await balance()).toEqual([[0, 0]]);
-    await settleScheduledWeek({ ...test.context, clock }, job);
+    await settleScheduledWeek({ ...test.context, clock, flags: settableFlags() }, job);
     expect(await balance()).toEqual([[-30, 1]]);
+  });
+
+  it('settle a week by what was done with the flag on (ADR-0040 §2)', async () => {
+    const clock = settableClock(Temporal.Instant.from('2026-10-08T08:00:00Z'));
+    const { householdId, head } = await started(test.context.db, clock);
+    await addTask(head, {
+      name: 'Vacuum',
+      duration: 30,
+      frequency: 'weekly',
+      start: '2026-10-14',
+      onMiss: 'roll over',
+    });
+    const scheduler = { db: head.db, clock, householdId, member: 'scheduler' as const };
+    await draftPlan(scheduler, { week: '2026-10-12' });
+    await publishPlan(scheduler, { week: '2026-10-12' });
+    clock.advance({ hours: 11 * 24 });
+    const flags = settableFlags({ 'owed-by-done': true });
+    const job = { household: householdId, week: '2026-10-12' };
+    await settleScheduledWeek({ ...test.context, clock, flags }, job);
+    const result = await householdBalances(head);
+    // Nobody vacuumed, so nobody owes anything.
+    expect(result.ok && result.members.map((m) => [m.balance, m.history.length])).toEqual([[0, 1]]);
   });
 });
 
@@ -273,7 +313,10 @@ describe('deleting expired notifications (ADR-0014 §7, clarification)', () => {
     });
     const context = { ...test.context, clock };
     // Robin hears that the scheduler's draft is ready.
-    await draftScheduledPlan(context, { household: householdId, week: '2026-10-12' });
+    await draftScheduledPlan(
+      { ...context, flags: settableFlags() },
+      { household: householdId, week: '2026-10-12' },
+    );
     expect(await kept(householdId)).toBe(1);
     // The morning e-mail of Wednesday had no room for the vacuuming (ADR-0014 §5, clarification).
     const leaveOut = "update assignments set unlisted_on = '2026-10-14'";

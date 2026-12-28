@@ -6,6 +6,7 @@ import {
   settlePlanWeek,
   type Clock,
   type Database,
+  type Flags,
   type JobQueue,
   type Jobs,
   type Logger,
@@ -26,8 +27,12 @@ export async function tickPlans(context: PlansContext & { queue: JobQueue; logge
 // one, such as a week published already, there is nothing left for its job to do (CODE-19).
 
 /** Drafts a household's plan for a week, once its draft time has come (ADR-0006 §2). */
-export async function draftScheduledPlan(context: PlansContext, job: Jobs['plan-draft']) {
-  await draftPlan(scheduler(context, job.household), { week: job.week });
+export async function draftScheduledPlan(
+  context: PlansContext & { flags: Flags },
+  job: Jobs['plan-draft'],
+) {
+  const { flags } = context;
+  await draftPlan({ ...scheduler(context, job.household), flags }, { week: job.week });
 }
 
 /** Publishes a household's draft for a week, once its publish time has come (ADR-0006 §2). */
@@ -46,8 +51,12 @@ export async function closeScheduledOccurrences(context: PlansContext, job: Jobs
 /**
  * Settles a household's plan week into its members' balances once it is over (ADR-0002 §1, §7).
  */
-export async function settleScheduledWeek(context: PlansContext, job: Jobs['plan-settle']) {
-  await settlePlanWeek(scheduler(context, job.household), { week: job.week });
+export async function settleScheduledWeek(
+  context: PlansContext & { flags: Flags },
+  job: Jobs['plan-settle'],
+) {
+  const { flags } = context;
+  await settlePlanWeek({ ...scheduler(context, job.household), flags }, { week: job.week });
 }
 
 const scheduler = ({ db, clock }: PlansContext, householdId: string) => ({

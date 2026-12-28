@@ -1,5 +1,6 @@
 import { recoversPasskey, resetLink, setNewPassword } from '@householdr/auth';
 import { fail, redirect } from '@sveltejs/kit';
+import { onTheWayBack } from '#lib/after-sign-in.js';
 import { authContext } from '#lib/server/auth.js';
 import { clientOf, keepBrowser } from '#lib/server/client.js';
 import { resetCookie } from '#lib/server/reset-link.js';
@@ -26,7 +27,7 @@ export const load: PageServerLoad = async ({ cookies }) => {
 
 export const actions = {
   // Sets the new password with the link's token, and a code where it asks for one (ADR-0037 §1).
-  default: async ({ request, cookies, getClientAddress }) => {
+  default: async ({ request, cookies, getClientAddress, url }) => {
     const form = await request.formData();
     const token = cookies.get(resetCookie.name);
     const context = await authContext();
@@ -44,7 +45,7 @@ export const actions = {
     if ('recoveryCodes' in result && result.recoveryCodes) {
       return { recoveryCodes: result.recoveryCodes, saved: result.ok };
     }
-    if (result.ok) redirect(303, '/sign-in?password=changed');
+    if (result.ok) redirect(303, onTheWayBack('/sign-in?password=changed', url));
     if (result.error === 'wait') {
       const seconds = result.until.since(context.clock.now()).total('seconds');
       return fail(429, { error: result.error, seconds: Math.ceil(seconds) });

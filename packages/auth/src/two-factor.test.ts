@@ -25,18 +25,19 @@ import { accountPasskeys, removePasskey } from './passkeys';
 import { currentSession, sessionCookie, sessionStands, type Session } from './sessions';
 import { signInWithPassword } from './sign-in';
 import {
-  addTestPush,
-  testPushes,
   addTestPasskey,
+  addTestPush,
   createTestAccount,
+  giveTestCalendar,
   meetingMidway,
+  startTestQueue,
   testAuthenticator,
   testPasskeyFactor,
   testPasswordFactor,
+  testPushes,
   testSignInContext,
   totpCode,
   turnOnTestTwoFactor,
-  startTestQueue,
 } from './testing';
 import {
   accountTwoFactor,
@@ -329,6 +330,7 @@ describe('turning two-factor on (ADR-0010 §2)', () => {
     if (!found.ok) throw new Error(found.error);
     const approved = await approveDevice(context, session, { device: found.device.id }, client);
     expect(approved).toEqual({ ok: true });
+    const hasCalendar = await giveTestCalendar(context.db, session.accountId);
 
     const factor = testPasswordFactor(password);
     const on = await turnOnTestTwoFactor(context, session, person.cookie, factor);
@@ -338,6 +340,8 @@ describe('turning two-factor on (ADR-0010 §2)', () => {
       .from(sessions)
       .where(eq(sessions.userId, session.accountId));
     expect(left).toEqual([{ id: on.session.id }]);
+    // The address of their calendar ends with them (ADR-0041 §2).
+    expect(await hasCalendar()).toBe(false);
     expect(await sessionStands(test.context, someone.session)).toBe(true);
   });
 

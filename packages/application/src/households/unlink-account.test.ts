@@ -12,7 +12,7 @@ import {
   type Database,
 } from '@householdr/db';
 import { startTestQueue, testDatabase } from '@householdr/db/testing';
-import { and, eq } from 'drizzle-orm';
+import { and, arrayContains, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { accountExport } from '../accounts/export-account';
 import { completeOccurrence } from '../completions/complete-occurrence';
@@ -126,7 +126,7 @@ const lived = async () => {
   await h.inIt((tx) =>
     tx
       .update(occurrences)
-      .set({ listedFor: h.alex })
+      .set({ listedTo: [h.alex] })
       .where(and(eq(occurrences.taskId, windows), eq(occurrences.date, '2026-10-08'))),
   );
   return { ...h, account: accountId };
@@ -141,7 +141,7 @@ const personal = async (h: Lived) => {
     firstRoundsOver: await tx.$count(members, eq(members.firstRoundOver, true)),
     notifications: await tx.$count(notifications, eq(notifications.memberId, h.alex)),
     proposals: await tx.$count(headProposals),
-    listed: await tx.$count(occurrences, eq(occurrences.listedFor, h.alex)),
+    listed: await tx.$count(occurrences, arrayContains(occurrences.listedTo, [h.alex])),
     guards: await tx.$count(profileGuardians, eq(profileGuardians.accountId, h.account)),
     completions: await tx.$count(completions),
   }));

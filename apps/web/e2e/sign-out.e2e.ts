@@ -31,7 +31,7 @@ for (const javaScriptEnabled of [true, false]) {
           await page.getByRole('button', { name: 'Sign out', exact: true }).click();
           await expect(page).toHaveURL('/sign-in');
           await page.goto(`/households/${id}`);
-          await expect(page).toHaveURL('/sign-in');
+          await expect(page).toHaveURL(`/sign-in?next=/households/${id}`);
         }
       });
     }

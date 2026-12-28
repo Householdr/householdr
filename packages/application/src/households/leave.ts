@@ -70,7 +70,7 @@ export async function leaveHousehold(
   }
   const parsed = v.safeParse(leaving, input);
   if (!parsed.success) return { ok: false, error: 'invalid' };
-  const { householdId, clock, queue } = context;
+  const { householdId, clock, queue, flags } = context;
   const { shownAs, successor, expected } = parsed.output;
   return inHousehold(context.db, householdId, async (tx) => {
     // Only what the page said is done, so this is asked for whatever closes the household.
@@ -78,7 +78,7 @@ export async function leaveHousehold(
     if (mayWait && (await memberWaits(tx, clock, self.id))) {
       return { ok: false, error: 'recovery-wait' } as const;
     }
-    return endOwnMembership(tx, { householdId, clock, queue }, self.id, {
+    return endOwnMembership(tx, { householdId, clock, queue, flags }, self.id, {
       showsName: shownAs === 'name',
       successor: successor === '' ? null : successor,
       expected,
