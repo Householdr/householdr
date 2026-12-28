@@ -1,6 +1,7 @@
 # ADR-0039: What our policies promise, the product does
 
-- **Status:** Accepted (2026-12-26, Jens)
+- **Status:** Accepted (2026-12-26, Jens); in §1, for a household of one, that a member sees the
+  limits set for them is superseded by [ADR-0036](0036-a-household-of-one.md) §2
 - **Date:** 2026-12-26
 - **Deciders:** Jens
 - **Related:** [ADR-0012](0012-privacy-and-data-protection.md) §9 (the privacy policy);
