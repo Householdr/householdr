@@ -3,6 +3,8 @@ import { keptConsents, onlyGuardian } from '@householdr/application/testing';
 import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
 import { isActionFailure, isHttpError } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { m } from '#lib/paraglide/messages.js';
+import { inLanguage } from '#lib/testing.js';
 import { actions, load } from './+page.server';
 
 // The page where a profile is corrected maps what may be corrected to the page, and its form to
@@ -102,7 +104,9 @@ describe('correcting a profile (ADR-0012 §6)', () => {
   it('keeps the sentence shown with the consent when a head makes a profile a child’s (ADR-0010 §9)', async () => {
     const { locals, householdId, sam } = await founded();
     const fields = { name: 'Sam', role: 'child', birthDate: '2016-03-01', version: '1' };
-    expect(await sent(locals, sam, { ...fields, consent: 'on', text: 'Mine' })).toEqual({
+    expect(
+      await sent(locals, sam, { ...fields, consent: 'on', 'shown-in': 'en', text: 'Mine' }),
+    ).toEqual({
       saved: true,
     });
     expect(await opened(locals, sam)).toMatchObject({
@@ -116,6 +120,18 @@ describe('correcting a profile (ADR-0012 §6)', () => {
         text: 'I have parental responsibility for this child, and I want them to have a child’s profile.',
         language: 'en',
       },
+    ]);
+  });
+
+  it('keeps that sentence in the language the page was in, also once they read in another (ADR-0010 §9)', async () => {
+    const { locals, householdId, sam } = await founded();
+    const fields = { name: 'Sam', role: 'child', birthDate: '2016-03-01', version: '1' };
+    const ticked = { ...fields, consent: 'on' };
+    expect(await sent(locals, sam, ticked)).toBe(400);
+    // They chose Dutch in another tab while this page was open in English.
+    await inLanguage('nl', () => sent(locals, sam, { ...ticked, 'shown-in': 'en' }));
+    expect(await keptConsents(test.context.db, householdId)).toMatchObject([
+      { text: m['profile.child-consent']({}, { locale: 'en' }), language: 'en' },
     ]);
   });
 
