@@ -220,21 +220,23 @@ describe('the dates of a calendar file (ADR-0042 §1)', () => {
       data: { found: { picked: [0], repeating: 3, unreadable: 0 }, tooMany: 121 },
     });
 
-    const { name, duration, onMiss } = await taskOf(h);
     const { db, clock } = test.context;
     const renamed = await editTask(
       { db, clock, ...h.membership },
-      { taskId: h.bin, version: 1, name: `${name ?? ''}PMD`, duration, onMiss, frequency: 'daily' },
+      {
+        ...{ taskId: h.bin, version: 1, name: 'PMD', duration: 5, onMiss: 'lapse' },
+        ...{ frequency: 'weekly', start: '2026-10-14' },
+      },
     );
     expect(renamed).toEqual({ ok: true });
     expect(await sent(h, 'save', picking([1], { ownDates: 'on' }))).toMatchObject({
       status: 409,
       data: {
         found: { picked: [1], ownDates: true, version: 2 },
-        conflict: { current: { name: 'PMD', frequency: 'daily' } },
+        conflict: { current: { name: 'PMD', frequency: 'weekly' } },
       },
     });
-    expect(await taskOf(h)).toMatchObject({ frequency: 'daily' });
+    expect(await taskOf(h)).toMatchObject({ frequency: 'weekly' });
   });
 
   it('takes nothing but titles and dates as it sent them along', async () => {
