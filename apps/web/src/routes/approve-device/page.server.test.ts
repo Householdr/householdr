@@ -29,6 +29,7 @@ import { isActionFailure, isHttpError, isRedirect } from '@sveltejs/kit';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { m } from '#lib/paraglide/messages.js';
 import { deviceCodeCookie } from '#lib/server/device-code.js';
+import { inLanguage } from '#lib/testing.js';
 import { actions as ask, load as waiting } from '../sign-in/device/+page.server';
 import { POST as poll } from '../sign-in/device/session/+server';
 import { load as signedInAs } from '../signed-in/+page.server';
@@ -253,7 +254,11 @@ describe('signing in a new device from another one (ADR-0010 §4)', () => {
     });
     // Not while it isn't released (CODE-20).
     expect(await approve({ account: value, consent: 'on' }, guardian.device)).toBe(403);
-    expect(await approve({ account: value, consent: 'on' })).toBe('/approve-device?approved=child');
+    // Nor from a page that doesn't say its language.
+    expect(await approve({ account: value, consent: 'on' })).toBe(400);
+    // They chose Dutch in another tab while this page was open in English.
+    const ticked = { account: value, consent: 'on', 'shown-in': 'en' };
+    expect(await inLanguage('nl', () => approve(ticked))).toBe('/approve-device?approved=child');
     const after = await outcome(() => load(device.event('/approve-device?approved=child')));
     expect(after).toMatchObject({
       approved: 'child',
@@ -265,7 +270,8 @@ describe('signing in a new device from another one (ADR-0010 §4)', () => {
       `begin; select set_config('householdr.household_id', '${householdId}', true);
        select text, language from parental_consents where text <> 'A profile'; commit`,
     );
-    const consents = { rows: [{ text: m['approve-device.consent'](), language: 'en' }] };
+    const text = m['approve-device.consent']({}, { locale: 'en' });
+    const consents = { rows: [{ text, language: 'en' }] };
     expect(results).toMatchObject([{}, {}, consents, {}]);
     // Once a head unlinks that account, it is told apart from the profile, which is offered again.
     await context.db.$client.query(
@@ -293,7 +299,7 @@ describe('signing in a new device from another one (ADR-0010 §4)', () => {
       const { id } = (page as { device: { id: string } }).device;
       const { children } = page as { children: { accounts: { value: string }[] } };
       const account = children.accounts[0]?.value ?? `profile:${householdId}:${mia}`;
-      const sent = { device: id, account, consent: 'on' };
+      const sent = { device: id, account, consent: 'on', 'shown-in': 'en' };
       await outcome(() => actions.approve(device.event('/approve-device', sent)));
     };
     for (const resting of [true, false]) {
@@ -333,7 +339,10 @@ describe('signing in a new device from another one (ADR-0010 §4)', () => {
       expect(page).toMatchObject({ refused: true, shared: false, children: null, ofAge: [] });
       // Sent all the same, it leads back to the page that says so.
       const { id } = (page as { device: { id: string } }).device;
-      const sent = { device: id, account: `profile:${householdId}:${mia}`, consent: 'on' };
+      const sent = {
+        ...{ device: id, account: `profile:${householdId}:${mia}` },
+        ...{ consent: 'on', 'shown-in': 'en' },
+      };
       const answer = await outcome(() => actions.approve(device.event('/approve-device', sent)));
       expect(answer).toBe('/approve-device');
       expect(await outcome(() => load(device.event('/approve-device')))).toMatchObject({

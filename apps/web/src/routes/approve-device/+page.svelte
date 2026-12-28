@@ -8,6 +8,7 @@
   import { deviceName } from '#lib/device-name.js';
   import { enhance } from '#lib/enhance.js';
   import { m } from '#lib/paraglide/messages.js';
+  import { getLocale } from '#lib/paraglide/runtime.js';
   import type { PageProps } from './$types';
 
   let { data, form }: PageProps = $props();
@@ -185,6 +186,7 @@
             <!-- Shown while a child without an account is chosen, also without JavaScript. -->
             <div class="hidden flex-col gap-1 group-has-[[data-first]:checked]:flex">
               <p>{m['approve-device.first']()}</p>
+              <input type="hidden" name="shown-in" value={getLocale()} />
               <!-- Never ticked before the guardian ticks it (PRIN-14). -->
               <label class="flex min-h-11 items-start gap-3 py-2">
                 <input

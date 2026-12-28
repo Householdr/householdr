@@ -12,6 +12,7 @@ import { listOf } from '#lib/intl.js';
 import { m } from '#lib/paraglide/messages.js';
 import { getLocale } from '#lib/paraglide/runtime.js';
 import { authContext } from '#lib/server/auth.js';
+import { consentIn } from '#lib/server/consent.js';
 import { deviceCodeCookie } from '#lib/server/device-code.js';
 import { needsDeviceSignIn } from '#lib/server/device-sign-in.js';
 import { recoveryWaitDays } from '#lib/server/recovery-wait.js';
@@ -119,13 +120,12 @@ export const actions = {
     const own = account === 'own';
     // A child's while that is released (CODE-20).
     if (!own && account !== null && !locals.flags['children-accounts']) error(403);
-    // The sentence the page showed beside the box, never words the browser sends (ADR-0010 §9).
-    const consent =
-      form.get('consent') === 'on'
-        ? { text: m['approve-device.consent'](), language: getLocale() }
-        : undefined;
+    const { consent, consentText } = consentIn(form, m['approve-device.consent']);
     const client = { address: getClientAddress() };
-    const input = { device: form.get('device'), account, consent };
+    const input = {
+      ...{ device: form.get('device'), account },
+      consent: consent ? consentText : undefined,
+    };
     const result = await approveDevice(context, session, input, client);
     // The page says to confirm it's them.
     if (!result.ok && result.error === 'confirm') redirect(303, '/approve-device');

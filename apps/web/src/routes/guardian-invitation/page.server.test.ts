@@ -1,5 +1,5 @@
 import { accountOf, createHousehold, type JobQueue } from '@householdr/application';
-import { managedTestAccount, recordingLogger } from '@householdr/application/testing';
+import { keptConsents, managedTestAccount, recordingLogger } from '@householdr/application/testing';
 import type { PasskeysContext, Session } from '@householdr/auth';
 import {
   addTestChild,
@@ -11,6 +11,8 @@ import {
 } from '@householdr/auth/testing';
 import { isActionFailure, isHttpError, isRedirect } from '@sveltejs/kit';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { m } from '#lib/paraglide/messages.js';
+import { inLanguage } from '#lib/testing.js';
 import { load as children } from '../children/+page.server';
 import * as guardiansPage from '../children/[child]/guardians/+page.server';
 import * as stepDownPage from '../children/[child]/step-down/+page.server';
@@ -69,7 +71,8 @@ const mia = async ({ accountId }: Session) => {
     },
   );
   if (!created.ok) throw new Error('No household');
-  return addTestChild(db, created.householdId, [accountId]);
+  const { householdId } = created;
+  return { child: await addTestChild(db, householdId, [accountId]), householdId };
 };
 
 const cookie = '__Host-householdr.guardian-invitation';
@@ -107,6 +110,8 @@ const browserOf = (session: Session | null, flags: Record<string, boolean> = rel
 const { invite, revoke } = guardiansPage.actions;
 const accept = invitationPage.actions.default;
 const stepDown = stepDownPage.actions.default;
+/** The box ticked on a page in English. */
+const ticked = { consent: 'on', 'shown-in': 'en' };
 
 /** The token of the link `browser` makes for `child`. */
 const tokenOf = async (browser: ReturnType<typeof browserOf>, child: string) => {
@@ -118,7 +123,7 @@ const tokenOf = async (browser: ReturnType<typeof browserOf>, child: string) => 
 describe('a co-guardian', () => {
   it('opens the link, consents and guards the child; then the first one steps down', async () => {
     const [robin, alex] = [await adult(), await adult()];
-    const child = await mia(robin);
+    const { child, householdId } = await mia(robin);
     const theirs = browserOf(robin);
     expect(await theirs.given(guardiansPage.load, { child })).toEqual({
       ...{ name: 'Mia', guardians: [{ name: expect.any(String) as string, me: true }] },
@@ -147,8 +152,18 @@ describe('a co-guardian', () => {
       ...{ waitDays: null, twoFactorOffered: false, confirm: false },
     });
     expect(await invited.given(accept)).toEqual({ status: 400, data: { consent: true } });
-    expect(await invited.given(accept, {}, { consent: 'on' })).toBe(
+    // Nor from a page that doesn't say its language.
+    expect(await invited.given(accept, {}, { consent: 'on' })).toBe(400);
+    // They chose Dutch in another tab while this page was open in English.
+    expect(await inLanguage('nl', () => invited.given(accept, {}, ticked))).toBe(
       '/children?changed=guardian-joined',
+    );
+    // The sentence that was on the page is kept, in its language (ADR-0010 §9).
+    expect(await keptConsents(context.db, householdId)).toContainEqual(
+      expect.objectContaining({
+        language: 'en',
+        text: m['approve-device.consent']({}, { locale: 'en' }),
+      }),
     );
     expect(invited.jar.has(cookie)).toBe(false);
     const page = await invited.given(children);
@@ -168,7 +183,7 @@ describe('a co-guardian', () => {
 
   it('finds a revoked link expired, and forgets it', async () => {
     const [robin, alex] = [await adult(), await adult()];
-    const child = await mia(robin);
+    const { child } = await mia(robin);
     const theirs = browserOf(robin);
     const token = await tokenOf(theirs, child);
     expect(await theirs.given(revoke, { child })).toEqual({ revoked: true });
@@ -180,12 +195,12 @@ describe('a co-guardian', () => {
     }
     const late = browserOf(alex);
     await late.given(GET, { token });
-    expect(await late.given(accept, {}, { consent: 'on' })).toBe('/guardian-invitation');
+    expect(await late.given(accept, {}, ticked)).toBe('/guardian-invitation');
   });
 
   it('reads what is in the way first', async () => {
     const [robin, alex] = [await adult(), await adult({ twoFactor: false })];
-    const child = await mia(robin);
+    const { child } = await mia(robin);
     const token = await tokenOf(browserOf(robin), child);
     const invited = browserOf(alex);
     await invited.given(GET, { token });
@@ -196,12 +211,12 @@ describe('a co-guardian', () => {
     const offered = browserOf(alex, { ...released, 'two-factor': true });
     await offered.given(GET, { token });
     expect(await offered.given(invitationPage.load)).toMatchObject({ twoFactorOffered: true });
-    expect(await invited.given(accept, {}, { consent: 'on' })).toBe('/guardian-invitation');
+    expect(await invited.given(accept, {}, ticked)).toBe('/guardian-invitation');
     later = 11;
     const sam = browserOf(await adult());
     await sam.given(GET, { token });
     expect(await sam.given(invitationPage.load)).toMatchObject({ confirm: true });
-    expect(await sam.given(accept, {}, { consent: 'on' })).toBe('/guardian-invitation');
+    expect(await sam.given(accept, {}, ticked)).toBe('/guardian-invitation');
     const theirs = browserOf(robin);
     expect(await theirs.given(guardiansPage.load, { child })).toMatchObject({ confirm: true });
     expect(await theirs.given(invite, { child })).toBe(`/children/${child}/guardians`);
@@ -209,7 +224,7 @@ describe('a co-guardian', () => {
 
   it('can stop without two factors, and finds the way there (ADR-0010 §9)', async () => {
     const [robin, pending] = [await adult(), await adult({ twoFactor: false })];
-    const child = await mia(robin);
+    const { child } = await mia(robin);
     const theirs = browserOf(pending);
     const guard = 'insert into auth.account_guardians (child_id, guardian_id) values ($1, $2)';
     await context.db.$client.query(guard, [child, pending.accountId]);
@@ -229,7 +244,7 @@ describe('a co-guardian', () => {
 
   it('is nobody else’s to invite, and not there before its release (TEST-4, CODE-20)', async () => {
     const robin = await adult();
-    const child = await mia(robin);
+    const { child } = await mia(robin);
     const other = browserOf(await adult());
     expect(await other.given(guardiansPage.load, { child })).toBe(404);
     expect(await other.given(stepDownPage.load, { child })).toBe(404);

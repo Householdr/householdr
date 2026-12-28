@@ -6,8 +6,8 @@ import {
 import { offersTwoFactor, signedInRecently } from '@householdr/auth';
 import { error, fail, redirect } from '@sveltejs/kit';
 import { m } from '#lib/paraglide/messages.js';
-import { getLocale } from '#lib/paraglide/runtime.js';
 import { authContext } from '#lib/server/auth.js';
+import { consentIn } from '#lib/server/consent.js';
 import { guardianInvitationCookie } from '#lib/server/guardian-invitation-link.js';
 import { recoveryWaitDays } from '#lib/server/recovery-wait.js';
 import type { Actions, PageServerLoad } from './$types';
@@ -52,16 +52,14 @@ export const actions = {
     const { session } = locals;
     if (!session) redirect(303, '/sign-in?next=guardian-invitation');
     const context = await authContext();
-    // The sentence the page showed beside the box, never words the browser sends (ADR-0010 §9).
-    const consentText = { text: m['approve-device.consent'](), language: getLocale() };
+    const { consent, consentText } = consentIn(
+      await request.formData(),
+      m['approve-device.consent'],
+    );
     const recentSignIn = await signedInRecently(context, session);
-    const form = await request.formData();
     const result = await acceptGuardianInvitation(
       { ...context, account: session.accountId, recentSignIn, consentText },
-      {
-        token: cookies.get(guardianInvitationCookie.name),
-        consent: form.get('consent') === 'on',
-      },
+      { token: cookies.get(guardianInvitationCookie.name), consent },
     );
     if (result.ok) {
       cookies.delete(guardianInvitationCookie.name, guardianInvitationCookie.options);

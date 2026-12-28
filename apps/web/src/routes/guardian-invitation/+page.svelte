@@ -6,6 +6,7 @@
   import { Button } from '#lib/components/ui/button/index.js';
   import { enhance } from '#lib/enhance.js';
   import { m } from '#lib/paraglide/messages.js';
+  import { getLocale } from '#lib/paraglide/runtime.js';
   import type { PageProps } from './$types';
 
   let { data, form }: PageProps = $props();
@@ -95,6 +96,7 @@
     {:else}
       <form method="POST" use:enhance class="flex flex-col gap-4">
         <div>
+          <input type="hidden" name="shown-in" value={getLocale()} />
           <!-- Never ticked before they tick it (PRIN-14). -->
           <label class="flex min-h-11 items-start gap-3 py-2">
             <input
