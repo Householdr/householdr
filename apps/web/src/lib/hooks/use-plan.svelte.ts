@@ -9,7 +9,7 @@ import {
   listOf,
   timeOf,
   weekDay,
-  weekdayName,
+  weekdayOn,
 } from '#lib/intl.js';
 import type { ItemOutcome } from '#lib/item-outcome.js';
 import { memberName, memberNames, type Named } from '#lib/member-names.js';
@@ -82,6 +82,8 @@ export interface WeekData {
   members: {
     id: string;
     name: string;
+    /** Whether the reader, a head, acts for them, as they have no account. */
+    actsFor: boolean;
     assignments: (ItemData & { cost: number | null; reason: Reason })[];
   }[];
   unassigned: (ItemData & { cause: UnassignedCause })[];
@@ -125,7 +127,8 @@ export interface ShownItem {
   /** Right after the reader did it, now and then: how it was for them (ADR-0003 §3b). */
   feedback: { completion: string; question: string } | null;
   /**
-   * On the reader's own task, while it can be marked done or once it is: the box that says whether
+   * On the reader's own task, and for a head on one of a member they act for or that nobody has,
+   * while it can be marked done or once it is: the box that says whether
    * it is, which ticks it with one tap or unticks it to undo it, when the reader may (ADR-0006 §4).
    */
   check: {
@@ -134,14 +137,18 @@ export interface ShownItem {
     label: string;
     /** What ticking or unticking it sends; none when the reader may not undo it. */
     action: 'complete' | 'undo' | null;
+    /** Who did it, when that isn't the reader: the member they mark it done for. */
+    doer: string | null;
     /** The completion unticking it undoes. */
     completion: string | null;
   } | null;
+  /** What opens the choices that involve someone else, where there is more than one. */
+  choices: string;
   /**
-   * Marked done here without a connection (ADR-0019 §7), until the plan shows it: whether it was
-   * sent since, and how to take it back, when no box does.
+   * Marked done here without a connection (ADR-0019 §7), until the plan shows it: that it still has
+   * to be sent, or is done since, and how to take it back, when no box does.
    */
-  waiting: { sent: boolean; undo: string | null } | null;
+  waiting: { said: string; undo: string | null } | null;
   /**
    * While it can be marked done: the choice of who did it, starting with its assignee, or the
    * reader for a task nobody has.
@@ -153,6 +160,8 @@ export interface ShownItem {
     /** Why the choice wasn't accepted, which opens it. */
     problem: string | null;
   } | null;
+  /** Whether the reader may move it, also while it is marked done and so isn't offered to be. */
+  mayMove: boolean;
   /**
    * For a head, while it can be moved: the choice of whom to give it to instead, starting with
    * whoever has it, and the version it is moved from (ADR-0006 §2–§3, ADR-0019 §5). Once a rule of
@@ -166,9 +175,15 @@ export interface ShownItem {
   } | null;
   /**
    * While the reader may offer it in a swap: whose it is, and the choice of to whom and for what,
-   * one of their open tasks in the same plan or nothing (ADR-0002 §5).
+   * one of their open tasks in the same plan or nothing, by member (ADR-0002 §5).
    */
-  swap: { from: string; label: string; choices: { value: string; label: string }[] } | null;
+  swap: {
+    from: string;
+    label: string;
+    members: { id: string; name: string; choices: { value: string; label: string }[] }[];
+  } | null;
+  /** Once the reader offered it, until it is answered: to whom, in words. */
+  offered: string | null;
 }
 
 /** A week's plan as the page shows it, all in words. */
@@ -188,8 +203,23 @@ export interface ShownWeek {
    * clarification; ADR-0006 §2).
    */
   redraft: { said: string; week: string } | null;
-  members: { id: string; heading: string; items: ShownItem[] }[];
+  members: ShownMember[];
   unassigned: ShownItem[];
+}
+
+/** What a member does in a week's plan, as the page shows it. */
+export interface ShownMember {
+  id: string;
+  heading: string;
+  /** Whether they are the reader, whose own list is open and comes first. */
+  yours: boolean;
+  /** How many of their tasks are done, or in a draft, how many they have. */
+  progress: string;
+  /** How many of them wait for approval, as far as the reader may know (ADR-0006 §4). */
+  waits: string | null;
+  /** Whether their list is open to begin with: the reader's, and one a form was just sent from. */
+  startsOpen: boolean;
+  items: ShownItem[];
 }
 
 /** Why an occurrence went to someone else, and to the reader (ADR-0001 §7, ADR-0007 §5). */
@@ -203,6 +233,10 @@ const reasons: Record<Reason, { other: (name: string) => string; you: () => stri
     you: m['plan.reason.only-eligible-you'],
   },
   'catching up': { other: () => m['plan.reason.catching-up'](), you: m['plan.reason.catching-up'] },
+  'someone else had it twice': {
+    other: () => m['plan.reason.had-twice'](),
+    you: m['plan.reason.had-twice'],
+  },
   bound: { other: (name) => m['plan.reason.bound']({ name }), you: m['plan.reason.bound-you'] },
   'assigned by head': {
     other: (name) => m['plan.reason.assigned-by-head']({ name }),
@@ -272,9 +306,7 @@ export function usePlan(
         ? m['plan.done-today']()
         : done.when === 'yesterday'
           ? m['plan.done-yesterday']()
-          : m['plan.done-on']({
-              weekday: weekdayName(Temporal.PlainDate.from(done.day).dayOfWeek, locale),
-            });
+          : m['plan.done-on']({ weekday: weekdayOn(done.day, locale) });
     // The sentence around the day, so the day alone carries the tooltip.
     const sentence =
       done.at === null
@@ -315,7 +347,7 @@ export function usePlan(
       id: member,
       name: member === you ? m['household.you']({ name }) : name,
     }));
-    const item = (row: ItemData, assignee: string | null) => {
+    const item = (row: ItemData, assignee: string | null, actsFor: boolean) => {
       // A task from an earlier week, carried over or floating on, can be done any day of this one:
       // its own date, in a week gone by, would only confuse (ADR-0002 §2, ADR-0004 §4).
       const earlier = row.date < week.start;
@@ -328,7 +360,13 @@ export function usePlan(
           : undefined;
       const label = m['plan.done-label']({ task: row.task, day });
       const kept = !row.completion && offline.has(row.occurrence);
-      const check: ShownItem['check'] = !own
+      const offer = row.swappable && data().swaps.find((swap) => swap.give === row.id);
+      const offeredTo = offer && people.find((person) => person.id === offer.to.id);
+      // One tap for the reader's own, and for a head also for someone who can't do it themselves, and
+      // to pick up what nobody has (ADR-0006 §4).
+      const direct = own || actsFor;
+      const doer = own ? null : assignee;
+      const check: ShownItem['check'] = !direct
         ? null
         : row.completion
           ? {
@@ -336,9 +374,10 @@ export function usePlan(
               label,
               action: row.completion.mayUndo ? 'undo' : null,
               completion: row.completion.id,
+              doer,
             }
           : row.completable
-            ? { checked: kept, label, action: 'complete', completion: null }
+            ? { checked: kept, label, action: 'complete', completion: null, doer }
             : null;
       return {
         id: row.id,
@@ -361,16 +400,19 @@ export function usePlan(
               }
             : null,
         check,
+        choices: own ? m['plan.someone-else']() : m['plan.choose-who'](),
         waiting: kept
           ? {
-              sent: !offline.waits(row.occurrence),
+              said: offline.waits(row.occurrence)
+                ? m['plan.waiting']()
+                : m['plan.completed']({ task: row.task }),
               undo: check ? null : m['plan.undo-label']({ task: row.task, day }),
             }
           : null,
         complete:
           row.completable && !kept
             ? {
-                summary: own ? m['plan.done-with-others']() : m['plan.mark-done'](),
+                summary: direct ? m['plan.done-with-others']() : m['plan.mark-done'](),
                 label: m['plan.mark-done-label']({ task: row.task, day }),
                 choices: people.map((person) => ({
                   ...person,
@@ -379,33 +421,42 @@ export function usePlan(
                 problem: choiceProblem(row.occurrence),
               }
             : null,
-        move: row.move && {
-          label: m['plan.move-label']({ task: row.task, day }),
-          version: row.move.version,
-          choices: people.map((person) => ({ ...person, checked: person.id === assignee })),
-          warning:
-            warned && last?.rule
-              ? {
-                  member: warned.id,
-                  said: rulesSaid[last.rule]({ task: row.task, name: warned.name }),
-                  button: m['plan.move-anyway']({ name: warned.name }),
-                  label: m['plan.move-anyway-label']({ name: warned.name, task: row.task, day }),
-                }
-              : null,
-        },
+        mayMove: row.move !== null,
+        // Marked done, sent or not, it isn't offered to anyone else, so sending it folds nothing away.
+        move:
+          row.move && !kept
+            ? {
+                label: m['plan.move-label']({ task: row.task, day }),
+                version: row.move.version,
+                choices: people.map((person) => ({ ...person, checked: person.id === assignee })),
+                warning:
+                  warned && last?.rule
+                    ? {
+                        member: warned.id,
+                        said: rulesSaid[last.rule]({ task: row.task, name: warned.name }),
+                        button: m['plan.move-anyway']({ name: warned.name }),
+                        label: m['plan.move-anyway-label']({
+                          name: warned.name,
+                          task: row.task,
+                          day,
+                        }),
+                      }
+                    : null,
+              }
+            : null,
         swap:
-          row.swappable && assignee !== null
+          row.swappable && !kept && assignee !== null && !offer
             ? {
                 from: assignee,
                 label: m['plan.swap-label']({ task: row.task, day }),
-                choices: week.members
+                members: week.members
                   .filter((member) => member.id !== assignee)
-                  .flatMap((member) => {
+                  .map((member) => {
                     const name = people.find((person) => person.id === member.id)?.name ?? '';
-                    return [
+                    const choices = [
                       { value: `${member.id}:`, label: m['plan.swap-hand-off']({ name }) },
                       ...member.assignments
-                        .filter((a) => a.completion === null)
+                        .filter((a) => a.completion === null && !offline.has(a.occurrence))
                         .map((a) => ({
                           value: `${member.id}:${a.id}`,
                           label: m['plan.swap-trade']({
@@ -415,9 +466,11 @@ export function usePlan(
                           }),
                         })),
                     ];
+                    return { id: member.id, name, choices };
                   }),
               }
             : null,
+        offered: offeredTo ? m['plan.swap-offered']({ name: offeredTo.name }) : null,
       };
     };
     return {
@@ -452,18 +505,37 @@ export function usePlan(
           : null,
       members: week.members.map((member) => {
         const yours = member.id === you;
+        const last = outcome();
+        const { length: count } = member.assignments;
+        const completions = member.assignments.flatMap(({ completion }) => completion ?? []);
+        // Done as well, though the plan's own data doesn't have it yet (ADR-0019 §7).
+        const sent = member.assignments.filter(
+          (a) => !a.completion && offline.has(a.occurrence) && !offline.waits(a.occurrence),
+        ).length;
+        const waiting = completions.filter(({ waits }) => waits).length;
         return {
           id: member.id,
           heading: yours ? m['household.you']({ name: member.name }) : member.name,
+          yours,
+          progress: draft
+            ? m['plan.list-tasks']({ count })
+            : m['plan.list-done']({ done: completions.length + sent, count }),
+          waits: waiting > 0 ? m['plan.list-waits']({ count: waiting }) : null,
+          // Without JavaScript the page is another one after each form, which shows what it did.
+          startsOpen:
+            yours ||
+            member.assignments.some((a) =>
+              last?.assignment ? a.id === last.assignment : a.occurrence === last?.occurrence,
+            ),
           items: member.assignments.map((a) => ({
-            ...item(a, member.id),
+            ...item(a, member.id, member.actsFor),
             points: a.cost === null ? null : m['plan.points']({ count: Math.round(a.cost) }),
             why: yours ? reasons[a.reason].you() : reasons[a.reason].other(member.name),
           })),
         };
       }),
       unassigned: week.unassigned.map((u) => ({
-        ...item(u, null),
+        ...item(u, null, true),
         points: null,
         why: causes[u.cause](),
       })),
@@ -572,7 +644,7 @@ export function usePlan(
     if (last.problem !== 'not-for-them') return m['plan.not-completable']({ task });
     const people = weeks.flatMap((week) => week.members);
     // Whoever may move it can still have it done by them (ADR-0001 §7, clarification).
-    return !itemOf(last.occurrence ?? '')?.move
+    return !itemOf(last.occurrence ?? '')?.mayMove
       ? m['plan.pick-up-not-for-you']({ task })
       : m['plan.pick-up-not-for']({
           task,
@@ -601,10 +673,18 @@ export function usePlan(
     return true;
   };
 
-  /** Moves the focus to the first of `targets`, by id, that is there. */
+  /**
+   * Moves the focus to the first of `targets`, by id, that is there, and opens what it is folded in,
+   * such as the list of the member a task was moved to.
+   */
   const focusFirst = async (targets: readonly string[]) => {
     await tick();
     const target = targets.map((id) => document.getElementById(id)).find((found) => found);
+    // A summary shows while its own part is closed.
+    const within = target?.matches('summary') ? target.parentElement : target;
+    for (let part = within?.parentElement; part; part = part.parentElement) {
+      if (part instanceof HTMLDetailsElement) part.open = true;
+    }
     target?.focus();
   };
 
@@ -642,6 +722,10 @@ export function usePlan(
     },
     get weeks() {
       return weeks;
+    },
+    /** The id of the heading of next week's draft, below this week's plan, for a head to publish. */
+    get nextDraft() {
+      return weeks.slice(1).find(({ publish }) => publish)?.id;
     },
     get swaps() {
       return swaps;

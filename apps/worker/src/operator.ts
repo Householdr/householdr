@@ -6,6 +6,8 @@ import { systemClock } from '@householdr/adapters';
 import {
   closePausedHousehold,
   connect,
+  defaultFlags,
+  deleteProfileByOperator,
   inviteHeadAgain,
   jobQueue,
   type Clock,
@@ -20,7 +22,7 @@ import {
   signOutEveryone,
   suspendAccount,
 } from '@householdr/auth';
-import { templateName } from './template-names';
+import { templateNames } from './template-names';
 
 const usage = `Usage:
   suspend <account> --reason <taken-over|lost-access|misuse> --case <number> [--confirm]
@@ -30,9 +32,11 @@ const usage = `Usage:
   leave <suspended account> --household <id> [--show-name] [--confirm]
   delete <suspended account> [--show-name] [--confirm]
   data <suspended account>
+  delete-profile --household <id> --member <id> [--confirm]
   sign-out-everyone [--confirm]
 <account> is --account <id> or --email <address>, one of the two.
-Without --confirm, suspend, close, leave, delete and sign-out-everyone only show what they would do.`;
+Without --confirm, suspend, close, leave, delete, delete-profile and sign-out-everyone only show what
+they would do.`;
 
 /** What a command prints, and whether it did what was asked. */
 interface Answer {
@@ -66,6 +70,7 @@ export async function operate(context: OperatorContext, args: string[]): Promise
         reason: { type: 'string' },
         case: { type: 'string' },
         household: { type: 'string' },
+        member: { type: 'string' },
         'show-name': { type: 'boolean', default: false },
         confirm: { type: 'boolean', default: false },
       },
@@ -96,10 +101,15 @@ export async function operate(context: OperatorContext, args: string[]): Promise
     };
   }
   if (command === 'close') return close(context, values);
+  if (command === 'delete-profile') return deleteProfile(context, values);
   if (command === 'leave' || command === 'delete') return end(context, command, values);
   if (command === 'sign-out-everyone') return signOutAll(context, values);
   if (command === 'data') {
-    const result = await exportForSuspended({ ...context, templateName }, values);
+    const result = await exportForSuspended(
+      // In English, as this program doesn't wait for a flag server.
+      { ...context, templateName: templateNames(defaultFlags) },
+      values,
+    );
     return result.ok
       ? { ok: true, lines: [JSON.stringify(result.data, null, 2)] }
       : refused(`Refused: ${result.error}`);
@@ -124,18 +134,45 @@ async function close(
   };
 }
 
+/** Deletes the profile of someone who has no account and objects to it (ADR-0012 §6). */
+async function deleteProfile(
+  context: OperatorContext,
+  { household, member, confirm }: { household?: string; member?: string; confirm: boolean },
+): Promise<Answer> {
+  const result = await deleteProfileByOperator(
+    context,
+    { household, member },
+    { preview: !confirm },
+  );
+  if (!result.ok) return refused(`Refused: ${result.error}`);
+  const { former, hadAccount, consents, guardians } = result;
+  return {
+    ok: true,
+    lines: [
+      `${confirm ? 'Deleted' : 'Would delete'}: profile ${String(member)}`,
+      `- ${String(household)}: ${former ? 'former' : 'current'} member${hadAccount ? ', had an account before' : ''}`,
+      ...(consents > 0 ? [`Consent records kept for a year: ${String(consents)}`] : []),
+      ...(guardians.length > 0 ? [`Guardians with a say: ${guardians.join(' ')}`] : []),
+      ...(confirm ? [] : ['Nothing has changed. Add --confirm to do it.']),
+    ],
+  };
+}
+
 /** Signs everyone out (ADR-0017 §11), so it refuses whatever names one account or household. */
 async function signOutAll(
   context: OperatorContext,
   { confirm, 'show-name': showName, ...named }: { confirm: boolean; 'show-name': boolean },
 ): Promise<Answer> {
   if (showName || Object.values(named).some((value) => value !== undefined)) return refused(usage);
-  const { sessions, deviceRequests } = await signOutEveryone(context, { preview: !confirm });
+  const { sessions, deviceRequests, calendarAddresses } = await signOutEveryone(context, {
+    preview: !confirm,
+  });
   return {
     ok: true,
     lines: [
       `${confirm ? 'Signed out' : 'Would sign out'}: everyone`,
       `Sessions: ${String(sessions)}, requests to sign in a new device: ${String(deviceRequests)}`,
+      `Calendar addresses: ${String(calendarAddresses)}`,
       ...(confirm ? [] : ['Nothing has changed. Add --confirm to do it.']),
     ],
   };

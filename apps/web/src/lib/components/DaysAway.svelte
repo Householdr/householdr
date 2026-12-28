@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { enhance } from '$app/forms';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { Input } from '#lib/components/ui/input/index.js';
   import { Label } from '#lib/components/ui/label/index.js';
+  import { enhance } from '#lib/enhance.js';
   import { useAbsences } from '#lib/hooks/use-absences.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
   import type { AbsenceField } from '@householdr/application';
@@ -55,8 +55,6 @@
   } = $props();
 
   const absences = useAbsences(() => locale);
-  /** The heading, which takes the focus once a removed period takes its button with it. */
-  let headingElement = $state<HTMLElement>();
 
   /** The form's fields, in order, each with its label, its problem in words, and its id's start. */
   const fields: { name: AbsenceField; label: () => string; problem: () => string; id: string }[] = [
@@ -75,12 +73,7 @@
   ];
 </script>
 
-<h2
-  id="away-{owner}"
-  tabindex="-1"
-  bind:this={headingElement}
-  class="text-lg font-semibold wrap-break-word"
->
+<h2 id="away-{owner}" class="text-lg font-semibold wrap-break-word">
   {heading}
 </h2>
 {#if intro}
@@ -103,11 +96,7 @@
           <dd><time datetime={period.to}>{absences.day(period.to)}</time></dd>
         </dl>
         {#if mayManage}
-          <form
-            method="POST"
-            action={actions.remove}
-            use:enhance={absences.removeThenFocus(() => headingElement)}
-          >
+          <form method="POST" action={actions.remove} use:enhance>
             <input type="hidden" name={actions.removing} value={period.id} />
             <input type="hidden" name="member" value={owner} />
             <Button type="submit" variant="outline" aria-describedby="days-{period.id}">

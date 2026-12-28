@@ -14,8 +14,9 @@ import {
   type NotificationPreferences,
   type QuietHours,
 } from '@householdr/domain';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import * as v from 'valibot';
+import type { Clock } from '../ports';
 
 /** What an account's own settings need: the database, and the account signed in. */
 export interface AccountContext {
@@ -49,6 +50,7 @@ const fields = v.object({
   quietStart: timeOfDay,
   quietEnd: timeOfDay,
   emailFallback: v.boolean(),
+  weekSummary: v.boolean(),
   version: v.pipe(v.number(), v.integer(), v.minValue(0)),
 });
 
@@ -104,6 +106,9 @@ export async function savedOf(
     channels: channelsWith(row.channels),
     quietHours: quietHoursOf(row),
     emailFallback: row.emailFallback,
+    weekSummarySince:
+      row.weekSummarySince &&
+      Temporal.Instant.fromEpochMilliseconds(row.weekSummarySince.getTime()),
     version: row.version,
   };
 }
@@ -113,7 +118,8 @@ type NotificationPreferencesResult =
 
 /**
  * The account's notification preferences, for its settings page (ADR-0014 §3, clarifications): a
- * channel for each category, quiet hours and the e-mail fallback, the defaults until it chooses.
+ * channel for each category, quiet hours, the e-mail fallback and the weekly summary, the defaults
+ * until it chooses.
  */
 export async function notificationPreferencesOf(
   context: AccountContext,
@@ -133,10 +139,10 @@ type ChangeNotificationPreferencesResult =
 /**
  * Saves the account's notification preferences from the version its form was loaded with
  * (ADR-0014 §3, ADR-0019 §5). They are the account's, apart from any household, so a member of two
- * households sets them once.
+ * households sets them once. Of the weekly summary, it keeps since when it is on.
  */
 export async function changeNotificationPreferences(
-  context: AccountContext,
+  context: AccountContext & { clock: Clock },
   input: unknown,
 ): Promise<ChangeNotificationPreferencesResult> {
   if (!mayChoose(context)) return { ok: false, error: 'not-allowed' };
@@ -145,7 +151,8 @@ export async function changeNotificationPreferences(
     const keys = parsed.issues.map(({ path }) => path?.[0]?.key).filter(isField);
     return { ok: false, error: 'invalid', fields: [...new Set(keys)] };
   }
-  const { version, quietStart, quietEnd, emailFallback, ...channels } = parsed.output;
+  const { version, quietStart, quietEnd, emailFallback, weekSummary, ...channels } = parsed.output;
+  const now = new Date(context.clock.now().epochMilliseconds);
   const minutes = (time: Temporal.PlainTime) => time.toString({ smallestUnit: 'minute' });
   const values = {
     channels,
@@ -159,12 +166,23 @@ export async function changeNotificationPreferences(
       ? // The first save: unless another device saved first.
         await context.db
           .insert(notificationPreferences)
-          .values({ accountId: context.account, ...values, version: 1 })
+          .values({
+            accountId: context.account,
+            ...values,
+            weekSummarySince: weekSummary ? now : null,
+            version: 1,
+          })
           .onConflictDoNothing()
           .returning({ version: notificationPreferences.version })
       : await context.db
           .update(notificationPreferences)
-          .set({ ...values, version: nextVersion(table) })
+          .set({
+            ...values,
+            weekSummarySince: weekSummary
+              ? sql`coalesce(${notificationPreferences.weekSummarySince}, ${now})`
+              : null,
+            version: nextVersion(table),
+          })
           .where(atVersion(table, context.account, version))
           .returning({ version: notificationPreferences.version });
   if (saved.length > 0) return { ok: true };

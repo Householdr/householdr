@@ -2,6 +2,7 @@ import {
   assignments,
   comparisons,
   members,
+  occurrences,
   tasks,
   unavailabilities,
   type Database,
@@ -75,10 +76,9 @@ const window = (h: PlannedHousehold, task: string, date: string, start: string, 
     const plan = await h.plan(week);
     const row = plan?.rows.find((r) => r.task === task && r.date === date);
     if (!row) throw new Error(`No ${task} on ${date}`);
-    await tx
-      .update(assignments)
-      .set({ windowStart: new Date(start), windowEnd: new Date(end) })
-      .where(eq(assignments.occurrenceId, row.occurrence));
+    const set = { windowStart: new Date(start), windowEnd: new Date(end) };
+    await tx.update(occurrences).set(set).where(eq(occurrences.id, row.occurrence));
+    await tx.update(assignments).set(set).where(eq(assignments.occurrenceId, row.occurrence));
   });
 
 /** Adds Sam, an adult who joined before the plan was drafted, and returns their id. */
@@ -162,11 +162,11 @@ describe('re-allocation when a member can’t (ADR-0005 §3)', () => {
 
   it('leaves what they can still do later in the week with them', async () => {
     const h = await published();
-    // Bringing the bin in tonight can't wait; the rest can be done from tomorrow.
+    // Tonight's windows and today's dishes can't wait; the other days' dishes can (ADR-0038 §2).
     await window(h, 'Windows', '2026-10-08', '2026-10-08T16:00:00Z', '2026-10-08T20:00:00Z');
     expect(await cant(h, '2026-10-08')).toEqual({ ok: true });
     expect(await whoHas(h)).toEqual([
-      'Dishes 2026-10-08: Alex (lowest relative load)',
+      'Dishes 2026-10-08: Robin (re-allocated: member unavailable)',
       'Windows 2026-10-08: Robin (re-allocated: member unavailable)',
       'Dishes 2026-10-09: Alex (lowest relative load)',
       'Dishes 2026-10-10: Alex (lowest relative load)',

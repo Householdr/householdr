@@ -51,10 +51,10 @@ async function send({ action, body }: Waiting): Promise<ActionResult | null> {
 /**
  * Keeps the tasks someone marks done without a connection, and sends them once there is one
  * (ADR-0019 §7, clarification). They are only in the open page's memory: nothing is stored on the
- * device, and leaving the page forgets them, which it asks about first, as the browser does before
- * closing it, where it can. `page` is its data, as each load of it means that the server can be
- * reached. Live updates load the page only once they are sent, when it is free; it does so itself
- * only while they are off.
+ * device, and leaving the page or signing out forgets them, which it asks about first, as the browser
+ * does before closing it, where it can. `page` is its data, as each load of it means that the server
+ * can be reached. Live updates load the page only once they are sent, when it is free; it does so
+ * itself only while they are off.
  */
 export function useOfflineCompletions(
   page: () => {
@@ -106,14 +106,16 @@ export function useOfflineCompletions(
         queue.set(occurrence, entry);
         continue;
       }
-      if (result.type === 'success') {
+      const outcome = result.type === 'failure' ? (result.data as ItemOutcome) : {};
+      const success = result.type === 'success';
+      // Done, by them or by someone else before: it stays so until the page's own data tells.
+      if (success || outcome.problem === 'already-done') {
         queue.set(occurrence, { ...entry, state: 'sent' });
-        done.push(entry.task);
       } else {
         queue.delete(occurrence);
-        const outcome = result.type === 'failure' ? (result.data as ItemOutcome) : {};
-        not.push({ task: entry.task, outcome });
       }
+      if (success) done.push(entry.task);
+      else not.push({ task: entry.task, outcome });
     }
     sending = false;
     // What the last round came to stays until there is something new to say.
@@ -143,6 +145,21 @@ export function useOfflineCompletions(
     };
     window.addEventListener('online', online, { signal });
     document.addEventListener('visibilitychange', () => void flush(), { signal });
+    // Signing out is sent before the page is left, so the question comes before that.
+    window.addEventListener(
+      'submit',
+      (event) => {
+        const signsOut = (event.target as HTMLElement).matches('form[action$="?/signOut"]');
+        if (!signsOut || !anyWaits()) return;
+        if (confirm(m['plan.leave']())) {
+          queue.clear();
+        } else {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+        }
+      },
+      { capture: true, signal },
+    );
     const trying = setInterval(() => void flush(), tryAgain);
     return () => {
       clearTimeout(again);
@@ -161,7 +178,7 @@ export function useOfflineCompletions(
     applyAction({ type: 'success', status: 200, location: location.href, data: { ...data } });
 
   return {
-    /** Whether task `occurrence` waits to be sent, or for the page to show that it was. */
+    /** Whether task `occurrence` waits to be sent, or for the page to show that it is done. */
     has: (occurrence: string) => queue.has(occurrence),
     /** Whether task `occurrence` still waits to be sent. */
     waits,

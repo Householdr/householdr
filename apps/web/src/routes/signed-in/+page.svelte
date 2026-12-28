@@ -1,7 +1,9 @@
 <script lang="ts">
-  import { enhance } from '$app/forms';
   import { resolve } from '$app/paths';
+  import { page } from '$app/state';
+  import { afterSignIn } from '#lib/after-sign-in.js';
   import { Button } from '#lib/components/ui/button/index.js';
+  import { enhance } from '#lib/enhance.js';
   import { usePasskeys } from '#lib/hooks/use-passkeys.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
   import type { PageProps } from './$types';
@@ -17,7 +19,7 @@
 <main class="mx-auto flex w-full max-w-sm flex-col gap-6 px-4 py-12">
   <h1 class="text-2xl font-semibold">{m['signed-in.title']()}</h1>
   <p class="wrap-anywhere">{m['signed-in.account']({ email: data.email })}</p>
-  <Button href={resolve('/')} class="w-full">{m['signed-in.continue']()}</Button>
+  <Button href={afterSignIn(page.url)} class="w-full">{m['signed-in.continue']()}</Button>
 
   <section aria-labelledby="not-you" class="flex flex-col gap-4">
     <h2 id="not-you" class="text-lg font-semibold">{m['signed-in.not-you']()}</h2>

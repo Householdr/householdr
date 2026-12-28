@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
+import { sql } from 'drizzle-orm';
 import pg from 'pg';
 import { changesChannel } from './changes';
 import { database, refuseBypass, type Database } from './connection';
@@ -64,7 +65,10 @@ export async function testDatabase({ migrated = true } = {}) {
   };
   const ownerConnection = connectAs(testRoles.owner);
   const owner = database(ownerConnection.pool);
-  if (migrated) await migrate(owner, testRoles.app);
+  if (migrated) {
+    await migrate(owner, testRoles.app);
+    await steadyQueueClock(owner);
+  }
   const app = connectAs(testRoles.app);
   await refuseBypass(app.pool);
   return {
@@ -89,6 +93,25 @@ export async function testDatabase({ migrated = true } = {}) {
       }
     },
   };
+}
+
+/**
+ * Has the job queue read a clock that never goes back. WSL2's does, by up to a second or so every
+ * 30 seconds (README): a job sent just before that is due only later, so a test that fetches it at
+ * once doesn't find it.
+ */
+async function steadyQueueClock(owner: Database) {
+  await owner.execute(sql`create sequence pgboss.latest_microsecond`);
+  await owner.execute(
+    sql.raw(`grant select, update on sequence pgboss.latest_microsecond to ${testRoles.app}`),
+  );
+  await owner.execute(sql`
+    create or replace function pgboss.job_now() returns timestamp with time zone as $$
+      select timestamptz 'epoch' + interval '1 microsecond' * setval(
+        'pgboss.latest_microsecond',
+        greatest(last_value, (extract(epoch from now()) * 1000000)::bigint)
+      ) from pgboss.latest_microsecond
+    $$ language sql stable`);
 }
 
 /**

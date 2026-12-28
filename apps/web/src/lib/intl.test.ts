@@ -7,6 +7,7 @@ import {
   formattingLocale,
   fullDay,
   timeZoneName,
+  weekdayOn,
 } from './intl';
 
 // 8 October 2026, 10:00 in Brussels.
@@ -49,6 +50,12 @@ describe('the locale values are written in (ADR-0008 §6)', () => {
   it('writes a day in full, as a vague day’s tooltip does (ADR-0008 §6, clarification)', () => {
     expect(fullDay('2026-10-08', 'en-BE')).toBe('Thursday, 8 October 2026');
     expect(fullDay('2026-10-08', 'nl-BE')).toBe('donderdag 8 oktober 2026');
+  });
+
+  it('names the weekday of a day, whatever the time zone it is read in', () => {
+    expect(weekdayOn('2026-10-05', 'en-BE')).toBe('Monday');
+    expect(weekdayOn('2026-10-11', 'en-BE')).toBe('Sunday');
+    expect(weekdayOn('2026-10-11', 'nl-BE')).toBe('zondag');
   });
 
   it('writes a set time as its weekday and time of day, as a fixed task’s window (ADR-0004 §4)', () => {

@@ -1,5 +1,6 @@
 import type { BreachCheck } from '@householdr/adapters';
 import type { Logger } from '@householdr/application';
+import { isCommonPassword } from './common-passwords';
 
 /**
  * Why a new password is too short or too long, if it is: at least 12 characters and at most 128
@@ -13,13 +14,15 @@ export function passwordLengthProblem(password: string): 'too-short' | 'too-long
 }
 
 /**
- * Whether a new password is in a known breach (ADR-0010 §2), where the check is on. Unchecked, a
+ * Whether a new password is among the most used ones, which is always checked, or in a known breach
+ * (ADR-0010 §2, clarification), where that check is on. If the breaches can't be reached, the
  * password is accepted; the miss is logged with nothing about whose it is (§2, clarification).
  */
 export async function passwordBreached(
   context: { checkBreach?: (password: string) => Promise<BreachCheck>; logger: Logger },
   password: string,
 ): Promise<boolean> {
+  if (isCommonPassword(password)) return true;
   if (!context.checkBreach) return false;
   const breach = await context.checkBreach(password);
   if (breach === 'unknown') context.logger.warn('password.breach-check-missed');

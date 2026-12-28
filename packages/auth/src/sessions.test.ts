@@ -1,10 +1,13 @@
+import { lockWaits, recordingLogger } from '@householdr/application/testing';
 import { accounts, pushSubscriptions, sessions } from '@householdr/db';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Cookie } from './cookies';
+import { confirmWithPassword } from './passkeys';
 import {
   currentSession,
   deleteExpiredSessions,
+  replaceSession,
   sessionCookie,
   sessionStands,
   signedInDevices,
@@ -15,7 +18,15 @@ import {
 } from './sessions';
 import { signInWithPassword } from './sign-in';
 import { suspendAccount } from './suspension';
-import { createTestAccount, testSignInContext } from './testing';
+import {
+  addTestPush,
+  createTestAccount,
+  giveTestCalendar,
+  testPasswordFactor,
+  testPushes,
+  testSignInContext,
+  turnOnTestTwoFactor,
+} from './testing';
 
 // The sessions of an account, as the request hook and the security page use them (ADR-0010 §6), on
 // a real database (TEST-11).
@@ -59,6 +70,44 @@ const signIn = async (email: string, userAgent = firefox) => {
 
 const exists = async (session: Session) =>
   (await test.context.db.select().from(sessions).where(eq(sessions.id, session.id))).length > 0;
+
+describe('replaceSession (ADR-0014 §7, clarification)', () => {
+  it('waits for a reset that ends every session, and leaves nothing of either', async () => {
+    const email = await newAccount();
+    const { session: old } = await signIn(email);
+    const { session: started, cookies } = await signIn(email);
+    await addTestPush(test.context.db, old);
+    // A reset holds the account and ends all its sessions, as the new one is about to take over.
+    const reset = await test.context.db.$client.connect();
+    let replacing;
+    try {
+      await reset.query('begin');
+      await reset.query('select from auth.accounts where id = $1 for update', [old.accountId]);
+      replacing = replaceSession(test.context, old, cookies);
+      await expect.poll(() => lockWaits(test.context.db), { timeout: 4_000 }).toBe(1);
+      await reset.query('delete from auth.sessions where user_id = $1', [old.accountId]);
+      await reset.query('commit');
+    } finally {
+      // Never back into the pool, in case its transaction is still open.
+      reset.release(true);
+    }
+    await replacing;
+    expect(await exists(old)).toBe(false);
+    expect(await exists(started)).toBe(false);
+    expect(await testPushes(test.context.db, old)).toEqual([]);
+  });
+
+  it('ends push with the old session if the new one ended already', async () => {
+    const email = await newAccount();
+    const { session: old } = await signIn(email);
+    const { session: started, cookies } = await signIn(email);
+    await addTestPush(test.context.db, old);
+    await signOut(test.context, started);
+    await replaceSession(test.context, old, cookies);
+    expect(await exists(old)).toBe(false);
+    expect(await testPushes(test.context.db, old)).toEqual([]);
+  });
+});
 
 describe('sessionStands (ADR-0019 §1)', () => {
   /** When the session ends, which looking never moves. */
@@ -140,6 +189,109 @@ describe('currentSession (ADR-0010 §6)', () => {
     });
   });
 
+  describe('at most a year after it started (ADR-0037 §2)', () => {
+    const hour = 3_600_000;
+    const day = 24 * hour;
+    /**
+     * A session started `days` ago by the library's real time and last used yesterday, looked up
+     * with its cookie: what that gives, and what the row says then.
+     */
+    const usedAfter = async (days: number, { lastUsed = 25 * hour, ends = 2 * day } = {}) => {
+      const signedIn = await signIn(await newAccount());
+      const row = eq(sessions.id, signedIn.session.id);
+      const createdAt = new Date(Date.now() - days * day);
+      await test.context.db
+        .update(sessions)
+        .set({
+          createdAt,
+          updatedAt: new Date(Date.now() - lastUsed),
+          expiresAt: new Date(Date.now() + ends),
+        })
+        .where(row);
+      const found = await currentSession(test.context.auth, cookieHeader(signedIn.cookies));
+      const [kept] = await test.context.db.select().from(sessions).where(row);
+      return { ...signedIn, found, kept, lasts: Number(kept?.expiresAt) - createdAt.getTime() };
+    };
+
+    it('lasts 30 days more while that is within the year', async () => {
+      const { found, lasts } = await usedAfter(300);
+      expect(found.cookies).toMatchObject([{ options: { maxAge: 30 * 24 * 60 * 60 } }]);
+      expect(Math.round(lasts / hour)).toBe(330 * 24);
+    });
+
+    it('lasts no longer than the year, and its cookie as long', async () => {
+      const { session, cookies, found, lasts } = await usedAfter(350);
+      expect(found.session).toEqual(session);
+      expect(lasts).toBe(365 * day);
+      expect(found.cookies).toEqual([
+        {
+          ...cookies[0],
+          options: { ...cookies[0]?.options, maxAge: expect.any(Number) as number },
+        },
+      ]);
+      const maxAge = found.cookies[0]?.options.maxAge ?? 0;
+      expect(Math.abs(maxAge - 15 * 24 * 60 * 60)).toBeLessThan(60);
+    });
+
+    it('is written once a day in its last days too, for the day it was last used', async () => {
+      const full = await usedAfter(350, { ends: 15 * day });
+      expect(full.lasts).toBe(365 * day);
+      expect(Date.now() - Number(full.kept?.updatedAt)).toBeLessThan(hour);
+      const again = await currentSession(test.context.auth, cookieHeader(full.cookies));
+      expect(again).toEqual({ session: full.session, cookies: [] });
+    });
+
+    it('has ended after it, for every way of asking', async () => {
+      const { session, found, kept } = await usedAfter(350);
+      const [cookie] = found.cookies;
+      if (!cookie || !kept) throw new Error('Not extended');
+      // Time passes for the row: the year is over now.
+      await test.context.db
+        .update(sessions)
+        .set({
+          createdAt: new Date(kept.createdAt.getTime() - 15 * day),
+          expiresAt: new Date(kept.expiresAt.getTime() - 15 * day),
+        })
+        .where(eq(sessions.id, session.id));
+      const now = { ...test.context, clock: { now: () => Temporal.Now.instant() } };
+      expect(await sessionStands(now, session)).toBe(false);
+      expect(await signedInDevices(now, session)).toEqual([]);
+      const later = await currentSession(test.context.auth, cookieHeader([cookie]));
+      expect(later.session).toBeNull();
+      expect(later.cookies[0]).toMatchObject({ name: sessionCookie, options: { maxAge: 0 } });
+    });
+
+    it('keeps its year when turning two-factor on puts another session in its place', async () => {
+      const { session, cookies, kept } = await usedAfter(350);
+      const [cookie] = cookies;
+      if (!cookie) throw new Error('No cookie');
+      const context = { ...test.context, logger: recordingLogger() };
+      const factor = testPasswordFactor(password);
+      const { session: next } = await turnOnTestTwoFactor(context, session, cookie, factor);
+      const [row] = await test.context.db.select().from(sessions).where(eq(sessions.id, next.id));
+      expect(row?.id).not.toBe(session.id);
+      expect(row?.expiresAt).toEqual(kept?.expiresAt);
+    });
+
+    it('starts a new year by confirming it’s you, which starts another session', async () => {
+      const { session, cookies } = await usedAfter(350);
+      const client = { address: '192.0.2.1', userAgent: null };
+      const context = { ...test.context, logger: recordingLogger() };
+      const confirmed = await confirmWithPassword(context, session, { password }, client);
+      if (!confirmed.ok) throw new Error(confirmed.error);
+      const { session: next } = await currentSession(
+        test.context.auth,
+        cookieHeader(confirmed.cookies),
+      );
+      const [row] = await test.context.db
+        .select()
+        .from(sessions)
+        .where(eq(sessions.id, next?.id ?? ''));
+      expect(Date.now() - Number(row?.createdAt)).toBeLessThan(hour);
+      expect((await currentSession(test.context.auth, cookieHeader(cookies))).session).toBeNull();
+    });
+  });
+
   it('finds no one once the session has expired', async () => {
     const { session, cookies } = await signIn(await newAccount());
     await test.context.db
@@ -197,11 +349,15 @@ describe('signing devices out (ADR-0010 §6, ADR-0018 §2)', () => {
     const email = await newAccount();
     const phone = await signIn(email, safari);
     const { session } = await signIn(email);
+    const hasCalendar = await giveTestCalendar(test.context.db, session.accountId);
     expect(await signOutDevice(test.context, session, { session: phone.session.id })).toEqual({
       ok: true,
     });
     expect(await exists(phone.session)).toBe(false);
     expect(await exists(session)).toBe(true);
+    // One device’s end says nothing of the calendar’s address (ADR-0041 §2), nor does this one’s.
+    await signOut(test.context, session);
+    expect(await hasCalendar()).toBe(true);
   });
 
   it('never signs out another account’s device', async () => {
@@ -217,13 +373,16 @@ describe('signing devices out (ADR-0010 §6, ADR-0018 §2)', () => {
     });
   });
 
-  it('signs every other device out, and keeps this one', async () => {
+  it('signs every other device out, with the calendar’s address, and keeps this one', async () => {
     const email = await newAccount();
     const phone = await signIn(email, safari);
     const tablet = await signIn(email, safari);
     const { session } = await signIn(email);
     const someoneElse = await signIn(await newAccount());
+    const hasCalendar = await giveTestCalendar(test.context.db, session.accountId);
+    const theirs = await giveTestCalendar(test.context.db, someoneElse.session.accountId);
     await signOutOtherDevices(test.context, session);
+    expect([await hasCalendar(), await theirs()]).toEqual([false, true]);
     expect(await exists(phone.session)).toBe(false);
     expect(await exists(tablet.session)).toBe(false);
     expect(await exists(session)).toBe(true);

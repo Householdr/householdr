@@ -3,6 +3,7 @@ import {
   createHmac,
   generateKeyPairSync,
   randomBytes,
+  randomInt,
   sign,
   type KeyObject,
 } from 'node:crypto';
@@ -27,6 +28,7 @@ import {
   accountEmails,
   accounts,
   assignments,
+  calendarAddresses,
   connect,
   forgetCount,
   households,
@@ -37,13 +39,18 @@ import {
   passkeys,
   plans,
   profileGuardians,
+  pushSubscriptions,
   queueJob,
   recoveryCodes,
   sessions,
+  tasks,
+  twoFactors,
   type Database,
   type JobQueue,
 } from '@householdr/db';
 import { idleQueue, startTestQueue, testDatabase } from '@householdr/db/testing';
+import { createOTP } from '@better-auth/utils/otp';
+import { symmetricEncrypt } from 'better-auth/crypto';
 import { and, eq, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm';
 import {
   forgetAccountEmail,
@@ -56,10 +63,9 @@ import type { Cookie } from './cookies';
 import { counterKeys } from './counter-keys';
 import { factorChallenge, type Factor, type FactorChange } from './factor';
 import { addPasskey, confirmAddingPasskey, passkeyOptions, type PasskeysContext } from './passkeys';
-import { hashOf } from './links';
-import { giveRecoveryCodes } from './recovery-codes';
-import { sessionCookie, type Session } from './sessions';
-import type { Client, SignInContext } from './sign-in';
+import { codeHash, giveRecoveryCodes } from './recovery-codes';
+import { currentSession, sessionCookie, type Session } from './sessions';
+import { signInWithPassword, type Client, type SignInContext } from './sign-in';
 import { suspendAccount } from './suspension';
 import type { TotpKeys } from './totp-keys';
 import { finishTwoFactor, startTwoFactor, type TwoFactorContext } from './two-factor';
@@ -148,16 +154,29 @@ export async function serverDatabase() {
   return { url, close };
 }
 
+/** The secret of the authenticator app of every account `addSecondFactor` is for. */
+const testAppSecret = 'anauthenticatorappsownsecretofit';
+
 /**
  * Adds accounts to the database at `url` from a process other than the server's, such as an
- * end-to-end test's. Until sign-up exists, this is how an account comes to be.
+ * end-to-end test's. Until sign-up exists, this is how an account comes to be. `totpKey` is the
+ * server's own key for two-factor secrets, version 1, for `addSecondFactor`.
  */
-export async function testAccounts(url: string) {
+export async function testAccounts(url: string, totpKey?: string) {
   const { db, close } = await connect(url, (error) => {
     throw error;
   });
   const secret = randomBytes(32).toString('base64');
-  const auth = createAuth({ db, baseUrl: 'http://localhost', secret });
+  const totpKeys = totpKey ? { current: 1, keys: new Map([[1, totpKey]]) } : testTotpKeys();
+  const auth = createAuth({ db, baseUrl: 'http://localhost', secret, totpKeys });
+  const idOf = async (email: string) => {
+    const [account] = await db
+      .select({ id: accounts.id })
+      .from(accounts)
+      .where(eq(accounts.email, email));
+    if (!account) throw new Error('No such account');
+    return account.id;
+  };
   return {
     add: (account: TestAccount) => createTestAccount(auth, account),
     /** Suspends the account at `email`, as the operator's command does (ADR-0018 §8). */
@@ -171,17 +190,40 @@ export async function testAccounts(url: string) {
       if (!result.ok) throw new Error(`Not suspended: ${result.error}`);
     },
     /**
-     * Gives the account at `email` a second factor, as heads need (ADR-0010 §3): a passkey that no
-     * device holds, so it can't sign in.
+     * Turns two-factor on for the account at `email`, as a head with a password needs (ADR-0037 §1),
+     * for the app of `appCode`.
      */
     addSecondFactor: async (email: string) => {
-      const [account] = await db
-        .select({ id: accounts.id })
-        .from(accounts)
-        .where(eq(accounts.email, email));
-      if (!account) throw new Error('No such account');
+      const id = await idOf(email);
+      const { secretConfig } = await auth.$context;
+      const encrypted = (data: string) => symmetricEncrypt({ key: secretConfig, data });
+      const row = { secret: await encrypted(testAppSecret), backupCodes: await encrypted('[]') };
+      await db.transaction(async (tx) => {
+        await tx.insert(twoFactors).values({ ...row, userId: id, verified: true });
+        await tx.update(accounts).set({ twoFactorEnabled: true }).where(eq(accounts.id, id));
+      });
+    },
+    /** The code the app shows now of any account `addSecondFactor` was for: each works once. */
+    appCode: () => createOTP(testAppSecret).totp(),
+    /**
+     * One more recovery code for the account at `email`, to sign in with, and another that is left
+     * then: using the last one shows ten new ones first (ADR-0030 §1).
+     */
+    oneMoreRecoveryCode: async (email: string) => {
+      const accountId = await idOf(email);
+      const newCode = () =>
+        Array.from({ length: 16 }, () => 'ABCDEFGH'.charAt(randomInt(8)))
+          .join('')
+          .replace(/.{4}(?=.)/g, '$&-');
+      const code = newCode();
+      const hashes = await Promise.all([code, newCode()].map((one) => codeHash(accountId, one)));
+      await db.insert(recoveryCodes).values(hashes.map((hash) => ({ accountId, hash })));
+      return code;
+    },
+    /** Gives the account at `email` a passkey that no device holds, so it can't sign in with it. */
+    addPasskey: async (email: string) => {
       await db.insert(passkeys).values({
-        userId: account.id,
+        userId: await idOf(email),
         publicKey: 'a-key-no-device-holds',
         credentialID: randomBytes(16).toString('base64url'),
         counter: 0,
@@ -293,6 +335,9 @@ export async function testAccounts(url: string) {
         name: string;
         duration: number;
         frequency: string;
+        /** How long after it was last done it is due, for `since-last-done` (ADR-0004 §8). */
+        everyCount?: number;
+        everyUnit?: string;
         onMiss?: string;
         /** Its times on its day (ADR-0004 §4), for a task at set times. */
         window?: { from: string; to: string };
@@ -321,6 +366,12 @@ export async function testAccounts(url: string) {
         }),
       });
       if (!result.ok) throw new Error(`No task: ${result.error}`);
+    },
+    /** Moves the one-off task `name` of household `householdId` to a week long over, never planned. */
+    letOneOffPass: async (householdId: string, name: string) => {
+      await inHousehold(db, householdId, (tx) =>
+        tx.update(tasks).set({ once: '2026-01-05', deadline: null }).where(eq(tasks.name, name)),
+      );
     },
     /**
      * Plans an absence for the account at `email` in household `householdId`, both days included,
@@ -472,8 +523,8 @@ export async function testAccounts(url: string) {
     },
     /**
      * Has the worker send the account at `email` its morning e-mail from household `householdId`,
-     * as if what waits for it came an hour ago and the quiet hours it saved ended since (ADR-0014
-     * §5).
+     * as if what waits for it came, and its plan was published, an hour ago, the quiet hours it
+     * saved ended since, and any weekly summary was chosen before (ADR-0014 §2, §5).
      */
     sendMorningEmail: async (householdId: string, email: string) => {
       const now = Temporal.Now.zonedDateTimeISO('Europe/Brussels');
@@ -490,6 +541,15 @@ export async function testAccounts(url: string) {
         .where(eq(notificationPreferences.accountId, account.id))
         .returning();
       if (saved.length === 0) throw new Error('No saved settings');
+      await db
+        .update(notificationPreferences)
+        .set({ weekSummarySince: new Date(now.subtract({ hours: 2 }).epochMilliseconds) })
+        .where(
+          and(
+            eq(notificationPreferences.accountId, account.id),
+            isNotNull(notificationPreferences.weekSummarySince),
+          ),
+        );
       const queue = await startTestQueue(db);
       try {
         await inHousehold(db, householdId, async (tx) => {
@@ -503,6 +563,7 @@ export async function testAccounts(url: string) {
             .update(notifications)
             .set({ at, emailAfter: at })
             .where(and(eq(notifications.memberId, member.id), isNotNull(notifications.emailAfter)));
+          await tx.update(plans).set({ publishedAt: at }).where(isNotNull(plans.publishedAt));
           await queueJob(queue, tx, 'morning-email', { household: householdId, member: member.id });
         });
       } finally {
@@ -512,15 +573,18 @@ export async function testAccounts(url: string) {
     /**
      * Takes household `householdId` out of setup from last plan week on, gives it `tasks` and
      * plans that week as the scheduler did before it began, has the accounts at `doneBy` do every
-     * task it gave them, and settles it, now that it is over (ADR-0002 §1, §7). Returns the
-     * week's first day.
+     * task it gave them, and settles it, now that it is over (ADR-0002 §1, §7). Returns the week's
+     * first day.
      */
     settleLastWeek: async (
       householdId: string,
       {
         tasks,
         doneBy,
-      }: { tasks: { name: string; duration: number; frequency: string }[]; doneBy: string[] },
+      }: {
+        tasks: { name: string; duration: number; frequency: string }[];
+        doneBy: string[];
+      },
     ) => {
       const timeZone = 'Europe/Brussels';
       const today = Temporal.Now.plainDateISO(timeZone);
@@ -609,6 +673,84 @@ export async function testSignInContext() {
   return { context, url, close, secret, totpKeys };
 }
 
+/** Turns push on in `session`, for the browser that `endpoint` reaches. */
+export const addTestPush = (
+  db: Database,
+  { id, accountId }: Session,
+  endpoint = `https://push.example.org/${id}`,
+) =>
+  db
+    .insert(pushSubscriptions)
+    .values({ accountId, sessionId: id, endpoint, p256dh: 'key', auth: 'secret' });
+
+/** Gives the account an address for its calendar, and returns whether it still has it (ADR-0041 §2). */
+export async function giveTestCalendar(db: Database, accountId: string) {
+  const tokenHash = randomBytes(32).toString('base64url');
+  await db.insert(calendarAddresses).values({ accountId, tokenHash, madeOn: '2026-10-08' });
+  return async () =>
+    (await db.$count(calendarAddresses, eq(calendarAddresses.tokenHash, tokenHash))) > 0;
+}
+
+/** The browsers that get a push for the account of `session`, each with the session it is for. */
+export const testPushes = (db: Database, { accountId }: Session) =>
+  db
+    .select({ session: pushSubscriptions.sessionId, endpoint: pushSubscriptions.endpoint })
+    .from(pushSubscriptions)
+    .where(eq(pushSubscriptions.accountId, accountId))
+    .orderBy(pushSubscriptions.endpoint);
+
+/**
+ * A browser signed in to `account`, or to a new one, which is signed in on another device too, and
+ * has push on on both. `left` says which of the two sessions are left, and which devices still get a
+ * push, for whichever session.
+ */
+export async function signedInBrowser(
+  context: SignInContext & { queue: JobQueue },
+  account?: TestAccount,
+) {
+  const mark = randomBytes(8).toString('hex');
+  const { email, password } = account ?? {
+    email: `browser-${mark}@example.org`,
+    password: 'correct horse battery staple',
+  };
+  if (!account) await createTestAccount(context.auth, { email, password });
+  const signIn = async (device: string) => {
+    const result = await signInWithPassword(context, { email, password }, testClient);
+    if (!result.ok) throw new Error(`Not signed in: ${result.error}`);
+    const cookie = result.cookies
+      .map(({ name, value }) => `${name}=${encodeURIComponent(value)}`)
+      .join('; ');
+    const { session } = await currentSession(context.auth, new Headers({ cookie }));
+    if (!session) throw new Error('No session');
+    const endpoint = `https://push.example.org/${mark}-${device}`;
+    await addTestPush(context.db, session, endpoint);
+    return { device, session, endpoint };
+  };
+  const here = await signIn('here');
+  const devices = [here, await signIn('elsewhere')];
+  const nameOf = ({ device }: { device: string }) => device;
+  const left = async () => {
+    const rows = await context.db.select({ id: sessions.id }).from(sessions);
+    const pushes = await context.db
+      .select({ endpoint: pushSubscriptions.endpoint })
+      .from(pushSubscriptions);
+    return {
+      signedIn: devices.filter((d) => rows.some(({ id }) => id === d.session.id)).map(nameOf),
+      pushed: devices.filter((d) => pushes.some((p) => p.endpoint === d.endpoint)).map(nameOf),
+    };
+  };
+  return { session: here.session, left };
+}
+
+/** What a browser that signs in again leaves: its earlier session has ended, and nothing else. */
+export const onlyElsewhere = { signedIn: ['elsewhere'], pushed: ['elsewhere'] };
+
+/** What a sign-in that fails, or isn't finished, leaves: everything. */
+export const hereAndElsewhere = {
+  signedIn: ['here', 'elsewhere'],
+  pushed: ['here', 'elsewhere'],
+};
+
 /** The bytes of a key in base 32 (RFC 4648), as authenticator apps take it. */
 function fromBase32(key: string) {
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
@@ -642,15 +784,29 @@ export function totpCode(key: string, at: Temporal.Instant = Temporal.Now.instan
 export const giveTestRecoveryCodes = ({ db }: { db: Database }, accountId: string) =>
   db.transaction((tx) => giveRecoveryCodes(tx, accountId));
 
+/**
+ * The password with a recovery code, one of ten new ones: what an account with a passkey and no
+ * two-factor confirms a change with, besides that passkey (ADR-0037 §1).
+ */
+export async function testCodeFactor(
+  context: { db: Database },
+  accountId: string,
+  password: string,
+): Promise<Factor> {
+  const [code] = await giveTestRecoveryCodes(context, accountId);
+  return testPasswordFactor(password, code);
+}
+
 /** One of the `codes` of `accountId`, as its last: the others are gone, as if they were used. */
 export async function lastTestRecoveryCode(
   { db }: { db: Database },
   accountId: string,
   [last = '']: string[],
 ) {
+  const kept = await codeHash(accountId, last);
   await db
     .delete(recoveryCodes)
-    .where(and(eq(recoveryCodes.accountId, accountId), ne(recoveryCodes.hash, hashOf(last))));
+    .where(and(eq(recoveryCodes.accountId, accountId), ne(recoveryCodes.hash, kept)));
   return last;
 }
 

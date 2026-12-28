@@ -185,13 +185,17 @@ export async function preparePush(
     const decided =
       row.kind === 'reminder.due'
         ? reminderPush(
-            { notifiedAt, occurrences: row.reminded ?? [] },
+            {
+              notifiedAt,
+              of: row.subjectId,
+              occurrences: row.reminded ?? [],
+            },
             row.memberId,
             await remindersOf(tx, now),
             now,
           )
         : pushOf(notifiedAt, preferences.quietHours, row.timeZone, now);
-    if (!push || decided.kind === 'drop' || (await closedQuestions(tx, [asked])).size > 0) {
+    if (!push || decided.kind === 'drop' || (await closedQuestions(tx, [asked], now)).size > 0) {
       await noPush(tx, job.notification);
       return null;
     }
@@ -205,7 +209,7 @@ export async function preparePush(
     await noPush(tx, job.notification);
     const place = await takePlace(tx, 'push', { ...asked, account: row.account }, now, room);
     if (!place) return null;
-    const [described] = await aboutEach(tx, [{ ...row, reminded: decided.occurrences }]);
+    const [described] = await aboutEach(tx, [{ ...row, reminded: decided.occurrences }], now);
     if (!described) throw new Error('A notification without what it is about.');
     return {
       account: row.account,

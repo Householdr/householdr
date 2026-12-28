@@ -1,17 +1,20 @@
 <script lang="ts">
-  import { enhance, type SubmitFunction } from '$app/forms';
+  import type { SubmitFunction } from '$app/forms';
   import { resolve } from '$app/paths';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
   import InvitationLink from '#lib/components/InvitationLink.svelte';
+  import PassItOn from '#lib/components/PassItOn.svelte';
   import SetupContinue from '#lib/components/SetupContinue.svelte';
   import SetupStep from '#lib/components/SetupStep.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { Input } from '#lib/components/ui/input/index.js';
   import { Label } from '#lib/components/ui/label/index.js';
+  import { enhance } from '#lib/enhance.js';
   import { useHeadProposals } from '#lib/hooks/use-head-proposals.svelte.js';
   import { dayAndTime, weekDay } from '#lib/intl.js';
   import { m } from '#lib/paraglide/messages.js';
+  import { getLocale } from '#lib/paraglide/runtime.js';
   import type { NewChildProblem, Role } from '@householdr/application';
   import { setupStepCount } from '@householdr/domain';
   import type { PageProps } from './$types';
@@ -42,15 +45,12 @@
     return '';
   });
 
-  let membersHeading = $state<HTMLElement>();
   // After a refusal the page loads again, as without JavaScript (CODE-13): the member may have joined
-  // in the meantime. The button is gone then, so the focus goes to the list's heading (UI-7).
+  // in the meantime.
   const invite: SubmitFunction =
     () =>
-    async ({ result, update }) => {
-      await update({ refreshAll: true });
-      if (result.status === 404) membersHeading?.focus();
-    };
+    ({ update }) =>
+      update({ refreshAll: true });
 
   const proposals = useHeadProposals(
     () => ({ ...data, form }),
@@ -189,7 +189,7 @@
     </section>
   {/if}
 
-  <!-- Head powers wait for two factors (ADR-0010 §3, ADR-0018 §2), and for 7 days after a recovery
+  <!-- Head powers wait for two factors on every way in (ADR-0037 §1), and for 7 days after a recovery
        with a code (ADR-0030 §2). -->
   {#if data.needsTwoFactors && data.waitDays}
     <p class="rounded-lg border p-4">{m['recovery-wait.head']({ count: data.waitDays })}</p>
@@ -199,14 +199,16 @@
       <p>
         {data.twoFactorOffered
           ? m['household.two-factors']()
-          : m['household.two-factors-passkey']()}
+          : m['household.two-factors-not-offered']()}
       </p>
-      <a
-        href={resolve('/security')}
-        class="flex min-h-11 items-center self-start underline underline-offset-4"
-      >
-        {m['household.two-factors-link']()}
-      </a>
+      {#if data.twoFactorOffered}
+        <a
+          href={resolve('/security')}
+          class="flex min-h-11 items-center self-start underline underline-offset-4"
+        >
+          {m['household.two-factors-link']()}
+        </a>
+      {/if}
     </section>
   {/if}
 
@@ -264,8 +266,9 @@
     </section>
   {/if}
 
-  <!-- The last step of setting up, for heads, until the household has started (ADR-0007 §2). -->
-  {#if data.mayStart}
+  <!-- The last step of setting up, for heads, once there is a task and until the household has
+       started (ADR-0007 §2, clarification). -->
+  {#if data.mayStart && data.hasTasks}
     <section aria-labelledby="start" class="flex flex-col gap-4 rounded-lg border p-4">
       <h2 id="start" class="text-lg font-semibold">{m['household.start-title']()}</h2>
       <p>{m['household.start-intro']()}</p>
@@ -276,7 +279,7 @@
   {/if}
 
   <section aria-labelledby="members" class="flex flex-col gap-4">
-    <h2 id="members" tabindex="-1" bind:this={membersHeading} class="text-lg font-semibold">
+    <h2 id="members" class="text-lg font-semibold">
       {m['household.members']()}
     </h2>
     <p role="status" class="wrap-break-word empty:hidden">{invitationStatus}</p>
@@ -435,6 +438,9 @@
       <p role="status" class="wrap-break-word empty:hidden">
         {form?.added ? m['household.added']({ name: form.added }) : ''}
       </p>
+      {#if form?.added}
+        <PassItOn href={data.privacy} name={form.added} />
+      {/if}
 
       <form method="POST" action="?/addAdult" use:enhance class="flex flex-col gap-4">
         <div class="flex flex-col gap-2">
@@ -455,8 +461,7 @@
 
     <section aria-labelledby="add-child" class="flex flex-col gap-4">
       <h2 id="add-child" class="text-lg font-semibold">{m['household.add-child']()}</h2>
-      <!-- Only someone with parental responsibility consents for a child (ADR-0007 §2, ADR-0010
-           §9). -->
+      <!-- Only someone with parental responsibility adds a child (ADR-0007 §2, ADR-0039 §2). -->
       <p>{m['household.add-child-intro']()}</p>
 
       {#key form}
@@ -472,6 +477,9 @@
       <p role="status" class="wrap-break-word empty:hidden">
         {form?.addedChild ? m['household.child-added']({ name: form.addedChild }) : ''}
       </p>
+      {#if form?.addedChild}
+        <PassItOn href={data.privacy} name={form.addedChild} />
+      {/if}
 
       <form method="POST" action="?/addChild" use:enhance class="flex flex-col gap-4">
         <div class="flex flex-col gap-2">
@@ -502,6 +510,8 @@
         <div class="flex flex-col gap-1">
           <!-- Never ticked before the head ticks it (PRIN-14); the label around the box makes the
                whole sentence its target (UI-8). -->
+          <!-- The language of the sentence, which the consent is kept with (ADR-0010 §9). -->
+          <input type="hidden" name="shown-in" value={getLocale()} />
           <label class="flex min-h-11 items-start gap-3 py-2">
             <input
               id="consent"
@@ -522,15 +532,30 @@
   {/if}
 
   <nav aria-label={m['household.more']()} class="flex flex-wrap gap-x-6 gap-y-2">
-    <a
-      href={resolve('/households/[household]/plan', params)}
-      class="flex min-h-11 items-center self-start underline underline-offset-4"
-    >
-      {m['plan.title']()}
-    </a>
+    <!-- In the menu, on the pages that have one. -->
+    {#if !data.menu}
+      <a
+        href={resolve('/households/[household]/plan', params)}
+        class="flex min-h-11 items-center self-start underline underline-offset-4"
+      >
+        {m['plan.title']()}
+      </a>
+      <a
+        href={resolve('/households/[household]/balances', params)}
+        class="flex min-h-11 items-center self-start underline underline-offset-4"
+      >
+        {m['household.balances']()}
+      </a>
+      <a
+        href={resolve('/households/[household]/tasks', params)}
+        class="flex min-h-11 items-center self-start underline underline-offset-4"
+      >
+        {m['tasks.title']()}
+      </a>
+    {/if}
     <a
       href={resolve('/households/[household]/notifications', params)}
-      class="underline underline-offset-4"
+      class="flex min-h-11 items-center self-start underline underline-offset-4"
     >
       {m['household.notifications']()}
     </a>
@@ -546,51 +571,58 @@
     {#if data.mayChangeSettings}
       <a
         href={resolve('/households/[household]/settings', params)}
-        class="underline underline-offset-4"
+        class="flex min-h-11 items-center self-start underline underline-offset-4"
       >
         {m['household.settings']()}
       </a>
     {/if}
     <a
       href={resolve('/households/[household]/activity', params)}
-      class="underline underline-offset-4"
+      class="flex min-h-11 items-center self-start underline underline-offset-4"
     >
       {m['household.activity']()}
     </a>
     <a
-      href={resolve('/households/[household]/balances', params)}
-      class="flex min-h-11 items-center self-start underline underline-offset-4"
-    >
-      {m['household.balances']()}
-    </a>
-    <a
       href={resolve('/households/[household]/shares', params)}
-      class="underline underline-offset-4"
+      class="flex min-h-11 items-center self-start underline underline-offset-4"
     >
       {m['household.shares']()}
     </a>
-    <a href={resolve('/households/[household]/tasks', params)} class="underline underline-offset-4">
-      {m['tasks.title']()}
-    </a>
     <a
       href={resolve('/households/[household]/comparisons', params)}
-      class="underline underline-offset-4"
+      class="flex min-h-11 items-center self-start underline underline-offset-4"
     >
       {m['comparisons.title']()}
     </a>
     <a
       href={resolve('/households/[household]/availability', params)}
-      class="underline underline-offset-4"
+      class="flex min-h-11 items-center self-start underline underline-offset-4"
     >
       {m['availability.title']()}
     </a>
-    <a href={resolve('/account')} class="underline underline-offset-4">{m['account.title']()}</a>
-    <a href={resolve('/security')} class="underline underline-offset-4">{m['security.title']()}</a>
-    <a href={resolve('/notification-settings')} class="underline underline-offset-4">
+    <a
+      href={resolve('/account')}
+      class="flex min-h-11 items-center self-start underline underline-offset-4"
+    >
+      {m['account.title']()}
+    </a>
+    <a
+      href={resolve('/security')}
+      class="flex min-h-11 items-center self-start underline underline-offset-4"
+    >
+      {m['security.title']()}
+    </a>
+    <a
+      href={resolve('/notification-settings')}
+      class="flex min-h-11 items-center self-start underline underline-offset-4"
+    >
       {m['household.notification-settings']()}
     </a>
     {#if data.flags.walkthrough}
-      <a href={resolve('/how-it-works')} class="underline underline-offset-4">
+      <a
+        href={resolve('/how-it-works')}
+        class="flex min-h-11 items-center self-start underline underline-offset-4"
+      >
         {m['how-it-works.link']()}
       </a>
     {/if}
@@ -616,7 +648,7 @@
     {#if data.mayStepDown}
       <a
         href={resolve('/households/[household]/step-down', params)}
-        class="underline underline-offset-4"
+        class="flex min-h-11 items-center self-start underline underline-offset-4"
       >
         {m['household.step-down']()}
       </a>
@@ -624,7 +656,7 @@
     {#if data.mayLeave}
       <a
         href={resolve('/households/[household]/leave', params)}
-        class="underline underline-offset-4"
+        class="flex min-h-11 items-center self-start underline underline-offset-4"
       >
         {m['household.leave']()}
       </a>

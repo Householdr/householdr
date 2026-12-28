@@ -88,8 +88,8 @@ describe('the shares page (ADR-0001 §4, ADR-0018 §4)', () => {
     const head = await headOf();
     expect(await opened(head)).toEqual({
       shares: [
-        expect.objectContaining({ name: 'Robin', percent: 100, set: null }),
-        expect.objectContaining({ name: 'Sam', percent: 100, set: null }),
+        expect.objectContaining({ name: 'Robin', percent: 100, set: null, limits: [] }),
+        expect.objectContaining({ name: 'Sam', percent: 100, set: null, limits: [] }),
       ],
       mayChange: true,
       range: { min: 0, max: 100 },

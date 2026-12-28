@@ -14,6 +14,10 @@ export interface Cookie {
   };
 }
 
+/** `cookies` as a request's `cookie` header carries them. */
+export const cookieHeader = (cookies: Cookie[]) =>
+  cookies.map(({ name, value }) => `${name}=${encodeURIComponent(value)}`).join('; ');
+
 /**
  * The cookies the library sets in `headers`, such as a new session's (ADR-0017 §4). The web app sets
  * them through SvelteKit's cookies, which won't pass on a `Set-Cookie` header as it is.

@@ -40,14 +40,24 @@
 
     {#if !data.email}
       <p>{m['household-setup.expired']()}</p>
-      <p><a href={resolve('/sign-up')} class="underline">{m['household-setup.ask-again']()}</a></p>
+      <a
+        href={resolve('/sign-up')}
+        class="flex min-h-11 items-center self-start underline underline-offset-4"
+      >
+        {m['household-setup.ask-again']()}
+      </a>
     {:else if setup.outcome === 'expired'}
       <!-- The link stopped working while the form was filled in: a new one starts again. -->
       <ErrorSummary
         heading={m['household-setup.failed']()}
         message={m['household-setup.expired']()}
       />
-      <p><a href={resolve('/sign-up')} class="underline">{m['household-setup.ask-again']()}</a></p>
+      <a
+        href={resolve('/sign-up')}
+        class="flex min-h-11 items-center self-start underline underline-offset-4"
+      >
+        {m['household-setup.ask-again']()}
+      </a>
     {:else}
       <p class="wrap-break-word">{m['household-setup.confirmed']({ email: data.email })}</p>
       <p>{m['household-setup.intro']()}</p>

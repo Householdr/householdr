@@ -1,6 +1,5 @@
 import {
   absences,
-  assignments,
   availabilityPatterns,
   completionCredits,
   completions,
@@ -11,16 +10,8 @@ import {
   temporaryShares,
   unavailabilities,
 } from '@householdr/db';
-import {
-  goneDays,
-  householdDate,
-  planWeek,
-  settleWeek,
-  weekHasBegun,
-  type Points,
-} from '@householdr/domain';
-import { and, eq, inArray, isNull, lt, notExists, or, sql } from 'drizzle-orm';
-import { alias } from 'drizzle-orm/pg-core';
+import { goneDays, householdDate, planWeek, settleWeek, weekHasBegun } from '@householdr/domain';
+import { and, eq, inArray, isNull, lt, or } from 'drizzle-orm';
 import * as v from 'valibot';
 import { fairPortions } from '../plans/fair-portions';
 import { awayIn, planningOf, weekInput, type PlanContext } from '../plans/planning';
@@ -43,16 +34,15 @@ type SettlePlanWeekResult =
 
 /**
  * Settles the plan week of `week`, any of its days, once it is over (ADR-0002 §1, §7): every
- * member's balance changes by what they did that week less their fair portion of what its published
- * plan allocated, as a ledger entry each. What was allocated is what the plan gave to a member, at
- * the cost stored with it, or once swapped, the one from before (§5); an occurrence carried over
- * into the week but done before it began, in an earlier week's plan, is no work of this week
- * (ADR-0002 §2, clarification). What a member did is what the completions in this week's plan
+ * member's balance changes by what they did that week less their fair portion of everything the
+ * household did, as a ledger entry each. So the changes add up to zero, but for the last digits of
+ * the numbers stored (ADR-0040 §2). What a member did is what the completions in this week's plan
  * credit them, also for work picked up from someone else or done together (§1, §4), but not what
  * still waits for a head's approval; what was approved after its own week was settled counts in
- * this one instead (§1). Fair portions are as the week ended up: shares, temporary ones, absences
- * and the household's days away, over the days the plan was made for. Settling a week twice
- * changes nothing (CODE-19).
+ * this one instead (§1). A week in which nobody has a portion changes no balance, and what was
+ * approved late waits for the next (ADR-0040 §2). Fair portions are as the week ended up: shares,
+ * temporary ones, absences and the household's days away, over the days the plan was made for.
+ * Settling a week twice changes nothing (CODE-19).
  */
 export async function settlePlanWeek(
   context: PlanContext,
@@ -91,34 +81,6 @@ export async function settlePlanWeek(
       .limit(1);
     if (settled) return { ok: true, settled: true };
 
-    const doneIn = alias(plans, 'done_in');
-    const given = await tx
-      .select({
-        member: assignments.memberId,
-        points: sql<number | null>`coalesce(${assignments.chargedCost}, ${assignments.cost})`,
-      })
-      .from(assignments)
-      .where(
-        and(
-          eq(assignments.planId, plan.id),
-          notExists(
-            tx
-              .select({ id: completions.id })
-              .from(completions)
-              .innerJoin(doneIn, eq(doneIn.id, completions.planId))
-              .where(
-                and(
-                  eq(completions.occurrenceId, assignments.occurrenceId),
-                  lt(doneIn.weekStart, plan.weekStart),
-                ),
-              ),
-          ),
-        ),
-      );
-    // What nobody could take charges nobody (ADR-0001 §7, clarification).
-    const allocated = given.flatMap(({ member, points }): Points[] =>
-      member === null || points === null ? [] : [{ member, points }],
-    );
     const done = await tx
       .select({
         member: completionCredits.memberId,
@@ -144,16 +106,16 @@ export async function settlePlanWeek(
     const away = [...(await awayIn(tx, week)), ...goneDays(week, draftedOn)];
     // Nothing is owed by a member who joined after the plan was drafted (ADR-0002 §1, clarification).
     const portions = await fairPortions(tx, calendar, week, away, { draftedAt: plan.draftedAt });
+    const counted = portions.every(({ fairFraction }) => fairFraction === 0) ? [] : done;
     const settlement = settleWeek(
       new Map([
         // Someone who left before this week owes nothing of it, whatever counts late for them.
-        ...done
+        ...counted
           .filter(({ approval }) => approval === 'late')
           .map(({ member }) => [member, 0] as const),
         ...portions.map(({ id, fairFraction }) => [id, fairFraction] as const),
       ]),
-      allocated,
-      done,
+      counted,
     );
     const at = new Date(now.epochMilliseconds);
     // What each owed and did stays here: only the change is kept (ADR-0018 §4, ADR-0003 §5).
@@ -167,10 +129,12 @@ export async function settlePlanWeek(
         at,
       })),
     );
-    await tx
-      .update(completionCredits)
-      .set({ approval: null })
-      .where(eq(completionCredits.approval, 'late'));
+    if (counted.length > 0) {
+      await tx
+        .update(completionCredits)
+        .set({ approval: null })
+        .where(eq(completionCredits.approval, 'late'));
+    }
     // A former member's pattern, absences, times they couldn't and temporary shares were kept for the
     // settlement of the week they left only: no later week counts them (ADR-0005 §4, clarification).
     const weekEnd = new Date(week.end.toZonedDateTime(calendar.timeZone).epochMilliseconds);

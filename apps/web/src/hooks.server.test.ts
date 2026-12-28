@@ -90,6 +90,11 @@ describe('the start of the server', () => {
     vi.unstubAllEnvs();
   });
 
+  it('stops on an origin with anything after the host', () => {
+    vi.stubEnv('ORIGIN', 'https://householdr.example.org/');
+    expect(() => init()).toThrow('Set ORIGIN to an address with nothing after the host');
+  });
+
   it('stops on a session secret that is too short (SEC-1)', () => {
     vi.stubEnv('SESSION_SECRET', 'too short');
     expect(() => init()).toThrow('Set SESSION_SECRET to at least 32 characters');
@@ -114,9 +119,43 @@ describe('the start of the server', () => {
 });
 
 describe('the language of a page (ADR-0016 §1)', () => {
-  it('is English, even when the browser asks for Dutch, until Dutch is offered', async () => {
-    const response = await respond(localise, { 'accept-language': 'nl-BE,nl;q=0.9' });
-    expect(await response.text()).toBe('<html lang="en"></html>');
+  const dutch = { 'accept-language': 'nl-BE,nl;q=0.9' };
+  const chosen = (language: string) => ({ '__Host-householdr.language': language });
+  const signedIn = (culture: string) => ({ session: { id: 'session', accountId: 'a', culture } });
+  /** The language of the page for a browser that asks for Dutch, unless `headers` says otherwise. */
+  const languageOf = async (
+    locals: object,
+    cookies = {},
+    headers: Record<string, string> = dutch,
+  ) => {
+    const flags = { 'choose-language': true };
+    const response = await respond(localise, headers, { flags, session: null, ...locals }, cookies);
+    return /lang="(.*)"/.exec(await response.text())?.[1];
+  };
+
+  it('is English for everyone while the flag is off, whatever they chose (CODE-20)', async () => {
+    const flags = { 'choose-language': false };
+    expect(await languageOf({ flags })).toBe('en');
+    expect(await languageOf({ flags }, chosen('nl'))).toBe('en');
+    expect(await languageOf({ flags, ...signedIn('nl-BE') })).toBe('en');
+  });
+
+  it('is the browser’s before signing in, or English when the app doesn’t have it', async () => {
+    expect(await languageOf({})).toBe('nl');
+    expect(await languageOf({}, {}, { 'accept-language': 'fr-BE,nl;q=0.8,en;q=0.5' })).toBe('nl');
+    expect(await languageOf({}, {}, { 'accept-language': 'de-BE' })).toBe('en');
+    expect(await languageOf({}, {}, {})).toBe('en');
+  });
+
+  it('is the one chosen on the browser before signing in, if it is one (§2)', async () => {
+    expect(await languageOf({}, chosen('en'))).toBe('en');
+    expect(await languageOf({}, chosen('fr'))).toBe('nl');
+  });
+
+  it('is the account’s once signed in, whatever the browser says (§2)', async () => {
+    expect(await languageOf(signedIn('en-BE'), chosen('nl'))).toBe('en');
+    expect(await languageOf(signedIn('nl-NL'), chosen('en'), {})).toBe('nl');
+    expect(await languageOf(signedIn('de-BE'))).toBe('en');
   });
 });
 
@@ -177,6 +216,7 @@ describe('the security headers (ADR-0017 §4)', () => {
       '/change-email',
       '/approve-device/[code]',
       '/approve-device',
+      '/calendar/[token].ics',
     ]) {
       const headers = (await respond(keepReferrer, {}, {}, {}, route)).headers;
       expect(headers.get('referrer-policy')).toBe('same-origin');
@@ -202,7 +242,9 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       'child-approval': false,
       'offline-completions': false,
       'live-updates': true,
+      'calendar-address': false,
       'drag-in-draft': false,
+      'choose-language': false,
       'push-notifications': true,
       'morning-email': true,
       reminders: true,
@@ -222,7 +264,9 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       'child-approval': false,
       'offline-completions': false,
       'live-updates': true,
+      'calendar-address': false,
       'drag-in-draft': false,
+      'choose-language': false,
       'push-notifications': true,
       'morning-email': true,
       reminders: true,
@@ -325,6 +369,119 @@ describe('who a request is signed in as (ADR-0010 §6)', () => {
     expect(locals.session).toBeNull();
   });
 
+  it('is no one at the address of a calendar, whose cookie isn’t read there (ADR-0041)', async () => {
+    const reads = vi.fn(() => 'sent');
+    const route = { id: '/calendar/[token].ics' };
+    const locals = { session: undefined } as unknown as App.Locals;
+    const event = { locals, route, cookies: { get: reads } } as unknown as RequestEvent;
+    await authenticate({ event, resolve: () => Promise.resolve(new Response()) });
+    expect(locals.session).toBeNull();
+    expect(reads).not.toHaveBeenCalled();
+  });
+
+  describe('with a body', () => {
+    /** A post with `cookie` whose body the test sends, and what the route it reaches makes of it. */
+    const posting = (cookie: Cookie, read = true) => {
+      let body!: ReadableStreamDefaultController<Uint8Array>;
+      const request = new Request('https://householdr.example.org/', {
+        method: 'POST',
+        headers: {
+          cookie: sent(cookie),
+          'content-type': 'application/x-www-form-urlencoded',
+        },
+        body: new ReadableStream<Uint8Array>({ start: (controller) => void (body = controller) }),
+        duplex: 'half',
+      } as RequestInit);
+      const set = vi.fn();
+      const route = vi.fn(async ({ request: received }: RequestEvent) => {
+        if (!read) return new Response('unread');
+        return new Response((await received.formData()).get('name') as string);
+      });
+      const event = {
+        request,
+        route: { id: '/' },
+        locals: {},
+        cookies: { get: () => cookie.value, set },
+      } as unknown as RequestEvent;
+      return {
+        event,
+        set,
+        route,
+        answer: Promise.resolve(authenticate({ event, resolve: route })),
+        send: (part: string) => {
+          body.enqueue(new TextEncoder().encode(part));
+        },
+        end: () => {
+          body.close();
+        },
+        fail: (error: Error) => {
+          body.error(error);
+        },
+      };
+    };
+
+    /** Someone signed in, and a way to say their session was last extended two days ago. */
+    const signedIn = async (name: string) => {
+      const [email, password] = [`${name}@example.org`, 'correct horse battery staple'];
+      const accountId = await createTestAccount(test.context.auth, { email, password });
+      const client = { address: '192.0.2.1', userAgent: null };
+      const result = await signInWithPassword(test.context, { email, password }, client);
+      const cookie = result.ok ? result.cookies[0] : undefined;
+      if (!cookie) throw new Error('Not signed in');
+      const daysAgo = () =>
+        test.context.db.$client.query(
+          "update auth.sessions set expires_at = expires_at - interval '2 days' where user_id = $1",
+          [accountId],
+        );
+      return { accountId, cookie, daysAgo };
+    };
+
+    /** Long enough for a request that waits for nothing to have reached its route. */
+    const aMoment = () => new Promise((resolve) => setTimeout(resolve, 300));
+
+    it('is looked up when the request is complete, and the route still reads the form', async () => {
+      const { accountId, cookie, daysAgo } = await signedIn('body-whole');
+      const { event, set, route, answer, send, end } = posting(cookie);
+      send('name=Ash');
+      await aMoment();
+      expect(route).not.toHaveBeenCalled();
+      expect(set).not.toHaveBeenCalled();
+      await daysAgo();
+      send('+Lane');
+      end();
+      expect(await (await answer).text()).toBe('Ash Lane');
+      expect(event.locals.session).toMatchObject({ accountId });
+      // Only a lookup after that extends the session, and sends its cookie again.
+      expect(set).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves a body that is too large or breaks off to the route, as it is', async () => {
+      const { cookie } = await signedIn('body-broken');
+      const error = Object.assign(new Error('Payload Too Large'), { status: 413 });
+      const form = posting(cookie);
+      form.send('name=');
+      form.fail(error);
+      await expect(form.answer).rejects.toBe(error);
+      const unread = posting(cookie, false);
+      unread.fail(error);
+      expect(await (await unread.answer).text()).toBe('unread');
+    });
+
+    it('waits for no body with a cookie that isn’t a session', async () => {
+      const { event, route, answer, end } = posting({
+        name: sessionCookie,
+        value: 'forged.forged',
+        options: { path: '/' },
+      });
+      await vi.waitFor(() => {
+        expect(route).toHaveBeenCalled();
+      });
+      expect(event.locals.session).toBeNull();
+      end();
+      await answer;
+    });
+  });
+
   it('is no one without a cookie, or with one that isn’t a session', async () => {
     const locals = {} as App.Locals;
     await respond(authenticate, {}, locals);
@@ -360,6 +517,7 @@ describe('the guard (ADR-0017 §2)', () => {
       '/sign-in/device',
       '/sign-in/device/session',
       '/suspended',
+      '/language',
       '/approve-device/[code]',
       '/forgot-password',
       '/recovery-code',
@@ -377,6 +535,7 @@ describe('the guard (ADR-0017 §2)', () => {
       '/invitation/passkey/options',
       '/invitation/passkey',
       '/health',
+      '/calendar/[token].ics',
       '/unsubscribe/[token]',
       '/unsubscribe',
       '/.well-known/security.txt',
@@ -391,6 +550,28 @@ describe('the guard (ADR-0017 §2)', () => {
       const expected = open.includes(route) ? 200 : '→ /sign-in';
       expect(await outcome(signedOut, route), route).toBe(expected);
     }
+  });
+
+  it('keeps the page that was opened signed out, but not what a form sent (ADR-0010 §2)', async () => {
+    const sentTo = async (path: string, method = 'GET') => {
+      const url = new URL(path, 'https://householdr.example.org');
+      const event = {
+        request: new Request(url, { method }),
+        url,
+        route: { id: path.startsWith('/change') ? '/change-email/[token]' : '/security' },
+        params: {},
+        locals: { session: null },
+      } as unknown as RequestEvent;
+      const thrown: unknown = await Promise.resolve(
+        guard({ event, resolve: () => Promise.resolve(new Response()) }),
+      ).catch((error: unknown) => error);
+      return isRedirect(thrown) && thrown.location;
+    };
+    expect(await sentTo('/security')).toBe('/sign-in?next=/security');
+    expect(await sentTo('/security?confirmed')).toBe('/sign-in?next=/security');
+    expect(await sentTo('/security', 'POST')).toBe('/sign-in');
+    // A link with a secret in it goes nowhere else (ADR-0017 §4).
+    expect(await sentTo('/change-email/a-token')).toBe('/sign-in');
   });
 
   it('lets a request with a session through', async () => {

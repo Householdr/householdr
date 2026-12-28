@@ -8,6 +8,8 @@ import { signedInRecently, type PasskeysContext } from './passkeys';
 import { currentSession } from './sessions';
 import { signInWithPassword } from './sign-in';
 import {
+  addTestPush,
+  testPushes,
   addTestPasskey,
   createTestAccount,
   testAuthenticator,
@@ -190,6 +192,7 @@ describe('confirming it’s you with a passkey (ADR-0010 §6)', () => {
   it('signs in again with one of the account’s passkeys, in place of the old session', async () => {
     const person = await withPasskey();
     await signedInLongAgo(person.session.id);
+    await addTestPush(test.context.db, person.session);
     const challenge = await passkeyChallenge(context, headersWith(person.cookie));
     expect((challenge.options as Options).allowCredentials).toHaveLength(1);
     const response = person.authenticator.authenticate(challenge.options as Options, site);
@@ -202,6 +205,10 @@ describe('confirming it’s you with a passkey (ADR-0010 §6)', () => {
     expect(
       await test.context.db.select().from(sessions).where(eq(sessions.id, person.session.id)),
     ).toEqual([]);
+    // Push stays on on this device, for the new session (ADR-0014 §7, clarification).
+    expect(await testPushes(test.context.db, session)).toEqual([
+      { session: session.id, endpoint: `https://push.example.org/${person.session.id}` },
+    ]);
   });
 
   it('confirms nothing with another account’s passkey, and ends the session it made', async () => {

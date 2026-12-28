@@ -3,7 +3,7 @@ import { isAPIError } from 'better-auth/api';
 import { eq } from 'drizzle-orm';
 import * as v from 'valibot';
 import { cookiesFrom, type Cookie } from './cookies';
-import type { Session } from './sessions';
+import { replaceSession, type Session } from './sessions';
 import { finishSignIn } from './known-browsers';
 import type { Client, SignInContext } from './sign-in';
 
@@ -106,6 +106,6 @@ export async function confirmWithPasskey(
     await context.db.delete(sessions).where(eq(sessions.id, result.session.id));
     return { ok: false, error: 'failed' };
   }
-  await context.db.delete(sessions).where(eq(sessions.id, session.id));
+  await replaceSession(context, session, result.cookies);
   return { ok: true, cookies: result.cookies };
 }

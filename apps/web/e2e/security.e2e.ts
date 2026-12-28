@@ -27,7 +27,7 @@ test.beforeEach(async ({ context, baseURL }) => {
 
 test('without a session, the page sends to the sign-in page (ADR-0017 §2)', async ({ page }) => {
   await page.goto('/security');
-  await expect(page).toHaveURL('/sign-in');
+  await expect(page).toHaveURL('/sign-in?next=/security');
 });
 
 for (const javaScriptEnabled of [true, false]) {
@@ -48,7 +48,10 @@ for (const javaScriptEnabled of [true, false]) {
       await signInWithForm(page, account);
 
       const devices = page.getByRole('list', { name: 'Signed-in devices' });
-      await expect(devices.getByRole('listitem').first()).toContainText('This device');
+      const here = devices.getByRole('listitem').first();
+      await expect(here).toContainText('This device');
+      // It signs out at the end of the page, as on every page (ADR-0010 §6, clarification).
+      await expect(here.getByRole('button')).toHaveCount(0);
       const other = devices.getByRole('listitem').filter({ hasText: 'Firefox on Linux' });
       await expect(other).toContainText('Used in the last 24 hours');
       if (javaScriptEnabled) await expectAccessible(page);
@@ -62,7 +65,7 @@ for (const javaScriptEnabled of [true, false]) {
 
       // The other device is signed out the next time it asks for a page.
       await elsewhere.goto('/security');
-      await expect(elsewhere).toHaveURL('/sign-in');
+      await expect(elsewhere).toHaveURL('/sign-in?next=/security');
       await laptop.close();
     });
 
@@ -82,11 +85,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(other).toHaveCount(1);
 
       // It signs itself out while this page is open.
-      await elsewhere
-        .getByRole('listitem')
-        .filter({ hasText: 'This device' })
-        .getByRole('button', { name: 'Sign out' })
-        .click();
+      await elsewhere.getByRole('contentinfo').getByRole('button', { name: 'Sign out' }).click();
       await expect(elsewhere).toHaveURL('/sign-in');
 
       await other.getByRole('button', { name: 'Sign out' }).click();
@@ -102,17 +101,36 @@ for (const javaScriptEnabled of [true, false]) {
 
     test('signs this device out', async ({ page, account }) => {
       await signInWithForm(page, account);
-      await page
-        .getByRole('listitem')
-        .filter({ hasText: 'This device' })
-        .getByRole('button', { name: 'Sign out' })
-        .click();
+      await page.getByRole('contentinfo').getByRole('button', { name: 'Sign out' }).click();
       await expect(page).toHaveURL('/sign-in');
       await page.goto('/security');
-      await expect(page).toHaveURL('/sign-in');
+      await expect(page).toHaveURL('/sign-in?next=/security');
     });
   });
 }
+
+test('signing in again leaves one session on this device, and the other devices’ (ADR-0010 §6)', async ({
+  page,
+  context,
+  browser,
+  account,
+}) => {
+  const laptop = await deviceOf(browser, 'laptop', flags, { userAgent: firefoxOnLinux });
+  await signInWithForm(await laptop.newPage(), account);
+  await signInWithForm(page, account);
+  const tab = await context.newPage();
+  await tab.goto('/security');
+  await expect(tab.getByRole('listitem')).toHaveCount(2);
+
+  await signInWithForm(page, account);
+  await expect(page.getByRole('listitem')).toHaveCount(2);
+  await expect(page.getByRole('listitem').filter({ hasText: 'This device' })).toHaveCount(1);
+  await expect(page.getByRole('listitem').filter({ hasText: 'Firefox on Linux' })).toHaveCount(1);
+  // Another tab goes on with the new session.
+  await tab.reload();
+  await expect(tab.getByRole('listitem').filter({ hasText: 'This device' })).toHaveCount(1);
+  await laptop.close();
+});
 
 test('signs every other device out at once', async ({ page, browser, account }) => {
   const laptop = await deviceOf(browser, 'laptop', flags, { userAgent: firefoxOnLinux });
@@ -128,7 +146,7 @@ test('signs every other device out at once', async ({ page, browser, account }) 
   await expect(page.getByRole('button', { name: 'Sign out all other devices' })).toHaveCount(0);
   for (const other of others) {
     await other.goto('/security');
-    await expect(other).toHaveURL('/sign-in');
+    await expect(other).toHaveURL('/sign-in?next=/security');
   }
   await laptop.close();
   await phone.close();
@@ -143,11 +161,12 @@ test.describe('an account with only a passkey', () => {
     context,
     browser,
     baseURL,
+    accounts,
   }) => {
     const withPasskeys = { ...flags, passkeys: true };
     await forceFlags(context, baseURL, { ...withPasskeys, onboarding: true });
     await withAuthenticator(page);
-    await openSignUpLink(page);
+    const { email: address } = await openSignUpLink(page);
     await fillIn(page);
     await create(page).click();
     await passRecoveryCodes(page);
@@ -160,14 +179,22 @@ test.describe('an account with only a passkey', () => {
     const email = page.getByRole('region', { name: 'E-mail address', exact: true });
     await expect(email.getByRole('button', { name: 'Send the link' })).toBeVisible();
     await expect(page.getByText(why)).toHaveCount(0);
+    // So does confirming it's them, which asks for no password (ADR-0010 §6).
+    await accounts.signedInLongAgo(address);
+    await page.goto('/security?confirm=remove-member');
+    const confirm = page.getByRole('region', { name: 'Confirm it’s you' });
+    await expect(confirm.getByRole('button')).toHaveText(['Confirm with a passkey']);
+    await expect(confirm.getByLabel('Password')).toHaveCount(0);
 
-    // A browser without WebAuthn's JSON form.
+    // A browser without WebAuthn.
     await page.addInitScript(() => {
-      Reflect.deleteProperty(PublicKeyCredential, 'parseRequestOptionsFromJSON');
+      Reflect.deleteProperty(globalThis, 'PublicKeyCredential');
     });
     await page.reload();
     const fields = email.getByRole('group', { name: 'One of your passkeys' });
     await expect(fields.getByText(why)).toBeVisible();
+    await expect(confirm.getByText(why)).toBeVisible();
+    await expect(confirm.getByRole('button')).toHaveCount(0);
     await expect(email.getByRole('button', { name: 'Send the link' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Remove', exact: true }).click();
     const removing = page.getByRole('form', { name: /^Remove the passkey on / });
@@ -240,6 +267,7 @@ test('adding a passkey and setting up two-factor fit 320 px, also with text at 2
   await twoFactor.getByRole('button', { name: 'Turn on two-factor authentication' }).click();
   await twoFactor.getByLabel('Code from the app').fill('123456');
   await twoFactor.getByLabel('Your current password').fill('not the password');
+  await twoFactor.getByLabel('One of your recovery codes').fill('AAAA-AAAA-AAAA-AAAA');
   await fits('setting up two-factor');
   await twoFactor.getByRole('button', { name: 'Turn on', exact: true }).click();
   await expect(twoFactor.getByRole('region')).toBeVisible();

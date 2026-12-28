@@ -470,6 +470,7 @@ describe('confirmEmailChange (ADR-0010 §1, §2, ADR-0014 §2)', () => {
       .where(eq(accountEmails.accountId, session.accountId));
     expect(await prepareAccountEmail(test.context, row?.id ?? '')).toEqual({
       kind: 'email-changed',
+      culture: 'en-BE',
       to: email,
       account: session.accountId,
     });
@@ -680,7 +681,7 @@ describe('confirmEmailChange (ADR-0010 §1, §2, ADR-0014 §2)', () => {
     const reset = await preparing;
     if (reset?.kind !== 'password-reset') throw new Error('No reset link');
     expect(reset.to).toBe(to);
-    expect(await resetLink(context, reset.link.split('/').at(-1))).toMatchObject({ code: false });
+    expect(await resetLink(context, reset.link.split('/').at(-1))).toMatchObject({ code: null });
   });
 
   it('stops an unsubscribe link sent to the previous address from working (ADR-0018 §2)', async () => {

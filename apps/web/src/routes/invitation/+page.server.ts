@@ -1,7 +1,13 @@
-import { acceptInvitation, offeredLanguages, openInvitation } from '@householdr/application';
+import {
+  acceptInvitation,
+  offeredLanguages,
+  openInvitation,
+  type OpenInvitation,
+} from '@householdr/application';
 import { signUpLinkAddress } from '@householdr/auth';
 import { error, fail, redirect } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
+import { flagsOf } from '#lib/server/flags-of.js';
 import { invitationCookie } from '#lib/server/invitation-link.js';
 import { privacyPolicy } from '#lib/server/privacy-policy.js';
 import { signUpCookie } from '#lib/server/sign-up-link.js';
@@ -13,6 +19,16 @@ function needsFlag(locals: App.Locals) {
 }
 
 /**
+ * The languages a new account can have, and the one it starts with: the household's, or English while
+ * that isn't offered (ADR-0016 §1, §2).
+ */
+function languagesFor(invitation: OpenInvitation | null, locals: App.Locals) {
+  const languages = offeredLanguages(flagsOf(locals));
+  const language = languages.find((code) => code === invitation?.language) ?? 'en';
+  return { languages, language };
+}
+
+/**
  * What the invitation in the cookie invites to, if it still works (ADR-0010 §5), and for someone
  * signed out who has confirmed their address with a sign-up link, what creating their account
  * asks (§1, clarification).
@@ -20,7 +36,10 @@ function needsFlag(locals: App.Locals) {
 export const load = (async ({ locals, cookies }) => {
   needsFlag(locals);
   const context = await authContext();
-  const found = await openInvitation(context, cookies.get(invitationCookie.name));
+  const link = cookies.get(invitationCookie.name);
+  // Joining forgets the link: loading the page again after it leads on, to the start page.
+  if (link === undefined && locals.session) redirect(303, '/');
+  const found = await openInvitation(context, link);
   // A link that no longer works is forgotten.
   if (!found) cookies.delete(invitationCookie.name, invitationCookie.options);
   const invitation = found && { household: found.household, profile: found.profile };
@@ -35,7 +54,7 @@ export const load = (async ({ locals, cookies }) => {
     // The address the sign-up link confirmed, and the account's choices (ADR-0016 §2).
     signUp: email && {
       email,
-      languages: offeredLanguages,
+      ...languagesFor(found, locals),
       terms: context.terms?.url ?? null,
       privacy: privacyPolicy(),
     },

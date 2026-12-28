@@ -119,11 +119,15 @@
     "needsReview": ["nl"]
   },
   "security.sign-out": {
-    "note": "Button next to each signed-in device that signs it out; next to this device, it signs the member out here.",
+    "note": "Button at the end of every page that signs the member out on this device; also next to each other signed-in device, to sign that one out.",
     "needsReview": ["nl"]
   },
   "security.sign-out-others": {
     "note": "Button that signs out every device but the one in use.",
+    "needsReview": ["nl"]
+  },
+  "security.sign-out-others-calendar": {
+    "note": "Under that button, when their calendar has a private address (ADR-0041).",
     "needsReview": ["nl"]
   },
   "security.signed-out": {
@@ -278,6 +282,10 @@
     "note": "Label of the code field next to the current password, while two-factor is on: a code from the app or an unused recovery code works (ADR-0028 §3). Use the same terms for 'authenticator app' and 'recovery code' as elsewhere.",
     "needsReview": ["nl"]
   },
+  "security.factor-recovery-code": {
+    "note": "Label of the code field next to the current password, for an account with a passkey and no two-factor (ADR-0037). Same term for 'recovery code' as elsewhere.",
+    "needsReview": ["nl"]
+  },
   "security.factor-passkey": {
     "note": "Button next to the current password: it confirms the change with one of the account's passkeys instead, and makes it (ADR-0028 §3).",
     "needsReview": ["nl"]
@@ -324,6 +332,14 @@
   },
   "security.two-factor-intro": {
     "note": "What two-factor authentication does, in plain words. Only shown to accounts with a password.",
+    "needsReview": ["nl"]
+  },
+  "security.two-factor-powers": {
+    "note": "After security.two-factor-intro, whose subject 'it' is; also what someone reads before turning it off (ADR-0037 §1). Only shown to accounts with a password.",
+    "needsReview": ["nl"]
+  },
+  "security.two-factor-signs-out": {
+    "note": "After security.two-factor-powers, only while it is off: 'it' is two-factor authentication. What someone reads before turning it on (ADR-0037 §1, clarification).",
     "needsReview": ["nl"]
   },
   "security.two-factor-on": {
@@ -391,7 +407,7 @@
     "needsReview": ["nl"]
   },
   "recovery-codes.intro": {
-    "note": "What recovery codes are for, and that they’re shown only now. Calm, no urgency beyond the fact; the page can be passed.",
+    "note": "What recovery codes are for, that someone without their passkey needs one to get back in (ADR-0037), and that they’re shown only now. Calm, no urgency beyond the fact; the page can be passed.",
     "needsReview": ["nl"]
   },
   "recovery-codes.copy": {
@@ -455,7 +471,7 @@
     "needsReview": ["nl"]
   },
   "email.password-reset.request": {
-    "note": "First line of the password reset e-mail. It doesn't say who asked: anyone can ask for any address.",
+    "note": "First lines of the password reset e-mail. They don't say who asked: anyone can ask for any address. The same for every account, whether or not it has a passkey.",
     "needsReview": ["nl"]
   },
   "email.password-reset.action": {
@@ -551,7 +567,7 @@
     "needsReview": ["nl"]
   },
   "email.recovery-codes-changed.not-you": {
-    "note": "For someone who didn't make new recovery codes. The quoted text is the sign-in page's link, sign-in.forgot-password, and must match it.",
+    "note": "For someone who didn't make new recovery codes. It doesn't send them to the reset link, which may ask for a code they no longer have (ADR-0037).",
     "needsReview": ["nl"]
   },
   "email.device-approved.subject": {
@@ -722,8 +738,16 @@
     "note": "Hint below the code field on the new-password page, after sign-in-code.intro. Keep the example code as it is. Same words as sign-in-code.recovery-code-hint.",
     "needsReview": ["nl"]
   },
+  "reset.no-codes": {
+    "note": "On the new-password page, when it asks for a code: what someone without one can do (ADR-0030 §3, §4). Use the word for 'head of a household' used elsewhere.",
+    "needsReview": ["nl"]
+  },
   "reset.needs-code": {
     "note": "When the account has two-factor on and the code field was left empty.",
+    "needsReview": ["nl"]
+  },
+  "reset.needs-recovery-code": {
+    "note": "When the account has a passkey but no two-factor (ADR-0037), and the recovery code field was left empty.",
     "needsReview": ["nl"]
   },
   "reset.incorrect-code": {
@@ -1086,6 +1110,14 @@
     "note": "Shown for a profile whose invitation link was made earlier and still works, with the whole days left.",
     "needsReview": ["nl"]
   },
+  "household.pass-on": {
+    "note": "Under household.added and household.child-added, where the instance has a privacy policy: asks the head to give its link, which follows, to the person or child they just added, {name} (ADR-0012 §9).",
+    "needsReview": ["nl"]
+  },
+  "household.policy-link": {
+    "note": "Label of the field with the privacy policy’s address, to copy and pass on; household.copy is its button.",
+    "needsReview": ["nl"]
+  },
   "household.copy": {
     "note": "Button that copies the invitation link to the clipboard.",
     "needsReview": ["nl"]
@@ -1243,7 +1275,7 @@
     "needsReview": ["nl"]
   },
   "household.child-consent": {
-    "note": "DRAFT, awaiting approval. Checkbox the head ticks to add a child: they confirm they hold parental responsibility and consent to the child's use of the app (ADR-0010 §9). The exact sentence the head sees is stored as the proof of their consent, so it must read as a plain statement in the first person, and changing it changes what later records keep.",
+    "note": "DRAFT, awaiting approval. Checkbox the head ticks to add a child: they confirm they hold parental responsibility and want a profile for the child (ADR-0039 §2). A child with only a profile doesn't use the app, so it says nothing about that. The exact sentence the head sees is stored as proof, so it must read as a plain statement in the first person, and changing it changes what later records keep.",
     "needsReview": ["nl"]
   },
   "household.child-added": {
@@ -1263,7 +1295,7 @@
     "needsReview": ["nl"]
   },
   "household.invalid-consent": {
-    "note": "Next to the consent checkbox, and in the summary, when it isn't ticked. States the rule without blame.",
+    "note": "Next to the checkbox of household.child-consent, and in the summary, when it isn't ticked. States the rule without blame.",
     "needsReview": ["nl"]
   },
   "household.more": {
@@ -1391,11 +1423,27 @@
     "needsReview": ["nl"]
   },
   "shares.private": {
-    "note": "Shown to members who aren't heads: who sees their share (ADR-0018 §4).",
+    "note": "Shown to members who aren't heads: who sees their share (ADR-0018 §4) and what a head set for them on tasks (ADR-0039 §1).",
     "needsReview": ["nl"]
   },
   "shares.private-child": {
-    "note": "Shown to children: who sees their share (ADR-0018 §4, ADR-0012 §3). 'Parents' are the members with parental responsibility for the child.",
+    "note": "Shown to children: who sees their share (ADR-0018 §4, ADR-0012 §3) and what a head set for them on tasks, the three of 'shares.limits' (ADR-0039 §1). 'Parents' are the members with parental responsibility for the child.",
+    "needsReview": ["nl"]
+  },
+  "shares.limits": {
+    "note": "Label, on the shares page, of what a head set for {name} on some tasks; the member sees their own, and a child's parents the child's (ADR-0039 §1).",
+    "needsReview": ["nl"]
+  },
+  "shares.limits-bound": {
+    "note": "{tasks} is a list of task names. The words of 'task.constraint-bound'.",
+    "needsReview": ["nl"]
+  },
+  "shares.limits-excluded": {
+    "note": "{tasks} is a list of task names. The words of 'task.constraint-excluded'.",
+    "needsReview": ["nl"]
+  },
+  "shares.limits-allowed": {
+    "note": "{tasks} is a list of task names a child may do below their minimum age. The words of 'task.constraint-allowed'.",
     "needsReview": ["nl"]
   },
   "shares.default": {
@@ -1572,6 +1620,10 @@
   },
   "tasks.name": {
     "note": "Label of the task's name field, when adding or changing a task, and of its name where it is shown as it is now.",
+    "needsReview": ["nl"]
+  },
+  "tasks.private-hint": {
+    "note": "Follows the hint at a task’s name, for tasks and one-off tasks: every member sees a task’s name.",
     "needsReview": ["nl"]
   },
   "tasks.name-hint": {
@@ -2154,8 +2206,16 @@
     "note": "Why the last day wasn't accepted, next to its field: usually one that passed while the page was open.",
     "needsReview": ["nl"]
   },
+  "menu.title": {
+    "note": "Accessible name of the menu on a household's pages: plan, tasks, balances and the household.",
+    "needsReview": ["nl"]
+  },
+  "menu.household": {
+    "note": "Link in the menu to the household's own page, with its members and everything else. One short word: four links share the width of a phone.",
+    "needsReview": ["nl"]
+  },
   "plan.title": {
-    "note": "Heading of the page with the week's plan, and the link to it on the household's page (ADR-0006).",
+    "note": "Heading of the page with the week's plan, and the link to it in the menu (ADR-0006).",
     "needsReview": ["nl"]
   },
   "plan.page-title": {
@@ -2206,6 +2266,10 @@
     "note": "Label, in a task of the plan, of the day it is planned for.",
     "needsReview": ["nl"]
   },
+  "plan.next-draft": {
+    "note": "Link at the top of the plan, for heads, to next week's draft further down, while it waits to be published (ADR-0006 §2).",
+    "needsReview": ["nl"]
+  },
   "plan.any-day-this-week": {
     "note": "In this week's plan, instead of a day, for a task from an earlier week that can be done any day of this one.",
     "needsReview": ["nl"]
@@ -2226,8 +2290,24 @@
     "note": "Under a member's name when they have no task in the week's plan.",
     "needsReview": ["nl"]
   },
+  "plan.list-waits": {
+    "note": "After plan.list-done, for heads and the child themselves: how many of the tasks done wait for a head's approval (ADR-0006 §4).",
+    "needsReview": ["nl"]
+  },
+  "plan.list-tasks": {
+    "note": "Next to a member's name in a draft, above their tasks, which may be folded: how many they have.",
+    "needsReview": ["nl"]
+  },
+  "plan.list-done": {
+    "note": "Next to a member's name, above their tasks of the week, which may be folded: how many of them are done.",
+    "needsReview": ["nl"]
+  },
   "plan.unassigned": {
     "note": "Heading, for heads, of the tasks nobody could take this week (ADR-0001 §7).",
+    "needsReview": ["nl"]
+  },
+  "plan.unassigned-done": {
+    "note": "Below plan.unassigned-intro, for heads, while such a task can be marked done: whoever presses {done} (plan.done-button) is the one it counts for (ADR-0002 §1).",
     "needsReview": ["nl"]
   },
   "plan.unassigned-intro": {
@@ -2252,6 +2332,10 @@
   },
   "plan.reason.catching-up": {
     "note": "Why a task went to whoever has it: it evens out the balances of earlier weeks (ADR-0001 §7, ADR-0002 §3). Never blaming: catching up isn't a punishment.",
+    "needsReview": ["nl"]
+  },
+  "plan.reason.had-twice": {
+    "note": "Why a task went to someone (ADR-0040 §1): whoever would have got it had it the last two times it came, and nobody gets a task three times in a row if someone else can do it. 'It' is the task.",
     "needsReview": ["nl"]
   },
   "plan.reason.bound": {
@@ -2346,6 +2430,10 @@
     "note": "Follows 'started the household', after 'Set before the start: …' if that is there: whose profile a head corrected before the start (ADR-0018 §5). Never what was corrected. {profiles} is a list of names, such as “Sam and Kim”, with 'you' for the reader.",
     "needsReview": ["nl"]
   },
+  "activity.limits-before-start": {
+    "note": "Follows 'started the household', after the other 'before the start' sentences if they are there: for whom a head set that a task is always theirs, never theirs, or allowed below the minimum age (ADR-0018 §5). Never which task or what was set. {limits} is a list of names, such as “Sam and Kim”, with 'you' for the reader.",
+    "needsReview": ["nl"]
+  },
   "activity.a-former-member": {
     "note": "Stands for a name in the lists of 'Set before the start' when the person is no longer a member. Lower case, as it sits in a sentence.",
     "needsReview": ["nl"]
@@ -2406,6 +2494,14 @@
     "note": "When another head started the household while this one was choosing. Calm: the household has started.",
     "needsReview": ["nl"]
   },
+  "start.tasks-gone": {
+    "note": "When the last task was removed while a head was choosing when to start.",
+    "needsReview": ["nl"]
+  },
+  "start.no-tasks": {
+    "note": "On the start page of a household without tasks; a button to choose tasks from the catalogue follows.",
+    "needsReview": ["nl"]
+  },
   "start.started": {
     "note": "On the Start page when it is opened after the household started.",
     "needsReview": ["nl"]
@@ -2456,6 +2552,14 @@
   },
   "plan.done-with-others": {
     "note": "Opens a choice of who did the reader's own task: with others, or someone else instead of them (ADR-0006 §4).",
+    "needsReview": ["nl"]
+  },
+  "plan.someone-else": {
+    "note": "Under a task of the reader's own in the plan: opens what involves someone else: who did it (plan.done-with-others, plan.mark-done), moving it to someone (plan.move) and offering it in a swap (plan.swap).",
+    "needsReview": ["nl"]
+  },
+  "plan.choose-who": {
+    "note": "As plan.someone-else, under a task of someone else's or that nobody has.",
     "needsReview": ["nl"]
   },
   "plan.mark-done": {
@@ -2539,7 +2643,7 @@
     "needsReview": ["nl"]
   },
   "plan.completed": {
-    "note": "Read out after the reader marked a task done (UI-12). {task} is the task's name as the household typed it.",
+    "note": "Read out after the reader marked a task done (UI-12). Also shown at a task marked done without a connection, from when it is sent until the plan shows who did it and when. {task} is the task's name as the household typed it.",
     "needsReview": ["nl"]
   },
   "plan.reopened": {
@@ -2564,6 +2668,10 @@
   },
   "balances.intro": {
     "note": "Explains a balance (ADR-0002 §1): what someone did compared with their fair portion of the work. Neutral words: being behind is never a fault (UI-24).",
+    "needsReview": ["nl"]
+  },
+  "balances.together": {
+    "note": "Right after balances.intro, while it is so (ADR-0040 §2): what one member is ahead, the others are behind, so all balances added up are 0.",
     "needsReview": ["nl"]
   },
   "balances.evening-out": {
@@ -2624,6 +2732,10 @@
   },
   "activity.share-changed": {
     "note": "Activity log entry, after the household started: a head set {subject}’s share, or put it back to the default; {subject} can be the head themselves (ADR-0018 §4–§5). {actor} and {subject} are names, or “a former member”. Never the share itself, which only heads and the member see. {who} picks the wording: 'you' when the reader did it, 'to-you' when it was done to the reader, 'yourself' when the reader did it to themselves, 'themselves' when {actor} did it to themselves, '*' otherwise (ADR-0018 §5, clarification).",
+    "needsReview": ["nl"]
+  },
+  "activity.limits-changed": {
+    "note": "Activity log entry, after the household started: a head changed on a task’s page whether it is always {subject}’s, never theirs, or allowed below the minimum age (ADR-0018 §5, clarification). {actor} and {subject} are names, or “a former member”. Never which task or what was set, which only heads see. {who} picks the wording: 'you' when the reader did it, 'to-you' when it was done to the reader, 'yourself' when the reader did it to themselves, 'themselves' when {actor} did it to themselves, '*' otherwise (ADR-0018 §5, clarification).",
     "needsReview": ["nl"]
   },
   "activity.temporary-share-added": {
@@ -2758,6 +2870,10 @@
     "note": "A reminder of one or more fixed tasks of the reader's, as their window opens or an hour before it closes (ADR-0014 §4). {tasks} is a list of notifications.reminder-task, such as “Bin out (by Tuesday 07:00) and Bottles (by Tuesday 07:00)”. Also a push, read on a lock screen: short, what to do and by when, with no guilt or urgency. A link to the plan.",
     "needsReview": ["nl"]
   },
+  "notifications.reminder-of": {
+    "note": "A reminder like notifications.reminder, for the guardian of someone without an account, such as a young child, or for a head: whose tasks they are, as it isn't the reader who has them (ADR-0014 §2, clarification). {member} is that member's name, or “A former member” (activity.former-member), and starts the sentence; {tasks} is as in notifications.reminder. Also a push, read on a lock screen: short, with no guilt or urgency. A link to the plan.",
+    "needsReview": ["nl"]
+  },
   "notifications.reminder-task": {
     "note": "One task in notifications.reminder: its name as the household wrote it, and the weekday and time until which it can be done, such as “Tuesday 07:00”.",
     "needsReview": ["nl"]
@@ -2775,7 +2891,11 @@
     "needsReview": ["nl"]
   },
   "notifications.guardianship-ended": {
-    "note": "A notification for the other guardians of a child without an account, in the app only: a head made the child's profile an adult's, at 18, which ends their guardianship, said here as household.child-consent does (ADR-0029, ADR-0014 §2, clarification). {member} is the name on the profile, or “A former member” (activity.former-member) once it was deleted. A link to the household's page.",
+    "note": "A notification for the other guardians of a child without an account, in the app only: a head made the child's profile an adult's, at 18, which ends their guardianship, said here as household.child-consent does (ADR-0029, ADR-0014 §2, clarification). {member} is the name on the profile; once it was deleted, notifications.guardianship-ended-former says it. A link to the household's page.",
+    "needsReview": ["nl"]
+  },
+  "notifications.guardianship-ended-former": {
+    "note": "Says notifications.guardianship-ended of someone whose profile was deleted (ADR-0012 §6). A sentence of its own, as in Dutch “een voormalig lid” is in the middle of it.",
     "needsReview": ["nl"]
   },
   "notifications.came-of-age": {
@@ -2783,7 +2903,11 @@
     "needsReview": ["nl"]
   },
   "notifications.came-of-age-elsewhere": {
-    "note": "What a push or an e-mail to a head says for notifications.came-of-age: only that the profile changed, never the age or the birthday, as others may see a lock screen (ADR-0014 §2, §6). {member} is the name on the profile, or “A former member” (activity.former-member) once it was deleted, so it starts the sentence.",
+    "note": "What a push or an e-mail to a head says for notifications.came-of-age: only that the profile changed, never the age or the birthday, as others may see a lock screen (ADR-0014 §2, §6). {member} is the name on the profile; once it was deleted, notifications.came-of-age-elsewhere-former says it.",
+    "needsReview": ["nl"]
+  },
+  "notifications.came-of-age-elsewhere-former": {
+    "note": "Says notifications.came-of-age-elsewhere of someone whose profile was deleted (ADR-0012 §6). A sentence of its own, as in Dutch “een voormalig lid” is in the middle of it.",
     "needsReview": ["nl"]
   },
   "email.morning.subject": {
@@ -2792,6 +2916,18 @@
   },
   "email.morning.reminders": {
     "note": "In the morning e-mail, above the list of the member's own tasks at set times that they are reminded of before the next one, each with its window (ADR-0014 §5, clarification); any notifications follow. {household} is the household's name. Calm, and never says how a task came to be theirs.",
+    "needsReview": ["nl"]
+  },
+  "email.morning.reminders-of-others": {
+    "note": "In the morning e-mail, below the reader's own tasks at set times (email.morning.reminders): above the list of those of members without an account whose reminders the reader gets, as their guardian or as a head (ADR-0014 §2, §5, clarifications), each an email.morning.task-of. {household} is the household's name.",
+    "needsReview": ["nl"]
+  },
+  "email.morning.task-of": {
+    "note": "A line of the morning e-mail below email.morning.reminders-of-others: whose task at set times it is, the task and its window. {member} is the member's name and {task} the task's, as the household wrote them; {from} and {to} are a day and a time, such as “Tuesday, 13 October at 18:00”.",
+    "needsReview": ["nl"]
+  },
+  "email.morning.task-of-in-day": {
+    "note": "The same as email.morning.task-of, for a window within one day, which it names once. {member} is the member's name and {task} the task's, as the household wrote them; {day} is a day, such as “Tuesday, 13 October”; {from} and {to} are times on it, such as “18:00”.",
     "needsReview": ["nl"]
   },
   "email.morning.intro": {
@@ -2822,8 +2958,24 @@
     "note": "A line of the e-mail sent at once, below the notification's sentence, and of the morning e-mail, below email.morning.reminders (ADR-0014 §5, clarification): a task at set times, and its window. {task} is the task's name, as the household wrote it; {from} and {to} are a day and a time, such as “Tuesday, 13 October at 18:00”.",
     "needsReview": ["nl"]
   },
+  "email.same-day.task-in-day": {
+    "note": "The same as email.same-day.task, for a window within one day, which it names once. {task} is the task's name, as the household wrote it; {day} is a day, such as “Tuesday, 13 October”; {from} and {to} are times on it, such as “18:00”.",
+    "needsReview": ["nl"]
+  },
   "email.same-day.plan": {
     "note": "Link in the e-mail sent at once to the household's plan, where a swap is answered too (ADR-0014 §5, clarification).",
+    "needsReview": ["nl"]
+  },
+  "email.summary.intro": {
+    "note": "In the morning e-mail of a member who chose the weekly summary, or the one sent at once about the plan: above the list of what they have to do in the plan just published (ADR-0014 §2, clarification). {household} is the household's name; {days} are the week's days, such as “12–18 October 2026”.",
+    "needsReview": ["nl"]
+  },
+  "email.summary.day": {
+    "note": "A line of that list: a task without set times that belongs to a day, such as one that comes several times that week (ADR-0038), and that day. {task} is the task's name, as the household wrote it; {day} is a day, such as “Tuesday, 13 October”.",
+    "needsReview": ["nl"]
+  },
+  "email.summary.any-day": {
+    "note": "A line of that list: a task that can be done any day of that week, as plan.any-day-this-week says on the plan. {task} is the task's name.",
     "needsReview": ["nl"]
   },
   "notification-settings.page-title": {
@@ -2974,6 +3126,14 @@
     "note": "Checkbox, on by default: e-mail what would have been pushed when the account has no working push (ADR-0014 §5).",
     "needsReview": ["nl"]
   },
+  "notification-settings.week-summary": {
+    "note": "Checkbox, off by default: a weekly summary by e-mail of what the account's member has to do (ADR-0014 §2, clarification). Also what it is called in the settings as saved after a conflict.",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.week-summary-hint": {
+    "note": "Below that checkbox: when it comes, and that children get no such e-mail (ADR-0014 §2, §3).",
+    "needsReview": ["nl"]
+  },
   "notification-settings.on": {
     "note": "That the e-mail fallback is on, in the settings as saved after a conflict.",
     "needsReview": ["nl"]
@@ -3008,6 +3168,26 @@
   },
   "notification-settings.push-intro": {
     "note": "Under “Push on this device”: what push does, that it is per device, and that it goes with the device's session (ADR-0014 §7, clarification).",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.push-through": {
+    "note": "Above the button that turns push on: through whom messages reach the device and what that company sees. Part of what the person agrees to with the button, so its meaning must stay exactly the same (ADR-0014 §7, clarification).",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.push-abroad": {
+    "note": "Follows notification-settings.push-through: that the data can go to the United States, and for which companies the EU accepts that. Same meaning exactly.",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.push-no-decision": {
+    "note": "Follows push-abroad, in bold: the EU has no adequacy decision that covers Apple and Mozilla. Same meaning exactly.",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.push-risk": {
+    "note": "Follows push-no-decision: what can be worse for the person because of it. Same meaning exactly.",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.push-consent": {
+    "note": "The last text above the button notification-settings.push-turn-on: what pressing it agrees to. Same meaning exactly.",
     "needsReview": ["nl"]
   },
   "notification-settings.push-on": {
@@ -3047,7 +3227,7 @@
     "needsReview": ["nl"]
   },
   "notification-settings.back": {
-    "note": "Link from the notification settings and the account's own page to the list of the account's households.",
+    "note": "Link from the pages about someone's own account, such as the notification settings and the security page, to the list of the account's households.",
     "needsReview": ["nl"]
   },
   "leave.page-title": {
@@ -3163,11 +3343,11 @@
     "needsReview": ["nl"]
   },
   "new-household.two-factors": {
-    "note": "In place of the form, for an account without two factors (ADR-0010 §3).",
+    "note": "In place of the form, for an account that has a password without two-factor authentication (ADR-0010 §3, ADR-0037 §1).",
     "needsReview": ["nl"]
   },
-  "new-household.two-factors-passkey": {
-    "note": "Instead of new-household.two-factors where the instance has no keys for two-factor authentication, so only a passkey gives two factors.",
+  "new-household.two-factors-not-offered": {
+    "note": "Instead of new-household.two-factors where the operator of this instance set no keys for two-factor authentication (ADR-0037, consequences).",
     "needsReview": ["nl"]
   },
   "household.leave": {
@@ -3207,11 +3387,11 @@
     "needsReview": ["nl"]
   },
   "household.two-factors": {
-    "note": "Head powers wait until the account signs in with two factors: a passkey, or a password with two-factor authentication (ADR-0010 §3, clarification). Use the security page's words for both.",
+    "note": "Head powers wait while the account has a password without two-factor authentication (ADR-0010 §3, ADR-0037 §1). Use the security page's words for it.",
     "needsReview": ["nl"]
   },
-  "household.two-factors-passkey": {
-    "note": "Instead of household.two-factors where the operator of this instance set no keys for two-factor authentication, so only a passkey gives two factors (ADR-0010 §3).",
+  "household.two-factors-not-offered": {
+    "note": "Instead of household.two-factors where the operator of this instance set no keys for two-factor authentication (ADR-0037, consequences).",
     "needsReview": ["nl"]
   },
   "household.two-factors-link": {
@@ -3650,6 +3830,10 @@
     "note": "Who does a task, on the task's page, which only heads see (ADR-0001 §3). Hint under the legend. A task goes to someone else when it is swapped, picked up or moved. “Never theirs” is the text of 'task.constraint-excluded'.",
     "needsReview": ["nl"]
   },
+  "task.no-reason": {
+    "note": "Follows task.who-hint: a head sets that a task is always or never someone’s without giving a reason, as the app never asks for one (ADR-0012 §2).",
+    "needsReview": ["nl"]
+  },
   "task.minimum-age": {
     "note": "Who does a task, on the task's page, which only heads see (ADR-0001 §3). Label of the task's minimum age.",
     "needsReview": ["nl"]
@@ -3792,6 +3976,10 @@
   },
   "tasks.one-off-week": {
     "note": "When a one-off task without a deadline is done: any day of the plan week of its day. {day} is a date, such as “14 October 2026”.",
+    "needsReview": ["nl"]
+  },
+  "tasks.one-off-not-planned": {
+    "note": "Beside “When”, in place of the day, for a one-off task that is in no plan and won't be in one until it gets a new day: the household was away, or its last day passed before a plan was made. Whoever may change it has an Edit button below; others only read this.",
     "needsReview": ["nl"]
   },
   "tasks.add-one-off": {
@@ -3971,15 +4159,15 @@
     "needsReview": ["nl"]
   },
   "plan.swap-with": {
-    "note": "Label of the choice of whom to offer it to, and for what.",
+    "note": "Label of the choice of what to offer it for, and to whom: “Offer it for” followed by plan.swap-hand-off or plan.swap-trade.",
     "needsReview": ["nl"]
   },
   "plan.swap-hand-off": {
-    "note": "A choice: offer it to {name} for nothing in return (a hand-off).",
+    "note": "A choice under “Offer it for”: offer it to {name} for nothing in return (a hand-off). The name comes last, as it may be cut off on a phone.",
     "needsReview": ["nl"]
   },
   "plan.swap-trade": {
-    "note": "A choice: offer it to {name} for their task {task} on {day} (a trade). {day} is a weekday or 'any day this week'.",
+    "note": "A choice under “Offer it for”: offer it to {name} for their task {task} on {day} (a trade). {day} is a weekday or 'any day this week'. The name comes last, as it may be cut off on a phone.",
     "needsReview": ["nl"]
   },
   "plan.swap-button": {
@@ -3992,6 +4180,10 @@
   },
   "plan.swap-proposed": {
     "note": "Status once a task is offered: it moves only once the other accepts.",
+    "needsReview": ["nl"]
+  },
+  "plan.swap-offered": {
+    "note": "In a task's place in the plan, once the reader offered it in a swap, until it is answered. {name} is whom it is offered to.",
     "needsReview": ["nl"]
   },
   "plan.swaps": {
@@ -4011,7 +4203,7 @@
     "needsReview": ["nl"]
   },
   "plan.swap-balance": {
-    "note": "What the swap does to the reader's own balance, which they see before it is accepted (ADR-0002 §5): {now} and {after} are points, such as '+20 points'.",
+    "note": "What the swap does to the reader's own balance, which they see before it is accepted (ADR-0002 §5): {now} and {after} are points, such as '+20 points'. 'About', as what everyone owes can still shift a little when the week is settled (ADR-0040 §2).",
     "needsReview": ["nl"]
   },
   "plan.swap-accept": {
@@ -4148,6 +4340,14 @@
   },
   "security.no-password": {
     "note": "Under the password heading, for an account that signs in with passkeys only (ADR-0010 §2).",
+    "needsReview": ["nl"]
+  },
+  "security.password-powers": {
+    "note": "Under security.no-password, before a first password is added (ADR-0037 §1).",
+    "needsReview": ["nl"]
+  },
+  "security.password-no-two-factor": {
+    "note": "Under the password heading, where the operator of this instance set no keys for two-factor authentication (ADR-0037, consequences). Shown before a first password is added, and after.",
     "needsReview": ["nl"]
   },
   "security.new-password": {
@@ -4334,8 +4534,12 @@
     "note": "Shown to a head who corrects or deletes a child's profile while another guardian has a say in it, instead of doing it (ADR-0029). “This” is either. Parental responsibility is said as in household.child-consent. It never says who they are.",
     "needsReview": ["nl"]
   },
+  "profile.child-consent": {
+    "note": "As household.child-consent, when a head changes an adult's profile to a child's: the profile is there already. Stored as proof too (ADR-0039 §2).",
+    "needsReview": ["nl"]
+  },
   "profile.invalid-consent": {
-    "note": "Problem next to the unticked consent when a head changes an adult's profile to a child's; the box is household.child-consent (ADR-0010 §9).",
+    "note": "Problem next to the unticked box when a head changes an adult's profile to a child's; the box is profile.child-consent (ADR-0010 §9).",
     "needsReview": ["nl"]
   },
   "profile.invitation-ends": {
@@ -4395,7 +4599,7 @@
     "needsReview": ["nl"]
   },
   "delete-profile.consent": {
-    "note": "Shown if the profile has a parental consent record, which is kept for a year after the profile is deleted (ADR-0012 §2, §5, clarifications).",
+    "note": "Shown if the profile has a consent record: what someone ticked at household.child-consent, now or in earlier words. It is kept for a year after the profile is deleted (ADR-0012 §2, §5, clarifications).",
     "needsReview": ["nl"]
   },
   "delete-profile.consent-name": {
@@ -5095,7 +5299,7 @@
     "needsReview": ["nl"]
   },
   "account-deletion.agreement": {
-    "note": "Shown when the person agreed to a child’s profile as a parent: what is kept of that after their account is deleted (ADR-0012 §2, clarification). As delete-profile.consent.",
+    "note": "Shown when the person confirmed their parental responsibility for a child’s profile: what is kept of that after their account is deleted (ADR-0012 §2, clarification). As delete-profile.consent.",
     "needsReview": ["nl"]
   },
   "account-deletion.left-before": {
@@ -5350,6 +5554,10 @@
     "note": "After confirming it's you for approving a device.",
     "needsReview": ["nl"]
   },
+  "security.back-to-account": {
+    "note": "Button after confirming it’s you, back to the account page, for downloading data or deleting the account.",
+    "needsReview": ["nl"]
+  },
   "security.back-to-device": {
     "note": "Button back to approving the device.",
     "needsReview": ["nl"]
@@ -5391,7 +5599,7 @@
     "needsReview": ["nl"]
   },
   "household.asked-two-factors": {
-    "note": "Instead of the accept button, for someone asked to become head whose account doesn't sign in with two factors yet (ADR-0010 §3). Followed by a link, household.two-factors-link.",
+    "note": "Instead of the accept button, for someone asked to become head whose account has a password without two-factor authentication (ADR-0010 §3, ADR-0037 §1). Followed by a link, household.two-factors-link.",
     "needsReview": ["nl"]
   },
   "household.accept-head": {
@@ -5427,7 +5635,7 @@
     "needsReview": ["nl"]
   },
   "propose-head.intro": {
-    "note": "What proposing does (ADR-0010 §3).",
+    "note": "What proposing does (ADR-0010 §3, ADR-0037 §1).",
     "needsReview": ["nl"]
   },
   "propose-head.means": {
@@ -5483,7 +5691,7 @@
     "needsReview": ["nl"]
   },
   "step-down.two-factors": {
-    "note": "For the last head without two factors (ADR-0010 §3). Followed by a link, household.two-factors-link.",
+    "note": "For the last head who has a password without two-factor authentication (ADR-0010 §3, ADR-0037 §1). Followed by a link, household.two-factors-link.",
     "needsReview": ["nl"]
   },
   "step-down.submit": {
@@ -6151,7 +6359,7 @@
     "needsReview": ["nl"]
   },
   "household-deletion.after": {
-    "note": "What happens after the household closed. The agreement is a parent’s consent to a child’s profile (ADR-0012 §5).",
+    "note": "What happens after the household closed. What is confirmed for a child is household.child-consent (ADR-0012 §5).",
     "needsReview": ["nl"]
   },
   "household-deletion.only-head": {
@@ -6323,7 +6531,7 @@
     "needsReview": ["nl"]
   },
   "restore-household.two-factors": {
-    "note": "In place of the button, for a head without two factors (ADR-0010 §3).",
+    "note": "In place of the button, for a head who has a password without two-factor authentication (ADR-0010 §3, ADR-0037 §1).",
     "needsReview": ["nl"]
   },
   "household.restored": {
@@ -6496,6 +6704,146 @@
   },
   "approvals.week-over": {
     "note": "Why, when Not done comes after the end of the task's week.",
+    "needsReview": ["nl"]
+  },
+  "own-calendar.week-tasks": {
+    "note": "Name of an entry that lasts all week, in the member's own calendar app: their tasks that can be done any time that week. The entry lists the tasks' names below it.",
+    "needsReview": ["nl"]
+  },
+  "own-calendar.in-household": {
+    "note": "Name of an entry in the member's own calendar app when they belong to more than one household. {name} is a task's name, or how many tasks the week has.",
+    "needsReview": ["nl"]
+  },
+  "own-calendar.title": {
+    "note": "Heading on the account page, above a private address that shows someone's own tasks in Google, Apple or Outlook Calendar. In Dutch “agenda”, never “kalender”.",
+    "needsReview": ["nl"]
+  },
+  "own-calendar.intro": {
+    "note": "Under that heading.",
+    "needsReview": ["nl"]
+  },
+  "own-calendar.who": {
+    "note": "Under that, before an address is made: what to know first. Keep it a plain fact, not a warning.",
+    "needsReview": ["nl"]
+  },
+  "own-calendar.late": {
+    "note": "Under that.",
+    "needsReview": ["nl"]
+  },
+  "own-calendar.make": {
+    "note": "Button that makes the private address.",
+    "needsReview": ["nl"]
+  },
+  "own-calendar.address": {
+    "note": "Label of the field with the address, right after it was made.",
+    "needsReview": ["nl"]
+  },
+  "own-calendar.address-help": {
+    "note": "Under that field.",
+    "needsReview": ["nl"]
+  },
+  "own-calendar.copy": {
+    "note": "Button that puts the address on the clipboard.",
+    "needsReview": ["nl"]
+  },
+  "own-calendar.copied": {
+    "note": "Shown after that button.",
+    "needsReview": ["nl"]
+  },
+  "own-calendar.since": {
+    "note": "On later visits, when the address itself can't be shown any more. {day} is a date, such as “12 October 2026”.",
+    "needsReview": ["nl"]
+  },
+  "own-calendar.again": {
+    "note": "Button, when there is an address already.",
+    "needsReview": ["nl"]
+  },
+  "own-calendar.again-help": {
+    "note": "Above that button.",
+    "needsReview": ["nl"]
+  },
+  "own-calendar.end": {
+    "note": "Button: from then on, the address shows nothing any more.",
+    "needsReview": ["nl"]
+  },
+  "own-calendar.ended": {
+    "note": "Shown after that button.",
+    "needsReview": ["nl"]
+  },
+  "own-calendar.failed": {
+    "note": "Heading of the summary when making an address didn't go through.",
+    "needsReview": ["nl"]
+  },
+  "own-calendar.later": {
+    "note": "Why.",
+    "needsReview": ["nl"]
+  },
+  "security.confirm-intro-calendar": {
+    "note": "On the security page, when someone was sent there from the calendar part of the account page.",
+    "needsReview": ["nl"]
+  },
+  "security.confirmed-calendar": {
+    "note": "On the security page, after confirming for that.",
+    "needsReview": ["nl"]
+  },
+  "leave.calendar": {
+    "note": "On the page to leave a household, only for someone with a calendar address. Keep it calm and neutral: others may see the screen.",
+    "needsReview": ["nl"]
+  },
+  "leave.calendar-link": {
+    "note": "Link under that, to the account page.",
+    "needsReview": ["nl"]
+  },
+  "email.calendar-address-made.subject": {
+    "note": "Subject of the e-mail sent when someone makes a private address for their own calendar (ADR-0041).",
+    "needsReview": ["nl"]
+  },
+  "email.calendar-address-made.done": {
+    "note": "First lines of that e-mail. It never has the address itself.",
+    "needsReview": ["nl"]
+  },
+  "email.calendar-address-made.not-you": {
+    "note": "For someone who didn't make it. “End the address” is the button of own-calendar.end. A link to the account page follows.",
+    "needsReview": ["nl"]
+  },
+  "email.calendar-address-made.action": {
+    "note": "The link to the account page, in that e-mail.",
+    "needsReview": ["nl"]
+  },
+  "email.calendar-address-made.account": {
+    "note": "After that link. “sign out all other devices” is the button of security.sign-out-others.",
+    "needsReview": ["nl"]
+  },
+  "language.title": {
+    "note": "Heading above the choice of a language: on the account page, with the country, and on the sign-in page, with a button for each language in its own name (ADR-0016 §2).",
+    "needsReview": ["nl"]
+  },
+  "account.country-hint": {
+    "note": "Under the country next to the language on the account page: it decides the conventions only, not where a household is.",
+    "needsReview": ["nl"]
+  },
+  "account.save-language": {
+    "note": "The button of the language and the country on the account page.",
+    "needsReview": ["nl"]
+  },
+  "account.language-saved": {
+    "note": "After saving them. The page is in the new language by then.",
+    "needsReview": ["nl"]
+  },
+  "account.language-failed": {
+    "note": "Heading of the box that says why they weren’t saved.",
+    "needsReview": ["nl"]
+  },
+  "account.language-invalid": {
+    "note": "When what was sent isn’t in the lists.",
+    "needsReview": ["nl"]
+  },
+  "account.language-conflict": {
+    "note": "When the account was changed from another device since the page loaded (ADR-0019 §5). Only the person can change it, so it was them, elsewhere.",
+    "needsReview": ["nl"]
+  },
+  "account.language-now": {
+    "note": "After a conflict, what is saved now. {language} is a language in its own name, such as Nederlands; {country} is a country’s name in the reader’s language.",
     "needsReview": ["nl"]
   }
 }

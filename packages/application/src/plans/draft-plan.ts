@@ -19,6 +19,7 @@ import {
   planWeek,
   rebalanceRates,
   weekOccurrences,
+  windowLeft,
   type PlannedOccurrence,
   type PlanTask,
   type PlanWeek,
@@ -30,7 +31,7 @@ import * as v from 'valibot';
 import { householdBurdens } from '../burdens/household-burdens';
 import { notify } from '../notifications/notify';
 import { closeDue } from './closing';
-import { lastDoneOf } from '../tasks/last-done';
+import { closedDatesOf, lastDoneOf } from '../tasks/last-done';
 import { scheduleOf } from '../tasks/stored-schedule';
 import { timingColumns, timingOf } from '../tasks/stored-task';
 import { rulesByTask } from '../tasks/task-rules';
@@ -237,7 +238,8 @@ interface Draft {
  * Gathers the week's tasks, members and occurrences, runs the domain over them, and stores the
  * plan; or, for a week the household is away for entirely, removes any draft of it. Returns the
  * plan's id, if it has one. A week drafted once it has begun, as when a household starts now, is
- * planned for the days left: the days already gone count as days away (ADR-0007 §3).
+ * planned for the time left: the days already gone count as days away, and what closed earlier today
+ * is left out (ADR-0007 §3).
  */
 export async function draftWeek(tx: Transaction, draft: Draft): Promise<string | undefined> {
   const { householdId, planning, week } = draft;
@@ -248,23 +250,16 @@ export async function draftWeek(tx: Transaction, draft: Draft): Promise<string |
   const away = await awayIn(tx, week);
   const household = await tasksOf(tx, calendar.timeZone);
   const earlier = await earlierOccurrences(tx, week, calendar.timeZone);
-  // A "since last done" task keeps its one open occurrence by its due date, which the domain gives
-  // again each week until it is done, so it isn't carried over as well (ADR-0004 §8).
-  const sinceLastDone = new Set(
-    household
-      .filter(({ task }) => task.recurrence.kind === 'sinceLastDone')
-      .map(({ task }) => task.id),
-  );
   const weekResult = weekOccurrences({
     week: week.start,
     calendar,
     tasks: household.map(({ task }) => task),
-    open: earlier.open.filter((o) => !sinceLastDone.has(o.task)),
+    open: earlier.open,
     placedEarlier: earlier.placed,
     // Days away since a "since last done" clock started don't count towards it (§8): those periods
     // too, which end before the week and change nothing else about it.
     away: await awaySince(tx, clocksFrom(household) ?? week.start, week),
-    today,
+    now: draft.now,
   });
   if (!weekResult.planned) {
     if (draft.replacing) await removeDraft(tx, draft.replacing);
@@ -272,7 +267,8 @@ export async function draftWeek(tx: Transaction, draft: Draft): Promise<string |
     return undefined;
   }
   // Shares and availability count over the days at home still to come (ADR-0005 §5, ADR-0007 §3).
-  const people = await membersOf(tx, planning, week, [...away, ...goneDays(week, today)]);
+  const inPlan = weekResult.occurrences.map(({ task }) => task);
+  const people = await membersOf(tx, planning, week, [...away, ...goneDays(week, today)], inPlan);
   const rules = await rulesByTask(tx);
   const burdenOf = await householdBurdens(tx, today);
   const allocation = allocate({
@@ -287,7 +283,12 @@ export async function draftWeek(tx: Transaction, draft: Draft): Promise<string |
       rules,
       burdenOf,
     ),
-    occurrences: weekResult.occurrences,
+    // Who can do one goes by what is left of its window (ADR-0007 §3, clarification), or of its own
+    // days in it (ADR-0038 §2).
+    occurrences: weekResult.occurrences.map((o) => ({
+      ...o,
+      window: windowLeft(o.days ?? o.window, draft.now, calendar) ?? o.window,
+    })),
     // Those still in the week, for members who are still in the allocation.
     preAssigned: new Map(
       [...(draft.preAssigned ?? [])].filter(
@@ -344,10 +345,9 @@ export async function draftWeek(tx: Transaction, draft: Draft): Promise<string |
   await removeUnplanned(tx);
 
   // What the week doesn't carry over closes as missed when it begins, if nobody did it by then
-  // (ADR-0002 §2, clarifications): now, for a week begun already. Only an occurrence whose whole
-  // window falls while the household is away is skipped (ADR-0005 §5): a flexible window is its
-  // whole week, which then has no plan, and a floating one is never skipped, so a fixed one.
-  await storeSkipped(tx, draft, planId, weekResult.skipped, tasksById);
+  // (ADR-0002 §2, clarifications): now, for a week begun already. An occurrence whose whole window
+  // falls while the household is away is skipped (ADR-0005 §5).
+  await storeSkipped(tx, householdId, planId, weekResult.skipped);
   const missed = weekResult.missed.map(rowOf);
   if (missed.length > 0) {
     await tx
@@ -406,9 +406,16 @@ async function storeOccurrences(
     )
     .onConflictDoUpdate({
       target: [occurrences.householdId, occurrences.taskId, occurrences.date],
-      set: { windowStart: sql`excluded.window_start`, windowEnd: sql`excluded.window_end` },
+      // One an earlier week skipped as away is open again, once its one-off task got a later deadline
+      // (ADR-0005 §5, clarification).
+      set: {
+        windowStart: sql`excluded.window_start`,
+        windowEnd: sql`excluded.window_end`,
+        status: 'open',
+        closedByPlan: null,
+      },
       // One a closed earlier plan holds stays as it is.
-      setWhere: eq(occurrences.status, 'open'),
+      setWhere: inArray(occurrences.status, ['open', 'away']),
     })
     .returning({ id: occurrences.id, taskId: occurrences.taskId, date: occurrences.date });
   if (rows.length !== list.length) throw new Error('An occurrence of this week is closed already.');
@@ -418,49 +425,31 @@ async function storeOccurrences(
 }
 
 /**
- * Stores the occurrences `skipped` by their ids, `task@date`, as away: closed by plan `planId`,
- * with their own windows, so no later week carries them (ADR-0005 §5). Only a fixed task's are.
+ * Stores the occurrences `skipped` as away: closed by plan `planId`, with their own windows, so no
+ * later week carries them (ADR-0005 §5).
  */
 async function storeSkipped(
   tx: Transaction,
-  { householdId, planning }: Draft,
+  householdId: string,
   planId: string,
-  skipped: readonly string[],
-  tasksById: ReadonlyMap<string, HouseholdTask>,
+  skipped: readonly PlannedOccurrence[],
 ) {
   if (skipped.length === 0) return;
-  const rows = skipped.map((id) => {
-    const at = id.lastIndexOf('@');
-    const taskId = id.slice(0, at);
-    const date = Temporal.PlainDate.from(id.slice(at + 1));
-    const recurrence = tasksById.get(taskId)?.task.recurrence;
-    if (recurrence?.kind !== 'schedule' || recurrence.timing.kind !== 'fixed') {
-      throw new Error(`Only a fixed task's occurrence is skipped, not ${id}.`);
-    }
-    const [own] = occurrencesOf(
-      recurrence.schedule,
-      recurrence.timing,
-      date,
-      date,
-      planning.calendar,
-    );
-    if (!own) throw new Error(`Task ${taskId} has no occurrence on ${date.toString()}.`);
-    return {
-      householdId,
-      taskId,
-      date: date.toString(),
-      windowStart: new Date(own.window.start.epochMilliseconds),
-      windowEnd: new Date(own.window.end.epochMilliseconds),
-      status: 'away' as const,
-      closedByPlan: planId,
-    };
-  });
+  const rows = skipped.map(({ task, date, window }) => ({
+    householdId,
+    taskId: task,
+    date: date.toString(),
+    windowStart: new Date(window.start.epochMilliseconds),
+    windowEnd: new Date(window.end.epochMilliseconds),
+    status: 'away' as const,
+    closedByPlan: planId,
+  }));
   // One a closed plan holds already, done ahead, say, stays as it is.
   await tx.insert(occurrences).values(rows).onConflictDoNothing();
 }
 
 /** Removes the open occurrences no plan holds: those only a replaced draft had. */
-async function removeUnplanned(tx: Transaction) {
+export async function removeUnplanned(tx: Transaction) {
   await tx
     .delete(occurrences)
     .where(
@@ -487,7 +476,7 @@ interface HouseholdTask {
  * "since last done", with the day in `timeZone` it was last done on, if ever (§8); or one-off, on
  * its date and up to its deadline, if it has one (§4).
  */
-async function tasksOf(tx: Transaction, timeZone: string): Promise<HouseholdTask[]> {
+export async function tasksOf(tx: Transaction, timeZone: string): Promise<HouseholdTask[]> {
   const rows = await tx
     .select({
       id: tasks.id,
@@ -508,6 +497,7 @@ async function tasksOf(tx: Transaction, timeZone: string): Promise<HouseholdTask
     // A removed task is never planned again (ADR-0001 §1, clarification).
     .where(eq(tasks.removed, false));
   const lastDone = await lastDoneOf(tx, timeZone);
+  const closed = await closedDatesOf(tx);
   return rows.map(({ id, duration, onMiss, everyCount, everyUnit, start, ...stored }) => {
     const { once, deadline, rules, extraDates, exceptionDates } = stored;
     if (once !== null) {
@@ -544,6 +534,7 @@ async function tasksOf(tx: Transaction, timeZone: string): Promise<HouseholdTask
           every: { count: everyCount, unit: everyUnit },
           start: Temporal.PlainDate.from(start),
           ...(done && { lastDone: done }),
+          closed: closed.get(id) ?? new Set(),
         },
       },
     };

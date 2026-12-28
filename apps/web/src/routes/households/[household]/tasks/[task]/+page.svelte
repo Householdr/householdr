@@ -1,11 +1,11 @@
 <script lang="ts">
-  import { enhance } from '$app/forms';
   import { resolve } from '$app/paths';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import TaskDetails from '#lib/components/TaskDetails.svelte';
   import TaskFields from '#lib/components/TaskFields.svelte';
   import TaskRulesFields from '#lib/components/TaskRulesFields.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
+  import { enhance } from '#lib/enhance.js';
   import { scheduleChanges } from '#lib/hooks/use-schedule-editor.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
   import { taskProblems } from '#lib/task-words.js';

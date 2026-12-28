@@ -255,7 +255,10 @@ test('copies the link where the browser can', async ({ page, context, accounts, 
 async function confirmNewAddress(invitee: Page, link: string, email: string) {
   await forgetMail(email);
   await invitee.goto(link);
-  await invitee.getByRole('link', { name: 'New here? Create an account' }).click();
+  const newHere = invitee.getByRole('link', { name: 'New here? Create an account' });
+  // What most who are invited need, so as easy to tap as anything else (UI-8).
+  expect((await newHere.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  await newHere.click();
   await expect(invitee).toHaveURL('/sign-up');
   await invitee.getByLabel('E-mail address').fill(email);
   await invitee.getByRole('button', { name: 'Send the link' }).click();
@@ -301,6 +304,11 @@ test('someone new creates an account with a passkey from the link, and joins', a
   await invitee.getByRole('button', { name: 'Create my account with a passkey and join' }).click();
   await expect(invitee.getByRole('list', { name: 'Your recovery codes' })).toBeVisible();
   await expectAccessible(invitee, 'recovery codes');
+  // Loading the page again would lead on without them, to the household.
+  const again = await invitee.context().newPage();
+  await again.goto('/invitation');
+  await expect(again).toHaveURL(`/households/${id}`);
+  await again.close();
   await passRecoveryCodes(invitee);
   // How the app works comes first (ADR-0007 §5).
   await expect(invitee).toHaveURL('/how-it-works');
@@ -311,6 +319,41 @@ test('someone new creates an account with a passkey from the link, and joins', a
 
   await page.goto(`/households/${id}`);
   await expect(membersOf(page).nth(1)).toContainText(`Joined as Sam, ${email}`);
+  await invitee.context().close();
+});
+
+test('someone new starts with the household’s language, and reads the app in it (ADR-0016 §2)', async ({
+  page,
+  browser,
+  accounts,
+  account,
+  baseURL,
+  context,
+}, testInfo) => {
+  const inDutch = { ...flags, 'choose-language': true };
+  await forceFlags(context, baseURL, inDutch);
+  const { id, link } = await inviteKim(page, accounts, account);
+  await page.goto(`/households/${id}/settings`);
+  await page.getByLabel('Household language').selectOption({ label: 'Nederlands' });
+  await page.getByRole('button', { name: 'Save the settings' }).click();
+  await expect(page.getByRole('status')).toHaveText('The settings are saved.');
+  // The head keeps reading in their own language.
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+
+  const invitee = await someoneElse(browser);
+  await forceFlags(invitee.context(), baseURL, inDutch);
+  await withAuthenticator(invitee);
+  await confirmNewAddress(invitee, link, `${testInfo.testId}-sam@example.org`);
+  // Their browser is in English, so the page is until they have an account.
+  await expect(invitee.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(invitee.getByLabel('Your language')).toHaveValue('nl');
+  await invitee.getByRole('checkbox', { name: 'I accept the terms' }).check();
+  await invitee.getByRole('button', { name: 'Create my account with a passkey and join' }).click();
+  await passRecoveryCodes(invitee);
+  await expect(invitee).toHaveURL(`/households/${id}`);
+  await expect(invitee.locator('html')).toHaveAttribute('lang', 'nl');
+  await expect(invitee.getByRole('list', { name: 'Leden' })).toBeVisible();
+  await expectAccessible(invitee, 'the household in Dutch');
   await invitee.context().close();
 });
 

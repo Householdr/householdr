@@ -1,0 +1,51 @@
+import { isHttpError, isRedirect } from '@sveltejs/kit';
+import { describe, expect, it, vi } from 'vitest';
+import { POST } from './+server';
+
+// Choosing a language on the sign-in page (ADR-0016 §2).
+
+const send = async (language: string, search = '', on = true) => {
+  const body = new FormData();
+  body.set('language', language);
+  const url = new URL(`https://householdr.example.org/language${search}`);
+  const set = vi.fn();
+  const event = {
+    cookies: { set },
+    locals: { flags: { 'choose-language': on } },
+    request: new Request(url, { method: 'POST', body }),
+    url,
+  };
+  try {
+    await POST(event as unknown as Parameters<typeof POST>[0]);
+  } catch (thrown) {
+    if (isRedirect(thrown)) return { to: thrown.location, set };
+    if (isHttpError(thrown)) return { to: thrown.status, set };
+    throw thrown;
+  }
+  throw new Error('It answered.');
+};
+
+describe('choosing a language before signing in', () => {
+  it('keeps it for this browser and goes back to the sign-in page, with its way back', async () => {
+    const { to, set } = await send('nl', '?next=/account');
+    expect(to).toBe('/sign-in?next=/account');
+    expect(set).toHaveBeenCalledExactlyOnceWith('__Host-householdr.language', 'nl', {
+      ...{ path: '/', httpOnly: true, secure: true, sameSite: 'lax' },
+      maxAge: 31_536_000,
+    });
+  });
+
+  it('goes nowhere else, whatever the address says', async () => {
+    expect((await send('nl', '?next=//example.org')).to).toBe('/sign-in');
+  });
+
+  it('refuses what isn’t a language of the app, and everything while the flag is off', async () => {
+    for (const [answer, status] of [
+      [await send('fr'), 400],
+      [await send('nl', '', false), 404],
+    ] as const) {
+      expect(answer.to).toBe(status);
+      expect(answer.set).not.toHaveBeenCalled();
+    }
+  });
+});

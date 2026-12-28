@@ -30,6 +30,14 @@ an edge case.
   Dutch text alongside the English (Jens writes it), and Dutch sits behind a release flag
   ([ADR-0015](0015-feature-flags-and-experiments.md)), switched on for the *internal* and *beta*
   segments so it gets real use. Offering it to everyone is a flag change, not a project.
+
+  > **Clarification (2026-12-28):** the flag is on or off for a whole **instance**, not for a segment:
+  > choosing a language also happens where there is no household to evaluate a flag for
+  > ([ADR-0015](0015-feature-flags-and-experiments.md) §3), on the account page, before signing in and
+  > in account e-mails. An instance whose households are all there by invitation, to try the app, is
+  > the beta segment. Dutch may be on there while messages still need review (§4). Everywhere else it
+  > stays English only until none does.
+
 - **French and German come later.** The machinery is the same; each is a new catalogue plus a native
   speaker's review.
 - **Address is informal**: *je* in Dutch, and *tu* in French when it comes, for adults and children

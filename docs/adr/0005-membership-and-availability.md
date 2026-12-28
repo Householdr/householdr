@@ -1,6 +1,7 @@
 # ADR-0005: Membership and availability
 
-- **Status:** Accepted
+- **Status:** Accepted; in §2 and §3, for a household of one, a member's own pattern and absences,
+  and "I can't today", are superseded by [ADR-0036](0036-a-household-of-one.md) §2
 - **Date:** 2026-10-03
 - **Deciders:** Jens
 - **Related:** [ADR-0001](0001-domain-model-and-weekly-allocation.md), [ADR-0002](0002-balance-ledger.md),
@@ -184,6 +185,10 @@ keep producing occurrences that pile up as overdue work for the return. A head c
   > at home. A bin put out the evening before is still planned if the household leaves the next
   > morning; on the day of return, it can be done in what is left of its window, or follows its
   > on-miss policy.
+
+  > **Clarification (2026-12-25):** a **one-off task** whose whole window falls in the period is
+  > skipped too. It has no next occurrence, so it stays in the list of tasks as still to do, where it
+  > can get a new date or a later deadline.
 
 - "Since last done" clocks **pause** for the period
   ([ADR-0004](0004-recurrence-schedules.md) §8), so the oven isn't suddenly overdue on the way back.

@@ -1,3 +1,4 @@
+import { accountCode } from '@householdr/application';
 import {
   accountAddress,
   accountHasPassword,
@@ -26,6 +27,7 @@ import { error, fail, redirect } from '@sveltejs/kit';
 import { addingPasskeyCookie } from '#lib/server/adding-passkey.js';
 import { authContext } from '#lib/server/auth.js';
 import { factorFailed, factorOf, factorProblem } from '#lib/server/factor.js';
+import { hasCalendar } from '#lib/server/has-calendar.js';
 import { passkeysSession } from '#lib/server/passkeys.js';
 import { qrCode } from '#lib/server/qr-code.js';
 import { recoveryWaitDays } from '#lib/server/recovery-wait.js';
@@ -79,6 +81,7 @@ const confirmingFor = [
   'remove-member',
   'delete-profile',
   'data-export',
+  'calendar-address',
   'approve-device',
   'head-role',
   'unlink-account',
@@ -92,7 +95,7 @@ export const load = (async ({ locals, url }) => {
   const now = context.clock.now();
   const devices = await signedInDevices(context, session);
   const twoFactor = await accountTwoFactor(context, session);
-  const offered = await offersTwoFactor(context);
+  const offered = locals.flags['two-factor'] && (await offersTwoFactor(context));
   const owned = await accountPasskeys(context, session);
   const passkeys = locals.flags.passkeys ? listed(owned, now) : null;
   const changeable = await signedInRecently(context, session);
@@ -107,6 +110,8 @@ export const load = (async ({ locals, url }) => {
       ...device,
       daysSinceUse: daysSince(now, lastUsed),
     })),
+    // Signing out all other devices ends its address too (ADR-0041 §2).
+    hasCalendar: await hasCalendar(locals),
     passkeys,
     // Whether the account has a password to change, or can add one (ADR-0010 §2), and the address
     // it signs in with, for password managers to save it under (UI-14).
@@ -114,13 +119,15 @@ export const load = (async ({ locals, url }) => {
     // Nothing about it for an account without a password, whose passkeys are two factors, nor where
     // the instance has no TOTP keys, unless it is on already (ADR-0017 §7).
     twoFactor: locals.flags['two-factor'] && (offered || twoFactor?.on) ? twoFactor : null,
+    // Without it, heads and guardians with a password can't do what only they can (ADR-0037).
+    twoFactorOffered: offered,
     // How many are left (ADR-0030 §1).
     recoveryCodesLeft: await recoveryCodesLeft(context, session),
-    // What the account can confirm a change with (ADR-0028 §3): its password, with a code while
-    // two-factor is on, or one of its passkeys.
+    // What the account can confirm a change with (ADR-0028 §3): its password, with the code that
+    // takes (ADR-0037 §1), or one of its passkeys.
     factor: {
       password: twoFactor !== null,
-      code: twoFactor?.on ?? false,
+      code: await accountCode(context.db, session.accountId),
       passkey: owned.length > 0,
     },
     // Whether the sign-in is in the last 10 minutes; an older one confirms it's you first, with a

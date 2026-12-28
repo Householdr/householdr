@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { enhance } from '$app/forms';
   import { resolve } from '$app/paths';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import HouseholdFields from '#lib/components/HouseholdFields.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
+  import { enhance } from '#lib/enhance.js';
   import { refusedFields, useHouseholdFields } from '#lib/hooks/use-household-fields.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
   import type { PageProps } from './$types';
@@ -53,14 +53,16 @@
     <p>
       {data.twoFactorOffered
         ? m['new-household.two-factors']()
-        : m['new-household.two-factors-passkey']()}
+        : m['new-household.two-factors-not-offered']()}
     </p>
-    <a
-      href={resolve('/security')}
-      class="flex min-h-11 items-center self-start underline underline-offset-4"
-    >
-      {m['household.two-factors-link']()}
-    </a>
+    {#if data.twoFactorOffered}
+      <a
+        href={resolve('/security')}
+        class="flex min-h-11 items-center self-start underline underline-offset-4"
+      >
+        {m['household.two-factors-link']()}
+      </a>
+    {/if}
   {/if}
 
   <a href={resolve('/')} class="flex min-h-11 items-center self-start underline underline-offset-4">

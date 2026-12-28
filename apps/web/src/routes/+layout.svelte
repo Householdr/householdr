@@ -1,23 +1,42 @@
 <script lang="ts">
   import '../app.css';
-  import type { Snippet } from 'svelte';
+  import { page } from '$app/state';
+  import Menu from '#lib/components/Menu.svelte';
   import OfflineForms from '#lib/components/OfflineForms.svelte';
+  import SignOut from '#lib/components/SignOut.svelte';
   import { useHydrationMark } from '#lib/hooks/use-hydration-mark.svelte.js';
+  import { useLanguage } from '#lib/hooks/use-language.svelte.js';
+  import { useMenu } from '#lib/hooks/use-menu.svelte.js';
   import { useOfflineForms } from '#lib/hooks/use-offline-forms.svelte.js';
   import { usePageTransitions } from '#lib/hooks/use-page-transitions.svelte.js';
   import { m } from '../lib/paraglide/messages.js';
+  import type { LayoutProps } from './$types';
 
-  let { children }: { children: Snippet } = $props();
+  let { children, data }: LayoutProps = $props();
 
   usePageTransitions();
   useHydrationMark();
+  useLanguage();
   const forms = useOfflineForms();
+  const menu = useMenu();
 </script>
 
 <svelte:head>
   <title>{m['app.name']()}</title>
 </svelte:head>
 
-{@render children()}
+<!-- As high as the window, so that the menu is at the bottom of a short page too. -->
+<div class={[menu.household && 'flex min-h-dvh flex-col']}>
+  {#if menu.household}
+    <Menu household={menu.household} path={menu.path} />
+  {/if}
 
-<OfflineForms stopped={forms.stopped} />
+  {@render children()}
+
+  <!-- An error page leads to the start page, which has it. -->
+  {#if data.signOut && !page.error}
+    <SignOut />
+  {/if}
+
+  <OfflineForms stopped={forms.stopped} />
+</div>

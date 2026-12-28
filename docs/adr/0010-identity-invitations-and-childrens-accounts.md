@@ -6,13 +6,19 @@
   without an account, that leaving a household changes nothing for a guardian is superseded by
   [ADR-0029](0029-guardians-approve-changes-to-a-childs-profile.md); in §2, that recovery codes come
   with two-factor only, in §5, that only heads invite and that a person invited again takes over the
-  burdens, in §8, that a recovery code works only after the e-mail link, that a new invitation closes
-  the old account and, where the link undoes a recovery, that the other passkeys and the password
-  stay, and in §3 and §4, for 7 days after a recovery with a code, what can be done at once, are
-  superseded by [ADR-0030](0030-recovery-codes-for-every-account.md); in §10, that a guardian alone can
-  delete a managed account is superseded by [ADR-0033](0033-ending-a-childs-managed-account.md), and
-  (clarification of 2026-12-22) that leaving or deleting an account sends other members nothing, when it
-  closes the household, by [ADR-0035](0035-members-are-told-when-their-household-closes.md)
+  burdens, in §8, that a recovery code works only after the e-mail link, that a new invitation
+  closes the old account and, where the link undoes a recovery, that the other passkeys and the
+  password stay, and in §3 and §4, for 7 days after a recovery with a code, what can be done at
+  once, are superseded by [ADR-0030](0030-recovery-codes-for-every-account.md); in §10, that a
+  guardian alone can delete a managed account is superseded by
+  [ADR-0033](0033-ending-a-childs-managed-account.md), and (clarification of 2026-12-22) that
+  leaving or deleting an account sends other members nothing, when it closes the household, by
+  [ADR-0035](0035-members-are-told-when-their-household-closes.md); in §3 (clarification of
+  2026-10-09), that a passkey is enough for a head or guardian who also has a password, in §6, that
+  a session in use never ends, and in §8, that the e-mail link alone is enough for an account with a
+  passkey, by [ADR-0037](0037-a-weaker-way-in-never-opens-a-stronger-one.md); in §9, that whoever
+  adds a child's profile consents to the child using the service is superseded by
+  [ADR-0039](0039-what-our-policies-promise.md) §2
 - **Date:** 2026-10-04
 - **Deciders:** Jens
 - **Related:** [ADR-0001](0001-domain-model-and-weekly-allocation.md) (roles, children),
@@ -106,6 +112,11 @@ set no lower age. Below that age, a person with parental responsibility has to c
 > length rule is accepted, and the missed check is logged without the account or anything about the
 > password. An outage never blocks signing up or a reset.
 
+> **Clarification (2026-12-25):** before that, a new password is checked against a short list of the
+> most used passwords of at least 12 characters, which comes with the app. Capitals make no
+> difference. The list works without a connection, also on an instance that turned Have I Been Pwned
+> off, and it doesn't replace it. A password on it is refused with the same message.
+
 > **Clarification (2026-12-23):** a passkey is two factors because the device also checks who holds
 > it, with a fingerprint, a face, a PIN or its screen lock. So a passkey always verifies the person:
 > when it is added, at sign-up, at sign-in and as a factor
@@ -142,6 +153,18 @@ set no lower age. Below that age, a person with parental responsibility has to c
   > makes every browser new again but the one that did it. Creating the account sends no
   > such e-mail, nor does a sign-in another security e-mail already told about: an approved device
   > (§4), or the browser that just recovered the account (§8). The e-mail names no location.
+
+> **Clarification (2026-12-28):** someone who opens a page of a household or of their account while
+> signed out, such as the plan from an e-mail's link, goes on to that page once signed in, whichever
+> way they sign in. The page itself then decides whether they may see it, as always.
+>
+> - The sign-in page's address names the page by its path only, and only a path of those pages is
+>   followed. No address can lead to another site.
+> - A page whose link holds a secret isn't among them, so a token never ends up in another address or
+>   a log ([ADR-0017](0017-security-baseline.md) §4). An invitation (§5) and a device to approve (§4)
+>   keep their own way back, by name.
+> - What a form sent while signed out is gone, so that leads to the start page, as does signing in
+>   after a reset link from an e-mail (§8), which doesn't carry the page.
 
 ### 3. Heads and guardians must use two factors
 
@@ -273,6 +296,12 @@ Rules:
   guardian.
 - The security page lists every active session (device, last used) and can end any of them, or all
   but the current one.
+
+  > **Clarification (2026-12-25):** a browser has one session at a time. Signing in on one that is
+  > still signed in, in whatever way and to whichever account, ends the session it had. Push on that
+  > device stays on for the same account, and ends for another
+  > ([ADR-0014](0014-notifications-and-reminders.md) §7, clarification). A sign-in that fails, or
+  > still waits for a code, ends nothing.
 - **Sensitive actions ask to confirm identity again** (passkey, or password and TOTP where required)
   if the last sign-in is more than 10 minutes old: changing e-mail, password, passkeys or two-factor
   settings, deleting the account, approving a device (§4), and, for heads, removing a member or
@@ -284,6 +313,11 @@ Rules:
   > account's page asks to confirm identity first, in the same way.
   > [ADR-0028](0028-one-way-e-mail-changes-and-sign-in-factors.md) §3 leaves this as it is: neither
   > changes how the account signs in.
+
+  > **Clarification (2026-12-25):** every page that needs a sign-in ends with a button to sign out of
+  > this device, so the list of devices on the security page has one only for the others. Two kinds
+  > don't: an error page, which leads to the start page, and the page a new device gets once it is
+  > signed in, which has its own beside the question whether it's your account (§4).
 
 ### 7. Children
 

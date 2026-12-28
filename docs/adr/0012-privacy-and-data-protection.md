@@ -1,18 +1,22 @@
 # ADR-0012: Privacy and data protection
 
-- **Status:** Accepted; in §6, for a child's profile without an account, that any head can correct or
-  delete it, and that making a child an adult is refused whatever date is sent with it (clarification
-  of 2026-12-23), are superseded by [ADR-0029](0029-guardians-approve-changes-to-a-childs-profile.md);
-  in §6, that a paused household's 14 days stand still (clarification of 2026-12-23), for one the
-  operator closes, and what can be done at once, for 7 days after a recovery with a code, are
-  superseded by [ADR-0030](0030-recovery-codes-for-every-account.md); in §5, for a guardian of a
-  managed account in use, that an account without a sign-in for 24 months is deleted, and in §6
-  (clarification of 2026-10-08) and §7, that a guardian alone can change a managed account's birth
-  date or delete it, are superseded by [ADR-0033](0033-ending-a-childs-managed-account.md); in Context
-  and §3, that heads see a household average is superseded by [ADR-0034](0034-no-household-average.md);
-  for a household that closes, that other members aren't told and nothing is sent (§6, clarification of
+- **Status:** Accepted; in §6, for a child's profile without an account, that any head can correct
+  or delete it, and that making a child an adult is refused whatever date is sent with it
+  (clarification of 2026-12-23), are superseded by
+  [ADR-0029](0029-guardians-approve-changes-to-a-childs-profile.md); in §6, that a paused
+  household's 14 days stand still (clarification of 2026-12-23), for one the operator closes, and
+  what can be done at once, for 7 days after a recovery with a code, are superseded by
+  [ADR-0030](0030-recovery-codes-for-every-account.md); in §5, for a guardian of a managed account
+  in use, that an account without a sign-in for 24 months is deleted, and in §6 (clarification of
+  2026-10-08) and §7, that a guardian alone can change a managed account's birth date or delete it,
+  are superseded by [ADR-0033](0033-ending-a-childs-managed-account.md); in Context and §3, that
+  heads see a household average is superseded by [ADR-0034](0034-no-household-average.md); for a
+  household that closes, that other members aren't told and nothing is sent (§6, clarification of
   2026-12-22), and which e-mails a child gets (§7, clarification of 2026-10-08), are superseded by
-  [ADR-0035](0035-members-are-told-when-their-household-closes.md)
+  [ADR-0035](0035-members-are-told-when-their-household-closes.md); in §6 (clarification of
+  2026-12-22), that only heads see constraints in the app, in §2, the legal basis of what heads set,
+  of a former member's records and of a profile's consent records, and in §3, when the operator
+  opens data, are superseded by [ADR-0039](0039-what-our-policies-promise.md)
 - **Date:** 2026-10-04
 - **Deciders:** Jens
 - **Related:** [ADR-0001](0001-domain-model-and-weekly-allocation.md) §4 (no reasons for shares),
@@ -293,6 +297,27 @@ touches it, and how people exercise their rights.
 > and forgotten as soon as the account is used or the household opened. As an exception to §6, it isn't
 > in *Download my data*: asking for that uses the account, and the e-mail itself told them.
 
+> **Clarification (2026-12-28):** the reminders of someone without an account go to their guardians
+> in the household, or to its heads ([ADR-0014](0014-notifications-and-reminders.md) §2,
+> clarification). So an **occurrence** keeps the **members whose morning e-mail listed it**, no
+> longer only the last one, and whose it was then, each forgotten as the clarification of 2026-12-23
+> on reminders says. It also keeps **for whom a reminder was decided**, as each has their own quiet
+> hours, only until it was for all of them, or at most a day after its window closed. An **in-app
+> notification** of such a reminder also keeps whose tasks it is about.
+
+> **Clarification (2026-12-28):** the private **address of a member's own calendar**
+> ([ADR-0041](0041-your-own-tasks-in-your-calendar.md) §2) is account data on the basis of the contract
+> (b): only its token's hash and the day it was made. It is kept until the address ends, and *Download
+> my data* says since when there is one.
+
+> **Clarification (2026-12-28):** for the **weekly summary**
+> ([ADR-0014](0014-notifications-and-reminders.md) §2, clarification), the **notification
+> preferences** also keep since when it is on, so that it starts with the next plan. A **member's**
+> record keeps when the plan of their last summary was published, so that none comes twice, and, after
+> one failed, when to try again; never when one was sent. Both are forgotten when their membership
+> ends, and otherwise the night after they are over. They are shown to nobody, and aren't in *Download
+> my data*, like what reminders keep (clarification of 2026-12-23).
+
 What is deliberately **not** stored:
 
 - **No reasons**: not for a reduced share, not for an absence, not for sudden unavailability. "I can't
@@ -324,6 +349,13 @@ Exact completion times are shown to others for fixed-window tasks, where the win
 households they belong to themselves (ADR-0018 §6); children with an account see what any member sees
 and edit their own availability, which heads can edit too
 ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §7).
+
+> **Clarification (2026-12-26):** one more row, the same as the one for the share
+> ([ADR-0039](0039-what-our-policies-promise.md) §1):
+>
+> | Data | The member | Other members | Heads | Guardians | Operator |
+> |---|---|---|---|---|---|
+> | Constraints: tasks that always or never go to them, or that they may do below the minimum age | ✅ | ❌ | ✅ | ✅ (own children) | Only as below |
 
 **The operator** (whoever runs the platform) has no admin screen that shows household content.
 Production data is opened only to fix a problem a member reported or to handle a security incident,
@@ -403,6 +435,10 @@ by the fewest people possible, and every such access is logged with its reason.
 > older than 3 days. Its retries wait at most about 34 hours in all, so only one whose job ended
 > without a last try, or never ran while the worker was down, is ever that old.
 
+> **Clarification (2026-12-28):** one with a link to sign up also holds the **language** its page was
+> in, since whoever gets it has no account to say so
+> ([ADR-0014](0014-notifications-and-reminders.md) §6), and goes with the rest of the row.
+
 > **Clarification (2026-12-23):** the token of an **unsubscribe link** expires at the end of a day:
 > it is kept for at least 30 days, until the end of that day in UTC, unless it is used or dropped
 > sooner. The stored expiry then doesn't show the moment its e-mail went.
@@ -474,6 +510,25 @@ Self-service wherever possible, so exercising a right never needs an e-mail to u
   head has confirmed. Everything in it is deleted after a 14-day grace period, in which any of those
   heads can restore it.
 - **Objection and restriction**: by contacting us, answered within one month, as are all requests.
+
+  > **Clarification (2026-12-26):** someone **without an account** who objects to their profile can
+  > have the operator delete it, once it is certain who asks; for a child, a guardian asks. The
+  > operator does it with a command, which first shows what it would do, for a current or a former
+  > member. The same is left as when a head deletes a profile (below): the nameless record the
+  > others' balances depend on, and a child's consent record for its year (§5). Unlike a head, the
+  > operator also deletes a profile that **had an account before**. A head can't, as how the history
+  > shows someone is that person's choice; here that person asks, and has no other way. While an
+  > account is linked, its holder does this in the app instead; that of a former member stays linked
+  > until it is deleted ([ADR-0018](0018-household-safety.md) §2, clarification). An account that was
+  > unlinked may have been the wrong person's
+  > ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §5, clarification), so having had
+  > it isn't enough to be certain who asks. It is the person's own wish, so it goes as leaving does
+  > ([ADR-0018](0018-household-safety.md) §2, §8): the heads are told in the app that a membership
+  > ended, nobody is told about a former member, and the activity log has no entry. The command names
+  > the guardians who have a say in a child's profile
+  > ([ADR-0029](0029-guardians-approve-changes-to-a-childs-profile.md)); if they may disagree, the
+  > operator decides by hand.
+
 - **Profiles**: any head can correct or delete a profile without an account. When the person links
   an account, they see everything that was recorded about them and take over these rights
   themselves: they correct their own name, while heads keep a child's birth date and role (the switch
@@ -641,6 +696,11 @@ Self-service wherever possible, so exercising a right never needs an e-mail to u
 > **Clarification (2026-12-24):** the **browser push services** are those of
 > [ADR-0017](0017-security-baseline.md) §6, so Microsoft's too.
 
+> **Clarification (2026-12-28):** a member of 18 or older can let a **calendar service** they choose
+> follow their own tasks ([ADR-0041](0041-your-own-tasks-in-your-calendar.md)). It gets the names and
+> times of those tasks, and the household's name if they belong to more than one. It fetches them at the
+> member's own request; we have no agreement with it.
+
 No other third party receives personal data. Error reporting and monitoring, when added, are
 self-hosted or EU-hosted, and scrub personal data before anything leaves the application.
 
@@ -650,6 +710,12 @@ self-hosted or EU-hosted, and scrub personal data before anything leaves the app
   short version in onboarding.
 - When a head creates a profile for someone without an account, they are asked to let that person
   know; the person sees everything recorded about them once they link an account (§6).
+
+  > **Clarification (2026-12-26):** where the instance has a privacy policy, the page then also gives
+  > its link to copy, and asks the head to pass it on the same day, for an adult and for a child. We
+  > have no address to tell them ourselves. The policy says what applies to someone another member
+  > added.
+
 - A **record of processing activities** (GDPR art. 30), based on §2 and §8.
 - A short **data protection impact assessment** before launch, since the service processes
   children's data and models individual behaviour (burdens); it is written from this ADR.

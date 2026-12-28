@@ -1,6 +1,17 @@
 import { expect, it } from 'vitest';
 import { startWorker } from './index';
 
+it('refuses to start with an origin that has anything after the host', async () => {
+  await expect(
+    startWorker({
+      DATABASE_URL: 'postgres://localhost/householdr',
+      WORKER_HEALTH_PORT: '0',
+      ORIGIN: 'https://householdr.example.org/',
+      SESSION_SECRET: 'a-secret-of-at-least-32-characters',
+    }),
+  ).rejects.toThrow('Set ORIGIN to an address with nothing after the host');
+});
+
 it('refuses to start with a session secret that is too short (SEC-1)', async () => {
   await expect(
     startWorker({

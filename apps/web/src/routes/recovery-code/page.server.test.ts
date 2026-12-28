@@ -19,13 +19,15 @@ afterAll(() => test.close());
 
 const flags = { 'password-reset': true };
 
-const submit = async (fields: Record<string, string>, on = flags) => {
+const submit = async (fields: Record<string, string>, on = flags, query = '') => {
   const body = new FormData();
   for (const [name, value] of Object.entries(fields)) body.set(name, value);
   const set = vi.fn();
+  const url = new URL(`https://householdr.example.org/recovery-code${query}`);
   const event = {
     locals: { flags: on },
-    request: new Request('https://householdr.example.org/recovery-code', { method: 'POST', body }),
+    url,
+    request: new Request(url, { method: 'POST', body }),
     cookies: { set },
     getClientAddress: () => '192.0.2.1',
   } as unknown as Parameters<typeof actions.default>[0];
@@ -52,14 +54,15 @@ describe('the page for getting back in with a recovery code (ADR-0030 §1)', () 
       password: 'correct horse battery staple',
     });
     const [code = ''] = await giveTestRecoveryCodes(test.context, id);
-    const { thrown, set } = await submit({ email, code });
+    // With the page someone wanted, if any (ADR-0010 §2, clarification).
+    const { thrown, set } = await submit({ email, code }, flags, '?next=/account');
     expect(isRedirect(thrown) && thrown).toMatchObject({
       status: 303,
-      location: '/reset-password',
+      location: '/reset-password?next=/account',
     });
     const [[name, token]] = set.mock.calls as [[string, string]];
     expect(name).toBe('__Host-householdr.reset');
-    expect(await resetLink(test.context, token)).toEqual({ email, code: false, undoes: false });
+    expect(await resetLink(test.context, token)).toEqual({ email, code: null, undoes: false });
   });
 
   it('goes to the page that says the account is suspended, after a right code (ADR-0018 §8)', async () => {

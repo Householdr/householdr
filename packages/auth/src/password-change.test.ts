@@ -14,11 +14,13 @@ import { signInWithPassword } from './sign-in';
 import {
   addTestPasskey,
   createTestAccount,
+  giveTestCalendar,
+  giveTestRecoveryCodes,
+  startTestQueue,
   testAuthenticator,
   testPasskeyFactor,
   testPasswordFactor,
   testSignInContext,
-  startTestQueue,
 } from './testing';
 
 // Setting or changing the password from the security page (ADR-0010 §2, ADR-0018 §2, ADR-0028 §3),
@@ -151,6 +153,7 @@ const sessionExists = async (session: Session) =>
 describe('changePassword (ADR-0010 §2, ADR-0028 §3)', () => {
   it('replaces the password, e-mails the member, and leaves other devices signed in', async () => {
     const { session, other, email } = await signedIn();
+    const hasCalendar = await giveTestCalendar(test.context.db, session.accountId);
     expect(await accountHasPassword(context, session)).toBe(true);
     expect(await changePassword(context, session, { password: newPassword }, factor)).toEqual({
       ok: true,
@@ -159,6 +162,7 @@ describe('changePassword (ADR-0010 §2, ADR-0028 §3)', () => {
     expect(await signIn(email, newPassword)).toMatchObject({ accountId: session.accountId });
     expect(await waiting(session.accountId)).toEqual(['password-set']);
     expect(await sessionExists(other)).toBe(true);
+    expect(await hasCalendar()).toBe(true);
   });
 
   it('adds a first password to an account that signs in with passkeys only, with a passkey', async () => {
@@ -276,9 +280,10 @@ describe('changePassword (ADR-0010 §2, ADR-0028 §3)', () => {
         authenticator,
       );
       const token = await resetToken(session.accountId, email);
+      const [code] = await giveTestRecoveryCodes(context, session.accountId);
       const fromReset = 'a password from the reset link';
       const start = {
-        reset: () => setNewPassword(context, { token, password: fromReset }),
+        reset: () => setNewPassword(context, { token, password: fromReset, code }),
         change: () => changePassword(context, session, { password: newPassword }, withPasskey),
       };
       // The first has written its password, and waits to queue its e-mail.
@@ -371,6 +376,19 @@ describe('changePassword (ADR-0010 §2, ADR-0028 §3)', () => {
     });
     expect(await signIn(email, password)).toMatchObject({ accountId: session.accountId });
     expect(await waiting(session.accountId)).toEqual([]);
+  });
+
+  it('refuses one of the most used passwords, whether or not breaches are checked', async () => {
+    const { session } = await signedIn();
+    for (const checkBreach of [undefined, () => Promise.resolve('not-breached' as const)]) {
+      const checking = { ...context, checkBreach };
+      for (const password of ['passwordpassword', 'PasswordPassword', '123456789012']) {
+        expect(await changePassword(checking, session, { password }, factor)).toEqual({
+          ok: false,
+          error: 'breached',
+        });
+      }
+    }
   });
 
   it('refuses a breached password, and accepts one it couldn’t check, logging only that', async () => {

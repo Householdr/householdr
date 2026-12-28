@@ -185,10 +185,11 @@ jobs:
           tar -xzf "$archive" -C "$RUNNER_TEMP" gitleaks
           "$RUNNER_TEMP/gitleaks" git --no-banner --redact --log-opts="${BASE_SHA}..${HEAD_SHA}" .
 
-  # End-to-end and accessibility tests in Chromium, against the built app (ADR-0009 §4, §5): one job
-  # for each Playwright project, side by side (ADR-0009 §4, clarification).
+  # End-to-end and accessibility tests in Chromium, against the built app (ADR-0009 §4, §5): two jobs
+  # for each Playwright project, each with half of the test files, side by side (ADR-0009 §4,
+  # clarification).
   e2e:
-    name: '🧪 Test: E2E (${{ matrix.project }})'
+    name: '🧪 Test: E2E (${{ matrix.project }}, ${{ matrix.half }})'
     needs: bundle
     if: inputs.e2e
     strategy:
@@ -196,6 +197,7 @@ jobs:
       fail-fast: false
       matrix:
         project: [phone, desktop]
+        half: [1/2, 2/2]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     # The test server's database, as for the unit tests: throwaway, and reachable only from this job.
@@ -262,7 +264,7 @@ jobs:
         id: e2e
         env:
           TEST_DATABASE_URL: postgres://postgres@localhost:5432/postgres
-        run: pnpm test:e2e --project=${{ matrix.project }}
+        run: pnpm test:e2e --project=${{ matrix.project }} --shard=${{ matrix.half }}
 
       # The results in the run summary, with the accessibility violations by page (ADR-0009 §9).
       - name: '🧪 Test: Report'
@@ -270,7 +272,7 @@ jobs:
         uses: ./.github/actions/test-report
         with:
           path: apps/web/test-results/e2e.xml
-          title: End-to-end tests (${{ matrix.project }})
+          title: End-to-end tests (${{ matrix.project }}, ${{ matrix.half }})
 
       # Traces and screenshots of the failures, for a few days (ADR-0009 §9).
       - name: '🗃️ Artifact: Upload report'
@@ -278,7 +280,8 @@ jobs:
         if: ${{ failure() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-report-${{ matrix.project }}
+          # A name can't hold the slash of the half.
+          name: playwright-report-${{ matrix.project }}-${{ strategy.job-index }}
           path: apps/web/playwright-report
           retention-days: 3
 
@@ -286,7 +289,7 @@ jobs:
         if: ${{ failure() && steps.report.outputs.artifact-url }}
         env:
           URL: ${{ steps.report.outputs.artifact-url }}
-        run: echo "End-to-end tests (${{ matrix.project }}) failed, see the [Playwright report]($URL)." >> "$GITHUB_STEP_SUMMARY"
+        run: echo "End-to-end tests (${{ matrix.project }}, ${{ matrix.half }}) failed, see the [Playwright report]($URL)." >> "$GITHUB_STEP_SUMMARY"
 
   # One image per service, from the artifact Verify and E2E passed, for releases only (ADR-0008 §13,
   # ADR-0009 §5, §6). Docker builds nothing: the Dockerfile only copies the build output. The images

@@ -2,53 +2,62 @@ import { households, inHousehold, members, type Database, type Transaction } fro
 import {
   canForAccount,
   countries,
+  languages,
   timeZonesOf,
   type Account,
+  type Language,
   type SignedIn,
 } from '@householdr/domain';
 import * as v from 'valibot';
+import { defaultFlags } from '../flags/values';
+import type { Flags } from '../ports';
 import { name } from './name';
 
-/** The languages a household can have: English, until Dutch is offered (ADR-0016 §1, §2). */
-export const offeredLanguages = ['en'] as const;
+/**
+ * The languages a household or a new account can have: the app's, or English only while their
+ * release flag is off (ADR-0016 §1, §2).
+ */
+export const offeredLanguages = (flags: Flags = defaultFlags): readonly Language[] =>
+  flags.isOn('choose-language') ? languages : ['en'];
 
 /**
  * What the first step of onboarding sends to create a household (ADR-0007 §2, clarifications;
  * CODE-12): its settings, the head's name, and the head's word that they are 18 or older (ADR-0010
  * §1). The time zone is one of the country's.
  */
-const fields = v.object({
+const entries = {
   name,
   headName: name,
   country: v.picklist(countries),
   timeZone: v.string(),
-  language: v.picklist(offeredLanguages),
   // 1 is Monday, 7 is Sunday.
   weekStartDay: v.picklist([1, 2, 3, 4, 5, 6, 7]),
   adult: v.literal(true),
-});
-export const newHousehold = v.pipe(
-  fields,
-  v.forward(
-    v.check(({ country, timeZone }) => timeZonesOf(country).includes(timeZone)),
-    ['timeZone'],
-  ),
-);
+};
+export const newHousehold = (flags?: Flags) =>
+  v.pipe(
+    v.object({ ...entries, language: v.picklist(offeredLanguages(flags)) }),
+    v.forward(
+      v.check(({ country, timeZone }) => timeZonesOf(country).includes(timeZone)),
+      ['timeZone'],
+    ),
+  );
 
 /** A field of the new household's form. */
-export type NewHouseholdField = keyof typeof fields.entries;
+export type NewHouseholdField = keyof typeof entries | 'language';
 
 /** The fields of `input` that aren't valid, in the order it sends them (CODE-12). */
-export function invalidHouseholdFields(input: unknown): NewHouseholdField[] {
-  const invalid = (v.safeParse(newHousehold, input).issues ?? []).flatMap(({ path }) => {
+export function invalidHouseholdFields(input: unknown, flags?: Flags): NewHouseholdField[] {
+  const invalid = (v.safeParse(newHousehold(flags), input).issues ?? []).flatMap(({ path }) => {
     const key = path?.[0]?.key;
-    return isField(key) ? [key] : [];
+    return isNewHouseholdField(key) ? [key] : [];
   });
   return [...new Set(invalid)];
 }
 
-const isField = (key: unknown): key is NewHouseholdField =>
-  typeof key === 'string' && Object.hasOwn(fields.entries, key);
+/** Whether `key` is one of the new household's fields. */
+export const isNewHouseholdField = (key: unknown): key is NewHouseholdField =>
+  typeof key === 'string' && (Object.hasOwn(entries, key) || key === 'language');
 
 /** What creating a household needs: the database, or the transaction it joins. */
 export interface CreateHouseholdContext {
@@ -56,6 +65,8 @@ export interface CreateHouseholdContext {
   /** Who creates it, and their account, as account-level permissions see them. */
   actor: SignedIn;
   account: Account;
+  /** Which languages it can have (ADR-0016 §1). */
+  flags?: Flags | undefined;
 }
 
 type CreateHouseholdResult =
@@ -78,9 +89,9 @@ export async function createHousehold(
   if (!canForAccount(context.actor, 'household.create', context.account)) {
     return { ok: false, error: 'not-allowed' };
   }
-  const parsed = v.safeParse(newHousehold, input);
+  const parsed = v.safeParse(newHousehold(context.flags), input);
   if (!parsed.success) {
-    return { ok: false, error: 'invalid', fields: invalidHouseholdFields(input) };
+    return { ok: false, error: 'invalid', fields: invalidHouseholdFields(input, context.flags) };
   }
   const {
     name: householdName,

@@ -145,20 +145,18 @@ test('signed in with a passkey, the activity log writes the exact day the accoun
 }) => {
   await forceFlags(context, baseURL, { ...flags, passkeys: true });
   await withAuthenticator(page);
+  await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   await signIn(page, account, `/households/${id}`);
-  // A passkey, which also makes the head's second factor, and a change for the log.
+  // A passkey, and a change for the log.
   await page.goto('/security');
-  await addPasskeyOnPage(page, account.password);
+  await addPasskeyOnPage(page, account.password, await accounts.appCode());
   await page.goto(`/households/${id}/settings`);
   await page.getByLabel('Household name').fill('Birch Court');
   await page.getByRole('button', { name: 'Save the settings' }).click();
   await expect(page.getByRole('status')).toHaveText('The settings are saved.');
   await page.goto('/security');
-  await page
-    .getByRole('list', { name: 'Signed-in devices' })
-    .getByRole('button', { name: 'Sign out' })
-    .click();
+  await page.getByRole('contentinfo').getByRole('button', { name: 'Sign out' }).click();
   await expect(page).toHaveURL('/sign-in');
 
   // Signing in without a form, the pages still learn who is signed in now.
@@ -167,6 +165,9 @@ test('signed in with a passkey, the activity log writes the exact day the accoun
   await page.getByRole('link', { name: 'Activity' }).click();
   const log = page.getByRole('list', { name: 'Activity' });
   await expect(log.getByRole('listitem')).toHaveText([renamed]);
+  // Any scroll closes a tooltip, and the browser reports the new page's jump to its top only as the
+  // transition between the pages goes on.
+  await expect(page.locator('html')).not.toHaveAttribute('data-transition');
   // The exact day, on focus, as the test accounts read it: English with Belgium's conventions, so
   // the day before the month, such as “Thursday, 8 October 2026”.
   const today = log.getByRole('button', { name: 'Today' });

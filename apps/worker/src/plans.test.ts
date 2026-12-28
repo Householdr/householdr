@@ -1,4 +1,5 @@
 import {
+  addAbsence,
   addTask,
   completeOccurrence,
   createHousehold,
@@ -146,6 +147,22 @@ describe('the plans’ jobs (ADR-0006 §2, ADR-0008 §10)', () => {
     }
   }, 30_000);
 
+  it('draft a daily task for its own days (ADR-0038)', async () => {
+    const clock = settableClock(Temporal.Instant.from('2026-10-08T08:00:00Z'));
+    const { householdId, head } = await started(test.context.db, clock);
+    const dinner = { name: 'Dinner', duration: 30, frequency: 'daily', onMiss: 'lapse' };
+    await addTask(head, { ...dinner, start: '2026-10-12' });
+    const wednesday = { firstDay: '2026-10-14', lastDay: '2026-10-14' };
+    expect(await addAbsence(head, { member: head.member.id, ...wednesday })).toMatchObject({
+      ok: true,
+    });
+    const job = { household: householdId, week: '2026-10-12' };
+    await draftScheduledPlan({ ...test.context, clock }, job);
+    const shown = await viewPlan(head);
+    const left = (shown.ok && shown.nextWeek?.unassigned) || [];
+    expect(left.map(({ date }) => date.toString())).toEqual(['2026-10-14']);
+  });
+
   it('close what a week no longer carries over, once it begins', async () => {
     // Vacuuming on Wednesdays from 14 October: week 2's replaces week 1's.
     const clock = settableClock(Temporal.Instant.from('2026-10-08T08:00:00Z'));
@@ -241,7 +258,8 @@ describe('the plans’ jobs (ADR-0006 §2, ADR-0008 §10)', () => {
     };
     expect(await balance()).toEqual([[0, 0]]);
     await settleScheduledWeek({ ...test.context, clock }, job);
-    expect(await balance()).toEqual([[-30, 1]]);
+    // So nobody owes anything (ADR-0040 §2).
+    expect(await balance()).toEqual([[0, 1]]);
   });
 });
 

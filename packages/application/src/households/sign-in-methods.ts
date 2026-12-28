@@ -1,6 +1,6 @@
 import { accounts, credentials, passkeys, type Database, type Transaction } from '@householdr/db';
-import { hasTwoFactors, type SignInMethods } from '@householdr/domain';
-import { and, eq, isNotNull, ne } from 'drizzle-orm';
+import { codeBeside, hasTwoFactors, type CodeBeside, type SignInMethods } from '@householdr/domain';
+import { and, eq, exists, isNotNull, ne, sql } from 'drizzle-orm';
 import { recoveryWait } from '../accounts/recovery-wait';
 import type { Clock } from '../ports';
 
@@ -17,25 +17,34 @@ export async function signInMethods(
     eq(passkeys.userId, accountId),
     withoutPasskey === undefined ? undefined : ne(passkeys.id, withoutPasskey),
   );
-  const [[passkey], [password], [account]] = await Promise.all([
-    db.select({ id: passkeys.id }).from(passkeys).where(otherPasskeys).limit(1),
-    db
-      .select({ id: credentials.id })
-      .from(credentials)
-      .where(and(eq(credentials.userId, accountId), isNotNull(credentials.password)))
-      .limit(1),
-    db.select({ totp: accounts.twoFactorEnabled }).from(accounts).where(eq(accounts.id, accountId)),
-  ]);
-  return {
-    passkey: passkey !== undefined,
-    password: password !== undefined,
-    totp: account?.totp ?? false,
-  };
+  const password = and(eq(credentials.userId, accountId), isNotNull(credentials.password));
+  // In one query, so that all three are of the same moment.
+  const [methods] = await db
+    .select({
+      passkey: sql<boolean>`${exists(db.select({ id: passkeys.id }).from(passkeys).where(otherPasskeys))}`,
+      password: sql<boolean>`${exists(db.select({ id: credentials.id }).from(credentials).where(password))}`,
+      totp: accounts.twoFactorEnabled,
+    })
+    .from(accounts)
+    .where(eq(accounts.id, accountId));
+  return methods ?? { passkey: false, password: false, totp: false };
 }
 
 /**
- * Whether the account can do what only heads and guardians can: it signs in with two factors
- * (ADR-0010 §3), and nobody got back into it with a recovery code in the last 7 days (ADR-0030 §2).
+ * Which code the account's password, or a link e-mailed to it, needs beside it to change how the
+ * account signs in; null for none (ADR-0037 §1). This is the one place that says so.
+ */
+export async function accountCode(
+  db: Database | Transaction,
+  accountId: string,
+): Promise<CodeBeside | null> {
+  return codeBeside(await signInMethods(db, accountId));
+}
+
+/**
+ * Whether the account can do what only heads and guardians can: every way into it takes two factors
+ * (ADR-0010 §3, ADR-0037 §1), and nobody got back into it with a recovery code in the last 7 days
+ * (ADR-0030 §2).
  */
 export async function hasHeadPowers(
   context: { db: Database | Transaction; clock: Clock },

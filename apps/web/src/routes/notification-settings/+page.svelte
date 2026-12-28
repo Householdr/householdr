@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { enhance } from '$app/forms';
   import { resolve } from '$app/paths';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
@@ -7,6 +6,7 @@
   import { Input } from '#lib/components/ui/input/index.js';
   import { Label } from '#lib/components/ui/label/index.js';
   import { NativeSelect, NativeSelectOption } from '#lib/components/ui/native-select/index.js';
+  import { enhance, keepingFocus } from '#lib/enhance.js';
   import { useNotificationSettings } from '#lib/hooks/use-notification-settings.svelte.js';
   import { usePush, type PushState } from '#lib/hooks/use-push.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
@@ -51,6 +51,10 @@
       'aria-describedby': describedBy.length > 0 ? describedBy.join(' ') : undefined,
     };
   };
+
+  /** Turning push on or off puts another button in place of the one pressed (UI-7). */
+  const keeping = (act: () => Promise<void>) => (event: { currentTarget: Element }) =>
+    keepingFocus(event.currentTarget, act);
 </script>
 
 <svelte:head>
@@ -87,6 +91,12 @@
           <dt>{m['notification-settings.email-fallback']()}</dt>
           <dd>
             {current.emailFallback
+              ? m['notification-settings.on']()
+              : m['notification-settings.off']()}
+          </dd>
+          <dt>{m['notification-settings.week-summary']()}</dt>
+          <dd>
+            {current.weekSummary
               ? m['notification-settings.on']()
               : m['notification-settings.off']()}
           </dd>
@@ -209,6 +219,24 @@
       <FieldProblem id="emailFallback-problem" problem={problemOf('emailFallback')} />
     </div>
 
+    <div class="flex flex-col gap-1">
+      <label class="flex min-h-11 items-start gap-3 py-2">
+        <input
+          id="weekSummary"
+          name="weekSummary"
+          type="checkbox"
+          class="mt-0.5 size-5 shrink-0 accent-primary"
+          checked={values.weekSummary}
+          {...problemAttributes('weekSummary', 'weekSummary-hint')}
+        />
+        {m['notification-settings.week-summary']()}
+      </label>
+      <p id="weekSummary-hint" class="text-sm text-muted-foreground">
+        {m['notification-settings.week-summary-hint']()}
+      </p>
+      <FieldProblem id="weekSummary-problem" problem={problemOf('weekSummary')} />
+    </div>
+
     <Button type="submit" class="w-full">{m['settings.save']()}</Button>
   </form>
 
@@ -220,11 +248,32 @@
     {#if data.push}
       <p role="status">{pushSaid[push.state]()}</p>
       {#if push.state === 'off' || push.state === 'failed'}
-        <Button type="button" variant="outline" disabled={push.busy} onclick={push.turnOn}>
+        <!-- What the button agrees to, all of it above the button (ADR-0014 §7, clarification). -->
+        <div id="push-consent" class="flex flex-col gap-3">
+          <p>{m['notification-settings.push-through']()}</p>
+          <p>
+            {m['notification-settings.push-abroad']()}
+            <strong>{m['notification-settings.push-no-decision']()}</strong>
+            {m['notification-settings.push-risk']()}
+          </p>
+          <p>{m['notification-settings.push-consent']()}</p>
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={push.busy}
+          aria-describedby="push-consent"
+          onclick={keeping(push.turnOn)}
+        >
           {m['notification-settings.push-turn-on']()}
         </Button>
       {:else if push.state === 'on'}
-        <Button type="button" variant="outline" disabled={push.busy} onclick={push.turnOff}>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={push.busy}
+          onclick={keeping(push.turnOff)}
+        >
           {m['notification-settings.push-turn-off']()}
         </Button>
       {/if}
@@ -233,7 +282,7 @@
     {/if}
   </section>
 
-  <a href={resolve('/')} class="underline underline-offset-4">
+  <a href={resolve('/')} class="flex min-h-11 items-center self-start underline underline-offset-4">
     {m['notification-settings.back']()}
   </a>
 </main>

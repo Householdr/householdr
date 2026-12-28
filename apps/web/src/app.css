@@ -74,11 +74,41 @@
  */
 @custom-variant roomy (@media (min-width: 20rem) and (min-height: 30rem));
 
-/* What gets the focus stays clear of the bar at the bottom while it is there (UI-7). */
+/*
+ * Such a window that isn't wide enough for the menu beside the page has it at the bottom; one that
+ * is has it there (ADR-0011 §2, clarification).
+ */
+@custom-variant docked (@media (20rem <= width < 64rem) and (height >= 30rem));
+@custom-variant beside (@media (width >= 64rem) and (height >= 30rem));
+
+/* How much of the window's bottom the menu takes, which other bars there stay above. */
+html {
+  --menu-height: 0rem;
+}
+html:has([data-menu]) {
+  @variant docked {
+    --menu-height: calc(3.5rem + 1px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/*
+ * What gets the focus stays clear of the menu, and of the bar at the bottom while it is there
+ * (UI-7). With room to spare, for when larger text puts the menu's links on two lines.
+ */
+html:has([data-menu]) {
+  @variant docked {
+    scroll-padding-bottom: calc(var(--menu-height) + 3rem);
+  }
+}
 html:has([data-live-waiting], [data-not-sent]) {
   @variant roomy {
-    scroll-padding-bottom: 10rem;
+    scroll-padding-bottom: calc(var(--menu-height) + 10rem);
   }
+}
+
+/* It stays where it is while the pages change. */
+[data-menu] {
+  view-transition-name: menu;
 }
 
 @theme inline {
@@ -174,5 +204,13 @@ html:has([data-live-waiting], [data-not-sent]) {
   to {
     opacity: 0;
     translate: var(--page-shift) 0;
+  }
+}
+
+/* On paper, a list that is folded on the screen shows all it holds. */
+@media print {
+  [data-list]::details-content {
+    display: block;
+    content-visibility: visible;
   }
 }

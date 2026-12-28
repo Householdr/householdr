@@ -140,6 +140,7 @@ describe('holdForDeletion', () => {
   it('drops the challenge a reset link gave for a new passkey', async () => {
     const { email, account, session, cookie } = await person('mika@example.org');
     await addTestPasskey(context, session, cookie, client, testPasswordFactor(password));
+    const [code] = await giveTestRecoveryCodes(context, account);
     const before = await shortLived();
     await requestPasswordReset(context, { email });
     const reset = and(
@@ -150,7 +151,7 @@ describe('holdForDeletion', () => {
     const sent = await prepareAccountEmail(context, waiting?.id ?? '');
     if (sent?.kind !== 'password-reset') throw new Error('No link');
     const token = sent.link.split('/').at(-1);
-    expect(await recoveryPasskeyOptions(context, token, {})).toMatchObject({ ok: true });
+    expect(await recoveryPasskeyOptions(context, token, { code })).toMatchObject({ ok: true });
     // The link, the library's challenge, and what binds that to the link.
     expect((await shortLived()).length).toBe(before.length + 3);
     expect(await erase(session)).toEqual({ ok: true });

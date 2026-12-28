@@ -11,6 +11,7 @@ import {
 import {
   addTestPasskey,
   createTestAccount,
+  giveTestRecoveryCodes,
   lastTestRecoveryCode,
   testAuthenticator,
   testPasskeyFactor,
@@ -19,6 +20,7 @@ import {
   totpCode,
   turnOnTestTwoFactor,
   startTestQueue,
+  giveTestCalendar,
 } from '@householdr/auth/testing';
 import { createHousehold } from '@householdr/application';
 import { isActionFailure, isHttpError, isRedirect } from '@sveltejs/kit';
@@ -81,7 +83,9 @@ const on = {
   'child-approval': false,
   'offline-completions': false,
   'live-updates': true,
+  'calendar-address': false,
   'drag-in-draft': false,
+  'choose-language': false,
   'push-notifications': true,
   'morning-email': true,
   reminders: true,
@@ -172,6 +176,21 @@ describe('the security page’s devices (ADR-0010 §6)', () => {
       done: 'signed-out-others',
     });
     expect(await devicesOf(session)).toMatchObject([{ id: session.id }]);
+  });
+
+  it('offers to sign the others out while a calendar has an address, also without other devices (ADR-0041 §2)', async () => {
+    const session = await signedIn(2);
+    const flags = { ...on, 'calendar-address': true };
+    const hasCalendar = async (locals = { flags, session }) => (await loadFor(locals)).hasCalendar;
+    expect(await hasCalendar()).toBe(false);
+    const works = await giveTestCalendar(test.context.db, session.accountId);
+    const [, other] = await devicesOf(session);
+    await submit('signOutDevice', session, { session: other?.id ?? '' });
+    expect(await devicesOf(session)).toHaveLength(1);
+    expect([await works(), await hasCalendar()]).toEqual([true, true]);
+    expect(await hasCalendar({ flags: on, session })).toBe(false);
+    await submit('signOutOthers', session, {}, flags);
+    expect([await works(), await hasCalendar()]).toEqual([false, false]);
   });
 
   it('signs this device out, clears its cookie and goes to the sign-in page', async () => {
@@ -355,6 +374,10 @@ describe('the security page’s passkeys (ADR-0010 §2, §6)', () => {
     expect(isHttpError(thrown, 404)).toBe(true);
   });
 
+  /** One of ten new recovery codes of the session's account. */
+  const codeOf = async ({ accountId }: { accountId: string }) =>
+    (await giveTestRecoveryCodes(context, accountId))[0] ?? '';
+
   it('lists the passkeys, named after their device, while changes are open', async () => {
     const { session, cookie } = await signedInHere();
     expect(
@@ -381,7 +404,11 @@ describe('the security page’s passkeys (ADR-0010 §2, §6)', () => {
     expect(isActionFailure(asked.returned) && [asked.returned.status, asked.returned.data]).toEqual(
       [400, { change: 'remove-passkey', factor: 'factor', passkey: id }],
     );
-    const wrong = { passkey: id, 'factor-password': 'not the password' };
+    const wrong = {
+      passkey: id,
+      'factor-password': 'not the password',
+      'factor-code': await codeOf(session),
+    };
     const refused = await submit('removePasskey', session, wrong, withPasskeys);
     expect(isActionFailure(refused.returned) && refused.returned).toMatchObject({
       status: 403,
@@ -391,12 +418,15 @@ describe('the security page’s passkeys (ADR-0010 §2, §6)', () => {
     expect(JSON.stringify(refused.returned)).not.toContain('not the password');
     expect((await loadFor({ session, flags: withPasskeys })).passkeys).toHaveLength(1);
 
-    const removed = await submit(
-      'removePasskey',
-      session,
-      { passkey: id, ...factor },
-      withPasskeys,
-    );
+    // The password needs a recovery code too, as the account has a passkey (ADR-0037 §1).
+    const withPassword = { passkey: id, ...factor };
+    const coded = await submit('removePasskey', session, withPassword, withPasskeys);
+    expect(isActionFailure(coded.returned) && coded.returned).toMatchObject({
+      status: 403,
+      data: { change: 'remove-passkey', factor: 'incorrect-code' },
+    });
+    const both = { ...withPassword, 'factor-code': await codeOf(session) };
+    const removed = await submit('removePasskey', session, both, withPasskeys);
     expect(removed.returned).toEqual({ done: 'passkey-removed' });
     const again = await submit('removePasskey', session, { passkey: id, ...factor }, withPasskeys);
     expect(isActionFailure(again.returned) && again.returned).toMatchObject({
@@ -416,9 +446,10 @@ describe('the security page’s passkeys (ADR-0010 §2, §6)', () => {
       testPasswordFactor(password),
       authenticator,
     );
-    await addTestPasskey(context, session, cookie, client, testPasswordFactor(password));
+    const withCode = testPasswordFactor(password, await codeOf(session));
+    await addTestPasskey(context, session, cookie, client, withCode);
     const loaded = await loadFor({ session, flags: withPasskeys });
-    expect(loaded.factor).toEqual({ password: true, code: false, passkey: true });
+    expect(loaded.factor).toEqual({ password: true, code: 'recovery', passkey: true });
     const id = loaded.passkeys?.[1]?.id ?? '';
     const answer = await testPasskeyFactor(
       context,
@@ -462,7 +493,7 @@ describe('the security page’s passkeys (ADR-0010 §2, §6)', () => {
     const refused = await submit(
       'removePasskey',
       session,
-      { passkey: id, ...factor },
+      { passkey: id, ...factor, 'factor-code': await codeOf(session) },
       withPasskeys,
     );
     expect(isActionFailure(refused.returned) && refused.returned).toMatchObject({
@@ -513,7 +544,7 @@ describe('the security page’s passkeys (ADR-0010 §2, §6)', () => {
     const removed = await submit(
       'removePasskey',
       session,
-      { passkey: id, ...factor },
+      { passkey: id, ...factor, 'factor-code': await codeOf(session) },
       withPasskeys,
     );
     expect(removed.returned).toEqual({ done: 'passkey-removed' });
@@ -613,6 +644,7 @@ describe('the security page’s two-factor (ADR-0010 §2, §3, §6)', () => {
     const person = await signedInHere();
     const loaded = await loadFor({ session: person.session });
     expect(loaded.twoFactor).toBeNull();
+    expect(loaded.twoFactorOffered).toBe(false);
     expect(loaded.confirmWithCode).toBe(false);
     for (const action of ['startTwoFactor', 'finishTwoFactor', 'turnOffTwoFactor'] as const) {
       const { thrown } = await send(action, person, { code: '123456' }, on);
@@ -638,8 +670,11 @@ describe('the security page’s two-factor (ADR-0010 §2, §3, §6)', () => {
   it('isn’t there without TOTP keys, for an account that has it off', async () => {
     const person = await signedInHere();
     const locals = { session: person.session, flags: withTwoFactor };
+    expect((await loadFor(locals)).twoFactorOffered).toBe(true);
     const loaded = await withoutKeys(() => loadFor(locals));
-    expect(loaded).toMatchObject({ twoFactor: null, factor: { password: true, code: false } });
+    expect(loaded).toMatchObject({ twoFactor: null, factor: { password: true, code: null } });
+    // So the page says beforehand what a password means for heads and guardians (ADR-0037 §1).
+    expect(loaded.twoFactorOffered).toBe(false);
     for (const action of ['startTwoFactor', 'finishTwoFactor'] as const) {
       const { thrown } = await withoutKeys(() => send(action, person, factor));
       expect([action, isHttpError(thrown, 404)]).toEqual([action, true]);
@@ -657,7 +692,7 @@ describe('the security page’s two-factor (ADR-0010 §2, §3, §6)', () => {
     const locals = { session: on.session, flags: withTwoFactor };
     expect(await withoutKeys(() => loadFor(locals))).toMatchObject({
       twoFactor: { on: true },
-      factor: { code: true },
+      factor: { code: 'either' },
       confirmWithCode: true,
     });
   });
@@ -777,7 +812,7 @@ describe('the security page’s two-factor (ADR-0010 §2, §3, §6)', () => {
     expect(loaded).toMatchObject({
       changeable: false,
       confirmWithCode: true,
-      factor: { password: true, code: true, passkey: false },
+      factor: { password: true, code: 'either', passkey: false },
     });
     const withoutCode = await send('confirm', on, { password });
     expect(isActionFailure(withoutCode.returned) && withoutCode.returned).toMatchObject({

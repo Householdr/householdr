@@ -168,11 +168,12 @@ export async function createAccountWithPasskey(
       }
       const { response, headers: set } = made;
       await tx.update(passkeys).set(deviceOf(client.userAgent)).where(eq(passkeys.id, response.id));
+      // Before what may hold a household, as hashing them takes a moment.
+      const recoveryCodes = await giveRecoveryCodes(tx, response.userId);
       await joined(tx, response.userId);
       await recordSignIn({ db: tx, clock: context.clock }, response.userId, client);
       // This first sign-in is part of creating the account, so no e-mail says there was one.
       await rememberBrowser({ ...context, db: tx }, response.userId, client);
-      const recoveryCodes = await giveRecoveryCodes(tx, response.userId);
       return { ok: true, cookies: cookiesFrom(set), recoveryCodes } as const;
     });
   } catch (error) {

@@ -1,10 +1,19 @@
-import { verifications, type Database, type Transaction } from '@householdr/db';
+import { accounts, verifications, type Database, type Transaction } from '@householdr/db';
 import { parseCookies } from 'better-auth/cookies';
 import { eq } from 'drizzle-orm';
 import type { Auth } from './auth';
 import type { Cookie } from './cookies';
 import { hashOf } from './links';
 import { settledPasswordHash } from './stored-password';
+
+/** Whether the account has two-factor on, so a password alone doesn't sign in to it. */
+export async function twoFactorOn(context: { db: Database }, accountId: string) {
+  const [account] = await context.db
+    .select({ on: accounts.twoFactorEnabled })
+    .from(accounts)
+    .where(eq(accounts.id, accountId));
+  return account?.on ?? false;
+}
 
 /**
  * The cookie of the step between a right password and a code, which the library sets and signs:

@@ -1,14 +1,15 @@
 import { recoversPasskey, resetLink, setNewPassword } from '@householdr/auth';
 import { error, fail, redirect } from '@sveltejs/kit';
+import { onTheWayBack } from '#lib/after-sign-in.js';
 import { authContext } from '#lib/server/auth.js';
 import { clientOf, keepBrowser } from '#lib/server/client.js';
 import { resetCookie } from '#lib/server/reset-link.js';
 import type { Actions, PageServerLoad } from './$types';
 
 /**
- * The page exists only while its release flag is on (CODE-20). An account with two-factor on is
- * asked for a code here too, as at sign-in, whatever two-factor's own flag: only that flag lets an
- * account turn it on, and it stays asked for once it has.
+ * The page exists only while its release flag is on (CODE-20). An account with two-factor on or a
+ * passkey is asked for a code here too (ADR-0037 §1), whatever the flags of those: only they let an
+ * account get one, and the code stays asked for once it has.
  */
 function needsFlag(locals: App.Locals) {
   if (!locals.flags['password-reset']) error(404);
@@ -17,7 +18,7 @@ function needsFlag(locals: App.Locals) {
 export const load: PageServerLoad = async ({ locals, cookies }) => {
   needsFlag(locals);
   // A link that no longer works says so before a new password is typed, and one that does says
-  // which account it is for and whether a code is needed too.
+  // which account it is for and which code is needed too.
   const context = await authContext();
   const token = cookies.get(resetCookie.name);
   const link = await resetLink(context, token);
@@ -26,7 +27,7 @@ export const load: PageServerLoad = async ({ locals, cookies }) => {
   return {
     // The address of the account the link is for; null for a link that no longer works.
     account: link?.email ?? null,
-    code: link?.code ?? false,
+    code: link?.code ?? null,
     // Whether using it undoes a recovery with a code (ADR-0030 §2).
     undoes: link?.undoes ?? false,
     passkey: passkeys && (await recoversPasskey(context, token)),
@@ -34,8 +35,8 @@ export const load: PageServerLoad = async ({ locals, cookies }) => {
 };
 
 export const actions = {
-  // Sets the new password with the link's token, and a code if two-factor is on (ADR-0010 §8).
-  default: async ({ locals, request, cookies, getClientAddress }) => {
+  // Sets the new password with the link's token, and a code where it asks for one (ADR-0037 §1).
+  default: async ({ locals, request, cookies, getClientAddress, url }) => {
     needsFlag(locals);
     const form = await request.formData();
     const token = cookies.get(resetCookie.name);
@@ -54,7 +55,7 @@ export const actions = {
     if ('recoveryCodes' in result && result.recoveryCodes) {
       return { recoveryCodes: result.recoveryCodes, saved: result.ok };
     }
-    if (result.ok) redirect(303, '/sign-in?password=changed');
+    if (result.ok) redirect(303, onTheWayBack('/sign-in?password=changed', url));
     if (result.error === 'wait') {
       const seconds = result.until.since(context.clock.now()).total('seconds');
       return fail(429, { error: result.error, seconds: Math.ceil(seconds) });

@@ -128,6 +128,9 @@ completions go through the rules of §6.
 >   arrived without the page hearing so, and someone undid it before it was sent again, it is done
 >   again, and can be undone again while its week lasts.
 
+> **Clarification (2026-12-25):** signing out from the plan page loses what still waits too, so the
+> page asks first, as before leaving it.
+
 ## Alternatives considered
 
 - **Polling** every few seconds. Simplest, but either slow to show changes or wasteful, on every open

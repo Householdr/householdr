@@ -1,6 +1,7 @@
 import {
   accounts,
   activityLog,
+  credentials,
   headProposals,
   members,
   notifications,
@@ -272,7 +273,16 @@ describe('answerHeadProposal (ADR-0010 §3, clarification)', () => {
       error: 'two-factors',
     });
     expect(await waiting(h)).toBe(proposal);
-    await addPasskey(h.account.alex);
+    // With a password, a passkey alone isn't enough (ADR-0037 §1).
+    const { alex } = h.account;
+    await addPasskey(alex);
+    const password = { accountId: alex, providerId: 'credential', password: 'a-hash' };
+    await db.insert(credentials).values({ userId: alex, ...password });
+    expect(await answerHeadProposal(h.adult, { proposal, answer: 'accept' })).toEqual({
+      ok: false,
+      error: 'two-factors',
+    });
+    await db.update(accounts).set({ twoFactorEnabled: true }).where(eq(accounts.id, alex));
     expect(await answerHeadProposal(h.adult, { proposal, answer: 'accept' })).toEqual({ ok: true });
   });
 
@@ -379,7 +389,7 @@ describe('a proposal that no longer holds (ADR-0010 §3, clarification)', () => 
           .select()
           .from(notifications)
           .where(eq(notifications.kind, 'head.proposed'));
-        return (await closedQuestions(tx, rows)).size;
+        return (await closedQuestions(tx, rows, h.clock.now())).size;
       });
     expect(await closed()).toBe(0);
     await withdrawHeadProposal(h.head, { proposal });

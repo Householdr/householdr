@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { enhance } from '$app/forms';
   import { resolve } from '$app/paths';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import PastDay from '#lib/components/PastDay.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
+  import { enhance } from '#lib/enhance.js';
   import { useApprovals } from '#lib/hooks/use-approvals.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
   import type { PageProps } from './$types';
@@ -13,8 +13,6 @@
     () => data,
     () => form,
   );
-  /** The list's heading, which takes the focus once a task leaves the list. */
-  let heading = $state<HTMLElement>();
 </script>
 
 <svelte:head>
@@ -36,7 +34,7 @@
   <p role="status" class="wrap-break-word empty:hidden">{approvals.status}</p>
 
   <section aria-labelledby="waiting" class="flex flex-col gap-4">
-    <h2 id="waiting" bind:this={heading} tabindex="-1" class="text-lg font-semibold">
+    <h2 id="waiting" class="text-lg font-semibold">
       {m['approvals.waiting']()}
     </h2>
     {#if approvals.waiting.length > 0}
@@ -53,20 +51,12 @@
               <span class="text-sm text-muted-foreground"><PastDay {...item.day} /></span>
             </div>
             <div class="flex flex-wrap gap-3">
-              <form
-                method="POST"
-                action="?/approve"
-                use:enhance={approvals.thenFocus(() => heading)}
-              >
+              <form method="POST" action="?/approve" use:enhance={approvals.send}>
                 <input type="hidden" name="completion" value={item.id} />
                 <Button type="submit" aria-label={item.approve}>{m['approvals.approve']()}</Button>
               </form>
               {#if item.notDone}
-                <form
-                  method="POST"
-                  action="?/notDone"
-                  use:enhance={approvals.thenFocus(() => heading)}
-                >
+                <form method="POST" action="?/notDone" use:enhance={approvals.send}>
                   <input type="hidden" name="completion" value={item.id} />
                   <Button type="submit" variant="outline" aria-label={item.notDone}>
                     {m['approvals.not-done']()}
@@ -95,7 +85,7 @@
                 {child.needsApproval ? m['approvals.is-on']() : m['approvals.is-off']()}
               </span>
             </div>
-            <form method="POST" action="?/set" use:enhance={approvals.thenFocus()}>
+            <form method="POST" action="?/set" use:enhance={approvals.send}>
               <input type="hidden" name="member" value={child.id} />
               <input type="hidden" name="approval" value={child.needsApproval ? 'off' : 'on'} />
               <Button

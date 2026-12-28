@@ -62,7 +62,9 @@ test.describe('with JavaScript and passkeys', () => {
     const file = await (await downloading).createReadStream();
     expect(await text(file)).toBe((await codes.allTextContents()).join('\n'));
     await expectAccessible(page, 'recovery codes');
-    await passRecoveryCodes(page);
+    await expect(page.getByText('make ten new ones on the security page')).toBeVisible();
+    // Loading the page again leaves them behind, and leads on to the household.
+    await page.reload();
     await expect(page).toHaveURL(household);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ash Lane');
     await expect(page.getByRole('list', { name: 'Members' }).getByRole('listitem')).toHaveText([
@@ -80,15 +82,15 @@ test.describe('with JavaScript and passkeys', () => {
     expect(await subjectsTo(email)).toEqual(['Confirm your e-mail address for Householdr']);
 
     // Signed out, the passkey signs in again.
-    await page
-      .getByRole('list', { name: 'Signed-in devices' })
-      .getByRole('button', { name: 'Sign out' })
-      .click();
+    await page.getByRole('contentinfo').getByRole('button', { name: 'Sign out' }).click();
     await expect(page).toHaveURL('/sign-in');
     await page.getByRole('button', { name: 'Sign in with a passkey' }).click();
     await expect(page).toHaveURL(household);
 
-    // The link is used up (ADR-0010 §1, clarification).
+    // The link is used up (ADR-0010 §1, clarification): it leads on while they are signed in.
+    await page.goto(link);
+    await expect(page).toHaveURL(household);
+    await page.context().clearCookies({ name: /session/ });
     await page.goto(link);
     await expect(page.getByText('This link has expired or was used already.')).toBeVisible();
   });
@@ -147,9 +149,9 @@ test.describe('with JavaScript and passkeys', () => {
 
 test('says so where the browser can’t make a passkey', async ({ page, context, baseURL }) => {
   await forceFlags(context, baseURL, flags);
-  // A browser without WebAuthn's JSON form.
+  // A browser without WebAuthn.
   await page.addInitScript(() => {
-    Reflect.deleteProperty(PublicKeyCredential, 'parseCreationOptionsFromJSON');
+    Reflect.deleteProperty(globalThis, 'PublicKeyCredential');
   });
   await openSignUpLink(page);
   await expect(

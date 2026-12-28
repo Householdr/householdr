@@ -3,6 +3,7 @@ import { recordingLogger } from '@householdr/application/testing';
 import {
   accountEmails,
   accounts,
+  credentials,
   knownBrowsers,
   passkeys,
   rateLimits,
@@ -21,6 +22,7 @@ import { checkFactor } from './factor';
 import { rememberBrowser } from './known-browsers';
 import { recoverWithPasskey, recoversPasskey, recoveryPasskeyOptions } from './passkey-recovery';
 import type { PasskeysContext } from './passkeys';
+import { changePassword } from './password-change';
 import { requestPasswordReset, resetLink, setNewPassword } from './password-reset';
 import { currentSession } from './sessions';
 import { signInWithPassword, type Client } from './sign-in';
@@ -28,10 +30,12 @@ import { suspendAccount } from './suspension';
 import {
   addTestPasskey,
   createTestAccount,
+  giveTestCalendar,
   giveTestRecoveryCodes,
   lastTestRecoveryCode,
   startTestQueue,
   testAuthenticator,
+  testPasskeyFactor,
   testPasswordFactor,
   testSignInContext,
   type TestAuthenticator,
@@ -108,8 +112,9 @@ const expired = { ok: false, error: 'expired' };
 describe('getting back in with a recovery code (ADR-0030 §1)', () => {
   it('sets a new password, ends every session and e-mails the address', async () => {
     const { id, email, codes } = await person();
+    const hasCalendar = await giveTestCalendar(context.db, id);
     const token = await tokenFor(email.toUpperCase(), codes[0]?.toLowerCase());
-    expect(await resetLink(context, token)).toEqual({ email, code: false, undoes: false });
+    expect(await resetLink(context, token)).toEqual({ email, code: null, undoes: false });
     // Nothing changed yet, so who stops here loses nothing.
     expect(await standing(id)).toEqual({ sessions: 1, passkeys: 0, codes: 10, emails: [] });
     const known = () =>
@@ -120,6 +125,7 @@ describe('getting back in with a recovery code (ADR-0030 §1)', () => {
     expect(await setNewPassword(context, { token, password: newPassword }, here)).toEqual({
       ok: true,
     });
+    expect(await hasCalendar()).toBe(false);
     // Only the browser it was set in is known from here on (ADR-0010 §2, clarification).
     const after = await known();
     expect(after).toHaveLength(1);
@@ -141,7 +147,7 @@ describe('getting back in with a recovery code (ADR-0030 §1)', () => {
     const { id, email, codes } = await person();
     await context.db.update(accounts).set({ twoFactorEnabled: true }).where(eq(accounts.id, id));
     const token = await tokenFor(email, codes[0]);
-    expect(await resetLink(context, token)).toEqual({ email, code: false, undoes: false });
+    expect(await resetLink(context, token)).toEqual({ email, code: null, undoes: false });
     expect(await setNewPassword(context, { token, password: newPassword }, client)).toEqual({
       ok: true,
     });
@@ -163,8 +169,10 @@ describe('getting back in with a recovery code (ADR-0030 §1)', () => {
       site,
     );
     const headers = headersWith(...started.cookies);
+    const hasCalendar = await giveTestCalendar(context.db, id);
     const added = await recoverWithPasskey(context, token, headers, { response }, client);
     if (!added.ok) throw new Error(added.error);
+    expect(await hasCalendar()).toBe(false);
     // It was the last one, so there are ten new ones.
     expect(added.recoveryCodes).toHaveLength(10);
     expect(await standing(id)).toEqual({
@@ -298,21 +306,25 @@ describe('the 7 days after a recovery with a code (ADR-0030 §2)', () => {
   const passkeysOf = async (id: string) =>
     (await context.db.select().from(passkeys).where(eq(passkeys.userId, id))).map((row) => row.id);
 
-  /** An account with a passkey of its own, recovered with its first code. */
-  const recovered = async () => {
+  /**
+   * An account with a passkey of its own, recovered with its first code while the clock was `minutes`
+   * ahead.
+   */
+  const recovered = async (minutes = 0) => {
     const { id, email, codes, session, cookie } = await person();
     await addTestPasskey(context, session, cookie, client, testPasswordFactor(password));
     const own = await passkeysOf(id);
+    const now = () => Temporal.Now.instant().add({ minutes });
     await setNewPassword(
-      context,
+      { ...context, clock: { now } },
       { token: await tokenFor(email, codes[0]), password: newPassword },
       client,
     );
     const signedIn = await signInWithPassword(context, { email, password: newPassword }, client);
     const [since] = signedIn.ok ? signedIn.cookies : [];
-    const now = await currentSession(context.auth, headersWith(...(since ? [since] : [])));
-    if (!since || !now.session) throw new Error('Not signed in');
-    return { id, email, codes, own, cookie: since, session: now.session };
+    const current = await currentSession(context.auth, headersWith(...(since ? [since] : [])));
+    if (!since || !current.session) throw new Error('Not signed in');
+    return { id, email, codes, own, cookie: since, session: current.session };
   };
 
   /** When the account was first recovered, and until when it waits. */
@@ -337,8 +349,9 @@ describe('the 7 days after a recovery with a code (ADR-0030 §2)', () => {
   };
 
   it('refuses changes to how the account signs in, but for a password and a passkey', async () => {
-    const { id, cookie, session } = await recovered();
-    const factor = testPasswordFactor(newPassword);
+    const { id, codes, cookie, session } = await recovered();
+    // Its passkey stayed, so the password comes with a code (ADR-0037 §1).
+    const factor = testPasswordFactor(newPassword, codes[1]);
     const until = asInstant((await waitOf(id))?.until);
     const waits = { ok: false, error: 'recovery-wait' };
     for (const change of [
@@ -354,10 +367,12 @@ describe('the 7 days after a recovery with a code (ADR-0030 §2)', () => {
     const device = { device: randomUUID() };
     expect(await approveDevice(context, session, device, client)).toEqual(waits);
     await addTestPasskey(context, session, cookie, client, factor);
-    expect(await checkFactor(context, session, 'password', factor)).toEqual({ ok: true });
+    const another = testPasswordFactor(newPassword, codes[2]);
+    expect(await checkFactor(context, session, 'password', another)).toEqual({ ok: true });
     // Once they are over, it is as before.
     const later = { ...context, clock: { now: () => until } };
-    expect(await checkFactor(later, session, 'recovery-codes', factor)).toEqual({ ok: true });
+    const last = testPasswordFactor(newPassword, codes[3]);
+    expect(await checkFactor(later, session, 'recovery-codes', last)).toEqual({ ok: true });
   });
 
   it('keep when the first code was used, also after another', async () => {
@@ -372,10 +387,12 @@ describe('the 7 days after a recovery with a code (ADR-0030 §2)', () => {
 
   it('are undone by a link from an e-mail, with a new password', async () => {
     const { id, email, codes, own, cookie, session } = await recovered();
-    await addTestPasskey(context, session, cookie, client, testPasswordFactor(newPassword));
+    const factor = testPasswordFactor(newPassword, codes[1]);
+    await addTestPasskey(context, session, cookie, client, factor);
     const token = await linkFor(id, email);
     // Its page says so first.
-    expect(await resetLink(context, token)).toEqual({ email, code: false, undoes: true });
+    expect(await resetLink(context, token)).toEqual({ email, code: null, undoes: true });
+    const hasCalendar = await giveTestCalendar(context.db, id);
     const result = await setNewPassword(
       context,
       { token, password: 'one of my own again' },
@@ -383,6 +400,7 @@ describe('the 7 days after a recovery with a code (ADR-0030 §2)', () => {
     );
     if (!result.ok) throw new Error(result.error);
     expect(result.recoveryCodes).toHaveLength(10);
+    expect(await hasCalendar()).toBe(false);
     // The one from before is still there, and only that one.
     expect(await passkeysOf(id)).toEqual(own);
     expect(await waitOf(id)).toEqual({ since: null, until: null });
@@ -404,9 +422,11 @@ describe('the 7 days after a recovery with a code (ADR-0030 §2)', () => {
       site,
     );
     const headers = headersWith(...started.cookies);
+    const hasCalendar = await giveTestCalendar(context.db, id);
     const added = await recoverWithPasskey(context, token, headers, { response }, client);
     if (!added.ok) throw new Error(added.error);
     expect(added.recoveryCodes).toHaveLength(10);
+    expect(await hasCalendar()).toBe(false);
     const left = await passkeysOf(id);
     expect(left).toHaveLength(2);
     expect(left).toEqual(expect.arrayContaining(own));
@@ -414,16 +434,101 @@ describe('the 7 days after a recovery with a code (ADR-0030 §2)', () => {
     expect(signIn).toMatchObject({ ok: false });
   });
 
-  it('leave everything once they are over, as a link does for anyone', async () => {
+  describe.each([-10, 10])('when the clock was %d minutes ahead at the recovery', (minutes) => {
+    /** Sets a new passkey with `token`, by the clock of `now`. */
+    const setPasskey = async (token: string, now = context.clock.now) => {
+      const started = await recoveryPasskeyOptions(context, token, {});
+      if (!started.ok) throw new Error(started.error);
+      const response = testAuthenticator().register(
+        started.options as Parameters<TestAuthenticator['register']>[0],
+        site,
+      );
+      const headers = headersWith(...started.cookies);
+      const by = { ...context, clock: { now } };
+      const set = await recoverWithPasskey(by, token, headers, { response }, client);
+      if (!set.ok) throw new Error(set.error);
+    };
+
+    /** Undoes the recovery with a new passkey, and expects only that and `own` to be left. */
+    const undo = async (id: string, email: string, own: string[]) => {
+      const before = await passkeysOf(id);
+      await setPasskey(await linkFor(id, email));
+      const left = await passkeysOf(id);
+      expect(left).toHaveLength(own.length + 1);
+      expect(left.filter((passkey) => before.includes(passkey))).toEqual(own);
+      expect(await context.db.$count(credentials, eq(credentials.userId, id))).toBe(0);
+    };
+
+    it('undoes its password', async () => {
+      const { id, email, own } = await recovered(minutes);
+      await undo(id, email, own);
+    });
+
+    it('undoes its passkey', async () => {
+      const { id, email, codes, session, cookie } = await person();
+      await addTestPasskey(context, session, cookie, client, testPasswordFactor(password));
+      const own = await passkeysOf(id);
+      await context.db.delete(credentials).where(eq(credentials.userId, id));
+      const now = () => Temporal.Now.instant().add({ minutes });
+      await setPasskey(await tokenFor(email, codes[0]), now);
+      expect(await passkeysOf(id)).toHaveLength(2);
+      await undo(id, email, own);
+    });
+
+    it.each(['another', 'a first'])('undoes a passkey and %s password set since', async (which) => {
+      const { id, email, codes, own, cookie, session } = await recovered(minutes);
+      const added = testAuthenticator();
+      const factor = testPasswordFactor(newPassword, codes[1]);
+      await addTestPasskey(context, session, cookie, client, factor, added);
+      expect(await passkeysOf(id)).toHaveLength(2);
+      if (which === 'a first') {
+        await context.db.delete(credentials).where(eq(credentials.userId, id));
+      }
+      const byPasskey = await testPasskeyFactor(context, session, cookie, 'password', added);
+      const typed = { password: 'another password since' };
+      expect(await changePassword(context, session, typed, byPasskey)).toEqual({ ok: true });
+      await undo(id, email, own);
+    });
+  });
+
+  it('need a code for a new passkey once they are over, also when it was started in them', async () => {
     const { id, email } = await recovered();
     const token = await linkFor(id, email);
-    const now = Temporal.Now.instant();
+    const started = await recoveryPasskeyOptions(context, token, {});
+    if (!started.ok) throw new Error(started.error);
+    const response = testAuthenticator().register(
+      started.options as Parameters<TestAuthenticator['register']>[0],
+      site,
+    );
+    const over = Temporal.Now.instant().subtract({ minutes: 1 });
     await context.db
       .update(accounts)
-      .set({ waitsUntil: new Date(now.epochMilliseconds) })
+      .set({ waitsUntil: new Date(over.epochMilliseconds) })
       .where(eq(accounts.id, id));
-    expect(await resetLink(context, token)).toMatchObject({ undoes: false });
-    expect(await setNewPassword(context, { token, password }, client)).toEqual({ ok: true });
-    expect(await standing(id)).toMatchObject({ passkeys: 1, codes: 9 });
+    const headers = headersWith(...started.cookies);
+    expect(await recoverWithPasskey(context, token, headers, { response }, client)).toEqual({
+      ok: false,
+      error: 'needs-code',
+    });
+    expect(await standing(id)).toMatchObject({ passkeys: 1, sessions: 1 });
+  });
+
+  it('leave everything once they are over, as a link does for anyone', async () => {
+    const { id, email, codes } = await recovered();
+    const token = await linkFor(id, email);
+    const over = Temporal.Now.instant().subtract({ minutes: 1 });
+    await context.db
+      .update(accounts)
+      .set({ waitsUntil: new Date(over.epochMilliseconds) })
+      .where(eq(accounts.id, id));
+    expect(await resetLink(context, token)).toMatchObject({ undoes: false, code: 'recovery' });
+    // The link asks for a code again, as the account has a passkey (ADR-0037 §1).
+    expect(await setNewPassword(context, { token, password }, client)).toEqual({
+      ok: false,
+      error: 'needs-code',
+    });
+    const withCode = { token, password, code: codes[1] };
+    expect(await setNewPassword(context, withCode, client)).toEqual({ ok: true });
+    expect(await standing(id)).toMatchObject({ passkeys: 1, codes: 8 });
   });
 });

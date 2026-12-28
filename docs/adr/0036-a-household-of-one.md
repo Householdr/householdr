@@ -1,13 +1,27 @@
 # ADR-0036: A household of one
 
-- **Status:** Draft
+- **Status:** Accepted (2026-12-28, Jens)
 - **Date:** 2026-12-25
 - **Deciders:** Jens
 - **Related:** [ADR-0002](0002-balance-ledger.md) (balances),
   [ADR-0003](0003-burden-estimation.md) (how hard tasks are),
   [ADR-0006](0006-plan-lifecycle-and-completion.md) (draft and publish),
   [ADR-0007](0007-onboarding.md) (setup),
-  [ADR-0014](0014-notifications-and-reminders.md) (notifications)
+  [ADR-0014](0014-notifications-and-reminders.md) (notifications),
+  [ADR-0040](0040-fair-over-many-weeks.md) (what a week changes)
+- **Supersedes**, for a household of one only:
+  - in [ADR-0001](0001-domain-model-and-weekly-allocation.md) §4 and §7, shares, constraints and the
+    reason for an assignment (§2)
+  - in [ADR-0002](0002-balance-ledger.md) §6, that balances are visible (§2)
+  - in [ADR-0003](0003-burden-estimation.md), the comparison game and the question after a task (§2)
+  - in [ADR-0005](0005-membership-and-availability.md) §2 and §3, a member's own pattern and absences,
+    and "I can't today" (§2)
+  - in [ADR-0006](0006-plan-lifecycle-and-completion.md) §2, the review of a draft (§3)
+  - in [ADR-0007](0007-onboarding.md) §2, §3 and §4, step 6 of setup, the draft of Start now and the
+    first comparison round (§2, §3)
+  - in [ADR-0014](0014-notifications-and-reminders.md) §2, *Draft ready for review* (§3)
+  - in [ADR-0039](0039-what-our-policies-promise.md) §1, that a member sees the limits set for them
+    (§2)
 
 ## Context
 
@@ -17,9 +31,6 @@ work for one person. But the app is made for dividing work:
 
 - Balances, shares, points and the reason for each assignment mean nothing with nobody to share with.
 - A head reviews and publishes a plan that only they will read.
-- **A week alone still counts in the ledger.** A task that isn't done puts the member behind
-  ([ADR-0002](0002-balance-ledger.md) §1). When someone moves in later, that debt would give the first
-  member more of the work, although nobody ever did it for them.
 
 ## Decision
 
@@ -47,7 +58,12 @@ member: every task is theirs, unless they are away.
 
 On the availability page, only the household's time away is offered, as "time away"
 ([ADR-0005](0005-membership-and-availability.md) §5): nothing is planned, and the clocks of "since
-last done" tasks pause.
+last done" tasks pause. What the member entered for themselves before:
+
+- **Dates away** still count, as the household's: with one member they are the same. They are in the
+  same list, to change or remove.
+- A **weekly pattern**, such as never on Tuesdays, doesn't count and isn't shown. It counts again with
+  a second member.
 
 Texts on the pages that are left don't speak of "everyone in the household" or of sharing fairly. The
 page on how the app works stays the same for everyone: whoever starts a household reads it before
@@ -65,12 +81,16 @@ Drafts are made and published at the same times as for any household
 
 ### 4. The ledger
 
-A plan week whose plan counts on **one member only** is settled with a change of 0 for that member.
-Someone who joined after it was drafted isn't counted on ([ADR-0002](0002-balance-ledger.md) §1,
-clarification); what they do that week still counts for them.
+The ledger has no rule of its own for this. Everyone owes their part of what was done
+([ADR-0040](0040-fair-over-many-weeks.md) §2), and alone that is exactly what they did themselves. So
+weeks alone never put anyone behind or ahead.
 
-So weeks alone never put anyone behind or ahead. A balance from when there were others stays as it
-was, and counts again when someone joins.
+The week someone joins is settled like any other: each owes their part of what was done, and someone
+who joined after the plan was drafted owes nothing yet ([ADR-0002](0002-balance-ledger.md) §1,
+clarification).
+
+A balance from when there were others is kept. It isn't shown while there is one member, and counts
+again when someone joins.
 
 ### 5. When someone joins, or the others leave
 
@@ -81,33 +101,19 @@ was, and counts again when someone joins.
 
 ## Alternatives considered
 
-- **Leave it as it is.** It works, but most of what a single person sees is not for them, and the debt
-  of §4 is unfair to them later.
+- **Leave it as it is.** It works, but most of what a single person sees is not for them.
 - **A setting, or a question in setup.** One more choice, which can be wrong as soon as someone moves
   in or out.
 - **A separate app or kind of household.** Two products to maintain, and no way to grow from one into
   the other.
 - **Publish as soon as the draft is made.** A published plan is frozen, so a change to a task would
   come a week later.
-- **Settle weeks alone as usual, and set the balance to zero when someone joins.** That needs a
-  correction in the ledger that has to be explained, and loses a balance from before.
+- **Show the last member the old balances.** They have no use until someone joins, and *Download my
+  data* has them.
 
 ## Consequences
 
 - Every page that shows dividing asks one shared question: is this a household of one?
-- It amends:
-  - [ADR-0001](0001-domain-model-and-weekly-allocation.md) §4 and §7: shares, constraints and reasons
-  - [ADR-0002](0002-balance-ledger.md) §1 and §6: what a week alone changes, and who sees balances
-  - [ADR-0003](0003-burden-estimation.md): the game, and the question after a task
-  - [ADR-0005](0005-membership-and-availability.md) §2: days away
-  - [ADR-0006](0006-plan-lifecycle-and-completion.md) §2: the review
-  - [ADR-0007](0007-onboarding.md) §2, §3 and §4: setup, starting now, the first round
-  - [ADR-0014](0014-notifications-and-reminders.md) §2: the draft notice
-- It is built behind a release flag, after the first release.
+- It is built behind a release flag.
 - No new personal data, and no new kind of household for prices or limits
   ([ADR-0013](0013-monetisation.md)).
-
-## Open questions
-
-- When the others have left, should the last member still see the old balances? Proposed: no, as they
-  have no use until someone joins, and the file has them.

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { enhance, type SubmitFunction } from '$app/forms';
+  import type { SubmitFunction } from '$app/forms';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { tick } from 'svelte';
@@ -12,13 +12,13 @@
   import { Input } from '#lib/components/ui/input/index.js';
   import { Label } from '#lib/components/ui/label/index.js';
   import { deviceName } from '#lib/device-name.js';
+  import { enhance } from '#lib/enhance.js';
   import { useFactor, waitFor } from '#lib/hooks/use-factor.svelte.js';
   import { usePasskeys } from '#lib/hooks/use-passkeys.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
   import type { PageProps } from './$types';
 
   let { data, form }: PageProps = $props();
-  let heading = $state<HTMLElement>();
   let passkeysHeading = $state<HTMLElement>();
   let removeHeading = $state<HTMLElement>();
   let addHeading = $state<HTMLElement>();
@@ -50,7 +50,12 @@
     asking,
     afterChange,
   } = useFactor(
-    () => ({ form, password: data.factor.password, waitDays: data.waitDays }),
+    () => ({
+      form,
+      password: data.factor.password,
+      code: data.factor.code,
+      waitDays: data.waitDays,
+    }),
     passkeys,
   );
 
@@ -138,7 +143,9 @@
   /** Why confirming it's you didn't work, in words (CODE-13). */
   const confirmProblem = $derived.by(() => {
     if (passkeys.outcome === 'not-signed' && passkeys.failedChange === null) {
-      return m['security.passkey-confirm-failed']();
+      return data.password.set
+        ? m['security.passkey-confirm-failed']()
+        : m['security.factor-passkey-failed']();
     }
     if (!form?.confirm) return undefined;
     if (form.confirm === 'incorrect-code') return m['security.incorrect-code']();
@@ -179,15 +186,13 @@
     data.twoFactor?.on ? m['security.two-factor-on']() : m['security.two-factor-off'](),
   );
 
-  // The button that was pressed leaves with its device, so the focus goes to the list's heading
-  // rather than to the top of the page. The list is loaded again also after a refusal: the device
-  // was signed out already, so the page is behind.
-  const keepFocus: SubmitFunction =
+  // The list is loaded again also after a refusal: the device was signed out already, so the page is
+  // behind.
+  const endSession: SubmitFunction =
     () =>
     async ({ update }) => {
       passkeys.clear();
       await update({ refreshAll: true });
-      heading?.focus();
     };
 
   /** Confirms `change` with a passkey, sending its form with the passkey's answer. */
@@ -201,12 +206,26 @@
     if (data.confirmFor === 'remove-member') return m['security.confirmed-member']();
     if (data.confirmFor === 'delete-profile') return m['security.confirmed-profile']();
     if (data.confirmFor === 'data-export') return m['security.confirmed-export']();
+    if (data.confirmFor === 'calendar-address') return m['security.confirmed-calendar']();
     if (data.confirmFor === 'approve-device') return m['security.confirmed-device']();
     if (data.confirmFor === 'head-role') return m['security.confirmed-head']();
     if (data.confirmFor === 'delete-account') return m['security.confirmed-deletion']();
     if (data.confirmFor === 'delete-household') return m['security.confirmed-household']();
     if (data.confirmFor === 'unlink-account') return m['security.confirmed-unlink']();
     return '';
+  });
+
+  /** Where what it was confirmed for is done: in the account, or in one of its households. */
+  const back = $derived.by(() => {
+    if (data.confirmFor === 'approve-device')
+      return { href: resolve('/approve-device'), text: m['security.back-to-device']() };
+    if (
+      data.confirmFor === 'data-export' ||
+      data.confirmFor === 'calendar-address' ||
+      data.confirmFor === 'delete-account'
+    )
+      return { href: resolve('/account'), text: m['security.back-to-account']() };
+    return { href: resolve('/'), text: m['notification-settings.back']() };
   });
 
   /** Confirms it's you with one of the account's passkeys, then shows the page again. */
@@ -237,7 +256,7 @@
   {/if}
 
   <section aria-labelledby="devices" class="flex flex-col gap-4">
-    <h2 id="devices" tabindex="-1" bind:this={heading} class="text-lg font-semibold">
+    <h2 id="devices" class="text-lg font-semibold">
       {m['security.devices']()}
     </h2>
     <ul aria-labelledby="devices" class="flex flex-col divide-y rounded-lg border">
@@ -249,14 +268,9 @@
               {device.current ? m['security.this-device']() : lastUsed(device.daysSinceUse)}
             </p>
           </div>
-          {#if device.current}
-            <form method="POST" action="?/signOut" data-send-anyway use:enhance>
-              <Button type="submit" variant="outline" aria-describedby="device-{device.id}">
-                {m['security.sign-out']()}
-              </Button>
-            </form>
-          {:else}
-            <form method="POST" action="?/signOutDevice" data-send-anyway use:enhance={keepFocus}>
+          <!-- This device signs out below, as on every page (ADR-0010 §6, clarification). -->
+          {#if !device.current}
+            <form method="POST" action="?/signOutDevice" data-send-anyway use:enhance={endSession}>
               <input type="hidden" name="session" value={device.id} />
               <Button type="submit" variant="outline" aria-describedby="device-{device.id}">
                 {m['security.sign-out']()}
@@ -266,9 +280,28 @@
         </li>
       {/each}
     </ul>
-    {#if data.devices.some((device) => !device.current)}
-      <form method="POST" action="?/signOutOthers" data-send-anyway use:enhance={keepFocus}>
-        <Button type="submit" variant="outline">{m['security.sign-out-others']()}</Button>
+    <!-- Also without other devices: one signed out by itself can have left a calendar address, which
+         this ends (ADR-0041 §2). -->
+    {#if data.hasCalendar || data.devices.some((device) => !device.current)}
+      <form
+        method="POST"
+        action="?/signOutOthers"
+        data-send-anyway
+        use:enhance={endSession}
+        class="flex flex-col items-start gap-2"
+      >
+        <Button
+          type="submit"
+          variant="outline"
+          aria-describedby={data.hasCalendar ? 'others-calendar' : undefined}
+        >
+          {m['security.sign-out-others']()}
+        </Button>
+        {#if data.hasCalendar}
+          <p id="others-calendar" class="text-sm text-muted-foreground">
+            {m['security.sign-out-others-calendar']()}
+          </p>
+        {/if}
       </form>
     {/if}
     <p role="status">{status}</p>
@@ -285,11 +318,10 @@
   <p role="status" class="empty:-mb-6">
     {confirmedStatus}
   </p>
-  {#if data.confirmed && data.changeable && data.confirmFor === 'approve-device'}
-    <!-- A code works for minutes, so there is a way straight back (ADR-0010 §4). -->
-    <Button href={resolve('/approve-device')} class="self-start">
-      {m['security.back-to-device']()}
-    </Button>
+  {#if confirmedStatus}
+    <!-- A way straight back: a new device's code works for minutes (ADR-0010 §4), and confirming for
+         ten (§6). -->
+    <Button href={back.href} class="self-start">{back.text}</Button>
   {/if}
 
   {#if data.confirming}
@@ -302,6 +334,8 @@
           {m['security.confirm-intro-profile']()}
         {:else if data.confirmFor === 'data-export'}
           {m['security.confirm-intro-export']()}
+        {:else if data.confirmFor === 'calendar-address'}
+          {m['security.confirm-intro-calendar']()}
         {:else if data.confirmFor === 'approve-device'}
           {m['security.confirm-intro-device']()}
         {:else if data.confirmFor === 'head-role'}
@@ -328,38 +362,46 @@
           {m['security.confirm-passkey']()}
         </Button>
       {/if}
-      <!-- Keeps what it's for, should the page load again with a refusal. -->
-      <form
-        method="POST"
-        action={data.confirmFor ? `?/confirm&confirm=${data.confirmFor}` : '?/confirm'}
-        use:enhance={confirmWithPassword}
-        class="flex flex-col gap-4"
-      >
-        <div class="flex flex-col gap-2">
-          <Label for="confirm-password">{m['security.confirm-password']()}</Label>
-          <Input
-            id="confirm-password"
-            name="password"
-            type="password"
-            autocomplete="current-password"
-            required
-            aria-describedby="confirm-intro"
-          />
-        </div>
-        {#if data.confirmWithCode}
+      {#if data.password.set}
+        <!-- Keeps what it's for, should the page load again with a refusal. -->
+        <form
+          method="POST"
+          action={data.confirmFor ? `?/confirm&confirm=${data.confirmFor}` : '?/confirm'}
+          use:enhance={confirmWithPassword}
+          class="flex flex-col gap-4"
+        >
           <div class="flex flex-col gap-2">
-            <Label for="confirm-code">{m['security.confirm-code']()}</Label>
+            <Label for="confirm-password">{m['security.confirm-password']()}</Label>
             <Input
-              id="confirm-code"
-              name="code"
-              autocomplete="one-time-code"
-              inputmode="numeric"
+              id="confirm-password"
+              name="password"
+              type="password"
+              autocomplete="current-password"
               required
+              aria-describedby="confirm-intro"
             />
           </div>
+          {#if data.confirmWithCode}
+            <div class="flex flex-col gap-2">
+              <Label for="confirm-code">{m['security.confirm-code']()}</Label>
+              <Input
+                id="confirm-code"
+                name="code"
+                autocomplete="one-time-code"
+                inputmode="numeric"
+                required
+              />
+            </div>
+          {/if}
+          <Button type="submit">{m['security.confirm-submit']()}</Button>
+        </form>
+      {:else}
+        <!-- An account without a password has only its passkeys (ADR-0010 §2). -->
+        {#if passkeys.supported === false}
+          <p>{m['security.factor-passkey-unsupported']()}</p>
         {/if}
-        <Button type="submit">{m['security.confirm-submit']()}</Button>
-      </form>
+        <noscript><p>{m['security.factor-passkey-unsupported']()}</p></noscript>
+      {/if}
     </section>
   {/if}
 
@@ -432,6 +474,12 @@
       {m['security.password']()}
     </h2>
     <p>{data.password.set ? m['security.password-intro']() : m['security.no-password']()}</p>
+    <!-- What a password means for a head's and a guardian's powers, before one is added (ADR-0037 §1). -->
+    {#if !data.twoFactorOffered}
+      <p>{m['security.password-no-two-factor']()}</p>
+    {:else if !data.password.set}
+      <p>{m['security.password-powers']()}</p>
+    {/if}
     {#key form}
       {#key passkeys.attempts}
         {#if passwordProblem}
@@ -632,7 +680,10 @@
       <h2 id="two-factor" tabindex="-1" bind:this={twoFactorHeading} class="text-lg font-semibold">
         {m['security.two-factor']()}
       </h2>
-      <p>{m['security.two-factor-intro']()}</p>
+      <p>{m['security.two-factor-intro']()} {m['security.two-factor-powers']()}</p>
+      {#if !data.twoFactor.on}
+        <p>{m['security.two-factor-signs-out']()}</p>
+      {/if}
       <p role="status">{twoFactorStatus}</p>
       {#key form}
         {#key passkeys.attempts}
@@ -832,4 +883,8 @@
       {/if}
     {/if}
   </section>
+
+  <a href={resolve('/')} class="flex min-h-11 items-center self-start underline underline-offset-4">
+    {m['notification-settings.back']()}
+  </a>
 </main>

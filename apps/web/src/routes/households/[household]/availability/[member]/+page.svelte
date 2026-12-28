@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { enhance } from '$app/forms';
   import { resolve } from '$app/paths';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import PatternFields from '#lib/components/PatternFields.svelte';
   import TimesHere from '#lib/components/TimesHere.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
+  import { enhance } from '#lib/enhance.js';
   import { useHomePattern } from '#lib/hooks/use-home-pattern.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
   import type { PatternField } from '@householdr/application';

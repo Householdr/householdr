@@ -1,13 +1,14 @@
 <script lang="ts">
-  import { enhance } from '$app/forms';
   import { resolve } from '$app/paths';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { Input } from '#lib/components/ui/input/index.js';
   import { Label } from '#lib/components/ui/label/index.js';
+  import { enhance } from '#lib/enhance.js';
   import { dayText } from '#lib/intl.js';
   import { m } from '#lib/paraglide/messages.js';
+  import { getLocale } from '#lib/paraglide/runtime.js';
   import type { ProfileProblem } from '@householdr/application';
   import type { PageProps } from './$types';
 
@@ -207,6 +208,8 @@
     {#if data.details && data.profile.role !== 'child'}
       <div class="hidden flex-col gap-1 group-has-[#role-child:checked]:flex">
         <!-- Never ticked before the head ticks it (PRIN-14). -->
+        <!-- The language of the sentence, which the consent is kept with (ADR-0010 §9). -->
+        <input type="hidden" name="shown-in" value={getLocale()} />
         <label class="flex min-h-11 items-start gap-3 py-2">
           <input
             id="consent"
@@ -216,7 +219,7 @@
             checked={values.consent}
             {...problemAttributes('consent')}
           />
-          {m['household.child-consent']()}
+          {m['profile.child-consent']()}
         </label>
         <FieldProblem id="consent-problem" problem={problemOf('consent')} />
         <p class="text-sm text-muted-foreground">{m['profile.invitation-ends']()}</p>

@@ -1,5 +1,6 @@
 import { calendarDays } from '../src/lib/intl';
 import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { toggleChoices } from './plan';
 
 // A member's own notifications from a household, newest first, each a link to the plan it is
 // about, which nobody else sees (ADR-0014 §7, clarification): heads hear that a draft is ready,
@@ -104,6 +105,28 @@ test('a member is reminded of a task at set times (ADR-0014 §4)', async ({
   await expect(page).toHaveURL(`/households/${id}/plan`);
 });
 
+test('a guardian is reminded of a task of their child without an account (ADR-0014 §2)', async ({
+  page,
+  accounts,
+  account,
+}) => {
+  // Ash Lane, whose head Robin, the test's account, has a share of 0, so Sam has every task.
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await accounts.addChild(id, 'Sam', '2014-03-01', account.email);
+  await accounts.setShare(id, account.email, 0);
+  const window = { from: '00:00', to: '23:59' };
+  await accounts.addTask(id, { name: 'Bins', duration: 10, frequency: 'weekly', window });
+  await accounts.publishThisWeek(id);
+  await accounts.remind();
+
+  await signIn(page, account, `/households/${id}`);
+  await page.goto(`/households/${id}/notifications`);
+  const reminder = page.getByRole('link', { name: /^Sam has to do: Bins \(by \w+ 23:59\)\.$/ });
+  await expect(reminder).toHaveCount(1);
+  await expectAccessible(page, 'a reminder of a child’s task');
+});
+
 test('a member hears of a swap offered to them, and its proposer of the answer', async ({
   page,
   browser,
@@ -126,9 +149,10 @@ test('a member hears of a swap offered to them, and its proposer of the answer',
     const other = await device.newPage();
     await signIn(other, alex, `/households/${id}`);
     await other.goto(`/households/${id}/plan`);
-    const swap = other.locator('details').filter({ hasText: 'Swap or hand off' }).first();
+    const swap = other.getByRole('listitem').filter({ hasText: 'Swap or hand off' }).first();
+    await toggleChoices(swap);
     await swap.getByText('Swap or hand off').click();
-    await swap.getByLabel('Offer it to').selectOption({ label: 'Robin, for nothing in return' });
+    await swap.getByLabel('Offer it for').selectOption({ label: 'Nothing in return, to Robin' });
     await swap.getByRole('button', { name: /^Offer: Dishes/ }).click();
     await expect(other.getByText('Dishes is offered. It moves once they accept.')).toBeVisible();
 
@@ -140,6 +164,12 @@ test('a member hears of a swap offered to them, and its proposer of the answer',
       .getByRole('link', { name: 'Alex offers you Dishes, for nothing in return.' });
     await expect(offered).toBeVisible();
     await expectAccessible(page, 'a swap offered');
+    // Down to its lower edge, it is the link that is pressed, not the day under it (UI-8).
+    const pressed = await offered.evaluate((link) => {
+      const { left, bottom } = link.getBoundingClientRect();
+      return document.elementFromPoint(left + 5, bottom - 2) === link;
+    });
+    expect(pressed).toBe(true);
     await offered.click();
     await expect(page).toHaveURL(`/households/${id}/plan`);
     await page.getByRole('button', { name: 'Accept' }).click();

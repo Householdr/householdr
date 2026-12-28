@@ -1,7 +1,8 @@
 # ADR-0003: Burden estimation — global seed, implicit ratings and the comparison game
 
 - **Status:** Accepted; the household average per task (Context, §5) is superseded by
-  [ADR-0034](0034-no-household-average.md)
+  [ADR-0034](0034-no-household-average.md); for a household of one, the comparison game and the
+  question after a task are superseded by [ADR-0036](0036-a-household-of-one.md) §2
 - **Date:** 2026-10-03
 - **Deciders:** Jens
 - **Related:** [ADR-0001](0001-domain-model-and-weekly-allocation.md)

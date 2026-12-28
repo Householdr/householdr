@@ -1,4 +1,4 @@
-import { accounts, passkeys, sessions, withdrawAttempt } from '@householdr/db';
+import { accounts, passkeys, withdrawAttempt } from '@householdr/db';
 import { isAPIError } from 'better-auth/api';
 import { eq } from 'drizzle-orm';
 import * as v from 'valibot';
@@ -7,13 +7,20 @@ import { createAuth } from './auth';
 import { cookiesFrom, type Cookie } from './cookies';
 import { deviceOf } from './device';
 import { challengeOf } from './factor';
-import { CodeUsed, redeemCode, undoRecovery } from './code-recovery';
+import { CodeUsed, redeemCode, setSinceRecovery, undoRecovery } from './code-recovery';
 import { AccountGone, holdAccount } from './holds';
 import { accountRecovering, hashOf, resetLinkId } from './links';
 import { challengeHeaders } from './passkey-sign-up';
 import type { PasskeysContext } from './passkeys';
-import { checkLinkCode, linkAccount, linkCode, type LinkCodeFailure } from './password-reset';
+import {
+  checkLinkCode,
+  codeForLink,
+  linkAccount,
+  linkCode,
+  type LinkCodeFailure,
+} from './password-reset';
 import type { NewCodes } from './recovery-codes';
+import { endSessions } from './sessions';
 import type { Client, SignInContext } from './sign-in';
 import { knowOnlyThisBrowser } from './known-browsers';
 
@@ -58,8 +65,8 @@ type RecoveryOptionsResult =
 /**
  * Starts registering a new passkey with the token of a reset link, for someone who lost theirs
  * (ADR-0010 §8): a challenge for the browser, which works once and for five minutes, and only with
- * this link. If the account has two-factor on, it needs a code from the app or a recovery code
- * first, as a new password does, checked and counted in the same way. The link stays as it is.
+ * this link. It needs a code from the app or a recovery code first where a new password does
+ * (ADR-0037 §1), checked and counted in the same way. The link stays as it is.
  */
 export async function recoveryPasskeyOptions(
   context: PasskeysContext,
@@ -114,7 +121,7 @@ type RecoverResult =
   | ({ ok: true } & NewCodes)
   /** The link was used already, has expired, or never was one. */
   | { ok: false; error: 'expired' }
-  /** Two-factor was turned on since the challenge was given, so a code is needed now. */
+  /** The link came to need a code since the challenge was given (`codeForLink`). */
   | { ok: false; error: 'needs-code' }
   /** Not a passkey made for the challenge this link was given, or the challenge expired. */
   | { ok: false; error: 'failed' };
@@ -161,8 +168,10 @@ export async function recoverWithPasskey(
     newCodes = await context.db.transaction(async (tx) => {
       await forgetEmailChanges(tx, accountId);
       // From here on no session starts, and a change that puts one in place of another is done.
-      const { totp } = await holdAccount(tx, accountId);
-      if (totp && !withCode) throw new NotRecovered('needs-code');
+      await holdAccount(tx, accountId);
+      if (!withCode && (await codeForLink({ db: tx, clock: context.clock }, link))) {
+        throw new NotRecovered('needs-code');
+      }
       // The library works through this transaction too.
       const auth = createAuth({ db: tx, ...librarySettings(context.auth), clearExpired: false });
       const codes = byCode
@@ -171,7 +180,7 @@ export async function recoverWithPasskey(
       const { internalAdapter } = await auth.$context;
       const used = await internalAdapter.consumeVerificationValue(resetLinkId(token));
       if (used?.value !== accountId) throw new NotRecovered('expired');
-      await tx.delete(sessions).where(eq(sessions.userId, accountId));
+      await endSessions(tx, accountId);
       let added: { id: string };
       try {
         added = await accountRecovering.run({ id: accountId }, () =>
@@ -184,7 +193,13 @@ export async function recoverWithPasskey(
         if (!isAPIError(error)) throw error;
         throw new NotRecovered('failed');
       }
-      await tx.update(passkeys).set(deviceOf(client.userAgent)).where(eq(passkeys.id, added.id));
+      await tx
+        .update(passkeys)
+        .set({
+          ...deviceOf(client.userAgent),
+          createdAt: setSinceRecovery(accountId, passkeys.createdAt),
+        })
+        .where(eq(passkeys.id, added.id));
       await queueAccountEmail(
         tx,
         context.queue,

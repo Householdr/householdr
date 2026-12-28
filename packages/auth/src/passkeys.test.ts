@@ -18,12 +18,16 @@ import { currentSession, type Session } from './sessions';
 import { signInWithPassword } from './sign-in';
 import { householdPasskeyOptions } from './household-sign-up';
 import {
+  addTestPush,
+  testPushes,
   addTestPasskey,
   createTestAccount,
   meetingMidway,
   signUpLinkTo,
   testAuthenticator,
   testPasskeyFactor,
+  giveTestRecoveryCodes,
+  testCodeFactor,
   testPasswordFactor,
   testSignInContext,
   turnOnTestTwoFactor,
@@ -107,9 +111,14 @@ const headOfAHousehold = async (session: Session) => {
 const tokens = new Map<string, string>();
 const tokenOf = ({ id }: Session) => tokens.get(id);
 
+/** The account's password, with a new recovery code, which it needs once it has a passkey. */
+const codeFactor = ({ session }: { session: Session }) =>
+  testCodeFactor(context, session.accountId, password);
+
 /** Confirms adding a passkey with the account's password, as the security page does first. */
-const confirmed = async ({ session }: { session: Session }) => {
-  const result = await confirmAddingPasskey(context, session, testPasswordFactor(password));
+const confirmed = async (person: { session: Session }) => {
+  const { session } = person;
+  const result = await confirmAddingPasskey(context, session, await codeFactor(person));
   if (!result.ok) throw new Error(`Not confirmed: ${result.error}`);
   tokens.set(session.id, result.token);
 };
@@ -157,8 +166,8 @@ const add = (
   );
 
 /** Adds a passkey made by a test authenticator, as the security page's endpoints would. */
-const added = ({ session, cookie }: { session: Session; cookie: Cookie }) =>
-  addTestPasskey(context, session, cookie, client, testPasswordFactor(password));
+const added = async (person: { session: Session; cookie: Cookie }) =>
+  addTestPasskey(context, person.session, person.cookie, client, await codeFactor(person));
 
 /** Makes the session's sign-in 11 minutes old, by the library's clock and the context's. */
 const signedInLongAgo = async (sessionId: string) => {
@@ -576,6 +585,7 @@ describe('removing a passkey (ADR-0010 §2, ADR-0028 §3)', () => {
     const person = await signedIn();
     await added(person);
     const [passkey] = await accountPasskeys(context, person.session);
+    const factor = await codeFactor(person);
     expect(await removePasskey(context, person.session, { passkey: passkey?.id }, factor)).toEqual({
       ok: true,
     });
@@ -610,7 +620,11 @@ describe('removing a passkey (ADR-0010 §2, ADR-0028 §3)', () => {
       ok: false,
       error: 'factor',
     });
-    const wrong = testPasswordFactor('not the password');
+    const passwordOnly = testPasswordFactor(password);
+    expect(
+      await removePasskey(context, person.session, { passkey: passkey?.id }, passwordOnly),
+    ).toEqual({ ok: false, error: 'incorrect-code' });
+    const wrong = { ...(await codeFactor(person)), password: 'not the password' };
     expect(await removePasskey(context, person.session, { passkey: passkey?.id }, wrong)).toEqual({
       ok: false,
       error: 'incorrect',
@@ -651,6 +665,7 @@ describe('removing a head’s passkey (ADR-0010 §3, clarification)', () => {
     await added(person);
     await headOfAHousehold(person.session);
     const [passkey] = await accountPasskeys(context, person.session);
+    const factor = await codeFactor(person);
     expect(await removePasskey(context, person.session, { passkey: passkey?.id }, factor)).toEqual({
       ok: false,
       error: 'head',
@@ -665,10 +680,12 @@ describe('removing a head’s passkey (ADR-0010 §3, clarification)', () => {
     await added(person);
     await headOfAHousehold(person.session);
     const [newest, oldest] = await accountPasskeys(context, person.session);
-    expect(await removePasskey(context, person.session, { passkey: oldest?.id }, factor)).toEqual({
+    const first = await codeFactor(person);
+    expect(await removePasskey(context, person.session, { passkey: oldest?.id }, first)).toEqual({
       ok: true,
     });
-    expect(await removePasskey(context, person.session, { passkey: newest?.id }, factor)).toEqual({
+    const second = await codeFactor(person);
+    expect(await removePasskey(context, person.session, { passkey: newest?.id }, second)).toEqual({
       ok: false,
       error: 'head',
     });
@@ -683,7 +700,7 @@ describe('removing a head’s passkey (ADR-0010 §3, clarification)', () => {
       context,
       person.session,
       person.cookie,
-      testPasswordFactor(password),
+      await codeFactor(person),
     );
     const { session, recoveryCodes } = turnedOn;
     const [passkey] = await accountPasskeys(context, session);
@@ -700,6 +717,7 @@ describe('removing a head’s passkey (ADR-0010 §3, clarification)', () => {
     const head = await signedIn();
     await added(head);
     await headOfAHousehold(head.session);
+    const factor = await codeFactor(head);
     expect(await removePasskey(context, head.session, { passkey: passkey?.id }, factor)).toEqual({
       ok: false,
       error: 'not-found',
@@ -714,6 +732,9 @@ describe('confirming it is you (ADR-0010 §6)', () => {
     expect(
       await confirmWithPassword(context, person.session, { password: 'not the password' }, client),
     ).toEqual({ ok: false, error: 'incorrect' });
+    const other = await signedInAgain(person.email);
+    await addTestPush(test.context.db, person.session, 'https://push.example.org/a-here');
+    await addTestPush(test.context.db, other.session, 'https://push.example.org/b-other');
     const confirmed = await confirmWithPassword(context, person.session, { password }, client);
     if (!confirmed.ok) throw new Error(`Not confirmed: ${confirmed.error}`);
     const [cookie] = confirmed.cookies;
@@ -726,6 +747,11 @@ describe('confirming it is you (ADR-0010 §6)', () => {
     expect(
       await test.context.db.select().from(sessions).where(eq(sessions.id, person.session.id)),
     ).toEqual([]);
+    // Push stays on on this device, for the new session (ADR-0014 §7, clarification).
+    expect(await testPushes(test.context.db, session)).toEqual([
+      { session: session.id, endpoint: 'https://push.example.org/a-here' },
+      { session: other.session.id, endpoint: 'https://push.example.org/b-other' },
+    ]);
     expect(await added({ session, cookie })).toEqual({ ok: true });
   });
 });
@@ -749,11 +775,13 @@ describe('adding a passkey and removing another at the same moment', () => {
     const { session } = person;
     await added(person);
     const [first] = await accountPasskeys(context, session);
+    const [adding, removing] = await giveTestRecoveryCodes(context, session.accountId);
+    const withCode = (code?: string) => testPasswordFactor(password, code);
     expect(
       await meetingMidway(
         test.context.db,
-        () => added(person),
-        () => removePasskey(context, session, { passkey: first?.id }, factor),
+        () => addTestPasskey(context, session, person.cookie, client, withCode(adding)),
+        () => removePasskey(context, session, { passkey: first?.id }, withCode(removing)),
       ),
     ).toEqual([
       { status: 'fulfilled', value: { ok: true } },

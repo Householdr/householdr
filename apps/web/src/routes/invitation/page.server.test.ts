@@ -1,4 +1,5 @@
 import { addAdult, createHousehold, invite, membership } from '@householdr/application';
+import { settableFlags } from '@householdr/application/testing';
 import type { InvitationSignUpContext } from '@householdr/auth';
 import { createTestAccount, signUpLinkTo, testSignInContext } from '@householdr/auth/testing';
 import { isActionFailure, isHttpError, isRedirect } from '@sveltejs/kit';
@@ -25,20 +26,21 @@ const newAccount = () =>
   });
 
 /** Ash Lane, its head's account, and a link for Kim's profile there. */
-const invited = async () => {
+const invited = async (language = 'en') => {
   const head = await newAccount();
   const created = await createHousehold(
     {
       db: test.context.db,
       actor: { account: head, twoFactor: true },
       account: { id: head, managed: false, guardians: [] },
+      flags: settableFlags({ 'choose-language': true }),
     },
     {
       name: 'Ash Lane',
       headName: 'Robin',
       country: 'BE',
       timeZone: 'Europe/Brussels',
-      language: 'en',
+      language,
       weekStartDay: 1,
       adult: true,
     },
@@ -130,6 +132,18 @@ describe('the invitation page (ADR-0010 §5)', () => {
     expect(await opened(signedIn.event)).toMatchObject({ signUp: null });
   });
 
+  it('starts the account with the household’s language, once it is offered (ADR-0016 §1, §2)', async () => {
+    const { token } = await invited('nl');
+    const signUpToken = await signUpLinkTo(test.context, 'dutch@example.org');
+    const { event } = request(token, undefined, true, signUpToken);
+    expect(await opened(event)).toMatchObject({ signUp: { languages: ['en'], language: 'en' } });
+    const flags = { ...event.locals.flags, 'choose-language': true };
+    const offered = { ...event, locals: { ...event.locals, flags } };
+    expect(await opened(offered)).toMatchObject({
+      signUp: { languages: ['en', 'nl'], language: 'nl' },
+    });
+  });
+
   it('links to the instance’s terms for the new account to accept, where it has them (ADR-0010 §1, clarification)', async () => {
     const { token } = await invited();
     const signUpToken = await signUpLinkTo(test.context, 'terms@example.org');
@@ -159,6 +173,16 @@ describe('the invitation page (ADR-0010 §5)', () => {
       expect(await opened(event)).toEqual({ invitation: null, signedIn: false, signUp: null });
       expect(deleted).toHaveBeenCalledWith('__Host-householdr.invitation', expect.anything());
     }
+  });
+
+  it('leads someone signed in without a link on to the start page', async () => {
+    const accountId = await newAccount();
+    expect(await opened(request(undefined, accountId).event)).toBe('→ /');
+    // A link that doesn't work says so, whoever opens it.
+    expect(await opened(request('not-a-link', accountId).event)).toMatchObject({
+      invitation: null,
+      signedIn: true,
+    });
   });
 
   it('sends someone signed out to sign in, and back here afterwards', async () => {

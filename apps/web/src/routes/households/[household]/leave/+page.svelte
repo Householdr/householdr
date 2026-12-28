@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { enhance } from '$app/forms';
   import { resolve } from '$app/paths';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
+  import { enhance } from '#lib/enhance.js';
   import { useLeave } from '#lib/hooks/use-leave.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
   import type { PageProps } from './$types';
@@ -40,6 +40,15 @@
   {#if !leave.closes && !leave.agreed}
     <p>{m['leave.history']()}</p>
     <p>{m['leave.rejoin']()}</p>
+  {/if}
+  {#if data.hasCalendar}
+    <p>{m['leave.calendar']()}</p>
+    <a
+      href={resolve('/account')}
+      class="flex min-h-11 items-center self-start underline underline-offset-4"
+    >
+      {m['leave.calendar-link']()}
+    </a>
   {/if}
   {#if (leave.closes || leave.agreed) && data.waitDays}
     <!-- Closing the household waits after a recovery with a code (ADR-0030 §2). -->

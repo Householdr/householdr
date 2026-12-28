@@ -6,6 +6,7 @@ import {
 } from '@householdr/application';
 import { error, fail } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
+import { flagsOf } from '#lib/server/flags-of.js';
 import type { Actions, PageServerLoad } from './$types';
 
 /**
@@ -15,7 +16,7 @@ import type { Actions, PageServerLoad } from './$types';
 async function settingsContext(locals: App.Locals) {
   if (!locals.membership) error(404);
   const { db, clock } = await authContext();
-  return { db, clock, ...locals.membership };
+  return { db, clock, flags: flagsOf(locals), ...locals.membership };
 }
 
 /** The household's settings, for a head to change (ADR-0007 §2). */
@@ -25,7 +26,7 @@ export const load = (async ({ locals }) => {
   // The languages a household can have (ADR-0016 §1, §2).
   return {
     settings: result.settings,
-    languages: offeredLanguages,
+    languages: offeredLanguages(flagsOf(locals)),
     live: ['household'] satisfies ChangeType[],
   };
 }) satisfies PageServerLoad;

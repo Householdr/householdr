@@ -1,5 +1,8 @@
 import { goto, refreshAll } from '$app/navigation';
 import { resolve } from '$app/paths';
+import { page } from '$app/state';
+import { onTheWayBack } from '#lib/after-sign-in.js';
+import { keepingFocus } from '#lib/enhance.js';
 
 /** How long to wait between two times of asking: the interval of RFC 8628 (ADR-0010 §4). */
 const interval = 5000;
@@ -16,10 +19,13 @@ export function useDeviceWait(code: () => string | undefined) {
     const response = await fetch('/sign-in/device/session', { method: 'POST' });
     if (!response.ok) return;
     const { state } = (await response.json()) as { state: string };
-    if (state === 'signed-in') await goto(resolve('/signed-in'), { refreshAll: true });
+    if (state === 'signed-in') {
+      await goto(onTheWayBack(resolve('/signed-in'), page.url), { refreshAll: true });
+    }
     if (state === 'expired') {
       expired = true;
-      await refreshAll();
+      // It takes the buttons under the code with it (UI-7).
+      await keepingFocus(document.activeElement, refreshAll);
     }
   }
 

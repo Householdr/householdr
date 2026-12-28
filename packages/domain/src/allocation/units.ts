@@ -5,7 +5,13 @@ export interface PlannedOccurrence {
   id: string;
   task: string;
   date: Temporal.PlainDate;
+  /** When it can be done. */
   window: Window;
+  /**
+   * The part of its window that decides who can get it, for a task that comes more than once in its
+   * week (`ownDays`); its whole window without it.
+   */
+  days?: Window;
 }
 
 /** An occurrence links are worked out over, which may be of an earlier week. */

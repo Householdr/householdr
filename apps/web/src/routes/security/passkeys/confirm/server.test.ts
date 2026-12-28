@@ -51,7 +51,9 @@ const on = {
   walkthrough: false,
   'offline-completions': false,
   'live-updates': true,
+  'calendar-address': false,
   'drag-in-draft': false,
+  'choose-language': false,
 };
 let next = 0;
 

@@ -1,6 +1,7 @@
 # ADR-0006: Plan lifecycle and completion
 
-- **Status:** Accepted
+- **Status:** Accepted; in §2, for a household of one, the review of a draft is superseded by
+  [ADR-0036](0036-a-household-of-one.md) §3
 - **Date:** 2026-10-03
 - **Deciders:** Jens
 - **Related:** [ADR-0001](0001-domain-model-and-weekly-allocation.md), [ADR-0002](0002-balance-ledger.md),
@@ -84,6 +85,13 @@ current loads of the week as its starting point.
 > task list once it is done, marked done, until the next plan week begins; then it leaves the list.
 > The plan and the balances keep it as done work.
 
+> **Clarification (2026-12-27):** the next time of a task counted from when it was last done
+> ([ADR-0004](0004-recurrence-schedules.md) §8) enters a plan already made, draft or published, like a
+> one-off task added mid-week: allocated on its own, by the task's rules, and counted in the week's
+> fair portions. In a published plan, whoever gets it is told their plan changed, once, unless they
+> marked the task done themselves (§5, [ADR-0014](0014-notifications-and-reminders.md) §2). If that is
+> taken back, it leaves the plan again.
+
 ### 4. Completion
 
 - An occurrence is completed with **one tap** by the assignee, or by anyone on their behalf; the
@@ -132,6 +140,10 @@ Channels (push, e-mail, …) belong to the notifications ADR; these are the rule
   proposed to them or answered, a head reassigns something of theirs.
 - Heads are notified when a draft is ready for review, and when a child's completion is waiting for
   approval.
+
+> **Clarification (2026-12-28):** the reminder of a fixed task of someone without an account goes to
+> their guardians in the household, or to its heads
+> ([ADR-0014](0014-notifications-and-reminders.md) §2, clarification).
 
 ### 6. No rewards in v1
 

@@ -1,10 +1,11 @@
 <script lang="ts">
-  import { enhance, type SubmitFunction } from '$app/forms';
+  import type { SubmitFunction } from '$app/forms';
   import { resolve } from '$app/paths';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import InvitationSignUp from '#lib/components/InvitationSignUp.svelte';
   import RecoveryCodes from '#lib/components/RecoveryCodes.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
+  import { enhance } from '#lib/enhance.js';
   import type { Joined } from '#lib/hooks/use-invitation-sign-up.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
   import type { PageProps } from './$types';
@@ -78,6 +79,7 @@
         email={data.signUp.email}
         profile={data.invitation.profile}
         languages={data.signUp.languages}
+        language={data.signUp.language}
         terms={data.signUp.terms}
         privacy={data.signUp.privacy}
         onjoined={(as: Joined) => {
@@ -94,14 +96,25 @@
       </a>
       <!-- An account is created by confirming an address first (ADR-0010 §1, clarification); the
            link in that e-mail comes back here. -->
-      <p>
-        <a href={resolve('/sign-up')} class="underline">{m['invitation.create-account']()}</a>
-      </p>
+      <a
+        href={resolve('/sign-up')}
+        class="flex min-h-11 items-center self-start underline underline-offset-4"
+      >
+        {m['invitation.create-account']()}
+      </a>
     {/if}
   {:else}
     <h1 tabindex="-1" bind:this={expired} class="text-2xl font-semibold">
       {m['invitation.title-expired']()}
     </h1>
     <p>{m['invitation.expired']()}</p>
+    {#if data.signedIn}
+      <a
+        href={resolve('/')}
+        class="flex min-h-11 items-center self-start underline underline-offset-4"
+      >
+        {m['error.start']()}
+      </a>
+    {/if}
   {/if}
 </main>

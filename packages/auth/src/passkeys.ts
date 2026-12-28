@@ -7,13 +7,14 @@ import * as v from 'valibot';
 import { accountAddress } from './account';
 import { librarySettings, queueAccountEmail } from './account-emails';
 import { createAuth, recentSignIn } from './auth';
+import { setSinceRecovery } from './code-recovery';
 import { cookiesFrom, type Cookie } from './cookies';
 import { deviceOf } from './device';
 import { checkFactor, signInAgain, type Factor, type FactorFailure } from './factor';
 import { holdAccount, whileSignedIn } from './holds';
 import { hashOf } from './links';
 import type { PasswordResetContext } from './password-reset';
-import type { Session } from './sessions';
+import { replaceSession, type Session } from './sessions';
 import type { Client } from './sign-in';
 import { appCode } from './two-factor-sign-in';
 
@@ -96,7 +97,7 @@ export async function confirmWithPassword(
   if (!signedIn.ok && signedIn.error === 'last-code')
     throw new Error('Only the app’s codes are taken.');
   if (!signedIn.ok) return signedIn;
-  await context.db.delete(sessions).where(eq(sessions.id, session.id));
+  await replaceSession(context, session, signedIn.cookies);
   return { ok: true, cookies: signedIn.cookies };
 }
 
@@ -269,7 +270,10 @@ export async function addPasskey(
     }
     await tx
       .update(passkeys)
-      .set(deviceOf(client.userAgent))
+      .set({
+        ...deviceOf(client.userAgent),
+        createdAt: setSinceRecovery(session.accountId, passkeys.createdAt),
+      })
       .where(and(eq(passkeys.id, added.id), eq(passkeys.userId, session.accountId)));
     await queueAccountEmail(tx, context.queue, session.accountId, 'passkey-added');
     return { ok: true } as const;

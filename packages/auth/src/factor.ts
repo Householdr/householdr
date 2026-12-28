@@ -1,13 +1,15 @@
-import { recoveryWait, type RecoveryWaits } from '@householdr/application';
+import { accountCode, recoveryWait, type RecoveryWaits } from '@householdr/application';
 import { sessions, verifications } from '@householdr/db';
 import { eq, like } from 'drizzle-orm';
 import * as v from 'valibot';
 import { accountAddress } from './account';
-import type { Cookie } from './cookies';
+import { cookieHeader, type Cookie } from './cookies';
 import { passkeyChallenge, passkeyVerified, signedChallenge } from './passkey-sign-in';
 import { currentSession, type Session } from './sessions';
 import { passwordSession, type Client, type SignInContext } from './sign-in';
-import { codeSession, eitherCode, twoFactorOn } from './two-factor-sign-in';
+import { useCodeBesidePassword } from './two-factor-codes';
+import { codeSession, eitherCode } from './two-factor-sign-in';
+import { twoFactorOn } from './two-factor-step';
 
 /**
  * The changes to how an account signs in that ask for one of its factors, however recent the sign-in
@@ -37,7 +39,7 @@ const waitingChanges: readonly FactorChange[] = [
 
 /** What a change's request carries to show it comes from the account's holder (ADR-0028 §3). */
 export interface Factor {
-  /** The account's password, with `code` while two-factor is on. */
+  /** The account's password, with `code` while it has two-factor on or a passkey (ADR-0037 §1). */
   password?: unknown;
   /** A code from the account's authenticator app, or one of its recovery codes. */
   code?: unknown;
@@ -58,7 +60,7 @@ export type FactorFailure =
   | { ok: false; error: 'factor' }
   /** The password is wrong. */
   | { ok: false; error: 'incorrect' }
-  /** The password was right, but the code is wrong or missing. */
+  /** The code is wrong or missing. */
   | { ok: false; error: 'incorrect-code' }
   /** The account's last recovery code: only making new ones takes it (ADR-0030 §1). */
   | { ok: false; error: 'last-code' }
@@ -115,9 +117,10 @@ export async function factorChallenge(
 
 /**
  * Checks that the request making `change` comes from the holder of the session's account, with one
- * of the factors it had before: a passkey, or its password, with a code from its app or a recovery
- * code while two-factor is on (ADR-0028 §3). It signs nothing in: the session the check makes ends
- * at once, and `session` stays as it was. A wrong password or code counts as at sign-in, and a
+ * of the factors it had before: a passkey, or its password (ADR-0028 §3), with a code from its app
+ * or a recovery code while two-factor is on, and a recovery code while it has only a passkey besides
+ * (ADR-0037 §1). It signs nothing in: the session the check makes ends at once, and `session` stays
+ * as it was. A wrong password or code counts as at sign-in, and a
  * passkey's challenge, or a recovery code, is used up (ADR-0010 §2). A change that waits after a
  * recovery is refused before anything is checked (ADR-0030 §2).
  */
@@ -137,19 +140,25 @@ export async function checkFactor(
     return confirmed ? { ok: true } : { ok: false, error: 'passkey' };
   }
   if (!given(factor.password)) return { ok: false, error: 'factor' };
+  const beside = await accountCode(context.db, session.accountId);
   const code = v.safeParse(eitherCode, factor.code);
+  // Without two-factor, only a recovery code can be one, and nothing is checked without it.
+  const recoveryCode = code.success && 'recoveryCode' in code.output && code.output.recoveryCode;
+  if (beside === 'recovery' && !recoveryCode) return { ok: false, error: 'incorrect-code' };
+  // Ten new ones are shown at sign-in and by making them, but not by every other change.
+  const keepLast = change !== 'recovery-codes';
   const signedIn = await signInAgain(
     context,
     session,
     factor.password,
     code.success ? code.output : null,
     factor.client,
-    // Ten new ones are shown at sign-in and by making them, but not by every other change.
-    { keepLast: change !== 'recovery-codes' },
+    { keepLast },
   );
   if (!signedIn.ok) return signedIn;
   await endSession(context, signedIn.cookies);
-  return { ok: true };
+  if (beside !== 'recovery' || !recoveryCode) return { ok: true };
+  return useCodeBesidePassword(context, session.accountId, recoveryCode, { keepLast });
 }
 
 /** Whether a field was sent, and filled in. */
@@ -253,10 +262,6 @@ export async function signInAgain(
   if (coded.error === 'last-code') return { ok: false, error: 'last-code' };
   return { ok: false, error: 'incorrect-code' };
 }
-
-/** `cookies` as a request's `cookie` header carries them. */
-const cookieHeader = (cookies: Cookie[]) =>
-  cookies.map(({ name, value }) => `${name}=${encodeURIComponent(value)}`).join('; ');
 
 /** Ends the session whose cookie is among `cookies`. */
 async function endSession(context: SignInContext, cookies: Cookie[]) {

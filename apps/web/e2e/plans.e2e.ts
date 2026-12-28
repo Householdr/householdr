@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { calendarDays } from '../src/lib/intl';
 import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { unfold } from './plan';
 
 // Each week's plan: heads see the draft and can publish it early, everyone sees the published plan,
 // and each task says why it went to whoever has it (ADR-0006 §2, ADR-0007 §5). The test helpers take
@@ -66,6 +67,7 @@ for (const javaScriptEnabled of [true, false]) {
           'Robin (you)',
           'Alex',
         ]);
+        await unfold(week.getByRole('region', { name: 'Alex' }));
         // Eight tasks between the two, each saying why it went where it did (ADR-0007 §5).
         const tasks = week.getByRole('listitem');
         await expect(tasks).toHaveCount(8);
@@ -92,7 +94,13 @@ for (const javaScriptEnabled of [true, false]) {
 
         await other.reload();
         const published = other.getByRole('region', { name: /^Next week: / });
+        await unfold(published.getByRole('region', { name: 'Robin' }));
         await expect(published.getByRole('listitem')).toHaveCount(8);
+        // Whoever looks at the plan comes first.
+        await expect(published.getByRole('heading', { level: 3 })).toHaveText([
+          'Alex (you)',
+          'Robin',
+        ]);
         await expect(published.getByRole('button')).toHaveCount(0);
         await expect(
           published.getByRole('region', { name: 'Alex (you)' }).getByRole('listitem').first(),
@@ -144,13 +152,14 @@ for (const javaScriptEnabled of [true, false]) {
           'Drafting it again plans the week anew from the household as it is now. Tasks a head moved stay where they are.',
         ),
       ).toBeVisible();
-      await expect(
-        week.getByRole('region', { name: 'Alex' }).getByRole('listitem'),
-      ).not.toHaveCount(0);
       if (javaScriptEnabled) {
         await expect(week.getByRole('heading', { level: 2 })).toBeFocused();
         await expectAccessible(page, 'drafted again');
       }
+      await unfold(week.getByRole('region', { name: 'Alex' }));
+      await expect(
+        week.getByRole('region', { name: 'Alex' }).getByRole('listitem'),
+      ).not.toHaveCount(0);
     });
 
     test('a head gives a task in a draft to someone else (ADR-0006 §2)', async ({
@@ -358,7 +367,9 @@ for (const javaScriptEnabled of [true, false]) {
       await openPlan(page, id);
       const elsewhere = await context.newPage();
       await elsewhere.goto(`/households/${id}/plan`);
-      await elsewhere.getByRole('button', { name: 'Draft it again' }).click();
+      // The worker may have drafted this week's plan too by now, with a button of its own.
+      const nextWeek = elsewhere.getByRole('region', { name: /^Next week: / });
+      await nextWeek.getByRole('button', { name: 'Draft it again' }).click();
       await expect(
         elsewhere.getByText('The draft is made again, with everyone in the household.'),
       ).toBeVisible();

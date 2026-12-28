@@ -107,7 +107,9 @@ const submit = async (
   typed: string,
   flags = { 'password-reset': true },
   code?: string,
+  query = '',
 ) => {
+  const url = new URL(`https://householdr.example.org/reset-password${query}`);
   const body = new FormData();
   body.set('password', typed);
   if (code !== undefined) body.set('code', code);
@@ -115,10 +117,8 @@ const submit = async (
   const set = vi.fn();
   const event = {
     locals: { flags },
-    request: new Request('https://householdr.example.org/reset-password', {
-      method: 'POST',
-      body,
-    }),
+    url,
+    request: new Request(url, { method: 'POST', body }),
     cookies: { get: (name: string) => (name === cookie ? token : undefined), set, delete: remove },
     getClientAddress: () => '192.0.2.1',
   } as unknown as Parameters<typeof actions.default>[0];
@@ -153,26 +153,26 @@ describe('the new-password page (ADR-0010 §8)', () => {
     const { email, token } = await linked();
     expect(await opened(token)).toEqual({
       account: email,
-      code: false,
+      code: null,
       undoes: false,
       passkey: false,
     });
     expect(await opened('not-a-token')).toEqual({
       account: null,
-      code: false,
+      code: null,
       undoes: false,
       passkey: false,
     });
     expect(await opened(undefined)).toEqual({
       account: null,
-      code: false,
+      code: null,
       undoes: false,
       passkey: false,
     });
     await submit(token, newPassword);
     expect(await opened(token)).toEqual({
       account: null,
-      code: false,
+      code: null,
       undoes: false,
       passkey: false,
     });
@@ -182,7 +182,7 @@ describe('the new-password page (ADR-0010 §8)', () => {
     const { email, token } = await linked(false, true);
     expect(await opened(token)).toEqual({
       account: email,
-      code: false,
+      code: 'recovery',
       undoes: false,
       passkey: true,
     });
@@ -190,6 +190,12 @@ describe('the new-password page (ADR-0010 §8)', () => {
       const flags = { 'password-reset': true, 'sign-in': true, passkeys: true, [off]: false };
       expect(await opened(token, flags)).toMatchObject({ account: email, passkey: false });
     }
+  });
+
+  it('keeps the way back to the page someone wanted (ADR-0010 §2, clarification)', async () => {
+    const { token } = await linked();
+    const { thrown } = await submit(token, newPassword, undefined, undefined, '?next=/account');
+    expect(isRedirect(thrown) && thrown.location).toBe('/sign-in?password=changed&next=/account');
   });
 
   it('saves the new password, forgets the link and goes to the sign-in page', async () => {
@@ -251,13 +257,13 @@ describe('the new-password page with two-factor on (ADR-0010 §8)', () => {
     const { email, token } = await linked(true);
     expect(await opened(token)).toEqual({
       account: email,
-      code: true,
+      code: 'either',
       undoes: false,
       passkey: false,
     });
     expect(await opened('not-a-token')).toEqual({
       account: null,
-      code: false,
+      code: null,
       undoes: false,
       passkey: false,
     });
@@ -281,7 +287,7 @@ describe('the new-password page with two-factor on (ADR-0010 §8)', () => {
     for (const { remove } of [missing, refused]) expect(remove).not.toHaveBeenCalled();
     expect(await opened(token)).toEqual({
       account: email,
-      code: true,
+      code: 'either',
       undoes: false,
       passkey: false,
     });

@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { hasTwoFactors, mayRemovePasskey, mayTurnOffTotp, type SignInMethods } from './two-factors';
+import {
+  codeBeside,
+  hasTwoFactors,
+  mayRemovePasskey,
+  mayTurnOffTotp,
+  type SignInMethods,
+} from './two-factors';
 
 // Two factors for heads (ADR-0010 §3), for every combination of sign-in methods. "Y" yes, "." no.
 
@@ -18,14 +24,26 @@ const row = (check: (methods: SignInMethods) => boolean) =>
     .map(([name, methods]) => `${name}:${check(methods) ? 'Y' : '.'}`)
     .join(' ');
 
-describe('hasTwoFactors (ADR-0010 §3)', () => {
-  it('is a passkey, or a password with TOTP', () => {
-    expect(row(hasTwoFactors)).toBe('---:. --t:. -p-:. -pt:Y k--:Y k-t:Y kp-:Y kpt:Y');
+describe('hasTwoFactors (ADR-0010 §3, ADR-0037 §1)', () => {
+  it('is TOTP with a password, and a passkey without one', () => {
+    expect(row(hasTwoFactors)).toBe('---:. --t:. -p-:. -pt:Y k--:Y k-t:Y kp-:. kpt:Y');
+  });
+});
+
+describe('codeBeside (ADR-0037 §1)', () => {
+  it('is one from the app or a recovery code with TOTP, and a recovery code with only a passkey', () => {
+    expect(
+      Object.entries(combinations)
+        .map(([name, methods]) => `${name}:${codeBeside(methods) ?? 'none'}`)
+        .join(' '),
+    ).toBe(
+      '---:none --t:either -p-:none -pt:either k--:recovery k-t:either kp-:recovery kpt:either',
+    );
   });
 });
 
 describe('mayTurnOffTotp (ADR-0010 §3)', () => {
-  it('refuses a head who would be left without two factors: one without a passkey', () => {
+  it('refuses a head without a passkey', () => {
     expect(row((methods) => mayTurnOffTotp(methods, true))).toBe(
       '---:. --t:. -p-:. -pt:. k--:Y k-t:Y kp-:Y kpt:Y',
     );

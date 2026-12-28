@@ -26,8 +26,7 @@ interface Outcome {
 
 /**
  * What the page where heads approve children's tasks needs besides its data (CODE-9): what waits in
- * words, with days in `locale` (ADR-0008 §6), what the last form came to, and the focus kept
- * once a form is sent (UI-7).
+ * words, with days in `locale` (ADR-0008 §6), and what the last form came to.
  */
 export function useApprovals(
   data: () => {
@@ -81,17 +80,9 @@ export function useApprovals(
       if (!problem) return null;
       return problem === 'week-over' ? m['approvals.week-over']() : m['approvals.gone']();
     },
-    /**
-     * Sends a form, then moves the focus: to `target`, the list's heading, for a task that left the
-     * list with its buttons, or else back to the button that sent it. When it didn't go through, the
-     * summary of why takes the focus instead, and the list shows what waits now.
-     */
-    thenFocus:
-      (target?: () => HTMLElement | undefined): SubmitFunction =>
-      ({ submitter }) =>
-      async ({ result, update }) => {
-        await update({ refreshAll: true });
-        if (result.type === 'success') (target ? target() : submitter)?.focus();
-      },
+    /** Sends a form. The list then shows what waits now, also when it didn't go through. */
+    send: (() =>
+      ({ update }) =>
+        update({ refreshAll: true })) satisfies SubmitFunction,
   };
 }

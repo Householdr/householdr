@@ -15,14 +15,16 @@ export const privacyUrl = 'https://householdr.example.org/privacy';
 /**
  * Starts the test build (`pnpm build:test`) and the built worker on a fresh database, and returns
  * what stops them all after the run. Playwright's own web server would start before the database
- * exists. The tests add their own accounts to the database at `E2E_DATABASE_URL`, and read the
- * worker's e-mails from Mailpit.
+ * exists. The tests add their own accounts to the database at `E2E_DATABASE_URL`, with the server's
+ * key for two-factor secrets in `E2E_TOTP_KEY`, and read the worker's e-mails from Mailpit.
  */
 export default async function startServer(config: FullConfig) {
   await expectMailServer();
   const origin = new URL(config.projects[0]?.use.baseURL ?? '');
   const database = await serverDatabase();
   process.env.E2E_DATABASE_URL = database.url;
+  const totpKey = randomBytes(32).toString('base64');
+  process.env.E2E_TOTP_KEY = totpKey;
   const settings = {
     ...process.env,
     ORIGIN: origin.origin,
@@ -45,7 +47,7 @@ export default async function startServer(config: FullConfig) {
       TERMS_VERSION: '2026-10-01',
       PRIVACY_URL: privacyUrl,
       // A key of its own for two-factor secrets, as every instance has (ADR-0017 §7).
-      TOTP_ENCRYPTION_KEYS: `1:${randomBytes(32).toString('base64')}`,
+      TOTP_ENCRYPTION_KEYS: `1:${totpKey}`,
       TOTP_ENCRYPTION_KEY_CURRENT: '1',
       // A VAPID key of its own, so the settings page offers push (ADR-0014 §7, clarification).
       VAPID_PUBLIC_KEY: vapidPublicKey(),

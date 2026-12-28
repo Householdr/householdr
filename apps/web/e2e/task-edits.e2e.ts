@@ -1,6 +1,6 @@
 import type { testAccounts, TestAccount } from '@householdr/auth/testing';
 import type { Page } from '@playwright/test';
-import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 
 // Heads change and remove a household's tasks (ADR-0001 §2, ADR-0004 §3–§4), from what they saw
 // (ADR-0019 §5).
@@ -266,4 +266,62 @@ test('a task’s page is only for heads with two factors (ADR-0010 §3)', async 
   const task = `/households/${id}/tasks/${crypto.randomUUID()}`;
   expect((await page.goto(task))?.status()).toBe(403);
   expect((await page.goto(`${task}/remove`))?.status()).toBe(403);
+});
+
+test('the activity log says for whom a head changed who a task goes to, never which task (ADR-0018 §5)', async ({
+  page,
+  browser,
+  accounts,
+  account,
+}, testInfo) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  const alex = { email: `${testInfo.testId}-alex@example.org`, password: account.password };
+  await accounts.add(alex);
+  await accounts.addMember(alex.email, id, 'Alex');
+  await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'daily' });
+  await signIn(page, account, `/households/${id}`);
+  /** Sets, on the task's page, what `member` may do. */
+  const set = async (member: string, label: string) => {
+    await page.goto(`/households/${id}/tasks`);
+    await openTask(page, 'Dishes');
+    const who = page.getByRole('group', { name: 'Who does it' });
+    await expect(who).toHaveAccessibleDescription(
+      /^Only the heads, each member themselves and a child’s parents /,
+    );
+    await expect(who).toHaveAccessibleDescription(/ Nobody has to say why\.$/);
+    await who.getByLabel(member, { exact: true }).selectOption({ label });
+    await page.getByRole('button', { name: 'Save the task' }).click();
+    await expect(page.getByRole('status')).toHaveText('The task is saved.');
+  };
+  await set('Alex', 'Never theirs');
+  await page.goto(`/households/${id}/start`);
+  await page.getByRole('radio', { name: /^Start on / }).check();
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await expect(page).toHaveURL(`/households/${id}?started`);
+  await set('Alex', 'Always theirs');
+  await set('Robin', 'Never theirs');
+
+  const log = (of: Page) => of.getByRole('list', { name: 'Activity' }).getByRole('listitem');
+  await page.goto(`/households/${id}/activity`);
+  await expect(log(page)).toHaveText([
+    /^\s*You changed which tasks you can get\./,
+    /^\s*You changed which tasks Alex can get\./,
+    /^\s*You started the household\.\s*Before the start, rules about who does which tasks were set for Alex\./,
+  ]);
+  const theirs = await deviceOf(browser, 'alex', { 'sign-in': true, onboarding: true });
+  try {
+    const other = await theirs.newPage();
+    await signIn(other, alex, `/households/${id}`);
+    await other.goto(`/households/${id}/activity`);
+    await expect(log(other)).toHaveText([
+      /^\s*Robin changed which tasks they can get\./,
+      /^\s*Robin changed which tasks you can get\./,
+      /^\s*Robin started the household\.\s*Before the start, rules about who does which tasks were set for you\./,
+    ]);
+    await expect(other.getByRole('main')).not.toContainText(/Dishes|Always|Never/);
+    await expectAccessible(other, 'limits changed');
+  } finally {
+    await theirs.close();
+  }
 });

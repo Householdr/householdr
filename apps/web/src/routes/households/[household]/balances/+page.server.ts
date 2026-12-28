@@ -30,6 +30,8 @@ export const load = (async ({ locals, url }) => {
     rebalance: result.rebalance,
     members: result.members.map(shown),
     former: result.former.map(shown),
+    // Said while it is so: not with balances from before the rule, or a correction (ADR-0040 §2).
+    comeToZero: result.comeToZero,
     mayCorrect: result.mayCorrect,
     you: context.member.id,
     // Right after a head deleted a former member's profile, whose page leads back here.

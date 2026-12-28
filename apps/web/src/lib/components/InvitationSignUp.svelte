@@ -23,6 +23,7 @@
     email,
     profile,
     languages,
+    language,
     terms,
     privacy,
     onjoined,
@@ -30,13 +31,15 @@
     email: string;
     profile: string;
     languages: readonly string[];
+    /** The one it starts with: the household's (ADR-0016 §2). */
+    language: string;
     terms: string | null;
     privacy: string | null;
     onjoined: (as: Joined) => void;
   } = $props();
   // The profile and the offered languages don't change while the page is open.
   // svelte-ignore state_referenced_locally
-  const join = useInvitationSignUp(profile, languages, (as) => {
+  const join = useInvitationSignUp(profile, { languages, language }, (as) => {
     onjoined(as);
   });
   const fields = join.fields;
@@ -69,7 +72,12 @@
 {#if join.outcome === 'expired'}
   <!-- The sign-up link stopped working while the form was filled in: a new one starts again. -->
   <ErrorSummary heading={m['invitation.failed']()} message={m['invitation.sign-up-expired']()} />
-  <p><a href={resolve('/sign-up')} class="underline">{m['invitation.ask-again']()}</a></p>
+  <a
+    href={resolve('/sign-up')}
+    class="flex min-h-11 items-center self-start underline underline-offset-4"
+  >
+    {m['invitation.ask-again']()}
+  </a>
 {:else if join.outcome === 'invitation'}
   <ErrorSummary heading={m['invitation.failed']()} message={m['invitation.expired']()} />
 {:else}
@@ -133,7 +141,12 @@
           />
           {m['household-setup.terms']()}
         </label>
-        <a href={terms} target="_blank" rel="external noopener noreferrer" class="underline">
+        <a
+          href={terms}
+          target="_blank"
+          rel="external noopener noreferrer"
+          class="flex min-h-11 items-center self-start underline underline-offset-4"
+        >
           {m['household-setup.read-terms']()}
         </a>
         <FieldProblem id="terms-problem" problem={problemOf('terms')} />

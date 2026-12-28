@@ -10,15 +10,26 @@ import {
   type Response,
 } from '@playwright/test';
 import { testFlagsCookie } from '../src/lib/server/forced-flags';
+import { likeOldestBrowser } from './oldest-browser';
 import { ownNetwork } from './proxy';
 
 /** WCAG 2.2 AA, which is the target (ADR-0011 §1). */
 const wcag = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
+/** The worker's `accounts`, for signing in to one with two-factor on. */
+let workersAccounts: Awaited<ReturnType<typeof testAccounts>> | undefined;
+
+/** A recovery code of its own for signing in to the account at `email` with two-factor on. */
+async function codeFor(email: string) {
+  if (!workersAccounts) throw new Error('No accounts: the test uses none.');
+  return workersAccounts.oneMoreRecoveryCode(email);
+}
+
 /**
  * Playwright's `test`, failing any test during which the browser reports a Content Security Policy
  * violation (ADR-0017 §4, §10), with an account of the test's own to sign in to, and with pages
- * that run their scripts before a test acts on them (`waitsForHydration`).
+ * that run their scripts before a test acts on them (`waitsForHydration`), in a browser without what
+ * our oldest supported one lacks (`likeOldestBrowser`).
  */
 export const test = base.extend<
   { cspViolations: string[]; account: TestAccount },
@@ -29,7 +40,8 @@ export const test = base.extend<
     async ({}, use) => {
       const url = process.env.E2E_DATABASE_URL;
       if (!url) throw new Error('No E2E_DATABASE_URL: the global setup sets it.');
-      const accounts = await testAccounts(url);
+      const accounts = await testAccounts(url, process.env.E2E_TOTP_KEY);
+      workersAccounts = accounts;
       await use(accounts);
       await accounts.close();
     },
@@ -46,6 +58,7 @@ export const test = base.extend<
     await use(account);
   },
   context: async ({ context, javaScriptEnabled }, use) => {
+    await likeOldestBrowser(context);
     if (javaScriptEnabled) waitsForHydration(context);
     await use(context);
   },
@@ -148,8 +161,13 @@ async function hydrated(page: Page, response: Response | null) {
  * Checks the page as it is now with axe against WCAG 2.2 AA, in the light theme the tests run in
  * and in the dark theme, then switches back to light (ADR-0011 §8). `state` names what is on
  * screen, such as "dialog open", in the report.
+ *
+ * Meanwhile a menu at the bottom of the window is at the end of the page, where axe checks it too.
+ * Otherwise it finds that whatever is half under the menu is too small a target, though it scrolls
+ * clear of it. That the menu never covers what has the focus is a test of its own (menu.e2e.ts).
  */
 export async function expectAccessible(page: Page, state = 'page') {
+  await menuAtEnd(page, true);
   for (const colorScheme of ['light', 'dark'] as const) {
     await withColorScheme(page, colorScheme);
     const { violations } = await new AxeBuilder({ page }).withTags(wcag).analyze();
@@ -174,7 +192,32 @@ export async function expectAccessible(page: Page, state = 'page') {
     expect(found, `Accessibility problems (${state}, ${colorScheme})`).toEqual([]);
   }
   await withColorScheme(page, 'light');
+  await menuAtEnd(page, false);
 }
+
+/** Lets a menu that sticks to the bottom of the window scroll with `page`, or stick again. */
+const menuAtEnd = (page: Page, atEnd: boolean) =>
+  page.locator('[data-menu]').evaluateAll((menus, end) => {
+    for (const menu of menus as HTMLElement[]) {
+      if (!end) menu.style.removeProperty('position');
+      else if (getComputedStyle(menu).position === 'sticky') menu.style.position = 'static';
+    }
+  }, atEnd);
+
+/**
+ * The links on `page` that are lower than 44 px (UI-8). One within a sentence is left out, as it is
+ * as high as its line (WCAG 2.5.8).
+ */
+export const lowLinks = (page: Page) =>
+  page.locator('a').evaluateAll((all) =>
+    all
+      .filter((link) => {
+        const beside = [...(link.parentNode?.childNodes ?? [])];
+        const inSentence = beside.some((node) => node instanceof Text && node.data.trim() !== '');
+        return !inSentence && link.checkVisibility() && link.getBoundingClientRect().height < 44;
+      })
+      .map((link) => link.textContent.trim()),
+  );
 
 /**
  * Switches `page` to `colorScheme`, and ends the colour transitions this starts, so axe never
@@ -201,26 +244,37 @@ export async function forceFlags(
   ]);
 }
 
+/** Where a right password leads with two-factor on. */
+const codeStep = '/sign-in/two-factor';
+
 /**
  * Signs in on `page`, landing on `landing`: the security page while onboarding's flag is off. It
  * sends what the sign-in page's form sends without loading the page, for tests about something
- * else; tests about signing in use `signInWithForm`.
+ * else; tests about signing in use `signInWithForm`. With two-factor on, it uses a recovery code.
  */
 export async function signIn(page: Page, { email, password }: TestAccount, landing = '/security') {
-  const response = await page.request.post('/sign-in', {
-    form: { email, password },
-    // As the browser sends it: from the server's own page, for a page in return.
-    headers: { origin: new URL(test.info().project.use.baseURL ?? '').origin, accept: 'text/html' },
-    maxRedirects: 0,
-  });
+  const send = (path: string, form: Record<string, string>) =>
+    page.request.post(path, {
+      form,
+      // As the browser sends it: from the server's own page, for a page in return.
+      headers: {
+        origin: new URL(test.info().project.use.baseURL ?? '').origin,
+        accept: 'text/html',
+      },
+      maxRedirects: 0,
+    });
+  let response = await send('/sign-in', { email, password });
+  if (response.headers().location === codeStep) {
+    response = await send(`${codeStep}?/recoveryCode`, { recoveryCode: await codeFor(email) });
+  }
   expect(response.status(), 'Signed in').toBe(303);
   await page.goto(response.headers().location ?? '');
   await expect(page).toHaveURL(landing);
 }
 
 /**
- * Signs in on `page` with the sign-in page's form, landing on `landing`: the security page while
- * onboarding's flag is off.
+ * Signs in on `page` with the sign-in page's form, and a recovery code with two-factor on, landing on
+ * `landing`: the security page while onboarding's flag is off.
  */
 export async function signInWithForm(
   page: Page,
@@ -231,15 +285,22 @@ export async function signInWithForm(
   await page.getByLabel('E-mail address').fill(email);
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page).not.toHaveURL('/sign-in');
+  if (new URL(page.url()).pathname === codeStep) {
+    await page.getByText('Use a recovery code instead').click();
+    await page.getByLabel('Recovery code').fill(await codeFor(email));
+    await page.getByRole('button', { name: 'Sign in with the recovery code' }).click();
+  }
   await expect(page).toHaveURL(landing);
 }
 
 /**
  * `who`'s device, another person's or another of the account's own: a browser context of its own,
- * set up as the test sets devices up, from a network of its own (`ownNetwork`), with `flags` forced.
- * It runs JavaScript unless `javaScriptEnabled` is false. With JavaScript, `goto` and `reload` on
- * its pages wait until the app has run its scripts on the page (`waitsForHydration`). `userAgent`
- * makes it another browser.
+ * set up as the test sets devices up, from a network of its own (`ownNetwork`), with `flags` forced,
+ * and without what our oldest supported browser lacks (`likeOldestBrowser`). It runs JavaScript
+ * unless `javaScriptEnabled` is false. With JavaScript, `goto` and `reload` on its pages wait until
+ * the app has run its scripts on the page (`waitsForHydration`). `userAgent` makes it another
+ * browser.
  *
  * Playwright gives a context a test makes every option of the test's own that it doesn't set, such
  * as the project's viewport and `javaScriptEnabled`, so this always sets `javaScriptEnabled` and
@@ -258,6 +319,7 @@ export async function deviceOf(
     // Left out rather than undefined: Playwright fills in only the options a context doesn't name.
     ...(userAgent === undefined ? {} : { userAgent }),
   });
+  await likeOldestBrowser(context);
   if (javaScriptEnabled) waitsForHydration(context);
   await forceFlags(context, project.use.baseURL, flags);
   return context;

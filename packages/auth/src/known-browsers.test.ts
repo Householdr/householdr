@@ -21,6 +21,7 @@ import { signInWithPassword } from './sign-in';
 import {
   addTestPasskey,
   createTestAccount,
+  giveTestRecoveryCodes,
   signUpLinkTo,
   startTestQueue,
   testAuthenticator,
@@ -120,6 +121,7 @@ describe('signing in from a browser that is new to the account (ADR-0010 §2)', 
       .where(eq(accountEmails.accountId, id));
     expect(await prepareAccountEmail(context, row?.id ?? '')).toEqual({
       kind: 'new-browser',
+      culture: 'en-BE',
       to: email,
     });
   });
@@ -261,7 +263,8 @@ describe('a sign-in another e-mail told about (ADR-0010 §2, clarification)', ()
     await addTestPasskey(context, session, cookie, before, factor, testAuthenticator());
     const [account] = await context.db.select().from(accounts).where(eq(accounts.id, id));
     const token = await resetLinkFor(id, account?.email ?? '');
-    const started = await recoveryPasskeyOptions(context, token, {});
+    const [code] = await giveTestRecoveryCodes(context, id);
+    const started = await recoveryPasskeyOptions(context, token, { code });
     if (!started.ok) throw new Error(`Not started: ${started.error}`);
     const device = testAuthenticator();
     const response = device.register(started.options as never, site);

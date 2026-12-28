@@ -109,7 +109,7 @@ describe('pushContent (ADR-0014 §6, clarification)', () => {
   it('names the household, says what its list says, and opens the plan', () => {
     const push = {
       account: 'a',
-      culture: 'nl-BE',
+      culture: 'en-BE',
       targets: [],
       place: { id: null },
       household: 'Ash Lane',
@@ -138,7 +138,7 @@ describe('pushContent (ADR-0014 §6, clarification)', () => {
   it('says who offers which task, or answered, naming a former member as the household does', () => {
     const push = {
       account: 'a',
-      culture: 'nl-BE',
+      culture: 'en-BE',
       targets: [],
       place: { id: null },
       household: 'Ash Lane',
@@ -174,7 +174,7 @@ describe('pushContent (ADR-0014 §6, clarification)', () => {
     };
     const push = {
       account: 'a',
-      culture: 'nl-BE',
+      culture: 'en-BE',
       targets: [],
       place: { id: null },
       household: 'Ash Lane',
@@ -200,7 +200,7 @@ describe('pushContent (ADR-0014 §6, clarification)', () => {
   it('says a member is no longer in the household as the list does, though it is never pushed', () => {
     const push = {
       account: 'a',
-      culture: 'nl-BE',
+      culture: 'en-BE',
       targets: [],
       place: { id: null },
       household: 'Ash Lane',
@@ -218,7 +218,7 @@ describe('pushContent (ADR-0014 §6, clarification)', () => {
   it('says of a member who turned 18 only that their profile changed, not their age', () => {
     const push = {
       account: 'a',
-      culture: 'nl-BE',
+      culture: 'en-BE',
       targets: [],
       place: { id: null },
       household: 'Ash Lane',
@@ -234,7 +234,7 @@ describe('pushContent (ADR-0014 §6, clarification)', () => {
   it('tells an adult named head so, leading to the household’s page, where they are asked', () => {
     const push = {
       account: 'a',
-      culture: 'nl-BE',
+      culture: 'en-BE',
       targets: [],
       place: { id: null },
       household: 'Ash Lane',
@@ -266,7 +266,7 @@ describe('pushContent (ADR-0014 §6, clarification)', () => {
   it('says how many of the member’s tasks changed, never why', () => {
     const push = {
       account: 'a',
-      culture: 'nl-BE',
+      culture: 'en-BE',
       targets: [],
       place: { id: null },
       household: 'Ash Lane',
@@ -290,7 +290,7 @@ describe('pushContent for a reminder (ADR-0014 §4, §6)', () => {
   it('names each task and by when, on the household’s clock, as its member’s account writes them', () => {
     const push = {
       account: 'a',
-      culture: 'nl-BE',
+      culture: 'en-BE',
       targets: [],
       place: { id: null },
       household: 'Ash Lane',
@@ -309,6 +309,13 @@ describe('pushContent for a reminder (ADR-0014 §4, §6)', () => {
     expect(pushContent({ ...push, about, culture: 'en-US' }, 'h-1').body).toMatch(
       /^Time to do: Bins \(by Tuesday 07:00\sAM\) and Cook \(by Tuesday 07:30\sPM\)\.$/,
     );
+    // Of someone without an account, to their guardian or a head (§2, clarification).
+    const sams = { ...push, about: { ...about, member: 'Sam' } };
+    expect(pushContent(sams, 'h-1').body).toBe(
+      'Sam has to do: Bins (by Tuesday 07:00) and Cook (by Tuesday 19:30).',
+    );
+    const longName = { ...push, about: { ...about, member: 'x'.repeat(200) } };
+    expect(pushContent(longName, 'h-1').body).toMatch(/^x{49}… has to do: /);
     // Small enough for any push service (RFC 8030 §7.2), however many and however long.
     const long = Array.from({ length: 7 }, () => task('🧹'.repeat(200), '2026-10-13T07:00'));
     const { body } = pushContent({ ...push, about: { ...about, tasks: long } }, 'h-1');
@@ -355,51 +362,67 @@ describe('forgetting when pushes were sent (ADR-0012 §2, clarification)', () =>
 });
 
 describe('the pushes’ jobs (ADR-0014 §7)', () => {
-  it('send a due push to the member’s device, from the tick, once', async () => {
-    // Thursday 8 October 2026, 10:00 in Brussels.
-    const clock = settableClock(Temporal.Instant.from('2026-10-08T08:00:00Z'));
-    const push = recordingPush();
-    const context = {
-      ...test.context,
-      clock,
-      mailer: recordingMailer(),
-      push,
-      origin: 'https://householdr.example.org',
-      flags: settableFlags(),
-    };
-    const { householdId, endpoint } = await household(context.db, clock);
-    const queue = await workQueues(context);
-    // The worker runs each tick, then the pushes it queues, as soon as they are queued: draining
-    // doesn't wait out its polls, two seconds apart, and ends once both queues are empty. A tick
-    // already running, as cron sends one every minute, ends first, or the queue would drop this one.
-    const tick = async () => {
-      await queue.drain('push-tick');
-      await queue.send('push-tick', {});
-      await queue.drain('push-tick');
-      await queue.drain('notification-push');
-    };
-    // The pushes to this member's device, not those another test may have left due.
-    const sent = () => push.sent.filter(({ to }) => to.endpoint === endpoint);
-    try {
-      await tick();
-      expect(sent().length).toBe(1);
-      expect(sent()).toEqual([
-        {
-          to: { endpoint, ...keys },
-          content: {
-            title: 'Ash Lane',
-            body: 'The draft plan for 12–18 October 2026 is ready for you to check.',
-            path: `/households/${householdId}/plan`,
+  it.each([
+    { on: false, body: 'The draft plan for 12–18 October 2026 is ready for you to check.' },
+    {
+      on: true,
+      body: 'Het concept van de planning voor 12–18 oktober 2026 staat klaar om na te kijken.',
+    },
+  ])(
+    'send a due push to the member’s device, from the tick, once: $body',
+    async ({ on, body }) => {
+      // Thursday 8 October 2026, 10:00 in Brussels.
+      const clock = settableClock(Temporal.Instant.from('2026-10-08T08:00:00Z'));
+      const push = recordingPush();
+      const context = {
+        ...test.context,
+        clock,
+        mailer: recordingMailer(),
+        push,
+        origin: 'https://householdr.example.org',
+        // Their own language, behind its flag (ADR-0014 §6, CODE-20).
+        flags: settableFlags({ 'choose-language': on }),
+      };
+      const { householdId, endpoint } = await household(context.db, clock);
+      await context.db.$client.query(
+        `update auth.accounts set culture = 'nl-BE'
+        where id = (select account_id from auth.push_subscriptions where endpoint = $1)`,
+        [endpoint],
+      );
+      const queue = await workQueues(context);
+      // The worker runs each tick, then the pushes it queues, as soon as they are queued: draining
+      // doesn't wait out its polls, two seconds apart, and ends once both queues are empty. A tick
+      // already running, as cron sends one every minute, ends first, or the queue would drop this one.
+      const tick = async () => {
+        await queue.drain('push-tick');
+        await queue.send('push-tick', {});
+        await queue.drain('push-tick');
+        await queue.drain('notification-push');
+      };
+      // The pushes to this member's device, not those another test may have left due.
+      const sent = () => push.sent.filter(({ to }) => to.endpoint === endpoint);
+      try {
+        await tick();
+        expect(sent().length).toBe(1);
+        expect(sent()).toEqual([
+          {
+            to: { endpoint, ...keys },
+            content: {
+              title: 'Ash Lane',
+              body,
+              path: `/households/${householdId}/plan`,
+            },
           },
-        },
-      ]);
-      // A tick again sends nothing more.
-      await tick();
-      expect(sent()).toHaveLength(1);
-    } finally {
-      await queue.stop({ graceful: false });
-    }
-  }, 30_000);
+        ]);
+        // A tick again sends nothing more.
+        await tick();
+        expect(sent()).toHaveLength(1);
+      } finally {
+        await queue.stop({ graceful: false });
+      }
+    },
+    30_000,
+  );
 
   it('send a reminder of a fixed task as its window opens, from the plans’ tick, once, whatever comes of the plans', async () => {
     const clock = settableClock(Temporal.Instant.from('2026-10-08T08:00:00Z'));
