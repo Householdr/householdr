@@ -71,6 +71,8 @@ for (const javaScriptEnabled of [true, false]) {
       await page.goto('/notification-settings');
       await page.getByRole('link', { name: 'Forgot your password?' }).click();
       await page.getByRole('link', { name: 'Can’t read your e-mail? Use a recovery code' }).click();
+      // The page before it asks for an e-mail address too.
+      await expect(page).toHaveURL('/recovery-code?next=/notification-settings');
       await page.getByLabel('E-mail address').fill(account.email);
       await page.getByLabel('Recovery code').fill(code);
       await page.getByRole('button', { name: 'Continue' }).click();
@@ -99,6 +101,26 @@ test('a passkey leads back to the page', async ({ page, account }) => {
   await page.goto('/account');
   await page.getByRole('button', { name: 'Sign in with a passkey' }).click();
   await expect(page).toHaveURL('/account');
+});
+
+test('a passkey leads back to where setting up a household resumes, which has no page itself', async ({
+  page,
+  accounts,
+  account,
+}) => {
+  await withAuthenticator(page);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await signInWithForm(page, account, `/households/${id}`);
+  await page.goto('/security');
+  await addPasskeyOnPage(page, account.password);
+  await page.getByRole('contentinfo').getByRole('button', { name: 'Sign out' }).click();
+  await expect(page).toHaveURL('/sign-in');
+  // Where “Continue setting up” leads: it only sends on, to the step it is at.
+  await page.goto(`/households/${id}/setup`);
+  await expect(page).toHaveURL(`/sign-in?next=/households/${id}/setup`);
+  await page.getByRole('button', { name: 'Sign in with a passkey' }).click();
+  await expect(page).toHaveURL(`/households/${id}`);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ash Lane');
 });
 
 test('a device approved on another one goes on to the page', async ({ page, browser, account }) => {

@@ -15,7 +15,7 @@ const isOwnPage = (path: string): path is ResolvedPathname => ownPage.test(path)
 type Address = { searchParams: Pick<URLSearchParams, 'get'> };
 
 /** The page `url` asks to go back to: only one of these, whatever the address says. */
-export const nextOf = (url: Address): keyof typeof back | ResolvedPathname | null => {
+const nextOf = (url: Address): keyof typeof back | ResolvedPathname | null => {
   const next = url.searchParams.get('next');
   if (next === 'invitation' || next === 'approve-device') return next;
   return next !== null && isOwnPage(next) ? next : null;
