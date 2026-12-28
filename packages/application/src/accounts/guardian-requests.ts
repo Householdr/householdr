@@ -463,14 +463,17 @@ export async function dropRequest(db: Database | Transaction, id: string): Promi
   return dropped.length > 0;
 }
 
-/** What requests are about: a child's managed account, and its profiles. */
+/** What requests are about: a child's managed account, if they have one, and their profiles. */
 interface AboutChild {
-  child: string;
+  child?: string;
   profiles: readonly string[];
 }
 
 const aboutChild = ({ child, profiles }: AboutChild) =>
-  or(eq(guardianRequests.childId, child), inArray(guardianRequests.memberId, [...profiles]));
+  or(
+    child === undefined ? undefined : eq(guardianRequests.childId, child),
+    inArray(guardianRequests.memberId, [...profiles]),
+  );
 
 /**
  * Drops what is asked about managed account `child` and about its `profiles`, by whoever asked it, or
@@ -485,8 +488,26 @@ export async function dropRequestsAbout(
   await tx.delete(guardianRequests).where(and(aboutChild(about), asked));
 }
 
+/**
+ * Ends the say of `account` in what is `about` a child that `guardians` decide about, itself or not
+ * among them, as it stops guarding the child: what it asked goes, what it agreed to, and what nobody
+ * is left to answer. The caller holds what `dropRequestsAbout` needs.
+ */
+export async function endSay(
+  tx: Transaction,
+  account: string,
+  about: AboutChild,
+  guardians: readonly string[],
+) {
+  const left = guardians.filter((guardian) => guardian !== account);
+  // One who is left decides alone from now on; with nobody left, a head does.
+  const over = left.length === 0 ? undefined : [account, ...(left.length === 1 ? left : [])];
+  await dropRequestsAbout(tx, about, over);
+  await dropAnswersOf(tx, account, about);
+}
+
 /** Takes back what `account` agreed to about a child it stops guarding, as `dropRequestsAbout`. */
-export async function dropAnswersOf(tx: Transaction, account: string, about: AboutChild) {
+async function dropAnswersOf(tx: Transaction, account: string, about: AboutChild) {
   const requests = tx
     .select({ id: guardianRequests.id })
     .from(guardianRequests)

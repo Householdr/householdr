@@ -1,11 +1,9 @@
 import {
-  accountDataHouseholds,
   accountGuardians,
   accounts,
   accountSuspended,
   countAllowed,
   guardianInvitations,
-  households,
   inHousehold,
   members,
   profileGuardians,
@@ -23,8 +21,8 @@ import { hasHeadPowers } from '../households/sign-in-methods';
 import type { Clock } from '../ports';
 import { accountOf, canForGuarded } from './account';
 import { queueAccountEmail } from './account-email';
-import { couldThemself, dropAnswersOf, dropRequestsAbout } from './guardian-requests';
-import { againIfJoined, Joined } from './joined';
+import { couldThemself, dropRequestsAbout, endSay } from './guardian-requests';
+import { againIfJoined, holdHomes, sameHomes } from './joined';
 import { recoveryWait, type RecoveryWaits } from './recovery-wait';
 import { guardiansOf } from './take-over';
 
@@ -363,10 +361,7 @@ export async function stepDownAsGuardian(
       .where(
         and(eq(guardianInvitations.childId, child), eq(guardianInvitations.invitedBy, account)),
       );
-    // Of two guardians, the other decides alone from now on: what they asked has nobody to answer it.
-    const over = guardians.length === 2 ? guardians : [account];
-    await dropRequestsAbout(tx, { child, profiles }, over);
-    await dropAnswersOf(tx, account, { child, profiles });
+    await endSay(tx, account, { child, profiles }, guardians);
     await tellAll(tx, queue, guardians, 'guardian-left');
     return { ok: true };
   });
@@ -375,13 +370,18 @@ export async function stepDownAsGuardian(
 /**
  * The profiles that are guarded with the account of `child` in a household: the one linked to it, and
  * those it had when the child left (ADR-0010 §9). Not one that was unlinked from it: that is no longer
- * the account's, and may be linked to another.
+ * the account's, and may be linked to another. Nor an adult's, whom nobody guards (§7).
  */
 async function profilesOf(own: Transaction, child: string): Promise<string[]> {
   const theirs = await own
     .select({ id: members.id })
     .from(members)
-    .where(or(eq(members.accountId, child), eq(members.formerAccountId, child)));
+    .where(
+      and(
+        eq(members.role, 'child'),
+        or(eq(members.accountId, child), eq(members.formerAccountId, child)),
+      ),
+    );
   return theirs.map(({ id }) => id);
 }
 
@@ -393,24 +393,14 @@ async function profilesOf(own: Transaction, child: string): Promise<string[]> {
  * account was held.
  */
 async function holdGuardians(tx: Transaction, child: string, account: string): Promise<string[]> {
-  const listed = (await accountDataHouseholds(tx, child)).toSorted();
-  const homes: string[] = [];
-  for (const id of listed) {
-    const [held] = await inHousehold(tx, id, (own) =>
-      own.select({ id: households.id }).from(households).for('no key update'),
-    );
-    // Not one that was deleted since it was listed.
-    if (held) homes.push(id);
-  }
+  const homes = await holdHomes(tx, child);
   await tx
     .select({ id: accounts.id })
     .from(accounts)
     .where(inArray(accounts.id, [child, account, ...(await guardiansOf(tx, child))]))
     .orderBy(asc(accounts.id))
     .for('no key update');
-  if ((await accountDataHouseholds(tx, child)).some((id) => !listed.includes(id))) {
-    throw new Joined();
-  }
+  await sameHomes(tx, child, homes);
   return homes;
 }
 

@@ -1,9 +1,7 @@
 import {
-  accountDataHouseholds,
   accounts,
   accountSuspended,
   guardianRequests,
-  households,
   inHousehold,
   members,
   nextVersion,
@@ -20,7 +18,7 @@ import { basisOf, shareColumns } from '../shares/member-share';
 import { keepDefaultShare } from '../shares/share-changes';
 import { canForGuarded } from './account';
 import { accountWish, requestStands } from './guardian-requests';
-import { againIfJoined, Joined } from './joined';
+import { againIfJoined, holdHomes, sameHomes } from './joined';
 import { guardiansOf } from './take-over';
 
 // The birth date of a child's managed account, which its guardians keep, for all of the child's
@@ -90,17 +88,7 @@ async function correct(
   child: string,
   birthDate: string,
 ): Promise<CorrectBirthDateResult> {
-  // The households before the account, by id, as everything that needs both does; closed ones too,
-  // which a head can still restore (ADR-0012 §6).
-  const ids = (await accountDataHouseholds(tx, child)).toSorted();
-  const there: string[] = [];
-  for (const id of ids) {
-    const [held] = await inHousehold(tx, id, (own) =>
-      own.select({ id: households.id }).from(households).for('no key update'),
-    );
-    // Not one that was deleted since it was listed.
-    if (held) there.push(id);
-  }
+  const homes = await holdHomes(tx, child);
   const [account] = await tx
     .select({ birthDate: accounts.birthDate, suspended: accountSuspended(accounts.id) })
     .from(accounts)
@@ -121,14 +109,12 @@ async function correct(
     if (stands === 'waiting') return { ok: false, error: 'guarded' };
     if (stands === 'lapsed') return { ok: false, error: 'not-allowed' };
   }
-  if ((await accountDataHouseholds(tx, child)).some((id) => !ids.includes(id))) {
-    throw new Joined();
-  }
+  await sameHomes(tx, child, homes);
   // Whatever was asked of this child was asked about the date it had.
   await tx.delete(guardianRequests).where(eq(guardianRequests.childId, child));
   if (account.birthDate === birthDate) return { ok: true };
   await tx.update(accounts).set({ birthDate }).where(eq(accounts.id, child));
-  for (const id of there) {
+  for (const id of homes) {
     await inHousehold(tx, id, (own) => correctProfileOf(own, clock.now(), id, child, birthDate));
   }
   return { ok: true };

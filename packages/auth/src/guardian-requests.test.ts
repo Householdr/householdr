@@ -142,6 +142,16 @@ const householdOf = async (head: string) => {
   return created.householdId;
 };
 
+/** Deletes the account of `guardian`, as they do themself. */
+const deleteOwn = async ({ id }: Guardian) => {
+  const deleting = {
+    ...{ ...test.context, account: id, recentSignIn: true },
+    holdAccount: () => Promise.resolve('held' as const),
+  };
+  const input = { shownAs: 'former member', expected: '', shownAgain: 2 };
+  expect(await deleteAccount(deleting, input)).toEqual({ ok: true });
+};
+
 const deleted = { ok: true, done: 'account.delete' };
 const none = { requests: [], held: false };
 const waits = { ok: true, done: 'waiting' };
@@ -422,6 +432,18 @@ describe('answerRequest', () => {
     await happens(alex.id);
     expect(await answer(sam, request)).toEqual(waits);
     expect(await exists(child)).toBe(true);
+  });
+
+  it('ends when the only other guardian deletes their account, as when they step down', async () => {
+    const two = await family(2);
+    await asked(two.robin, two.child);
+    await deleteOwn(two.alex);
+    expect(await requestOf(two.child)).toBeNull();
+    // With a third, who still has to answer, it stays.
+    const three = await family(3);
+    const request = await asked(three.robin, three.child);
+    await deleteOwn(three.alex);
+    expect(await answer(three.sam, request)).toEqual(deleted);
   });
 
   it('goes with whoever asked, and is carried out by nobody’s deletion', async () => {
@@ -760,6 +782,18 @@ describe('a child’s profile (ADR-0029)', () => {
       expect(await removeMember(await inIt(h, h.sam), { member: id })).toMatchObject({ ok: true });
       expect(await requestAbout(h)).toBeNull();
     }
+  });
+
+  it('isn’t asked about any more once nobody is left to answer, as an account is deleted', async () => {
+    const alone = await home();
+    await toRename(alone);
+    await deleteOwn(alone.alex);
+    expect(await requestAbout(alone)).toBeNull();
+    // Sam still has to answer.
+    const h = await home({ guards: ['sam'] });
+    const request = await toRename(h);
+    await deleteOwn(h.alex);
+    expect(await answer(h.sam, request)).toEqual(corrected);
   });
 
   it('is no leave to delete it when it is asked to be corrected', async () => {

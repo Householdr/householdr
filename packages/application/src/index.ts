@@ -212,6 +212,7 @@ export {
   revokeGuardianInvitation,
   stepDownAsGuardian,
 } from './accounts/co-guardians';
+export { againIfJoined, holdHomes, sameHomes } from './accounts/joined';
 export { birthDateToCorrect, correctBirthDate } from './accounts/birth-date';
 export { cultureFor, languageFor } from './accounts/language';
 export { accountDeletionOf, deleteAccount, showsAgain } from './accounts/delete-account';

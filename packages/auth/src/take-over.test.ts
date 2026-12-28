@@ -3,6 +3,7 @@ import {
   canForGuarded,
   changeNotificationPreferences,
   childrenToSignIn,
+  correctBirthDate,
   createHousehold,
   endGuardianship,
   managedChildrenOf,
@@ -28,7 +29,7 @@ import {
   suspensions,
   type JobQueue,
 } from '@householdr/db';
-import { eq } from 'drizzle-orm';
+import { and, eq, ne } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { accountPasskeys } from './passkeys';
 import { passToGuardians, prepareAccountEmail, queueAccountEmail } from './account-emails';
@@ -50,6 +51,7 @@ import {
 import { setNewPassword } from './password-reset';
 import type { Session } from './sessions';
 import { signInWithPassword } from './sign-in';
+import { suspendAccount } from './suspension';
 import { requestTakeOver, takeOver } from './take-over';
 import {
   addTestPasskey,
@@ -199,6 +201,12 @@ const linkFor = async (session: Session, email = newAddress()) => {
   expect(prepared).toMatchObject({ to: email, culture: session.culture });
   return { email, token: prepared.link.split('/').at(-1) ?? '' };
 };
+
+/** Leaves only `guardian` to guard the child's account. */
+const onlyGuardian = ({ id }: Mia, guardian: string) =>
+  context.db
+    .delete(accountGuardians)
+    .where(and(eq(accountGuardians.childId, id), ne(accountGuardians.guardianId, guardian)));
 
 /** What the account and its ways in are now. */
 const stateOf = async (id: string) => {
@@ -607,5 +615,46 @@ describe('a link to take an account over that no longer fits (ADR-0010 §7)', ()
     const before = await stateOf(child.id);
     expect(await confirmEmailChange(context, child.session, token)).toEqual(expired);
     expect(await stateOf(child.id)).toEqual(before);
+  });
+});
+
+describe('suspending the account at the same moment (TEST-10)', () => {
+  const suspend = (account: string) =>
+    suspendAccount(
+      context,
+      { account, reason: 'taken-over', caseNumber: '2026-1' },
+      { preview: false },
+    );
+  const rounds = Array.from({ length: 8 });
+  /** Children in two households each, as both changes lock those and the account. */
+  const children = () =>
+    Promise.all(rounds.map(() => mia({ birthDate: '2011-03-02', countries: ['BE', 'FR'] })));
+
+  it('never waits in a circle with taking it over', async () => {
+    for (const child of await children()) {
+      const { token } = await linkFor(child.session);
+      const [suspended, taken] = await Promise.all([
+        suspend(child.id),
+        takeOver(context, child.session, token),
+      ]);
+      expect(suspended).toMatchObject({ ok: true });
+      if (!taken.ok) expect(taken).toEqual(expired);
+    }
+  });
+
+  it('never waits in a circle with correcting the birth date', async () => {
+    for (const child of await children()) {
+      const guardian = child.robin.id;
+      await onlyGuardian(child, guardian);
+      const [suspended, corrected] = await Promise.all([
+        suspend(child.id),
+        correctBirthDate(
+          { ...context, guardian, recentSignIn: true },
+          { child: child.id, birthDate: '2011-03-03' },
+        ),
+      ]);
+      expect(suspended).toMatchObject({ ok: true });
+      if (!corrected.ok) expect(corrected).toEqual({ ok: false, error: 'suspended' });
+    }
   });
 });

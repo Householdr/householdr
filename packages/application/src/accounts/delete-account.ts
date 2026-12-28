@@ -2,6 +2,7 @@ import { createHash, randomInt } from 'node:crypto';
 import { setTimeout } from 'node:timers/promises';
 import {
   accountDataHouseholds,
+  accountGuardians,
   accountHouseholds,
   accounts,
   accountSuspended,
@@ -23,6 +24,7 @@ import { endOwnMembership, leavingOutcome } from '../households/end-own-membersh
 import { forgetFormerNames } from '../households/former-names';
 import {
   accountsOnlyGuardedBy,
+  guardiansWithASay,
   hasGuardianHere,
   keepGuardians,
   profilesOnlyGuardedBy,
@@ -33,7 +35,7 @@ import type { AccountContext } from '../notifications/preferences';
 import type { Clock } from '../ports';
 import { canForGuarded, canForOwnAccount } from './account';
 import { recoveryWait, type MayWait, type RecoveryWaits } from './recovery-wait';
-import { accountWish, requestStands } from './guardian-requests';
+import { accountWish, endSay, requestStands } from './guardian-requests';
 import { guardiansOf } from './take-over';
 
 // Deleting an account (ADR-0010 §10, ADR-0012 §6, ADR-0018 §2, with their clarifications): one's own,
@@ -425,6 +427,7 @@ async function erase(
   for (const { id, self, staying } of effects) {
     if (self && staying) await inHousehold(tx, id, (own) => keepGuardians(own, self.id, account));
   }
+  await endSayOfAccounts(tx, account);
   const former: { household: string; profiles: string[] }[] = [];
   for (const id of ids) {
     const profiles = await inHousehold(tx, id, async (own) => {
@@ -447,6 +450,29 @@ async function erase(
   }
 }
 
+/** Ends the say of `account` in the managed accounts it guards, as stepping down does (ADR-0033). */
+async function endSayOfAccounts(tx: Transaction, account: string) {
+  const guarded = await tx
+    .select({ child: accountGuardians.childId })
+    .from(accountGuardians)
+    .where(eq(accountGuardians.guardianId, account));
+  for (const { child } of guarded) {
+    await endSay(tx, account, { child, profiles: [] }, await guardiansOf(tx, child));
+  }
+}
+
+/** The same in the children's profiles it guards in the household of `tx` (ADR-0029). */
+async function endSayOfProfiles(tx: Transaction, account: string) {
+  const guarded = await tx
+    .select({ member: profileGuardians.memberId })
+    .from(profileGuardians)
+    .where(eq(profileGuardians.accountId, account));
+  for (const { member } of guarded) {
+    const guardians = (await guardiansWithASay(tx, member)).map((guardian) => guardian.account);
+    await endSay(tx, account, { profiles: [member] }, guardians);
+  }
+}
+
 /**
  * Ends what `account` has in the household of `tx`, and returns what that did; null when the
  * household was deleted since it was listed, with all of it.
@@ -462,6 +488,7 @@ async function endIn(
   if (!open) return null;
   const effect = await effectIn(tx, household.householdId, account);
   const { self, ending, outcome } = effect;
+  await endSayOfProfiles(tx, account);
   await tx.delete(profileGuardians).where(eq(profileGuardians.accountId, account));
   if (self && !ending) await releaseProfile(tx, household.clock, self.id);
   if (self && ending) {

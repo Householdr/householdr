@@ -1,7 +1,10 @@
 import {
   accountNamed,
+  againIfJoined,
+  holdHomes,
   isAccountNamed,
   resumeInHouseholds,
+  sameHomes,
   suspendInHouseholds,
   utcDay,
   type Clock,
@@ -22,7 +25,7 @@ import {
 import { and, eq, isNull, lt, lte } from 'drizzle-orm';
 import * as v from 'valibot';
 import { forgetEmailChanges } from './account-emails';
-import { holdAccount } from './holds';
+import { AccountGone, holdAccount } from './holds';
 import { endSessions } from './sessions';
 
 // Suspending an account, and lifting that, by the operator (ADR-0018 §8, clarifications; ADR-0030 §4).
@@ -77,11 +80,18 @@ export async function suspendAccount(
   if (!named.success || !parsed.success) return { ok: false, error: 'invalid' };
   const { reason, caseNumber } = parsed.output;
   try {
-    return await db.transaction(async (tx): Promise<SuspendResult> => {
+    return await againIfJoined(db, async (tx): Promise<SuspendResult> => {
       const found = await theAccount(tx, named.output);
       if (!found) return { ok: false, error: 'not-found' };
       if (found.suspended) return { ok: false, error: 'suspended-already' };
       const accountId = found.id;
+      // The households first, then what an account's changes hold, in their order (`holds.ts`). Held,
+      // the account joins no other household before it is suspended.
+      const homes = await holdHomes(tx, accountId);
+      await tx.delete(accountEmails).where(eq(accountEmails.accountId, accountId));
+      await forgetEmailChanges(tx, accountId);
+      await holdAccount(tx, accountId);
+      await sameHomes(tx, accountId, homes);
       const [suspended] = await tx
         .insert(suspensions)
         .values({ accountId, reason, caseNumber, suspendedAt: asDate(clock.now()) })
@@ -89,11 +99,7 @@ export async function suspendAccount(
         .onConflictDoNothing()
         .returning({ id: suspensions.id });
       if (!suspended) return { ok: false, error: 'suspended-already' };
-      // The households before the account, as deleting an account takes them.
       const done = await suspendInHouseholds(tx, clock, accountId);
-      await forgetEmailChanges(tx, accountId);
-      await tx.delete(accountEmails).where(eq(accountEmails.accountId, accountId));
-      await holdAccount(tx, accountId);
       await tx.delete(accountPushes).where(eq(accountPushes.accountId, accountId));
       await tx
         .delete(verifications)
@@ -108,6 +114,8 @@ export async function suspendAccount(
     });
   } catch (error) {
     if (error instanceof OnlyPreview) return error.result;
+    // Deleted at that very moment.
+    if (error instanceof AccountGone) return { ok: false, error: 'not-found' };
     throw error;
   }
 }

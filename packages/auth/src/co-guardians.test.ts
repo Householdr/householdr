@@ -223,6 +223,26 @@ describe('a co-guardian (ADR-0010 §9)', () => {
     expect(await guardsOfProfile(home)).toEqual([alex]);
   });
 
+  it('doesn’t guard the profile of an adult, whom nobody guards (ADR-0010 §7)', async () => {
+    const { db } = test.context;
+    const { robin, child, householdId, mia } = await family();
+    // Removed from Oak Road, where they turned 18; their account is still a child's.
+    await inHousehold(db, householdId, async (tx) => {
+      await tx.delete(profileGuardians).where(eq(profileGuardians.memberId, mia));
+      await tx
+        .update(members)
+        .set({
+          ...{ accountId: null, formerAccountId: child, role: 'adult', birthDate: null },
+          leftAt: new Date(test.context.clock.now().epochMilliseconds),
+        })
+        .where(eq(members.id, mia));
+    });
+    const alex = await adult('Alex');
+    expect(await accept(alex, await linkOf(robin, child))).toEqual({ ok: true });
+    expect(await guards(child)).toEqual([robin, alex].toSorted());
+    expect(await guardsOfProfile({ householdId, mia })).toEqual([]);
+  });
+
   it('learns nothing of a household they aren’t in (ADR-0018 §6)', async () => {
     const { robin, child } = await family();
     const alex = await adult('Alex');
