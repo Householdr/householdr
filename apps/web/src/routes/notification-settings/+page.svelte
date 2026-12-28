@@ -94,14 +94,12 @@
               ? m['notification-settings.on']()
               : m['notification-settings.off']()}
           </dd>
-          {#if data.offersSummary}
-            <dt>{m['notification-settings.week-summary']()}</dt>
-            <dd>
-              {current.weekSummary
-                ? m['notification-settings.on']()
-                : m['notification-settings.off']()}
-            </dd>
-          {/if}
+          <dt>{m['notification-settings.week-summary']()}</dt>
+          <dd>
+            {current.weekSummary
+              ? m['notification-settings.on']()
+              : m['notification-settings.off']()}
+          </dd>
         </dl>
       </section>
     {:else if refused.length > 0}
@@ -120,9 +118,6 @@
     {#each kept as category (category.field)}
       <input type="hidden" name={category.field} value={values[category.field]} />
     {/each}
-    {#if !data.offersSummary && values.weekSummary}
-      <input type="hidden" name="weekSummary" value="on" />
-    {/if}
 
     <fieldset class="flex flex-col gap-4">
       <legend class="mb-2 text-lg font-semibold">{m['notification-settings.channels']()}</legend>
@@ -224,25 +219,23 @@
       <FieldProblem id="emailFallback-problem" problem={problemOf('emailFallback')} />
     </div>
 
-    {#if data.offersSummary}
-      <div class="flex flex-col gap-1">
-        <label class="flex min-h-11 items-start gap-3 py-2">
-          <input
-            id="weekSummary"
-            name="weekSummary"
-            type="checkbox"
-            class="mt-0.5 size-5 shrink-0 accent-primary"
-            checked={values.weekSummary}
-            {...problemAttributes('weekSummary', 'weekSummary-hint')}
-          />
-          {m['notification-settings.week-summary']()}
-        </label>
-        <p id="weekSummary-hint" class="text-sm text-muted-foreground">
-          {m['notification-settings.week-summary-hint']()}
-        </p>
-        <FieldProblem id="weekSummary-problem" problem={problemOf('weekSummary')} />
-      </div>
-    {/if}
+    <div class="flex flex-col gap-1">
+      <label class="flex min-h-11 items-start gap-3 py-2">
+        <input
+          id="weekSummary"
+          name="weekSummary"
+          type="checkbox"
+          class="mt-0.5 size-5 shrink-0 accent-primary"
+          checked={values.weekSummary}
+          {...problemAttributes('weekSummary', 'weekSummary-hint')}
+        />
+        {m['notification-settings.week-summary']()}
+      </label>
+      <p id="weekSummary-hint" class="text-sm text-muted-foreground">
+        {m['notification-settings.week-summary-hint']()}
+      </p>
+      <FieldProblem id="weekSummary-problem" problem={problemOf('weekSummary')} />
+    </div>
 
     <Button type="submit" class="w-full">{m['settings.save']()}</Button>
   </form>

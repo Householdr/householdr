@@ -55,7 +55,6 @@ const on = {
   'choose-language': false,
   'push-notifications': true,
   'morning-email': true,
-  'week-summary': false,
   reminders: true,
 };
 let next = 0;

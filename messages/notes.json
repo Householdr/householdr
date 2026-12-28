@@ -2891,7 +2891,11 @@
     "needsReview": ["nl"]
   },
   "notifications.guardianship-ended": {
-    "note": "A notification for the other guardians of a child without an account, in the app only: a head made the child's profile an adult's, at 18, which ends their guardianship, said here as household.child-consent does (ADR-0029, ADR-0014 §2, clarification). {member} is the name on the profile, or “A former member” (activity.former-member) once it was deleted. A link to the household's page.",
+    "note": "A notification for the other guardians of a child without an account, in the app only: a head made the child's profile an adult's, at 18, which ends their guardianship, said here as household.child-consent does (ADR-0029, ADR-0014 §2, clarification). {member} is the name on the profile; once it was deleted, notifications.guardianship-ended-former says it. A link to the household's page.",
+    "needsReview": ["nl"]
+  },
+  "notifications.guardianship-ended-former": {
+    "note": "Says notifications.guardianship-ended of someone whose profile was deleted (ADR-0012 §6). A sentence of its own, as in Dutch “een voormalig lid” is in the middle of it.",
     "needsReview": ["nl"]
   },
   "notifications.came-of-age": {
@@ -2899,7 +2903,11 @@
     "needsReview": ["nl"]
   },
   "notifications.came-of-age-elsewhere": {
-    "note": "What a push or an e-mail to a head says for notifications.came-of-age: only that the profile changed, never the age or the birthday, as others may see a lock screen (ADR-0014 §2, §6). {member} is the name on the profile, or “A former member” (activity.former-member) once it was deleted, so it starts the sentence.",
+    "note": "What a push or an e-mail to a head says for notifications.came-of-age: only that the profile changed, never the age or the birthday, as others may see a lock screen (ADR-0014 §2, §6). {member} is the name on the profile; once it was deleted, notifications.came-of-age-elsewhere-former says it.",
+    "needsReview": ["nl"]
+  },
+  "notifications.came-of-age-elsewhere-former": {
+    "note": "Says notifications.came-of-age-elsewhere of someone whose profile was deleted (ADR-0012 §6). A sentence of its own, as in Dutch “een voormalig lid” is in the middle of it.",
     "needsReview": ["nl"]
   },
   "email.morning.subject": {
@@ -2916,6 +2924,10 @@
   },
   "email.morning.task-of": {
     "note": "A line of the morning e-mail below email.morning.reminders-of-others: whose task at set times it is, the task and its window. {member} is the member's name and {task} the task's, as the household wrote them; {from} and {to} are a day and a time, such as “Tuesday, 13 October at 18:00”.",
+    "needsReview": ["nl"]
+  },
+  "email.morning.task-of-in-day": {
+    "note": "The same as email.morning.task-of, for a window within one day, which it names once. {member} is the member's name and {task} the task's, as the household wrote them; {day} is a day, such as “Tuesday, 13 October”; {from} and {to} are times on it, such as “18:00”.",
     "needsReview": ["nl"]
   },
   "email.morning.intro": {
@@ -2946,6 +2958,10 @@
     "note": "A line of the e-mail sent at once, below the notification's sentence, and of the morning e-mail, below email.morning.reminders (ADR-0014 §5, clarification): a task at set times, and its window. {task} is the task's name, as the household wrote it; {from} and {to} are a day and a time, such as “Tuesday, 13 October at 18:00”.",
     "needsReview": ["nl"]
   },
+  "email.same-day.task-in-day": {
+    "note": "The same as email.same-day.task, for a window within one day, which it names once. {task} is the task's name, as the household wrote it; {day} is a day, such as “Tuesday, 13 October”; {from} and {to} are times on it, such as “18:00”.",
+    "needsReview": ["nl"]
+  },
   "email.same-day.plan": {
     "note": "Link in the e-mail sent at once to the household's plan, where a swap is answered too (ADR-0014 §5, clarification).",
     "needsReview": ["nl"]
@@ -2955,11 +2971,11 @@
     "needsReview": ["nl"]
   },
   "email.summary.day": {
-    "note": "A line of that list: a task without set times, and the day it is planned for. {task} is the task's name, as the household wrote it; {day} is a day, such as “Tuesday, 13 October”.",
+    "note": "A line of that list: a task without set times that belongs to a day, such as one that comes several times that week (ADR-0038), and that day. {task} is the task's name, as the household wrote it; {day} is a day, such as “Tuesday, 13 October”.",
     "needsReview": ["nl"]
   },
   "email.summary.any-day": {
-    "note": "A line of that list: a task from an earlier week, which can be done any day of this one. {task} is the task's name.",
+    "note": "A line of that list: a task that can be done any day of that week, as plan.any-day-this-week says on the plan. {task} is the task's name.",
     "needsReview": ["nl"]
   },
   "notification-settings.page-title": {
