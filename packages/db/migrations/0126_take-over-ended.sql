@@ -1,0 +1,1 @@
+ALTER TABLE "auth"."accounts" ADD COLUMN "take_over_ended" boolean DEFAULT false NOT NULL;

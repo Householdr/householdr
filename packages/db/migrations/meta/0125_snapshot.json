@@ -1,5 +1,5 @@
 {
-  "id": "e9f26316-10d9-492f-9f02-e51c102ed83b",
+  "id": "9da81b17-0542-4ea7-980c-9168d3ab5bfb",
   "prevId": "efd3ed67-c1a1-41bd-98c9-9a601dad71b7",
   "version": "7",
   "dialect": "postgresql",
@@ -2775,7 +2775,7 @@
           "name": "date",
           "type": "date",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "window_start": {
           "name": "window_start",
@@ -3008,10 +3008,6 @@
         "occurrences_status": {
           "name": "occurrences_status",
           "value": "\"occurrences\".\"status\" in ('open', 'done', 'missed', 'away')"
-        },
-        "occurrences_extra": {
-          "name": "occurrences_extra",
-          "value": "\"occurrences\".\"date\" is not null or \"occurrences\".\"status\" = 'done'"
         },
         "occurrences_closed": {
           "name": "occurrences_closed",
@@ -4656,7 +4652,7 @@
       "checkConstraints": {
         "account_emails_child": {
           "name": "account_emails_child",
-          "value": "(\"auth\".\"account_emails\".\"kind\" = 'child-inactive') = (\"auth\".\"account_emails\".\"child_id\" is not null)"
+          "value": "(\"auth\".\"account_emails\".\"kind\" in ('child-inactive', 'child-takes-over')) = (\"auth\".\"account_emails\".\"child_id\" is not null)"
         },
         "account_emails_language": {
           "name": "account_emails_language",
@@ -4668,11 +4664,11 @@
         },
         "account_emails_kind": {
           "name": "account_emails_kind",
-          "value": "\"auth\".\"account_emails\".\"kind\" in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'email-change', 'email-changed', 'passkey-added', 'passkey-recovered', 'recovered-with-code', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed', 'account-unlinked', 'data-export-ready', 'device-approved', 'new-browser', 'calendar-address-made', 'account-inactive', 'household-inactive', 'child-device-approved', 'child-passkey-added', 'child-passkey-removed', 'child-new-browser', 'child-unlinked', 'child-removed', 'child-took-over', 'child-inactive', 'guardians-asked', 'guardian-joined', 'guardian-left')"
+          "value": "\"auth\".\"account_emails\".\"kind\" in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'email-change', 'email-changed', 'passkey-added', 'passkey-recovered', 'recovered-with-code', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed', 'account-unlinked', 'data-export-ready', 'device-approved', 'new-browser', 'calendar-address-made', 'account-inactive', 'household-inactive', 'child-device-approved', 'child-passkey-added', 'child-passkey-removed', 'child-new-browser', 'child-unlinked', 'child-removed', 'child-took-over', 'child-takes-over', 'child-take-over-ended', 'take-over-started', 'take-over-ended', 'took-over', 'child-inactive', 'guardians-asked', 'guardian-joined', 'guardian-left')"
         },
         "account_emails_recipient": {
           "name": "account_emails_recipient",
-          "value": "(\"auth\".\"account_emails\".\"kind\" = 'sign-up' and \"auth\".\"account_emails\".\"account_id\" is null and \"auth\".\"account_emails\".\"email\" is not null)\n        or (\"auth\".\"account_emails\".\"kind\" in ('email-change', 'email-changed') and \"auth\".\"account_emails\".\"account_id\" is not null and \"auth\".\"account_emails\".\"email\" is not null)\n        or (\"auth\".\"account_emails\".\"kind\" not in ('sign-up', 'email-change', 'email-changed') and \"auth\".\"account_emails\".\"account_id\" is not null and \"auth\".\"account_emails\".\"email\" is null)"
+          "value": "(\"auth\".\"account_emails\".\"kind\" = 'sign-up' and \"auth\".\"account_emails\".\"account_id\" is null and \"auth\".\"account_emails\".\"email\" is not null)\n        or (\"auth\".\"account_emails\".\"kind\" in ('email-change', 'email-changed', 'take-over-started', 'take-over-ended') and \"auth\".\"account_emails\".\"account_id\" is not null and \"auth\".\"account_emails\".\"email\" is not null)\n        or (\"auth\".\"account_emails\".\"kind\" not in ('sign-up', 'email-change', 'email-changed', 'take-over-started', 'take-over-ended') and \"auth\".\"account_emails\".\"account_id\" is not null and \"auth\".\"account_emails\".\"email\" is null)"
         }
       },
       "isRLSEnabled": false
@@ -4835,7 +4831,7 @@
       "checkConstraints": {
         "account_pushes_kind": {
           "name": "account_pushes_kind",
-          "value": "\"auth\".\"account_pushes\".\"kind\" in ('child-removed', 'child-took-over')"
+          "value": "\"auth\".\"account_pushes\".\"kind\" in ('child-removed', 'child-took-over', 'child-takes-over', 'child-take-over-ended', 'take-over-started', 'take-over-ended')"
         }
       },
       "isRLSEnabled": false
@@ -6512,6 +6508,69 @@
       },
       "isRLSEnabled": false
     },
+    "auth.take_overs": {
+      "name": "take_overs",
+      "schema": "auth",
+      "columns": {
+        "account_id": {
+          "name": "account_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "terms_version": {
+          "name": "terms_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "terms_accepted_at": {
+          "name": "terms_accepted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "started_at": {
+          "name": "started_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "take_overs_account_id_accounts_id_fk": {
+          "name": "take_overs_account_id_accounts_id_fk",
+          "tableFrom": "take_overs",
+          "tableTo": "accounts",
+          "schemaTo": "auth",
+          "columnsFrom": [
+            "account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "take_overs_terms": {
+          "name": "take_overs_terms",
+          "value": "(\"auth\".\"take_overs\".\"terms_version\" is null) = (\"auth\".\"take_overs\".\"terms_accepted_at\" is null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "auth.two_factors": {
       "name": "two_factors",
       "schema": "auth",
@@ -6773,7 +6832,7 @@
       "checkConstraints": {
         "verifications_purpose": {
           "name": "verifications_purpose",
-          "value": "\"auth\".\"verifications\".\"purpose\" in ('password-reset', 'sign-up', 'email-change')"
+          "value": "\"auth\".\"verifications\".\"purpose\" in ('password-reset', 'sign-up', 'email-change', 'take-over-stop')"
         }
       },
       "isRLSEnabled": false

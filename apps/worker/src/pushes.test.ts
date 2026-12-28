@@ -290,23 +290,41 @@ describe('pushContent (ADR-0014 §6, clarification)', () => {
   });
 });
 
+/** When an account message was written. */
+const at = Temporal.Instant.from('2026-10-08T10:00:00Z');
+
 describe('accountPushContent (ADR-0014 §2, clarification)', () => {
   it('says what happened to a guardian’s child, not which child or household', () => {
-    expect(accountPushContent({ kind: 'child-removed', culture: 'en-BE' })).toEqual({
+    expect(accountPushContent({ kind: 'child-removed', at, culture: 'en-BE' })).toEqual({
       title: 'Householdr',
       body: 'Your child was removed from a household. We’ve sent you an e-mail about it.',
       path: '/',
     });
-    expect(accountPushContent({ kind: 'child-took-over', culture: 'en-BE' })).toEqual({
+    expect(accountPushContent({ kind: 'child-took-over', at, culture: 'en-BE' })).toEqual({
       title: 'Householdr',
       body: 'Your child now runs their own account. We’ve sent you an e-mail about it.',
       path: '/',
     });
   });
 
+  it('tells a child and their guardians of taking the account over, and when (ADR-0043 §4)', () => {
+    const said = (kind: Parameters<typeof accountPushContent>[0]['kind']) =>
+      accountPushContent({ kind, at, culture: 'en-BE' });
+    expect(said('take-over-started')).toMatchObject({
+      body: 'This account becomes your own on 15 October 2026. Didn’t you ask for that? Stop it in the app.',
+      path: '/security#take-over',
+    });
+    expect(said('take-over-ended')).toMatchObject({ path: '/security' });
+    expect(said('child-takes-over')).toMatchObject({
+      body: 'Your child is taking over their account, on 15 October 2026. We’ve sent you an e-mail about it.',
+      path: '/children',
+    });
+    expect(said('child-take-over-ended')).toMatchObject({ path: '/children' });
+  });
+
   it('says it in the guardian’s language (ADR-0014 §6)', () => {
     const said = (kind: 'child-removed' | 'child-took-over') =>
-      accountPushContent({ kind, culture: 'nl-BE' }).body;
+      accountPushContent({ kind, at, culture: 'nl-BE' }).body;
     expect(said('child-removed')).toBe(
       'Je kind is verwijderd uit een huishouden. We hebben je er een e-mail over gestuurd.',
     );
@@ -569,7 +587,7 @@ describe('the pushes’ jobs (ADR-0014 §7)', () => {
         await tick();
         expect(mailer.sent.map(({ subject }) => subject)).toContain(is.subject);
         expect(sent().map(({ content }) => content)).toEqual([
-          accountPushContent({ kind: 'child-removed', culture: is.culture }),
+          accountPushContent({ kind: 'child-removed', at, culture: is.culture }),
         ]);
         await tick();
         expect(sent()).toHaveLength(1);

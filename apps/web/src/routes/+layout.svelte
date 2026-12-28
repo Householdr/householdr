@@ -4,6 +4,8 @@
   import Menu from '#lib/components/Menu.svelte';
   import OfflineForms from '#lib/components/OfflineForms.svelte';
   import SignOut from '#lib/components/SignOut.svelte';
+  import TakeOverEnded from '#lib/components/TakeOverEnded.svelte';
+  import TakingOver from '#lib/components/TakingOver.svelte';
   import { useHydrationMark } from '#lib/hooks/use-hydration-mark.svelte.js';
   import { useLanguage } from '#lib/hooks/use-language.svelte.js';
   import { useMenu } from '#lib/hooks/use-menu.svelte.js';
@@ -29,6 +31,12 @@
 <div class={[menu.household && 'flex min-h-dvh flex-col']}>
   {#if menu.household}
     <Menu household={menu.household} alone={menu.alone} path={menu.path} />
+  {/if}
+
+  {#if data.becomesOwnOn}
+    <TakingOver day={data.becomesOwnOn} locale={data.locale} />
+  {:else if data.becomesOwnNoMore}
+    <TakeOverEnded />
   {/if}
 
   {@render children()}

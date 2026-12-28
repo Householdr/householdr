@@ -25,6 +25,8 @@ export type AnswerRequestResult =
   | { ok: false; error: 'lapsed' }
   /** Over already, or not theirs to answer. */
   | { ok: false; error: 'not-found' }
+  /** Not while the child is taking the account over, which leaves the request open (ADR-0043 §5). */
+  | { ok: false; error: 'taking-over' }
   | { ok: false; error: 'not-recent' };
 
 type AnsweringContext = SessionsContext & { queue: JobQueue };
@@ -51,6 +53,7 @@ export async function answerRequest(
   const result = await carryOut(context, answer.request);
   if (result.ok) return { ok: true, done: kind };
   if (result.error === 'guarded') return { ok: true, done: 'waiting' };
+  if (result.error === 'taking-over') return { ok: false, error: 'taking-over' };
   // Withdrawn, refused or carried out at that very moment, or it can't be any more.
   return { ok: false, error: (await dropRequest(db, id)) ? 'lapsed' : 'not-found' };
 }

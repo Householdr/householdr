@@ -219,6 +219,8 @@ describe('the security headers (ADR-0017 §4)', () => {
       '/change-email',
       '/approve-device/[code]',
       '/approve-device',
+      '/stop-take-over/[token]',
+      '/stop-take-over',
       '/calendar/[token].ics',
     ]) {
       const headers = (await respond(keepReferrer, {}, {}, {}, route)).headers;
@@ -550,6 +552,8 @@ describe('the guard (ADR-0017 §2)', () => {
       '/calendar/[token].ics',
       '/unsubscribe/[token]',
       '/unsubscribe',
+      '/stop-take-over/[token]',
+      '/stop-take-over',
       '/.well-known/security.txt',
     ];
     // Every folder of the routes with a page or an endpoint, so a new one is asked for too.

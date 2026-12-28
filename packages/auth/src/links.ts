@@ -62,6 +62,9 @@ export const codeLinkId = (token: string) => `recovery-code:${token}`;
 /** What it holds: the account, and the hash of the code, which it uses up in the end. */
 export const codeLinkValue = (accountId: string, hash: string) => `${accountId} ${hash}`;
 
+/** How the library's table knows a link to stop taking an account over by its token (ADR-0043 §2). */
+export const stopLinkId = (token: string) => `take-over-stop:${token}`;
+
 /** How the library's table knows a reset link by its token, hashed. */
 export const resetLinkId = (token: string) => `reset-password:${token}`;
 

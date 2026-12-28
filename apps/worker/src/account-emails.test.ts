@@ -194,6 +194,39 @@ describe('the e-mails to a child’s guardians (ADR-0014 §2, ADR-0018 §6)', ()
     expect(written({ kind: 'child-took-over', to }).html).not.toContain('<a ');
   });
 
+  it('child-takes-over: says until when it can be stopped, and by whom (ADR-0043 §4)', () => {
+    const day = '2026-10-15';
+    const news = { kind: 'child-takes-over', to, link, day, culture: 'en-BE' } as const;
+    const { subject, text } = written(news);
+    expect(subject).toBe('Your child is taking over their Householdr account');
+    expect(text).toContain('becomes your child’s own on 15 October 2026');
+    expect(text).toContain('Ask your child whether they did this');
+    expect(text).toContain(`Your children:\n${link}`);
+  });
+
+  it('take-over-started: tells the new address when, how to stop it, and whom to write to (ADR-0043 §1, §2)', () => {
+    const contact = 'https://example.org/report';
+    const day = '2026-10-15';
+    const news = { kind: 'take-over-started', to, link, day, culture: 'en-BE' } as const;
+    const { subject, text, html } = written(news, contact);
+    expect(subject).toBe('Your Householdr account becomes your own on 15 October 2026');
+    expect(text).toContain(`Stop it:\n${link}`);
+    expect(html).toContain(`<a href="${contact}">`);
+    expect(written(news).text).toContain('You can write to whoever runs this Householdr.');
+  });
+
+  it('take-over-ended: says nothing changed, whom to write to, and not who stopped it', () => {
+    const contact = 'https://example.org/report';
+    const { text, html } = written({ kind: 'take-over-ended', to }, contact);
+    expect(text).toContain('it stays as it was');
+    expect(html).toContain(`<a href="${contact}">`);
+  });
+
+  it('took-over: has a link to make a way to sign in', () => {
+    const { text } = written({ kind: 'took-over', to, link });
+    expect(text).toContain(link);
+  });
+
   /** Two guardians of one child, who reads English and Dutch, and the child's account. */
   const guardiansInTwoLanguages = async () => {
     const [english, dutch] = [await newAccount(), await newAccount()];
@@ -222,6 +255,8 @@ describe('the e-mails to a child’s guardians (ADR-0014 §2, ADR-0018 §6)', ()
     ['child-removed', 'Je kind is verwijderd uit een huishouden in Householdr'],
     ['child-took-over', 'Je kind beheert het eigen Householdr-account nu zelf'],
     ['child-inactive', 'Het Householdr-account van je kind wordt verwijderd op'],
+    ['child-takes-over', 'Je kind neemt het eigen Householdr-account over'],
+    ['child-take-over-ended', 'Het Householdr-account van je kind blijft zoals het was'],
     ['guardians-asked', 'Je antwoord is nodig over je kind in Householdr'],
     ['guardian-joined', 'Je kind heeft er een ouder of voogd bij in Householdr'],
     ['guardian-left', 'Iemand beheert het Householdr-account van je kind niet meer'],
@@ -232,10 +267,18 @@ describe('the e-mails to a child’s guardians (ADR-0014 §2, ADR-0018 §6)', ()
     await db.$client.query(`update auth.accounts set last_used_on = '2020-01-01' where id = $1`, [
       child,
     ]);
+    if (kind === 'child-takes-over') {
+      await db.$client.query(
+        `insert into auth.take_overs (account_id, email, started_at)
+         values ($1, 'mia@example.org', now())`,
+        [child],
+      );
+    }
+    const about = ['child-inactive', 'child-takes-over'].includes(kind) ? child : null;
     const mailTo = async (guardian: { id: string }) => {
       const { rows } = await db.$client.query<{ id: string }>(
         'insert into auth.account_emails (kind, account_id, child_id) values ($1, $2, $3) returning id',
-        [kind, guardian.id, kind === 'child-inactive' ? child : null],
+        [kind, guardian.id, about],
       );
       await deliverAccountEmail(inTheirLanguage(), rows[0]?.id ?? '');
       const [mail] = context.mailer.sent.splice(0);

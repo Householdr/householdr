@@ -67,8 +67,8 @@ afterAll(() => close());
 const inventory: Record<string, { in?: string; out: string; why: string }> = {
   'auth.accounts': {
     in: 'name email email_verified managed birth_date culture terms_version terms_accepted_at two_factor_enabled recovered_at waits_until whats_new_seen created_at last_used_on',
-    out: 'id image version updated_at warning_queued_on deletion_day',
-    why: 'an id, always empty, how updates are made, and a warning that using the account forgets',
+    out: 'id image version updated_at warning_queued_on deletion_day take_over_ended',
+    why: 'an id, always empty, how updates are made, a warning that using the account forgets, and whether a notice was seen, of a managed account only',
   },
   'auth.account_guardians': {
     in: 'child_id',
@@ -132,6 +132,10 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
   'auth.suspensions': {
     out: 'id account_id reason case_number suspended_at ended_at',
     why: 'the operator’s log, given on request (ADR-0012 §2, clarification)',
+  },
+  'auth.take_overs': {
+    out: 'account_id email terms_version terms_accepted_at started_at',
+    why: 'only while the account is managed, when its file goes to a guardian (ADR-0043 §1); what is kept of it is the account’s once it is the child’s own',
   },
   'auth.calendar_addresses': {
     in: 'made_on',
