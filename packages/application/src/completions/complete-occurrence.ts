@@ -130,7 +130,7 @@ export async function completeOccurrence(
     // Done by others than its assignee, it is picked up: their work now (ADR-0006 §3).
     const { assignee, cost } = planned;
     // What nobody has in a household of one is its member's (ADR-0036 §2).
-    if (onlyOwn && (assignee ?? (await onlyMemberOf(tx, context.flags))) !== actor.id) {
+    if (onlyOwn && (assignee ?? (await onlyMemberOf(tx))) !== actor.id) {
       return { ok: false, error: 'not-found' };
     }
     const pickers = assignee === null || doerIds.includes(assignee) ? [] : doerIds;
