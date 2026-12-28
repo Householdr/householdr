@@ -16,6 +16,7 @@ describe('withForcedFlags (ADR-0015 §10)', () => {
     'calendar-address': false,
     'unassign-in-draft': false,
     'choose-language': false,
+    'choose-theme': false,
     'push-notifications': true,
     'morning-email': true,
     reminders: true,

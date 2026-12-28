@@ -87,6 +87,11 @@ task (marking a chore done, signing in, accepting a swap) is a release blocker.
 | `forced-colors` (Windows contrast themes) | Tested: focus rings, icons, selected states and charts stay visible, using system colours |
 | Text spacing (1.4.12) | Layouts survive user style sheets that increase line, letter and word spacing |
 
+> **Clarification (2026-12-28):** the override is on the account page: as the device says, light or
+> dark. It is for the **browser** it is chosen in, as someone may want another on another device, and
+> is kept in a cookie ([ADR-0012](0012-privacy-and-data-protection.md) §1), so that the server draws
+> the page in it at once. Following the device keeps no cookie.
+
 ### 4. Visual design rules
 
 - **Contrast** is checked on the design tokens themselves, for both themes: 4.5:1 for text, 3:1 for

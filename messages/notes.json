@@ -7418,6 +7418,38 @@
     "note": "Under the choice of a language, on the sign-in page and on the account page. “This” is the language someone chooses there.",
     "needsReview": ["nl"]
   },
+  "theme.title": {
+    "note": "Heading on the account page of the choice between light and dark colours (ADR-0011 §3).",
+    "needsReview": ["nl"]
+  },
+  "theme.choose": {
+    "note": "Above the three choices: theme.system, theme.light and theme.dark. It is kept for this browser only.",
+    "needsReview": ["nl"]
+  },
+  "theme.system": {
+    "note": "First choice under theme.choose: the app is light or dark as the phone or computer is.",
+    "needsReview": ["nl"]
+  },
+  "theme.light": {
+    "note": "Choice under theme.choose: dark text on a light background, whatever the device is set to.",
+    "needsReview": ["nl"]
+  },
+  "theme.dark": {
+    "note": "Choice under theme.choose: light text on a dark background, whatever the device is set to.",
+    "needsReview": ["nl"]
+  },
+  "theme.cookie": {
+    "note": "Under the three choices of theme.choose. It names theme.light and theme.dark. The first choice keeps no cookie.",
+    "needsReview": ["nl"]
+  },
+  "theme.save": {
+    "note": "Button that saves the choice between light, dark and as the device is set.",
+    "needsReview": ["nl"]
+  },
+  "theme.saved": {
+    "note": "Status once the choice between light, dark and as the device is set was saved.",
+    "needsReview": ["nl"]
+  },
   "account.country-hint": {
     "note": "Under the country next to the language on the account page: it decides the conventions only, not where a household is.",
     "needsReview": ["nl"]
