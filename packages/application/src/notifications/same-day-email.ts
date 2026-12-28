@@ -299,7 +299,7 @@ export async function prepareSameDayEmail(
     // That e-mail is due by now, as after a worker outage: it takes the notification.
     if (Temporal.Instant.compare(morning, now) <= 0) return null;
     // Alone, one from before holds nothing back, as it doesn't in the plan (ADR-0036 §2).
-    const only = await onlyMemberOf(tx, context.flags);
+    const only = await onlyMemberOf(tx);
     if (row.memberId !== only && (await cannot(tx, row.memberId, now))) return null;
     const week = row.weekStart !== null &&
       row.weekEnd !== null && {

@@ -55,7 +55,6 @@ const on = {
   'choose-language': false,
   'do-ahead': false,
   'extra-work': false,
-  'household-of-one': false,
 };
 let next = 0;
 

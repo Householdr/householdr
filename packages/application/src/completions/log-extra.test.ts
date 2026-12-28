@@ -1,6 +1,7 @@
 import {
   completionCredits,
   completions,
+  households,
   ledgerEntries,
   members,
   occurrences,
@@ -15,7 +16,7 @@ import { draftPlan } from '../plans/draft-plan';
 import { publishPlan } from '../plans/publish-plan';
 import { plannedHousehold } from '../plans/testing';
 import { viewPlan } from '../plans/view-plan';
-import { settableFlags } from '../testing';
+import { approveCompletion } from './approval';
 import { logExtra, viewExtra } from './log-extra';
 import { undoCompletion } from './undo-completion';
 
@@ -163,6 +164,69 @@ describe('logExtra (ADR-0002 §4, clarification)', () => {
     expect(await stored(h)).toEqual([]);
   });
 
+  it('leaves the next week to draft, also after moving to a time zone further east', async () => {
+    const h = await household();
+    const timeZone = (zone: string) =>
+      h.inIt((tx) => tx.update(households).set({ timeZone: zone }));
+    await timeZone('Atlantic/Canary');
+    await h.doEverything(week1);
+    // Sunday 18 October, whose midnight there is 01:00 on Monday in Madrid.
+    h.clock.advance({ hours: 4 * 24 });
+    await extra(h);
+    await timeZone('Europe/Madrid');
+    expect(await draftPlan(h.scheduler, { week: week2 })).toMatchObject({ planned: true });
+    expect((await h.plan(week2))?.rows).toMatchObject([{ date: '2026-10-21', status: 'open' }]);
+  });
+
+  it('waits for a child whose tasks need approval, and counts once approved (ADR-0002 §5)', async () => {
+    const h = await household();
+    const [kim] = await h.inIt((tx) =>
+      tx
+        .insert(members)
+        .values({
+          ...{ householdId: h.householdId, name: 'Kim', role: 'child', birthDate: '2016-03-01' },
+          needsApproval: true,
+        })
+        .returning({ id: members.id }),
+    );
+    if (!kim) throw new Error('No Kim');
+    const form = { id: crypto.randomUUID(), task: h.vacuum, doers: [kim.id] };
+    const logged = await logExtra(h.adult, form);
+    if (!logged.ok) throw new Error(logged.error);
+    const approval = async () =>
+      (
+        await h.inIt((tx) => tx.select({ is: completionCredits.approval }).from(completionCredits))
+      ).map(({ is }) => is);
+    expect(await approval()).toEqual(['pending']);
+    const { completionId: completion } = logged;
+    expect(await approveCompletion(h.head, { completion })).toMatchObject({ ok: true });
+    expect(await approval()).toEqual([null]);
+  });
+
+  it('gives nothing to a member of another household (ADR-0017 §2)', async () => {
+    const [h, other] = [await household(), await household()];
+    await extra(other);
+    const [theirs] = await stored(other);
+    const id = crypto.randomUUID();
+    expect(await logExtra(h.head, { id, task: other.vacuum })).toEqual({
+      ok: false,
+      error: 'not-offered',
+    });
+    expect(await logExtra(h.head, { id, task: h.vacuum, doers: [other.alex] })).toEqual({
+      ok: false,
+      error: 'not-found',
+    });
+    expect(await logExtra(h.head, { id: theirs?.id, task: h.vacuum })).toEqual({
+      ok: false,
+      error: 'invalid',
+    });
+    expect(await stored(h)).toEqual([]);
+    expect(await stored(other)).toHaveLength(1);
+    const seen = await viewExtra(h.head);
+    if (!seen.ok) throw new Error(seen.error);
+    expect(seen.tasks.map((task) => task.id)).toEqual([h.vacuum]);
+  });
+
   it('refuses what is no form, or names no member', async () => {
     const h = await household();
     const id = crypto.randomUUID();
@@ -181,8 +245,7 @@ describe('logExtra (ADR-0002 §4, clarification)', () => {
         .set({ leftAt: new Date(), accountId: null, sharePercent: null })
         .where(eq(members.id, h.alex)),
     );
-    const alone = { ...h.head, flags: settableFlags({ 'household-of-one': true }) };
-    expect(await logExtra(alone, { id: crypto.randomUUID(), task: h.vacuum })).toEqual({
+    expect(await logExtra(h.head, { id: crypto.randomUUID(), task: h.vacuum })).toEqual({
       ok: false,
       error: 'not-allowed',
     });

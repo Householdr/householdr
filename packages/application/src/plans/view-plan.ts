@@ -199,7 +199,7 @@ export async function viewPlan(context: HouseholdContext): Promise<ViewPlanResul
   return inHousehold(context.db, context.householdId, async (tx) => {
     const { calendar, timings } = await planningOf(tx);
     // In a household of one, what nobody has is its member's to do (ADR-0036 §2).
-    const only = await onlyMemberOf(tx, context.flags);
+    const only = await onlyMemberOf(tx);
     const { timeZone } = calendar;
     const [household] = await tx.select({ name: households.name }).from(households);
     if (!household) throw new Error('The household of a member is gone.');

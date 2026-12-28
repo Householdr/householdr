@@ -70,7 +70,7 @@ export async function completeOccurrence(
   const { householdId } = context;
   return inHousehold(context.db, householdId, async (tx): Promise<CompleteOccurrenceResult> => {
     // As settling locks it, so that a week never settles without what is being done in it.
-    const planning = await planningOf(tx, { lock: true, flags: context.flags });
+    const planning = await planningOf(tx, { lock: true });
     const doers = await membersOf(tx, doerIds);
     if (doers.length !== doerIds.length) return { ok: false, error: 'not-found' };
     if (!doers.every((member) => can(actor, { action: 'completion.log', member }))) {

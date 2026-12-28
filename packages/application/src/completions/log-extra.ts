@@ -105,8 +105,8 @@ export async function logExtra(context: HouseholdContext, input: unknown): Promi
   const { householdId } = context;
   return inHousehold(context.db, householdId, async (tx): Promise<LogExtraResult> => {
     // As settling locks it, so that a week never settles without what is being done in it.
-    const planning = await planningOf(tx, { lock: true, flags: context.flags });
-    if ((await onlyMemberOf(tx, context.flags)) !== undefined) {
+    const planning = await planningOf(tx, { lock: true });
+    if ((await onlyMemberOf(tx)) !== undefined) {
       return { ok: false, error: 'not-allowed' };
     }
     const doers = await membersOf(tx, doerIds);
@@ -135,14 +135,20 @@ export async function logExtra(context: HouseholdContext, input: unknown): Promi
     const { timeZone } = planning.calendar;
     const midnight = (day: Temporal.PlainDate) =>
       new Date(day.toZonedDateTime({ timeZone }).epochMilliseconds);
-    await tx.insert(occurrences).values({
-      id: extra,
-      householdId,
-      taskId: task,
-      windowStart: midnight(today),
-      windowEnd: midnight(today.add({ days: 1 })),
-      status: 'done',
-    });
+    const [added] = await tx
+      .insert(occurrences)
+      .values({
+        id: extra,
+        householdId,
+        taskId: task,
+        windowStart: midnight(today),
+        windowEnd: midnight(today.add({ days: 1 })),
+        status: 'done',
+      })
+      .onConflictDoNothing({ target: occurrences.id })
+      .returning({ id: occurrences.id });
+    // Another household's: this one never made such a form.
+    if (!added) return { ok: false, error: 'invalid' };
     const result = await recordCompletion(
       tx,
       context,

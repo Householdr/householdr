@@ -2082,6 +2082,7 @@
   "delete-former.consent": "What someone with parental responsibility confirmed for them is kept as proof, with their name and birth date, until a year after the profile and any account are gone. Nobody in the household sees it.",
   "delete-former.consent-name": "What someone with parental responsibility confirmed for them is kept as proof, with their name, until a year after the profile and any account are gone. Nobody in the household sees it.",
   "delete-former.logged": "Everyone in the household sees in the activity log that you deleted a former member’s profile, not whose.",
+  "delete-former.logged-alone": "The activity log shows that you deleted a former member’s profile, not whose.",
   "delete-former.guarded": "Someone else with parental responsibility for this former member has a say in this, so you can’t do it yourself. If they’re a head here, they can. Otherwise, ask whoever runs this Householdr: they can help if documents show how things stand.",
   "delete-former.back": "Back to the balances",
   "delete-former.deleted": "The former member’s profile is deleted.",

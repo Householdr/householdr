@@ -203,7 +203,7 @@ async function reallocateIn(
     timeZone,
   );
   // Whoever is left may be alone by now (ADR-0036 §2).
-  const only = await onlyMemberOf(tx, planning.flags);
+  const only = await onlyMemberOf(tx);
   const away = [...(await awayIn(tx, week, only)), ...goneDays(week, draftedOn)];
   const people = await membersOf(tx, planning, week, away, {
     draftedAt: plan.draftedAt,
@@ -236,7 +236,8 @@ async function reallocateIn(
   if (affected.length === 0 && unassign.length === 0) return new Set();
 
   const loads = new Map<string, number>();
-  for (const row of rows) {
+  // What was done before the plan's week, such as ahead, is no work of it (ADR-0002 §2, §4).
+  for (const row of rows.filter(isWorkOf(plan.id))) {
     if (row.memberId !== null && row.cost !== null) {
       loads.set(row.memberId, (loads.get(row.memberId) ?? 0) + row.cost);
     }
@@ -314,7 +315,7 @@ async function reallocateIn(
     });
   } else {
     const moved = allocation.assignments.map(({ occurrence }) => idOf(occurrence));
-    await settleQuietMoves(tx, now, moved, planning.flags);
+    await settleQuietMoves(tx, now, moved);
   }
   if (rule.nobody === 'unassigned') {
     for (const { occurrence, cause } of allocation.unassigned) {

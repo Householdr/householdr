@@ -75,7 +75,7 @@ export async function recordCompletion(
     (doer) => seesRules || doer === actor.id,
   );
   if (told.length > 0) {
-    const againstRule = await rulesAgainst(tx, await onlyMemberOf(tx, context.flags));
+    const againstRule = await rulesAgainst(tx, await onlyMemberOf(tx));
     const members = told.filter((doer) =>
       againstRule(occurrence.taskId, doer, week.start.toString()),
     );

@@ -11,6 +11,7 @@ import { testDatabase } from '@householdr/db/testing';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { householdBurdens } from '../burdens/household-burdens';
+import { completeAhead } from '../completions/complete-ahead';
 import { completeOccurrence } from '../completions/complete-occurrence';
 import { leaveHousehold } from '../households/leave';
 import { writeRules, type TaskRules } from '../tasks/task-rules';
@@ -335,6 +336,7 @@ describe('who re-allocating gives a task to (ADR-0001 §3, §7, ADR-0005 §3–�
   const moved = (name: string) => [`${name} (re-allocated: member unavailable)`];
   const stays = ['Alex (lowest relative load)'];
   const bound = (memberId: string) => ({ memberId, constraint: 'bound' as const });
+  const excluded = (memberId: string) => ({ memberId, constraint: 'excluded' as const });
 
   it('leaves a task bound only to a member who can’t with them (ADR-0005 §3)', async () => {
     const h = await published((h, { dishes }) =>
@@ -397,9 +399,11 @@ describe('who re-allocating gives a task to (ADR-0001 §3, §7, ADR-0005 §3–�
     });
 
     it('leaves it when everyone else is excluded', async () => {
-      const h = await published((h, { dishes }) =>
-        rules(h, dishes, { constraints: [{ memberId: h.robin, constraint: 'excluded' }] }),
-      );
+      const h = await published(async (h, { dishes }) => {
+        const sam = await add(h, 'Sam');
+        await h.share(sam, 10);
+        await rules(h, dishes, { constraints: [excluded(h.robin), excluded(sam)] });
+      });
       expect(await stop(h)).toEqual({ ok: true });
       expect(await have(h, 'Dishes')).toEqual(nobody);
       expect(await have(h, 'Windows')).toEqual(moved('Robin'));
@@ -424,8 +428,10 @@ describe('who re-allocating gives a task to (ADR-0001 §3, §7, ADR-0005 §3–�
           // Robin may do only the plants, and would get them if they went on their own.
           const plants = await h.task('Plants', 20, 'weekly', '2026-10-08');
           await rules(h, plants, { constraints: [], linkedTo: windows });
-          await rules(h, windows, { constraints: [{ memberId: h.robin, constraint: 'excluded' }] });
-          if (samToo) await h.share(await add(h, 'Sam'), 10);
+          const sam = await add(h, 'Sam');
+          await h.share(sam, 10);
+          const never = [excluded(h.robin), ...(samToo ? [] : [excluded(sam)])];
+          await rules(h, windows, { constraints: never });
         });
         expect(await stop(h)).toEqual({ ok: true });
         expect(await have(h, 'Plants')).toEqual(samToo ? moved('Sam') : nobody);
@@ -719,5 +725,38 @@ describe('who re-allocating gives a task to (ADR-0001 §3, §7, ADR-0005 §3–�
     });
     expect(await leaveHousehold(h.adult, { shownAs: 'former member' })).toEqual({ ok: true });
     expect(await have(h, 'Dishes')).toEqual(['- (bound member not eligible)']);
+  });
+});
+
+describe('re-allocating beside work done ahead (ADR-0002 §2, §4, clarifications)', () => {
+  it('leaves it out of what its assignee has that week', async () => {
+    const h = await plannedHousehold(db, { started: week, startedNow: true });
+    const sam = await withSam(h);
+    const vacuum = await h.task('Vacuum', 100, 'weekly', '2026-10-14');
+    await h.task('Dishes', 20, 'weekly', '2026-10-15');
+    await h.task('Windows', 30, 'weekly', '2026-10-16');
+    const next = '2026-10-12';
+    for (const each of [week, next]) {
+      await draftPlan(h.scheduler, { week: each });
+      await publishPlan(h.scheduler, { week: each });
+    }
+    const has = { Vacuum: h.robin, Dishes: h.alex, Windows: sam };
+    await h.inIt(async (tx) => {
+      for (const row of (await h.plan(next))?.rows ?? []) {
+        const memberId = has[row.task as keyof typeof has];
+        await tx
+          .update(assignments)
+          .set({ memberId })
+          .where(eq(assignments.occurrenceId, row.occurrence));
+      }
+    });
+    expect(await completeAhead(h.adult, { task: vacuum, date: '2026-10-14' })).toMatchObject({
+      ok: true,
+    });
+    h.clock.advance({ hours: 5 * 24 });
+    expect(await cant(h, '2026-10-18')).toMatchObject({ ok: true });
+    // With the vacuuming done, Robin has nothing left that week, and Sam the windows.
+    const dishes = (await h.plan(next))?.rows.find(({ task }) => task === 'Dishes');
+    expect(dishes?.member).toBe('Robin');
   });
 });

@@ -52,7 +52,7 @@ export async function planNextTime(
     taskId,
     made.map(({ plan }) => plan.id),
   );
-  const only = await onlyMemberOf(tx, planning.flags);
+  const only = await onlyMemberOf(tx);
   const next = nextTime({
     recurrence,
     away: await awaySince(tx, recurrence.lastDone ?? recurrence.start, last.week, only),

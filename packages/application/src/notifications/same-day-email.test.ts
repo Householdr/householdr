@@ -298,7 +298,7 @@ describe('a plan change that gives a fixed task (ADR-0014 §5, clarification)', 
   });
 
   it('doesn’t wait for that once they live alone (ADR-0036 §2)', async () => {
-    const sent = async (on: boolean) => {
+    const sent = async (alone: boolean) => {
       const { h, context } = await household();
       const cannot = await reportUnavailable(h.adult, { member: h.alex, lastDay: tuesday });
       expect(cannot).toEqual({ ok: true });
@@ -306,11 +306,12 @@ describe('a plan change that gives a fixed task (ADR-0014 §5, clarification)', 
       h.clock.advance({ minutes: 5 });
       const options = await leaveOptions(h.head);
       const expected = options.ok ? options.expected : '';
-      const left = await leaveHousehold(h.head, { shownAs: 'name', expected });
-      expect(left).toMatchObject({ ok: true });
-      const flags = settableFlags({ 'household-of-one': on });
+      if (alone) {
+        const left = await leaveHousehold(h.head, { shownAs: 'name', expected });
+        expect(left).toMatchObject({ ok: true });
+      }
       const job = await jobOf(h, h.alex, 'plan.changed');
-      return (await prepareSameDayEmail({ ...context, flags }, job)) !== null;
+      return (await prepareSameDayEmail(context, job)) !== null;
     };
     expect(await sent(true)).toBe(true);
     expect(await sent(false)).toBe(false);

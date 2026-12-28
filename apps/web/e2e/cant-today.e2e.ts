@@ -21,6 +21,9 @@ for (const javaScriptEnabled of [true, false]) {
 
     test('a member can’t today, then can after all', async ({ page, accounts, account }) => {
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
+      await accounts.addProfile(id, 'Kim', {
+        away: [String(today()), String(today().add({ days: 6 }))],
+      });
       await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'daily' });
       await accounts.publishThisWeek(id);
       await signIn(page, account, `/households/${id}`);
@@ -50,6 +53,7 @@ for (const javaScriptEnabled of [true, false]) {
 
     test('a member can’t until a later day of the week', async ({ page, accounts, account }) => {
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
+      await accounts.addProfile(id, 'Kim');
       await signIn(page, account, `/households/${id}`);
       await page.goto(`/households/${id}/availability`);
       const you = page.getByRole('region', { name: 'Robin (you)' });
@@ -76,6 +80,7 @@ for (const javaScriptEnabled of [true, false]) {
       account,
     }) => {
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
+      await accounts.addProfile(id, 'Kim');
       await signIn(page, account, `/households/${id}`);
       await page.goto(`/households/${id}/availability`);
       const you = page.getByRole('region', { name: 'Robin (you)' });
