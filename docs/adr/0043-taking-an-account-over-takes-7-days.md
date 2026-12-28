@@ -109,7 +109,8 @@ account (ADR-0014 §2). They **never** hold the new address, a device or its pla
 - **Unlinking** the account from a profile, **removing** the child from a household and a guardian who
   **steps down** or deletes their own account stay possible, and none of them ends it.
 - **The age** is checked when it is asked and again when it is done, each time with the countries of the
-  child's households at that moment (ADR-0010 §9). Both have to allow it; otherwise it ends.
+  child's households at that moment (ADR-0010 §9). Both have to allow it; otherwise it ends. A child who
+  is in no household any more when it is done keeps the answer from when they asked.
 - **Turning 18** changes nothing for one that is open, a check included. Asked from 18, when the account
   has no guardians any more, it takes effect at once, as before (ADR-0010 §7).
 - **Suspending** the account ends it, as it does any change of address under way (ADR-0018 §8), and
