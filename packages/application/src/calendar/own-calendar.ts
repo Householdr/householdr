@@ -11,11 +11,10 @@ import {
 import type { Window } from '@householdr/domain';
 import { and, eq, inArray, not } from 'drizzle-orm';
 import * as v from 'valibot';
-import { defaultFlags } from '../flags/values';
 import { householdAccess } from '../households/membership';
 import { ownDaysIn } from '../plans/own-days';
 import { viewPlan, type PlannedAssignment, type WeekPlan } from '../plans/view-plan';
-import type { Clock, Flags } from '../ports';
+import type { Clock } from '../ports';
 import type { TaskName } from '../tasks/task-name';
 import { isChildAnywhere } from './child-account';
 
@@ -64,12 +63,12 @@ export type CalendarEntry = {
  * Being fetched isn't using the account or opening a household (§2).
  */
 export async function ownCalendar(
-  context: { db: Database; clock: Clock; flags?: Flags },
+  context: { db: Database; clock: Clock },
   token: unknown,
 ): Promise<{ culture: string; entries: CalendarEntry[] } | null> {
   const parsed = v.safeParse(calendarToken, token);
   if (!parsed.success) return null;
-  const { db, clock, flags = defaultFlags } = context;
+  const { db, clock } = context;
   const [holder] = await db
     .select({ id: accounts.id, culture: accounts.culture })
     .from(calendarAddresses)
@@ -94,9 +93,7 @@ export async function ownCalendar(
       // Heads see drafts on the page too, but they aren't in the calendar.
       if (week?.status !== 'published') continue;
       const own = week.members.find(({ id }) => id === member.id)?.assignments ?? [];
-      const days = flags.isOn('tasks-own-days')
-        ? await daysIn(db, householdId, { week, own, timeZone: seen.timeZone })
-        : new Map<string, Window>();
+      const days = await daysIn(db, householdId, { week, own, timeZone: seen.timeZone });
       weeks.push({ week, own, days });
     }
     plans.push({ household: seen.household, member: member.id, weeks });

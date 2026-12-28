@@ -183,10 +183,6 @@ test.describe('tasks that come every day belong to their day (ADR-0038)', () => 
     return { id, alex };
   };
 
-  test.beforeEach(async ({ context, baseURL }) => {
-    await forceFlags(context, baseURL, { ...flags, 'tasks-own-days': true });
-  });
-
   test('“I can’t today” gives today’s to someone else, and leaves the other days’', async ({
     page,
     accounts,

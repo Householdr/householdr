@@ -19,8 +19,6 @@ export interface AllocationMember extends Candidate {
   balance: number;
   /** Points already assigned this week: 0 for a draft, the week's loads after publishing (ADR-0006 §3). */
   load: number;
-  /** The tasks they had in last week's plan. */
-  lastWeek: ReadonlySet<string>;
   /** The tasks that come once in this plan and that they had the last two times (ADR-0040 §1). */
   hadTwice: ReadonlySet<string>;
 }
@@ -85,8 +83,6 @@ export interface Allocation {
   assignments: Assignment[];
   unassigned: { occurrence: string; cause: UnassignedCause }[];
 }
-
-const rotationPenalty = 0.1;
 
 /**
  * Who does what this week (ADR-0001 §7 with its clarifications): head pre-assignments, links from
@@ -183,7 +179,7 @@ export function allocate(input: AllocationInput): Allocation {
   const score = (unit: readonly PlannedOccurrence[], m: AllocationMember, catchUp: boolean) => {
     let numerator = load.get(m.id) ?? 0;
     for (const part of unit) {
-      numerator += cost(part, m) * (m.lastWeek.has(part.task) ? 1 + rotationPenalty : 1);
+      numerator += cost(part, m);
     }
     if (catchUp) numerator += input.rebalanceRate * m.balance;
     return numerator / m.fairFraction;
