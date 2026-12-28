@@ -112,10 +112,10 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
-  'dates-from-file': {
+  'household-of-one': {
     kind: 'release',
     description:
-      'A head takes a task’s dates from a calendar file, such as a waste collection’s, and picks which of its titles are the task (ADR-0042).',
+      'In a household with one member, everything about dividing work is left out and doesn’t count (ADR-0036).',
     owner: 'Jens',
     expires: '2027-03-31',
   },

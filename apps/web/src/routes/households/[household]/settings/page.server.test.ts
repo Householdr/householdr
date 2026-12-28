@@ -1,4 +1,5 @@
 import { createHousehold, membership } from '@householdr/application';
+import { settableFlags } from '@householdr/application/testing';
 import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
 import { isActionFailure, isHttpError } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -85,7 +86,11 @@ describe('the household settings page (ADR-0007 §2)', () => {
       status: 400,
       data: { invalid: ['language'] },
     });
-    const on = { ...off, flags: { 'choose-language': true } };
+    const flags = { 'choose-language': true };
+    const on = {
+      flags,
+      membership: { ...off.membership, flags: settableFlags(flags) },
+    };
     expect(await opened(on)).toMatchObject({ languages: ['en', 'nl'] });
     expect(await saved(on, dutch)).toEqual({ saved: true });
     expect(await opened(on)).toMatchObject({ settings: { language: 'nl', version: 2 } });

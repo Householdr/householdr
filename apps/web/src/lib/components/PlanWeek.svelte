@@ -17,6 +17,7 @@
    */
   let {
     week,
+    alone,
     status,
     problem,
     redraftProblem,
@@ -31,6 +32,8 @@
     heading = $bindable(),
   }: {
     week: ShownWeek;
+    /** Whether it is of a household of one, with nobody to divide with (ADR-0036 §2–§3). */
+    alone: boolean;
     /** What publishing it, or marking one of its tasks done or undoing it, did (UI-12). */
     status: string;
     /** Why publishing it didn't go through, if it didn't. */
@@ -99,7 +102,10 @@
   <!-- A new summary for every attempt, so it takes the focus again. -->
   {#key attempt}
     {#if redraftProblem}
-      <ErrorSummary heading={m['plan.redraft-failed']()} message={redraftProblem} />
+      <ErrorSummary
+        heading={alone ? m['plan.replan-failed']() : m['plan.redraft-failed']()}
+        message={redraftProblem}
+      />
     {/if}
   {/key}
 
@@ -113,7 +119,7 @@
       <p id="{week.id}-joined" class="wrap-break-word">{week.redraft.said}</p>
       <input type="hidden" name="week" value={week.redraft.week} />
       <Button type="submit" variant="outline" class="w-full" aria-describedby="{week.id}-joined">
-        {m['plan.redraft']()}
+        {alone ? m['plan.replan']() : m['plan.redraft']()}
       </Button>
     </form>
   {/if}

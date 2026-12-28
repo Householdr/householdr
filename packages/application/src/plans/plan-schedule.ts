@@ -10,7 +10,8 @@ import {
 import { duePlanStep, householdDate, nextPlanWeek, planWeek } from '@householdr/domain';
 import { and, eq, lte, notExists } from 'drizzle-orm';
 import { eachHousehold } from '../households/each-household';
-import type { Clock, Logger } from '../ports';
+import { onlyMemberOf } from '../households/household-of-one';
+import type { Clock, Flags, Logger } from '../ports';
 import { dueToClose } from './closing';
 import { awayIn, planningOf } from './planning';
 
@@ -23,6 +24,7 @@ export interface ScheduleContext {
   clock: Clock;
   queue: JobQueue;
   logger: Logger;
+  flags?: Flags;
 }
 
 /**
@@ -48,6 +50,7 @@ export async function queueDuePlanSteps(context: ScheduleContext): Promise<numbe
     inHousehold(context.db, householdId, async (tx) => {
       const planning = await planningOf(tx);
       const { calendar } = planning;
+      const only = await onlyMemberOf(tx, context.flags);
       const thisWeek = planWeek(householdDate(now, calendar.timeZone), calendar);
       for (const week of [thisWeek, nextPlanWeek(now, calendar)]) {
         const [plan] = await tx
@@ -56,7 +59,9 @@ export async function queueDuePlanSteps(context: ScheduleContext): Promise<numbe
           .where(eq(plans.weekStart, week.start.toString()));
         const step = duePlanStep(now, week, plan?.status, {
           ...planning,
-          away: await awayIn(tx, week),
+          // Nobody checks the draft of a household of one, its first one either (ADR-0036 §3).
+          startedNow: planning.startedNow && only === undefined,
+          away: await awayIn(tx, week, only),
         });
         if (!step) continue;
         const job = { household: householdId, week: week.start.toString() };

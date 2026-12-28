@@ -79,6 +79,7 @@ export {
   timeZonesOf,
   type Country,
 } from './households/countries';
+export { isHouseholdOfOne } from './households/household-of-one';
 export { inactivityDays } from './households/inactivity';
 export { householdDate } from './households/date';
 export { supportServiceIn, type SupportService } from './households/support-services';
@@ -212,6 +213,7 @@ export {
   type CalendarFile,
   type TitledDates,
 } from './schedules/calendar-file';
+export { runsOutAfter } from './schedules/run-out';
 export { expand } from './schedules/expand';
 export {
   defaultTiming,

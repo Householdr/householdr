@@ -1,5 +1,12 @@
-import { announceChange, assignments, inHousehold, nextVersion, plans } from '@householdr/db';
-import { planWeek } from '@householdr/domain';
+import {
+  announceChange,
+  assignments,
+  inHousehold,
+  nextVersion,
+  plans,
+  type Transaction,
+} from '@householdr/db';
+import { planWeek, type PlanWeek } from '@householdr/domain';
 import { and, eq, isNotNull } from 'drizzle-orm';
 import * as v from 'valibot';
 import { notify } from '../notifications/notify';
@@ -51,27 +58,55 @@ export async function publishPlan(
     if (plan.status === 'published') return { ok: true };
     if (byHead && plan.version !== version) return { ok: false, error: 'conflict' };
     const now = context.clock.now();
-    await tx
-      .update(plans)
-      .set({
-        status: 'published',
-        publishedAt: new Date(now.epochMilliseconds),
-        version: nextVersion(plans),
-      })
-      .where(and(eq(plans.id, plan.id), eq(plans.status, 'draft')));
-    // Each member with an occurrence in it hears of it (ADR-0006 §5, ADR-0014 §2).
-    const given = await tx
-      .select({ id: assignments.id, memberId: assignments.memberId })
-      .from(assignments)
-      .where(and(eq(assignments.planId, plan.id), isNotNull(assignments.memberId)));
-    const assigned = new Set(given.flatMap(({ memberId }) => (memberId ? [memberId] : [])));
-    const actor = context.member === 'scheduler' ? undefined : context.member.id;
-    await notify(tx, context.householdId, now, actor, {
-      event: { kind: 'plan.published', assigned },
-      week: week.start,
-      given: given.map(({ id }) => id),
+    await publishDraft(tx, {
+      householdId: context.householdId,
+      plan: plan.id,
+      week,
+      now,
+      actor: context.member === 'scheduler' ? undefined : context.member.id,
     });
-    await announceChange(tx, 'plan', actor);
     return { ok: true };
   });
+}
+
+/**
+ * Publishes draft `plan` of `week`, as `actor`, or the scheduler without one, and notifies whoever
+ * has something in it. Its caller holds the household's planning lock.
+ */
+export async function publishDraft(
+  tx: Transaction,
+  {
+    householdId,
+    plan,
+    week,
+    now,
+    actor,
+  }: {
+    householdId: string;
+    plan: string;
+    week: PlanWeek;
+    now: Temporal.Instant;
+    actor: string | undefined;
+  },
+) {
+  await tx
+    .update(plans)
+    .set({
+      status: 'published',
+      publishedAt: new Date(now.epochMilliseconds),
+      version: nextVersion(plans),
+    })
+    .where(and(eq(plans.id, plan), eq(plans.status, 'draft')));
+  // Each member with an occurrence in it hears of it (ADR-0006 §5, ADR-0014 §2).
+  const given = await tx
+    .select({ id: assignments.id, memberId: assignments.memberId })
+    .from(assignments)
+    .where(and(eq(assignments.planId, plan), isNotNull(assignments.memberId)));
+  const assigned = new Set(given.flatMap(({ memberId }) => (memberId ? [memberId] : [])));
+  await notify(tx, householdId, now, actor, {
+    event: { kind: 'plan.published', assigned },
+    week: week.start,
+    given: given.map(({ id }) => id),
+  });
+  await announceChange(tx, 'plan', actor);
 }

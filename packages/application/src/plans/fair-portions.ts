@@ -45,14 +45,15 @@ export interface FairPortion {
  * week, and settling once it is over, when it has come out as the week ended up (ADR-0002 §1). A
  * member who joined after `draftedAt`, when the week's plan was drafted, has none: the plan didn't
  * include them (ADR-0002 §1, clarification). A former member's counts up to the moment they left,
- * and they have none of a later week (ADR-0005 §4, clarification).
+ * and they have none of a later week (ADR-0005 §4, clarification). In a household of one, the
+ * share, the pattern and an "I can't today" of its `only` member don't count (ADR-0036 §2).
  */
 export async function fairPortions(
   tx: Transaction,
   calendar: HouseholdCalendar,
   week: PlanWeek,
   away: readonly Absence[],
-  { draftedAt }: { draftedAt?: Date } = {},
+  { draftedAt, only }: { draftedAt?: Date; only?: string | undefined } = {},
 ): Promise<FairPortion[]> {
   // Those of a period that touches the week: its last day in or after it, its first before its end.
   const inWeek = (first: AnyPgColumn, last: AnyPgColumn) =>
@@ -120,24 +121,27 @@ export async function fairPortions(
   const people = rows.map((row) => {
     const percent = kept.has(row.id) ? (kept.get(row.id) ?? null) : row.sharePercent;
     const joinedLater = draftedAt !== undefined && row.joinedAt > draftedAt;
-    const share = joinedLater
-      ? 0
-      : weekShare(
-          {
-            basis: basisOf(row),
-            ...(percent === null ? {} : { override: percent / 100 }),
-            temporary: temporary
-              .filter((t) => t.memberId === row.id)
-              .map((t) => ({ from: day(t.from), to: day(t.to), share: t.percent / 100 })),
-          },
-          week.start,
-          calendar,
-          away,
-        );
+    const share =
+      row.id === only
+        ? 1
+        : joinedLater
+          ? 0
+          : weekShare(
+              {
+                basis: basisOf(row),
+                ...(percent === null ? {} : { override: percent / 100 }),
+                temporary: temporary
+                  .filter((t) => t.memberId === row.id)
+                  .map((t) => ({ from: day(t.from), to: day(t.to), share: t.percent / 100 })),
+              },
+              week.start,
+              calendar,
+              away,
+            );
     const availability = {
       // As they stood on each day of the week (ADR-0005 §2, clarification).
       patterns: patterns
-        .filter((pattern) => pattern.memberId === row.id)
+        .filter((pattern) => pattern.memberId === row.id && row.id !== only)
         .map((pattern) => storedPattern(pattern, week.start)),
       absences: [
         ...absent
@@ -149,7 +153,7 @@ export async function fairPortions(
       ],
       unavailable: [
         ...unavailable
-          .filter((u) => u.memberId === row.id)
+          .filter((u) => u.memberId === row.id && row.id !== only)
           .map((u): Window => ({ start: zoned(u.startsAt), end: zoned(u.endsAt) })),
         // One who left in the week counts up to the moment they left (ADR-0005 §4, clarification).
         ...(row.leftAt !== null && row.leftAt < weekEnd
