@@ -1,5 +1,5 @@
 {
-  "id": "c44109d6-4850-4977-9443-f438759b6a49",
+  "id": "b1b59b44-040c-4c48-8a85-486444de9f9f",
   "prevId": "0867bb45-71a2-41ea-870e-e2f679c3dc07",
   "version": "7",
   "dialect": "postgresql",
@@ -467,12 +467,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "charged_cost": {
-          "name": "charged_cost",
-          "type": "double precision",
-          "primaryKey": false,
-          "notNull": false
-        },
         "reason": {
           "name": "reason",
           "type": "text",
@@ -635,10 +629,6 @@
         "assignments_cost": {
           "name": "assignments_cost",
           "value": "\"assignments\".\"cost\" >= 0"
-        },
-        "assignments_charged_cost": {
-          "name": "assignments_charged_cost",
-          "value": "\"assignments\".\"charged_cost\" >= 0"
         },
         "assignments_reason": {
           "name": "assignments_reason",
@@ -4570,12 +4560,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "language": {
-          "name": "language",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -4605,10 +4589,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "account_emails_language": {
-          "name": "account_emails_language",
-          "value": "\"auth\".\"account_emails\".\"language\" is null or (\"auth\".\"account_emails\".\"kind\" = 'sign-up' and \"auth\".\"account_emails\".\"language\" ~ '^[a-z]{2,3}$')"
-        },
         "account_emails_household": {
           "name": "account_emails_household",
           "value": "(\"auth\".\"account_emails\".\"kind\" = 'household-inactive') = (\"auth\".\"account_emails\".\"household_id\" is not null)"

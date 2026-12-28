@@ -513,15 +513,12 @@ describe('settling a week with a swap (ADR-0002 §1, §5)', () => {
     return { Alex: difference('Alex'), Robin: difference('Robin'), Sam: difference('Sam') };
   };
 
-  /** What the bins cost whoever has them, and what they cost before their first swap, if any. */
-  const costs = async (h: Three) => {
+  /** What the bins cost whoever has them. */
+  const costOf = async (h: Three) => {
     const [row] = await h.inIt((tx) =>
-      tx
-        .select({ cost: assignments.cost, charged: assignments.chargedCost })
-        .from(assignments)
-        .where(eq(assignments.id, h.bins.id)),
+      tx.select({ cost: assignments.cost }).from(assignments).where(eq(assignments.id, h.bins.id)),
     );
-    return row;
+    return row?.cost;
   };
 
   it('changes the balances of the two by what they were shown but for how hard each finds it, together by nothing (ADR-0040 §2)', async () => {
@@ -531,7 +528,7 @@ describe('settling a week with a swap (ADR-0002 §1, §5)', () => {
       shown = await handedOff(h, h.bins.id, h.alex, h.robin);
     });
     // Robin finds the bins harder than Alex: everyone owes a third of that difference.
-    const { cost } = (await costs(h)) ?? {};
+    const cost = await costOf(h);
     const third = ((cost ?? NaN) - 20) / 3;
     expect(third).toBeGreaterThan(0);
     expect(changed.Alex).toBeCloseTo(-20 - third, 9);
@@ -546,7 +543,7 @@ describe('settling a week with a swap (ADR-0002 §1, §5)', () => {
       await handedOff(h, h.bins.id, h.alex, h.robin);
       await handedOff(h, h.bins.id, h.robin, h.sam);
     });
-    expect(await costs(h)).toEqual({ cost: 20, charged: 20 });
+    expect(await costOf(h)).toBe(20);
     expect(changed.Alex).toBeCloseTo(-20, 9);
     expect(changed.Robin).toBeCloseTo(0, 9);
     expect(changed.Sam).toBeCloseTo(20, 9);
@@ -555,7 +552,7 @@ describe('settling a week with a swap (ADR-0002 §1, §5)', () => {
   it('counts at their own cost for whoever a head moves it to after a swap', async () => {
     const h = await threeOfThem();
     await handedOff(h, h.bins.id, h.alex, h.robin);
-    expect(await costs(h)).toMatchObject({ charged: 20 });
+    expect(await costOf(h)).toBeGreaterThan(20);
     const [row] = await h.inIt((tx) =>
       tx
         .select({ version: assignments.version })
@@ -569,7 +566,7 @@ describe('settling a week with a swap (ADR-0002 §1, §5)', () => {
         member: h.sam,
       }),
     ).toEqual({ ok: true });
-    expect(await costs(h)).toEqual({ cost: 20, charged: null });
+    expect(await costOf(h)).toBe(20);
   });
 
   it('counts at their own cost for whoever gets it when who swapped it in can’t today', async () => {
@@ -578,7 +575,7 @@ describe('settling a week with a swap (ADR-0002 §1, §5)', () => {
     expect(await reportUnavailable(h.head, { member: h.robin, lastDay: '2026-10-18' })).toEqual({
       ok: true,
     });
-    expect(await costs(h)).toEqual({ cost: 20, charged: null });
+    expect(await costOf(h)).toBe(20);
   });
 });
 
