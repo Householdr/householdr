@@ -327,7 +327,7 @@ describe('a child who takes over their account (ADR-0010 §7)', () => {
     }
   });
 
-  it('is for someone who turned 18 too, whom nobody guards any more (§7, clarification)', async () => {
+  it('is for someone who turned 18 too, whom nobody guards any more, in the same 7 days (ADR-0044)', async () => {
     const child = await mia();
     const { db } = context;
     // What was asked of it lapses with its guardians (ADR-0033).
@@ -343,8 +343,11 @@ describe('a child who takes over their account (ADR-0010 §7)', () => {
     await db.update(accounts).set({ birthDate: null }).where(eq(accounts.id, child.id));
     await db.transaction((tx) => endGuardianship(tx, child.id));
     expect(await db.$count(guardianRequests, eq(guardianRequests.childId, child.id))).toBe(0);
+    const before = await stateOf(child.id);
     const { email, token } = await linkFor(child.session);
-    expect(await takeOver(context, child.session, token)).toMatchObject({ ok: true });
+    await started(child, token);
+    expect(await stateOf(child.id)).toEqual(before);
+    await finished(child.id);
     expect(await stateOf(child.id)).toEqual({
       account: { managed: false, email, confirmed: true, birthDate: null },
       ...{ passkeys: 0, sessions: 0, guardians: 0 },
@@ -370,8 +373,9 @@ describe('a child who takes over their account (ADR-0010 §7)', () => {
       }
       const paused = () => inHousehold(db, household, (tx) => householdPaused(tx, household));
       expect(await paused()).toBe(true);
-      if (role === 'child') await takenOver(child, token);
-      else expect(await takeOver(context, child.session, token)).toMatchObject({ ok: true });
+      await started(child, token);
+      expect(await paused()).toBe(true);
+      await finished(child.id);
       expect(await paused()).toBe(role === 'child');
       const [profile] = await inHousehold(db, household, (tx) =>
         tx.select().from(members).where(eq(members.accountId, child.id)),
@@ -1075,6 +1079,38 @@ describe('every way out of taking an account over, in every order (ADR-0043 §2,
       expect(pushes.map(({ at }) => at)).toEqual([open?.startedAt]);
     }
   });
+
+  it.each(['stopped in the app', 'stopped by the link'] as const)(
+    '%s, from 18 too, and can be asked again (ADR-0044)',
+    async (way) => {
+      const { db } = context;
+      const child = await mia();
+      await db.update(accounts).set({ birthDate: null }).where(eq(accounts.id, child.id));
+      await db.transaction((tx) => endGuardianship(tx, child.id));
+      await started(child, (await linkFor(child.session)).token);
+      const [sent] = await emailsTo(child.id);
+      const prepared = await prepareAccountEmail(context, sent?.id ?? '');
+      if (prepared?.kind !== 'take-over-started') throw new Error('No link');
+      expect(prepared.guarded).toBe(false);
+      const stop = prepared.link.split('/').at(-1) ?? '';
+      const before = await stateOf(child.id);
+      const stopped =
+        way === 'stopped in the app'
+          ? stopTakeOver(context, child.session)
+          : stopTakeOverByLink(context, stop);
+      expect(await stopped).toBe(true);
+      await finishTakeOvers(later({ hours: 7 * 24 }));
+      expect(await stateOf(child.id)).toEqual(before);
+      expect(await takeOverEnded(db, child.id)).toBe(true);
+      for (const guardian of child.guardians) {
+        expect(await toldOf(guardian)).toEqual({ emails: [], pushes: [] });
+      }
+      const { email, token } = await linkFor(child.session);
+      await started(child, token);
+      await finished(child.id);
+      expect(await stateOf(child.id)).toMatchObject({ account: { managed: false, email } });
+    },
+  );
 
   it('needs a session, or a link that is right', async () => {
     const child = await taking();

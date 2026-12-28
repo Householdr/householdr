@@ -29,7 +29,6 @@ import {
   holdStartedEmails,
   queueAccountEmail,
   queueTakeOverEmail,
-  resetToken,
 } from './account-emails';
 import {
   emailChangeLink,
@@ -76,8 +75,6 @@ export async function requestTakeOver(
 }
 
 type TakeOverResult =
-  /** Done: a token to make the way to sign in with, as that of a reset link (ADR-0010 §8). */
-  | { ok: true; token: string }
   /** It started, and takes effect on this day, as `YYYY-MM-DD` (ADR-0043 §1). */
   | { ok: true; day: string }
   /** The child has to accept the instance's terms; the link still works. */
@@ -95,9 +92,8 @@ type Own = Pick<typeof takeOvers.$inferSelect, 'email' | 'termsVersion' | 'terms
 
 /**
  * Confirms, once, that the managed account of `session` becomes the child's own, with the address
- * that the link with `token` was sent to. For a child that starts the 7 days, in which the account
- * stays as it is, and everyone involved is told (ADR-0043 §1, §4); for someone who turned 18 it is
- * done at once (`makeOwn`). A link that was used, or that no longer fits the account, changes
+ * that the link with `token` was sent to: that starts the 7 days, in which the account stays as it
+ * is, and everyone involved is told (ADR-0043 §1, §4), also for someone who turned 18 (ADR-0044). A link that was used, or that no longer fits the account, changes
  * nothing: the account isn't managed any more, is being taken over already, is gone or suspended, or
  * its child isn't of the consent age. They accept the terms, as whoever makes an account does
  * (ADR-0010 §1, clarification), and the account keeps which version, and when.
@@ -119,9 +115,6 @@ export async function takeOver(
     termsAcceptedAt: context.terms && asDate(context.clock.now()),
   };
   try {
-    if ((await mayTakeOver(context, accountId)) === 'adult') {
-      return { ok: true, token: await taken(context, session, link.id, own) };
-    }
     const started = await start(context, session, link.id, own);
     return started.ok || started.error === 'taken' ? started : { ok: false, error: 'expired' };
   } catch (error) {
@@ -161,10 +154,10 @@ function start(context: TakeOverContext, session: Session, link: string, own: Ow
     await forgetEmailChanges(tx, accountId);
     const guardians = await holdWithGuardians(tx, accountId);
     await hold();
-    const child =
+    const may =
       !(await holdSuspension(tx, accountId)) &&
-      (await mayTakeOver({ db: tx, clock }, accountId)) === 'child';
-    if (!child) throw new NotTakenOver();
+      (await mayTakeOver({ db: tx, clock }, accountId)) !== null;
+    if (!may) throw new NotTakenOver();
     const startedAt = clock.now();
     const [started] = await tx
       .insert(takeOvers)
@@ -374,43 +367,18 @@ export async function finish(
   }
 }
 
-/** Takes the account over at once, for someone who turned 18, and gives the token of its result. */
-function taken(
-  context: TakeOverContext,
-  { id: sessionId, accountId }: Session,
-  link: string,
-  own: Own,
-): Promise<string> {
-  const { auth, db, clock } = context;
-  return db.transaction(async (tx) => {
-    const links = await holdAll(tx, accountId);
-    const ended = await endSessions(tx, accountId);
-    const adult =
-      // A second confirmation of the link waits for the first, and then finds it gone.
-      links.includes(link) &&
-      ended.includes(sessionId) &&
-      !(await holdSuspension(tx, accountId)) &&
-      (await takeOverStarted(tx, accountId)) === null &&
-      (await mayTakeOver({ db: tx, clock }, accountId)) === 'adult';
-    if (!adult) throw new NotTakenOver();
-    await makeOwn(tx, context, accountId, own);
-    return resetToken(tx, auth, own.email);
-  });
-}
-
 /**
  * Holds the account's households, then what its changes hold, in their order (`holds.ts`), and drops
  * its e-mails and links on the way: also those for the guardians that aren't passed on yet, which
- * would go to the child now. Gives the links to confirm a new address that there were.
+ * would go to the child now.
  */
-async function holdAll(tx: Transaction, accountId: string): Promise<string[]> {
+async function holdAll(tx: Transaction, accountId: string) {
   await lockHouseholdsOf(tx, accountId);
   await tx.delete(accountEmails).where(eq(accountEmails.accountId, accountId));
-  const links = await forgetEmailChanges(tx, accountId);
+  await forgetEmailChanges(tx, accountId);
   await forgetStopLinks(tx, accountId);
   await tx.delete(verifications).where(addingConfirmationsOf(accountId));
   await holdWithGuardians(tx, accountId);
-  return links;
 }
 
 /**
