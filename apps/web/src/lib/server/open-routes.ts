@@ -40,6 +40,8 @@ export const openRoutes = new Set([
   // Someone's own tools can't either: they send an access key (ADR-0025).
   '/api/v1/tasks',
   '/api/v1/tasks/[id]/done',
+  // Nor can their AI assistant, which sends one too (ADR-0026 §2).
+  '/mcp',
   // How to report a vulnerability, for anyone (ADR-0017 §11).
   '/.well-known/security.txt',
 ]);

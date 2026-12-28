@@ -1195,7 +1195,11 @@ describe('the access keys for someone’s own tools (ADR-0025 §2)', () => {
 
   it('makes one, shows its secret this once, lists it, and ends it', async () => {
     const session = await signedIn();
-    expect(await keysOf(session)).toEqual({ list: [], max: 5 });
+    expect(await keysOf(session)).toEqual({
+      list: [],
+      max: 5,
+      assistants: 'https://householdr.example.org/mcp',
+    });
     const made = await submit('makeKey', session, { ...screen, mayMark: 'on' }, flags);
     expect(made.returned).toEqual({
       key: { secret: expect.stringMatching(/^[\w-]{43}$/) as string },

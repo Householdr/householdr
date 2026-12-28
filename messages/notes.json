@@ -8006,6 +8006,10 @@
     "note": "Under that heading.",
     "needsReview": ["nl"]
   },
+  "access-keys.assistant": {
+    "note": "Under access-keys.intro, for whoever connects an AI assistant (ADR-0026). MCP is the name of a standard, and “bearer token” is what assistants call such a key in their settings, so both stay as they are. {address} is a web address.",
+    "needsReview": ["nl"]
+  },
   "access-keys.ends": {
     "note": "Under that: when a key stops working, and what a new password doesn’t do.",
     "needsReview": ["nl"]

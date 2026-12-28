@@ -2729,6 +2729,7 @@
   "household.linked": "The account is linked.",
   "access-keys.title": "Access keys",
   "access-keys.intro": "Let another tool read your own tasks, such as a screen in your kitchen or an AI assistant. You make a key here and paste it in that tool. It then gets your tasks of this week and the next, from every household you’re in.",
+  "access-keys.assistant": "For an AI assistant, choose one that can connect to an MCP server you add yourself, with a key (a “bearer token”). It asks for this address: {address}",
   "access-keys.ends": "A key works for a year at most. It ends sooner if you change your password, turn on two-factor authentication, get back into your account without your password, or sign out all other devices at once, and if your account is suspended. Signing out one device doesn’t end it. A new password doesn’t sign out your other devices: to stop someone who is still signed in on one, sign out all other devices.",
   "access-keys.reads": "It can read your tasks.",
   "access-keys.marks": "It can read your tasks, mark them as done and undo that.",

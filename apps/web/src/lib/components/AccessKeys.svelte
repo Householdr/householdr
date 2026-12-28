@@ -17,6 +17,7 @@
   let {
     keys,
     max,
+    assistants,
     waitDays,
     confirm,
     locale,
@@ -25,6 +26,8 @@
     keys: { id: string; name: string; mayMark: boolean; madeOn: string; until: string }[];
     /** How many an account can have. */
     max: number;
+    /** The address of the MCP server, for an AI assistant (ADR-0026 §2). */
+    assistants: string;
     /** While making one waits after a recovery with a code (ADR-0030 §2). */
     waitDays: number | null;
     /** Whether they confirm it's them first (ADR-0010 §6). */
@@ -62,6 +65,7 @@
   {/key}
   <p role="status" class="empty:hidden">{sent?.ended ? m['access-keys.ended']() : ''}</p>
   <p>{m['access-keys.intro']()}</p>
+  <p class="wrap-break-word">{m['access-keys.assistant']({ address: assistants })}</p>
   <p>{m['access-keys.ends']()}</p>
 
   {#if sent?.secret}

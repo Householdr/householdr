@@ -1040,6 +1040,7 @@
     <AccessKeys
       keys={data.keys.list}
       max={data.keys.max}
+      assistants={data.keys.assistants}
       waitDays={data.waitDays}
       confirm={!data.changeable}
       locale={data.locale}
