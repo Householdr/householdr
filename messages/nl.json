@@ -2760,5 +2760,7 @@
   "push.take-over-ended": "Dit account wordt nu niet van jezelf. Het blijft zoals het was.",
   "push.child-takes-over": "Je kind neemt het eigen account over, op {day}. We hebben je er een e-mail over gestuurd.",
   "push.child-take-over-ended": "Je kind neemt het eigen account nu niet over. We hebben je er een e-mail over gestuurd.",
-  "guardian-requests.taking-over": "Dit kan niet zolang het kind het account aan het overnemen is."
+  "guardian-requests.taking-over": "Dit kan niet zolang het kind het account aan het overnemen is.",
+  "take-over.ended": "Het is gestopt: dit account wordt nu niet van jezelf. Er is niets veranderd.",
+  "take-over.ended-seen": "Begrepen"
 }

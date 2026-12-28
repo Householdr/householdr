@@ -2760,5 +2760,7 @@
   "push.take-over-ended": "This account doesn’t become your own now. It stays as it was.",
   "push.child-takes-over": "Your child is taking over their account, on {day}. We’ve sent you an e-mail about it.",
   "push.child-take-over-ended": "Your child doesn’t take over their account now. We’ve sent you an e-mail about it.",
-  "guardian-requests.taking-over": "This isn’t possible while the child is taking over the account."
+  "guardian-requests.taking-over": "This isn’t possible while the child is taking over the account.",
+  "take-over.ended": "It was stopped: this account doesn’t become your own now. Nothing changed.",
+  "take-over.ended-seen": "Got it"
 }

@@ -3,6 +3,7 @@ import {
   guardianRequestsFor,
   managedChildrenOf,
   mayTakeOver,
+  sawTakeOverEnd,
 } from '@householdr/application';
 import {
   accountAddress,
@@ -280,6 +281,10 @@ export const actions = {
     const session = formSession(locals);
     const stopped = await stopTakeOver(await authContext(), session);
     return { takeOver: stopped ? ('stopped' as const) : ('not-open' as const) };
+  },
+  // The child has seen, on whatever page, that it ended (ADR-0043 §4).
+  sawTakeOverEnd: async ({ locals }) => {
+    await sawTakeOverEnd(await authContext(), formSession(locals).accountId);
   },
   // Sets a new password, or a first one, with a factor (ADR-0010 §2, ADR-0028 §3). It never comes
   // back into the page (ADR-0011 §6, clarification).

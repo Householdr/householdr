@@ -10,7 +10,7 @@ import {
   type Transaction,
 } from '@householdr/db';
 import { hasConsentAgeOn, householdDate } from '@householdr/domain';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { keepPreferences } from '../notifications/preferences';
 import { planningOf } from '../plans/planning';
 import type { Clock } from '../ports';
@@ -81,6 +81,18 @@ export const takeOverDay = (started: Temporal.Instant): string =>
 export async function takesOverOn(db: Database, account: string): Promise<string | null> {
   const started = await takeOverStarted(db, account);
   return started && takeOverDay(started);
+}
+
+/** Whether the app still has to tell the child of `account` that it ended (ADR-0043 §4). */
+export async function takeOverEnded(db: Database, account: string): Promise<boolean> {
+  return (
+    (await db.$count(accounts, and(eq(accounts.id, account), eq(accounts.takeOverEnded, true)))) > 0
+  );
+}
+
+/** The child of `account`, which is their own, has seen that it ended. */
+export async function sawTakeOverEnd({ db }: { db: Database }, account: string): Promise<void> {
+  await db.update(accounts).set({ takeOverEnded: false }).where(eq(accounts.id, account));
 }
 
 /**

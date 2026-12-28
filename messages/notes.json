@@ -8133,5 +8133,13 @@
   "guardian-requests.taking-over": {
     "note": "Status after agreeing to a request about a child’s account (ADR-0043 §5).",
     "needsReview": ["nl"]
+  },
+  "take-over.ended": {
+    "note": "Above every page of a child, until they have seen it (ADR-0043 §4). Never says who stopped it.",
+    "needsReview": ["nl"]
+  },
+  "take-over.ended-seen": {
+    "note": "Button that takes away take-over.ended.",
+    "needsReview": ["nl"]
   }
 }

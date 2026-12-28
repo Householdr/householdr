@@ -1,4 +1,5 @@
 import {
+  accountGuardians,
   accountHouseholds,
   accountPushes,
   accounts,
@@ -7,12 +8,14 @@ import {
   inHousehold,
   queueJob,
   sentPushes,
+  takeOvers,
   type AccountPushKind,
   type Database,
   type JobQueue,
+  type Transaction,
 } from '@householdr/db';
 import { isTooLate, pushTime } from '@householdr/domain';
-import { and, eq, isNotNull, lt, lte } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, lt, lte } from 'drizzle-orm';
 import type { PushOutcome, PushTarget } from '../ports';
 import { newPlace } from './daily-ceiling';
 import { savedOf } from './preferences';
@@ -61,7 +64,7 @@ export interface PreparedAccountPush {
  * Decides the push of account message `id`, now that it is due, and returns it to send, or null
  * (ADR-0014 §2, §4, §7, clarifications). It keeps to what holds for every push: none while push isn't
  * offered or is switched off, to a suspended account, without a device that has it on, a day after
- * it was written, or over the daily ceiling, with room left for the day's reminders. The e-mail
+ * it was written, once it no longer holds, or over the daily ceiling, with room left for the day's reminders. The e-mail
  * says it all the same. One in quiet hours waits until they end. As it comes from no household, they
  * and the ceiling's day are read in the time zone of one the guardian is in, or in UTC.
  */
@@ -95,7 +98,8 @@ export async function prepareAccountPush(
     const targets = await workingPush(tx, account, now);
     const at = Temporal.Instant.fromEpochMilliseconds(row.at.getTime());
     const offered = context.pushOffered && context.flags.isOn('push-notifications');
-    if (!offered || to.suspended || targets.length === 0 || isTooLate(at, now)) {
+    const still = await stillTrue(tx, account, row);
+    if (!still || !offered || to.suspended || targets.length === 0 || isTooLate(at, now)) {
       await tx.delete(accountPushes).where(eq(accountPushes.id, id));
       return null;
     }
@@ -117,6 +121,28 @@ export async function prepareAccountPush(
     await tx.update(accountPushes).set({ pushAfter: null }).where(eq(accountPushes.id, id));
     return { kind: row.kind, at, account, culture: to.culture, place, targets };
   });
+}
+
+/**
+ * Whether what a message to `account` says still holds: that a child takes their account over, until
+ * that is done or ended, or the guardian it is to no longer guards the child (ADR-0043 §4). A message
+ * to a guardian doesn't say which child, so its moment tells, which is when that started.
+ */
+async function stillTrue(
+  tx: Transaction,
+  account: string,
+  { kind, at }: { kind: AccountPushKind; at: Date },
+): Promise<boolean> {
+  if (kind !== 'take-over-started' && kind !== 'child-takes-over') return true;
+  const theirs = tx
+    .select({ id: accountGuardians.childId })
+    .from(accountGuardians)
+    .where(eq(accountGuardians.guardianId, account));
+  const child =
+    kind === 'take-over-started'
+      ? eq(takeOvers.accountId, account)
+      : inArray(takeOvers.accountId, theirs);
+  return (await tx.$count(takeOvers, and(child, eq(takeOvers.startedAt, at)))) > 0;
 }
 
 /** The time zone of a household of the account, the same one each time, or UTC if it is in none. */

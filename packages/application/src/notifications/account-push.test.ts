@@ -1,5 +1,6 @@
 import { createECDH, randomBytes } from 'node:crypto';
 import {
+  accountGuardians,
   accountPushes,
   accounts,
   members,
@@ -8,6 +9,7 @@ import {
   sentPushes,
   sessions,
   suspensions,
+  takeOvers,
   type Database,
   type JobQueue,
   type Jobs,
@@ -16,7 +18,7 @@ import { startTestQueue, testDatabase } from '@householdr/db/testing';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { plannedHousehold } from '../plans/testing';
-import { settableClock, settableFlags } from '../testing';
+import { managedTestAccount, settableClock, settableFlags } from '../testing';
 import {
   accountPushSent,
   deleteOldAccountPushes,
@@ -117,6 +119,61 @@ describe('queueDueAccountPushes (ADR-0014 §7)', () => {
     await queueDueAccountPushes({ ...context, flags, queue });
     await queueDueAccountPushes({ ...context, pushOffered: false, queue });
     expect(await queued(id)).toEqual([]);
+  });
+});
+
+describe('that a child takes their account over (ADR-0043 §4)', () => {
+  /** A child who takes their account over since `day`, a guardian, and the push to each about it. */
+  const taking = async () => {
+    const { account } = await guardian();
+    const child = await managedTestAccount(db, { guardians: [account] });
+    await phoneOf(child);
+    const email = `mia-${String(++next)}@example.org`;
+    await db.insert(takeOvers).values({ accountId: child, email, startedAt: new Date(day) });
+    const push = async (kind: 'take-over-started' | 'child-takes-over', to: string) => {
+      const { id, context } = await message(to, day);
+      await db.update(accountPushes).set({ kind }).where(eq(accountPushes.id, id));
+      return { id, send: () => prepareAccountPush(context, { id }) };
+    };
+    const pushes = [
+      await push('take-over-started', child),
+      await push('child-takes-over', account),
+    ] as const;
+    return { account, child, pushes };
+  };
+
+  it('is pushed while they do', async () => {
+    const { child, account, pushes } = await taking();
+    expect(await pushes[0].send()).toMatchObject({ kind: 'take-over-started', account: child });
+    expect(await pushes[1].send()).toMatchObject({ kind: 'child-takes-over', account });
+  });
+
+  it('isn’t pushed any more once that is over, also when they asked again', async () => {
+    for (const again of [false, true]) {
+      const { child, account, pushes } = await taking();
+      const theirs = eq(takeOvers.accountId, child);
+      if (again)
+        await db
+          .update(takeOvers)
+          .set({ startedAt: new Date(night) })
+          .where(theirs);
+      else await db.delete(takeOvers).where(theirs);
+      // Another child of the same guardian who does is no reason.
+      const other = await managedTestAccount(db, { guardians: [account] });
+      const email = `mia-${String(++next)}@example.org`;
+      await db.insert(takeOvers).values({ accountId: other, email, startedAt: new Date(night) });
+      for (const { id, send } of pushes) {
+        expect(await send()).toBeNull();
+        expect(await dueAt(id)).toBeUndefined();
+      }
+    }
+  });
+
+  it('isn’t pushed to someone who no longer guards them', async () => {
+    const { child, pushes } = await taking();
+    await db.delete(accountGuardians).where(eq(accountGuardians.childId, child));
+    expect(await pushes[1].send()).toBeNull();
+    expect(await pushes[0].send()).not.toBeNull();
   });
 });
 

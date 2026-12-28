@@ -173,10 +173,13 @@ function start(context: TakeOverContext, session: Session, link: string, own: Ow
       .onConflictDoNothing()
       .returning({ id: takeOvers.accountId });
     if (!started) throw new NotTakenOver();
+    await notSeenEnded(tx, accountId, false);
     await queueTakeOverEmail(tx, queue, 'take-over-started', { accountId, email: own.email });
-    await pushToAccount(tx, clock, accountId, 'take-over-started');
+    // Written at the moment it started, by which a push finds out whether that still goes on.
+    const then = { now: () => startedAt };
+    await pushToAccount(tx, then, accountId, 'take-over-started');
     for (const guardian of guardians) {
-      await tellGuardian(tx, context, guardian, 'child-takes-over', accountId);
+      await tellGuardian(tx, { queue, clock: then }, guardian, 'child-takes-over', accountId);
     }
     return { ok: true, day: takeOverDay(startedAt) } as const;
   });
@@ -271,6 +274,7 @@ async function end(
     .where(eq(takeOvers.accountId, accountId))
     .returning({ email: takeOvers.email });
   if (!ended) return false;
+  await notSeenEnded(tx, accountId, true);
   await queueTakeOverEmail(tx, context.queue, 'take-over-ended', { accountId, ...ended });
   await pushToAccount(tx, context.clock, accountId, 'take-over-ended');
   for (const guardian of guardians) {
@@ -278,6 +282,10 @@ async function end(
   }
   return true;
 }
+
+/** Keeps whether the app still has to tell the child of `accountId` that it ended (ADR-0043 §4). */
+const notSeenEnded = (tx: Transaction, accountId: string, takeOverEnded: boolean) =>
+  tx.update(accounts).set({ takeOverEnded }).where(eq(accounts.id, accountId));
 
 /**
  * Makes every account its child's own whose 7 days are over (ADR-0043 §1), whatever they did since:
@@ -396,7 +404,7 @@ async function makeOwn(
     await tx
       .update(accounts)
       .set({
-        ...{ managed: false, email, emailVerified: true },
+        ...{ managed: false, email, emailVerified: true, takeOverEnded: false },
         ...(termsVersion !== null && { termsVersion, termsAcceptedAt }),
         updatedAt: asDate(clock.now()),
       })
@@ -417,19 +425,26 @@ async function makeOwn(
 
 /**
  * Holds the child's account, and its guardians' as an e-mail to them does, by id: none of them is
- * deleted before the e-mails refer to them. Gives the guardians.
+ * deleted before the e-mails refer to them. Gives the guardians there are then.
  */
 async function holdWithGuardians(tx: Transaction, child: string) {
-  const guardians = await guardiansOf(tx, child);
-  for (const id of [child, ...guardians].toSorted()) {
+  const hold = async (id: string) => {
+    const held = await tx
+      .select({ id: accounts.id })
+      .from(accounts)
+      .where(eq(accounts.id, id))
+      .for('key share');
+    return held.length > 0;
+  };
+  const first = await guardiansOf(tx, child);
+  for (const id of [child, ...first].toSorted()) {
     if (id === child) await holdAccount(tx, child);
-    else {
-      await tx
-        .select({ id: accounts.id })
-        .from(accounts)
-        .where(eq(accounts.id, id))
-        .for('key share');
-    }
+    else await hold(id);
+  }
+  // Read again now that the child is held: one may have deleted their account, or joined, just before.
+  const guardians: string[] = [];
+  for (const id of await guardiansOf(tx, child)) {
+    if (first.includes(id) || (await hold(id))) guardians.push(id);
   }
   return guardians;
 }

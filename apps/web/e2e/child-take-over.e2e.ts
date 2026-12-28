@@ -226,8 +226,16 @@ for (const javaScriptEnabled of [true, false]) {
         'It’s stopped. The account stays as it was.',
       );
       await elsewhere.close();
-      await theirs.goto('/security');
+      await theirs.goto('/account');
       await expect(notice).toHaveCount(0);
+      const ended = theirs.getByText('It was stopped: this account doesn’t become your own now.');
+      await expect(ended).toBeVisible();
+      await checked(theirs, 'a page that says it ended');
+      await theirs.getByRole('button', { name: 'Got it' }).press('Enter');
+      await expect(ended).toHaveCount(0);
+      await theirs.goto('/account');
+      await expect(theirs.getByRole('heading', { level: 1 })).toBeVisible();
+      await expect(ended).toHaveCount(0);
       await phone.close();
     });
   });

@@ -71,6 +71,11 @@ export const accounts = auth.table(
      */
     managed: boolean().notNull().default(false),
     /**
+     * Whether a child was to take the account over, and hasn't seen in the app yet that it ended
+     * (ADR-0043 §4).
+     */
+    takeOverEnded: boolean().notNull().default(false),
+    /**
      * A child's birth date, also once they took their account over; none for an adult, of whom none
      * is stored (ADR-0010 §1, ADR-0012 §2). Its guardians keep it, and every profile linked to the
      * account has the same (ADR-0010 §1, clarification).
