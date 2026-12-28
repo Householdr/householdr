@@ -6,7 +6,9 @@
   leaving or deleting an account sends other members nothing, when it closes the household, is
   superseded by [ADR-0035](0035-members-are-told-when-their-household-closes.md), which adds
   *Household closed* to the list; in §2, for a household of one, *Draft ready for review* is
-  superseded by [ADR-0036](0036-a-household-of-one.md) §3
+  superseded by [ADR-0036](0036-a-household-of-one.md) §3; in §2, that guardians are told only once a
+  child took their account over is superseded by
+  [ADR-0043](0043-taking-an-account-over-takes-7-days.md) §4
 - **Date:** 2026-10-04
 - **Deciders:** Jens
 - **Related:** [ADR-0005](0005-membership-and-availability.md) §5,

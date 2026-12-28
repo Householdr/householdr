@@ -122,11 +122,7 @@ export const load = (async ({ locals }) => {
     thisWeek: weekData(result.thisWeek, approval),
     nextWeek: weekData(result.nextWeek, approval),
     mayPublish: result.mayPublish,
-    // Withdrawing one shows only once that is released (CODE-20).
-    swaps: result.swaps.map((swap) => ({
-      ...swap,
-      mayWithdraw: swap.mayWithdraw && locals.flags['withdraw-swap'],
-    })),
+    swaps: result.swaps,
     // For a head to give new dates to (ADR-0042 §3).
     runOut: runOut.map(({ tasks, last }) => ({
       task: { id: tasks[0].id, name: nameOf(tasks[0]) },
@@ -290,7 +286,6 @@ export const actions = {
 
   // Withdraws a swap nobody answered yet, for whoever proposed it (ADR-0002 §5, clarification).
   withdraw: async ({ locals, request }) => {
-    if (!locals.flags['withdraw-swap']) error(404);
     const context = await householdContext(locals);
     const swap = field(await request.formData(), 'swap');
     const result = await withdrawSwap(context, { swap });

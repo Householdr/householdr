@@ -498,27 +498,24 @@ describe('a task that isn’t for someone, by its rules (ADR-0001 §3, §7)', ()
 });
 
 describe('withdrawing a swap (ADR-0002 §5, clarification)', () => {
-  it('is for whoever may act for the proposer, once its flag is on (CODE-20)', async () => {
+  it('is for whoever may act for the proposer', async () => {
     const { head: membership, kim } = await published();
-    const off = { membership, flags: {} };
-    const locals = { membership, flags: { 'withdraw-swap': true } };
+    const locals = { membership, flags: {} };
     // Robin acts for Kim, a profile without an account.
-    const [kims] = await itemsOf(off, 'Kim');
+    const [kims] = await itemsOf(locals, 'Kim');
     if (!kims) throw new Error('Kim has nothing');
     const { occurrence } = kims;
     const choice = `${membership.member.id}:`;
-    const proposed = await propose(off, { occurrence, from: kim, give: kims.id, choice });
+    const proposed = await propose(locals, { occurrence, from: kim, give: kims.id, choice });
     expect(proposed).toEqual({ occurrence, proposed: true });
     const swapsOf = async (seen: object) => {
       const page = await opened(seen);
       if (typeof page === 'number') throw new Error(`Status ${String(page)}`);
       return page.swaps;
     };
-    const [hidden] = await swapsOf(off);
-    const swap = hidden?.id ?? '';
-    expect(hidden?.mayWithdraw).toBeFalsy();
-    expect(await withdraw(off, { swap })).toBe(404);
-    expect(await swapsOf(locals)).toMatchObject([{ id: swap, mayWithdraw: true }]);
+    const [waiting] = await swapsOf(locals);
+    expect(waiting?.mayWithdraw).toBe(true);
+    const swap = waiting?.id ?? '';
     expect(await withdraw(locals, { swap: 'the dishes' })).toBe(400);
     expect(await withdraw({ ...locals, membership: null }, { swap })).toBe(404);
     expect(await withdraw(locals, { swap })).toEqual({ answered: 'withdrawn' });
