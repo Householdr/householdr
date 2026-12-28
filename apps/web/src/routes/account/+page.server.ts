@@ -19,6 +19,8 @@ import { authContext } from '#lib/server/auth.js';
 import { languageCookie, languageFrom } from '#lib/server/language.js';
 import { privacyPolicy } from '#lib/server/privacy-policy.js';
 import { recoveryWaitDays } from '#lib/server/recovery-wait.js';
+import { keepTheme, themeOf } from '#lib/server/theme.js';
+import { themeFrom } from '#lib/theme.js';
 import type { Actions, PageServerLoad } from './$types';
 
 /** The account's own page (ADR-0012 §6), for whoever is signed in. */
@@ -69,7 +71,7 @@ async function formerHouseholds(locals: App.Locals) {
   return found.households;
 }
 
-export const load = (async ({ locals, url }) => {
+export const load = (async ({ cookies, locals, url }) => {
   const result = await accountDetailsOf(await accountContext(locals));
   if (!result.ok) error(403);
   const { culture, ...details } = result.details;
@@ -78,6 +80,9 @@ export const load = (async ({ locals, url }) => {
     // Their language and country, behind its flag (ADR-0016 §2, CODE-20).
     culture: locals.flags['choose-language'] ? partsOf(culture) : null,
     cultureSaved: url.searchParams.get('language') === 'saved',
+    // Light or dark on this browser, behind its flag (ADR-0011 §3, CODE-20).
+    theme: locals.flags['choose-theme'] ? themeOf({ cookies, locals }) : null,
+    themeSaved: url.searchParams.get('theme') === 'saved',
     waitDays: await recoveryWaitDays(locals),
     dataExport: await dataExport(locals),
     calendar: await calendar(locals),
@@ -132,6 +137,16 @@ export const actions = {
     if (result.error === 'invalid') return fail(400, { culture: { ...chosen, now: null } });
     // What they chose stays chosen, at the version the page loads now (ADR-0019 §5).
     return fail(409, { culture: { ...chosen, now: partsOf(result.current.culture) } });
+  },
+  // Chooses light, dark or the device's own setting for this browser (ADR-0011 §3). Its page comes
+  // anew, in that theme.
+  theme: async ({ cookies, locals, request }) => {
+    if (!locals.flags['choose-theme']) error(404);
+    await accountContext(locals);
+    const theme = themeFrom((await request.formData()).get('theme'));
+    if (!theme) error(400);
+    keepTheme(cookies, theme);
+    redirect(303, '/account?theme=saved');
   },
   // Asks for a copy of the account's data (ADR-0012 §6), which the page then shows is being made.
   export: async ({ locals }) => {

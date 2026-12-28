@@ -112,6 +112,13 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
+  'choose-theme': {
+    kind: 'release',
+    description:
+      'Choosing light or dark for this browser on the account page, instead of following the device (ADR-0011 §3).',
+    owner: 'Jens',
+    expires: '2027-03-31',
+  },
   'household-of-one': {
     kind: 'release',
     description:

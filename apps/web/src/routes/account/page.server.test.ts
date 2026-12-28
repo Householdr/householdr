@@ -57,9 +57,10 @@ const outcome = async <T>(work: () => Promise<T>) => {
   }
 };
 
-const opened = (locals: object, search = '') => {
+const opened = (locals: object, search = '', kept: Record<string, string> = {}) => {
   const url = new URL(`https://householdr.example.org/account${search}`);
-  return outcome(() => load({ locals, url } as unknown as Parameters<typeof load>[0]));
+  const cookies = { get: (name: string) => kept[name] };
+  return outcome(() => load({ cookies, locals, url } as unknown as Parameters<typeof load>[0]));
 };
 
 const named = (locals: object, fields: Record<string, string>) => {
@@ -70,6 +71,52 @@ const named = (locals: object, fields: Record<string, string>) => {
     actions.name({ locals, request } as unknown as Parameters<typeof actions.name>[0]),
   );
 };
+
+describe('light or dark (ADR-0011 §3)', () => {
+  const offered = { ...on, 'choose-theme': true };
+  const name = '__Host-householdr.theme';
+  const options = { path: '/', httpOnly: true, secure: true, sameSite: 'lax', maxAge: 31_536_000 };
+  const choose = async (locals: object, theme: string) => {
+    const body = new FormData();
+    body.set('theme', theme);
+    const request = new Request('https://householdr.example.org/account', { method: 'POST', body });
+    const cookies = { set: vi.fn(), delete: vi.fn() };
+    const event = { cookies, locals, request };
+    const result = await outcome(() =>
+      actions.theme(event as unknown as Parameters<typeof actions.theme>[0]),
+    );
+    return { result, cookies };
+  };
+
+  it('is kept for this browser, and shown on the page that comes anew', async () => {
+    const { session } = await signedIn();
+    const locals = { flags: offered, session };
+    expect(await opened(locals)).toMatchObject({ theme: 'system', themeSaved: false });
+    const dark = await choose(locals, 'dark');
+    expect(dark.result).toBe('/account?theme=saved');
+    expect(dark.cookies.set).toHaveBeenCalledExactlyOnceWith(name, 'dark', options);
+    expect(await opened(locals, '?theme=saved', { [name]: 'dark' })).toMatchObject({
+      theme: 'dark',
+      themeSaved: true,
+    });
+    // Following the device keeps nothing.
+    const system = await choose(locals, 'system');
+    expect(system.result).toBe('/account?theme=saved');
+    expect(system.cookies.set).not.toHaveBeenCalled();
+    expect(system.cookies.delete).toHaveBeenCalledExactlyOnceWith(name, options);
+  });
+
+  it('is one of the three, for someone signed in, while the flag is on (CODE-20)', async () => {
+    const { session } = await signedIn();
+    const refused = [
+      await choose({ flags: offered, session }, 'pink'),
+      await choose({ flags: on, session }, 'dark'),
+      await choose({ flags: offered, session: null }, 'dark'),
+    ];
+    expect(refused.map(({ result }) => result)).toEqual([400, 404, '/sign-in']);
+    for (const { cookies } of refused) expect(cookies.set).not.toHaveBeenCalled();
+  });
+});
 
 describe('the language and country (ADR-0016 §2)', () => {
   const offered = { ...on, 'choose-language': true };
@@ -139,6 +186,8 @@ describe('the account page (ADR-0012 §6)', () => {
       details: { name: 'Robin', email, version: 1 },
       culture: null,
       cultureSaved: false,
+      theme: null,
+      themeSaved: false,
       dataExport: { state: 'none', confirm: false },
       calendar: null,
       waitDays: null,
@@ -150,6 +199,8 @@ describe('the account page (ADR-0012 §6)', () => {
       details: { name: 'Robin Peeters', email, version: 2 },
       culture: null,
       cultureSaved: false,
+      theme: null,
+      themeSaved: false,
       dataExport: { state: 'none', confirm: false },
       calendar: null,
       waitDays: null,

@@ -20,6 +20,7 @@ import { flagsOf } from './lib/server/flags-of';
 import { pageLanguage } from './lib/server/language';
 import { openRoutes } from './lib/server/open-routes';
 import { reportContact } from './lib/server/report-contact';
+import { themeOf } from './lib/server/theme';
 import { securityHeaders } from './security';
 
 /**
@@ -82,13 +83,14 @@ export const keepReferrer: Handle = async ({ event, resolve }) => {
 /**
  * Each request renders in its language, which the page's `lang` attribute names (ADR-0008 §6). It
  * depends on the account and the flags, so Paraglide is told by a cookie of its own, on a request
- * only it sees.
+ * only it sees. The page also names its theme, so it is drawn in it from the start (ADR-0011 §3).
  */
 export const localise: Handle = ({ event, resolve }) => {
   const headers = { cookie: `${cookieName}=${pageLanguage(event)}` };
   return paraglideMiddleware(new Request(event.url, { headers }), ({ locale }) =>
     resolve(event, {
-      transformPageChunk: ({ html }) => html.replace('%paraglide.lang%', locale),
+      transformPageChunk: ({ html }) =>
+        html.replace('%paraglide.lang%', locale).replace('%householdr.theme%', themeOf(event)),
     }),
   );
 };
