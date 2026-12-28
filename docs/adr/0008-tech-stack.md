@@ -1,7 +1,8 @@
 # ADR-0008: Tech stack and engineering principles
 
 - **Status:** Accepted; that there is no public API in v1 (§4) is superseded by
-  [ADR-0025](0025-public-api-and-connected-apps.md)
+  [ADR-0025](0025-public-api-and-connected-apps.md), and the number of open tasks on the app's icon
+  (§7) by [ADR-0045](0045-no-number-on-the-apps-icon.md)
 - **Date:** 2026-10-04
 - **Deciders:** Jens
 - **Related:** [ADR-0001](0001-domain-model-and-weekly-allocation.md) (allocator),

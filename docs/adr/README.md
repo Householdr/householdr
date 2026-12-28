@@ -9,7 +9,7 @@
 | [0005](0005-membership-and-availability.md) | Membership and availability | Accepted, superseded in part by 0036 |
 | [0006](0006-plan-lifecycle-and-completion.md) | Plan lifecycle and completion | Accepted, superseded in part by 0036 |
 | [0007](0007-onboarding.md) | Onboarding a new household | Accepted, superseded in part by 0036 and 0039 |
-| [0008](0008-tech-stack.md) | Tech stack and engineering principles | Accepted, superseded in part by 0025 |
+| [0008](0008-tech-stack.md) | Tech stack and engineering principles | Accepted, superseded in part by 0025 and 0045 |
 | [0009](0009-development-workflow-and-releases.md) | Development workflow, CI/CD and releases | Accepted, superseded in part by 0024 and 0027 |
 | [0010](0010-identity-invitations-and-childrens-accounts.md) | Identity, invitations and children's accounts | Accepted, superseded in part by 0028, 0029, 0030, 0033, 0035, 0037, 0039 and 0043 |
 | [0011](0011-accessibility-and-responsive-baseline.md) | Accessibility and responsive-first baseline | Accepted |
@@ -45,6 +45,7 @@
 | [0041](0041-your-own-tasks-in-your-calendar.md) | Your own tasks in your calendar | Accepted |
 | [0042](0042-dates-from-a-calendar-file.md) | A task's dates from a calendar file | Accepted |
 | [0043](0043-taking-an-account-over-takes-7-days.md) | Taking a child's account over takes 7 days | Accepted |
+| [0045](0045-no-number-on-the-apps-icon.md) | No number on the app's icon | Accepted |
 
 ## Planned
 
