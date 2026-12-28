@@ -1,149 +1,163 @@
-# ADR-0025: A public API, and apps that members connect
+# ADR-0025: A public API for your own tasks
 
-- **Status:** Draft
-- **Date:** 2026-10-08
+- **Status:** Accepted (2026-12-28, Jens)
+- **Date:** 2026-10-08, revised 2026-12-28
 - **Deciders:** Jens
-- **Related:** [ADR-0008](0008-tech-stack.md) §4, §8 (no public API in v1; authentication data stays
-  ours), [ADR-0023](0023-application-layer.md) §6 (a future API is an adapter),
-  [ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §4, §6, §8 (device sign-in, recent
-  sign-in, recovery), [ADR-0012](0012-privacy-and-data-protection.md) §2, §6, §8 (data, rights, who
-  receives it), [ADR-0014](0014-notifications-and-reminders.md) §2 (security notices),
-  [ADR-0017](0017-security-baseline.md) §2–§5 (authorisation, browser hardening, rate limits),
-  [ADR-0018](0018-household-safety.md) §5 (activity log), [ADR-0021](0021-self-hosted-edition.md) §5
-  (the self-hosted edition), [ADR-0026](0026-mcp-server.md) (AI assistants)
+- **Related:** [ADR-0006](0006-plan-lifecycle-and-completion.md) §4 (completing and undoing);
+  [ADR-0008](0008-tech-stack.md) §4, §8 (no public API in v1; authentication data stays ours);
+  [ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §6 (recent sign-in);
+  [ADR-0012](0012-privacy-and-data-protection.md) (personal data);
+  [ADR-0014](0014-notifications-and-reminders.md) §2 (security e-mails);
+  [ADR-0017](0017-security-baseline.md) §4–§5 (browser hardening, limits);
+  [ADR-0023](0023-application-layer.md) §1, §6 (an API is an adapter);
+  [ADR-0030](0030-recovery-codes-for-every-account.md) §2 (risky actions wait);
+  [ADR-0037](0037-a-weaker-way-in-never-opens-a-stronger-one.md) (every way in);
+  [ADR-0041](0041-your-own-tasks-in-your-calendar.md) (the calendar address, which this follows);
+  [ADR-0026](0026-mcp-server.md) (AI assistants)
+- **Supersedes:**
+  - in [ADR-0008](0008-tech-stack.md) §4, that there is no public API in v1;
+  - in [ADR-0017](0017-security-baseline.md) §4, that endpoints accept only same-origin requests, for
+    `/api/v1` and `/mcp` only (§4)
 
 ## Context
 
-Members will want their household in other tools: a home dashboard such as Home Assistant, a kitchen
-display, a script on a self-hosted instance, or an AI assistant ([ADR-0026](0026-mcp-server.md)).
-Today nothing can reach it: the only client is the app itself, signed in with a session cookie, and
-its endpoints accept same-origin requests only ([ADR-0017](0017-security-baseline.md) §4).
+People want their tasks in their own tools: a wall screen at home, Home Assistant, a small script, an AI
+assistant. Today only the app itself can reach them. The calendar address shows your tasks in a calendar,
+but only reads, and only calendars understand it.
 
-[ADR-0008](0008-tech-stack.md) §4 left a public API for later, and
-[ADR-0023](0023-application-layer.md) §6 decided its shape: another thin adapter over the same use
-cases, in its own ADR. This is that ADR. It fixes how an API and other apps' access work, so that
-nothing built before them closes a door. When they are built is the roadmap's call (PROC-6).
+[ADR-0008](0008-tech-stack.md) §4 left a public API for later, and [ADR-0023](0023-application-layer.md)
+§6 decided its shape: another thin adapter over the same use cases.
 
-The constraints are those of the earlier ADRs: authentication data stays in our database and no
-request leaves our servers to authenticate anyone ([ADR-0008](0008-tech-stack.md) §8), children's
-data is protected ([ADR-0012](0012-privacy-and-data-protection.md)), power in the household is
-visible ([ADR-0018](0018-household-safety.md) §5), and a self-hosted instance gets the free core
-([ADR-0021](0021-self-hosted-edition.md) §5).
+The first draft of this ADR made every instance an OAuth server, on which any app could register itself.
+Looked at again, that is a lot to build and keep safe before anyone has used it (Alternatives). The
+calendar address has since shown a smaller way: one secret that you make yourself, that does little, and
+that ends in the same places.
 
 ## Decision
 
-### 1. An API in the free core
+### 1. Three things, for your own tasks only
 
-- A versioned HTTP API under **`/api/v1`**, JSON in and out, served by the web app as a thin adapter:
-  each route builds a context for the acting member and calls one use case
-  ([ADR-0023](0023-application-layer.md) §1, §6; CODE-10). Permissions (CODE-11) and validation
-  (CODE-12) are the use cases' own, so an app can never do or see more than the member can in the app.
-- Errors are the use cases' error codes, never translated text or internal details
-  ([ADR-0017](0017-security-baseline.md) §3). A version only grows; a breaking change is a new
-  version. The API is documented with the core.
-- It is part of the **free core**: every instance, self-hosted included, on every plan
-  ([ADR-0013](0013-monetisation.md), [ADR-0021](0021-self-hosted-edition.md) §5). Until it ships, it
-  sits behind a release flag (CODE-20).
+A JSON API under **`/api/v1`**, on every instance, in the free core:
 
-### 2. Apps get access with OAuth 2.1, and only that
+| Request | What it does |
+|---|---|
+| `GET /api/v1/tasks` | Your own tasks in the published plans of this week and the next, in every household you belong to |
+| `PUT /api/v1/tasks/{id}/done` | Marks one of them done, by you |
+| `DELETE /api/v1/tasks/{id}/done` | Undoes that |
 
-- Each instance is an **OAuth 2.1 authorisation server** for its own API, running inside the app on
-  tables in its own database ([ADR-0008](0008-tech-stack.md) §8), built on the authentication
-  library's support for it rather than by hand. Nothing leaves our servers to authorise an app.
-- **Grants:** the authorisation code grant with PKCE (S256) for apps, and the **device authorisation
-  grant** (RFC 8628) for command-line tools and devices without a browser: the member approves the
-  request on a device that is signed in, like a new device
-  ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §4). No implicit, password or
-  client-credentials grant, and no personal access tokens or API keys.
-- **Any app can register itself** (dynamic client registration, RFC 7591), as AI assistants and
-  other MCP clients expect. Its redirect addresses must use HTTPS, or a loopback address for an app on
-  the member's own computer, and must match exactly.
-- **Tokens** are bearer tokens for the API's routes only. Access tokens last 1 hour. Refresh tokens
-  last 30 days and are replaced on every use; a refresh token used twice disconnects the app. Tokens
-  are stored only as hashes (SEC-7, [ADR-0017](0017-security-baseline.md) §4).
-- The server publishes its metadata (RFC 8414) and the API's protected-resource metadata (RFC 9728),
-  so clients can find what they need on their own.
+- A task has an id, its name, when it can be done and its household's name. As in the calendar, it
+  **never** has another member's name, points, balances or why you got it, and draft plans are left out.
+- **A key that only reads** (§2) gets exactly what the calendar shows: not whether or when a task was done.
+  Marking and undoing are refused for it. A key that may mark tasks done also gets whether each is open or
+  done by you, never when. For that key, a task that someone else did for you is left out.
+- Marking done is the same tap as in the app, with the same rules (ADR-0006 §4): it is credited to you
+  only. Undoing works for what you alone did and logged yourself, within the plan week. Doing either
+  twice changes nothing more.
+- Any other task, whoever's it is, gives the same "not found" as one that doesn't exist. So does a task in
+  a household that you left, or that is closed or paused.
+- Each route calls one use case, which decides what is allowed. Errors are the use cases' codes, never
+  translated text. A version only grows; a breaking change is a new version.
 
-### 3. Who connects an app, and what it gets
+### 2. An access key that you make yourself
 
-- **Adults only:** a member 18 or older connects apps to their own account. A child's account,
-  managed or their own from the consent age, can't
-  ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §7,
-  [ADR-0012](0012-privacy-and-data-protection.md)).
-- **The consent screen** shows the app's name and web address, says that this instance hasn't
-  checked the app, and lists in plain words what it asks for. The member chooses which of their
-  households the app can see. Approving needs a sign-in in the last 10 minutes, like approving a
-  device ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §6).
-- **Scopes**, each a set of use cases, the member's own powers only:
+On the security page you can make an **access key**, and paste it into your tool. The tool sends it in the
+`Authorization` header.
 
-  | Scope | What the app can do |
-  |---|---|
-  | `plan:read` | Read published plans, assignments and balances, as the member sees them |
-  | `completions:write` | Log completions, as the member may in the app ([ADR-0006](0006-plan-lifecycle-and-completion.md) §4) |
-  | `swaps:write` | Propose, answer and pick up swaps ([ADR-0002](0002-balance-ledger.md) §4–§5) |
-  | `availability:write` | Change the member's own availability and absences ([ADR-0005](0005-membership-and-availability.md) §2) |
+- You give it a name ("Kitchen screen") and choose what it may do. It only **reads**, unless you
+  choose that it may also **mark tasks done and undo that**. You can have up to 5.
+- It holds a random secret, shown once. We store only its **hash**, with the name, the choice and the day
+  it was made.
+- Making one needs a sign-in in the last 10 minutes, and waits during the 7 days after a recovery with a
+  code. The account gets a security e-mail, without the key.
+- An e-mail is easy to miss, so the app also shows a notice: on every device that is signed in, until it
+  was seen on that device. It leads to the security page, which lists the keys with their name, what each
+  may do, and from when until when it works.
+- It works until you end it on that page, and for **one year at most**, like a session (ADR-0037 §2). The
+  page shows until when.
+- It also ends whenever the calendar address does: when all other devices are signed out at once, by you,
+  by turning two-factor on, by a recovery or its undoing, or by a suspension. Unlike the address, it ends
+  when you **change your password** too. Signing out one device leaves it. The security page says all of
+  this. Deleting the account deletes it.
+- **A key is not a way into the account.** It opens the three requests above and nothing else: no page,
+  no settings, no sign-in, no export, and no head's or guardian's powers, whoever made it.
 
-  **Head powers** (the household's settings, members, tasks, publishing plans, corrections) have no
-  scope: an app can't use them, even for a head. A later ADR can add them.
-- **What an app sees** is what the member sees in the app ([ADR-0002](0002-balance-ledger.md) §6,
-  [ADR-0018](0018-household-safety.md) §3): published plans with the other members' names and tasks,
-  children's included. Nothing more: what is private in the app, such as others' burden answers or
-  e-mail addresses, is private to apps too.
+### 3. Who can have one
 
-### 4. The member stays in control
+Accounts of people **18 or older**, exactly as for the calendar address (ADR-0041 §3): a managed account
+only once its person is 18 **and** has taken it over. This is looked at on every request.
 
-- **The security page** lists the connected apps: name, address, scopes, households, when connected
-  and last used. Disconnecting one revokes its tokens at once.
-- **An e-mail** tells the member when an app is connected: which one, when, and how to disconnect it
-  if it wasn't them. Like the other security notices, it is always sent
-  ([ADR-0014](0014-notifications-and-reminders.md) §2).
-- **Every recovery** disconnects every app, as it ends all other sessions
-  ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §8). Deleting the account deletes
-  its apps' tokens and consents with it ([ADR-0012](0012-privacy-and-data-protection.md) §6).
-- **The activity log:** an action through an app that the log records anyway
-  ([ADR-0018](0018-household-safety.md) §5) carries the app's name, "… via Home Assistant". Nothing
-  is logged because an app did it that wouldn't be logged otherwise.
+Before the button, the page says in full:
 
-### 5. Safeguards
+- Whoever has the key can do what you chose.
+- The tool, and the company behind it, will know your tasks. That can be an AI company. It can be outside
+  Europe, where your data may be less well protected, and we have no contract with it.
+- An AI assistant acts on what it reads, and others in your household typed some of those task names. It
+  can get things wrong, so check what it did.
+- Use a key only in a tool of your own. In a work account, everyone there may be able to use it.
 
-- The API's routes take bearer tokens and never cookies, so they can accept requests from other
-  origins without weakening the same-origin rule of the app's own pages and endpoints
-  ([ADR-0017](0017-security-baseline.md) §4).
-- Requests are rate-limited per token and per IP address, generously enough for a dashboard that
-  refreshes every minute ([ADR-0017](0017-security-baseline.md) §5).
-- An app is a third party the **member** chooses to give data to, under their own consent; the
-  instance processes nothing for it. The data inventory and the list of who receives data say so
-  ([ADR-0012](0012-privacy-and-data-protection.md) §2, §8), and the export includes the member's
-  connected apps (§6).
+The button says that the person **agrees**, as for the calendar.
+
+### 4. Requests
+
+- The key is read from the header only, never from the address, and never appears in a log. These routes
+  don't look at cookies, and send no permission for other websites to call them from a browser.
+- A key that ended, never existed or belongs to a suspended account gives the same `401`. A household you
+  left, or that is closed or paused, is gone from the list at once. Answers are never cached.
+- No request, also not one that marks a task done, counts as using the account or opening the household
+  ([ADR-0012](0012-privacy-and-data-protection.md) §5).
+- The proxy limits requests, as everywhere ([ADR-0031](0031-the-proxy-limits-requests-in-general.md)).
+  Besides, the app allows **300 requests an hour for each key**, for the API and MCP together, and answers
+  `429` above that. The proxy can't tell keys apart, and a screen that asks every minute stays far below
+  it. Making a key has the calendar address's limit.
+
+### 5. Not in the first version
+
+- Other members' tasks, the household's plan, balances and points.
+- Marking a task done for someone else, or picking up someone else's.
+- Swaps, absences and availability.
+- Anything a head or guardian does.
+- Messages to your tool when something changes: it asks again.
+- Apps that connect with an "Allow" button instead of a key.
+
+Each needs an ADR of its own that says who asked for it.
 
 ## Alternatives considered
 
-- **Personal access tokens or API keys.** Simplest for a script, but a long-lived secret that gets
-  pasted into files and chats. The device grant serves scripts without one.
-- **Only apps the operator approves.** Safer, but every AI assistant and tool would wait for
-  approval, by hand on a self-hosted instance. A clear consent screen and an e-mail keep the member in
-  charge instead.
-- **A Plus feature.** A paywall on integrations would make the core less useful to self-hosters and
-  sell access to people's own data rather than convenience
-  ([ADR-0013](0013-monetisation.md)).
-- **Head powers through apps from the start.** Most useful to power users, and the most damage when a
-  token leaks.
-- **GraphQL.** Flexible, but harder to authorise field by field and to rate-limit; routes over use
-  cases map one to one.
-- **OAuth written by hand.** Security-critical; the library's support is tested and keeps the data in
-  our tables.
-- **Signing in with Google or Apple** is a different question, about how members sign in to us, and
-  conflicts with [ADR-0008](0008-tech-stack.md) §8. It isn't decided here.
+- **OAuth, with an "Allow" button.** Nicer for people who never want to see a key, and the only way in for
+  some assistants. But the authentication library has no OAuth server of its own any more. It is a
+  separate package, with about seven tables and close to thirty endpoints, most of which we would have to
+  close. Its access tokens can't be revoked in the usual set-up. Registering apps by themselves, which the
+  first draft relied on, is deprecated in the current MCP specification. What replaces it has our server
+  fetch a document from an address that the app names, while today it makes no outgoing request to let
+  anyone in (ADR-0008 §8). Worth it once people ask; keys can stay beside it.
+- **The device flow for scripts** (RFC 8628). The library's version stores its codes as they are, against
+  SEC-7, and gives a script nothing that a key doesn't.
+- **One key for each account**, like the calendar address. Ending the one on an old screen would then cut
+  off every other tool.
+- **Keys that never end.** A forgotten one would keep working for years.
+- **What you see in the app, others' tasks included.** More useful for a shared screen, but one member
+  would then send everyone's names and habits to a company the others didn't choose.
+- **A last-used date for each key.** Helps to spot one you forgot, but it is one more record of what
+  someone does. The name, the day it was made and the year's end are enough to begin with.
+- **A Plus feature.** It is people's own data, in their own tool.
 
 ## Consequences
 
-- When built: the authentication library's OAuth provider support, a new dependency (CODE-22), and
-  tables for apps, tokens and consents in the `auth` schema, whose pinned list the schema test then
-  updates ([ADR-0008](0008-tech-stack.md) §9, clarification).
-- [ADR-0014](0014-notifications-and-reminders.md) §2 gains a security notice, "an app was connected".
-- [ADR-0012](0012-privacy-and-data-protection.md) §2 and §8 gain the connected apps and their
-  consents; the privacy policy describes them (§9).
-- [ADR-0017](0017-security-baseline.md) §4's same-origin rule keeps applying to every route but the
-  API's, which take no cookies.
-- The API follows the use cases: a new use case is reachable through an app only once a scope covers
-  it.
+- **New personal data** (ADR-0012 §2): a key's hash, name, choice and day, account data on the basis of
+  the contract, kept until the key ends. With it go the devices on which its notice was seen, and the count
+  for the limit. *Download my data* lists the keys without the secret.
+- ADR-0012 §8 gains the tool a member chooses. The privacy policy says it before the flag goes on.
+- ADR-0014 §2 gains the security e-mail and the notice "an access key was made".
+- The leave page mentions the keys, as it does the calendar address.
+- No new dependency. One migration, for the keys and their notice.
+- Pull requests, all behind one release flag, off by default:
+
+  | | What | Size |
+  |---|---|---|
+  | 1 | Keys: the table, making, checking, limiting and ending them (§2) | Medium |
+  | 2 | `GET /api/v1/tasks`, on what the calendar already reads | Small |
+  | 3 | Marking done and undoing | Medium |
+  | 4 | The security page, the security e-mail and the notice, the export and the leave page, in every language | Large |
+  | 5 | The documentation of the API, and the privacy policy's text | Small |
+
+  The MCP server comes after these ([ADR-0026](0026-mcp-server.md)).
