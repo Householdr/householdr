@@ -15,6 +15,7 @@ import { can, householdDate, type RuleAgainst } from '@householdr/domain';
 import { and, eq } from 'drizzle-orm';
 import * as v from 'valibot';
 import { isCurrentMember } from '../households/former-members';
+import { onlyMemberOf } from '../households/household-of-one';
 import type { HouseholdContext } from '../households/membership';
 import { householdBurdens } from '../burdens/household-burdens';
 import { notifyPlanChanged } from '../notifications/notify';
@@ -23,13 +24,13 @@ import { rulesAgainst } from '../tasks/rules-against';
 import { loggedTaskName, taskNameOf, type TaskName } from '../tasks/task-name';
 
 /**
- * What moving sends (CODE-12): the assignment, the version of it the head saw, to whom, and whether
- * they were warned that a rule of the task is against it and go ahead.
+ * What moving sends (CODE-12): the assignment, the version of it the head saw, to whom, or null for
+ * nobody, and whether they were warned that a rule of the task is against it and go ahead.
  */
 const moveInput = v.object({
   assignment: v.pipe(v.string(), v.uuid()),
   version: v.pipe(v.number(), v.integer(), v.minValue(1)),
-  member: v.pipe(v.string(), v.uuid()),
+  member: v.nullable(v.pipe(v.string(), v.uuid())),
   despiteRule: v.optional(v.boolean(), false),
 });
 
@@ -41,7 +42,10 @@ type MoveAssignmentResult =
   | { ok: false; error: 'invalid' }
   /** No such assignment, or no such member, in the household. */
   | { ok: false; error: 'not-found' }
-  /** Done already, or in a plan whose week is over: it stays as it is. */
+  /**
+   * Done already, or in a plan whose week is over: it stays as it is. For nobody, also when its plan
+   * is published, or the household has one member.
+   */
   | { ok: false; error: 'not-movable' }
   /** It changed since the head saw it (ADR-0019 §5). */
   | { ok: false; error: 'conflict' }
@@ -57,6 +61,9 @@ type MoveAssignmentResult =
  * §5), and both are told their plan changed (ADR-0014 §2, clarification); one in a draft isn't
  * either, as only heads see a draft (ADR-0006 §2, clarification). To someone the task's rules keep
  * it from, only once the head was warned and goes ahead (ADR-0001 §7, clarification).
+ *
+ * To nobody, it is taken away from everyone, in a draft only, and drafting that again leaves it so
+ * (ADR-0006 §2, clarification).
  */
 export async function moveAssignment(
   context: HouseholdContext,
@@ -90,37 +97,42 @@ export async function moveAssignment(
       .innerJoin(occurrences, eq(occurrences.id, assignments.occurrenceId))
       .innerJoin(tasks, eq(tasks.id, occurrences.taskId))
       .where(eq(assignments.id, assignment));
-    // Only to someone still in the household (ADR-0005 §4).
-    const [target] = await tx
-      .select({ id: members.id })
-      .from(members)
-      .where(and(eq(members.id, member), isCurrentMember));
-    if (!row || !target) return { ok: false, error: 'not-found' };
+    // Only to someone still in the household (ADR-0005 §4), or nobody.
+    const known = member === null || (await isInHousehold(tx, member));
+    if (!row || !known) return { ok: false, error: 'not-found' };
     const published = row.planStatus === 'published';
     if (!(published ? mayReassign : mayDraft)) return { ok: false, error: 'not-allowed' };
     const today = householdDate(context.clock.now(), calendar.timeZone);
     const over = Temporal.PlainDate.compare(today, Temporal.PlainDate.from(row.weekEnd)) >= 0;
     if (row.status !== 'open' || over) return { ok: false, error: 'not-movable' };
+    if (member === null && (published || (await onlyMemberOf(tx)) !== undefined)) {
+      return { ok: false, error: 'not-movable' };
+    }
     if (row.version !== version) return { ok: false, error: 'conflict' };
     // Moving it to whoever has it changes nothing (CODE-19).
     if (row.memberId === member) return { ok: true };
-    const rule = (await rulesAgainst(tx))(row.taskId, member, row.weekStart);
-    if (rule && !despiteRule) return { ok: false, error: 'against-rule', rule };
-    const burdenOf = await householdBurdens(tx, today);
+    if (member !== null) {
+      const rule = (await rulesAgainst(tx))(row.taskId, member, row.weekStart);
+      if (rule && !despiteRule) return { ok: false, error: 'against-rule', rule };
+    }
     const moved = await tx
       .update(assignments)
       .set({
-        memberId: member,
-        cost: row.duration * burdenOf(row.taskId, member),
-        reason: 'assigned by head',
-        unassignedCause: null,
+        ...(member === null
+          ? { memberId: null, cost: null, reason: null, unassignedCause: 'unassigned by head' }
+          : {
+              memberId: member,
+              cost: row.duration * (await householdBurdens(tx, today))(row.taskId, member),
+              reason: 'assigned by head',
+              unassignedCause: null,
+            }),
         unlistedOn: null,
         version: nextVersion(assignments),
       })
       .where(atVersion(assignments, assignment, version))
       .returning({ id: assignments.id });
     if (moved.length === 0) return { ok: false, error: 'conflict' };
-    if (published) {
+    if (published && member !== null) {
       await logMove(tx, context, { from: row.memberId, to: member, task: taskNameOf(row) });
       const changes = [row.memberId, member].flatMap((changed) =>
         changed === null ? [] : [{ member: changed, assignment }],
@@ -139,6 +151,15 @@ export async function moveAssignment(
     await announceChange(tx, published ? 'plan' : 'draft', context.member.id);
     return { ok: true };
   });
+}
+
+/** Whether `member` is in the household now. */
+async function isInHousehold(tx: Transaction, member: string) {
+  const [found] = await tx
+    .select({ id: members.id })
+    .from(members)
+    .where(and(eq(members.id, member), isCurrentMember));
+  return found !== undefined;
 }
 
 /**

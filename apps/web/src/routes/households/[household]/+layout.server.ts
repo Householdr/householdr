@@ -18,7 +18,7 @@ export const load = (async ({ locals }) => {
   const { flags, membership } = locals;
   if (!membership) return { alone: false, menu: flags.onboarding, setup: null };
   const { db, clock } = await authContext();
-  const alone = flags['household-of-one'] && (await livesAlone({ db, clock, ...membership }));
+  const alone = await livesAlone({ db, clock, ...membership });
   if (!flags.onboarding || membership.member.role !== 'head') {
     return { alone, menu: flags.onboarding, setup: null };
   }

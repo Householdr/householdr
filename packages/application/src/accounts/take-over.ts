@@ -5,11 +5,12 @@ import {
   guardianRequests,
   households,
   inHousehold,
+  takeOvers,
   type Database,
   type Transaction,
 } from '@householdr/db';
 import { hasConsentAgeOn, householdDate } from '@householdr/domain';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { keepPreferences } from '../notifications/preferences';
 import { planningOf } from '../plans/planning';
 import type { Clock } from '../ports';
@@ -52,6 +53,46 @@ export async function mayTakeOver(
     if (!hasConsentAgeOn(born, today, household.country)) return null;
   }
   return 'child';
+}
+
+/** How long taking a child's account over takes, from the moment they confirm their address (ADR-0043). */
+export const takeOverTime = Temporal.Duration.from({ hours: 7 * 24 });
+
+/** When a child who takes `account` over confirmed their address, or null while nobody does (ADR-0043). */
+export async function takeOverStarted(
+  db: Database | Transaction,
+  account: string,
+): Promise<Temporal.Instant | null> {
+  const [open] = await db
+    .select({ startedAt: takeOvers.startedAt })
+    .from(takeOvers)
+    .where(eq(takeOvers.accountId, account));
+  return open ? Temporal.Instant.fromEpochMilliseconds(open.startedAt.getTime()) : null;
+}
+
+/** The day on which one that started at `started` takes effect, as `YYYY-MM-DD` in UTC. */
+export const takeOverDay = (started: Temporal.Instant): string =>
+  householdDate(started.add(takeOverTime), 'UTC').toString();
+
+/**
+ * The day on which `account` becomes the child's own, as `YYYY-MM-DD`, or null while they don't take
+ * it over (ADR-0043 §1). Nobody is ever told the new address by this.
+ */
+export async function takesOverOn(db: Database, account: string): Promise<string | null> {
+  const started = await takeOverStarted(db, account);
+  return started && takeOverDay(started);
+}
+
+/** Whether the app still has to tell the child of `account` that it ended (ADR-0043 §4). */
+export async function takeOverEnded(db: Database, account: string): Promise<boolean> {
+  return (
+    (await db.$count(accounts, and(eq(accounts.id, account), eq(accounts.takeOverEnded, true)))) > 0
+  );
+}
+
+/** The child of `account`, which is their own, has seen that it ended. */
+export async function sawTakeOverEnd({ db }: { db: Database }, account: string): Promise<void> {
+  await db.update(accounts).set({ takeOverEnded: false }).where(eq(accounts.id, account));
 }
 
 /**

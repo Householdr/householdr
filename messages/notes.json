@@ -2442,6 +2442,10 @@
     "note": "Why nobody has a task, for heads: whoever had the task it goes with isn't available (ADR-0001 §7, clarification).",
     "needsReview": ["nl"]
   },
+  "plan.cause.unassigned-by-head": {
+    "note": "Why nobody has a task, for heads: a head chose Nobody for it in the draft (ADR-0006 §2, clarification).",
+    "needsReview": ["nl"]
+  },
   "plan.back": {
     "note": "Link from the plan back to the household's page. {household} is the household's name.",
     "needsReview": ["nl"]
@@ -4222,6 +4226,10 @@
     "note": "Heading of the list of members a head can give a task to.",
     "needsReview": ["nl"]
   },
+  "plan.move-nobody": {
+    "note": "Last choice in the list of members a head can give a task of a draft plan to: it is taken away from everyone (ADR-0006 §2).",
+    "needsReview": ["nl"]
+  },
   "plan.move-button": {
     "note": "Button that gives the task to the member chosen.",
     "needsReview": ["nl"]
@@ -4232,6 +4240,10 @@
   },
   "plan.moved": {
     "note": "Status once a head moved a task to someone else. {task} is the task's name.",
+    "needsReview": ["nl"]
+  },
+  "plan.unassigned-now": {
+    "note": "Status once a head took a task of a draft plan away from everyone. {task} is the task's name.",
     "needsReview": ["nl"]
   },
   "plan.move-failed": {
@@ -6110,6 +6122,10 @@
     "note": "On the page to delete a former member's profile.",
     "needsReview": ["nl"]
   },
+  "delete-former.logged-alone": {
+    "note": "As delete-former.logged, for someone who lives alone (ADR-0036 §2).",
+    "needsReview": ["nl"]
+  },
   "delete-former.guarded": {
     "note": "Like profile.guarded, for a former member, who isn't named. Shown instead of the button.",
     "needsReview": ["nl"]
@@ -6356,6 +6372,10 @@
   },
   "privacy.read": {
     "note": "Link to the instance's own privacy policy, where someone signs up or creates their account, and on the account page (ADR-0012 §9).",
+    "needsReview": ["nl"]
+  },
+  "accessibility.read": {
+    "note": "Link to the accessibility statement of whoever runs this Householdr: how accessible it is, what isn't yet, and how to report a problem (ADR-0011 §9).",
     "needsReview": ["nl"]
   },
   "contact.ask": {
@@ -7418,6 +7438,38 @@
     "note": "Under the choice of a language, on the sign-in page and on the account page. “This” is the language someone chooses there.",
     "needsReview": ["nl"]
   },
+  "theme.title": {
+    "note": "Heading on the account page of the choice between light and dark colours (ADR-0011 §3).",
+    "needsReview": ["nl"]
+  },
+  "theme.choose": {
+    "note": "Above the three choices: theme.system, theme.light and theme.dark. It is kept for this browser only.",
+    "needsReview": ["nl"]
+  },
+  "theme.system": {
+    "note": "First choice under theme.choose: the app is light or dark as the phone or computer is.",
+    "needsReview": ["nl"]
+  },
+  "theme.light": {
+    "note": "Choice under theme.choose: dark text on a light background, whatever the device is set to.",
+    "needsReview": ["nl"]
+  },
+  "theme.dark": {
+    "note": "Choice under theme.choose: light text on a dark background, whatever the device is set to.",
+    "needsReview": ["nl"]
+  },
+  "theme.cookie": {
+    "note": "Under the three choices of theme.choose. It names theme.light and theme.dark. The first choice keeps no cookie.",
+    "needsReview": ["nl"]
+  },
+  "theme.save": {
+    "note": "Button that saves the choice between light, dark and as the device is set.",
+    "needsReview": ["nl"]
+  },
+  "theme.saved": {
+    "note": "Status once the choice between light, dark and as the device is set was saved.",
+    "needsReview": ["nl"]
+  },
   "account.country-hint": {
     "note": "Under the country next to the language on the account page: it decides the conventions only, not where a household is.",
     "needsReview": ["nl"]
@@ -7996,6 +8048,186 @@
   },
   "household.linked": {
     "note": "Status on the household’s page after linking a child’s account.",
+    "needsReview": ["nl"]
+  },
+  "take-over.wait": {
+    "note": "For a child, on the security page and on the page that confirms it, before anything starts (ADR-0043 §1).",
+    "needsReview": ["nl"]
+  },
+  "take-over.worried": {
+    "note": "After take-over.wait and take-over.open. A link to write follows, or a sentence that says the same.",
+    "needsReview": ["nl"]
+  },
+  "take-over.after-wait": {
+    "note": "Above the list of what changes for a child.",
+    "needsReview": ["nl"]
+  },
+  "take-over.next-by-email": {
+    "note": "In the list of what changes, for a child.",
+    "needsReview": ["nl"]
+  },
+  "take-over.started": {
+    "note": "Status after confirming. A link to the security page follows, where it can be stopped.",
+    "needsReview": ["nl"]
+  },
+  "take-over.see": {
+    "note": "Link to the security page, after take-over.started and take-over.notice.",
+    "needsReview": ["nl"]
+  },
+  "take-over.notice": {
+    "note": "On every page of a child whose account becomes their own. take-over.see follows.",
+    "needsReview": ["nl"]
+  },
+  "take-over.open": {
+    "note": "On the child’s security page. It doesn’t show the address (ADR-0043 §1).",
+    "needsReview": ["nl"]
+  },
+  "take-over.open-stop": {
+    "note": "Above the button take-over.stop.",
+    "needsReview": ["nl"]
+  },
+  "take-over.stop": {
+    "note": "Button. It stops the account from becoming the child’s own.",
+    "needsReview": ["nl"]
+  },
+  "take-over.stopped": {
+    "note": "Status after take-over.stop.",
+    "needsReview": ["nl"]
+  },
+  "take-over.not-open": {
+    "note": "Status after take-over.stop, when it had ended just before.",
+    "needsReview": ["nl"]
+  },
+  "stop-take-over.page-title": {
+    "note": "Title of the page that the link to stop it opens, for whoever reads the new address. They needn’t be signed in.",
+    "needsReview": ["nl"]
+  },
+  "stop-take-over.title": {
+    "note": "Heading of that page.",
+    "needsReview": ["nl"]
+  },
+  "stop-take-over.intro": {
+    "note": "The reader is the child, or someone else whose address was used.",
+    "needsReview": ["nl"]
+  },
+  "stop-take-over.done": {
+    "note": "Status after the button take-over.stop on that page.",
+    "needsReview": ["nl"]
+  },
+  "stop-take-over.gone": {
+    "note": "Status on that page.",
+    "needsReview": ["nl"]
+  },
+  "children.taking-over": {
+    "note": "On the guardians’ page, at a child’s account (ADR-0043 §3, §5).",
+    "needsReview": ["nl"]
+  },
+  "children.not-while-taking-over": {
+    "note": "Instead of what a guardian could do: delete the account, change the birth date or agree to a request about either.",
+    "needsReview": ["nl"]
+  },
+  "email.take-over-started.subject": {
+    "note": "To the child’s own address. If someone else used that address, the last paragraphs are for them.",
+    "needsReview": ["nl"]
+  },
+  "email.take-over-started.done": {
+    "note": "ADR-0043 §4: what the new address, the child or a guardian is told.",
+    "needsReview": ["nl"]
+  },
+  "email.take-over-started.next": {
+    "note": "ADR-0043 §4: what the new address, the child or a guardian is told.",
+    "needsReview": ["nl"]
+  },
+  "email.take-over-started.not-you": {
+    "note": "ADR-0043 §4: what the new address, the child or a guardian is told.",
+    "needsReview": ["nl"]
+  },
+  "email.take-over.worried": {
+    "note": "A link to write follows, if the instance has one.",
+    "needsReview": ["nl"]
+  },
+  "email.take-over-ended.subject": {
+    "note": "ADR-0043 §4: what the new address, the child or a guardian is told.",
+    "needsReview": ["nl"]
+  },
+  "email.take-over-ended.done": {
+    "note": "It never says why (ADR-0043 §4).",
+    "needsReview": ["nl"]
+  },
+  "email.take-over-ended.again": {
+    "note": "ADR-0043 §4: what the new address, the child or a guardian is told.",
+    "needsReview": ["nl"]
+  },
+  "email.took-over.subject": {
+    "note": "To the child’s own address.",
+    "needsReview": ["nl"]
+  },
+  "email.took-over.request": {
+    "note": "ADR-0043 §4: what the new address, the child or a guardian is told.",
+    "needsReview": ["nl"]
+  },
+  "email.took-over.action": {
+    "note": "ADR-0043 §4: what the new address, the child or a guardian is told.",
+    "needsReview": ["nl"]
+  },
+  "email.took-over.expiry": {
+    "note": "The words in quotes are those of sign-in.forgot-password.",
+    "needsReview": ["nl"]
+  },
+  "email.took-over.not-you": {
+    "note": "ADR-0043 §4: what the new address, the child or a guardian is told.",
+    "needsReview": ["nl"]
+  },
+  "email.child-takes-over.subject": {
+    "note": "ADR-0043 §4: what the new address, the child or a guardian is told.",
+    "needsReview": ["nl"]
+  },
+  "email.child-takes-over.done": {
+    "note": "It names neither the child nor a household, nor the address (ADR-0043 §4).",
+    "needsReview": ["nl"]
+  },
+  "email.child-takes-over.next": {
+    "note": "ADR-0043 §4: what the new address, the child or a guardian is told.",
+    "needsReview": ["nl"]
+  },
+  "email.child-take-over-ended.subject": {
+    "note": "ADR-0043 §4: what the new address, the child or a guardian is told.",
+    "needsReview": ["nl"]
+  },
+  "email.child-take-over-ended.done": {
+    "note": "It never says why (ADR-0043 §4).",
+    "needsReview": ["nl"]
+  },
+  "email.child-take-over-ended.again": {
+    "note": "ADR-0043 §4: what the new address, the child or a guardian is told.",
+    "needsReview": ["nl"]
+  },
+  "push.take-over-started": {
+    "note": "To a child, on every device of theirs.",
+    "needsReview": ["nl"]
+  },
+  "push.take-over-ended": {
+    "note": "To a child, on every device of theirs.",
+    "needsReview": ["nl"]
+  },
+  "push.child-takes-over": {
+    "note": "ADR-0043 §4: what the new address, the child or a guardian is told.",
+    "needsReview": ["nl"]
+  },
+  "push.child-take-over-ended": {
+    "note": "ADR-0043 §4: what the new address, the child or a guardian is told.",
+    "needsReview": ["nl"]
+  },
+  "guardian-requests.taking-over": {
+    "note": "Status after agreeing to a request about a child’s account (ADR-0043 §5).",
+    "needsReview": ["nl"]
+  },
+  "take-over.ended": {
+    "note": "Above every page of a child, until they have seen it (ADR-0043 §4). Never says who stopped it.",
+    "needsReview": ["nl"]
+  },
+  "take-over.ended-seen": {
+    "note": "Button that takes away take-over.ended.",
     "needsReview": ["nl"]
   }
 }

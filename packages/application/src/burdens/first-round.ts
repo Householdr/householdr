@@ -74,7 +74,7 @@ export async function firstRounds(
   }
   return inHousehold(context.db, context.householdId, async (tx) => {
     // Offered once there is someone to divide with (ADR-0036 §5).
-    if ((await onlyMemberOf(tx, context.flags)) !== undefined) {
+    if ((await onlyMemberOf(tx)) !== undefined) {
       return { offered: false, children: [] };
     }
     const { next } = await roundOf(tx, context, self.id);

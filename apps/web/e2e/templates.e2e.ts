@@ -213,6 +213,7 @@ for (const javaScriptEnabled of [true, false]) {
     }) => {
       await accounts.addSecondFactor(account.email);
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
+      await accounts.addProfile(id, 'Kim');
       await signIn(page, account, `/households/${id}`);
       await page.goto(`/households/${id}/tasks/catalogue`);
       await untickAll(page);

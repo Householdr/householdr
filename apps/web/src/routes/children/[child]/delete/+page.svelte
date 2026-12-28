@@ -45,6 +45,8 @@
     </AskGuardians>
   {:else if data.refused === 'by-operator'}
     <p>{m['child-deletion.by-operator']()}</p>
+  {:else if data.refused === 'taking-over'}
+    <p class="wrap-anywhere">{m['children.not-while-taking-over']({ name })}</p>
   {:else}
     <!-- A new summary for every attempt, so it takes the focus again. -->
     {#key form}
