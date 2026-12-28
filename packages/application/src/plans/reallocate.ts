@@ -38,7 +38,7 @@ import { fairPortions } from './fair-portions';
 import { linkPartners } from './link-partners';
 import { ownDaysIn } from './own-days';
 import { awayIn, type Planning } from './planning';
-import { rotationOf } from './rotation';
+import { hadTwiceOf } from './rotation';
 
 // Re-allocation after publishing (ADR-0006 §3): the normal allocator on some occurrences of a
 // published plan only, with the week's current loads as its starting point.
@@ -209,7 +209,7 @@ async function reallocateIn(
 
   const zoned = (at: Date) =>
     Temporal.Instant.fromEpochMilliseconds(at.getTime()).toZonedDateTimeISO(timeZone);
-  const daysOf = planning.ownDays ? await ownDaysIn(tx, week, timeZone) : () => undefined;
+  const daysOf = await ownDaysIn(tx, week, timeZone);
   const unassign: { id: string; cause: UnassignedCause }[] = [];
   const planned = rows.map((row) => {
     const date = Temporal.PlainDate.from(row.date);
@@ -339,7 +339,8 @@ async function reallocateIn(
  * their fair portion as it now stands, which one who joined after the plan was drafted at
  * `draftedAt` has none of (ADR-0002 §1, clarification); a child's birth date; their balance as the
  * draft caught up on it, settled up to the week before last (ADR-0002 §3, clarification); and which
- * of the tasks `inPlan`, one for each occurrence that is work of the week, they had in earlier plans.
+ * of the tasks `inPlan`, one for each occurrence that is work of the week, they had the last two times
+ * (ADR-0040 §1).
  * Their loads are the caller's.
  */
 async function membersOf(
@@ -352,7 +353,7 @@ async function membersOf(
   const portions = await fairPortions(tx, planning.calendar, week, away, { draftedAt });
   const lastWeekStart = planWeek(week.start.subtract({ days: 1 }), planning.calendar).start;
   const balances = await balancesOf(tx, { before: lastWeekStart });
-  const rotation = await rotationOf(tx, week, inPlan, planning);
+  const hadTwice = await hadTwiceOf(tx, week, inPlan);
   return portions.map(({ id, birthDate, availability, fairFraction }) => ({
     id,
     fairFraction,
@@ -360,6 +361,6 @@ async function membersOf(
     ...(birthDate === undefined ? {} : { birthDate }),
     balance: balances.get(id) ?? 0,
     load: 0,
-    ...rotation(id),
+    hadTwice: hadTwice(id),
   }));
 }

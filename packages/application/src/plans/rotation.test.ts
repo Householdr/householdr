@@ -24,8 +24,8 @@ const [week1, week2, week3] = ['2026-10-12', '2026-10-19', '2026-10-26'] as cons
 const reason = 'someone else had it twice';
 
 /** Robin and Alex, with Robin so far behind that every task goes to Robin but for a rule. */
-const household = async (on = true) => {
-  const h = await plannedHousehold(db, { released: { 'not-three-times': on } });
+const household = async () => {
+  const h = await plannedHousehold(db);
   await h.correction(h.robin, -5000);
   return h;
 };
@@ -108,15 +108,6 @@ describe('drafting a plan (ADR-0040 §1)', () => {
     expect(await whoHas(h, week3)).toEqual([['Alex', reason]]);
   });
 
-  it('changes nothing until it is released (CODE-20)', async () => {
-    const h = await household(false);
-    await h.task('Vacuum', 30, 'weekly', '2026-10-14');
-    await had(h, week1, h.robin);
-    await had(h, week2, h.robin);
-    await drafted(h, week3);
-    expect(await whoHas(h, week3)).toEqual([['Robin', expect.not.stringMatching(reason)]]);
-  });
-
   it('counts who had it in the end, after a swap', async () => {
     const h = await household();
     await h.task('Vacuum', 30, 'weekly', '2026-10-14');
@@ -182,20 +173,16 @@ describe('drafting a plan (ADR-0040 §1)', () => {
 
 describe('a plan already made (ADR-0040 §1, ADR-0006 §3)', () => {
   it('gives what someone can’t do to someone who didn’t have it the last two times', async () => {
-    for (const released of [true, false]) {
-      const h = await household(released);
-      await withSam(h);
-      await h.task('Vacuum', 30, 'weekly', '2026-10-14');
-      await had(h, week1, h.robin);
-      await had(h, week2, h.robin);
-      await had(h, week3, h.alex);
-      on(h, week3);
-      const report = { member: h.alex, lastDay: '2026-11-01' };
-      expect(await reportUnavailable(h.adult, report)).toEqual({ ok: true });
-      expect(await whoHas(h, week3)).toEqual([
-        [released ? 'Sam' : 'Robin', 're-allocated: member unavailable'],
-      ]);
-    }
+    const h = await household();
+    await withSam(h);
+    await h.task('Vacuum', 30, 'weekly', '2026-10-14');
+    await had(h, week1, h.robin);
+    await had(h, week2, h.robin);
+    await had(h, week3, h.alex);
+    on(h, week3);
+    const report = { member: h.alex, lastDay: '2026-11-01' };
+    expect(await reportUnavailable(h.adult, report)).toEqual({ ok: true });
+    expect(await whoHas(h, week3)).toEqual([['Sam', 're-allocated: member unavailable']]);
   });
 
   it('gives what a leaver had to someone who didn’t have it the last two times', async () => {

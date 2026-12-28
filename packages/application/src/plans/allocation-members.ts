@@ -3,7 +3,7 @@ import { planWeek, type Absence, type AllocationMember, type PlanWeek } from '@h
 import { balancesOf } from '../ledger/balances';
 import { fairPortions } from './fair-portions';
 import type { Planning } from './planning';
-import { rotationOf } from './rotation';
+import { hadTwiceOf } from './rotation';
 
 // The members as the allocator sees them, for drafting a week and for allocating into a plan.
 
@@ -11,7 +11,8 @@ import { rotationOf } from './rotation';
  * The members as the allocator sees them (ADR-0001 §6–§7): their fair portion of the week, over
  * the days the household is at home (ADR-0005 §5); a child's birth date; their balance, which the
  * plan catches up on (ADR-0002 §3), as settled up to the week before last; and which
- * of the tasks `inPlan`, one for each occurrence that is work of the week, they had in earlier plans.
+ * of the tasks `inPlan`, one for each occurrence that is work of the week, they had the last two times
+ * (ADR-0040 §1).
  */
 export async function membersOf(
   tx: Transaction,
@@ -25,7 +26,7 @@ export async function membersOf(
   // counts from the draft after (ADR-0002 §3, clarification).
   const lastWeekStart = planWeek(week.start.subtract({ days: 1 }), planning.calendar).start;
   const balances = await balancesOf(tx, { before: lastWeekStart });
-  const rotation = await rotationOf(tx, week, inPlan, planning);
+  const hadTwice = await hadTwiceOf(tx, week, inPlan);
   return portions.map(({ id, birthDate, availability, fairFraction }) => ({
     id,
     fairFraction,
@@ -33,6 +34,6 @@ export async function membersOf(
     ...(birthDate === undefined ? {} : { birthDate }),
     balance: balances.get(id) ?? 0,
     load: 0,
-    ...rotation(id),
+    hadTwice: hadTwice(id),
   }));
 }
