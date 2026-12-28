@@ -3,7 +3,7 @@ import { isHouseholdOfOne } from '@householdr/domain';
 import { defaultFlags } from '../flags/values';
 import type { Flags } from '../ports';
 import { isCurrentMember } from './former-members';
-import type { HouseholdContext } from './membership';
+import type { HouseholdContext } from './context';
 
 /**
  * The household's only member now, while it is a household of one: worked out each time and stored
