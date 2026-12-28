@@ -18,12 +18,15 @@ import { completeOccurrence } from '../completions/complete-occurrence';
 import { undoCompletion } from '../completions/undo-completion';
 import { addAdult } from '../households/add-adult';
 import type { HouseholdContext } from '../households/context';
+import { removeMember } from '../households/remove-member';
 import { draftPlan } from '../plans/draft-plan';
 import { moveAssignment } from '../plans/move-assignment';
 import { publishPlan } from '../plans/publish-plan';
 import { answerSwap, proposeSwap } from '../plans/swaps';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
 import { viewPlan } from '../plans/view-plan';
+import type { Flags } from '../ports';
+import { settableFlags } from '../testing';
 import { reportUnavailable } from '../availability/unavailability';
 import { changeShare } from '../shares/shares';
 import { householdBalances } from './balances';
@@ -107,11 +110,11 @@ const everyoneDoesTheirs = async (h: PlannedHousehold, skips: Record<string, num
 };
 
 /** Settles `week` as the scheduler, once week 2 has begun unless the clock is later. */
-const settle = async (h: PlannedHousehold, week = week1) => {
+const settle = async (h: PlannedHousehold, week = week1, flags: Flags = settableFlags()) => {
   if (Temporal.Instant.compare(h.clock.now(), Temporal.Instant.from(week2Begins)) < 0) {
     at(h, week2Begins);
   }
-  return settlePlanWeek(h.scheduler, { week });
+  return settlePlanWeek({ ...h.scheduler, flags }, { week });
 };
 
 /** What settling `week` changed each member's balance by, by name, as stored. */
@@ -400,7 +403,7 @@ describe('settlePlanWeek (ADR-0002 §1, §7)', () => {
   it('is the scheduler’s alone, and refuses what isn’t a day (CODE-12)', async () => {
     const h = await household();
     at(h, week2Begins);
-    expect(await settlePlanWeek(h.head, { week: week1 })).toEqual({
+    expect(await settlePlanWeek({ ...h.head, flags: settableFlags() }, { week: week1 })).toEqual({
       ok: false,
       error: 'not-allowed',
     });
@@ -408,6 +411,68 @@ describe('settlePlanWeek (ADR-0002 §1, §7)', () => {
       ok: false,
       error: 'invalid',
     });
+  });
+});
+
+describe('settling a week by what was done (ADR-0040 §2)', () => {
+  const flags = settableFlags({ 'owed-by-done': true });
+  const sum = (changed: Record<string, number>) =>
+    Object.values(changed).reduce((total, change) => total + change, 0);
+
+  it('shares a skipped task between everyone, by what was done', async () => {
+    const h = await household();
+    // Alex skips two of their four tasks of 20 points: 40 of the 160.
+    await everyoneDoesTheirs(h, { Alex: 2 });
+    await settle(h, week1, flags);
+    const changed = await changes(h);
+    expect(changed.Robin).toBeCloseTo(20, 9);
+    expect(changed.Alex).toBeCloseTo(-20, 9);
+  });
+
+  it('changes no balance for a week in which nobody did anything', async () => {
+    const h = await household();
+    expect(await settle(h, week1, flags)).toEqual({ ok: true, settled: true });
+    expect(await changes(h)).toEqual({ Robin: 0, Alex: 0 });
+  });
+
+  it('settles each week by one rule, whatever the flag does afterwards', async () => {
+    const h = await household();
+    await everyoneDoesTheirs(h, { Alex: 2 });
+    await settle(h);
+    // Week 1 stays as it was settled, also when it is settled again.
+    await settle(h, week1, flags);
+    expect(await changes(h)).toMatchObject({ Alex: -40 });
+    await planned(h, week2);
+    for (const occurrence of await openFor(h, 'Robin', week2)) await complete(h.head, occurrence);
+    at(h, '2026-10-25T23:00:00Z');
+    await settle(h, week2, flags);
+    await settle(h, week2);
+    expect(sum(await changes(h))).toBeCloseTo(-40, 9);
+    const second = await changes(h, week2);
+    expect(second.Robin).toBeGreaterThan(0);
+    expect(sum(second)).toBeCloseTo(0, 9);
+  });
+
+  it('lets someone who joined after the draft owe nothing, and the others their part of what they did', async () => {
+    const h = await household();
+    const added = await addAdult(h.head, { name: 'Sam' });
+    if (!added.ok) throw new Error(added.error);
+    const [bins] = await openFor(h, 'Robin');
+    await complete(h.head, bins ?? '', [added.memberId]);
+    await settle(h, week1, flags);
+    const changed = await changes(h);
+    expect(changed.Sam).toBeCloseTo(20, 9);
+    expect(changed.Robin).toBeCloseTo(-10, 9);
+    expect(changed.Alex).toBeCloseTo(-10, 9);
+  });
+
+  it('changes no balance for a week in which nobody had a fair portion', async () => {
+    const h = await household();
+    await everyoneDoesTheirs(h, { Alex: 2 });
+    await h.absent(h.robin, week1, '2026-10-18');
+    await h.absent(h.alex, week1, '2026-10-18');
+    await settle(h, week1, flags);
+    expect(await changes(h)).toEqual({ Robin: 0, Alex: 0 });
   });
 });
 
@@ -465,13 +530,13 @@ describe('settling a week with a swap (ADR-0002 §1, §5)', () => {
    * what that changed each balance by, beside the same week without a swap, in which the three with
    * equal shares would each have done what the plan gave them.
    */
-  const changedBy = async (h: Three, swapping: () => Promise<void>) => {
+  const changedBy = async (h: Three, swapping: () => Promise<void>, flags?: Flags) => {
     const without: Record<string, number> = { Sam: 0, ...(await loads(h, week1)) };
     const owed = Object.values(without).reduce((sum, points) => sum + points, 0) / 3;
     await swapping();
     await everyoneDoesTheirs(h);
     for (const occurrence of await openFor(h, 'Sam')) await complete(h.head, occurrence, [h.sam]);
-    await settle(h);
+    await settle(h, week1, flags);
     const changed = await changes(h);
     const difference = (name: string) => (changed[name] ?? NaN) - ((without[name] ?? 0) - owed);
     return { Alex: difference('Alex'), Robin: difference('Robin'), Sam: difference('Sam') };
@@ -500,6 +565,24 @@ describe('settling a week with a swap (ADR-0002 §1, §5)', () => {
     expect(changed.Robin).toBeCloseTo(cost ?? 0, 9);
     expect(changed.Sam).toBeCloseTo(0, 9);
     expect(shown).toEqual({ by: -20, answering: wholePoints(cost ?? 0) });
+  });
+
+  it('changes them by what they were shown but for how hard each finds it, together by nothing (ADR-0040 §2)', async () => {
+    const h = await threeOfThem();
+    const changed = await changedBy(
+      h,
+      async () => {
+        await handedOff(h, h.bins.id, h.alex, h.robin);
+      },
+      settableFlags({ 'owed-by-done': true }),
+    );
+    // Robin finds the bins harder than Alex: everyone owes a third of that difference.
+    const { cost } = (await costs(h)) ?? {};
+    const third = ((cost ?? NaN) - 20) / 3;
+    expect(third).toBeGreaterThan(0);
+    expect(changed.Alex).toBeCloseTo(-20 - third, 9);
+    expect(changed.Robin).toBeCloseTo((cost ?? NaN) - third, 9);
+    expect(changed.Sam).toBeCloseTo(-third, 9);
   });
 
   it('charges what the plan gave, also once it is swapped on', async () => {
@@ -671,6 +754,7 @@ describe('householdBalances (ADR-0002 §6)', () => {
         },
       ],
       former: [],
+      comeToZero: false,
       mayCorrect: false,
     };
     // Each member, the head and an adult alike, sees the same (ADR-0012 §3), but only a head may
@@ -680,6 +764,34 @@ describe('householdBalances (ADR-0002 §6)', () => {
     // A child too (ADR-0018 §5).
     const child = { ...h.adult, member: { ...h.adult.member, role: 'child' as const } };
     expect(await householdBalances(child)).toEqual(expected);
+  });
+
+  it('says whether all balances together come to zero, former members’ too (ADR-0040 §2)', async () => {
+    const together = async (h: PlannedHousehold) => {
+      const result = await householdBalances(h.adult);
+      return result.ok ? result.comeToZero : result.error;
+    };
+    const h = await household();
+    expect(await together(h)).toBe(true);
+    await everyoneDoesTheirs(h, { Alex: 2 });
+    await settle(h, week1, settableFlags({ 'owed-by-done': true }));
+    expect(await together(h)).toBe(true);
+    // Who left keeps their balance, which still counts.
+    expect(await removeMember({ ...h.head, recentSignIn: true }, { member: h.alex })).toEqual({
+      ok: true,
+    });
+    expect(await householdBalances(h.head)).toMatchObject({
+      members: [{ name: 'Robin', balance: 20 }],
+      former: [{ balance: -20 }],
+      comeToZero: true,
+    });
+    await h.correction(h.robin, 30);
+    expect(await householdBalances(h.head)).toMatchObject({ comeToZero: false });
+    // Settled by what was planned, the balances sink together.
+    const before = await household();
+    await everyoneDoesTheirs(before, { Alex: 2 });
+    await settle(before);
+    expect(await together(before)).toBe(false);
   });
 
   it('never returns what anyone owed or did, which would tell shares and burdens (ADR-0018 §4)', async () => {
@@ -699,6 +811,7 @@ describe('householdBalances (ADR-0002 §6)', () => {
     expect([...keys].sort()).toEqual([
       'balance',
       'change',
+      'comeToZero',
       'end',
       'former',
       'history',
@@ -840,6 +953,7 @@ describe('householdBalances (ADR-0002 §6)', () => {
     expect(seen).toEqual({
       ok: true,
       rebalance: 'normal',
+      comeToZero: true,
       mayCorrect: true,
       members: [
         { id: birch.robin, name: 'Robin', balance: 0, history: [] },

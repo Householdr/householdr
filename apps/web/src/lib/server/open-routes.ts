@@ -29,6 +29,8 @@ export const openRoutes = new Set([
   // An e-mail's one-click unsubscribe works without signing in (ADR-0014 §6, clarification).
   '/unsubscribe/[token]',
   '/unsubscribe',
+  // A calendar app can't sign in: the address is the key (ADR-0041).
+  '/calendar/[token].ics',
   // How to report a vulnerability, for anyone (ADR-0017 §11).
   '/.well-known/security.txt',
 ]);

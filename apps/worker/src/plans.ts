@@ -51,8 +51,12 @@ export async function closeScheduledOccurrences(context: PlansContext, job: Jobs
 /**
  * Settles a household's plan week into its members' balances once it is over (ADR-0002 §1, §7).
  */
-export async function settleScheduledWeek(context: PlansContext, job: Jobs['plan-settle']) {
-  await settlePlanWeek(scheduler(context, job.household), { week: job.week });
+export async function settleScheduledWeek(
+  context: PlansContext & { flags: Flags },
+  job: Jobs['plan-settle'],
+) {
+  const { flags } = context;
+  await settlePlanWeek({ ...scheduler(context, job.household), flags }, { week: job.week });
 }
 
 const scheduler = ({ db, clock }: PlansContext, householdId: string) => ({
