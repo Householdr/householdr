@@ -436,8 +436,10 @@ test('a task marked done isn’t asked for in a swap, and why it was refused sta
   const pickUp = async () => {
     await context.setOffline(true);
     await toggleChoices(vacuum);
-    await vacuum.getByText('Someone did it?').click();
-    await vacuum.getByRole('checkbox', { name: 'Alex' }).uncheck();
+    const alex = vacuum.getByRole('checkbox', { name: 'Alex' });
+    // The second time, the choice inside is still open.
+    if (!(await alex.isVisible())) await vacuum.getByText('Someone did it?').click();
+    await alex.uncheck();
     await vacuum.getByRole('checkbox', { name: 'Robin (you)' }).check();
     await vacuum.getByRole('button', { name: /^Mark as done: Vacuum, / }).click();
     await expect(vacuum).toContainText(waits);
