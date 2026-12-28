@@ -491,6 +491,8 @@ export const notificationPreferences = auth.table(
     quietStart: time().notNull(),
     quietEnd: time().notNull(),
     emailFallback: boolean().notNull(),
+    /** Since when the weekly summary is e-mailed; null while it isn't (ADR-0014 §2). */
+    weekSummarySince: timestamp({ withTimezone: true }),
     /** What a change is made from (ADR-0019 §5). */
     version: integer().notNull(),
   },

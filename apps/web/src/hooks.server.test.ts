@@ -215,6 +215,7 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       'owed-by-done': false,
       'push-notifications': true,
       'morning-email': true,
+      'week-summary': false,
       reminders: true,
     });
   });
@@ -239,6 +240,7 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       'owed-by-done': false,
       'push-notifications': true,
       'morning-email': true,
+      'week-summary': false,
       reminders: true,
     });
   });

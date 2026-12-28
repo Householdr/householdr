@@ -2950,6 +2950,18 @@
     "note": "Link in the e-mail sent at once to the household's plan, where a swap is answered too (ADR-0014 §5, clarification).",
     "needsReview": ["nl"]
   },
+  "email.summary.intro": {
+    "note": "In the morning e-mail of a member who chose the weekly summary, or the one sent at once about the plan: above the list of what they have to do in the plan just published (ADR-0014 §2, clarification). {household} is the household's name; {days} are the week's days, such as “12–18 October 2026”.",
+    "needsReview": ["nl"]
+  },
+  "email.summary.day": {
+    "note": "A line of that list: a task without set times, and the day it is planned for. {task} is the task's name, as the household wrote it; {day} is a day, such as “Tuesday, 13 October”.",
+    "needsReview": ["nl"]
+  },
+  "email.summary.any-day": {
+    "note": "A line of that list: a task from an earlier week, which can be done any day of this one. {task} is the task's name.",
+    "needsReview": ["nl"]
+  },
   "notification-settings.page-title": {
     "note": "Browser tab title of the account's notification settings. Householdr is the product name, not translated.",
     "needsReview": ["nl"]
@@ -3096,6 +3108,14 @@
   },
   "notification-settings.email-fallback": {
     "note": "Checkbox, on by default: e-mail what would have been pushed when the account has no working push (ADR-0014 §5).",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.week-summary": {
+    "note": "Checkbox, off by default: a weekly summary by e-mail of what the account's member has to do (ADR-0014 §2, clarification). Also what it is called in the settings as saved after a conflict.",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.week-summary-hint": {
+    "note": "Below that checkbox: when it comes, and that children get no such e-mail (ADR-0014 §2, §3).",
     "needsReview": ["nl"]
   },
   "notification-settings.on": {

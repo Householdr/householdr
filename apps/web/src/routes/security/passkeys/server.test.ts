@@ -57,6 +57,7 @@ const on = {
   'owed-by-done': false,
   'push-notifications': true,
   'morning-email': true,
+  'week-summary': false,
   reminders: true,
 };
 let next = 0;

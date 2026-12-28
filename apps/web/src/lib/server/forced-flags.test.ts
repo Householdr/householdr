@@ -19,6 +19,7 @@ describe('withForcedFlags (ADR-0015 §10)', () => {
     'owed-by-done': false,
     'push-notifications': true,
     'morning-email': true,
+    'week-summary': false,
     reminders: true,
   };
 

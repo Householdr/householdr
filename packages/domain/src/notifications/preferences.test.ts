@@ -29,6 +29,7 @@ describe('defaultPreferences (ADR-0014 §2–§5)', () => {
     expect(defaultPreferences.quietHours.start.toString()).toBe('21:30:00');
     expect(defaultPreferences.quietHours.end.toString()).toBe('07:30:00');
     expect(defaultPreferences.emailFallback).toBe(true);
+    expect(defaultPreferences.weekSummarySince).toBeNull();
   });
 });
 
@@ -123,7 +124,7 @@ describe('areQuietHours (ADR-0014 §3, clarification)', () => {
 });
 
 describe('withoutEmail (ADR-0014 §6, clarification)', () => {
-  it('turns every e-mail choice off, and the fallback, and keeps the rest', () => {
+  it('turns every e-mail choice off, the fallback and the weekly summary, and keeps the rest', () => {
     const before = {
       ...defaultPreferences,
       channels: {
@@ -137,6 +138,7 @@ describe('withoutEmail (ADR-0014 §6, clarification)', () => {
         'came-of-age': 'email',
       } as const,
       emailFallback: true,
+      weekSummarySince: Temporal.Instant.from('2026-10-08T08:00:00Z'),
     };
     expect(withoutEmail(before)).toEqual({
       ...before,
@@ -151,6 +153,7 @@ describe('withoutEmail (ADR-0014 §6, clarification)', () => {
         'came-of-age': 'app',
       },
       emailFallback: false,
+      weekSummarySince: null,
     });
     expect(withoutEmail(withoutEmail(before))).toEqual(withoutEmail(before));
   });
