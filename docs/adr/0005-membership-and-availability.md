@@ -1,6 +1,7 @@
 # ADR-0005: Membership and availability
 
-- **Status:** Accepted
+- **Status:** Accepted; in §2 and §3, for a household of one, a member's own pattern and absences,
+  and "I can't today", are superseded by [ADR-0036](0036-a-household-of-one.md) §2
 - **Date:** 2026-10-03
 - **Deciders:** Jens
 - **Related:** [ADR-0001](0001-domain-model-and-weekly-allocation.md), [ADR-0002](0002-balance-ledger.md),
