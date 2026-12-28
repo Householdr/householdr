@@ -53,7 +53,6 @@ const on = {
   'live-updates': true,
   'calendar-address': false,
   'access-keys': false,
-  'drag-in-draft': false,
   'choose-language': false,
   'household-of-one': false,
   'push-notifications': true,
