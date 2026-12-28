@@ -27,6 +27,7 @@ import {
 } from '@householdr/domain';
 import { and, asc, eq, gt } from 'drizzle-orm';
 import { householdBurdens } from '../burdens/household-burdens';
+import { onlyMemberOf } from '../households/household-of-one';
 import { balancesOf } from '../ledger/balances';
 import { notifyPlanChanged } from '../notifications/notify';
 import { settleQuietMoves } from '../notifications/reminders';
@@ -200,9 +201,12 @@ async function reallocateIn(
     Temporal.Instant.fromEpochMilliseconds(plan.draftedAt.getTime()),
     timeZone,
   );
-  const away = [...(await awayIn(tx, week)), ...goneDays(week, draftedOn)];
+  // Whoever is left may be alone by now (ADR-0036 §2).
+  const only = await onlyMemberOf(tx, planning.flags);
+  const away = [...(await awayIn(tx, week, only)), ...goneDays(week, draftedOn)];
   const people = await membersOf(tx, planning, week, away, {
     draftedAt: plan.draftedAt,
+    only,
     inPlan: rows.filter(isWorkOf(plan.id)).map(({ taskId }) => taskId),
   });
   const availability = people.find((member) => member.id === memberId)?.availability;
@@ -241,7 +245,7 @@ async function reallocateIn(
     .map((member) => ({ ...member, load: loads.get(member.id) ?? 0 }));
   const durations = new Map(affected.map(({ row }) => [row.taskId, row.duration]));
   const burdenOf = await householdBurdens(tx, householdDate(now, timeZone));
-  const rules = await rulesByTask(tx);
+  const rules = await rulesByTask(tx, only);
   const wholePlan = planned.map(({ occurrence }) => occurrence);
   const toAllocate = affected.map(({ occurrence }) => occurrence);
   const earlier = await earlierLinks(
@@ -309,7 +313,7 @@ async function reallocateIn(
     });
   } else {
     const moved = allocation.assignments.map(({ occurrence }) => idOf(occurrence));
-    await settleQuietMoves(tx, now, moved);
+    await settleQuietMoves(tx, now, moved, planning.flags);
   }
   if (rule.nobody === 'unassigned') {
     for (const { occurrence, cause } of allocation.unassigned) {
@@ -346,9 +350,13 @@ async function membersOf(
   planning: Planning,
   week: PlanWeek,
   away: readonly Absence[],
-  { draftedAt, inPlan }: { draftedAt: Date; inPlan: readonly string[] },
+  {
+    draftedAt,
+    only,
+    inPlan,
+  }: { draftedAt: Date; only: string | undefined; inPlan: readonly string[] },
 ): Promise<AllocationMember[]> {
-  const portions = await fairPortions(tx, planning.calendar, week, away, { draftedAt });
+  const portions = await fairPortions(tx, planning.calendar, week, away, { draftedAt, only });
   const lastWeekStart = planWeek(week.start.subtract({ days: 1 }), planning.calendar).start;
   const balances = await balancesOf(tx, { before: lastWeekStart });
   const hadTwice = await hadTwiceOf(tx, week, inPlan);

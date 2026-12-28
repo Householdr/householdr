@@ -1,8 +1,9 @@
-import { households, type Database, type JobQueue, type Jobs } from '@householdr/db';
+import { households, members, type Database, type JobQueue, type Jobs } from '@householdr/db';
 import { testDatabase, startTestQueue } from '@householdr/db/testing';
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { settlePlanWeek } from '../ledger/settle-plan-week';
-import { recordingLogger, settableClock } from '../testing';
+import { recordingLogger, settableClock, settableFlags } from '../testing';
 import { closeDueOccurrences } from './closing';
 import { draftPlan } from './draft-plan';
 import { queueDuePlanSteps } from './plan-schedule';
@@ -136,6 +137,17 @@ describe('queueDuePlanSteps (ADR-0006 §2, ADR-0008 §10)', () => {
     const h = await plannedHousehold(db);
     await h.away('2026-10-12', '2026-10-18');
     expect(await tick(publishTime, h)).toEqual([]);
+  });
+
+  it('queues nothing for a week the only member is away for entirely (ADR-0036 §2)', async () => {
+    const h = await plannedHousehold(db);
+    await h.inIt((tx) => tx.delete(members).where(eq(members.id, h.alex)));
+    await h.absent(h.robin, '2026-10-12', '2026-10-18');
+    const flags = settableFlags({ 'household-of-one': true });
+    const clock = settableClock(Temporal.Instant.from(draftTime));
+    await queueDuePlanSteps({ db, clock, queue, logger, flags });
+    const waiting = await queue.fetch<Jobs['plan-draft']>('plan-draft', { batchSize: 100 });
+    expect(waiting.map((job) => job.data.household)).not.toContain(h.householdId);
   });
 
   it('follows each household’s own time zone', async () => {

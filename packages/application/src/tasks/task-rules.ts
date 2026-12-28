@@ -141,9 +141,10 @@ export async function writeRules(
 
 /**
  * Every task's rules as the allocator takes them (ADR-0001 §7): its minimum age, if any, its
- * constraints by member id, and its link, unless the task linked to is removed, by task id.
+ * constraints by member id, and its link, unless the task linked to is removed, by task id. In a
+ * household of one, every task is for its `only` member, so only the links count (ADR-0036 §2).
  */
-export async function rulesByTask(tx: Transaction) {
+export async function rulesByTask(tx: Transaction, only?: string) {
   const ages = await tx
     .select({
       id: tasks.id,
@@ -165,10 +166,13 @@ export async function rulesByTask(tx: Transaction) {
     ages.map(({ id, minimumAge, linkedTo }) => [
       id,
       {
-        ...(minimumAge !== null && { minimumAge }),
+        ...(minimumAge !== null && only === undefined && { minimumAge }),
         ...(linkedTo !== null && !removed.has(linkedTo) && { linkedTo }),
         constraints: new Map(
-          (byTask.get(id) ?? []).map(({ memberId, constraint }) => [memberId, constraint]),
+          (only === undefined ? (byTask.get(id) ?? []) : []).map(({ memberId, constraint }) => [
+            memberId,
+            constraint,
+          ]),
         ),
       },
     ]),

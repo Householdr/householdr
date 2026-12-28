@@ -73,7 +73,7 @@ export async function reportUnavailable(
       const parsed = v.safeParse(until, input);
       if (!parsed.success) return { ok: false, error: 'invalid' };
       const now = context.clock.now();
-      const planning = await planningOf(tx);
+      const planning = await planningOf(tx, { flags: context.flags });
       const period = suddenUnavailability(now, parsed.output.lastDay, planning.calendar);
       if (!period) return { ok: false, error: 'invalid' };
       const endsAt = new Date(period.end.epochMilliseconds);

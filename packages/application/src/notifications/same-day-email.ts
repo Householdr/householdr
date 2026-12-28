@@ -30,8 +30,9 @@ import {
 import { and, asc, eq, gt, inArray, isNotNull, isNull, lte } from 'drizzle-orm';
 import { aboutEach, closedQuestions, type NotificationAbout, type TaskWindow } from './about';
 import { eachHousehold } from '../households/each-household';
+import { onlyMemberOf } from '../households/household-of-one';
 import { ownDaysIn } from '../plans/own-days';
-import { awayIn } from '../plans/planning';
+import { awayPeriodsOf } from '../plans/planning';
 import type { Logger } from '../ports';
 import { taskNameOf } from '../tasks/task-name';
 import { giveBackPlace, takePlace, type Place } from './daily-ceiling';
@@ -306,9 +307,10 @@ export async function prepareSameDayEmail(
       morning,
       quiet: preferences.quietHours,
       timeZone,
-      away: await awayIn(tx, {
-        start: householdDate(now, timeZone),
-        end: householdDate(morning, timeZone).add({ days: 1 }),
+      away: await awayPeriodsOf(tx, {
+        from: householdDate(now, timeZone),
+        before: householdDate(morning, timeZone).add({ days: 1 }),
+        only: await onlyMemberOf(tx, context.flags),
       }),
     });
     if (urgent.length === 0) return null;

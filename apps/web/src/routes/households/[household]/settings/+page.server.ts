@@ -16,7 +16,7 @@ import type { Actions, PageServerLoad } from './$types';
 async function settingsContext(locals: App.Locals) {
   if (!locals.membership) error(404);
   const { db, clock } = await authContext();
-  return { db, clock, flags: flagsOf(locals), ...locals.membership };
+  return { db, clock, ...locals.membership };
 }
 
 /** The household's settings, for a head to change (ADR-0007 §2). */
