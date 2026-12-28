@@ -105,6 +105,28 @@ test('a member is reminded of a task at set times (ADR-0014 §4)', async ({
   await expect(page).toHaveURL(`/households/${id}/plan`);
 });
 
+test('a guardian is reminded of a task of their child without an account (ADR-0014 §2)', async ({
+  page,
+  accounts,
+  account,
+}) => {
+  // Ash Lane, whose head Robin, the test's account, has a share of 0, so Sam has every task.
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await accounts.addChild(id, 'Sam', '2014-03-01', account.email);
+  await accounts.setShare(id, account.email, 0);
+  const window = { from: '00:00', to: '23:59' };
+  await accounts.addTask(id, { name: 'Bins', duration: 10, frequency: 'weekly', window });
+  await accounts.publishThisWeek(id);
+  await accounts.remind();
+
+  await signIn(page, account, `/households/${id}`);
+  await page.goto(`/households/${id}/notifications`);
+  const reminder = page.getByRole('link', { name: /^Sam has to do: Bins \(by \w+ 23:59\)\.$/ });
+  await expect(reminder).toHaveCount(1);
+  await expectAccessible(page, 'a reminder of a child’s task');
+});
+
 test('a member hears of a swap offered to them, and its proposer of the answer', async ({
   page,
   browser,

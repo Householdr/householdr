@@ -122,7 +122,7 @@ async function inSwap(tx: Transaction, id: string | null): Promise<string[]> {
 /**
  * The open tasks a notification may need the same day for: those in a swap proposed; or, for a plan
  * change, those that very change gave the member, as long as nothing moved them since and no
- * morning e-mail listed them for the member already (§5, clarification). One that was
+ * morning e-mail listed them for the member as theirs already (§2, §5, clarifications). One that was
  * taken off them and came back, as by a leave, isn't among them, however late this is decided
  * (ADR-0014 §2, clarification, ADR-0018 §8). One offered on the last of its own days `daysOf` counts
  * as closing with them, as an answer the next morning would be too late (ADR-0038, consequences).
@@ -155,6 +155,7 @@ async function tasksOf(
       closes: assignments.windowEnd,
       start: occurrences.windowStart,
       end: occurrences.windowEnd,
+      listedTo: occurrences.listedTo,
       listedFor: occurrences.listedFor,
     })
     .from(assignments)
@@ -164,8 +165,11 @@ async function tasksOf(
     .orderBy(asc(occurrences.windowStart), asc(tasks.name), asc(tasks.template));
   return rows
     .filter(
-      ({ id, member, version, listedFor }) =>
-        offered || (member === memberId && version === gave[id] && listedFor !== memberId),
+      ({ id, member, version, listedTo, listedFor }) =>
+        offered ||
+        (member === memberId &&
+          version === gave[id] &&
+          !(listedFor === memberId && listedTo.includes(memberId))),
     )
     .map(({ task, date, name, template, timing, closes, start, end }) => ({
       name: taskNameOf({ name, template }),

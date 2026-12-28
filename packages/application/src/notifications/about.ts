@@ -31,6 +31,9 @@ type RemindedTask<Time> = TaskName & { until: Time };
 /** A fixed task an e-mail names, with its window (ADR-0014 §5, clarification). */
 export type TaskWindow = TaskName & { start: Temporal.Instant; end: Temporal.Instant };
 
+/** A fixed task the morning e-mail lists, with the name of whose it is, if not the reader's own. */
+export type ReminderWindow = TaskWindow & { member?: string };
+
 /**
  * What a notification is about, which its sentence says in the reader's words when it is shown
  * (ADR-0014 §6, §7, clarifications): the week of the plan it is about; for a changed plan, how many
@@ -45,7 +48,8 @@ export type TaskWindow = TaskName & { start: Temporal.Instant; end: Temporal.Ins
  * 18 who did (ADR-0010 §7). Being named or proposed as head needs nothing more: the reader is who
  * was, and neither does the household's deletion, which its page tells more of, nor what waits for
  * approval, which the page it leads to shows. A reminder names the reader's tasks to do, soonest
- * due first, and by when: none if they were removed since.
+ * due first, and by when: none if they were removed since; and, if they aren't the reader's own, the
+ * member without an account whose they are, as the household shows them (§2, clarification).
  */
 export type NotificationAbout<Day = Temporal.PlainDate, Time = Temporal.PlainDateTime> =
   | { kind: 'plan.drafted' | 'plan.published'; week: PlanDays<Day> }
@@ -65,7 +69,7 @@ export type NotificationAbout<Day = Temporal.PlainDate, Time = Temporal.PlainDat
         | 'deletion.restored'
         | 'completion.waiting';
     }
-  | { kind: 'reminder.due'; tasks: RemindedTask<Time>[] };
+  | { kind: 'reminder.due'; member?: string | null; tasks: RemindedTask<Time>[] };
 
 /** What a swap's notification is about. */
 interface SwapAbout<Day> {
@@ -96,7 +100,7 @@ const daysOf = ({ weekStart, weekEnd }: Stored): PlanDays => {
 };
 
 /** The members `ids` as the household's history names them (ADR-0012 §6). */
-async function namesOf(tx: Transaction, ids: string[]): Promise<Map<string, string | null>> {
+export async function namesOf(tx: Transaction, ids: string[]): Promise<Map<string, string | null>> {
   if (ids.length === 0) return new Map();
   const rows = await tx
     .select({ id: members.id, name: shownName() })
@@ -331,7 +335,9 @@ export async function aboutEach<Row extends Stored>(
         return { ...row, about: { kind } };
       case 'reminder.due': {
         const named = (row.reminded ?? []).flatMap((id) => taskOf.get(id) ?? []);
-        return { ...row, about: { kind, tasks: named } };
+        if (row.subjectId === null) return { ...row, about: { kind, tasks: named } };
+        const member = nameOf.get(row.subjectId) ?? null;
+        return { ...row, about: { kind, member, tasks: named } };
       }
       case 'swap.proposed':
       case 'swap.accepted':

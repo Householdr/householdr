@@ -4,12 +4,12 @@ import {
   feedback,
   members,
   notifications,
-  occurrences,
   queueJob,
   type JobQueue,
   type Transaction,
 } from '@householdr/db';
 import { eq, sql } from 'drizzle-orm';
+import { unlist } from '../notifications/reminders';
 import type { Clock } from '../ports';
 import { changeLog } from './change-log';
 import { dropHeadProposals } from './head-proposals';
@@ -56,7 +56,7 @@ export async function endAccountLink(
   await tx.delete(comparisons).where(eq(comparisons.memberId, memberId));
   await tx.delete(feedback).where(eq(feedback.memberId, memberId));
   await tx.delete(notifications).where(eq(notifications.memberId, memberId));
-  await tx.update(occurrences).set({ listedFor: null }).where(eq(occurrences.listedFor, memberId));
+  await unlist(tx, memberId);
   await dropHeadProposals(tx, memberId);
   const [email] = await tx
     .insert(accountEmails)

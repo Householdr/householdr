@@ -93,7 +93,7 @@ test('a code gets someone back in, who adds a new passkey', async ({
   await page.getByRole('link', { name: 'Continue' }).click();
   await expect(page).toHaveURL('/sign-in?passkey=added');
   await there.goto('/security');
-  await expect(there).toHaveURL('/sign-in');
+  await expect(there).toHaveURL('/sign-in?next=/security');
   await old.close();
   await page.getByRole('button', { name: 'Sign in with a passkey' }).click();
   await expect(page).toHaveURL('/security');
