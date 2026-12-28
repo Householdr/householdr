@@ -9,7 +9,7 @@ import {
   withAuthenticator,
 } from './fixtures';
 import { privacyUrl, termsUrl } from './global-setup';
-import { forgetMail, signUpLink } from './mail';
+import { forgetMail, mailTo, signUpLink } from './mail';
 import { passRecoveryCodes } from './sign-up';
 
 // Invitation links (ADR-0010 §5): a head makes one for a profile, someone with an account accepts
@@ -319,6 +319,63 @@ test('someone new creates an account with a passkey from the link, and joins', a
 
   await page.goto(`/households/${id}`);
   await expect(membersOf(page).nth(1)).toContainText(`Joined as Sam, ${email}`);
+  await invitee.context().close();
+});
+
+test('a child from the consent age joins with an account of their own, and their parent doesn’t', async ({
+  page,
+  browser,
+  context,
+  accounts,
+  account,
+  baseURL,
+}, testInfo) => {
+  const withChildren = { ...flags, 'children-accounts': true };
+  await forceFlags(context, baseURL, withChildren);
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await signIn(page, account, `/households/${id}`);
+  const form = page.getByRole('region', { name: 'Add a child' });
+  await form.getByLabel('Name').fill('Mia');
+  const birthDate = Temporal.Now.plainDateISO().subtract({ years: 16, days: 1 }).toString();
+  await form.getByLabel('Birth date').fill(birthDate);
+  await form.getByRole('checkbox').check();
+  await form.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(membersOf(page)).toHaveCount(2);
+  // The profile says how the child gets in (ADR-0010 §5, §9).
+  await page.getByRole('link', { name: 'Correct Mia’s profile' }).click();
+  await expect(page.getByText('Invite Mia on your household’s page')).toBeVisible();
+  await page.goto(`/households/${id}`);
+  await page.getByRole('button', { name: 'Invite Mia' }).click();
+  const link = await page.getByLabel('Invitation link for Mia', { exact: true }).inputValue();
+
+  // Trying it on the parent's own phone changes nothing. They are a member there already, so
+  // another adult does.
+  const other = { email: `${testInfo.testId}-other@example.org`, password };
+  await accounts.add(other);
+  const theirs = await someoneElse(browser);
+  await forceFlags(theirs.context(), baseURL, withChildren);
+  await signIn(theirs, other, '/');
+  await theirs.goto(link);
+  await theirs.getByRole('button', { name: 'Join the household' }).click();
+  const summary = theirs.getByRole('region', { name: 'Joining didn’t work' });
+  await expect(summary).toContainText('Open the link on Mia’s own device.');
+  await expectAccessible(theirs, 'an adult, for a child');
+  await theirs.context().close();
+
+  await forgetMail(account.email);
+  const invitee = await someoneElse(browser);
+  await forceFlags(invitee.context(), baseURL, withChildren);
+  await withAuthenticator(invitee);
+  const email = `${testInfo.testId}-mia@example.org`;
+  await confirmNewAddress(invitee, link, email);
+  await invitee.getByRole('checkbox', { name: 'I accept the terms' }).check();
+  await invitee.getByRole('button', { name: 'Create my account with a passkey and join' }).click();
+  await passRecoveryCodes(invitee);
+  await expect(invitee).toHaveURL(`/households/${id}`);
+  await expect(membersOf(invitee)).toHaveText([/Robin\s*Head/, /Mia \(you\)\s*Child/]);
+  const notice = await mailTo(account.email, 'Your child now runs their own Householdr account');
+  expect(notice).not.toContain(email);
   await invitee.context().close();
 });
 

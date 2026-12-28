@@ -27,17 +27,28 @@ const row = (signedIn: SignedIn, action: AccountAction) =>
 const matrix: Record<AccountAction, Record<Who, string>> = {
   // ADR-0010 §6–§7, ADR-0018 §2, §6; guardians step back at take-over.
   'account.sessions': { guardian: 'Y.Y.', pendingGuardian: 'Y...', stranger: 'Y...' },
+  // ADR-0010 §4, §7–§8: approving a device again is how a guardian recovers a managed account.
+  'device.approve': { guardian: 'Y.Y.', pendingGuardian: 'Y...', stranger: 'Y...' },
+  // A managed account's sign-in methods are its guardians' (ADR-0028 §3).
+  'account.passkeys': { guardian: 'Y.Y.', pendingGuardian: 'Y...', stranger: 'Y...' },
   // Nobody changes another account's sign-in (ADR-0018 §2).
   'account.signIn': { guardian: 'Y...', pendingGuardian: 'Y...', stranger: 'Y...' },
+  // Only the child takes over their managed account, never a guardian (ADR-0010 §7).
+  'account.takeOver': { guardian: '....', pendingGuardian: '....', stranger: '....' },
   // Only the person corrects their own name and culture, a child too (ADR-0012 §6).
   'account.details': { guardian: 'Y...', pendingGuardian: 'Y...', stranger: 'Y...' },
   // ADR-0014 §3, ADR-0010 §7.
   'account.notifications': { guardian: 'Y.Y.', pendingGuardian: 'Y...', stranger: 'Y...' },
+  // On the device in hand, a child's too (ADR-0014 §3, clarification).
+  'device.push': { guardian: 'Y...', pendingGuardian: 'Y...', stranger: 'Y...' },
+  // Not a managed account's, by anyone (ADR-0012 §6, clarification).
+  'account.export': { guardian: 'Y...', pendingGuardian: 'Y...', stranger: 'Y...' },
   // ADR-0012 §6, ADR-0010 §10.
-  'account.export': { guardian: 'Y.Y.', pendingGuardian: 'Y...', stranger: 'Y...' },
   'account.delete': { guardian: 'Y.Y.', pendingGuardian: 'Y...', stranger: 'Y...' },
-  // ADR-0010 §8.
-  'account.recover': { guardian: '..Y.', pendingGuardian: '....', stranger: '....' },
+  // Its guardians keep it; an adult has none, nor does anyone correct their own (ADR-0012 §6).
+  'account.birthDate': { guardian: '..Y.', pendingGuardian: '....', stranger: '....' },
+  // Whoever links it is a head in that household too, which isn't checked here (ADR-0010 §9).
+  'account.link': { guardian: '..Y.', pendingGuardian: '....', stranger: '....' },
   // ADR-0010 §9.
   'guardian.invite': { guardian: '..Y.', pendingGuardian: '....', stranger: '....' },
   // Any guardian can always step down (ADR-0018 §6).
@@ -55,12 +66,18 @@ describe('canForAccount (ADR-0017 §2, ADR-0010 §9)', () => {
     });
   }
 
-  it("leaves a managed account's own settings and data to its guardians, but its name to the child", () => {
+  it("leaves a managed account's own settings and data to its guardians, but its name, passkeys, push on a device and taking it over to the child", () => {
     const child: SignedIn = { account: 'managed', twoFactor: false };
     const own: Account = { id: 'managed', managed: true, guardians: ['g'] };
     const allowed = (Object.keys(matrix) as AccountAction[]).filter((action) =>
       canForAccount(child, action, own),
     );
-    expect(allowed).toEqual(['account.sessions', 'account.signIn', 'account.details']);
+    expect(allowed).toEqual([
+      'account.sessions',
+      'account.passkeys',
+      'account.takeOver',
+      'account.details',
+      'device.push',
+    ]);
   });
 });

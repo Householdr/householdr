@@ -12,6 +12,7 @@ import {
   addTestChild,
   breakConnections,
   createTestAccount,
+  idleQueue,
   testAccounts,
   testSignInContext,
 } from '@householdr/auth/testing';
@@ -59,7 +60,7 @@ afterAll(async () => {
 const signedIn = async (accountId: string) => {
   const { internalAdapter } = await test.context.auth.$context;
   const { id } = await internalAdapter.createSession(accountId);
-  return { id, accountId, culture: 'en-BE' };
+  return { id, accountId, culture: 'en-BE', managed: false, approved: false };
 };
 
 /** Ash Lane with Robin, its head, signed in with two factors, and Mia, a child with an account. */
@@ -89,7 +90,7 @@ const household = async () => {
   );
   if (!created.ok) throw new Error(`No household: ${created.error}`);
   const { householdId } = created;
-  const child = await addTestChild(test.context.auth, test.context.db, householdId);
+  const child = await addTestChild(test.context.db, householdId);
   const as = async (account: string) => {
     const member = await membership(test.context, account, householdId);
     if (!member) throw new Error('Not a member');
@@ -229,7 +230,9 @@ describe('when a stream ends (ADR-0019 §1, §3)', () => {
     const h = await household();
     const [robin, mia] = [await opened(h.robin), await opened(h.mia)];
     const { member } = h.mia.membership;
-    expect(await removeMember(h.context, { member: member.id })).toEqual({ ok: true });
+    expect(await removeMember({ ...h.context, queue: idleQueue }, { member: member.id })).toEqual({
+      ok: true,
+    });
     nextCheck();
     await mia.end();
     await robin.until('\n\n:\n\n');

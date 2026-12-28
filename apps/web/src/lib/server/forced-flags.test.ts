@@ -9,6 +9,7 @@ describe('withForcedFlags (ADR-0015 §10)', () => {
     passkeys: false,
     'two-factor': false,
     walkthrough: false,
+    'children-accounts': false,
     'child-approval': false,
     'offline-completions': false,
     'live-updates': true,

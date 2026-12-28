@@ -1,11 +1,22 @@
-import { accounts, inHousehold, members, parentalConsents, type Database } from '@householdr/db';
-import { testDatabase } from '@householdr/db/testing';
-import { asc, sql } from 'drizzle-orm';
+import {
+  accounts,
+  households,
+  inHousehold,
+  members,
+  parentalConsents,
+  type Database,
+  type Transaction,
+} from '@householdr/db';
+import { idleQueue, testDatabase } from '@householdr/db/testing';
+import { asc, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { deleteAccount } from '../accounts/delete-account';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
 import { recordingLogger } from '../testing';
 import { deleteProfile } from './delete-profile';
 import { deleteExpiredConsents } from './expired-consents';
+import { deleteFormerNames } from './former-names';
+import { deleteInactiveHouseholds } from './inactive-households';
 
 // Consent records go a year after the child's profile is deleted (ADR-0012 §5, clarifications), on a
 // real database (TEST-11) with fixed dates (TEST-2).
@@ -117,6 +128,96 @@ describe('deleteExpiredConsents (ADR-0012 §5, clarifications)', () => {
     expect(await kept(on)).toEqual(['Kim']);
     await deleteExpiredConsents(at('2029-03-01T00:00:00Z'));
     expect(await kept(on)).toEqual([]);
+  });
+
+  /** Deletes `account`, of a child in no household any more, on `h`'s clock. */
+  const deleteChildsAccount = async (h: PlannedHousehold, account: string) => {
+    const holdAccount = async (tx: Transaction) => {
+      await tx.select().from(accounts).where(eq(accounts.id, account)).for('update');
+      return 'held' as const;
+    };
+    const context = {
+      ...{ db, clock: h.clock, queue: idleQueue },
+      ...{ account, recentSignIn: true, holdAccount },
+    };
+    const input = { shownAs: 'former member', expected: '', shownAgain: 2 };
+    expect(await deleteAccount(context, input)).toEqual({ ok: true });
+  };
+
+  for (const [how, deleteProfileOf] of [
+    [
+      'an inactive household is deleted',
+      async (h: PlannedHousehold) => {
+        await h.inIt(async (tx) => {
+          await tx.update(households).set({ lastOpenedOn: '2024-10-08' });
+          await tx
+            .update(members)
+            .set({ deletionDay: '2026-10-08' })
+            .where(eq(members.id, h.robin));
+        });
+        const context = { db, clock: h.clock, queue: idleQueue, logger: recordingLogger() };
+        await deleteInactiveHouseholds(context);
+      },
+    ],
+    [
+      'the name of a former member goes',
+      async (h: PlannedHousehold, child: string) => {
+        // Their account was unlinked before a head removed them.
+        await h.inIt((tx) =>
+          tx
+            .update(members)
+            .set({ leftAt: new Date('2026-10-07T08:00:00Z'), hadAccount: true })
+            .where(eq(members.id, child)),
+        );
+        await deleteFormerNames({ db, clock: h.clock, logger: recordingLogger() });
+      },
+    ],
+  ] as const) {
+    it(`starts the year with the child’s account, if that goes last, after ${how}`, async () => {
+      const { h, children } = await household('Kim');
+      const [child = ''] = children;
+      const [account] = await db
+        .insert(accounts)
+        .values({
+          ...{ name: 'Kim', email: `${crypto.randomUUID()}@example.org`, culture: 'en-BE' },
+          birthDate: '2016-03-01',
+        })
+        .returning({ id: accounts.id });
+      if (!account) throw new Error('No account');
+      await h.inIt((tx) => tx.update(parentalConsents).set({ childAccountId: account.id }));
+      await deleteProfileOf(h, child);
+      expect(await kept(h.householdId)).toEqual(['Kim']);
+
+      // Two years on, the child still has their account. Then it is deleted.
+      await deleteExpiredConsents(at('2028-10-08T08:00:00Z'));
+      expect(await kept(h.householdId)).toEqual(['Kim']);
+      h.clock.advance(h.clock.now().until('2028-10-08T08:00:00Z'));
+      await deleteChildsAccount(h, account.id);
+      await deleteExpiredConsents(at('2029-10-08T08:00:00Z'));
+      expect(await kept(h.householdId)).toEqual(['Kim']);
+      await deleteExpiredConsents(at('2029-10-08T08:00:01Z'));
+      expect(await kept(h.householdId)).toEqual([]);
+    });
+  }
+
+  it('starts the year with the profile, if the child’s account went before', async () => {
+    const { h, children } = await household('Kim');
+    const [account] = await db
+      .insert(accounts)
+      .values({ name: 'Kim', email: `${crypto.randomUUID()}@example.org`, culture: 'en-BE' })
+      .returning({ id: accounts.id });
+    if (!account) throw new Error('No account');
+    await h.inIt((tx) => tx.update(parentalConsents).set({ childAccountId: account.id }));
+    await deleteChildsAccount(h, account.id);
+    await deleteExpiredConsents(at('2046-10-08T08:00:00Z'));
+    expect(await kept(h.householdId)).toEqual([null]);
+    h.clock.advance({ hours: 24 });
+    const head = { ...h.head, recentSignIn: true };
+    expect(await deleteProfile(head, { member: children[0] })).toEqual({ ok: true });
+    await deleteExpiredConsents(at('2027-10-09T08:00:00Z'));
+    expect(await kept(h.householdId)).toEqual(['Kim']);
+    await deleteExpiredConsents(at('2027-10-09T08:00:01Z'));
+    expect(await kept(h.householdId)).toEqual([]);
   });
 
   it('finds those that outlive their household', async () => {

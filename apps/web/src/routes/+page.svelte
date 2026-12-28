@@ -47,7 +47,7 @@
   {:else}
     <p>{m['home.none']()}</p>
     <p>{m['home.invitation']()}</p>
-    <p>{m['home.start']()}</p>
+    {#if data.mayStart}<p>{m['home.start']()}</p>{/if}
   {/if}
 
   {#if data.restorable.length > 0}
@@ -72,12 +72,14 @@
     </section>
   {/if}
 
-  <a
-    href={resolve('/households/new')}
-    class="flex min-h-11 items-center self-start underline underline-offset-4"
-  >
-    {m['new-household.title']()}
-  </a>
+  {#if data.mayStart}
+    <a
+      href={resolve('/households/new')}
+      class="flex min-h-11 items-center self-start underline underline-offset-4"
+    >
+      {m['new-household.title']()}
+    </a>
+  {/if}
 
   <a
     href={resolve('/account')}
@@ -91,4 +93,12 @@
   >
     {m['security.title']()}
   </a>
+  {#if data.mayChangeChild}
+    <a
+      href={resolve('/change-child')}
+      class="flex min-h-11 items-center self-start underline underline-offset-4"
+    >
+      {m['change-child.title']()}
+    </a>
+  {/if}
 </main>
