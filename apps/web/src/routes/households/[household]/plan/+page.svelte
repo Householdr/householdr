@@ -27,7 +27,9 @@
    */
   const statusOf = (week: string) => {
     if (form?.week === week && form.published) return m['plan.published']();
-    if (form?.week === week && form.redrafted) return m['plan.redrafted']();
+    if (form?.week === week && form.redrafted) {
+      return data.alone ? m['plan.replanned']() : m['plan.redrafted']();
+    }
     return plan.statusOf(week);
   };
 
@@ -38,8 +40,10 @@
   };
 
   /** Why drafting `week` again didn't go through, in words (CODE-13). */
-  const redraftProblemOf = (week: string) =>
-    form?.week === week && form.problem === 'redraft-gone' ? m['plan.redraft-gone']() : '';
+  const redraftProblemOf = (week: string) => {
+    if (form?.week !== week || form.problem !== 'redraft-gone') return '';
+    return data.alone ? m['plan.replan-gone']() : m['plan.redraft-gone']();
+  };
 </script>
 
 <svelte:head>
@@ -54,7 +58,7 @@
 >
   <div class="flex flex-col gap-2">
     <h1 class="text-2xl font-semibold">{m['plan.title']()}</h1>
-    <p>{m['plan.intro']()}</p>
+    <p>{data.alone ? m['plan.intro-alone']() : m['plan.intro']()}</p>
   </div>
 
   {#if plan.weeks.length > 0}
@@ -154,6 +158,7 @@
     <section aria-labelledby={week.id} class="@container flex flex-col gap-4">
       <PlanWeek
         {week}
+        alone={data.alone}
         bind:heading={headings[week.id]}
         status={statusOf(week.start)}
         problem={problemOf(week.start)}

@@ -1,9 +1,18 @@
-import { ledgerEntries, members, taskConstraints, tasks, type Database } from '@householdr/db';
+import {
+  ledgerEntries,
+  members,
+  notifications,
+  taskConstraints,
+  tasks,
+  type Database,
+} from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { addAdult } from '../households/add-adult';
+import { livesAlone } from '../households/household-of-one';
 import { leaveHousehold } from '../households/leave';
+import { startHousehold } from '../households/start-household';
 import { balancesOf } from '../ledger/balances';
 import { settlePlanWeek } from '../ledger/settle-plan-week';
 import { remindersOf } from '../notifications/reminders';
@@ -26,8 +35,8 @@ afterAll(() => close());
 const [week1, week2] = ['2026-10-12', '2026-10-19'] as const;
 
 /** Robin and Alex, with the flag as given, and what Robin alone needs of them. */
-const household = async (on = true) => {
-  const h = await plannedHousehold(db);
+const household = async (on = true, started: string | null = week1) => {
+  const h = await plannedHousehold(db, { started });
   const flags = settableFlags({ 'household-of-one': on });
   const [head, adult, scheduler] = [h.head, h.adult, h.scheduler].map((c) => ({ ...c, flags }));
   if (!head || !adult || !scheduler) throw new Error('Nobody');
@@ -53,8 +62,8 @@ const household = async (on = true) => {
 type Household = Awaited<ReturnType<typeof household>>;
 
 /** Alex was never there. */
-const alone = async (on?: boolean) => {
-  const h = await household(on);
+const alone = async (on?: boolean, started?: string | null) => {
+  const h = await household(on, started);
   await h.inIt((tx) => tx.delete(members).where(eq(members.id, h.alex)));
   return h;
 };
@@ -215,6 +224,55 @@ describe('dates away the only member entered (ADR-0036 §2)', () => {
     await h.absent(h.robin, '2026-10-12', '2026-10-18');
     await drafted(h, week1);
     expect(await h.whose(week1)).toEqual([['Vacuum', '2026-10-12', 'Alex']]);
+  });
+});
+
+describe('the plan of a household of one (ADR-0036 §3)', () => {
+  const told = (h: Household) =>
+    h.inIt(async (tx) =>
+      (await tx.select({ kind: notifications.kind }).from(notifications)).map(({ kind }) => kind),
+    );
+
+  it('is published at once on Start now, with nothing to check', async () => {
+    const h = await alone(true, null);
+    await h.task('Vacuum', 30, 'weekly', '2026-10-12');
+    h.on('2026-10-14');
+    expect(await startHousehold(h.head, { when: 'now' })).toMatchObject({ ok: true });
+    expect((await h.plan(week1))?.status).toBe('published');
+    expect(await told(h)).toEqual([]);
+  });
+
+  it('waits for a head on Start now while the flag is off, or with someone else', async () => {
+    for (const h of [await alone(false, null), await household(true, null)]) {
+      await h.task('Vacuum', 30, 'weekly', '2026-10-12');
+      h.on('2026-10-14');
+      expect(await startHousehold(h.head, { when: 'now' })).toMatchObject({ ok: true });
+      expect((await h.plan(week1))?.status).toBe('draft');
+    }
+  });
+
+  it('tells nobody that a draft is ready to check, as it does with someone else', async () => {
+    const drafts = async (h: Household) => {
+      await h.task('Vacuum', 30, 'weekly', '2026-10-12');
+      await drafted(h, week1);
+      return told(h);
+    };
+    expect(await drafts(await alone())).toEqual([]);
+    expect(await drafts(await alone(false))).toEqual(['plan.drafted']);
+    expect(await drafts(await household())).toEqual(['plan.drafted']);
+  });
+});
+
+describe('livesAlone (ADR-0036 §1)', () => {
+  it('is worked out each time, and only while the flag is on', async () => {
+    const h = await household();
+    expect(await livesAlone(h.head)).toBe(false);
+    expect(await leaveHousehold(h.adult, { shownAs: 'name' })).toMatchObject({ ok: true });
+    expect(await livesAlone(h.head)).toBe(true);
+    expect(await livesAlone({ ...h.head, flags: settableFlags() })).toBe(false);
+    // A profile without an account counts too.
+    expect(await addAdult(h.head, { name: 'Sam' })).toMatchObject({ ok: true });
+    expect(await livesAlone(h.head)).toBe(false);
   });
 });
 

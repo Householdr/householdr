@@ -24,9 +24,14 @@
   const started = $derived.by(() => {
     if (!data.started) return '';
     const { week, draftAt, publishAt, timeZone } = data.started;
-    return m['household.started']({
+    const first = {
       week: weekDay(week, data.locale),
       draft: dayAndTime(draftAt, timeZone, data.locale),
+    };
+    // Alone, there is nobody else to see it from then on (ADR-0036 §3).
+    if (data.alone) return m['household.started-alone'](first);
+    return m['household.started']({
+      ...first,
       publish: dayAndTime(publishAt, timeZone, data.locale),
     });
   });

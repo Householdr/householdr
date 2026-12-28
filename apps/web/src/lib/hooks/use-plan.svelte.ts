@@ -115,7 +115,8 @@ export interface ShownItem {
   /** For a task at set times: when its window opens and closes, as a weekday and a time. */
   times: { from: string; to: string } | null;
   points: string | null;
-  why: string;
+  /** None in a household of one, where every task is for its member (ADR-0036 §2). */
+  why: string | null;
   /** Who did it and when, who logged it if not only they did, and undoing it, if the reader may. */
   done: {
     /** What it says, around the day, which shows the exact day in a tooltip (ADR-0008 §6). */
@@ -280,6 +281,8 @@ export function usePlan(
     timeZone: string;
     locale: string;
     you: string;
+    /** Whether it is a household of one, with nobody to divide with (ADR-0036 §2). */
+    alone: boolean;
     mayPublish: boolean;
     thisWeek: WeekData | null;
     nextWeek: WeekData | null;
@@ -308,10 +311,16 @@ export function usePlan(
           ? m['plan.done-yesterday']()
           : m['plan.done-on']({ weekday: weekdayOn(done.day, locale) });
     // The sentence around the day, so the day alone carries the tooltip.
-    const sentence =
-      done.at === null
+    const time = done.at === null ? null : timeOf(done.at, timeZone, locale);
+    // Alone, that they did it themselves says nothing (ADR-0036 §2); a former member still shows.
+    const byYou = data().alone && done.doers.every(({ id }) => id === data().you);
+    const sentence = byYou
+      ? time === null
+        ? m['plan.done-alone']({ day: mark })
+        : m['plan.done-at-alone']({ day: mark, time })
+      : time === null
         ? m['plan.done']({ day: mark, doers })
-        : m['plan.done-at']({ day: mark, time: timeOf(done.at, timeZone, locale), doers });
+        : m['plan.done-at']({ day: mark, time, doers });
     const [before = '', after = ''] = sentence.split(mark);
     return {
       said: {
@@ -341,7 +350,7 @@ export function usePlan(
     heading: (days: string) => string,
     anyDay: () => string,
   ): ShownWeek => {
-    const { timeZone, locale, you, mayPublish } = data();
+    const { timeZone, locale, you, mayPublish, alone } = data();
     const draft = week.status === 'draft';
     const people = week.members.map(({ id: member, name }) => ({
       id: member,
@@ -410,7 +419,7 @@ export function usePlan(
             }
           : null,
         complete:
-          row.completable && !kept
+          row.completable && !kept && !alone
             ? {
                 summary: direct ? m['plan.done-with-others']() : m['plan.mark-done'](),
                 label: m['plan.mark-done-label']({ task: row.task, day }),
@@ -424,7 +433,7 @@ export function usePlan(
         mayMove: row.move !== null,
         // Marked done, sent or not, it isn't offered to anyone else, so sending it folds nothing away.
         move:
-          row.move && !kept
+          row.move && !kept && !alone
             ? {
                 label: m['plan.move-label']({ task: row.task, day }),
                 version: row.move.version,
@@ -445,7 +454,7 @@ export function usePlan(
               }
             : null,
         swap:
-          row.swappable && !kept && assignee !== null && !offer
+          row.swappable && !kept && !alone && assignee !== null && !offer
             ? {
                 from: assignee,
                 label: m['plan.swap-label']({ task: row.task, day }),
@@ -479,19 +488,22 @@ export function usePlan(
       heading: heading(calendarDays(week.start, week.last, locale)),
       // A draft of a week begun already, such as the one a household started in, has no time to
       // be published at: a head publishes it (ADR-0007 §3).
-      draft: draft
-        ? week.publishAt === null
-          ? m['plan.draft-heads-publish']()
-          : m['plan.draft']({ when: dayAndTime(week.publishAt, timeZone, locale) })
-        : null,
-      publish: draft && mayPublish ? { week: week.start, version: week.version } : null,
+      // Alone, it is simply next week's plan, with nobody to check it for (ADR-0036 §3).
+      draft:
+        draft && !alone
+          ? week.publishAt === null
+            ? m['plan.draft-heads-publish']()
+            : m['plan.draft']({ when: dayAndTime(week.publishAt, timeZone, locale) })
+          : null,
+      publish: draft && mayPublish && !alone ? { week: week.start, version: week.version } : null,
       // Heads re-run the allocator on a draft at any time, keeping what they moved (ADR-0006 §2);
       // above all once someone joined after it was made (ADR-0002 §1, clarification).
       redraft:
         draft && mayPublish
           ? {
-              said:
-                week.joinedSince.length > 0
+              said: alone
+                ? m['plan.replan-intro']()
+                : week.joinedSince.length > 0
                   ? m['plan.joined-since']({
                       count: week.joinedSince.length,
                       names: listOf(
@@ -529,15 +541,20 @@ export function usePlan(
             ),
           items: member.assignments.map((a) => ({
             ...item(a, member.id, member.actsFor),
-            points: a.cost === null ? null : m['plan.points']({ count: Math.round(a.cost) }),
-            why: yours ? reasons[a.reason].you() : reasons[a.reason].other(member.name),
+            points:
+              a.cost === null || alone ? null : m['plan.points']({ count: Math.round(a.cost) }),
+            why: alone
+              ? null
+              : yours
+                ? reasons[a.reason].you()
+                : reasons[a.reason].other(member.name),
           })),
         };
       }),
       unassigned: week.unassigned.map((u) => ({
         ...item(u, null, true),
         points: null,
-        why: causes[u.cause](),
+        why: alone ? null : causes[u.cause](),
       })),
     };
   };
