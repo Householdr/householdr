@@ -1,4 +1,5 @@
-import type { Page } from '@playwright/test';
+import type { testAccounts, TestAccount } from '@householdr/auth/testing';
+import type { Browser, BrowserContext, Page } from '@playwright/test';
 import {
   deviceOf,
   expect,
@@ -45,11 +46,80 @@ const showsCodes = async (shown: Page) => {
   await shown.getByRole('link', { name: 'Continue' }).click();
 };
 
+/** The fixtures that putting a child on their own device takes. */
+interface Fixtures {
+  page: Page;
+  context: BrowserContext;
+  baseURL: string | undefined;
+  browser: Browser;
+  accounts: Awaited<ReturnType<typeof testAccounts>>;
+  account: TestAccount;
+}
+
+/** Mia, 16, on a phone that `page`'s guardian just approved, and what they do there to take over. */
+const childOnTheirPhone = async (
+  { page, context, baseURL, browser, accounts, account }: Fixtures,
+  javaScriptEnabled: boolean,
+) => {
+  const own = `mia-${test.info().testId}@example.org`;
+  await forgetMail(own);
+  await forgetMail(account.email);
+  await forceFlags(context, baseURL, flags);
+  await accounts.addSecondFactor(account.email);
+  const birthDate = Temporal.Now.plainDateISO().subtract({ years: 16, days: 1 }).toString();
+  await accounts.addChildAccount(account.email, [], { birthDate });
+
+  const phone = await deviceOf(browser, 'phone', flags, { javaScriptEnabled });
+  const theirs = await phone.newPage();
+  await theirs.setViewportSize({ width: 320, height: 800 });
+  if (javaScriptEnabled) await withAuthenticator(theirs);
+  await theirs.goto('/sign-in/device?child');
+  await theirs.getByRole('button', { name: 'Show a code' }).click();
+  const code = (await theirs.getByRole('code').textContent()) ?? '';
+  await signIn(page, account);
+  await page.goto('/approve-device');
+  await page.getByLabel('Code on the new device').fill(code);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByRole('radio', { name: 'Mia' }).check();
+  await page.getByRole('button', { name: 'Approve this device' }).click();
+  await expect(page.getByText('shows the child’s name')).toBeVisible();
+  if (!javaScriptEnabled) await theirs.getByRole('button', { name: 'continue' }).click();
+  await expect(theirs.getByText('the account of Mia')).toBeVisible({ timeout: 15_000 });
+
+  await theirs.goto('/security');
+  const section = theirs.getByRole('region', { name: 'Make this account your own' });
+  return {
+    ...{ own, phone, theirs, section },
+    /** Checks a page, which without JavaScript is the same. */
+    checked: async (shown: Page, state: string) => {
+      if (!javaScriptEnabled) return;
+      await expectAccessible(shown, state);
+      await fits(shown, state);
+    },
+    /** Asks for the link to the new address, and opens it. */
+    asks: async () => {
+      await section.getByLabel('Your own e-mail address').fill(own);
+      await theirs.keyboard.press('Enter');
+      await expect(section.getByRole('status')).toContainText(`If ${own} can be used`);
+      await theirs.goto(await emailChangeLink(own));
+    },
+    /** Confirms it, which starts the 7 days. */
+    confirms: async () => {
+      await theirs.getByLabel('I accept the terms').check();
+      await theirs.getByRole('button', { name: 'Make it my own' }).focus();
+      await theirs.keyboard.press('Enter');
+      await expect(theirs.getByRole('status')).toContainText('It has started.');
+    },
+    /** What the child reads on every page meanwhile. */
+    notice: theirs.getByText('This account becomes your own on'),
+  };
+};
+
 for (const javaScriptEnabled of [true, false]) {
   test.describe(javaScriptEnabled ? 'with JavaScript' : 'without JavaScript (CODE-13)', () => {
     test.use({ javaScriptEnabled });
 
-    test('a child takes their account over in 7 days, stops it once, and chooses how to sign in', async ({
+    test('a child takes their account over in 7 days, and chooses how to sign in', async ({
       page,
       context,
       baseURL,
@@ -57,47 +127,11 @@ for (const javaScriptEnabled of [true, false]) {
       accounts,
       account,
     }) => {
-      /** Checks a page of the child's, which without JavaScript is the same. */
-      const checked = async (shown: Page, state: string) => {
-        if (!javaScriptEnabled) return;
-        await expectAccessible(shown, state);
-        await fits(shown, state);
-      };
-      const own = `mia-${test.info().testId}@example.org`;
-      await forgetMail(own);
-      await forgetMail(account.email);
-      await forceFlags(context, baseURL, flags);
-      await accounts.addSecondFactor(account.email);
-      const birthDate = Temporal.Now.plainDateISO().subtract({ years: 16, days: 1 }).toString();
-      await accounts.addChildAccount(account.email, [], { birthDate });
-
-      const phone = await deviceOf(browser, 'phone', flags, { javaScriptEnabled });
-      const theirs = await phone.newPage();
-      await theirs.setViewportSize({ width: 320, height: 800 });
-      if (javaScriptEnabled) await withAuthenticator(theirs);
-      await theirs.goto('/sign-in/device?child');
-      await theirs.getByRole('button', { name: 'Show a code' }).click();
-      const code = (await theirs.getByRole('code').textContent()) ?? '';
-      await signIn(page, account);
-      await page.goto('/approve-device');
-      await page.getByLabel('Code on the new device').fill(code);
-      await page.getByRole('button', { name: 'Continue' }).click();
-      await page.getByRole('radio', { name: 'Mia' }).check();
-      await page.getByRole('button', { name: 'Approve this device' }).click();
-      await expect(page.getByText('shows the child’s name')).toBeVisible();
-      if (!javaScriptEnabled) await theirs.getByRole('button', { name: 'continue' }).click();
-      await expect(theirs.getByText('the account of Mia')).toBeVisible({ timeout: 15_000 });
-
-      await theirs.goto('/security');
-      const section = theirs.getByRole('region', { name: 'Make this account your own' });
+      const fixtures = { page, context, baseURL, browser, accounts, account };
+      const mia = await childOnTheirPhone(fixtures, javaScriptEnabled);
+      const { own, phone, theirs, section, checked, notice } = mia;
       await checked(theirs, 'the child’s security page');
-      const asks = async () => {
-        await section.getByLabel('Your own e-mail address').fill(own);
-        await theirs.keyboard.press('Enter');
-        await expect(section.getByRole('status')).toContainText(`If ${own} can be used`);
-        await theirs.goto(await emailChangeLink(own));
-      };
-      await asks();
+      await mia.asks();
 
       // Opening the link changes nothing yet, and says what will.
       await expect(theirs).toHaveTitle('Make this account your own · Householdr');
@@ -105,18 +139,11 @@ for (const javaScriptEnabled of [true, false]) {
       await checked(theirs, 'confirming it');
       await expect(theirs.getByRole('main')).toContainText('Heads of your household can see');
       await expect(theirs.getByRole('main')).toContainText('It takes 7 days.');
-      const confirms = async () => {
-        await theirs.getByLabel('I accept the terms').check();
-        await theirs.getByRole('button', { name: 'Make it my own' }).focus();
-        await theirs.keyboard.press('Enter');
-        await expect(theirs.getByRole('status')).toContainText('It has started.');
-      };
-      await confirms();
+      await mia.confirms();
       await checked(theirs, 'started');
 
       // They read it on every page, and their guardian on theirs, without the address.
       await theirs.goto('/account');
-      const notice = theirs.getByText('This account becomes your own on');
       await expect(notice).toBeVisible();
       await checked(theirs, 'a page while it takes 7 days');
       const told = await mailTo(
@@ -129,34 +156,7 @@ for (const javaScriptEnabled of [true, false]) {
       await checked(page, 'the guardian’s page while it takes 7 days');
       await expect(page.getByRole('main')).not.toContainText(own);
 
-      // The child stops it, and nothing changed. Asked again, whoever reads the address can too.
-      await theirs.goto('/security');
-      await expect(notice).toBeVisible();
-      await checked(theirs, 'the security page while it takes 7 days');
-      await section.getByRole('button', { name: 'Stop it' }).click();
-      await expect(section.getByRole('status')).toContainText('It’s stopped.');
-      await mailTo(own, 'Your Householdr account stays as it was');
-      await mailTo(account.email, 'Your child’s Householdr account stays as it was');
-      await forgetMail(own);
-      await asks();
-      await confirms();
-      const elsewhere = await browser.newContext({ javaScriptEnabled, baseURL });
-      const reader = await elsewhere.newPage();
-      await reader.goto(await stopTakeOverLink(own));
-      await expect(reader).toHaveURL('/stop-take-over');
-      await checked(reader, 'the page to stop it');
-      await reader.getByRole('button', { name: 'Stop it' }).click();
-      await expect(reader.getByRole('status')).toHaveText(
-        'It’s stopped. The account stays as it was.',
-      );
-      await elsewhere.close();
-      await theirs.goto('/security');
-      await expect(notice).toHaveCount(0);
-
-      // The third time, the 7 days go by, and the new address gets a link to make a way to sign in.
-      await forgetMail(own);
-      await asks();
-      await confirms();
+      // The 7 days go by, and the new address gets a link to make a way to sign in.
       await accounts.endTakeOverWait(own);
       await theirs.goto(await takenOverLink(own));
       await expect(theirs).toHaveURL('/reset-password');
@@ -188,6 +188,46 @@ for (const javaScriptEnabled of [true, false]) {
       expect(done).not.toContain(own);
       await page.goto('/children');
       await expect(page.getByText('None of your children has a device')).toBeVisible();
+      await phone.close();
+    });
+
+    test('a child stops taking their account over, and so does whoever reads the new address', async ({
+      page,
+      context,
+      baseURL,
+      browser,
+      accounts,
+      account,
+    }) => {
+      const fixtures = { page, context, baseURL, browser, accounts, account };
+      const mia = await childOnTheirPhone(fixtures, javaScriptEnabled);
+      const { own, phone, theirs, section, checked, notice } = mia;
+      await mia.asks();
+      await mia.confirms();
+
+      // The child stops it, and nothing changed. Asked again, whoever reads the address can too.
+      await theirs.goto('/security');
+      await expect(notice).toBeVisible();
+      await checked(theirs, 'the security page while it takes 7 days');
+      await section.getByRole('button', { name: 'Stop it' }).click();
+      await expect(section.getByRole('status')).toContainText('It’s stopped.');
+      await mailTo(own, 'Your Householdr account stays as it was');
+      await mailTo(account.email, 'Your child’s Householdr account stays as it was');
+      await forgetMail(own);
+      await mia.asks();
+      await mia.confirms();
+      const elsewhere = await browser.newContext({ javaScriptEnabled, baseURL });
+      const reader = await elsewhere.newPage();
+      await reader.goto(await stopTakeOverLink(own));
+      await expect(reader).toHaveURL('/stop-take-over');
+      await checked(reader, 'the page to stop it');
+      await reader.getByRole('button', { name: 'Stop it' }).click();
+      await expect(reader.getByRole('status')).toHaveText(
+        'It’s stopped. The account stays as it was.',
+      );
+      await elsewhere.close();
+      await theirs.goto('/security');
+      await expect(notice).toHaveCount(0);
       await phone.close();
     });
   });
