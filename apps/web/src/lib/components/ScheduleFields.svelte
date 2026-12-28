@@ -111,9 +111,16 @@
 </script>
 
 {#if apply && fileHref}
-  <a href={fileHref} class="flex min-h-11 items-center self-start underline underline-offset-4">
-    {m['dates-file.link']()}
-  </a>
+  <div class="flex flex-col">
+    <a
+      href={fileHref}
+      aria-describedby="file-link-hint"
+      class="flex min-h-11 items-center self-start underline underline-offset-4"
+    >
+      {m['dates-file.link']()}
+    </a>
+    <p id="file-link-hint" class="text-sm text-muted-foreground">{m['dates-file.link-hint']()}</p>
+  </div>
 {/if}
 <!-- Every change to a field says the schedule in words again. -->
 <fieldset

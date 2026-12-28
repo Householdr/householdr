@@ -6858,6 +6858,10 @@
     "note": "Link in the advanced schedule editor of a task to the page that reads a calendar file, such as a waste collection's (ADR-0042 §1).",
     "needsReview": ["nl"]
   },
+  "dates-file.link-hint": {
+    "note": "Below dates-file.link: that link leaves the page with the task's form.",
+    "needsReview": ["nl"]
+  },
   "dates-file.page-title": {
     "note": "Title of the page where a head takes a task's dates from a calendar file (ADR-0042). {task} is the task's name.",
     "needsReview": ["nl"]

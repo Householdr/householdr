@@ -2335,6 +2335,7 @@
   "account.language-conflict": "Je account is net op een ander apparaat gewijzigd, dus dit is niet bewaard. Kijk je keuze na en bewaar die opnieuw als je dat wilt.",
   "account.language-now": "Nu: {language}, {country}",
   "dates-file.link": "De datums uit een kalenderbestand halen",
+  "dates-file.link-hint": "Sommige afvalophalers bieden zo’n bestand aan. Wat je op deze pagina hebt gewijzigd en nog niet hebt bewaard, blijft niet staan.",
   "dates-file.page-title": "Datums van {task} uit een bestand · {household} · Householdr",
   "dates-file.title": "{task}: de datums uit een kalenderbestand halen",
   "dates-file.intro": "Sommige afvalophalers bieden hun kalender aan als bestand voor een digitale agenda, meestal met een naam die eindigt op .ics. Voeg dat bestand hier toe en kies daarna welke datums bij deze taak horen.",
