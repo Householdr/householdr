@@ -297,12 +297,13 @@ touches it, and how people exercise their rights.
 > and forgotten as soon as the account is used or the household opened. As an exception to §6, it isn't
 > in *Download my data*: asking for that uses the account, and the e-mail itself told them.
 
-> **Clarification (2026-12-28):** the reminders of someone without an account go to their guardians in
-> the household, or to its heads ([ADR-0014](0014-notifications-and-reminders.md) §2, clarification).
-> So an **occurrence** keeps the **members whose morning e-mail listed it**, no longer only the last
-> one, and whose it was then, each forgotten as the clarification of 2026-12-23 on reminders says. It
-> also keeps **for whom a reminder was decided**, as each has their own quiet hours, only until it was
-> for all of them. An **in-app notification** of such a reminder also keeps whose tasks it is about.
+> **Clarification (2026-12-28):** the reminders of someone without an account go to their guardians
+> in the household, or to its heads ([ADR-0014](0014-notifications-and-reminders.md) §2,
+> clarification). So an **occurrence** keeps the **members whose morning e-mail listed it**, no
+> longer only the last one, and whose it was then, each forgotten as the clarification of 2026-12-23
+> on reminders says. It also keeps **for whom a reminder was decided**, as each has their own quiet
+> hours, only until it was for all of them, or at most a day after its window closed. An **in-app
+> notification** of such a reminder also keeps whose tasks it is about.
 
 > **Clarification (2026-12-28):** the private **address of a member's own calendar**
 > ([ADR-0041](0041-your-own-tasks-in-your-calendar.md) §2) is account data on the basis of the contract
