@@ -89,7 +89,6 @@ const on = {
   'drag-in-draft': false,
   'choose-language': false,
   'household-of-one': false,
-  'dates-from-file': false,
   'push-notifications': true,
   'morning-email': true,
   reminders: true,

@@ -1519,6 +1519,23 @@
   "plan.swap-label": "Offer: {task}, {day}",
   "plan.swap-proposed": "{task} is offered. It moves once they accept.",
   "plan.swap-offered": "Offered to {name}, waiting for an answer.",
+  "plan.dates-run-out": "Tasks that need new dates",
+  "plan.no-dates-after": [
+    {
+      "declarations": [
+        "input count",
+        "input tasks",
+        "input last",
+        "local countPlural = count: plural"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "“{tasks}” has no dates after {last}.",
+        "countPlural=other": "{tasks} have no dates after {last}."
+      }
+    }
+  ],
+  "plan.new-dates": "Change the dates of “{task}”",
   "plan.swaps": "Swaps waiting for an answer",
   "plan.swap-task": "{task} ({day})",
   "plan.swap-offer-hand-off": "{from} offers {to}: {give}, for nothing in return.",
@@ -2458,7 +2475,8 @@
   "own-calendar.intro": "See your own tasks in Google, Apple, Outlook or another calendar app, at a private address. It has your tasks of this week and the next, from every household you’re in.",
   "own-calendar.who": "The calendar service you choose will know these tasks, and anyone with the address can read them.",
   "own-calendar.late": "Your calendar app decides when it looks again, so a swap can take a day to show. Householdr is always right.",
-  "own-calendar.make": "Make an address",
+  "own-calendar.agree": "Google, Apple and Microsoft are American companies, so your tasks can go to the United States. Your data may be less well protected there than in Europe. We have no contract with your calendar service about your data. If you press the button, you agree to this. You can end the address here at any time.",
+  "own-calendar.make": "I agree, make an address",
   "own-calendar.address": "The address of your calendar",
   "own-calendar.address-help": "Copy it now: it’s shown only this once. Add it in your calendar app as a calendar from a web address (URL).",
   "own-calendar.copy": "Copy the address",
@@ -2480,6 +2498,7 @@
   "email.calendar-address-made.action": "Go to your account",
   "email.calendar-address-made.account": "Someone else may be signed in to your account too. On the security page, change your password if you have one, remove any passkeys you don’t recognise, and sign out all other devices.",
   "language.title": "Language",
+  "language.cookie": "We remember this in a cookie for 1 year.",
   "account.country-hint": "For how dates, times and numbers are written. It changes nothing in your households.",
   "account.save-language": "Save your language and country",
   "account.language-saved": "Your language and country are saved.",

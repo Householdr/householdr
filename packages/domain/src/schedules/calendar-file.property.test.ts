@@ -51,7 +51,7 @@ const withinLimits = (text: string) => {
   if (!result.ok) return;
   for (const { title, dates } of result.titles) {
     expect(title.length).toBeLessThanOrEqual(calendarFile.title);
-    expect(title).not.toMatch(/[\p{Cc}\u202a-\u202e\u2066-\u2069]/u);
+    expect(title).not.toMatch(/[\p{Cc}\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/u);
     expect(title.isWellFormed()).toBe(true);
     expect(dates.length).toBeGreaterThan(0);
     expect(new Set(dates.map(String)).size).toBe(dates.length);
