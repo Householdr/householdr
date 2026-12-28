@@ -27,7 +27,7 @@ async function householdContext(locals: App.Locals) {
 const shown = (task: EditableTask) => ({ ...shownTask(task), burden: task.burden });
 
 /** The task, for a head to change (ADR-0001 §2), from the version it is at now (ADR-0019 §5). */
-export const load = (async ({ locals, params }) => {
+export const load = (async ({ locals, params, url }) => {
   const result = await taskToEdit(await householdContext(locals), { taskId: params.task });
   if (!result.ok) error(result.error === 'not-found' ? 404 : 403);
   const { earliest, latest } = result.starts;
@@ -46,6 +46,8 @@ export const load = (async ({ locals, params }) => {
     areas: byName(result.areas.map((area) => ({ id: area.id, name: areaNameText(area) }))),
     // Who does it, as its form's fields have it (ADR-0001 §3).
     who: rulesValues(result.task),
+    // Its dates were just taken from a calendar file (ADR-0042 §1).
+    datesSaved: url.searchParams.get('saved') === 'dates',
   };
 }) satisfies PageServerLoad;
 
