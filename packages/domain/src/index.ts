@@ -181,6 +181,7 @@ export {
   startChoices,
   type StartChoice,
 } from './plans/start';
+export { nextAhead } from './plans/ahead';
 export { nextTime } from './plans/next-time';
 export {
   averageWeeklyMinutes,

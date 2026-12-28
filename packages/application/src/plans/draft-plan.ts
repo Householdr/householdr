@@ -26,7 +26,7 @@ import {
   type Schedule,
   type Window,
 } from '@householdr/domain';
-import { and, eq, gt, gte, inArray, lt, lte, notExists, sql } from 'drizzle-orm';
+import { and, eq, gt, gte, inArray, lt, lte, notExists, or, sql } from 'drizzle-orm';
 import * as v from 'valibot';
 import { householdBurdens } from '../burdens/household-burdens';
 import { onlyMemberOf } from '../households/household-of-one';
@@ -259,6 +259,7 @@ export async function draftWeek(tx: Transaction, draft: Draft): Promise<string |
     tasks: household.map(({ task }) => task),
     open: earlier.open,
     placedEarlier: earlier.placed,
+    done: await doneAhead(tx, week, calendar.timeZone),
     // Days away since a "since last done" clock started don't count towards it (§8): those periods
     // too, which end before the week and change nothing else about it.
     away: await awaySince(tx, clocksFrom(household) ?? week.start, week, only),
@@ -561,6 +562,29 @@ function clocksFrom(household: readonly HouseholdTask[]) {
     if (!earliest || Temporal.PlainDate.compare(from, earliest) < 0) earliest = from;
   }
   return earliest;
+}
+
+/**
+ * The occurrences of `week`, or that float into it, that are done already, by id: done ahead, they
+ * are no work of it (ADR-0002 §4).
+ */
+async function doneAhead(tx: Transaction, week: PlanWeek, timeZone: string) {
+  const start = week.start.toZonedDateTime({ timeZone });
+  const rows = await tx
+    .select({ taskId: occurrences.taskId, date: occurrences.date })
+    .from(occurrences)
+    .where(
+      and(
+        eq(occurrences.status, 'done'),
+        or(
+          gte(occurrences.date, week.start.toString()),
+          gt(occurrences.windowEnd, new Date(start.epochMilliseconds)),
+        ),
+      ),
+    );
+  return new Set(
+    rows.map(({ taskId, date }) => occurrenceId(taskId, Temporal.PlainDate.from(date))),
+  );
 }
 
 /**

@@ -106,6 +106,12 @@ const weekData = (plan: WeekPlan | null, approval: boolean) => {
     })),
     unassigned: inOrder(plan.unassigned).map((u) => ({ ...item(u), cause: u.cause })),
     joinedSince: plan.joinedSince,
+    alsoDone: plan.alsoDone.map(({ occurrence, task, date, completion }) => ({
+      occurrence,
+      task: nameOf(task),
+      date: date.toString(),
+      completion: completionData(completion, approval),
+    })),
   };
 };
 

@@ -154,6 +154,19 @@ a point whether it was planned or extra, so the balance stays a measure of effor
 > Only heads see constraints, so when another member logs it for them, it is recorded like any pick-up.
 > Doing it together with its assignee isn't a pick-up.
 
+> **Clarification (2026-12-28):**
+>
+> - Work done **ahead** or **extra** counts in the plan week it is done in, which needs a published
+>   plan, and can be undone within that week.
+> - Doing ahead is for a task's **next** time; one still open this week goes first. A plan not made yet
+>   leaves it out. In one already made, it stays, shown as done, and nothing else moves. If it is taken
+>   back, it is open again, and enters a plan made without it on its own.
+> - Neither is for someone the task is `excluded` for or who is under its minimum age, as with a
+>   pick-up.
+> - A task counted from when it was last done has no extra: doing it ahead resets its clock
+>   ([ADR-0004](0004-recurrence-schedules.md) §8). In a household of one, extra isn't offered
+>   ([ADR-0036](0036-a-household-of-one.md) §2).
+
 ### 5. Swaps
 
 A swap is a proposal from one member to another, which the other accepts or declines:

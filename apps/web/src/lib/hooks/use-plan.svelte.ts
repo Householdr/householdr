@@ -49,6 +49,22 @@ interface ItemData {
   swappable: boolean;
 }
 
+/** What was done in a week without being in its plan, as page data (ADR-0002 §4). */
+interface ExtraData {
+  occurrence: string;
+  task: string;
+  /** `YYYY-MM-DD`: the day it was for. */
+  date: string;
+  completion: NonNullable<ItemData['completion']>;
+}
+
+/** What was done in a week without being in its plan, as the page shows it. */
+export interface ShownExtra {
+  occurrence: string;
+  task: string;
+  done: NonNullable<ShownItem['done']>;
+}
+
 /** A swap waiting for an answer, as page data (ADR-0002 §5). */
 export interface SwapData {
   id: string;
@@ -92,6 +108,7 @@ export interface WeekData {
   unassigned: (ItemData & { cause: UnassignedCause })[];
   /** For heads, while it is a draft: who joined after it was made. */
   joinedSince: { id: string; name: string }[];
+  alsoDone: ExtraData[];
 }
 
 /** A member the reader can say did a task, and whether the form starts with them chosen. */
@@ -209,6 +226,7 @@ export interface ShownWeek {
   redraft: { said: string; week: string } | null;
   members: ShownMember[];
   unassigned: ShownItem[];
+  alsoDone: ShownExtra[];
 }
 
 /** What a member does in a week's plan, as the page shows it. */
@@ -559,6 +577,11 @@ export function usePlan(
         points: null,
         why: alone ? null : causes[u.cause](),
       })),
+      alsoDone: week.alsoDone.map(({ occurrence, task, date, completion }) => ({
+        occurrence,
+        task,
+        done: doneOf(completion, task, weekDay(date, locale)),
+      })),
     };
   };
 
@@ -652,6 +675,14 @@ export function usePlan(
     );
   });
 
+  /** What undoing something the plan doesn't have came to, if the last form did that. */
+  const undoneBeside = $derived.by(() => {
+    const last = outcome();
+    if (lastItem || !last?.occurrence) return null;
+    if (last.undone) return 'undone';
+    return last.problem === 'not-found' || last.problem === 'week-over' ? 'failed' : null;
+  });
+
   const itemOf = (occurrence: string) =>
     weeks
       .flatMap((week) => [...week.members.flatMap(({ items }) => items), ...week.unassigned])
@@ -736,9 +767,11 @@ export function usePlan(
     /** Whether something in them waits for a head's approval, as far as the reader may know. */
     get waits() {
       return weeks.some((week) =>
-        [...week.members.flatMap((member) => member.items), ...week.unassigned].some(
-          (item) => item.done?.waits,
-        ),
+        [
+          ...week.members.flatMap((member) => member.items),
+          ...week.unassigned,
+          ...week.alsoDone,
+        ].some((item) => item.done?.waits),
       );
     },
     get weeks() {
@@ -768,6 +801,10 @@ export function usePlan(
         return notForThem(swap?.give, swap?.to.id);
       }
       return '';
+    },
+    /** What undoing something that this week's plan doesn't have did, or why it didn't go through. */
+    get undoneBeside() {
+      return undoneBeside;
     },
     /** What marking a task of `week` done, or undoing it, did, in words (UI-12). */
     statusOf: (week: string) => {

@@ -103,9 +103,13 @@ export async function allocateInto(
       rules,
       await householdBurdens(tx, householdDate(now, calendar.timeZone)),
     ),
-    // Who can do it goes by what is left of its window, as when drafting.
+    // Who can do it goes by what is left of its window or its own days, as when drafting.
     occurrences: [
-      { ...occurrence, window: windowLeft(occurrence.window, now, calendar) ?? occurrence.window },
+      {
+        ...occurrence,
+        window:
+          windowLeft(occurrence.days ?? occurrence.window, now, calendar) ?? occurrence.window,
+      },
     ],
     preAssigned: new Map(
       people.filter(({ id }) => id === placedWith).map(({ id }) => [occurrence.id, id]),
