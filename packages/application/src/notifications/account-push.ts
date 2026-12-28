@@ -47,6 +47,8 @@ export async function queueDueAccountPushes(context: PushDeliveryContext & { que
 export interface PreparedAccountPush {
   kind: AccountPushKind;
   account: string;
+  /** The account's culture, such as `nl-BE`, to write it in (ADR-0014 §6). */
+  culture: string;
   /** Its place in the account's daily ceiling (ADR-0014 §4). */
   place: string;
   targets: PushTarget[];
@@ -77,7 +79,7 @@ export async function prepareAccountPush(
   return db.transaction(async (tx) => {
     // The account first, as whatever deletes it does, and its rows with it.
     const [to] = await tx
-      .select({ suspended: accountSuspended(accounts.id) })
+      .select({ culture: accounts.culture, suspended: accountSuspended(accounts.id) })
       .from(accounts)
       .where(eq(accounts.id, account))
       .for('no key update');
@@ -110,7 +112,7 @@ export async function prepareAccountPush(
     }
     // Taken off first, so a job that runs again never sends it twice (ADR-0014 §7).
     await tx.update(accountPushes).set({ pushAfter: null }).where(eq(accountPushes.id, id));
-    return { kind: row.kind, account, place, targets };
+    return { kind: row.kind, account, culture: to.culture, place, targets };
   });
 }
 

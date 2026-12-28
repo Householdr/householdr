@@ -485,6 +485,10 @@ by the fewest people possible, and every such access is logged with its reason.
 > account until it is sent or dropped: what happened and when, not which child or household. A sweep
 > deletes any that is over a day old, and suspending the account deletes those waiting.
 
+> **Clarification (2026-12-28):** one with a link to sign up also holds the **language** its page was
+> in, since whoever gets it has no account to say so
+> ([ADR-0014](0014-notifications-and-reminders.md) §6), and goes with the rest of the row.
+
 > **Clarification (2026-12-23):** the token of an **unsubscribe link** expires at the end of a day:
 > it is kept for at least 30 days, until the end of that day in UTC, unless it is used or dropped
 > sooner. The stored expiry then doesn't show the moment its e-mail went.

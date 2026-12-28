@@ -195,7 +195,8 @@ const linkFor = async (session: Session, email = newAddress()) => {
   await passToGuardians(context, waiting.id);
   const prepared = await prepareAccountEmail(context, waiting.id);
   if (prepared?.kind !== 'email-change') throw new Error('No link');
-  expect(prepared.to).toBe(email);
+  // In the language the child reads the app in (ADR-0014 §6).
+  expect(prepared).toMatchObject({ to: email, culture: session.culture });
   return { email, token: prepared.link.split('/').at(-1) ?? '' };
 };
 

@@ -15,7 +15,7 @@ import {
   verifications,
   type Database,
 } from '@householdr/db';
-import { hasTwoFactors } from '@householdr/domain';
+import { hasTwoFactors, type TemplateKey } from '@householdr/domain';
 import { and, asc, eq, gt, isNotNull, like } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { savedOf } from '../notifications/preferences';
@@ -28,7 +28,7 @@ import { householdExport, type TemplateName } from './export-household';
 export interface ExportContext {
   db: Database;
   clock: Clock;
-  /** A catalogue task's name, until a head renames it, in the reader's language (ADR-0016 §6). */
+  /** A catalogue task's name, until a head renames it, for a reader of a culture (ADR-0016 §6). */
   templateName: TemplateName;
 }
 
@@ -59,11 +59,12 @@ export async function exportOf(
   const twoFactor = hasTwoFactors({ passkey: keys.length > 0, password, totp });
   const daysOnly = guardian !== null;
   const theirs = guardian === null ? null : await accountHouseholds(db, guardian);
+  const nameIn = (key: TemplateKey) => templateName(key, about.account.culture);
   const households = [];
   for (const id of await accountDataHouseholds(db, account)) {
     if (theirs && !theirs.includes(id)) continue;
     const household = await inHousehold(db, id, (tx) =>
-      householdExport(tx, { account, twoFactor, templateName, daysOnly }, now),
+      householdExport(tx, { account, twoFactor, templateName: nameIn, daysOnly }, now),
     );
     // Deleted since it was found, with no consent kept.
     if (household) households.push(household);

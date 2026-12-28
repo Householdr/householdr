@@ -143,6 +143,7 @@ describe('inviting a child (ADR-0010 §1, §5)', () => {
       household: 'Ash Lane',
       profile: 'Mia',
       country: 'BE',
+      language: 'en',
     });
     expect(await openInvitation({ ...h.head, children: false }, token)).toBeNull();
     expect(await revokeInvitation(h.head, { member: h.mia })).toEqual({ ok: true });

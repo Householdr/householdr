@@ -4,6 +4,7 @@ import {
   recordingMailer,
   settableFlags,
 } from '@householdr/application/testing';
+import { requestSignUp } from '@householdr/auth';
 import {
   createTestAccount,
   testAccounts,
@@ -90,7 +91,12 @@ describe('the password reset e-mail (ADR-0010 §8, ADR-0014 §6)', () => {
 describe('the sign-up e-mail (ADR-0010 §1, ADR-0014 §6)', () => {
   it('says what was asked and how long the link works', () => {
     const link = 'https://householdr.example.org/sign-up/a-token';
-    const { to, subject, text, html } = written({ kind: 'sign-up', to: 'kim@example.org', link });
+    const { to, subject, text, html } = written({
+      kind: 'sign-up',
+      to: 'kim@example.org',
+      link,
+      language: null,
+    });
     expect(to).toBe('kim@example.org');
     expect(subject).toBe('Confirm your e-mail address for Householdr');
     expect(text).toBe(
@@ -188,28 +194,88 @@ describe('the e-mails to a child’s guardians (ADR-0014 §2, ADR-0018 §6)', ()
     expect(written({ kind: 'child-took-over', to }).html).not.toContain('<a ');
   });
 
-  it('go to each guardian, in place of the child', async () => {
+  /** Two guardians of one child, who reads English and Dutch, and the child's account. */
+  const guardiansInTwoLanguages = async () => {
+    const [english, dutch] = [await newAccount(), await newAccount()];
     const { db } = test.context;
-    const guardians = [await newAccount(), await newAccount()];
-    const child = await managedTestAccount(db, { guardians: guardians.map(({ id }) => id) });
+    await db.$client.query(`update auth.accounts set culture = 'nl-NL' where id = $1`, [dutch.id]);
+    const child = await managedTestAccount(db, { guardians: [english.id, dutch.id] });
+    return { english, dutch, child };
+  };
+  const inTheirLanguage = () => ({
+    ...context,
+    flags: settableFlags({ 'choose-language': true }),
+  });
+
+  it.each([
+    [
+      'child-device-approved',
+      'Een nieuw apparaat kan inloggen op het Householdr-account van je kind',
+    ],
+    ['child-passkey-added', 'Er is een passkey toegevoegd aan het Householdr-account van je kind'],
+    [
+      'child-passkey-removed',
+      'Er is een passkey verwijderd van het Householdr-account van je kind',
+    ],
+    ['child-new-browser', 'Nieuwe login op het Householdr-account van je kind'],
+    ['child-unlinked', 'Het Householdr-account van je kind is losgekoppeld van een huishouden'],
+    ['child-removed', 'Je kind is verwijderd uit een huishouden in Householdr'],
+    ['child-took-over', 'Je kind beheert het eigen Householdr-account nu zelf'],
+    ['child-inactive', 'Het Householdr-account van je kind wordt verwijderd op'],
+    ['guardians-asked', 'Je antwoord is nodig over je kind in Householdr'],
+    ['guardian-joined', 'Je kind heeft er een ouder of voogd bij in Householdr'],
+    ['guardian-left', 'Iemand beheert het Householdr-account van je kind niet meer'],
+  ])('%s: comes to each guardian in their own language (ADR-0014 §6)', async (kind, subject) => {
+    const { db } = test.context;
+    const { english, dutch, child } = await guardiansInTwoLanguages();
+    // Unused for 24 months, as the warning says.
+    await db.$client.query(`update auth.accounts set last_used_on = '2020-01-01' where id = $1`, [
+      child,
+    ]);
+    const mailTo = async (guardian: { id: string }) => {
+      const { rows } = await db.$client.query<{ id: string }>(
+        'insert into auth.account_emails (kind, account_id, child_id) values ($1, $2, $3) returning id',
+        [kind, guardian.id, kind === 'child-inactive' ? child : null],
+      );
+      await deliverAccountEmail(inTheirLanguage(), rows[0]?.id ?? '');
+      const [mail] = context.mailer.sent.splice(0);
+      if (!mail) throw new Error('No e-mail');
+      return { ...mail, said: mail.text.split('\n').filter((line) => /^(?!https:)./.test(line)) };
+    };
+    const [theirs, inEnglish] = [await mailTo(dutch), await mailTo(english)];
+    expect(theirs.to).toBe(dutch.email);
+    expect(theirs.subject).toContain(subject);
+    expect(theirs.html).toContain('<html lang="nl">');
+    expect(inEnglish.html).toContain('<html lang="en">');
+    // Every sentence, not only the subject.
+    expect(theirs.said).toHaveLength(inEnglish.said.length);
+    expect(theirs.said.filter((line) => inEnglish.said.includes(line))).toEqual([]);
+    // So that a later test, of the accounts that are unused, doesn't find it.
+    await db.$client.query('delete from auth.accounts where id = $1', [child]);
+  });
+
+  it('go to each guardian in their own language, in place of the child', async () => {
+    const { db } = test.context;
+    const { english, dutch, child } = await guardiansInTwoLanguages();
+    const guardians = [
+      { ...english, subject: 'Your child was removed from a household in Householdr' },
+      { ...dutch, subject: 'Je kind is verwijderd uit een huishouden in Householdr' },
+    ];
     const { rows } = await db.$client.query<{ id: string }>(
       `insert into auth.account_emails (kind, account_id) values ('child-removed', $1) returning id`,
       [child],
     );
-    await deliverAccountEmail(context, rows[0]?.id ?? '');
+    await deliverAccountEmail(inTheirLanguage(), rows[0]?.id ?? '');
     expect(context.mailer.sent).toEqual([]);
-    for (const { id, email } of guardians) {
+    for (const { id, email, subject } of guardians) {
       const theirs = await db.$client.query<{ id: string }>(
         'select id from auth.account_emails where account_id = $1',
         [id],
       );
       expect(theirs.rows).toHaveLength(1);
-      await deliverAccountEmail(context, theirs.rows[0]?.id ?? '');
+      await deliverAccountEmail(inTheirLanguage(), theirs.rows[0]?.id ?? '');
       const [mail] = context.mailer.sent.splice(0);
-      expect(mail).toMatchObject({
-        to: email,
-        subject: 'Your child was removed from a household in Householdr',
-      });
+      expect(mail).toMatchObject({ to: email, subject });
     }
   });
 });
@@ -365,6 +431,45 @@ describe('delivering an account e-mail (ADR-0014 §7, clarification)', () => {
     // Delivered again, as after a retry, there is nothing left to send.
     await deliverAccountEmail(context, id);
     expect(context.mailer.sent).toEqual([]);
+  });
+
+  it.each([
+    { on: false, subject: 'Choose a new password for Householdr', lang: 'en' },
+    { on: true, subject: 'Kies een nieuw wachtwoord voor Householdr', lang: 'nl' },
+  ])('is in the account’s language, behind its flag: $lang (ADR-0014 §6)', async (is) => {
+    const account = await newAccount();
+    await test.context.db.$client.query(
+      `update auth.accounts set culture = 'nl-BE' where id = $1`,
+      [account.id],
+    );
+    const id = await waitingAccountEmail(test.context.db, account.id);
+    const flags = settableFlags({ 'choose-language': is.on });
+    await deliverAccountEmail({ ...context, flags }, id);
+    const [mail] = context.mailer.sent.splice(0);
+    expect(mail?.subject).toBe(is.subject);
+    expect(mail?.html).toContain(`<html lang="${is.lang}">`);
+  });
+
+  it.each([
+    { on: true, language: 'nl', subject: 'Bevestig je e-mailadres voor Householdr' },
+    { on: true, language: 'fr', subject: 'Confirm your e-mail address for Householdr' },
+    { on: true, language: undefined, subject: 'Confirm your e-mail address for Householdr' },
+    { on: false, language: 'nl', subject: 'Confirm your e-mail address for Householdr' },
+  ])('to someone without an account is in the language they asked for it in: %o', async (is) => {
+    const email = `new-${String(++next)}@example.org`;
+    const queue = await workQueues({
+      ...context,
+      flags: settableFlags({ 'choose-language': is.on }),
+    });
+    try {
+      const client = { address: '192.0.2.1', ...(is.language && { language: is.language }) };
+      await requestSignUp({ ...test.context, queue }, { email }, client);
+      expect(await queue.drain('account-email')).toMatchObject({ failed: 0 });
+    } finally {
+      await queue.stop({ graceful: false });
+    }
+    const mails = context.mailer.sent.splice(0).filter(({ to }) => to === email);
+    expect(mails.map(({ subject }) => subject)).toEqual([is.subject]);
   });
 
   it('links where the instance takes reports in the notice that the address changed', async () => {

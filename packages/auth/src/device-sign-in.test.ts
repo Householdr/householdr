@@ -332,6 +332,7 @@ describe('approving a device (ADR-0010 §4)', () => {
     expect(rows).toHaveLength(1);
     expect(await prepareAccountEmail(context, rows[0]?.id ?? '')).toEqual({
       kind: 'device-approved',
+      culture: 'en-BE',
       to: email,
     });
   });

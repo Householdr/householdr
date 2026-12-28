@@ -1,6 +1,6 @@
 {
-  "id": "efd3ed67-c1a1-41bd-98c9-9a601dad71b7",
-  "prevId": "0a852df7-21d8-4877-b330-8fcebd88ff88",
+  "id": "0a852df7-21d8-4877-b330-8fcebd88ff88",
+  "prevId": "d1eda2aa-11af-4feb-b68a-6c1489870d1f",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -4607,6 +4607,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "language": {
+          "name": "language",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
@@ -4659,6 +4665,10 @@
         "account_emails_recipient": {
           "name": "account_emails_recipient",
           "value": "(\"auth\".\"account_emails\".\"kind\" = 'sign-up' and \"auth\".\"account_emails\".\"account_id\" is null and \"auth\".\"account_emails\".\"email\" is not null)\n        or (\"auth\".\"account_emails\".\"kind\" in ('email-change', 'email-changed') and \"auth\".\"account_emails\".\"account_id\" is not null and \"auth\".\"account_emails\".\"email\" is not null)\n        or (\"auth\".\"account_emails\".\"kind\" not in ('sign-up', 'email-change', 'email-changed') and \"auth\".\"account_emails\".\"account_id\" is not null and \"auth\".\"account_emails\".\"email\" is null)"
+        },
+        "account_emails_language": {
+          "name": "account_emails_language",
+          "value": "\"auth\".\"account_emails\".\"language\" is null or (\"auth\".\"account_emails\".\"kind\" = 'sign-up' and \"auth\".\"account_emails\".\"language\" ~ '^[a-z]{2,3}$')"
         }
       },
       "isRLSEnabled": false
@@ -5256,13 +5266,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
-        },
-        "children": {
-          "name": "children",
-          "type": "uuid[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'"
         },
         "browser": {
           "name": "browser",

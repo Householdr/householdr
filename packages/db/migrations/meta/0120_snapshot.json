@@ -1,6 +1,6 @@
 {
-  "id": "d1eda2aa-11af-4feb-b68a-6c1489870d1f",
-  "prevId": "3b23accc-fa53-412b-9307-f4b7b0464d9a",
+  "id": "3b23accc-fa53-412b-9307-f4b7b0464d9a",
+  "prevId": "5dc01ea0-a364-4e5a-8d6d-d5eb99e94092",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -4607,6 +4607,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "language": {
+          "name": "language",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
@@ -4659,6 +4665,10 @@
         "account_emails_recipient": {
           "name": "account_emails_recipient",
           "value": "(\"auth\".\"account_emails\".\"kind\" = 'sign-up' and \"auth\".\"account_emails\".\"account_id\" is null and \"auth\".\"account_emails\".\"email\" is not null)\n        or (\"auth\".\"account_emails\".\"kind\" in ('email-change', 'email-changed') and \"auth\".\"account_emails\".\"account_id\" is not null and \"auth\".\"account_emails\".\"email\" is not null)\n        or (\"auth\".\"account_emails\".\"kind\" not in ('sign-up', 'email-change', 'email-changed') and \"auth\".\"account_emails\".\"account_id\" is not null and \"auth\".\"account_emails\".\"email\" is null)"
+        },
+        "account_emails_language": {
+          "name": "account_emails_language",
+          "value": "\"auth\".\"account_emails\".\"language\" is null or (\"auth\".\"account_emails\".\"kind\" = 'sign-up' and \"auth\".\"account_emails\".\"language\" ~ '^[a-z]{2,3}$')"
         }
       },
       "isRLSEnabled": false
@@ -4742,86 +4752,6 @@
         "account_guardians_other": {
           "name": "account_guardians_other",
           "value": "\"auth\".\"account_guardians\".\"child_id\" <> \"auth\".\"account_guardians\".\"guardian_id\""
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "auth.account_pushes": {
-      "name": "account_pushes",
-      "schema": "auth",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "account_id": {
-          "name": "account_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "at": {
-          "name": "at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "push_after": {
-          "name": "push_after",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "account_pushes_account": {
-          "name": "account_pushes_account",
-          "columns": [
-            {
-              "expression": "account_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "account_pushes_account_id_accounts_id_fk": {
-          "name": "account_pushes_account_id_accounts_id_fk",
-          "tableFrom": "account_pushes",
-          "tableTo": "accounts",
-          "schemaTo": "auth",
-          "columnsFrom": [
-            "account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "account_pushes_kind": {
-          "name": "account_pushes_kind",
-          "value": "\"auth\".\"account_pushes\".\"kind\" in ('child-removed', 'child-took-over')"
         }
       },
       "isRLSEnabled": false

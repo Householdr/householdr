@@ -1,21 +1,23 @@
 import {
+  cultureFor,
   householdClosedEmail,
   type Clock,
   type Database,
+  type Flags,
   type HouseholdClosedEmail,
   type Jobs,
   type Mail,
   type Mailer,
 } from '@householdr/application';
 import { m } from './lib/paraglide/messages.js';
-import { baseLocale, type Locale } from './lib/paraglide/runtime.js';
 import { mail } from './mail';
-import { cut, longDay, nameLength } from './notification-text';
+import { cut, longDay, nameLength, sayIn } from './notification-text';
 
 /** What telling a member that their household closed needs. */
 interface ClosedEmailsContext {
   db: Database;
   clock: Clock;
+  flags: Flags;
   mailer: Mailer;
   origin: string;
 }
@@ -25,12 +27,8 @@ interface ClosedEmailsContext {
  * download their data until then, with a link to their account's page, and that a head can restore it,
  * where one can. The household's name is cut and escaped as in a morning e-mail.
  */
-export function closedEmail(
-  email: HouseholdClosedEmail,
-  origin: string,
-  locale: Locale = baseLocale,
-): Mail {
-  const say = { locale };
+export function closedEmail(email: HouseholdClosedEmail, origin: string): Mail {
+  const say = sayIn(email.culture);
   const household = cut(email.household, nameLength);
   const day = longDay(email.deletionDay, email.culture);
   return mail(
@@ -42,7 +40,7 @@ export function closedEmail(
       { text: m['email.household-closed.action']({}, say), link: `${origin}/account` },
       ...(email.restorable ? [m['email.household-closed.restorable']({}, say)] : []),
     ],
-    locale,
+    say.locale,
   );
 }
 
@@ -55,5 +53,7 @@ export async function deliverClosedEmail(
   job: Jobs['household-closed-email'],
 ) {
   const email = await householdClosedEmail(context, job);
-  if (email) await context.mailer.send(closedEmail(email, context.origin));
+  if (!email) return;
+  const culture = cultureFor(email.culture, context.flags);
+  await context.mailer.send(closedEmail({ ...email, culture }, context.origin));
 }

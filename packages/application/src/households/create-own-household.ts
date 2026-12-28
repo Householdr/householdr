@@ -5,7 +5,7 @@ import { eq } from 'drizzle-orm';
 import * as v from 'valibot';
 import { accountOf } from '../accounts/account';
 import { recoveryWait, type RecoveryWaits } from '../accounts/recovery-wait';
-import type { Clock } from '../ports';
+import type { Clock, Flags } from '../ports';
 import {
   createHousehold,
   invalidHouseholdFields,
@@ -23,6 +23,8 @@ export interface OwnHouseholdContext {
   account: string;
   /** The instance's own terms, if it has any (ADR-0007 §2, clarification). */
   terms: { version: string } | null;
+  /** Which languages the household can have (ADR-0016 §1). */
+  flags?: Flags;
 }
 
 /** Why an account can't start one now. */
@@ -126,7 +128,7 @@ export async function createOwnHousehold(
     if ((await accountHouseholds(tx, account)).includes(householdId))
       return { ok: true, householdId };
     const asked = asksTerms(context, row);
-    const fields: OwnHouseholdField[] = invalidHouseholdFields(input);
+    const fields: OwnHouseholdField[] = invalidHouseholdFields(input, context.flags);
     if (asked && !v.is(accepted, input)) fields.push('terms');
     if (fields.length > 0) return { ok: false, error: 'invalid', fields };
     const created = await createHousehold(
@@ -134,6 +136,7 @@ export async function createOwnHousehold(
         db: tx,
         actor: { account, twoFactor: true },
         account: await accountOf(tx, account),
+        flags: context.flags,
       },
       input,
       householdId,

@@ -1,4 +1,5 @@
-import { languages, partsOf, type Language } from '@householdr/domain';
+import { languageFor } from '@householdr/application';
+import { languages, type Language } from '@householdr/domain';
 import type { RequestEvent } from '@sveltejs/kit';
 import {
   baseLocale,
@@ -7,6 +8,7 @@ import {
   isLocale,
   type Locale,
 } from '#lib/paraglide/runtime.js';
+import { flagsOf } from './flags-of';
 
 /**
  * The cookie that holds the language someone chose, for the pages before signing in (ADR-0016 §2,
@@ -34,7 +36,7 @@ export function pageLanguage({ cookies, locals, request }: RequestEvent): Locale
     if (isLocale(forced)) return forced;
   }
   if (!locals.flags['choose-language']) return baseLocale;
-  if (locals.session) return partsOf(locals.session.culture).language ?? baseLocale;
+  if (locals.session) return languageFor(locals.session.culture, flagsOf(locals));
   const chosen = languageFrom(cookies.get(languageCookie.name));
   return chosen ?? extractLocaleFromHeader(request) ?? baseLocale;
 }

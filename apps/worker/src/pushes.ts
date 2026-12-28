@@ -1,5 +1,6 @@
 import {
   accountPushSent,
+  cultureFor,
   deleteExpiredPushes,
   deleteOldAccountPushes,
   leadsTo,
@@ -19,8 +20,7 @@ import {
   type PushDeliveryContext,
 } from '@householdr/application';
 import { m } from './lib/paraglide/messages.js';
-import { baseLocale } from './lib/paraglide/runtime.js';
-import { cutNames, sentence } from './notification-text';
+import { cutNames, sayIn, sentence } from './notification-text';
 
 /** What the pushes' jobs need: delivering them, and the push port, without which none is offered. */
 export interface PushesContext extends Omit<PushDeliveryContext, 'pushOffered'> {
@@ -79,7 +79,7 @@ export function pushContent(push: PreparedPush, householdId: string): PushConten
     title: push.household,
     body:
       about.kind === 'reminder.due'
-        ? sentence(cutNames(about), culture, namedTasks)
+        ? sentence(cutNames(about, culture), culture, namedTasks)
         : sentence(about, culture),
     path: page === 'household' ? household : `${household}/${page}`,
   };
@@ -102,7 +102,8 @@ export async function deliverPush(context: PushesContext, job: Jobs['notificatio
   const { push } = context;
   const prepared = await preparePush(delivery(context), job);
   if (!prepared || !push) return;
-  const content = pushContent(prepared, job.household);
+  const culture = cultureFor(prepared.culture, context.flags);
+  const content = pushContent({ ...prepared, culture }, job.household);
   const outcomes = await sendTo(push, prepared.targets, content);
   await pushSent(delivery(context), {
     ...job,
@@ -118,10 +119,16 @@ const aboutChild = {
   'child-took-over': m['push.child-took-over'],
 } as const;
 
-/** What an account message's push says. It comes from no household, so it has the app's name. */
-export const accountPushContent = (kind: PreparedAccountPush['kind']): PushContent => ({
+/**
+ * What an account message's push says, in the language of whoever gets it (ADR-0014 §6). It comes
+ * from no household, so it has the app's name.
+ */
+export const accountPushContent = ({
+  kind,
+  culture,
+}: Pick<PreparedAccountPush, 'kind' | 'culture'>): PushContent => ({
   title: 'Householdr',
-  body: aboutChild[kind]({}, { locale: baseLocale }),
+  body: aboutChild[kind]({}, sayIn(culture)),
   path: '/',
 });
 
@@ -131,6 +138,7 @@ export async function deliverAccountPush(context: PushesContext, job: Jobs['acco
   const prepared = await prepareAccountPush(delivery(context), job);
   if (!prepared || !push) return;
   const { account, place, targets, kind } = prepared;
-  const outcomes = await sendTo(push, targets, accountPushContent(kind));
+  const culture = cultureFor(prepared.culture, context.flags);
+  const outcomes = await sendTo(push, targets, accountPushContent({ kind, culture }));
   await accountPushSent(delivery(context), { ...job, account, place, outcomes });
 }

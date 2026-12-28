@@ -1,6 +1,6 @@
 {
-  "id": "bac8b200-c318-4961-bd04-be38da3eacd5",
-  "prevId": "8b55877b-da97-4e7d-9e3e-6c8ced5e42ed",
+  "id": "8b55877b-da97-4e7d-9e3e-6c8ced5e42ed",
+  "prevId": "a2e2e6bf-a8d5-4934-a2af-f79ce838d74c",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -4595,6 +4595,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "language": {
+          "name": "language",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -4635,6 +4641,10 @@
         "account_emails_recipient": {
           "name": "account_emails_recipient",
           "value": "(\"auth\".\"account_emails\".\"kind\" = 'sign-up' and \"auth\".\"account_emails\".\"account_id\" is null and \"auth\".\"account_emails\".\"email\" is not null)\n        or (\"auth\".\"account_emails\".\"kind\" in ('email-change', 'email-changed') and \"auth\".\"account_emails\".\"account_id\" is not null and \"auth\".\"account_emails\".\"email\" is not null)\n        or (\"auth\".\"account_emails\".\"kind\" not in ('sign-up', 'email-change', 'email-changed') and \"auth\".\"account_emails\".\"account_id\" is not null and \"auth\".\"account_emails\".\"email\" is null)"
+        },
+        "account_emails_language": {
+          "name": "account_emails_language",
+          "value": "\"auth\".\"account_emails\".\"language\" is null or (\"auth\".\"account_emails\".\"kind\" = 'sign-up' and \"auth\".\"account_emails\".\"language\" ~ '^[a-z]{2,3}$')"
         }
       },
       "isRLSEnabled": false
@@ -4888,7 +4898,7 @@
         },
         "accounts_managed": {
           "name": "accounts_managed",
-          "value": "not \"auth\".\"accounts\".\"managed\" or (\"auth\".\"accounts\".\"email\" like '%.invalid'\n        and not \"auth\".\"accounts\".\"email_verified\" and not \"auth\".\"accounts\".\"two_factor_enabled\")"
+          "value": "not \"auth\".\"accounts\".\"managed\" or (\"auth\".\"accounts\".\"birth_date\" is not null and \"auth\".\"accounts\".\"email\" like '%.invalid'\n        and not \"auth\".\"accounts\".\"email_verified\" and not \"auth\".\"accounts\".\"two_factor_enabled\")"
         }
       },
       "isRLSEnabled": false

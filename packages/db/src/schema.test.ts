@@ -1340,6 +1340,15 @@ describe('accounts and sessions (ADR-0010)', () => {
     expect(await refusal(email({ email: 'kim@example.org' }, 'newsletter'))).toBe(
       'account_emails_kind',
     );
+    // Its page's language, which every other one takes from the account.
+    const inDutch = { language: 'nl' };
+    expect(await refusal(email({ email: 'kim@example.org', ...inDutch }))).toBeUndefined();
+    expect(await refusal(email({ email: 'kim@example.org', language: 'Dutch' }))).toBe(
+      'account_emails_language',
+    );
+    expect(await refusal(email({ accountId: account.id, ...inDutch }, 'password-reset'))).toBe(
+      'account_emails_language',
+    );
   });
 });
 

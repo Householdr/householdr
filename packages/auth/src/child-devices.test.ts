@@ -167,11 +167,12 @@ const childrenOf = (guardian: string) =>
     .where(eq(accountGuardians.guardianId, guardian));
 
 /** Mia, with an account and a tablet that is approved but not signed in yet. */
-const withTablet = async () => {
+const withTablet = async ({ culture = 'en-BE' } = {}) => {
   const home = await family();
   const { secret, device } = await ask(home.robin.session);
   const input = { device, account: home.mia, consent };
-  expect(await approveDevice(context, home.robin.session, input, phone)).toEqual({ ok: true });
+  const session = { ...home.robin.session, culture };
+  expect(await approveDevice(context, session, input, phone)).toEqual({ ok: true });
   const [child] = await childrenOf(home.robin.id);
   if (!child) throw new Error('No account');
   return { ...home, secret, child: child.id };
@@ -188,14 +189,18 @@ const collect = async (secret: string) => {
 
 describe('setting up a child’s first device (ADR-0010 §7, §9)', () => {
   it('makes the child’s account, with its guardians and consents, and signs the device in', async () => {
-    const { robin, householdId, memberId, birthDate, secret, child } = await withTablet();
+    const { robin, householdId, memberId, birthDate, secret, child } = await withTablet({
+      culture: 'nl-NL',
+    });
     // Known to be managed with the session, unlike their guardian's.
     expect((await collect(secret)).session).toMatchObject({
       ...{ accountId: child, managed: true, approved: true },
     });
     const [account] = await context.db.select().from(accounts).where(eq(accounts.id, child));
     expect(account).toMatchObject({
-      ...{ name: 'Mia', managed: true, birthDate, culture: 'en-BE' },
+      ...{ name: 'Mia', managed: true, birthDate },
+      // Reads as its guardian does, to begin with (§7, clarification).
+      culture: 'nl-NL',
       ...{ email: `${child}@managed.invalid`, emailVerified: false },
     });
     const kept = await inHousehold(context.db, householdId, async (tx) => ({

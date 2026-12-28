@@ -11,6 +11,7 @@ import {
 import { can, countries, timeZonesOf } from '@householdr/domain';
 import { desc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import * as v from 'valibot';
+import type { Flags } from '../ports';
 import { offeredLanguages } from './create-household';
 import { shownName } from './former-members';
 import type { HouseholdContext } from './membership';
@@ -26,25 +27,24 @@ export interface HouseholdSettings {
   version: number;
 }
 
-const settingsFields = v.object({
-  name,
-  country: v.picklist(countries),
-  timeZone: v.string(),
-  language: v.picklist(offeredLanguages),
-  version: v.pipe(v.number(), v.integer(), v.minValue(1)),
-});
-
 /** What changing the settings sends (CODE-12): the time zone is one of the country's. */
-const changedSettings = v.pipe(
-  settingsFields,
-  v.forward(
-    v.check(({ country, timeZone }) => timeZonesOf(country).includes(timeZone)),
-    ['timeZone'],
-  ),
-);
+const changedSettings = (flags?: Flags) =>
+  v.pipe(
+    v.object({
+      name,
+      country: v.picklist(countries),
+      timeZone: v.string(),
+      language: v.picklist(offeredLanguages(flags)),
+      version: v.pipe(v.number(), v.integer(), v.minValue(1)),
+    }),
+    v.forward(
+      v.check(({ country, timeZone }) => timeZonesOf(country).includes(timeZone)),
+      ['timeZone'],
+    ),
+  );
 
 /** A field of the settings' form. */
-export type SettingsField = Exclude<keyof typeof settingsFields.entries, 'version'>;
+export type SettingsField = Exclude<keyof HouseholdSettings, 'version'>;
 
 const isField = (key: unknown): key is SettingsField =>
   key === 'name' || key === 'country' || key === 'timeZone' || key === 'language';
@@ -101,13 +101,13 @@ type ChangeHouseholdSettingsResult =
  * value (ADR-0018 §5); a new country's consent age applies from then on (ADR-0010 §9).
  */
 export async function changeHouseholdSettings(
-  context: HouseholdContext,
+  context: HouseholdContext & { flags?: Flags },
   input: unknown,
 ): Promise<ChangeHouseholdSettingsResult> {
   if (!can(context.member, { action: 'household.settings' })) {
     return { ok: false, error: 'not-allowed' };
   }
-  const parsed = v.safeParse(changedSettings, input);
+  const parsed = v.safeParse(changedSettings(context.flags), input);
   if (!parsed.success) {
     const keys = parsed.issues.map(({ path }) => path?.[0]?.key).filter(isField);
     return { ok: false, error: 'invalid', fields: [...new Set(keys)] };

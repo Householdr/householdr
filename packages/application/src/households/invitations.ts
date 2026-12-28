@@ -183,6 +183,8 @@ export interface OpenInvitation {
   profile: string;
   /** The household's country, which with a new account's language makes its culture (ADR-0016 §2). */
   country: string;
+  /** The household's language, which a new account's starts as (ADR-0016 §2). */
+  language: string;
 }
 
 /** The household of a link's `token` and the token's hash, if the token has an invitation. */
@@ -214,6 +216,7 @@ export async function openInvitation(
         profile: members.name,
         role: members.role,
         ...consentAgeColumns,
+        language: households.language,
         expiresAt: invitations.expiresAt,
         byOperator: invitations.byOperator,
       })
@@ -224,7 +227,8 @@ export async function openInvitation(
     if (!row || row.expiresAt <= now) return null;
     if ((await householdPaused(tx, found.householdId)) !== row.byOperator) return null;
     if (row.role === 'child' && !isInvitable(context, row)) return null;
-    return { household: row.household, profile: row.profile, country: row.country };
+    const { household, profile, country, language } = row;
+    return { household, profile, country, language };
   });
 }
 

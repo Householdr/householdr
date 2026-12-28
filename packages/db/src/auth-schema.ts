@@ -528,10 +528,19 @@ export const accountEmails = auth.table(
      * deleted keeps which one (ADR-0033).
      */
     childId: uuid().references(() => accounts.id, { onDelete: 'cascade' }),
+    /**
+     * The language to write a sign-up's in, as its page was, such as `nl` (ADR-0014 §6): whoever
+     * gets it has no account to say so. Null when the page didn't say; any other follows its account.
+     */
+    language: text(),
     createdAt: createdAt(),
   },
   (t) => [
     check('account_emails_child', sql`(${t.kind} = 'child-inactive') = (${t.childId} is not null)`),
+    check(
+      'account_emails_language',
+      sql`${t.language} is null or (${t.kind} = 'sign-up' and ${t.language} ~ '^[a-z]{2,3}$')`,
+    ),
     check(
       'account_emails_household',
       sql`(${t.kind} = 'household-inactive') = (${t.householdId} is not null)`,

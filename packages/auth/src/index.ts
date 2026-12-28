@@ -8,6 +8,7 @@ export {
   prepareAccountEmail,
   type AccountEmail,
   type AccountEmailContext,
+  type EmailToAccount,
   type Warning,
 } from './account-emails';
 export { holdForDeletion } from './account-deletion';

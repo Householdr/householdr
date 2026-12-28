@@ -2,6 +2,7 @@ import { accounts, households, inHousehold, members, type Database } from '@hous
 import { testDatabase } from '@householdr/db/testing';
 import type { Account, SignedIn } from '@householdr/domain';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { settableFlags } from '../testing';
 import { createHousehold } from './create-household';
 
 // Creating a household with its founding head (ADR-0007 §2, ADR-0010 §1, §3), on a real database
@@ -86,6 +87,17 @@ describe('creating a household (ADR-0007 §2)', () => {
         { id: result.memberId, name: 'Robin', role: 'head', accountId: context.account.id },
       ],
     });
+  });
+
+  it('can be in Dutch once that is offered (ADR-0016 §1, §2)', async () => {
+    const context = await founder();
+    const inDutch = { ...input, language: 'nl' };
+    // Not while its flag is off (CODE-20).
+    expect(await createHousehold(context, inDutch)).toMatchObject({ fields: ['language'] });
+    const flags = settableFlags({ 'choose-language': true });
+    const result = await createHousehold({ ...context, flags }, inDutch);
+    if (!result.ok) throw new Error(`Not created: ${result.error}`);
+    expect((await stored(result.householdId)).households).toMatchObject([{ language: 'nl' }]);
   });
 
   it('needs an account with two factors, and not a child’s (ADR-0010 §1, §3)', async () => {

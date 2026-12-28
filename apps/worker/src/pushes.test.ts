@@ -110,7 +110,7 @@ describe('pushContent (ADR-0014 §6, clarification)', () => {
   it('names the household, says what its list says, and opens the plan', () => {
     const push = {
       account: 'a',
-      culture: 'nl-BE',
+      culture: 'en-BE',
       targets: [],
       place: { id: null },
       household: 'Ash Lane',
@@ -139,7 +139,7 @@ describe('pushContent (ADR-0014 §6, clarification)', () => {
   it('says who offers which task, or answered, naming a former member as the household does', () => {
     const push = {
       account: 'a',
-      culture: 'nl-BE',
+      culture: 'en-BE',
       targets: [],
       place: { id: null },
       household: 'Ash Lane',
@@ -175,7 +175,7 @@ describe('pushContent (ADR-0014 §6, clarification)', () => {
     };
     const push = {
       account: 'a',
-      culture: 'nl-BE',
+      culture: 'en-BE',
       targets: [],
       place: { id: null },
       household: 'Ash Lane',
@@ -201,7 +201,7 @@ describe('pushContent (ADR-0014 §6, clarification)', () => {
   it('says a member is no longer in the household as the list does, though it is never pushed', () => {
     const push = {
       account: 'a',
-      culture: 'nl-BE',
+      culture: 'en-BE',
       targets: [],
       place: { id: null },
       household: 'Ash Lane',
@@ -219,7 +219,7 @@ describe('pushContent (ADR-0014 §6, clarification)', () => {
   it('says of a member who turned 18 only that their profile changed, not their age', () => {
     const push = {
       account: 'a',
-      culture: 'nl-BE',
+      culture: 'en-BE',
       targets: [],
       place: { id: null },
       household: 'Ash Lane',
@@ -235,7 +235,7 @@ describe('pushContent (ADR-0014 §6, clarification)', () => {
   it('tells an adult named head so, leading to the household’s page, where they are asked', () => {
     const push = {
       account: 'a',
-      culture: 'nl-BE',
+      culture: 'en-BE',
       targets: [],
       place: { id: null },
       household: 'Ash Lane',
@@ -267,7 +267,7 @@ describe('pushContent (ADR-0014 §6, clarification)', () => {
   it('says how many of the member’s tasks changed, never why', () => {
     const push = {
       account: 'a',
-      culture: 'nl-BE',
+      culture: 'en-BE',
       targets: [],
       place: { id: null },
       household: 'Ash Lane',
@@ -289,16 +289,27 @@ describe('pushContent (ADR-0014 §6, clarification)', () => {
 
 describe('accountPushContent (ADR-0014 §2, clarification)', () => {
   it('says what happened to a guardian’s child, not which child or household', () => {
-    expect(accountPushContent('child-removed')).toEqual({
+    expect(accountPushContent({ kind: 'child-removed', culture: 'en-BE' })).toEqual({
       title: 'Householdr',
       body: 'Your child was removed from a household. We’ve sent you an e-mail about it.',
       path: '/',
     });
-    expect(accountPushContent('child-took-over')).toEqual({
+    expect(accountPushContent({ kind: 'child-took-over', culture: 'en-BE' })).toEqual({
       title: 'Householdr',
       body: 'Your child now runs their own account. We’ve sent you an e-mail about it.',
       path: '/',
     });
+  });
+
+  it('says it in the guardian’s language (ADR-0014 §6)', () => {
+    const said = (kind: 'child-removed' | 'child-took-over') =>
+      accountPushContent({ kind, culture: 'nl-BE' }).body;
+    expect(said('child-removed')).toBe(
+      'Je kind is verwijderd uit een huishouden. We hebben je er een e-mail over gestuurd.',
+    );
+    expect(said('child-took-over')).toBe(
+      'Je kind beheert het eigen account nu zelf. We hebben je er een e-mail over gestuurd.',
+    );
   });
 });
 
@@ -306,7 +317,7 @@ describe('pushContent for a reminder (ADR-0014 §4, §6)', () => {
   it('names each task and by when, on the household’s clock, as its member’s account writes them', () => {
     const push = {
       account: 'a',
-      culture: 'nl-BE',
+      culture: 'en-BE',
       targets: [],
       place: { id: null },
       household: 'Ash Lane',
@@ -388,51 +399,67 @@ describe('forgetting when pushes were sent (ADR-0012 §2, clarification)', () =>
 });
 
 describe('the pushes’ jobs (ADR-0014 §7)', () => {
-  it('send a due push to the member’s device, from the tick, once', async () => {
-    // Thursday 8 October 2026, 10:00 in Brussels.
-    const clock = settableClock(Temporal.Instant.from('2026-10-08T08:00:00Z'));
-    const push = recordingPush();
-    const context = {
-      ...test.context,
-      clock,
-      mailer: recordingMailer(),
-      push,
-      origin: 'https://householdr.example.org',
-      flags: settableFlags(),
-    };
-    const { householdId, endpoint } = await household(context.db, clock);
-    const queue = await workQueues(context);
-    // The worker runs each tick, then the pushes it queues, as soon as they are queued: draining
-    // doesn't wait out its polls, two seconds apart, and ends once both queues are empty. A tick
-    // already running, as cron sends one every minute, ends first, or the queue would drop this one.
-    const tick = async () => {
-      await queue.drain('push-tick');
-      await queue.send('push-tick', {});
-      await queue.drain('push-tick');
-      await queue.drain('notification-push');
-    };
-    // The pushes to this member's device, not those another test may have left due.
-    const sent = () => push.sent.filter(({ to }) => to.endpoint === endpoint);
-    try {
-      await tick();
-      expect(sent().length).toBe(1);
-      expect(sent()).toEqual([
-        {
-          to: { endpoint, ...keys },
-          content: {
-            title: 'Ash Lane',
-            body: 'The draft plan for 12–18 October 2026 is ready for you to check.',
-            path: `/households/${householdId}/plan`,
+  it.each([
+    { on: false, body: 'The draft plan for 12–18 October 2026 is ready for you to check.' },
+    {
+      on: true,
+      body: 'Het concept van de planning voor 12–18 oktober 2026 staat klaar om na te kijken.',
+    },
+  ])(
+    'send a due push to the member’s device, from the tick, once: $body',
+    async ({ on, body }) => {
+      // Thursday 8 October 2026, 10:00 in Brussels.
+      const clock = settableClock(Temporal.Instant.from('2026-10-08T08:00:00Z'));
+      const push = recordingPush();
+      const context = {
+        ...test.context,
+        clock,
+        mailer: recordingMailer(),
+        push,
+        origin: 'https://householdr.example.org',
+        // Their own language, behind its flag (ADR-0014 §6, CODE-20).
+        flags: settableFlags({ 'choose-language': on }),
+      };
+      const { householdId, endpoint } = await household(context.db, clock);
+      await context.db.$client.query(
+        `update auth.accounts set culture = 'nl-BE'
+        where id = (select account_id from auth.push_subscriptions where endpoint = $1)`,
+        [endpoint],
+      );
+      const queue = await workQueues(context);
+      // The worker runs each tick, then the pushes it queues, as soon as they are queued: draining
+      // doesn't wait out its polls, two seconds apart, and ends once both queues are empty. A tick
+      // already running, as cron sends one every minute, ends first, or the queue would drop this one.
+      const tick = async () => {
+        await queue.drain('push-tick');
+        await queue.send('push-tick', {});
+        await queue.drain('push-tick');
+        await queue.drain('notification-push');
+      };
+      // The pushes to this member's device, not those another test may have left due.
+      const sent = () => push.sent.filter(({ to }) => to.endpoint === endpoint);
+      try {
+        await tick();
+        expect(sent().length).toBe(1);
+        expect(sent()).toEqual([
+          {
+            to: { endpoint, ...keys },
+            content: {
+              title: 'Ash Lane',
+              body,
+              path: `/households/${householdId}/plan`,
+            },
           },
-        },
-      ]);
-      // A tick again sends nothing more.
-      await tick();
-      expect(sent()).toHaveLength(1);
-    } finally {
-      await queue.stop({ graceful: false });
-    }
-  }, 30_000);
+        ]);
+        // A tick again sends nothing more.
+        await tick();
+        expect(sent()).toHaveLength(1);
+      } finally {
+        await queue.stop({ graceful: false });
+      }
+    },
+    30_000,
+  );
 
   it('send a reminder of a fixed task as its window opens, from the plans’ tick, once, whatever comes of the plans', async () => {
     const clock = settableClock(Temporal.Instant.from('2026-10-08T08:00:00Z'));
@@ -493,44 +520,62 @@ describe('the pushes’ jobs (ADR-0014 §7)', () => {
     }
   }, 30_000);
 
-  it('push to a guardian that a child was removed, passed on with its e-mail, once', async () => {
-    const clock = settableClock(Temporal.Instant.from('2026-10-08T08:00:00Z'));
-    const [push, mailer] = [recordingPush(), recordingMailer()];
-    const context = {
-      ...{ ...test.context, clock, mailer, push, flags: settableFlags() },
-      origin: 'https://householdr.example.org',
-    };
-    const { db } = context;
-    const { account, endpoint } = await household(db, clock);
-    const child = await managedTestAccount(db, { guardians: [account] });
-    const { rows } = await db.$client.query<{ id: string }>(
-      `insert into auth.account_emails (kind, account_id) values ('child-removed', $1) returning id`,
-      [child],
-    );
-    const queue = await workQueues(context);
-    const tick = async () => {
-      await queue.drain('push-tick');
-      await queue.send('push-tick', {});
-      await queue.drain('push-tick');
-      await queue.drain('account-push');
-    };
-    const sent = () =>
-      push.sent.filter(({ to, content }) => to.endpoint === endpoint && content.path === '/');
-    try {
-      await queue.send('account-email', { id: rows[0]?.id ?? '' });
-      await queue.drain('account-email');
-      await queue.drain('account-email');
-      await tick();
-      expect(mailer.sent.map(({ subject }) => subject)).toContain(
-        'Your child was removed from a household in Householdr',
+  it.each([
+    {
+      on: false,
+      culture: 'en-BE',
+      subject: 'Your child was removed from a household in Householdr',
+    },
+    {
+      on: true,
+      culture: 'nl-BE',
+      subject: 'Je kind is verwijderd uit een huishouden in Householdr',
+    },
+  ])(
+    'push to a guardian that a child was removed, passed on with its e-mail, once: $culture',
+    async (is) => {
+      const clock = settableClock(Temporal.Instant.from('2026-10-08T08:00:00Z'));
+      const [push, mailer] = [recordingPush(), recordingMailer()];
+      const context = {
+        ...{ ...test.context, clock, mailer, push },
+        // Their own language, behind its flag (ADR-0014 §6, CODE-20).
+        flags: settableFlags({ 'choose-language': is.on }),
+        origin: 'https://householdr.example.org',
+      };
+      const { db } = context;
+      const { account, endpoint } = await household(db, clock);
+      await db.$client.query(`update auth.accounts set culture = 'nl-BE' where id = $1`, [account]);
+      const child = await managedTestAccount(db, { guardians: [account] });
+      const { rows } = await db.$client.query<{ id: string }>(
+        `insert into auth.account_emails (kind, account_id) values ('child-removed', $1) returning id`,
+        [child],
       );
-      expect(sent().map(({ content }) => content)).toEqual([accountPushContent('child-removed')]);
-      await tick();
-      expect(sent()).toHaveLength(1);
-    } finally {
-      await queue.stop({ graceful: false });
-    }
-  }, 30_000);
+      const queue = await workQueues(context);
+      const tick = async () => {
+        await queue.drain('push-tick');
+        await queue.send('push-tick', {});
+        await queue.drain('push-tick');
+        await queue.drain('account-push');
+      };
+      const sent = () =>
+        push.sent.filter(({ to, content }) => to.endpoint === endpoint && content.path === '/');
+      try {
+        await queue.send('account-email', { id: rows[0]?.id ?? '' });
+        await queue.drain('account-email');
+        await queue.drain('account-email');
+        await tick();
+        expect(mailer.sent.map(({ subject }) => subject)).toContain(is.subject);
+        expect(sent().map(({ content }) => content)).toEqual([
+          accountPushContent({ kind: 'child-removed', culture: is.culture }),
+        ]);
+        await tick();
+        expect(sent()).toHaveLength(1);
+      } finally {
+        await queue.stop({ graceful: false });
+      }
+    },
+    30_000,
+  );
 
   it('send nothing on an instance without push, and nothing is left to send', async () => {
     const clock = settableClock(Temporal.Instant.from('2026-10-08T08:00:00Z'));

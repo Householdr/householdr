@@ -98,6 +98,7 @@ export {
 } from './households/settings';
 export {
   createHousehold,
+  isNewHouseholdField,
   newHousehold,
   offeredLanguages,
   type CreateHouseholdContext,
@@ -166,7 +167,7 @@ export {
   type SavedPreferences,
 } from './notifications/preferences';
 export { accountCode } from './households/sign-in-methods';
-export type { CodeBeside } from '@householdr/domain';
+export { partsOf, type CodeBeside, type Language } from '@householdr/domain';
 export { recoveryWait, recoveryWaitTime, type RecoveryWaits } from './accounts/recovery-wait';
 export { accountNamed, isAccountNamed } from './accounts/named-account';
 export { accountOf, canForGuarded, canForOwnAccount } from './accounts/account';
@@ -212,6 +213,7 @@ export {
   stepDownAsGuardian,
 } from './accounts/co-guardians';
 export { birthDateToCorrect, correctBirthDate } from './accounts/birth-date';
+export { cultureFor, languageFor } from './accounts/language';
 export { accountDeletionOf, deleteAccount, showsAgain } from './accounts/delete-account';
 export {
   askDataExport,

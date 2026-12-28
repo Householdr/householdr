@@ -43,12 +43,27 @@ export interface AccountEmailContext {
 
 /** An account e-mail, ready to be written in the recipient's language and sent. */
 export type AccountEmail =
+  | SignUpEmail
+  /** With the account's culture, such as `nl-BE`, to write it in (ADR-0014 §6). */
+  | (EmailToAccount & { culture: string });
+
+/** A link to sign up (ADR-0010 §1, clarification), to someone who has no account, so no culture. */
+interface SignUpEmail {
+  kind: 'sign-up';
+  to: string;
+  link: string;
+  /** The language its page was in, if it said (ADR-0014 §6). */
+  language: string | null;
+}
+
+/** One to an account. */
+export type EmailToAccount =
   | {
       /**
-       * A link to sign up (ADR-0010 §1, clarification), to choose a new password (§8), or to
-       * confirm a new address for an account (§1, §2).
+       * A link to choose a new password (ADR-0010 §8), or to confirm a new address for an account
+       * (§1, §2).
        */
-      kind: LinkKind;
+      kind: Exclude<LinkKind, 'sign-up'>;
       to: string;
       /** A token link, made now: only its hash is stored (ADR-0014 §7, clarification). */
       link: string;
@@ -197,10 +212,15 @@ export async function startEmailChange(
 
 /**
  * Queues the e-mail with a link to sign up to `email`, which has no account, inside `tx`
- * (ADR-0010 §1, clarification).
+ * (ADR-0010 §1, clarification), in the `language` its page was in, if it says (ADR-0014 §6).
  */
-export function queueSignUpEmail(tx: Transaction, queue: JobQueue, email: string) {
-  return queueEmail(tx, queue, { kind: 'sign-up', email });
+export function queueSignUpEmail(
+  tx: Transaction,
+  queue: JobQueue,
+  email: string,
+  language?: string,
+) {
+  return queueEmail(tx, queue, { kind: 'sign-up', email, language });
 }
 
 /**
@@ -218,6 +238,7 @@ export async function prepareAccountEmail(
       address: accountEmails.email,
       household: accountEmails.householdId,
       child: accountEmails.childId,
+      language: accountEmails.language,
       accountId: accounts.id,
       to: ownAddress,
       culture: accounts.culture,
@@ -228,21 +249,52 @@ export async function prepareAccountEmail(
     .leftJoin(accounts, eq(accounts.id, accountEmails.accountId))
     .where(eq(accountEmails.id, id));
   if (!row) return null;
-  const { kind, address, accountId, to, culture, household, child } = row;
-  if (kind === 'sign-up') return address ? signUpEmail(context, id, address) : null;
+  const { kind, address, accountId, to, culture, household, child, birthDate } = row;
+  if (kind === 'sign-up') {
+    return address ? signUpEmail(context, { id, email: address, language: row.language }) : null;
+  }
   // Nothing is sent to a suspended account (ADR-0014 §2, clarification).
-  if (!accountId || row.suspended) return null;
+  if (!accountId || !culture || row.suspended) return null;
   // Also for a managed account, whose child takes it over with that address (ADR-0010 §7).
   if (kind === 'email-change') {
-    return address ? emailChangeEmail(context, { id, accountId, email: address }) : null;
+    const change = address && (await emailChangeEmail(context, { id, accountId, email: address }));
+    return change ? { ...change, culture } : null;
   }
   // Nor to a managed one, which has no address of its own (ADR-0010 §7, clarification).
-  if (!to || !culture) return null;
+  if (!to) return null;
+  const about = { kind, address, accountId, to, culture, household, child, birthDate };
+  const email = await emailToAccount(context, about);
+  return email && { ...email, culture };
+}
+
+/** What is sent to `accountId`, whose address is `to`, or null if nothing is any more. */
+async function emailToAccount(
+  context: AccountEmailContext,
+  {
+    kind,
+    address,
+    accountId,
+    to,
+    culture,
+    household,
+    child,
+    birthDate,
+  }: {
+    kind: Exclude<AccountEmailKind, 'sign-up' | 'email-change'>;
+    address: string | null;
+    accountId: string;
+    to: string;
+    culture: string;
+    household: string | null;
+    child: string | null;
+    birthDate: string | null;
+  },
+): Promise<EmailToAccount | null> {
   if (kind === 'account-inactive') {
     const deletionDay = await accountWarning(context, accountId);
     const keep = `${origin(context.auth)}/sign-in`;
     if (!deletionDay) return null;
-    const ofChild = row.birthDate !== null;
+    const ofChild = birthDate !== null;
     return { kind, to, account: accountId, culture, deletionDay, keep, child: ofChild };
   }
   if (kind === 'child-inactive') {
@@ -339,7 +391,7 @@ export async function passToGuardians(
  * here, and the link goes to the new address.
  */
 function resetEmail(context: AccountEmailContext, accountId: string) {
-  return context.db.transaction(async (tx): Promise<AccountEmail | null> => {
+  return context.db.transaction(async (tx): Promise<EmailToAccount | null> => {
     const [account] = await tx
       .select({ email: accounts.email })
       .from(accounts)
@@ -376,9 +428,8 @@ const signUpLinkLifetime = Temporal.Duration.from({ minutes: 30 });
  */
 async function signUpEmail(
   context: AccountEmailContext,
-  id: string,
-  email: string,
-): Promise<AccountEmail | null> {
+  { id, email, language }: { id: string; email: string; language: string | null },
+): Promise<SignUpEmail | null> {
   const [account] = await context.db
     .select({ id: accounts.id })
     .from(accounts)
@@ -397,7 +448,8 @@ async function signUpEmail(
       expiresAt: new Date(expiresAt.epochMilliseconds),
     }),
   );
-  return { kind: 'sign-up', to: email, link: `${origin(context.auth)}/sign-up/${token}` };
+  const link = `${origin(context.auth)}/sign-up/${token}`;
+  return { kind: 'sign-up', to: email, link, language };
 }
 
 /** How long a link to confirm a new address works, from when it is sent, as one to sign up. */
@@ -426,7 +478,7 @@ function freshEmailChangeLink(now: Temporal.Instant) {
 function emailChangeEmail(
   context: AccountEmailContext,
   { id, accountId, email }: { id: string; accountId: string; email: string },
-): Promise<AccountEmail | null> {
+): Promise<EmailToAccount | null> {
   return context.db.transaction(async (tx) => {
     const [held] = await tx
       .select({ id: accountEmails.id })

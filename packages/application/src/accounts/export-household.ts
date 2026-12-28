@@ -58,7 +58,7 @@ function byShown(a: Person, b: Person): number {
 type MemberRow = typeof members.$inferSelect;
 
 /** Says a catalogue task's name, as use cases hold no translated text (CODE-26). */
-export type TemplateName = (template: TemplateKey) => string;
+export type TemplateName = (template: TemplateKey, culture: string) => string;
 
 /** The columns that name a task: its own name or, until a head renames it, its template's. */
 const namedBy = <Name, Template>(task: { name: Name; template: Template }) => ({
@@ -206,7 +206,12 @@ export async function householdExport(
     twoFactor,
     templateName,
     daysOnly = false,
-  }: { account: string; twoFactor: boolean; templateName: TemplateName; daysOnly?: boolean },
+  }: {
+    account: string;
+    twoFactor: boolean;
+    templateName: (template: TemplateKey) => string;
+    daysOnly?: boolean;
+  },
   now: Temporal.Instant,
 ) {
   const [household] = await tx

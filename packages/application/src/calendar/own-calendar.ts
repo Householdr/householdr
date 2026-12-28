@@ -57,19 +57,20 @@ export type CalendarEntry = {
 
 /**
  * The calendar at the address with `token` (ADR-0041 §1): its holder's own tasks, as the plan page
- * shows them, in the published plans of this week and the next, in each household they are in. Null
+ * shows them, in the published plans of this week and the next, in each household they are in, and
+ * their culture, to write them in. Null
  * for an address that doesn't work: ended, never made, or of someone suspended or not an adult (§3).
  * Being fetched isn't using the account or opening a household (§2).
  */
 export async function ownCalendar(
   context: { db: Database; clock: Clock },
   token: unknown,
-): Promise<CalendarEntry[] | null> {
+): Promise<{ culture: string; entries: CalendarEntry[] } | null> {
   const parsed = v.safeParse(calendarToken, token);
   if (!parsed.success) return null;
   const { db, clock } = context;
   const [holder] = await db
-    .select({ id: accounts.id })
+    .select({ id: accounts.id, culture: accounts.culture })
     .from(calendarAddresses)
     .innerJoin(accounts, eq(accounts.id, calendarAddresses.accountId))
     .where(
@@ -98,9 +99,10 @@ export async function ownCalendar(
     plans.push({ household: seen.household, member: member.id, weeks });
   }
   const several = plans.length > 1;
-  return plans.flatMap(({ household, member, weeks }) =>
+  const entries = plans.flatMap(({ household, member, weeks }) =>
     weeks.flatMap((week) => entriesOf(week, member, several ? household : null)),
   );
+  return { culture: holder.culture, entries };
 }
 
 /** A published week, the member's own tasks in it, and the days of those that have some. */

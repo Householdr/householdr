@@ -121,6 +121,7 @@ describe('signing in from a browser that is new to the account (ADR-0010 §2)', 
       .where(eq(accountEmails.accountId, id));
     expect(await prepareAccountEmail(context, row?.id ?? '')).toEqual({
       kind: 'new-browser',
+      culture: 'en-BE',
       to: email,
     });
   });

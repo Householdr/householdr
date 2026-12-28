@@ -61,7 +61,7 @@ import {
   tickReminders,
   type PushesContext,
 } from './pushes';
-import { templateName } from './template-names';
+import { templateNames } from './template-names';
 import { deliverSameDayEmail, tickSameDayEmails } from './same-day-emails';
 
 /**
@@ -214,7 +214,11 @@ export async function workQueues(context: WorkerContext) {
     async (jobs) => {
       for (const job of jobs) {
         const last = job.retryCount >= job.retryLimit;
-        await buildDataExport({ ...context, queue, templateName }, job.data.id, { last });
+        await buildDataExport(
+          { ...context, queue, templateName: templateNames(context.flags) },
+          job.data.id,
+          { last },
+        );
       }
     },
   );

@@ -13,7 +13,7 @@ import {
 } from '@householdr/db';
 import { startTestQueue, testDatabase } from '@householdr/db/testing';
 import { and, asc, desc, eq, isNotNull, ne, or } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { reportUnavailable } from '../availability/unavailability';
 import { completeOccurrence } from '../completions/complete-occurrence';
 import { leaveHousehold } from '../households/leave';
@@ -50,6 +50,16 @@ beforeAll(async () => {
 afterAll(async () => {
   await queue.stop({ graceful: false });
   await close();
+});
+
+/** The households of the test that runs. */
+let opened: PlannedHousehold[] = [];
+// Closed after it: the jobs visit every open household, so each later test would wait for them all.
+afterEach(async () => {
+  for (const h of opened) {
+    await h.inIt((tx) => tx.update(households).set({ closedAt: new Date() }));
+  }
+  opened = [];
 });
 
 const local = (text: string) =>
@@ -93,6 +103,7 @@ const painting = {
  */
 const household = async (given = [cook]) => {
   const h = await plannedHousehold(db);
+  opened.push(h);
   for (const task of given) {
     const added = await addTask(h.head, task);
     if (!added.ok) throw new Error(`Not added: ${added.error}`);

@@ -26,7 +26,7 @@ afterAll(() => test.close());
 const origin = 'https://householdr.example.org';
 const prepared: HouseholdClosedEmail = {
   to: 'noor@example.org',
-  culture: 'nl-BE',
+  culture: 'en-BE',
   household: 'Ash Lane',
   deletionDay: '2026-10-22',
   restorable: true,
@@ -55,14 +55,13 @@ describe('closedEmail (ADR-0035)', () => {
   });
 
   it('says the same in Dutch', () => {
-    const { subject, text, html } = closedEmail(prepared, origin, 'nl');
+    const inDutch = { ...prepared, culture: 'nl-BE' };
+    const { subject, text, html } = closedEmail(inDutch, origin);
     expect(html).toContain('<html lang="nl">');
     expect(subject).toBe('Een huishouden in Householdr is gesloten');
     expect(text).toContain('“Ash Lane” is gesloten.');
     expect(text).toContain('Een hoofd kan het huishouden vóór die dag nog herstellen.');
-    expect(closedEmail({ ...prepared, restorable: false }, origin, 'nl').text).not.toContain(
-      'herstellen',
-    );
+    expect(closedEmail({ ...inDutch, restorable: false }, origin).text).not.toContain('herstellen');
   });
 
   it('writes the household’s name as plain text, cut to 50 characters (ADR-0017 §5)', () => {

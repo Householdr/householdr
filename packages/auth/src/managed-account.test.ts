@@ -167,6 +167,7 @@ describe('a managed account (ADR-0010 §7)', () => {
         expect(prepared).toEqual({
           kind: passed[kind],
           to: expect.stringContaining('guardian-') as string,
+          culture: 'en-BE',
           link: 'https://householdr.example.org/children',
         });
         await db.delete(accountEmails).where(eq(accountEmails.accountId, to));

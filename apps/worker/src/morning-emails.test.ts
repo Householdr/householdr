@@ -12,6 +12,7 @@ import { createTestAccount, startTestHousehold, testSignInContext } from '@house
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { workQueues } from './index';
 import { deliverMorningEmail, morningEmail } from './morning-emails';
+import { templateName } from './template-names';
 
 // A member's morning e-mail, from the tick to the mailer (ADR-0014 §5–§7, clarifications), on a
 // real database and queue (TEST-11), behind its flag (CODE-20). Invented households and addresses
@@ -241,6 +242,58 @@ describe('morningEmail (ADR-0014 §5–§6, clarifications)', () => {
     expect(html).not.toContain('<i>');
   });
 
+  it('is in the reader’s language, catalogue names too (§6, ADR-0016 §6)', () => {
+    const window = {
+      start: Temporal.Instant.from('2026-10-12T15:00:00Z'),
+      end: Temporal.Instant.from('2026-10-12T17:00:00Z'),
+    };
+    const late = { ...window, end: Temporal.Instant.from('2026-10-12T22:30:00Z') };
+    const paper = { template: 'bin-paper' as const };
+    const name = templateName('bin-paper', 'nl');
+    const email: PreparedEmail = {
+      ...prepared,
+      culture: 'nl-BE',
+      reminders: [
+        { ...paper, ...window },
+        { name: 'Ramen', ...late },
+        { ...paper, ...window, member: 'Sam' },
+        { name: 'Ramen', ...late, member: 'Sam' },
+      ],
+      summaries: [
+        {
+          week: days,
+          tasks: [
+            { task: paper, ...window },
+            { task: paper, day: Temporal.PlainDate.from('2026-10-14') },
+            { task: { name: 'Ramen' }, day: null },
+          ],
+        },
+      ],
+      notifications: [
+        { kind: 'plan.published', week: days },
+        { kind: 'swap.closed', week: days, give: paper },
+        { kind: 'member.came-of-age', member: null },
+      ],
+    };
+    const { subject, text, html } = morningEmail(email, 'h-1', origin);
+    expect(subject).toBe('Ash Lane: je ochtendmail van vrijdag 9 oktober 2026');
+    const sameDay = 'maandag 12 oktober, van 17:00 tot 19:00.';
+    const overnight = 'van maandag 12 oktober om 17:00 tot dinsdag 13 oktober om 00:30.';
+    expect(text.split('\n').filter((line) => line.startsWith('- '))).toEqual([
+      `- ${name}: ${sameDay}`,
+      `- Ramen: ${overnight}`,
+      `- Sam – ${name}: ${sameDay}`,
+      `- Sam – Ramen: ${overnight}`,
+      `- ${name}: ${sameDay}`,
+      `- ${name}: woensdag 14 oktober.`,
+      '- Ramen: een dag naar keuze.',
+      '- Je planning voor 12–18 oktober 2026 is gepubliceerd.',
+      `- Je aanbod van “${name}” geldt niet meer.`,
+      '- Het profiel van een voormalig lid is gewijzigd.',
+    ]);
+    expect(html).toContain('<html lang="nl">');
+  });
+
   it('names the day of a window within one day once, and both of one over two days', () => {
     const line = (start: string, end: string, culture = 'en-BE') => {
       const bins = {
@@ -270,45 +323,57 @@ describe('morningEmail (ADR-0014 §5–§6, clarifications)', () => {
 });
 
 describe('the morning e-mails’ jobs (ADR-0014 §5, §7)', () => {
-  it('send a member’s e-mail from the tick as their quiet hours end, once', async () => {
-    const clock = settableClock(Temporal.Instant.from('2026-10-08T08:00:00Z'));
-    const mailer = recordingMailer();
-    const context = {
-      ...test.context,
-      clock,
-      mailer,
-      push: null,
-      origin,
-      flags: settableFlags(),
-    };
-    const { householdId, email } = await household(context.db, clock);
-    clock.advance(clock.now().until(friday));
-    const queue = await workQueues(context);
-    // The worker runs each tick, then the e-mails it queues, as soon as they are queued: draining
-    // doesn't wait out its polls, two seconds apart, and ends once both queues are empty. A tick
-    // already running, as cron sends one every minute, ends first, or the queue would drop this one.
-    const tick = async () => {
-      await queue.drain('email-tick');
-      await queue.send('email-tick', {});
-      await queue.drain('email-tick');
-      await queue.drain('morning-email');
-    };
-    // The e-mails to this member, not those another test may have left due.
-    const toMember = () => mailer.sent.filter(({ to }) => to === email);
-    try {
-      await tick();
-      expect(toMember().length).toBe(1);
-      const [sent] = toMember();
-      expect(sent?.to).toBe(email);
-      expect(sent?.text).toContain('- Your plan for 12–18 October 2026 is published.');
-      expect(sent?.text).toContain(`${origin}/households/${householdId}/notifications`);
-      // A tick again sends nothing more.
-      await tick();
-      expect(toMember()).toHaveLength(1);
-    } finally {
-      await queue.stop({ graceful: false });
-    }
-  }, 30_000);
+  it.each([
+    { on: false, said: '- Your plan for 12–18 October 2026 is published.' },
+    { on: true, said: '- Je planning voor 12–18 oktober 2026 is gepubliceerd.' },
+  ])(
+    'send a member’s e-mail as their quiet hours end, once: $said',
+    async ({ on, said }) => {
+      const clock = settableClock(Temporal.Instant.from('2026-10-08T08:00:00Z'));
+      const mailer = recordingMailer();
+      const context = {
+        ...test.context,
+        clock,
+        mailer,
+        push: null,
+        origin,
+        // Their own language, behind its flag (ADR-0014 §6, CODE-20).
+        flags: settableFlags({ 'choose-language': on }),
+      };
+      const { householdId, email } = await household(context.db, clock);
+      await context.db.$client.query(
+        `update auth.accounts set culture = 'nl-BE' where email = $1`,
+        [email],
+      );
+      clock.advance(clock.now().until(friday));
+      const queue = await workQueues(context);
+      // The worker runs each tick, then the e-mails it queues, as soon as they are queued: draining
+      // doesn't wait out its polls, two seconds apart, and ends once both queues are empty. A tick
+      // already running, as cron sends one every minute, ends first, or the queue would drop this one.
+      const tick = async () => {
+        await queue.drain('email-tick');
+        await queue.send('email-tick', {});
+        await queue.drain('email-tick');
+        await queue.drain('morning-email');
+      };
+      // The e-mails to this member, not those another test may have left due.
+      const toMember = () => mailer.sent.filter(({ to }) => to === email);
+      try {
+        await tick();
+        expect(toMember().length).toBe(1);
+        const [sent] = toMember();
+        expect(sent?.to).toBe(email);
+        expect(sent?.text).toContain(said);
+        expect(sent?.text).toContain(`${origin}/households/${householdId}/notifications`);
+        // A tick again sends nothing more.
+        await tick();
+        expect(toMember()).toHaveLength(1);
+      } finally {
+        await queue.stop({ graceful: false });
+      }
+    },
+    30_000,
+  );
 
   it('list the day’s reminders, and give them back when the e-mail fails', async () => {
     const clock = settableClock(Temporal.Instant.from('2026-10-08T08:00:00Z'));

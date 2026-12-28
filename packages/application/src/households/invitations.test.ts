@@ -126,6 +126,7 @@ describe('invite (ADR-0010 §5)', () => {
       household: 'Ash Lane',
       profile: 'Kim',
       country: 'BE',
+      language: 'en',
     });
   });
 
@@ -187,6 +188,7 @@ describe('openInvitation (ADR-0010 §5)', () => {
       household: 'Ash Lane',
       profile: 'Kim',
       country: 'BE',
+      language: 'en',
     });
     clock.advance({ seconds: 1 });
     expect(await openInvitation(context, token)).toBeNull();
