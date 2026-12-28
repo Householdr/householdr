@@ -227,9 +227,7 @@ describe('the same-day e-mails’ jobs (ADR-0014 §5, §7)', () => {
       ]);
       const [sent] = toMember();
       expect(sent?.text).toContain('- Your plan for 12–18 October 2026 is published.');
-      expect(sent?.text).toContain(
-        '- Cook: from Monday, 12 October at 17:00 until Monday, 12 October at 19:00.',
-      );
+      expect(sent?.text).toContain('- Cook: Monday, 12 October, from 17:00 to 19:00.');
       expect(sent?.text).toContain(`${origin}/households/${householdId}/plan`);
       await tick();
       expect(toMember()).toHaveLength(1);
