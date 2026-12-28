@@ -10,6 +10,7 @@ import {
 import { testDatabase } from '@householdr/db/testing';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { completeOccurrence } from '../completions/complete-occurrence';
 import { addAdult } from '../households/add-adult';
 import { livesAlone } from '../households/household-of-one';
 import { leaveHousehold } from '../households/leave';
@@ -22,6 +23,7 @@ import { settableFlags } from '../testing';
 import { draftPlan } from './draft-plan';
 import { publishPlan } from './publish-plan';
 import { plannedHousehold } from './testing';
+import { viewPlan } from './view-plan';
 
 // Planning for a household of one (ADR-0036 §2, §4), on a real database with a clock the tests set
 // (TEST-11). Invented data (TEST-8).
@@ -188,6 +190,32 @@ describe('what counts for the only member (ADR-0036 §2)', () => {
     expect(await leaveHousehold(h.adult, { shownAs: 'name' })).toMatchObject({ ok: true });
     expect(await h.whose(week1)).toEqual([['Vacuum', '2026-10-12', 'Robin']]);
     expect((await h.whose(week2))?.map(([, , member]) => member)).not.toContain('nobody eligible');
+  });
+
+  it('shows whoever is left what nobody had as theirs, which doing it makes it', async () => {
+    const h = await household();
+    const vacuum = await h.task('Vacuum', 30, 'weekly', '2026-10-12');
+    await neverFor(h, vacuum, h.robin);
+    await neverFor(h, vacuum, h.alex);
+    await published(h, week1);
+    h.on('2026-10-13');
+    // Without a second factor, a head doesn't see what nobody has.
+    const robin = { ...h.head, member: { ...h.head.member, twoFactor: false } };
+    const seen = async () => {
+      const plan = await viewPlan(robin);
+      if (!plan.ok || !plan.thisWeek) throw new Error('No plan');
+      const { members: people, unassigned } = plan.thisWeek;
+      return { own: people.find(({ id }) => id === h.robin)?.assignments ?? [], unassigned };
+    };
+    expect(await seen()).toEqual({ own: [], unassigned: [] });
+    expect(await leaveHousehold(h.adult, { shownAs: 'name' })).toMatchObject({ ok: true });
+    // The plan stays as it was published.
+    expect(await h.whose(week1)).toEqual([['Vacuum', '2026-10-12', 'nobody eligible']]);
+    const [own] = (await seen()).own;
+    expect(own).toMatchObject({ task: { name: 'Vacuum' }, completable: true });
+    const done = await completeOccurrence(robin, { occurrence: own?.occurrence });
+    expect(done).toMatchObject({ ok: true });
+    expect((await seen()).own).toMatchObject([{ completion: { doers: [{ id: h.robin }] } }]);
   });
 });
 
