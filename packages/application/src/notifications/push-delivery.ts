@@ -115,8 +115,8 @@ function pushOf(
  * the household's time zone. A reminder is checked again (`reminderPush`): it names only what is
  * still to do, also waits while its member can't, and may still go out just into quiet hours if it
  * was due before them. A daily overview counts only what is still to do that day, and doesn't go with
- * nothing left, or once the day is over (`overviewNow`). A push to send is taken off the notification
- * first, so a job that runs again never sends it twice (ADR-0014 §7).
+ * nothing left, once the day is over, or while its member can't (`overviewNow`). A push to send is
+ * taken off the notification first, so a job that runs again never sends it twice (ADR-0014 §7).
  */
 export async function preparePush(
   context: PushDeliveryContext,
@@ -193,19 +193,14 @@ export async function preparePush(
               occurrences: row.reminded ?? [],
             },
             row.memberId,
-            await remindersOf(tx, now, context.flags),
+            await remindersOf(tx, now),
             now,
           )
         : pushOf(notifiedAt, preferences.quietHours, row.timeZone, now);
     // An overview counts what is still to do today.
     const counted =
       push && row.kind === 'daily.overview' && decided.kind === 'send'
-        ? await overviewNow(
-            tx,
-            { member: row.memberId, notifiedAt, timeZone: row.timeZone },
-            now,
-            context.flags,
-          )
+        ? await overviewNow(tx, { member: row.memberId, notifiedAt, timeZone: row.timeZone }, now)
         : null;
     if (counted?.length === 0) {
       await noPush(tx, job.notification);

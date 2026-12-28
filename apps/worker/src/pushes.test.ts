@@ -1,5 +1,6 @@
 import { createECDH, randomBytes } from 'node:crypto';
 import {
+  addAdult,
   addTask,
   createHousehold,
   draftPlan,
@@ -89,6 +90,8 @@ const household = async (
   const householdId = created.householdId;
   const head = { id: created.memberId, role: 'head' as const, hasAccount: true, twoFactor: true };
   await setUp({ db, clock, householdId, member: head });
+  // With someone else, a draft is there to check (ADR-0036 §3).
+  await addAdult({ db, clock, householdId, member: head }, { name: 'Alex' });
   await draftPlan({ db, clock, householdId, member: 'scheduler' }, { week: '2026-10-12' });
   const [notification] = await notificationsOf({
     db,

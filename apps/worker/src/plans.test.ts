@@ -1,5 +1,6 @@
 import {
   addAbsence,
+  addAdult,
   addTask,
   completeOccurrence,
   createHousehold,
@@ -59,6 +60,13 @@ const started = async (db: Database, clock: WorkerContext['clock']) => {
     householdId: created.householdId,
     head: { db, clock, householdId: created.householdId, member: head },
   };
+};
+
+/** Adds Alex, so that the head has someone to divide with, and a draft to check (ADR-0036). */
+const withAlex = async (head: Parameters<typeof addAdult>[0]) => {
+  const added = await addAdult(head, { name: 'Alex' });
+  if (!added.ok) throw new Error('No Alex');
+  return added.memberId;
 };
 
 /** The status of next week's plan, as its head sees it. */
@@ -153,11 +161,12 @@ describe('the plans’ jobs (ADR-0006 §2, ADR-0008 §10)', () => {
     const dinner = { name: 'Dinner', duration: 30, frequency: 'daily', onMiss: 'lapse' };
     await addTask(head, { ...dinner, start: '2026-10-12' });
     const wednesday = { firstDay: '2026-10-14', lastDay: '2026-10-14' };
-    expect(await addAbsence(head, { member: head.member.id, ...wednesday })).toMatchObject({
-      ok: true,
-    });
+    const alex = await withAlex(head);
+    for (const member of [head.member.id, alex]) {
+      expect(await addAbsence(head, { member, ...wednesday })).toMatchObject({ ok: true });
+    }
     const job = { household: householdId, week: '2026-10-12' };
-    await draftScheduledPlan({ ...test.context, clock, flags: settableFlags() }, job);
+    await draftScheduledPlan({ ...test.context, clock }, job);
     const shown = await viewPlan(head);
     const left = (shown.ok && shown.nextWeek?.unassigned) || [];
     expect(left.map(({ date }) => date.toString())).toEqual(['2026-10-14']);
@@ -188,7 +197,7 @@ describe('the plans’ jobs (ADR-0006 §2, ADR-0008 §10)', () => {
     const complete = () => completeOccurrence(head, { occurrence: vacuum.occurrence });
     // Still open, though no plan of this week has it.
     expect(await complete()).toEqual({ ok: false, error: 'not-this-week' });
-    await closeScheduledOccurrences({ ...test.context, clock, flags: settableFlags() }, job);
+    await closeScheduledOccurrences({ ...test.context, clock }, job);
     expect(await complete()).toEqual({ ok: false, error: 'closed' });
   });
 
@@ -257,7 +266,7 @@ describe('the plans’ jobs (ADR-0006 §2, ADR-0008 §10)', () => {
       return result.ok ? result.members.map((m) => [m.balance, m.history.length]) : result.error;
     };
     expect(await balance()).toEqual([[0, 0]]);
-    await settleScheduledWeek({ ...test.context, clock, flags: settableFlags() }, job);
+    await settleScheduledWeek({ ...test.context, clock }, job);
     // So nobody owes anything (ADR-0040 §2).
     expect(await balance()).toEqual([[0, 1]]);
   });
@@ -289,7 +298,8 @@ describe('deleting expired notifications (ADR-0014 §7, clarification)', () => {
       start: '2026-10-14',
       onMiss: 'roll over',
     });
-    const context = { ...test.context, clock, flags: settableFlags() };
+    const context = { ...test.context, clock };
+    await withAlex(head);
     // Robin hears that the scheduler's draft is ready.
     await draftScheduledPlan(context, { household: householdId, week: '2026-10-12' });
     expect(await kept(householdId)).toBe(1);

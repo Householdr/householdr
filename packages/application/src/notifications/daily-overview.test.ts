@@ -17,6 +17,7 @@ import {
 import { startTestQueue, testDatabase } from '@householdr/db/testing';
 import { and, eq, isNotNull } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { endUnavailable, reportUnavailable } from '../availability/unavailability';
 import { leaveHousehold } from '../households/leave';
 import { draftPlan } from '../plans/draft-plan';
 import { publishPlan } from '../plans/publish-plan';
@@ -129,16 +130,19 @@ const choose = async (
     ...fields,
   });
 
-/** Gives all of the occurrences of `day` to `member`, telling nobody. */
-const giveDay = (h: PlannedHousehold, day: string, member: string) =>
+/** Gives all of the occurrences of `day` to `member`, or to nobody, telling nobody. */
+const giveDay = (h: PlannedHousehold, day: string, member: string | null) =>
   h.inIt(async (tx) => {
     const rows = await tx
       .select({ id: assignments.id })
       .from(assignments)
       .innerJoin(occurrences, eq(occurrences.id, assignments.occurrenceId))
       .where(eq(occurrences.date, day));
+    const given = member
+      ? { memberId: member }
+      : { memberId: null, cost: null, reason: null, unassignedCause: 'nobody eligible' as const };
     for (const { id } of rows) {
-      await tx.update(assignments).set({ memberId: member }).where(eq(assignments.id, id));
+      await tx.update(assignments).set(given).where(eq(assignments.id, id));
     }
   });
 
@@ -233,11 +237,14 @@ describe('the daily overview (ADR-0014 §2, clarification)', () => {
     expect(await tickedAt(two.h, two.context, '2026-10-13T07:30')).toEqual([[two.h.robin, 1]]);
   });
 
-  it('comes to someone who lives alone', async () => {
-    const { h } = await household();
+  it('counts what nobody has only for someone who lives alone (ADR-0036 §2)', async () => {
+    const both = await household();
+    await giveDay(both.h, week, null);
+    expect(await tickedAt(both.h, both.context, '2026-10-12T07:30')).toEqual([]);
+
+    const { h, context } = await household();
     await h.inIt((tx) => tx.delete(members).where(eq(members.id, h.alex)));
-    const flags = settableFlags({ 'daily-overview': true, 'household-of-one': true });
-    const context = { db, clock: h.clock, flags, pushOffered: true, logger: recordingLogger() };
+    await giveDay(h, week, null);
     expect(await tickedAt(h, context, '2026-10-12T07:30')).toEqual([[h.robin, 2]]);
   });
 });
@@ -317,6 +324,22 @@ describe('its push (ADR-0014 §3, §4, clarifications)', () => {
     expect(
       await db.select().from(sentPushes).where(eq(sentPushes.accountId, none.account)),
     ).toEqual([]);
+  });
+
+  it('doesn’t go while its member can’t, nor later that day (ADR-0005 §3)', async () => {
+    const { h, context, push } = await pushed('push');
+    goTo(h, '2026-10-12T07:00');
+    // Nobody else can do Robin's tasks, so they stay Robin's.
+    expect(await reportUnavailable(h.head, { member: h.robin, lastDay: week })).toEqual({
+      ok: true,
+    });
+    expect(await tickedAt(h, context, '2026-10-12T07:30')).toEqual([[h.robin, 2]]);
+    expect(await push()).toBeNull();
+    goTo(h, '2026-10-12T12:00');
+    expect(await endUnavailable(h.head, { member: h.robin })).toMatchObject({ ok: true });
+    await writeDueOverviews(context);
+    expect(await push()).toBeNull();
+    expect(await overviews(h)).toHaveLength(1);
   });
 
   it('doesn’t go the next day, for a time late in quiet hours', async () => {
@@ -413,6 +436,35 @@ describe('in the morning e-mail (ADR-0014 §5, clarification)', () => {
     if (!email) throw new Error('No e-mail');
     await morningEmailFailed(context, { ...email, household: h.householdId, member: h.robin });
     h.clock.advance({ minutes: 30 });
+    expect((await emailNow(h, context))?.notifications).toEqual([
+      { kind: 'daily.overview', count: 2 },
+    ]);
+  });
+
+  it('isn’t there while its member can’t, and is the next morning (ADR-0005 §3)', async () => {
+    const { h, context } = await household();
+    await choose(h, 'email');
+    await toMorning(h, context, '2026-10-12');
+    // Nobody else can do Robin's tasks, so they stay Robin's.
+    expect(await reportUnavailable(h.head, { member: h.robin, lastDay: week })).toEqual({
+      ok: true,
+    });
+    expect(await emailNow(h, context)).toBeNull();
+    goTo(h, '2026-10-13T07:30');
+    expect((await emailNow(h, context))?.notifications).toEqual([
+      { kind: 'daily.overview', count: 2 },
+    ]);
+  });
+
+  it('is there for someone alone, whatever they said before (ADR-0036 §2)', async () => {
+    const { h, context } = await household();
+    await choose(h, 'email');
+    await toMorning(h, context, '2026-10-12');
+    // Nobody else can do Robin's tasks, so they stay Robin's.
+    expect(await reportUnavailable(h.head, { member: h.robin, lastDay: week })).toEqual({
+      ok: true,
+    });
+    await h.inIt((tx) => tx.delete(members).where(eq(members.id, h.alex)));
     expect((await emailNow(h, context))?.notifications).toEqual([
       { kind: 'daily.overview', count: 2 },
     ]);

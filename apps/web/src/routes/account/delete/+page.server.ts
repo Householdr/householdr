@@ -8,7 +8,6 @@ import {
 import { holdForDeletion, signedInRecently, signOut, type Session } from '@householdr/auth';
 import { error, fail, redirect } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
-import { flagsOf } from '#lib/server/flags-of.js';
 import { recoveryWaitDays } from '#lib/server/recovery-wait.js';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -26,7 +25,6 @@ async function deletionContext(locals: App.Locals, session: Session) {
     db,
     clock,
     queue,
-    flags: flagsOf(locals),
     account: session.accountId,
     recentSignIn: await signedInRecently({ db, clock }, session),
     holdAccount: (tx: Parameters<typeof holdForDeletion>[0]) => holdForDeletion(tx, session),

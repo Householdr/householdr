@@ -13,7 +13,6 @@ import {
   queueJob,
   swaps,
   tasks,
-  unavailabilities,
   type JobQueue,
   type Transaction,
 } from '@householdr/db';
@@ -28,7 +27,7 @@ import {
   type NotificationKind,
   type Window,
 } from '@householdr/domain';
-import { and, asc, eq, gt, inArray, isNotNull, isNull, lte } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, isNull, lte } from 'drizzle-orm';
 import { aboutEach, closedQuestions, type NotificationAbout, type TaskWindow } from './about';
 import { eachHousehold } from '../households/each-household';
 import { onlyMemberOf } from '../households/household-of-one';
@@ -41,6 +40,7 @@ import type { MorningEmailContext } from './morning-email';
 import { savedOf } from './preferences';
 import { isReleased } from './released';
 import { newUnsubscribeToken } from './unsubscribe';
+import { cannot } from './cannot';
 import { giveBackSummaries, takeSummaries, type WeekSummary } from './week-summary';
 import { workingPush } from './working-push';
 
@@ -187,22 +187,6 @@ async function tasksOf(
     }));
 }
 
-/** Whether member `memberId` can't at `now` ("I can't today", ADR-0005 §3). */
-async function cannot(tx: Transaction, memberId: string, now: Temporal.Instant) {
-  const rows = await tx
-    .select({ id: unavailabilities.id })
-    .from(unavailabilities)
-    .where(
-      and(
-        eq(unavailabilities.memberId, memberId),
-        lte(unavailabilities.startsAt, asDate(now)),
-        gt(unavailabilities.endsAt, asDate(now)),
-      ),
-    )
-    .limit(1);
-  return rows.length > 0;
-}
-
 /**
  * Decides whether a notification needs the same day, now that it is ready (ADR-0014 §5,
  * clarification), and returns its e-mail to send, or null: then it waits for the next morning
@@ -298,7 +282,7 @@ export async function prepareSameDayEmail(
     // That e-mail is due by now, as after a worker outage: it takes the notification.
     if (Temporal.Instant.compare(morning, now) <= 0) return null;
     // Alone, one from before holds nothing back, as it doesn't in the plan (ADR-0036 §2).
-    const only = await onlyMemberOf(tx, context.flags);
+    const only = await onlyMemberOf(tx);
     if (row.memberId !== only && (await cannot(tx, row.memberId, now))) return null;
     const week = row.weekStart !== null &&
       row.weekEnd !== null && {

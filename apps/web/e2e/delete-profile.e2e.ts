@@ -45,7 +45,7 @@ for (const javaScriptEnabled of [true, false]) {
 
       await page.getByRole('button', { name: 'Delete Sam’s profile' }).click();
       await expect(page).toHaveURL(`/households/${id}?removed`);
-      const members = page.getByRole('list', { name: 'Members' });
+      const members = page.getByRole('list', { name: 'Members', exact: true });
       await expect(members.getByRole('listitem')).toHaveCount(1);
       await page.goto(`/households/${id}/activity`);
       await expect(page.getByText('You removed a former member from the household.')).toBeVisible();
@@ -56,13 +56,11 @@ for (const javaScriptEnabled of [true, false]) {
       const left = alone ? ', and lives alone since (ADR-0036 §2)' : '';
       test(`a head deletes the profile of a former member who never had an account${left}`, async ({
         page,
-        context,
-        baseURL,
         accounts,
         account,
       }) => {
-        await forceFlags(context, baseURL, { ...flags, 'household-of-one': alone });
         const id = await household(accounts, account.email);
+        if (!alone) await accounts.addProfile(id, 'Kim');
         await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'daily' });
         await accounts.publishThisWeek(id);
         await signIn(page, account, `/households/${id}`);
@@ -80,6 +78,7 @@ for (const javaScriptEnabled of [true, false]) {
         await former.getByRole('link', { name: title }).click();
         await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
         await expect(page.getByText('Sam')).toHaveCount(0);
+        await expect(page.getByText('Everyone in the household')).toHaveCount(alone ? 0 : 1);
         if (javaScriptEnabled) await expectAccessible(page, 'a former member’s');
         await page.getByRole('button', { name: title }).click();
 

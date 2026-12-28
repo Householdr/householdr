@@ -53,7 +53,7 @@ import {
   type NotificationAbout,
   type ReminderWindow,
 } from './about';
-import { tasksToday } from './daily-overview';
+import { tasksToTell } from './daily-overview';
 import { quietHoursOf, savedOf, type SavedPreferences } from './preferences';
 import { remindersOf, unlist } from './reminders';
 import { isReleased } from './released';
@@ -456,8 +456,7 @@ export async function prepareMorningEmail(
         isReleased(kind, context.flags) &&
         isEmailed(kind),
     );
-    const planned =
-      lists && context.flags.isOn('reminders') ? await remindersOf(tx, now, context.flags) : null;
+    const planned = lists && context.flags.isOn('reminders') ? await remindersOf(tx, now) : null;
     if (planned) await forgetLost(tx, job.member, planned);
     const reminders =
       planned && isEmailed('reminder.due')
@@ -467,9 +466,9 @@ export async function prepareMorningEmail(
     // Counted now, as its own time may be later (§2, §5, clarifications).
     const overview =
       lists && context.flags.isOn('daily-overview') && isEmailed('daily.overview')
-        ? await tasksToday(tx, [job.member], { now, flags: context.flags, byEmail: true })
-        : null;
-    const count = overview?.get(job.member)?.length ?? 0;
+        ? await tasksToTell(tx, job.member, { now, byEmail: true })
+        : [];
+    const count = overview.length;
     const nothing =
       told.length === 0 && reminders.length === 0 && summaries.length === 0 && count === 0;
     if (to === null || nothing) return null;
