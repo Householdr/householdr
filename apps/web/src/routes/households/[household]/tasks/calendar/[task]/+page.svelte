@@ -50,7 +50,12 @@
        compare with the form once someone else changed it (ADR-0019 §5). -->
   <section aria-labelledby="current" class="flex flex-col gap-2 rounded-lg border p-4">
     <h2 id="current" class="font-semibold">{m['task.current']()}</h2>
-    <TaskDetails task={form?.conflict?.current ?? data.task} full locale={data.locale} />
+    <TaskDetails
+      task={form?.conflict?.current ?? data.task}
+      full
+      alone={data.alone}
+      locale={data.locale}
+    />
   </section>
 
   <p>{m['calendar.task-intro']()}</p>

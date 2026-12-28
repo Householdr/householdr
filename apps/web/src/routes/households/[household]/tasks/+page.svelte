@@ -121,7 +121,7 @@
           household={params.household}
           mayChange={data.mayChangeTasks}
         >
-          <TaskDetails {task} locale={data.locale} />
+          <TaskDetails {task} alone={data.alone} locale={data.locale} />
         </TaskListItem>
       {/each}
     </ul>
@@ -140,7 +140,7 @@
               household={params.household}
               mayChange={data.mayChangeTasks}
             >
-              <TaskDetails {task} locale={data.locale} />
+              <TaskDetails {task} alone={data.alone} locale={data.locale} />
             </TaskListItem>
           {/each}
         </ul>
@@ -185,7 +185,9 @@
   {#if data.mayAddOneOffs}
     <section aria-labelledby="add-one-off" class="flex flex-col gap-4">
       <h2 id="add-one-off" class="text-lg font-semibold">{m['tasks.add-one-off']()}</h2>
-      <p>{m['tasks.add-one-off-intro']()}</p>
+      <p>
+        {data.alone ? m['tasks.add-one-off-intro-alone']() : m['tasks.add-one-off-intro']()}
+      </p>
 
       <!-- A new summary for every attempt, so it takes the focus again. -->
       {#key form}
@@ -253,6 +255,7 @@
           startingOnMiss={defaultOnMiss}
           action="?/add"
           submit={m['tasks.submit']()}
+          alone={data.alone}
           locale={data.locale}
         />
         <Button type="submit" class="w-full">{m['tasks.submit']()}</Button>

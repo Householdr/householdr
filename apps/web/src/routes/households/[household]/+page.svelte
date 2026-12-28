@@ -276,7 +276,7 @@
   {#if data.mayStart && data.hasTasks}
     <section aria-labelledby="start" class="flex flex-col gap-4 rounded-lg border p-4">
       <h2 id="start" class="text-lg font-semibold">{m['household.start-title']()}</h2>
-      <p>{m['household.start-intro']()}</p>
+      <p>{data.alone ? m['household.start-intro-alone']() : m['household.start-intro']()}</p>
       <Button href={resolve('/households/[household]/start', params)} class="w-full">
         {m['household.start']()}
       </Button>
@@ -545,12 +545,14 @@
       >
         {m['plan.title']()}
       </a>
-      <a
-        href={resolve('/households/[household]/balances', params)}
-        class="flex min-h-11 items-center self-start underline underline-offset-4"
-      >
-        {m['household.balances']()}
-      </a>
+      {#if !data.alone}
+        <a
+          href={resolve('/households/[household]/balances', params)}
+          class="flex min-h-11 items-center self-start underline underline-offset-4"
+        >
+          {m['household.balances']()}
+        </a>
+      {/if}
       <a
         href={resolve('/households/[household]/tasks', params)}
         class="flex min-h-11 items-center self-start underline underline-offset-4"
@@ -587,18 +589,21 @@
     >
       {m['household.activity']()}
     </a>
-    <a
-      href={resolve('/households/[household]/shares', params)}
-      class="flex min-h-11 items-center self-start underline underline-offset-4"
-    >
-      {m['household.shares']()}
-    </a>
-    <a
-      href={resolve('/households/[household]/comparisons', params)}
-      class="flex min-h-11 items-center self-start underline underline-offset-4"
-    >
-      {m['comparisons.title']()}
-    </a>
+    <!-- Only about dividing (ADR-0036 §2). -->
+    {#if !data.alone}
+      <a
+        href={resolve('/households/[household]/shares', params)}
+        class="flex min-h-11 items-center self-start underline underline-offset-4"
+      >
+        {m['household.shares']()}
+      </a>
+      <a
+        href={resolve('/households/[household]/comparisons', params)}
+        class="flex min-h-11 items-center self-start underline underline-offset-4"
+      >
+        {m['comparisons.title']()}
+      </a>
+    {/if}
     <a
       href={resolve('/households/[household]/availability', params)}
       class="flex min-h-11 items-center self-start underline underline-offset-4"

@@ -1334,6 +1334,10 @@
     "note": "Above the save button: changes show in the household's activity log, which every member sees (without the new values).",
     "needsReview": ["nl"]
   },
+  "settings.logged-alone": {
+    "note": "As settings.logged, for someone who lives alone (ADR-0036 §2).",
+    "needsReview": ["nl"]
+  },
   "settings.save": {
     "note": "Button that saves the household's settings.",
     "needsReview": ["nl"]
@@ -1372,6 +1376,10 @@
   },
   "activity.intro": {
     "note": "Explains the activity log: actions that affect others, visible to every member, never changed or deleted.",
+    "needsReview": ["nl"]
+  },
+  "activity.intro-alone": {
+    "note": "As activity.intro, for someone who lives alone (ADR-0036 §2).",
     "needsReview": ["nl"]
   },
   "activity.none": {
@@ -2404,6 +2412,10 @@
   },
   "household.start-intro": {
     "note": "Under 'Ready to start?' on the household's page, for heads while the household is in setup (ADR-0007 §2).",
+    "needsReview": ["nl"]
+  },
+  "household.start-intro-alone": {
+    "note": "As household.start-intro, for someone who lives alone (ADR-0036 §2).",
     "needsReview": ["nl"]
   },
   "household.start": {
@@ -4016,6 +4028,10 @@
   },
   "tasks.add-one-off-intro": {
     "note": "Under the heading of the one-off form: what a one-off task is for, and that everyone may add one.",
+    "needsReview": ["nl"]
+  },
+  "tasks.add-one-off-intro-alone": {
+    "note": "As tasks.add-one-off-intro, for someone who lives alone (ADR-0036 §2).",
     "needsReview": ["nl"]
   },
   "tasks.one-off-name-hint": {

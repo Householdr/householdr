@@ -165,7 +165,9 @@
       </p>
       <FieldProblem id="language-problem" problem={problemOf('language')} />
     </div>
-    <p class="text-sm text-muted-foreground">{m['settings.logged']()}</p>
+    <p class="text-sm text-muted-foreground">
+      {data.alone ? m['settings.logged-alone']() : m['settings.logged']()}
+    </p>
     <Button type="submit" class="w-full">{m['settings.save']()}</Button>
   </form>
 

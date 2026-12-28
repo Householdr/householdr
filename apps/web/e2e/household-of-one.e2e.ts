@@ -91,3 +91,95 @@ for (const javaScriptEnabled of [true, false]) {
     });
   });
 }
+
+test('the pages of someone alone leave out what is about dividing, until someone joins (§2, §5)', async ({
+  page,
+  accounts,
+  account,
+}) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await accounts.addTask(id, { name: 'Vacuum', duration: 30, frequency: 'weekly' });
+  await accounts.addTask(id, { name: 'Windows', duration: 30, frequency: 'monthly' });
+  await accounts.draftNextWeek(id);
+  await signIn(page, account, `/households/${id}`);
+  const dividing = ['Balances', 'Shares', 'What’s hard for you'];
+  for (const name of dividing) await expect(page.getByRole('link', { name })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'What’s hard for you' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Add an adult' })).toBeVisible();
+  await expectFits(page);
+  await expectAccessible(page, 'the household, alone');
+  // An address kept from before leads to the household.
+  await page.goto(`/households/${id}/balances`);
+  await expect(page).toHaveURL(`/households/${id}`);
+
+  await accounts.addProfile(id, 'Kim');
+  await page.reload();
+  for (const name of dividing) {
+    await expect(page.getByRole('link', { name }).first()).toBeVisible();
+  }
+  await expect(page.getByRole('heading', { name: 'What’s hard for you' })).toBeVisible();
+});
+
+test('a task saved by someone alone keeps how hard it is and who it is for (§2)', async ({
+  page,
+  context,
+  baseURL,
+  accounts,
+  account,
+}) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await accounts.addTask(id, { name: 'Vacuum', duration: 30, frequency: 'weekly' });
+  const openTask = async (name: string) => {
+    await page.goto(`/households/${id}/tasks`);
+    await page.getByRole('link', { name: `Edit ${name}` }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Edit the task');
+  };
+  const save = async () => {
+    await page.getByRole('button', { name: 'Save the task' }).click();
+    await expect(page.getByRole('status')).toHaveText('The task is saved.');
+  };
+  const who = page.getByRole('group', { name: 'Who does it' });
+  const hard = page.getByLabel('How hard it is for your household', { exact: true });
+
+  // As set before they lived alone.
+  await forceFlags(context, baseURL, { ...flags, 'household-of-one': false });
+  await signIn(page, account, `/households/${id}`);
+  await openTask('Vacuum');
+  await hard.fill('1.5');
+  await who.getByLabel('Robin').selectOption('Never theirs');
+  await save();
+
+  await forceFlags(context, baseURL, flags);
+  await openTask('Vacuum');
+  await expect(who).toHaveCount(0);
+  await expect(hard).toHaveCount(0);
+  await expectFits(page);
+  await expectAccessible(page, 'a task, alone');
+  await page.getByLabel('What needs doing', { exact: true }).fill('Vacuum the stairs');
+  await save();
+
+  await accounts.addProfile(id, 'Kim');
+  await openTask('Vacuum the stairs');
+  await expect(hard).toHaveValue('1.5');
+  await expect(who.getByLabel('Robin')).toHaveValue('excluded');
+});
+
+test('someone alone sets up without choosing who does what (§2)', async ({
+  page,
+  accounts,
+  account,
+}) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await accounts.addTask(id, { name: 'Vacuum', duration: 30, frequency: 'weekly' });
+  await signIn(page, account, `/households/${id}`);
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.goto(`/households/${id}/tasks`);
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await expect(page).toHaveURL(`/households/${id}/start`);
+  await expect(page.getByText('Step 7 of 7')).toBeVisible();
+  await page.getByRole('link', { name: 'Back to the previous step' }).click();
+  await expect(page).toHaveURL(`/households/${id}/tasks`);
+});
