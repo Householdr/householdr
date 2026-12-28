@@ -92,6 +92,7 @@ describe('tasks that come several times a week (ADR-0038)', () => {
           balance: 0,
           load: 0,
           lastWeek: new Set(),
+          hadTwice: new Set(),
         }));
         const [, second] = h.tasks;
         const link = h.linked && second ? { linkedTo: second.id } : {};

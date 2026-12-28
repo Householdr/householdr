@@ -1,5 +1,5 @@
 {
-  "id": "03ed18a3-35c7-4aaa-9a64-a307449b2413",
+  "id": "88cd632f-2c51-457f-97e8-8dcbd487f8b7",
   "prevId": "569c2a21-c20c-4f21-8c81-f5434c5055a4",
   "version": "7",
   "dialect": "postgresql",
@@ -642,7 +642,7 @@
         },
         "assignments_reason": {
           "name": "assignments_reason",
-          "value": "\"assignments\".\"reason\" in ('bound', 'assigned by head', 'linked', 'only eligible member',\n        'lowest relative load', 'catching up', 're-allocated: member unavailable', 'swapped')"
+          "value": "\"assignments\".\"reason\" in ('bound', 'assigned by head', 'linked', 'only eligible member',\n        'lowest relative load', 'catching up', 're-allocated: member unavailable', 'swapped',\n        'someone else had it twice')"
         },
         "assignments_unassigned_cause": {
           "name": "assignments_unassigned_cause",
@@ -2226,18 +2226,6 @@
         },
         "reminders_email_after": {
           "name": "reminders_email_after",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "week_summary_of": {
-          "name": "week_summary_of",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "week_summary_retry_after": {
-          "name": "week_summary_retry_after",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
@@ -5357,12 +5345,6 @@
           "type": "boolean",
           "primaryKey": false,
           "notNull": true
-        },
-        "week_summary_since": {
-          "name": "week_summary_since",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
         },
         "version": {
           "name": "version",

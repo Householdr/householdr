@@ -18,6 +18,7 @@ const flags = {
   'child-approval': true,
   'offline-completions': true,
   'drag-in-draft': true,
+  'calendar-address': true,
 };
 
 /** The pages of no household, and those that need no account's own state to show. */

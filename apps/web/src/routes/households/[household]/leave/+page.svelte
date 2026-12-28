@@ -41,6 +41,15 @@
     <p>{m['leave.history']()}</p>
     <p>{m['leave.rejoin']()}</p>
   {/if}
+  {#if data.hasCalendar}
+    <p>{m['leave.calendar']()}</p>
+    <a
+      href={resolve('/account')}
+      class="flex min-h-11 items-center self-start underline underline-offset-4"
+    >
+      {m['leave.calendar-link']()}
+    </a>
+  {/if}
   {#if (leave.closes || leave.agreed) && data.waitDays}
     <!-- Closing the household waits after a recovery with a code (ADR-0030 §2). -->
     <p>{m['recovery-wait.action']({ count: data.waitDays })}</p>

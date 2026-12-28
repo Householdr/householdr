@@ -20,6 +20,7 @@ const member = (id: string, fields: Partial<AllocationMember> = {}): AllocationM
   balance: 0,
   load: 0,
   lastWeek: new Set(),
+  hadTwice: new Set(),
   ...fields,
 });
 const task = (
@@ -292,6 +293,101 @@ describe('rotation (ADR-0001 §7, step 5)', () => {
     expect(allocate(vacuum(0.85)).assignments).toEqual([
       { occurrence: 'vacuum', member: 'ann', cost: 25.5, reason: 'lowest relative load' },
     ]);
+  });
+});
+
+describe('nobody the same task three times in a row (ADR-0040 §1)', () => {
+  const had = (...tasks: string[]) => ({ hadTwice: new Set(tasks) });
+  const vacuum = [occurrence('vacuum', 'vacuum', '2026-10-13T10:00', 8)];
+  const rule = 'someone else had it twice';
+
+  it('passes a task on, however much less the last holder minds it or has to do', () => {
+    const input = week({
+      members: [member('ann', { ...had('vacuum'), balance: -500 }), member('bob')],
+      tasks: [task('vacuum', 30, { burden: { ann: 0.2 } })],
+      occurrences: vacuum,
+    });
+    expect(allocate(input).assignments).toEqual([
+      { occurrence: 'vacuum', member: 'bob', cost: 30, reason: rule },
+    ]);
+  });
+
+  it('gives the usual reason when it would have gone to someone else anyway', () => {
+    const input = week({
+      members: [member('ann', { ...had('vacuum'), load: 90 }), member('bob')],
+      tasks: [task('vacuum', 30)],
+      occurrences: vacuum,
+    });
+    expect(allocate(input).assignments[0]).toMatchObject({
+      member: 'bob',
+      reason: 'lowest relative load',
+    });
+  });
+
+  it('picks the one with the least to do among the others', () => {
+    const input = week({
+      members: [
+        member('ann', had('vacuum')),
+        member('bob', { load: 40 }),
+        member('cas', { load: 20 }),
+      ],
+      tasks: [task('vacuum', 30)],
+      occurrences: vacuum,
+    });
+    expect(allocate(input).assignments[0]).toMatchObject({ member: 'cas', reason: rule });
+  });
+
+  it('leaves it with them when nobody else can do it', () => {
+    const members = [member('ann', had('vacuum')), member('bob')];
+    const constraints = { bob: 'excluded' as const };
+    const input = week({
+      members,
+      tasks: [task('vacuum', 30, { constraints })],
+      occurrences: vacuum,
+    });
+    expect(allocate(input).assignments[0]).toMatchObject({
+      member: 'ann',
+      reason: 'only eligible member',
+    });
+    // Nor when everyone who can had it twice, as when its times a week changed.
+    const both = [member('ann', had('vacuum')), member('bob', { ...had('vacuum'), load: 5 })];
+    expect(
+      allocate(week({ members: both, tasks: [task('vacuum', 30)], occurrences: vacuum }))
+        .assignments[0],
+    ).toMatchObject({ member: 'ann', reason: 'lowest relative load' });
+  });
+
+  it('leaves a bound task and what a head assigned as they are', () => {
+    const members = [member('ann', had('vacuum', 'iron')), member('bob')];
+    const input = week({
+      members,
+      tasks: [task('vacuum', 30, { constraints: { ann: 'bound' } }), task('iron', 30)],
+      occurrences: [...vacuum, occurrence('iron', 'iron', '2026-10-14T10:00', 8)],
+      preAssigned: new Map([['iron', 'ann']]),
+    });
+    expect(who(input)).toEqual({ vacuum: 'ann', iron: 'ann' });
+  });
+
+  it('gives linked tasks to someone it allows for each, and one that follows to the same member', () => {
+    const tasks = [task('out', 5, { linkedTo: 'in' }), task('in', 5)];
+    const occurrences = [
+      occurrence('out', 'out', '2026-10-13T19:00'),
+      occurrence('in', 'in', '2026-10-14T07:00'),
+    ];
+    const members = [
+      member('ann', had('in')),
+      member('bob', had('out')),
+      member('cas', { load: 60 }),
+    ];
+    expect(who(week({ members, tasks, occurrences }))).toEqual({ out: 'cas', in: 'cas' });
+    const [, inside] = occurrences;
+    const follows = week({
+      members,
+      tasks,
+      occurrences: inside ? [inside] : [],
+      carried: new Map([['in', 'ann']]),
+    });
+    expect(allocate(follows).assignments[0]).toMatchObject({ member: 'ann', reason: 'linked' });
   });
 });
 

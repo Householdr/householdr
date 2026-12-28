@@ -1442,7 +1442,8 @@ export const assignments = pgTable(
     check(
       'assignments_reason',
       sql`${t.reason} in ('bound', 'assigned by head', 'linked', 'only eligible member',
-        'lowest relative load', 'catching up', 're-allocated: member unavailable', 'swapped')`,
+        'lowest relative load', 'catching up', 're-allocated: member unavailable', 'swapped',
+        'someone else had it twice')`,
     ),
     check(
       'assignments_unassigned_cause',
