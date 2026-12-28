@@ -121,8 +121,8 @@ function entriesOf(week: WeekPlan, member: string, household: string | null): Ca
  */
 function isAnyTime({ fixed, window }: PlannedAssignment, week: WeekPlan) {
   const { start, end } = daysOf(window.start, window.end);
-  const { compare } = Temporal.PlainDate;
-  return compare(end, week.end) >= 0 && (!fixed || compare(start, week.start) <= 0);
+  const untilItEnds = Temporal.PlainDate.compare(end, week.end) >= 0;
+  return untilItEnds && (!fixed || Temporal.PlainDate.compare(start, week.start) <= 0);
 }
 
 /** The days a window has a part in, and the day after the last. */

@@ -28,18 +28,18 @@ const dateProperty = (name: string, value: Temporal.Instant | Temporal.PlainDate
 
 /** Splits a line into ones of at most 75 bytes, never within a character (§3.1). */
 function fold(line: string): string {
-  const lines = [''];
+  let folded = '';
   let bytes = 0;
   for (const character of line) {
     const size = Buffer.byteLength(character);
     if (bytes + size > 75) {
-      lines.push(' ');
+      folded += '\r\n ';
       bytes = 1;
     }
-    lines[lines.length - 1] += character;
+    folded += character;
     bytes += size;
   }
-  return lines.join('\r\n');
+  return folded;
 }
 
 // A calendar has at least one component (§3.4): one without entries describes a time zone.
