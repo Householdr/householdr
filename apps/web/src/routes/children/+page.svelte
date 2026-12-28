@@ -54,6 +54,12 @@
   </h1>
   <p role="status" class="empty:-mb-6">{children.statusOf() || children.statusOf('requests')}</p>
 
+  {#each data.takingOver as { id, name, day } (id)}
+    <p class="rounded-lg border p-4 wrap-anywhere">
+      {m['children.taking-over']({ name, day: dayText(day, data.locale) })}
+    </p>
+  {/each}
+
   {#if data.requests.length > 0}
     <section aria-labelledby="requests" class="flex flex-col gap-4">
       <h2 id="requests" class="text-lg font-semibold">
@@ -184,14 +190,6 @@
           ),
         })}
       </p>
-      {#if child.becomesOwnOn}
-        <p class="rounded-lg border p-4 wrap-anywhere">
-          {m['children.taking-over']({
-            name: child.name,
-            day: dayText(child.becomesOwnOn, data.locale),
-          })}
-        </p>
-      {/if}
       <h3 id="devices-{child.id}" class="font-semibold">{m['security.devices']()}</h3>
       {#if child.devices.length > 0}
         <ul

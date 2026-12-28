@@ -39,9 +39,14 @@ export const load = (async ({ locals, url }) => {
   const children = await guardedChildren(context, account);
   // Everyone who guards each child sees the others (ADR-0018 §6, clarification).
   const guardians = await Promise.all(children.map(({ id }) => guardiansFor(context, account, id)));
-  // When a child who takes the account over runs it (ADR-0043 §3).
-  const ownOn = await Promise.all(children.map(({ id }) => takesOverOn(context.db, id)));
   const guarded = await managedChildrenOf(context, account);
+  // Who of them takes the account over, and when they run it, which every guardian sees who is signed
+  // in, whatever else they can't do for now (ADR-0043 §3).
+  const takingOver = [];
+  for (const { id, name } of guarded) {
+    const day = await takesOverOn(context.db, id);
+    if (day) takingOver.push({ id, name, day });
+  }
   const waitDays = await recoveryWaitDays(locals);
   // Without two factors they can't act for a child, but still step down (ADR-0010 §9, clarification).
   const canStop = [];
@@ -53,10 +58,10 @@ export const load = (async ({ locals, url }) => {
   return {
     children: children.map(({ id, name, households, devices, passkeys }, index) => ({
       ...{ id, name, households, guardians: guardians[index]?.guardians ?? [] },
-      becomesOwnOn: ownOn[index] ?? null,
       devices: devices.map(({ since, ...device }) => ({ ...device, days: daysSince(now, since) })),
       passkeys: passkeys.map(({ since, ...key }) => ({ ...key, days: daysSince(now, since) })),
     })),
+    takingOver,
     // What they decide together with others, also about a child without an account (ADR-0029,
     // ADR-0033).
     requests: requests.map(({ until, ...request }) => ({
