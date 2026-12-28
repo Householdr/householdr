@@ -37,7 +37,8 @@ for (const javaScriptEnabled of [true, false]) {
       await accounts.addSecondFactor(account.email);
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
       await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'daily' });
-      await signIn(page, account, `/households/${id}/start`);
+      await signIn(page, account, `/households/${id}`);
+      await page.goto(`/households/${id}/start`);
       await expect(page.getByRole('radio', { name: 'Start now' })).toHaveAccessibleDescription(
         /^This week is planned right away, from today to .+\. Tasks due before today are left out\.$/,
       );
@@ -72,7 +73,8 @@ for (const javaScriptEnabled of [true, false]) {
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
       await accounts.addTask(id, { name: 'Vacuum', duration: 30, frequency: 'weekly' });
       await accounts.draftNextWeek(id);
-      await signIn(page, account, `/households/${id}/plan`);
+      await signIn(page, account, `/households/${id}`);
+      await page.goto(`/households/${id}/plan`);
       const week = page.getByRole('region', { name: /^Next week: / });
       await expect(week.getByRole('listitem')).toHaveCount(1);
       await expect(page.getByRole('main')).not.toContainText(/draft|publish/i);
