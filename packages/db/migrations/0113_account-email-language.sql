@@ -1,0 +1,2 @@
+ALTER TABLE "auth"."account_emails" ADD COLUMN "language" text;--> statement-breakpoint
+ALTER TABLE "auth"."account_emails" ADD CONSTRAINT "account_emails_language" CHECK ("auth"."account_emails"."language" is null or ("auth"."account_emails"."kind" = 'sign-up' and "auth"."account_emails"."language" ~ '^[a-z]{2,3}$'));

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { inLanguage } from '#lib/testing.js';
 import { load } from './+layout.server';
 
 const loaded = (locals: object, route: string | null = '/security') =>
@@ -6,11 +7,11 @@ const loaded = (locals: object, route: string | null = '/security') =>
 const flags = { reminders: true };
 const session = { id: 'session', accountId: 'account', culture: 'nl-BE' };
 
-// Every page is in English for now (ADR-0016 §1).
 describe('the layout data', () => {
   it('passes the request’s flags to every page (ADR-0015 §3)', async () => {
     expect(await loaded({ flags, session: null })).toEqual({
       flags,
+      language: 'en',
       locale: 'en',
       signOut: false,
     });
@@ -18,6 +19,8 @@ describe('the layout data', () => {
 
   it('writes values in the page’s language with the account’s conventions (ADR-0008 §6)', async () => {
     expect(await loaded({ flags, session })).toMatchObject({ locale: 'en-BE' });
+    const inDutch = await inLanguage('nl', () => Promise.resolve(loaded({ flags, session })));
+    expect(inDutch).toMatchObject({ language: 'nl', locale: 'nl-BE' });
   });
 
   it('has a page that needs a session end with a button to sign out (ADR-0010 §6)', async () => {

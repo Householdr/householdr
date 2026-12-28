@@ -58,7 +58,7 @@ const call = async (
     cookie: cookies.map(({ name, value }) => `${name}=${encodeURIComponent(value)}`).join('; '),
   });
   const event = {
-    locals: { session },
+    locals: { session, flags: {} },
     request: new Request(`${site}${path}`, { method: 'POST', headers, body: JSON.stringify(body) }),
     url: new URL(`${site}${path}`),
     getClientAddress: () => '192.0.2.1',

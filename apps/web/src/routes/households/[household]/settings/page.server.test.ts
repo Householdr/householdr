@@ -40,6 +40,7 @@ const headOf = async () => {
   const member = await membership(test.context, accountId, created.householdId);
   if (!member) throw new Error('Not a member');
   return {
+    flags: { 'choose-language': false },
     membership: { householdId: created.householdId, member: { ...member, twoFactor: true } },
   };
 };
@@ -74,6 +75,20 @@ describe('the household settings page (ADR-0007 §2)', () => {
       settings: { ...settings, version: 1 },
       languages: ['en'],
     });
+  });
+
+  it('offers and saves Dutch only while its flag is on (ADR-0016 §2, CODE-20)', async () => {
+    const off = await headOf();
+    const dutch = { ...settings, language: 'nl', version: '1' };
+    const refused = await saved(off, dutch);
+    expect(isActionFailure(refused) && refused).toMatchObject({
+      status: 400,
+      data: { invalid: ['language'] },
+    });
+    const on = { ...off, flags: { 'choose-language': true } };
+    expect(await opened(on)).toMatchObject({ languages: ['en', 'nl'] });
+    expect(await saved(on, dutch)).toEqual({ saved: true });
+    expect(await opened(on)).toMatchObject({ settings: { language: 'nl', version: 2 } });
   });
 
   it('is forbidden to anyone but a head', async () => {
@@ -118,7 +133,7 @@ describe('the household settings page (ADR-0007 §2)', () => {
   });
 
   it('is not found outside a household', async () => {
-    expect(await opened({ membership: null })).toBe(404);
-    expect(await saved({ membership: null }, { ...settings, version: '1' })).toBe(404);
+    expect(await opened({ flags: {}, membership: null })).toBe(404);
+    expect(await saved({ flags: {}, membership: null }, { ...settings, version: '1' })).toBe(404);
   });
 });

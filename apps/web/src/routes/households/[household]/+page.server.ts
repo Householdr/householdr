@@ -14,8 +14,8 @@ import {
 import { offersTwoFactor } from '@householdr/auth';
 import { error, fail } from '@sveltejs/kit';
 import { m } from '#lib/paraglide/messages.js';
-import { getLocale } from '#lib/paraglide/runtime.js';
 import { authContext } from '#lib/server/auth.js';
+import { consentIn } from '#lib/server/consent.js';
 import { privacyPolicy } from '#lib/server/privacy-policy.js';
 import { qrCode } from '#lib/server/qr-code.js';
 import { daysUntil, recoveryWaitDays } from '#lib/server/recovery-wait.js';
@@ -178,11 +178,7 @@ export const actions = {
     const context = await householdContext(locals);
     const form = await request.formData();
     const [name, birthDate] = [form.get('name'), form.get('birthDate')];
-    // A ticked checkbox sends `on`; one left empty sends nothing.
-    const consent = form.get('consent') === 'on';
-    // The sentence the page showed beside the box, in the same language, is what the consent is
-    // kept with; never words the browser sends.
-    const consentText = { text: m['household.child-consent'](), language: getLocale() };
+    const { consent, consentText } = consentIn(form, m['household.child-consent']);
     const result = await addChild({ ...context, consentText }, { name, birthDate, consent });
     if (result.ok) return { addedChild: result.name };
     if (result.error === 'not-allowed') error(403);

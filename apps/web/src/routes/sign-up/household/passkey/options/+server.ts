@@ -1,5 +1,6 @@
 import { householdPasskeyOptions } from '@householdr/auth';
 import { authContext } from '#lib/server/auth.js';
+import { flagsOf } from '#lib/server/flags-of.js';
 import { requireSameOrigin } from '#lib/server/same-origin.js';
 import { signUpCookie } from '#lib/server/sign-up-link.js';
 import type { RequestHandler } from './$types';
@@ -10,11 +11,12 @@ import type { RequestHandler } from './$types';
  * WebAuthn step needs JavaScript anyway, so it is an endpoint rather than a form action (ADR-0023
  * §2, clarification).
  */
-export const POST: RequestHandler = async ({ request, url, cookies }) => {
+export const POST: RequestHandler = async ({ locals, request, url, cookies }) => {
   requireSameOrigin(request, url);
   const body: unknown = await request.json().catch(() => null);
   const token = cookies.get(signUpCookie.name);
-  const result = await householdPasskeyOptions(await authContext(), token, body);
+  const context = { ...(await authContext()), flags: flagsOf(locals) };
+  const result = await householdPasskeyOptions(context, token, body);
   if (!result.ok) {
     const fields = result.error === 'invalid' ? { fields: result.fields } : {};
     return Response.json({ error: result.error, ...fields }, { status: 400 });

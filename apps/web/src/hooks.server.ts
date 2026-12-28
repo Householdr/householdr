@@ -11,9 +11,11 @@ import {
   type ServerInit,
 } from '@sveltejs/kit/hooks';
 import { signInFor } from './lib/after-sign-in.js';
+import { cookieName } from './lib/paraglide/runtime.js';
 import { paraglideMiddleware } from './lib/paraglide/server.js';
 import { authContext, checkSettings } from './lib/server/auth';
 import { currentFlags } from './lib/server/current-flags';
+import { pageLanguage } from './lib/server/language';
 import { openRoutes } from './lib/server/open-routes';
 import { reportContact } from './lib/server/report-contact';
 import { securityHeaders } from './security';
@@ -71,13 +73,19 @@ export const keepReferrer: Handle = async ({ event, resolve }) => {
   return response;
 };
 
-/** Each request renders in its language, which the page's `lang` attribute names (ADR-0008 §6). */
-export const localise: Handle = ({ event, resolve }) =>
-  paraglideMiddleware(event.request, ({ locale }) =>
+/**
+ * Each request renders in its language, which the page's `lang` attribute names (ADR-0008 §6). It
+ * depends on the account and the flags, so Paraglide is told by a cookie of its own, on a request
+ * only it sees.
+ */
+export const localise: Handle = ({ event, resolve }) => {
+  const headers = { cookie: `${cookieName}=${pageLanguage(event)}` };
+  return paraglideMiddleware(new Request(event.url, { headers }), ({ locale }) =>
     resolve(event, {
       transformPageChunk: ({ html }) => html.replace('%paraglide.lang%', locale),
     }),
   );
+};
 
 /** Every flag is evaluated once per request, on the server (ADR-0015 §3). */
 export const flag: Handle = ({ event, resolve }) => {
@@ -157,7 +165,7 @@ export const guard: Handle = async ({ event, resolve }) => {
   return resolve(event);
 };
 
-export const handle = sequence(keepReferrer, localise, flag, authenticate, guard);
+export const handle = sequence(keepReferrer, flag, authenticate, localise, guard);
 
 /**
  * An unexpected error is logged as the worker logs one, so without a failed query's values (SEC-3,

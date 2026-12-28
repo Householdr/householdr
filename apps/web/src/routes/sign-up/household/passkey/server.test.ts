@@ -47,7 +47,13 @@ type Sent = { name: string; value: string };
 /** Calls `endpoint` from `origin` with `cookies` and `body`, and returns what came of it. */
 const call = async (
   endpoint: typeof start | typeof create,
-  { origin = site, cookies = [] as Sent[], body = {}, session = null as Session | null } = {},
+  {
+    origin = site,
+    cookies = [] as Sent[],
+    body = {},
+    session = null as Session | null,
+    flags = {},
+  } = {},
 ) => {
   const set = vi.fn();
   const deleted = vi.fn();
@@ -60,7 +66,7 @@ const call = async (
     cookie: cookies.map(({ name, value }) => `${name}=${encodeURIComponent(value)}`).join('; '),
   });
   const event = {
-    locals: { session },
+    locals: { session, flags },
     request: new Request(`${site}${path}`, { method: 'POST', headers, body: JSON.stringify(body) }),
     url: new URL(`${site}${path}`),
     getClientAddress: () => '192.0.2.1',
@@ -161,6 +167,41 @@ describe('creating a household through the endpoints', () => {
       });
       expect(expired.response?.status).toBe(400);
       expect(await expired.response?.json()).toEqual({ error: 'expired' });
+    }
+  });
+
+  it('create a household and an account in Dutch, once a language can be chosen (ADR-0016 §2)', async () => {
+    const link = await linkCookie();
+    const flags = { 'choose-language': true };
+    const dutch = { ...fields, language: 'nl', headLanguage: 'nl' };
+    const started = await call(start, { cookies: [link], flags, body: dutch });
+    expect(started.response?.status).toBe(200);
+    const options = (await started.response?.json()) as Parameters<
+      TestAuthenticator['register']
+    >[0];
+    const [[name, value]] = started.set.mock.calls as [[string, string, unknown]];
+    const created = await call(create, {
+      ...{ flags, cookies: [link, { name, value }] },
+      body: { ...dutch, response: testAuthenticator().register(options, site) },
+    });
+    expect(created.response?.status).toBe(200);
+    const { rows } = await test.context.db.$client.query(
+      'select culture from auth.accounts where email = $1',
+      [`person-${String(next)}@example.org`],
+    );
+    expect(rows).toEqual([{ culture: 'nl-BE' }]);
+  });
+
+  it('refuse Dutch while the flag is off (CODE-20)', async () => {
+    const link = await linkCookie();
+    for (const endpoint of [start, create]) {
+      const body = { ...fields, language: 'nl', headLanguage: 'nl' };
+      const { response } = await call(endpoint, { cookies: [link], body });
+      expect(response?.status).toBe(400);
+      expect(await response?.json()).toEqual({
+        error: 'invalid',
+        fields: ['language', 'headLanguage'],
+      });
     }
   });
 

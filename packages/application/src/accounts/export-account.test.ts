@@ -138,7 +138,7 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
     why: 'an id and secrets',
   },
   'auth.account_emails': {
-    out: 'id kind account_id email household_id created_at',
+    out: 'id kind account_id email household_id language created_at',
     why: 'e-mails on their way, deleted once they are sent',
   },
   'auth.rate_limits': {
@@ -193,8 +193,8 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
   },
   'public.assignments': {
     in: 'plan_id occurrence_id window_start window_end cost reason',
-    out: 'id household_id member_id charged_cost unassigned_cause unlisted_on version',
-    why: 'ids, what it cost another member, nobody’s work, what the worker has still to do, and how updates are made',
+    out: 'id household_id member_id unassigned_cause unlisted_on version',
+    why: 'ids, nobody’s work, what the worker has still to do, and how updates are made',
   },
   'public.completions': {
     in: 'occurrence_id logged_by at',
@@ -319,7 +319,8 @@ interface Membership {
 }
 
 /** A catalogue task's name in words, as the worker says it. */
-const templateName = (key: string) => `The ${key}`;
+// As a reader of the account's culture reads it (ADR-0016 §6).
+const templateName = (key: string, culture: string) => `The ${key} (${culture})`;
 
 /** The export as the file holds it, once written as JSON and read again. */
 const exported = async (h: Pick<PlannedHousehold, 'clock'>, account: string) => {
@@ -800,21 +801,23 @@ describe('a household in the export (ADR-0012 §6, clarification)', () => {
 
     const file = await membership();
     expect(file).toMatchObject({
-      constraints: [{ task: 'The clean-windows' }],
-      completions: [{ task: 'The wash-up' }],
-      swaps: [{ give: { task: 'The wash-up' }, take: { task: 'The wash-up' } }],
-      burdens: { answers: [{ harder: 'The clean-windows', easier: 'The wash-up' }] },
+      constraints: [{ task: 'The clean-windows (en-BE)' }],
+      completions: [{ task: 'The wash-up (en-BE)' }],
+      swaps: [{ give: { task: 'The wash-up (en-BE)' }, take: { task: 'The wash-up (en-BE)' } }],
+      burdens: {
+        answers: [{ harder: 'The clean-windows (en-BE)', easier: 'The wash-up (en-BE)' }],
+      },
     });
     expect(file?.assignments).toHaveLength(4);
     for (const assignment of file?.assignments ?? []) {
-      expect(assignment).toMatchObject({ task: 'The wash-up' });
+      expect(assignment).toMatchObject({ task: 'The wash-up (en-BE)' });
     }
     expect(file?.burdens.estimates.map(({ task }) => task).toSorted()).toEqual([
-      'The clean-windows',
-      'The wash-up',
+      'The clean-windows (en-BE)',
+      'The wash-up (en-BE)',
     ]);
     expect(file?.activity).toContainEqual(
-      expect.objectContaining({ action: 'assignment.given', task: 'The wash-up' }),
+      expect.objectContaining({ action: 'assignment.given', task: 'The wash-up (en-BE)' }),
     );
 
     // Renamed, it shows as typed; the log keeps the name it had then.
@@ -822,7 +825,7 @@ describe('a household in the export (ADR-0012 §6, clarification)', () => {
     const renamed = await membership();
     expect(renamed).toMatchObject({ completions: [{ task: 'Pans' }] });
     expect(renamed?.activity).toContainEqual(
-      expect.objectContaining({ action: 'assignment.given', task: 'The wash-up' }),
+      expect.objectContaining({ action: 'assignment.given', task: 'The wash-up (en-BE)' }),
     );
   });
 

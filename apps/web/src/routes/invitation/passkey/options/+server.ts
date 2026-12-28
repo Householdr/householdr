@@ -1,5 +1,6 @@
 import { invitationPasskeyOptions } from '@householdr/auth';
 import { authContext } from '#lib/server/auth.js';
+import { flagsOf } from '#lib/server/flags-of.js';
 import { invitationCookie } from '#lib/server/invitation-link.js';
 import { requireSameOrigin } from '#lib/server/same-origin.js';
 import { signUpCookie } from '#lib/server/sign-up-link.js';
@@ -10,11 +11,11 @@ import type { RequestHandler } from './$types';
  * the browser needs to make the account's passkey, in WebAuthn's JSON form. A WebAuthn step needs
  * JavaScript anyway, so it is an endpoint rather than a form action (ADR-0023 §2, clarification).
  */
-export const POST: RequestHandler = async ({ request, url, cookies }) => {
+export const POST: RequestHandler = async ({ locals, request, url, cookies }) => {
   requireSameOrigin(request, url);
   const body: unknown = await request.json().catch(() => null);
   const result = await invitationPasskeyOptions(
-    await authContext(),
+    { ...(await authContext()), flags: flagsOf(locals) },
     cookies.get(signUpCookie.name),
     cookies.get(invitationCookie.name),
     body,

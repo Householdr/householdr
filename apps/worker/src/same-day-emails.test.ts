@@ -79,6 +79,12 @@ describe('sameDayEmail (ADR-0014 §5–§6, clarifications)', () => {
     expect(unsubscribe).toBe(`${origin}/unsubscribe/a-token`);
   });
 
+  it('is in the reader’s language (§6)', () => {
+    const { subject, text } = sameDayEmail({ ...prepared, culture: 'nl-NL' }, 'h-1', origin);
+    expect(subject).toBe('Ash Lane: binnenkort is er een taak uit je planning te doen');
+    expect(text).toContain('dinsdag 13 oktober');
+  });
+
   it('has the summary of the week too, for whoever chose it (§2, clarification)', () => {
     const { text } = sameDayEmail(
       {

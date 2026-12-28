@@ -2,6 +2,7 @@ import { offeredLanguages } from '@householdr/application';
 import { signUpLinkAddress } from '@householdr/auth';
 import { redirect } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
+import { flagsOf } from '#lib/server/flags-of.js';
 import { privacyPolicy } from '#lib/server/privacy-policy.js';
 import { signUpCookie } from '#lib/server/sign-up-link.js';
 import type { PageServerLoad } from './$types';
@@ -17,7 +18,7 @@ export const load: PageServerLoad = async ({ locals, cookies }) => {
     // filled in (ADR-0010 §1, clarification).
     email,
     // The languages a household and its head can choose (ADR-0016 §1, §2).
-    languages: offeredLanguages,
+    languages: offeredLanguages(flagsOf(locals)),
     // The instance's terms, if it has any, for the head to accept (ADR-0007 §2, clarification).
     terms: context.terms?.url ?? null,
     privacy: privacyPolicy(),

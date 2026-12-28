@@ -3,6 +3,7 @@ import {
   nameField,
   offeredLanguages,
   openInvitation,
+  type Flags,
 } from '@householdr/application';
 import type { JobQueue } from '@householdr/db';
 import * as v from 'valibot';
@@ -12,13 +13,16 @@ import {
   NotCreated,
   signUpPasskeyOptions,
   type PasskeySignUpContext,
-  type Terms,
 } from './passkey-sign-up';
 import type { Client } from './sign-in';
 import { signUpLinkAddress } from './sign-up';
 
 /** What joining a household with a new account needs from the app. */
-export type InvitationSignUpContext = PasskeySignUpContext & { queue: JobQueue };
+export type InvitationSignUpContext = PasskeySignUpContext & {
+  queue: JobQueue;
+  /** Which languages the account can have (ADR-0016 §1). */
+  flags?: Flags;
+};
 
 /** A field of the new account of someone accepting an invitation. */
 export type InvitationSignUpField = 'name' | 'language' | 'terms';
@@ -29,8 +33,8 @@ export type InvitationSignUpField = 'name' | 'language' | 'terms';
  * they accept them, as the founding head does; an instance without terms asks nothing (ADR-0010
  * §1, clarification of 2026-10-09).
  */
-const fields = (terms: Terms | null) => {
-  const own = { name: nameField, language: v.picklist(offeredLanguages) };
+const fields = ({ terms, flags }: Pick<InvitationSignUpContext, 'terms' | 'flags'>) => {
+  const own = { name: nameField, language: v.picklist(offeredLanguages(flags)) };
   return terms ? v.object({ ...own, terms: v.literal(true) }) : v.object(own);
 };
 
@@ -38,8 +42,8 @@ const isField = (key: unknown): key is InvitationSignUpField =>
   key === 'name' || key === 'language' || key === 'terms';
 
 /** The new account's name and language, or the fields that aren't valid. */
-function parsedFields(context: Pick<InvitationSignUpContext, 'terms'>, input: unknown) {
-  const parsed = v.safeParse(fields(context.terms), input);
+function parsedFields(context: Pick<InvitationSignUpContext, 'terms' | 'flags'>, input: unknown) {
+  const parsed = v.safeParse(fields(context), input);
   if (parsed.success) return { ok: true as const, ...parsed.output };
   const keys = parsed.issues.map(({ path }) => path?.[0]?.key).filter(isField);
   return { ok: false as const, invalid: [...new Set(keys)] };

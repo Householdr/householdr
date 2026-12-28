@@ -292,7 +292,6 @@ async function reallocateIn(
       .set({
         memberId: given.member,
         cost: given.cost,
-        chargedCost: null,
         reason: 're-allocated: member unavailable',
         // Work that changes hands without notice isn't e-mailed that day (ADR-0014 §2).
         unlistedOn: telling ? null : householdDate(now, timeZone).toString(),
@@ -323,7 +322,6 @@ async function reallocateIn(
       .set({
         memberId: null,
         cost: null,
-        chargedCost: null,
         reason: null,
         unassignedCause: cause,
         unlistedOn: null,

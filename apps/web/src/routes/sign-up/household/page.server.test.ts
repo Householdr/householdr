@@ -18,10 +18,14 @@ beforeAll(async () => {
 });
 afterAll(() => test.close());
 
-/** Opens the page with `token` in the cookie, signed in with `session` if given. */
-const open = (token: string | undefined, session: { id: string } | null = null) =>
+/** Opens the page with `token` in the cookie, signed in with `session` if given, and with `flags` on. */
+const open = (
+  token: string | undefined,
+  session: { id: string } | null = null,
+  flags: Partial<App.Locals['flags']> = {},
+) =>
   load({
-    locals: { session },
+    locals: { session, flags },
     cookies: {
       get: (name: string) => (name === '__Host-householdr.sign-up' ? token : undefined),
     },
@@ -35,6 +39,16 @@ describe('setting up a household, from a sign-up link (ADR-0007 §2)', () => {
       languages: ['en'],
       terms: null,
       privacy: null,
+    });
+  });
+
+  it('offers Dutch too, once a language can be chosen (ADR-0016 §1, CODE-20)', async () => {
+    const token = await signUpLinkTo(test.context, 'dutch@example.org');
+    expect(await open(token, null, { 'choose-language': true })).toMatchObject({
+      languages: ['en', 'nl'],
+    });
+    expect(await open(token, null, { 'choose-language': false })).toMatchObject({
+      languages: ['en'],
     });
   });
 

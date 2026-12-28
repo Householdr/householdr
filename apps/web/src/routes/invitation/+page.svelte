@@ -77,6 +77,7 @@
         email={data.signUp.email}
         profile={data.invitation.profile}
         languages={data.signUp.languages}
+        language={data.signUp.language}
         terms={data.signUp.terms}
         privacy={data.signUp.privacy}
         onjoined={(as: Joined) => {

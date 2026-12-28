@@ -3,6 +3,7 @@
   import { page } from '$app/state';
   import { onTheWayBack } from '#lib/after-sign-in.js';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
+  import LanguageChoice from '#lib/components/LanguageChoice.svelte';
   import PrivacyLink from '#lib/components/PrivacyLink.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { Input } from '#lib/components/ui/input/index.js';
@@ -61,4 +62,10 @@
   <a href={signIn} class="flex min-h-11 items-center self-start underline underline-offset-4">
     {m['sign-up.have-account']()}
   </a>
+  {#if data.flags['choose-language']}
+    <LanguageChoice
+      action={onTheWayBack(resolve('/language?from=sign-up'), page.url)}
+      current={data.language}
+    />
+  {/if}
 </main>

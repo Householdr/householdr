@@ -1,21 +1,24 @@
-import { ownCalendar, type CalendarEntry } from '@householdr/application';
+import { languageFor, ownCalendar, type CalendarEntry } from '@householdr/application';
 import { error } from '@sveltejs/kit';
 import { m } from '#lib/paraglide/messages.js';
+import type { Locale } from '#lib/paraglide/runtime.js';
 import { authContext } from '#lib/server/auth.js';
+import { flagsOf } from '#lib/server/flags-of.js';
 import { icalendar } from '#lib/server/icalendar.js';
 import { nameOf, namesOf } from '#lib/template-names.js';
 import type { RequestHandler } from './$types';
 
-/** What an entry is called, and what more it says (ADR-0041 §1). */
-function wordsOf(entry: CalendarEntry): { summary: string; description?: string } {
+/** What an entry is called, and what more it says, in `locale` (ADR-0041 §1). */
+function wordsOf(entry: CalendarEntry, locale: Locale): { summary: string; description?: string } {
   const name =
     entry.kind === 'week'
-      ? m['own-calendar.week-tasks']({ count: entry.tasks.length })
-      : nameOf(entry.task);
+      ? m['own-calendar.week-tasks']({ count: entry.tasks.length }, { locale })
+      : nameOf(entry.task, { locale });
   const { household } = entry;
   return {
-    summary: household === null ? name : m['own-calendar.in-household']({ name, household }),
-    ...(entry.kind === 'week' && { description: namesOf(entry.tasks).join('\n') }),
+    summary:
+      household === null ? name : m['own-calendar.in-household']({ name, household }, { locale }),
+    ...(entry.kind === 'week' && { description: namesOf(entry.tasks, { locale }).join('\n') }),
   };
 }
 
@@ -23,11 +26,14 @@ function wordsOf(entry: CalendarEntry): { summary: string; description?: string 
 export const GET: RequestHandler = async ({ locals, params }) => {
   if (!locals.flags['calendar-address']) error(404);
   const { db, clock } = await authContext();
-  const entries = await ownCalendar({ db, clock }, params.token);
-  if (!entries) error(404);
-  const events = entries.map((entry) => ({
+  const flags = flagsOf(locals);
+  const calendar = await ownCalendar({ db, clock }, params.token);
+  if (!calendar) error(404);
+  // In their own language, which the app that asks doesn't say.
+  const locale = languageFor(calendar.culture, flags);
+  const events = calendar.entries.map((entry) => ({
     uid: `${entry.id}@householdr`,
-    ...wordsOf(entry),
+    ...wordsOf(entry, locale),
     from: entry.kind === 'times' ? entry.start.toInstant() : entry.start,
     until: entry.kind === 'times' ? entry.end.toInstant() : entry.end,
   }));

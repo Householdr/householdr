@@ -77,9 +77,9 @@ export function useNotifications(
           member: about.member ?? m['activity.former-member'](),
         });
       case 'guardianship.ended':
-        return m['notifications.guardianship-ended']({
-          member: about.member ?? m['activity.former-member'](),
-        });
+        return about.member === null
+          ? m['notifications.guardianship-ended-former']()
+          : m['notifications.guardianship-ended']({ member: about.member });
       case 'member.came-of-age':
         return m['notifications.came-of-age']({
           member: about.member ?? m['activity.former-member'](),

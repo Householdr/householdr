@@ -13,7 +13,7 @@ import {
   verifications,
   type Database,
 } from '@householdr/db';
-import { hasTwoFactors } from '@householdr/domain';
+import { hasTwoFactors, type TemplateKey } from '@householdr/domain';
 import { and, asc, eq, gt, isNotNull, like } from 'drizzle-orm';
 import { savedOf } from '../notifications/preferences';
 import type { Clock } from '../ports';
@@ -23,7 +23,7 @@ import { householdExport, type TemplateName } from './export-household';
 export interface ExportContext {
   db: Database;
   clock: Clock;
-  /** A catalogue task's name, until a head renames it, in the reader's language (ADR-0016 §6). */
+  /** A catalogue task's name, until a head renames it, for a reader of a culture (ADR-0016 §6). */
   templateName: TemplateName;
 }
 
@@ -41,10 +41,11 @@ export async function accountExport({ db, clock, templateName }: ExportContext, 
   if (!about) return null;
   const { password, twoFactor: totp, passkeys: keys } = about.signIn;
   const twoFactor = hasTwoFactors({ passkey: keys.length > 0, password, totp });
+  const nameIn = (key: TemplateKey) => templateName(key, about.account.culture);
   const households = [];
   for (const id of await accountDataHouseholds(db, account)) {
     const household = await inHousehold(db, id, (tx) =>
-      householdExport(tx, { account, twoFactor, templateName }, now),
+      householdExport(tx, { account, twoFactor, templateName: nameIn }, now),
     );
     // Deleted since it was found, with no consent kept.
     if (household) households.push(household);

@@ -1,6 +1,7 @@
 import { createHouseholdWithPasskey } from '@householdr/auth';
 import { authContext } from '#lib/server/auth.js';
 import { clientOf, startSession } from '#lib/server/client.js';
+import { flagsOf } from '#lib/server/flags-of.js';
 import { requireSameOrigin } from '#lib/server/same-origin.js';
 import { signUpCookie } from '#lib/server/sign-up-link.js';
 import type { RequestHandler } from './$types';
@@ -12,7 +13,7 @@ import type { RequestHandler } from './$types';
 export const POST: RequestHandler = async ({ locals, request, url, cookies, getClientAddress }) => {
   requireSameOrigin(request, url);
   const body: unknown = await request.json().catch(() => null);
-  const context = await authContext();
+  const context = { ...(await authContext()), flags: flagsOf(locals) };
   const client = clientOf({ request, cookies, getClientAddress });
   const result = await createHouseholdWithPasskey(
     context,

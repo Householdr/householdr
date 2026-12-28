@@ -17,6 +17,7 @@ import {
 import { isActionFailure, isHttpError } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { m } from '#lib/paraglide/messages.js';
+import { inLanguage } from '#lib/testing.js';
 import { actions, load } from './+page.server';
 
 // A household's page maps what its members see to the page, or to a status (TEST-4), against a
@@ -134,7 +135,7 @@ const addChild = async (locals: object, fields: Record<string, string>) => {
   }
 };
 
-const kim = { name: 'Kim', birthDate: '2016-03-01', consent: 'on' };
+const kim = { name: 'Kim', birthDate: '2016-03-01', consent: 'on', 'shown-in': 'en' };
 
 describe('a household’s page (ADR-0007 §1)', () => {
   it('shows the household’s name and members, and which one is you', async () => {
@@ -276,7 +277,7 @@ describe('a household’s page (ADR-0007 §1)', () => {
     expect(await opened(locals)).toMatchObject({
       members: [{ name: 'Robin' }, { name: 'Kim', role: 'child' }],
     });
-    // In the language the page is in, at the time the test's clock tells.
+    // In the language the page was in, at the time the test's clock tells.
     expect(await keptConsents(test.context.db, membership.householdId)).toEqual([
       {
         givenAt: new Date('2026-10-08T08:00:00Z'),
@@ -287,6 +288,33 @@ describe('a household’s page (ADR-0007 §1)', () => {
     expect(m['household.child-consent']()).toBe(
       'I have parental responsibility for this child, and I want to add a profile for them.',
     );
+  });
+
+  it('keeps the consent in the language the page was in, also once they read in another (ADR-0010 §9)', async () => {
+    const membership = withTwoFactor(await founded());
+    const locals = { flags: { onboarding: true }, membership };
+    const kept = () => keptConsents(test.context.db, membership.householdId);
+    // They chose Dutch in another tab while this page was open in English.
+    await inLanguage('nl', () => addChild(locals, kim));
+    const inEnglish = { language: 'en', text: m['household.child-consent']({}, { locale: 'en' }) };
+    expect(await kept()).toMatchObject([inEnglish]);
+    // And the other way round.
+    await addChild(locals, { ...kim, name: 'Noor', 'shown-in': 'nl' });
+    expect(await kept()).toContainEqual(
+      expect.objectContaining({
+        language: 'nl',
+        text: m['household.child-consent']({}, { locale: 'nl' }),
+      }),
+    );
+  });
+
+  it('keeps no consent from a page that doesn’t say its language', async () => {
+    const membership = withTwoFactor(await founded());
+    const locals = { flags: { onboarding: true }, membership };
+    for (const language of ['', 'xx']) {
+      expect(await addChild(locals, { ...kim, 'shown-in': language })).toBe(400);
+    }
+    expect(await keptConsents(test.context.db, membership.householdId)).toEqual([]);
   });
 
   it('keeps what was entered for a child, and says what needs changing', async () => {

@@ -360,6 +360,45 @@ test('someone new creates an account with a passkey from the link, and joins', a
   await invitee.context().close();
 });
 
+test('someone new starts with the household’s language, and reads the app in it (ADR-0016 §2)', async ({
+  page,
+  browser,
+  accounts,
+  account,
+  baseURL,
+  context,
+}, testInfo) => {
+  const inDutch = { 'choose-language': true };
+  await forceFlags(context, baseURL, inDutch);
+  const { id, link } = await inviteKim(page, accounts, account);
+  await page.goto(`/households/${id}/settings`);
+  await page.getByLabel('Household language').selectOption({ label: 'Nederlands' });
+  await page.getByRole('button', { name: 'Save the settings' }).click();
+  await expect(page.getByRole('status')).toHaveText('The settings are saved.');
+  // The head keeps reading in their own language.
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+
+  const invitee = await someoneElse(browser);
+  await forceFlags(invitee.context(), baseURL, inDutch);
+  await withAuthenticator(invitee);
+  await confirmNewAddress(invitee, link, `${testInfo.testId}-sam@example.org`);
+  // Their browser is in English, so the page is until they have an account.
+  await expect(invitee.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(invitee.getByLabel('Your language')).toHaveValue('nl');
+  await invitee.getByRole('checkbox', { name: 'I accept the terms' }).check();
+  await invitee.getByRole('button', { name: 'Create my account with a passkey and join' }).click();
+  await passRecoveryCodes(invitee);
+  // How the app works comes first (ADR-0007 §5), in it already.
+  await expect(invitee).toHaveURL('/how-it-works');
+  await expect(invitee.locator('html')).toHaveAttribute('lang', 'nl');
+  await invitee.getByRole('link', { name: 'Naar je huishouden' }).first().click();
+  await expect(invitee).toHaveURL(`/households/${id}`);
+  await expect(invitee.locator('html')).toHaveAttribute('lang', 'nl');
+  await expect(invitee.getByRole('list', { name: 'Leden' })).toBeVisible();
+  await expectAccessible(invitee, 'the household in Dutch');
+  await invitee.context().close();
+});
+
 test('says what a new account needs before a passkey is made', async ({
   page,
   browser,

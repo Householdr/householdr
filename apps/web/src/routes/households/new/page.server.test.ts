@@ -26,7 +26,7 @@ const signedIn = async (twoFactor = true) => {
     'update auth.accounts set two_factor_enabled = $2 where id = $1',
     [accountId, twoFactor],
   );
-  return { session: { id: 'session', accountId } };
+  return { flags: {}, session: { id: 'session', accountId } };
 };
 
 const outcome = async (work: () => unknown) => {

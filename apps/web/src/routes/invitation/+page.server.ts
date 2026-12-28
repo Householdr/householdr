@@ -1,11 +1,27 @@
-import { acceptInvitation, offeredLanguages, openInvitation } from '@householdr/application';
+import {
+  acceptInvitation,
+  offeredLanguages,
+  openInvitation,
+  type OpenInvitation,
+} from '@householdr/application';
 import { signUpLinkAddress } from '@householdr/auth';
 import { fail, redirect } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
+import { flagsOf } from '#lib/server/flags-of.js';
 import { invitationCookie } from '#lib/server/invitation-link.js';
 import { privacyPolicy } from '#lib/server/privacy-policy.js';
 import { signUpCookie } from '#lib/server/sign-up-link.js';
 import type { Actions, PageServerLoad } from './$types';
+
+/**
+ * The languages a new account can have, and the one it starts with: the household's, or English while
+ * that isn't offered (ADR-0016 §1, §2).
+ */
+function languagesFor(invitation: OpenInvitation | null, locals: App.Locals) {
+  const languages = offeredLanguages(flagsOf(locals));
+  const language = languages.find((code) => code === invitation?.language) ?? 'en';
+  return { languages, language };
+}
 
 /**
  * What the invitation in the cookie invites to, if it still works (ADR-0010 §5), and for someone
@@ -32,7 +48,7 @@ export const load = (async ({ locals, cookies }) => {
     // The address the sign-up link confirmed, and the account's choices (ADR-0016 §2).
     signUp: email && {
       email,
-      languages: offeredLanguages,
+      ...languagesFor(found, locals),
       terms: context.terms?.url ?? null,
       privacy: privacyPolicy(),
     },

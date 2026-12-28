@@ -85,7 +85,8 @@ const planned = async (options?: Parameters<typeof plannedHousehold>[1]) => {
   return h;
 };
 
-const seenBy = (h: PlannedHousehold, token: unknown) => ownCalendar({ db, clock: h.clock }, token);
+const seenBy = async (h: PlannedHousehold, token: unknown) =>
+  (await ownCalendar({ db, clock: h.clock }, token))?.entries ?? null;
 
 /** An entry as text: its kind, its tasks, and when. */
 const shown = (entry: CalendarEntry) => {
