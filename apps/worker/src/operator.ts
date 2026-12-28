@@ -227,11 +227,18 @@ async function end(
     account?: string;
     email?: string;
     household?: string;
+    reason?: string;
+    case?: string;
+    guardian?: string;
+    member?: string;
     'show-name': boolean;
     confirm: boolean;
   },
 ): Promise<Answer> {
-  const { confirm } = values;
+  const { confirm, household: from, reason, case: caseNumber, guardian, member } = values;
+  // Neither can be undone, so an option that would change nothing is refused, not ignored.
+  const unused = [reason, caseNumber, guardian, member, ...(command === 'delete' ? [from] : [])];
+  if (unused.some((value) => value !== undefined)) return refused(usage);
   const shownAs = values['show-name'] ? 'name' : 'former member';
   const does = command === 'leave' ? leaveForSuspended : deleteByOperator;
   const result = await does(context, values, { shownAs, preview: !confirm });
@@ -249,6 +256,9 @@ async function end(
       ),
       ...(result.unguarded
         ? [`Children’s profiles and accounts left without a guardian: ${String(result.unguarded)}`]
+        : []),
+      ...(!confirm && result.guardians?.length
+        ? [`Guardians who have to agree: ${result.guardians.join(' ')}`]
         : []),
       ...(confirm ? [] : ['Nothing has changed. Add --confirm to do it.']),
     ],

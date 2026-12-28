@@ -41,12 +41,8 @@ beforeAll(async () => {
 });
 afterAll(() => close());
 
-const run = (at: string) =>
-  makeGrownChildrenAdults({
-    db,
-    clock: settableClock(Temporal.Instant.from(at)),
-    logger: recordingLogger(),
-  });
+const run = (at: string, logger = recordingLogger()) =>
+  makeGrownChildrenAdults({ db, clock: settableClock(Temporal.Instant.from(at)), logger });
 
 const accountOf = async (h: PlannedHousehold, id: string) => {
   const [row] = await h.inIt((tx) =>
@@ -377,6 +373,36 @@ describe('a child who turns 18 (ADR-0010 §7)', () => {
     await owner.$client.query('drop trigger refuse on members');
     await run('2026-10-08T00:03:00Z');
     expect(await kimNow(other)).toEqual(adult);
+  });
+
+  it('has an adult’s account also when others can’t be changed, which the log names by id (CODE-3)', async () => {
+    // Whichever comes first, one that can be changed comes after one that can't.
+    const refused = [await childsAccount('2008-10-08'), await childsAccount('2008-10-08')];
+    const others = [await childsAccount('2008-10-08'), await childsAccount('2008-10-08')];
+    await owner.$client.query(`create function refuse_some() returns trigger language plpgsql as
+      $$ begin raise 'refused'; end $$;
+      create trigger refuse_some before update on auth.accounts for each row
+      when (old.id in ('${refused.join("', '")}')) execute function refuse_some()`);
+    const logger = recordingLogger();
+    try {
+      await expect(run('2026-10-08T00:03:00Z', logger)).rejects.toThrow(
+        'coming-of-age.failed: 2 accounts',
+      );
+    } finally {
+      await owner.$client.query('drop trigger refuse_some on auth.accounts');
+    }
+    for (const id of others) expect(await birthDateOf(id)).toBeNull();
+    for (const id of refused) expect(await birthDateOf(id)).toBe('2008-10-08');
+    expect(logger.lines).toHaveLength(2);
+    for (const account of refused) {
+      expect(logger.lines).toContainEqual({
+        level: 'error',
+        event: 'coming-of-age.failed',
+        fields: { account },
+      });
+    }
+    await run('2026-10-08T00:03:00Z');
+    for (const id of refused) expect(await birthDateOf(id)).toBeNull();
   });
 
   it('is looked for without waiting for whoever changes a household where nobody is 18', async () => {

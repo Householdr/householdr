@@ -1865,7 +1865,7 @@
   "device.intro": "Do you have a phone, tablet or computer where you’re signed in to Householdr? Approve this device there, without a password.",
   "device.show-code": "Show a code",
   "device.step-scan": "On your signed-in device, scan the QR code with the camera. Or open the security page there, choose “Sign in a new device”, and type the code.",
-  "device.step-approve": "Both devices have to show the same code before this one is approved.",
+  "device.step-approve": "Check that both devices show the same code before this one is approved.",
   "device.qr": "QR code with the link to approve this device",
   "device.code": "Code",
   "device.valid": "The code works for 10 minutes. This page goes on by itself once the device is approved.",

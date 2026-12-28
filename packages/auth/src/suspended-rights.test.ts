@@ -208,6 +208,7 @@ describe('deleting a suspended account', () => {
       accountId: h.robin.id,
       households: [{ household: h.householdId, closes: false, newHead: null }],
       unguarded: 2,
+      guardians: [],
     };
     expect(await deleteByOperator(context, { email }, { ...now, preview: true })).toEqual(result);
     expect(await isThere(h.robin.id)).toBe(true);
@@ -436,6 +437,7 @@ describe('deleting a managed account (ADR-0033, ADR-0018 §6)', () => {
         households: [{ household, closes: false, newHead: null }],
         // The account's guardians here keep guarding the profile (ADR-0010 §10).
         unguarded: guardians.length === 0 ? 1 : 0,
+        guardians: guardians.toSorted(),
       };
       expect(await deleteByOperator(context, { account }, { ...now, preview: true })).toEqual(
         result,

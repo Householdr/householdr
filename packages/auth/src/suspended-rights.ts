@@ -63,6 +63,8 @@ type EndingResult =
       households: EndedHousehold[];
       /** How many children’s profiles deleting it leaves without a guardian. */
       unguarded?: number;
+      /** The accounts of the guardians of a child's managed one, who have to agree (ADR-0033). */
+      guardians?: string[];
     }
   | { ok: false; error: Refusal };
 
@@ -146,6 +148,7 @@ export async function deleteByOperator(
   };
   const page = await accountDeletionOf(deleting);
   if (!page.ok) return { ok: false, error: 'not-allowed' };
+  const guardians = account.managed ? (await guardiansOf(context.db, account.id)).sort() : [];
   const households = [];
   for (const id of (await accountHouseholds(context.db, account.id)).sort()) {
     const left = await leaving(context, account.id, id);
@@ -163,7 +166,7 @@ export async function deleteByOperator(
       return { ok: false, error: lifted ? 'not-suspended' : 'changed' };
     }
   }
-  return { ok: true, accountId: account.id, households, unguarded };
+  return { ok: true, accountId: account.id, households, unguarded, guardians };
 }
 
 /** Which guardian asks for a child's data, by the id of their account (CODE-12). */

@@ -45,7 +45,8 @@ export const accountExport = (context: ExportContext, account: string) =>
 
 /**
  * `accountExport`, or what `guardianExport` takes its file from: only the households `guardian` is a
- * member of now, with the day in place of every exact time in them.
+ * member of now, with the day in place of every exact time in them, and catalogue tasks by the name
+ * that guardian reads.
  */
 export async function exportOf(
   { db, clock, templateName }: ExportContext,
@@ -59,7 +60,8 @@ export async function exportOf(
   const twoFactor = hasTwoFactors({ passkey: keys.length > 0, password, totp });
   const daysOnly = guardian !== null;
   const theirs = guardian === null ? null : await accountHouseholds(db, guardian);
-  const nameIn = (key: TemplateKey) => templateName(key, about.account.culture);
+  const reader = guardian === null ? null : await cultureOf(db, guardian);
+  const nameIn = (key: TemplateKey) => templateName(key, reader ?? about.account.culture);
   const households = [];
   for (const id of await accountDataHouseholds(db, account)) {
     if (theirs && !theirs.includes(id)) continue;
@@ -79,6 +81,15 @@ export async function exportOf(
         (a.name ?? '').localeCompare(b.name ?? ''),
     ),
   };
+}
+
+/** The culture of account `id`, or undefined if it is gone. */
+async function cultureOf(db: Database, id: string) {
+  const [row] = await db
+    .select({ culture: accounts.culture })
+    .from(accounts)
+    .where(eq(accounts.id, id));
+  return row?.culture;
 }
 
 /** What belongs to the account itself, apart from any household. */

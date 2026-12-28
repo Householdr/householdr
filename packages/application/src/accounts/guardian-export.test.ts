@@ -17,7 +17,7 @@ import { completeOccurrence } from '../completions/complete-occurrence';
 import { draftPlan } from '../plans/draft-plan';
 import { publishPlan } from '../plans/publish-plan';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
-import { managedTestAccount } from '../testing';
+import { followTemplate, managedTestAccount } from '../testing';
 import { accountExport } from './export-account';
 import { guardianExport } from './guardian-export';
 
@@ -114,7 +114,7 @@ async function miasFile() {
     }),
   );
   const context = { db, clock: h.clock, templateName: (key: string) => `The ${key}` };
-  return { h, robin, mia, context };
+  return { h, dishes, robin, mia, context };
 }
 
 const read = (file: object | null) => JSON.parse(JSON.stringify(file)) as Record<string, unknown>;
@@ -201,6 +201,17 @@ describe('the file about a child for a guardian (ADR-0012 §3, §6)', () => {
       expect(JSON.stringify(file), left).not.toContain(left);
     }
     expect(JSON.stringify(file)).not.toContain('@');
+  });
+
+  it('names catalogue tasks as the guardian reads them, not the child (ADR-0016 §6)', async () => {
+    const { h, dishes, robin, mia, context } = await miasFile();
+    await db.update(accounts).set({ culture: 'nl-BE' }).where(eq(accounts.id, robin));
+    await followTemplate({ db, householdId: h.householdId }, dishes, 'wash-up');
+    const templateName = (key: string, culture: string) => `The ${key} (${culture})`;
+    const file = await guardianExport({ ...context, templateName }, mia, robin);
+    const text = JSON.stringify(file);
+    expect(text).toContain('(nl-BE)');
+    expect(text).not.toContain('(en-BE)');
   });
 
   it('has no household the guardian isn’t in any more, or never was', async () => {

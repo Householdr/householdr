@@ -1865,7 +1865,7 @@
   "device.intro": "Heb je een telefoon, tablet of computer waarop je al bent ingelogd bij Householdr? Keur dit apparaat daar goed, zonder wachtwoord.",
   "device.show-code": "Een code tonen",
   "device.step-scan": "Scan de QR-code met de camera van je ingelogde apparaat. Of open daar de beveiligingspagina, kies “Een nieuw apparaat laten inloggen” en typ de code.",
-  "device.step-approve": "Beide apparaten moeten dezelfde code tonen voordat dit apparaat wordt goedgekeurd.",
+  "device.step-approve": "Controleer of beide apparaten dezelfde code tonen voordat dit apparaat wordt goedgekeurd.",
   "device.qr": "QR-code met de link om dit apparaat goed te keuren",
   "device.code": "Code",
   "device.valid": "De code werkt 10 minuten. Deze pagina gaat vanzelf verder zodra het apparaat is goedgekeurd.",

@@ -232,6 +232,42 @@ describe('the operator’s commands', () => {
     });
   });
 
+  it('delete a child’s account once confirmed, and first name the guardians who have to agree (ADR-0033)', async () => {
+    const guardians = [(await head()).id, (await head()).id];
+    const child = await managedTestAccount(test.context.db, { guardians });
+    const agreeing = `Guardians who have to agree: ${guardians.toSorted().join(' ')}`;
+    expect(await run(`delete --account ${child}`)).toEqual({
+      ok: true,
+      lines: [
+        `Would delete: account ${child}`,
+        agreeing,
+        'Nothing has changed. Add --confirm to do it.',
+      ],
+    });
+    expect(await run(`delete --account ${child} --confirm`)).toEqual({
+      ok: true,
+      lines: [`Deleted: account ${child}`],
+    });
+    expect(await run(`delete --account ${child}`)).toEqual({
+      ok: false,
+      lines: ['Refused: not-found'],
+    });
+  });
+
+  it.each(['--guardian', '--household', '--member', '--reason', '--case'])(
+    'never delete an account with %s, which deleting doesn’t use',
+    async (option) => {
+      const { id } = await head();
+      const child = await managedTestAccount(test.context.db, { guardians: [id] });
+      const line = `delete --account ${child} ${option} ${id} --confirm`;
+      expect(await run(line)).toEqual({
+        ok: false,
+        lines: [expect.stringContaining('Usage:') as string],
+      });
+      expect(await run(`delete --account ${child}`)).toMatchObject({ ok: true });
+    },
+  );
+
   it('leave, delete and get the data for a suspended account, in ids and counts (ADR-0018 §2)', async () => {
     const { email, id, household } = await head();
     const named = `--account ${id}`;

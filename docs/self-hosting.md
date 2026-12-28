@@ -248,7 +248,9 @@ change; the id doesn't. Neither is proof of who someone is.
 
 **When the account is a guardian's**, also look at the accounts of the children it guards. This lists
 who guards each of them, the devices that are signed in and the passkeys, by the guardian's id. For a
-guardian, the date is when they last agreed to the use of the child's data, if they did:
+guardian, the date is when they last confirmed something for the child, if they did: that they agree to
+the use of the child's data, or only that they have parental responsibility. So the date alone doesn't
+say that they agreed:
 
 ```sh
 docker compose exec postgres psql --username postgres --dbname householdr --command "
@@ -402,7 +404,8 @@ docker compose exec postgres psql --username postgres --dbname householdr --comm
 
 Be certain that every one of them agrees, or go by documented evidence, such as a court's decision
 ([ADR-0018](adr/0018-household-safety.md) §6). `delete --account <id>`, as above, then works without a
-suspension, and `--show-name` changes nothing. The child's profile stays in every household, with its
+suspension, and `--show-name` changes nothing. Without `--confirm`, it shows the guardians who have to
+agree, by the ids of their accounts. The child's profile stays in every household, with its
 history. Someone who is 18 and whose account is still run this way asks for it themselves; their
 memberships end as an adult's do, so their profile doesn't stay, and `--show-name` counts. Note the
 date, the id, who asked and what you saw.
@@ -473,7 +476,7 @@ docker compose exec worker /nodejs/bin/node build/operator.js delete-profile --h
   accepted the invitation. So having had the account isn't enough. Be as sure as you can that you are
   talking to the person the profile is about: by something only they know, and by the address of that
   account. Its holder got an e-mail when it was unlinked. The app doesn't keep which account it was.
-- **`Consent records kept`**: the proof that a guardian agreed to the use of a child's data, with the
+- **`Consent records kept`**: the proof of what a guardian confirmed or agreed to for a child, with the
   child's name and birth date. It is kept until a year after the profile and any account are gone.
 - **`Guardians with a say`**: the accounts of a child's guardians. If one of them may disagree with
   whoever asks, settle that first: the command doesn't

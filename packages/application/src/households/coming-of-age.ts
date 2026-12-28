@@ -29,7 +29,8 @@ import { eachHousehold } from './each-household';
  * at whose birthday it is, so it catches up on days it missed, and running twice changes nothing
  * more (CODE-19). A closed household is left alone, and a paused one waits until it goes on
  * (§7, clarification). One household's error doesn't keep the others from their turn
- * (`eachHousehold`), nor does it keep the accounts that are a child's in no household from theirs.
+ * (`eachHousehold`), nor does it keep the accounts that are a child's in no household from theirs,
+ * and nor does one such account's error (CODE-3).
  */
 export async function makeGrownChildrenAdults(
   context: HouseholdsContext & { clock: Clock; logger: Logger },
@@ -40,25 +41,36 @@ export async function makeGrownChildrenAdults(
       makeGrownAdultsIn(context, householdId),
     );
   } finally {
-    await makeGrownAccountsAdults(context);
+    await makeGrownAccountsAdults(context, failure);
   }
 }
 
 /**
  * The accounts that no household has as a child's: those in none, and those whose profile a head made
  * an adult's already. They are a child's until their 18th birthday in UTC, for want of a time zone.
+ * One account's error is logged by its id, and the job fails once all had their turn.
  */
-async function makeGrownAccountsAdults({ db, clock }: HouseholdsContext & { clock: Clock }) {
+async function makeGrownAccountsAdults(
+  { db, clock }: HouseholdsContext & { clock: Clock },
+  { logger, event }: { logger: Logger; event: string },
+) {
   const today = householdDate(clock.now(), 'UTC');
   const children = await db
     .select({ id: accounts.id, birthDate: accounts.birthDate })
     .from(accounts)
     .where(isNotNull(accounts.birthDate));
+  let failed = 0;
   for (const { id, birthDate } of children) {
     if (birthDate === null || !isAdultOn(Temporal.PlainDate.from(birthDate), today)) continue;
-    if (await isChildSomewhere(db, id)) continue;
-    await db.transaction((tx) => endChildsAccount(tx, id));
+    try {
+      if (await isChildSomewhere(db, id)) continue;
+      await db.transaction((tx) => endChildsAccount(tx, id));
+    } catch (error) {
+      failed += 1;
+      logger.error(event, { account: id }, error);
+    }
   }
+  if (failed > 0) throw new Error(`${event}: ${String(failed)} accounts`);
 }
 
 /** Whether account `id` is still a child's in one of its households, which then makes the change. */
