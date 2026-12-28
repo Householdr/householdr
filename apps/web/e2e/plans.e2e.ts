@@ -242,6 +242,9 @@ for (const javaScriptEnabled of [true, false]) {
 
       // Drafting it again leaves it there; a head can give it to someone.
       await week.getByRole('button', { name: 'Draft it again' }).click();
+      await expect(week.getByRole('status')).toHaveText(
+        'The draft is made again, with everyone in the household.',
+      );
       await expect(nobodys.getByRole('listitem')).toHaveCount(1);
       await nobodys.getByText('Move to someone else').click();
       await expect(nobodys.getByRole('radio', { name: 'Nobody' })).toHaveCount(0);
