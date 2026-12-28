@@ -312,7 +312,7 @@ export async function prepareSameDayEmail(
       away: await awayPeriodsOf(tx, {
         from: householdDate(now, timeZone),
         before: householdDate(morning, timeZone).add({ days: 1 }),
-        only: await onlyMemberOf(tx, context.flags),
+        only: await onlyMemberOf(tx),
       }),
     });
     if (urgent.length === 0) return null;

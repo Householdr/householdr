@@ -15,7 +15,6 @@ import {
 } from '@householdr/auth';
 import { error, fail, redirect } from '@sveltejs/kit';
 import { daysSince } from '#lib/server/days-since.js';
-import { flagsOf } from '#lib/server/flags-of.js';
 import { guardian } from '#lib/server/guardian.js';
 import { daysUntil, recoveryWaitDays } from '#lib/server/recovery-wait.js';
 import type { Actions, PageServerLoad } from './$types';
@@ -96,7 +95,7 @@ export const actions = {
     const { context, session } = await guardian(locals);
     const form = await request.formData();
     const input = { request: form.get('request'), answer: form.get('answer') };
-    const result = await answerRequest({ ...context, flags: flagsOf(locals) }, session, input);
+    const result = await answerRequest(context, session, input);
     if (result.ok) return { done: answers[result.done] };
     if (result.error === 'not-recent') redirect(303, '/security?confirm=child-request');
     if (result.error === 'lapsed') return fail(409, { done: 'request-lapsed' as const });

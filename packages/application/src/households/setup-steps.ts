@@ -24,9 +24,9 @@ type SetupRefusal =
   | { ok: false; error: 'already-started' };
 
 /** What decides which steps the household has. */
-const setupTasks = async (tx: Transaction, { flags }: HouseholdContext): Promise<SetupTasks> => ({
+const setupTasks = async (tx: Transaction): Promise<SetupTasks> => ({
   calendar: (await calendarTaskIds(tx)).length > 0,
-  alone: (await onlyMemberOf(tx, flags)) !== undefined,
+  alone: (await onlyMemberOf(tx)) !== undefined,
 });
 
 /**

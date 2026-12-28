@@ -156,7 +156,8 @@ describe('the notifications page (ADR-0014 §7, clarification)', () => {
       logger: recordingLogger(),
     });
     const loaded = await opened({
-      membership: { ...head, flags: settableFlags({ reminders: true }) },
+      flags: { reminders: true },
+      membership: head,
     });
     if (typeof loaded !== 'object') throw new Error('Not shown');
     expect(loaded.notifications.map(({ about }) => about)).toContainEqual({
@@ -188,7 +189,8 @@ describe('the notifications page (ADR-0014 §7, clarification)', () => {
       logger: recordingLogger(),
     });
     const loaded = await opened({
-      membership: { ...head, flags: settableFlags({ reminders: true }) },
+      flags: { reminders: true },
+      membership: head,
     });
     if (typeof loaded !== 'object') throw new Error('Not shown');
     expect(loaded.notifications.map(({ about }) => about)).toContainEqual({
