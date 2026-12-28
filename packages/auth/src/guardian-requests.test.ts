@@ -14,12 +14,7 @@ import {
   removeMember,
   withdrawRequest,
 } from '@householdr/application';
-import {
-  lockWaits,
-  managedTestAccount,
-  settableFlags,
-  startWithTask,
-} from '@householdr/application/testing';
+import { lockWaits, managedTestAccount, startWithTask } from '@householdr/application/testing';
 import {
   accountEmails,
   accountGuardians,
@@ -718,9 +713,8 @@ describe('a child’s profile (ADR-0029)', () => {
       await tx.update(plans).set({ status: 'published', publishedAt: new Date() });
     });
     expect(await askToDelete(h, h.robin)).toEqual({ ok: true });
-    const flags = settableFlags({ 'household-of-one': true });
     const agreed = { request: await requestAbout(h), answer: 'yes' };
-    expect(await answerRequest({ ...test.context, flags }, h.alex.session, agreed)).toEqual({
+    expect(await answerRequest(test.context, h.alex.session, agreed)).toEqual({
       ...{ ok: true, done: 'profile.delete' },
     });
     const whose = await inHousehold(db, householdId, (tx) =>

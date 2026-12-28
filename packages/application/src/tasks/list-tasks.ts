@@ -149,9 +149,7 @@ export async function listTasks(context: HouseholdContext): Promise<ListTasksRes
       const since = lastDone.get(row.id) ?? repeat.start;
       if (!from || Temporal.PlainDate.compare(since, from) < 0) from = since;
     }
-    const away = from
-      ? await awayPeriodsOf(tx, { from, only: await onlyMemberOf(tx, context.flags) })
-      : [];
+    const away = from ? await awayPeriodsOf(tx, { from, only: await onlyMemberOf(tx) }) : [];
     const bySchedule = await tasksBySchedule(tx);
     // Its area, and its link to a task still in the list: one to a removed task no longer counts
     // (ADR-0001 §1, §7).

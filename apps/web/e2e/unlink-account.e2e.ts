@@ -83,7 +83,7 @@ for (const javaScriptEnabled of [true, false]) {
       await device.close();
 
       await page.goto(`/households/${id}`);
-      const members = page.getByRole('list', { name: 'Members' });
+      const members = page.getByRole('list', { name: 'Members', exact: true });
       await expect(members).toContainText(again.email);
       await expect(members).not.toContainText(alex.email);
     });

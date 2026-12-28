@@ -87,7 +87,6 @@ const on = {
   'live-updates': true,
   'calendar-address': false,
   'choose-language': false,
-  'household-of-one': false,
   'push-notifications': true,
   'morning-email': true,
   reminders: true,

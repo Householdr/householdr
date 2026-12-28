@@ -16,7 +16,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHousehold } from '../households/create-household';
 import { membership } from '../households/membership';
 import { addTask } from '../tasks/add-task';
-import { settableClock, settableFlags } from '../testing';
+import { settableClock } from '../testing';
 import { answerComparison } from './answer-comparison';
 import { answerFirstRound, firstRounds, skipFirstRound, viewFirstRound } from './first-round';
 
@@ -132,6 +132,7 @@ const names = (count: number) => Array.from({ length: count }, (_, i) => `Task $
 describe('a member’s first round (ADR-0007 §4)', () => {
   it('is offered until they answered its ten questions, and then says it is over', async () => {
     const head = await founded();
+    await joined(head);
     await withTasks(head, ...names(6));
     const asked: string[] = [];
     for (let question = 1; question <= 10; question++) {
@@ -163,6 +164,7 @@ describe('a member’s first round (ADR-0007 §4)', () => {
 
   it('isn’t offered during setup, nor with fewer than two tasks', async () => {
     const head = await founded();
+    await joined(head);
     const nothing = { ok: false, error: 'nothing-to-ask' };
     await withTasks(head, 'Dishes');
     expect(await isFirstRoundOffered(head)).toBe(false);
@@ -180,11 +182,9 @@ describe('a member’s first round (ADR-0007 §4)', () => {
   });
 
   it('is offered to someone alone only once someone joins (ADR-0036 §5)', async () => {
-    const founder = await founded();
-    const head = { ...founder, flags: settableFlags({ 'household-of-one': true }) };
+    const head = await founded();
     await withTasks(head, 'Dishes', 'Ironing');
     expect(await isFirstRoundOffered(head)).toBe(false);
-    expect(await isFirstRoundOffered(founder)).toBe(true);
     await joined(head);
     expect(await isFirstRoundOffered(head)).toBe(true);
   });
@@ -287,12 +287,14 @@ describe('whose first round it is (TEST-4)', () => {
     ]);
     // Another household is another first round.
     const elsewhere = await founded('Birch Court');
+    await joined(elsewhere);
     await withTasks(elsewhere, 'Windows', 'Oven');
     expect(await isFirstRoundOffered(elsewhere)).toBe(true);
   });
 
   it('is refused to a profile without an account, which never acts for itself', async () => {
     const head = await founded();
+    await joined(head);
     const { Dishes, Ironing } = await withTasks(head, 'Dishes', 'Ironing');
     const profile = { ...head, member: { ...head.member, hasAccount: false } };
     const refused = { ok: false, error: 'not-allowed' };
@@ -394,6 +396,7 @@ describe('a child without an account, on a device a head hands over (ADR-0007 §
     const { Dishes, Ironing } = await withTasks(head, 'Dishes', 'Ironing');
     const mia = await profile(head);
     const birch = await founded('Birch Court');
+    await joined(birch);
     await withTasks(birch, 'Windows', 'Oven');
     const missing = { ok: false, error: 'not-found' };
     const answer = { member: mia, tasks: [Dishes, Ironing], harder: Ironing };

@@ -53,7 +53,6 @@ const on = {
   'live-updates': true,
   'calendar-address': false,
   'choose-language': false,
-  'household-of-one': false,
 };
 let next = 0;
 
