@@ -10,6 +10,7 @@ import {
   publishPlan,
   undoCompletion,
   viewPlan,
+  withdrawSwap,
   type ChangeType,
   type HouseholdContext,
   type PlanCompletion,
@@ -121,7 +122,11 @@ export const load = (async ({ locals }) => {
     thisWeek: weekData(result.thisWeek, approval),
     nextWeek: weekData(result.nextWeek, approval),
     mayPublish: result.mayPublish,
-    swaps: result.swaps,
+    // Withdrawing one shows only once that is released (CODE-20).
+    swaps: result.swaps.map((swap) => ({
+      ...swap,
+      mayWithdraw: swap.mayWithdraw && locals.flags['withdraw-swap'],
+    })),
     // For a head to give new dates to (ADR-0042 §3).
     runOut: runOut.map(({ tasks, last }) => ({
       task: { id: tasks[0].id, name: nameOf(tasks[0]) },
@@ -280,6 +285,19 @@ export const actions = {
     if (result.error === 'not-allowed') error(403);
     if (result.error === 'invalid') error(400);
     // Answered already, it can't go through any more, or its task isn't for them by its rules.
+    return fail(409, { swapProblem: result.error, swap });
+  },
+
+  // Withdraws a swap nobody answered yet, for whoever proposed it (ADR-0002 §5, clarification).
+  withdraw: async ({ locals, request }) => {
+    if (!locals.flags['withdraw-swap']) error(404);
+    const context = await householdContext(locals);
+    const swap = field(await request.formData(), 'swap');
+    const result = await withdrawSwap(context, { swap });
+    if (result.ok) return { answered: 'withdrawn' as const };
+    if (result.error === 'not-allowed') error(403);
+    if (result.error === 'invalid') error(400);
+    // Answered in the meantime: the page then shows what there is.
     return fail(409, { swapProblem: result.error, swap });
   },
 

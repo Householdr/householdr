@@ -20,7 +20,7 @@ import { draftPlan } from '../plans/draft-plan';
 import { moveAssignment } from '../plans/move-assignment';
 import { publishPlan } from '../plans/publish-plan';
 import { addOneOff } from '../tasks/add-one-off';
-import { answerSwap, proposeSwap } from '../plans/swaps';
+import { answerSwap, proposeSwap, withdrawSwap } from '../plans/swaps';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
 import type { HouseholdContext } from '../households/context';
 import { recordingLogger, settableFlags } from '../testing';
@@ -314,6 +314,19 @@ describe('a swap proposed or answered (ADR-0014 §2, ADR-0006 §5, clarification
       notifications: [{ about: { kind: 'swap.closed', give: { name: give.task } } }, {}],
     });
     // Robin's offer says it no longer applies, never why (ADR-0014 §2, clarification).
+    expect(await listed(h.head)).toMatchObject({
+      notifications: [{ about: { kind: 'swap.proposed', applies: false } }, {}, {}],
+    });
+  });
+
+  it('says that a withdrawn offer no longer applies, and tells nobody anew (ADR-0002 §5)', async () => {
+    const { h, give } = await swapping();
+    const proposed = await proposeSwap(h.adult, { from: h.alex, give: give.id, to: h.robin });
+    if (!proposed.ok) throw new Error(proposed.error);
+    expect(await withdrawSwap(h.adult, { swap: proposed.swapId })).toEqual({ ok: true });
+    expect((await swaps(h)).map(({ to, kind }) => `${to} ${kind}`)).toEqual([
+      'Robin swap.proposed',
+    ]);
     expect(await listed(h.head)).toMatchObject({
       notifications: [{ about: { kind: 'swap.proposed', applies: false } }, {}, {}],
     });

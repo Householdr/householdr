@@ -21,7 +21,7 @@ import { membership } from '../households/membership';
 import { draftPlan } from './draft-plan';
 import { planningOf } from './planning';
 import { publishPlan } from './publish-plan';
-import { answerSwap, proposeSwap } from './swaps';
+import { answerSwap, proposeSwap, withdrawSwap } from './swaps';
 import { plannedHousehold, type PlannedHousehold } from './testing';
 import { viewPlan } from './view-plan';
 
@@ -209,6 +209,7 @@ describe('swaps (ADR-0002 §5)', () => {
         take: take.id,
         balance: { now: 0, after: wholePoints(cost(given) - taken.duration) },
         mayAnswer: true,
+        mayWithdraw: false,
       },
     ]);
   });
@@ -485,6 +486,71 @@ describe('swaps (ADR-0002 §5)', () => {
       expect(proposal.settled).toBe(false);
     });
     expect(await proposing).toEqual({ ok: false, error: 'not-found' });
+  });
+});
+
+describe('withdrawing a swap (ADR-0002 §5, clarification)', () => {
+  /** That household, with Alex's offer to Robin of one of Alex's chores, which waits. */
+  const offered = async () => {
+    const h = await published();
+    const [give] = (await assigned(h)).alex;
+    if (!give) throw new Error('Alex has nothing');
+    const offer = { from: h.alex, give: give.id, to: h.robin };
+    const proposed = await proposeSwap(h.adult, offer);
+    if (!proposed.ok) throw new Error(proposed.error);
+    return { h, offer, swap: proposed.swapId };
+  };
+
+  it('closes the offer of whoever proposed it, who can offer the same again, and tells nobody', async () => {
+    const { h, offer, swap } = await offered();
+    const before = await everything(h);
+    const view = await viewPlan(h.adult);
+    expect(view.ok && view.swaps).toMatchObject([{ mayAnswer: false, mayWithdraw: true }]);
+    expect(await withdrawSwap(h.adult, { swap })).toEqual({ ok: true });
+    const after = await everything(h);
+    expect(after.swaps).toMatchObject([{ id: swap, status: 'void' }]);
+    expect({ ...after, swaps: [] }).toEqual({ ...before, swaps: [] });
+    for (const context of [h.head, h.adult]) {
+      const plan = await viewPlan(context);
+      expect(plan.ok && plan.swaps).toEqual([]);
+    }
+    // It can neither be answered nor withdrawn any more.
+    const gone = { ok: false, error: 'not-found' };
+    expect(await answerSwap(h.head, { swap, accept: true })).toEqual(gone);
+    expect(await withdrawSwap(h.adult, { swap })).toEqual(gone);
+    expect(await proposeSwap(h.adult, offer)).toMatchObject({ ok: true });
+  });
+
+  it('is for the proposer, or a head for a profile, which is logged (ADR-0018 §5)', async () => {
+    const { h, swap } = await offered();
+    // Robin, a head and the one it is offered to, answers it instead.
+    const view = await viewPlan(h.head);
+    expect(view.ok && view.swaps).toMatchObject([{ mayAnswer: true, mayWithdraw: false }]);
+    const before = await everything(h);
+    const refused = { ok: false, error: 'not-allowed' };
+    expect(await withdrawSwap(h.head, { swap })).toEqual(refused);
+    expect(await everything(h)).toEqual(before);
+    // Once Alex is a profile without an account, a head acts for them, and it is logged.
+    await h.inIt((tx) => tx.update(members).set({ accountId: null }).where(eq(members.id, h.alex)));
+    expect(await withdrawSwap(h.head, { swap })).toEqual({ ok: true });
+    const logged = await h.inIt((tx) =>
+      tx.select({ action: activityLog.action, subject: activityLog.subjectId }).from(activityLog),
+    );
+    expect(logged).toEqual([{ action: 'swap.withdrawn', subject: h.alex }]);
+  });
+
+  it('finds nothing of another household, or that isn’t a swap (TEST-4)', async () => {
+    const { h, swap } = await offered();
+    const elsewhere = await published();
+    const before = await everything(h);
+    const gone = { ok: false, error: 'not-found' };
+    expect(await withdrawSwap(elsewhere.head, { swap })).toEqual(gone);
+    expect(await withdrawSwap(h.adult, { swap: crypto.randomUUID() })).toEqual(gone);
+    expect(await withdrawSwap(h.adult, { swap: 'dishes' })).toEqual({
+      ok: false,
+      error: 'invalid',
+    });
+    expect(await everything(h)).toEqual(before);
   });
 });
 
