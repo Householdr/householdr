@@ -6,6 +6,7 @@ import {
   completionCredits,
   completions,
   feedback,
+  guardianRequests,
   invitations,
   ledgerEntries,
   members,
@@ -13,7 +14,6 @@ import {
   notifications,
   parentalConsents,
   plans,
-  profileGuardians,
   swaps,
   taskConstraints,
   tasks,
@@ -29,6 +29,7 @@ import { unlist } from '../notifications/reminders';
 import { redraftOpen } from '../plans/draft-plan';
 import type { Planning } from '../plans/planning';
 import { reallocateLeaver } from '../plans/reallocate';
+import { childrenGuardedBy, dropProfileRequests } from './guardians';
 import { dropHeadProposals } from './head-proposals';
 import { keepShareChange } from '../shares/share-changes';
 
@@ -106,10 +107,11 @@ export async function endMembership(
     (await hasHistory(tx, memberId, householdDate(now, planning.calendar.timeZone))) ||
     (removedBy !== undefined &&
       planning.firstWeek !== undefined &&
-      (await isGuardian(tx, memberId)));
+      (await childrenGuardedBy(tx, memberId)).size > 0);
   const leftAt = new Date(now.epochMilliseconds);
   await keepShare(tx, { householdId, planning, now }, memberId);
   await endApproval(tx, memberId);
+  const account = await accountIn(tx, memberId);
   await tx
     .update(members)
     .set({
@@ -187,6 +189,15 @@ export async function endMembership(
   await tx.delete(comparisons).where(eq(comparisons.memberId, memberId));
   await tx.delete(feedback).where(eq(feedback.memberId, memberId));
   await tx.delete(invitations).where(eq(invitations.memberId, memberId));
+  // What is asked about a child who leaves, or was asked here by whoever leaves (ADR-0029).
+  await dropProfileRequests(tx, memberId);
+  if (account !== null) {
+    await tx
+      .delete(guardianRequests)
+      .where(
+        and(eq(guardianRequests.householdId, householdId), eq(guardianRequests.askedBy, account)),
+      );
+  }
   const today = householdDate(now, planning.calendar.timeZone).toString();
   await tx
     .delete(absences)
@@ -203,6 +214,15 @@ export async function endMembership(
     .delete(notifications)
     .where(and(eq(notifications.subjectId, memberId), eq(notifications.kind, 'reminder.due')));
   await tx.delete(members).where(eq(members.id, memberId));
+}
+
+/** The account member `memberId` has, if any. */
+async function accountIn(tx: Transaction, memberId: string) {
+  const [member] = await tx
+    .select({ account: members.accountId })
+    .from(members)
+    .where(eq(members.id, memberId));
+  return member?.account ?? null;
 }
 
 /**
@@ -223,17 +243,6 @@ async function keepShare(
   const { percent } = member;
   if (percent === null) return;
   await keepShareChange(tx, planning, now, { householdId, memberId, previous: percent, percent });
-}
-
-/** Whether member `memberId` is a guardian of a child's profile in the household (ADR-0018 §4). */
-async function isGuardian(tx: Transaction, memberId: string) {
-  const rows = await tx
-    .select({ child: profileGuardians.memberId })
-    .from(profileGuardians)
-    .innerJoin(members, eq(members.accountId, profileGuardians.accountId))
-    .where(eq(members.id, memberId))
-    .limit(1);
-  return rows.length > 0;
 }
 
 /**

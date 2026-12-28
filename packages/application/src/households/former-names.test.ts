@@ -1,5 +1,6 @@
 import {
   accounts,
+  activityLog,
   ledgerEntries,
   members,
   parentalConsents,
@@ -92,6 +93,14 @@ describe('deleteFormerNames (ADR-0012 §5, clarification)', () => {
     if (!account) throw new Error('No account');
     const memberId = await former(h, 'Sam', { role: 'child', birthDate: '2016-03-01' });
     const { householdId } = h;
+    // Guarded by the head who removed them.
+    await h.inIt(async (tx) => {
+      await tx.update(members).set({ accountId: account.id }).where(eq(members.id, h.robin));
+      await tx.insert(activityLog).values({
+        ...{ householdId, at: leftAt, actorId: h.robin, action: 'member.removed' },
+        subjectId: memberId,
+      });
+    });
     await h.inIt((tx) =>
       tx.insert(profileGuardians).values({ householdId, memberId, accountId: account.id }),
     );

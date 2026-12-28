@@ -29,18 +29,20 @@ export function codeBeside({ passkey, totp }: SignInMethods): CodeBeside | null 
 }
 
 /**
- * Whether the account may turn TOTP off: a head needs a passkey then (ADR-0010 §3), and their
- * powers wait until it is on again if they have a password (ADR-0037 §1). Anyone else may.
+ * Whether the account may turn TOTP off: with two factors `required`, as of a head or a guardian, it
+ * needs a passkey then (ADR-0010 §3), and their powers wait until TOTP is on again if they have a
+ * password (ADR-0037 §1). Anyone else may.
  */
-export function mayTurnOffTotp(methods: SignInMethods, head: boolean): boolean {
-  return !head || methods.passkey;
+export function mayTurnOffTotp(methods: SignInMethods, required: boolean): boolean {
+  return !required || methods.passkey;
 }
 
 /**
  * Whether the account may remove a passkey, `left` being how it signs in once that passkey is gone:
- * a head keeps a way in with two factors, so one left with neither another passkey nor a password
- * with TOTP is refused (ADR-0010 §3, clarification). Anyone else may.
+ * with two factors `required`, as of a head or a guardian, it keeps a way in with two factors, so one
+ * left with neither another passkey nor a password with TOTP is refused (ADR-0010 §3, clarification).
+ * Anyone else may.
  */
-export function mayRemovePasskey(left: SignInMethods, head: boolean): boolean {
-  return !head || left.passkey || (left.password && left.totp);
+export function mayRemovePasskey(left: SignInMethods, required: boolean): boolean {
+  return !required || left.passkey || (left.password && left.totp);
 }

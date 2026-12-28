@@ -18,7 +18,7 @@ import {
   type Transaction,
 } from '@householdr/db';
 import { isAPIError } from 'better-auth/api';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import * as v from 'valibot';
 import {
   emailAllowances,
@@ -31,12 +31,13 @@ import { CodeUsed, redeemCode, setSinceRecovery, undoRecovery } from './code-rec
 import { AccountGone, holdAccount } from './holds';
 import { codeLinkId, passwordResetInTheMaking, resetLinkId } from './links';
 import { passwordBreached, passwordLengthProblem } from './new-password';
-import type { NewCodes } from './recovery-codes';
+import { giveFirstRecoveryCodes, type NewCodes } from './recovery-codes';
 import { endSessions } from './sessions';
 import type { Client, SignInContext } from './sign-in';
 import { knowOnlyThisBrowser } from './known-browsers';
 import { checkOwnCode } from './two-factor-codes';
 import { countCodeAttempt, eitherCode } from './two-factor-sign-in';
+import { hasNoWayIn } from './ways-in';
 
 /** What resetting a password needs from the app. */
 export interface PasswordResetContext extends SignInContext {
@@ -67,7 +68,8 @@ export async function requestPasswordReset(
     const [account] = await tx
       .select({ id: accounts.id })
       .from(accounts)
-      .where(eq(accounts.email, email));
+      // A managed account has no password, and its address is never mailed (ADR-0010 §7).
+      .where(and(eq(accounts.email, email), eq(accounts.managed, false)));
     if (!account) return;
     const allowances = emailAllowances(context.counterKey, email);
     if (!(await countAllowed(tx, allowances, context.clock.now()))) return;
@@ -218,7 +220,8 @@ export type NewPasswordResult =
  * of the account and a change of its address under way, uses up the recovery code that came in the
  * link's place (ADR-0030 §1), forgets the failed sign-ins of its e-mail
  * address and the wrong codes of the account, and e-mails the member that the password was changed.
- * A link by e-mail also undoes a recovery with a code of the last 7 days (§2).
+ * A link by e-mail also undoes a recovery with a code of the last 7 days (§2). An account without
+ * recovery codes gets ten with its first way in (§1).
  * All but the forgetting is one change: if it fails, the old password, the link and the sessions stay.
  */
 export async function setNewPassword(
@@ -255,6 +258,7 @@ export async function setNewPassword(
       if (!typed.code && (await codeForLink({ db: tx, clock: context.clock }, link))) {
         throw new CodeNeeded('The link needs a code by now.');
       }
+      const first = await hasNoWayIn(tx, accountId);
       // The library works through this transaction too, and writes the password. A link that is gone
       // undoes all of it.
       const auth = createAuth({ db: tx, ...librarySettings(context.auth), clearExpired: false });
@@ -282,7 +286,7 @@ export async function setNewPassword(
       );
       // Signing in here next brings no second e-mail (ADR-0010 §2, clarification).
       await knowOnlyThisBrowser({ ...context, db: tx }, accountId, client);
-      return codes;
+      return first ? { ...codes, ...(await giveFirstRecoveryCodes(tx, accountId)) } : codes;
     });
     newCodes = { ...newCodes, ...given };
   } catch (error) {

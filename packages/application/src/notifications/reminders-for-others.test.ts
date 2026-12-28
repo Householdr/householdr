@@ -26,7 +26,7 @@ import { moveAssignment } from '../plans/move-assignment';
 import { publishPlan } from '../plans/publish-plan';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
 import { addTask } from '../tasks/add-task';
-import { recordingLogger, settableFlags } from '../testing';
+import { managedTestAccount, recordingLogger, settableFlags } from '../testing';
 import { householdNotifications } from './household-notifications';
 import { morningEmailFailed, prepareMorningEmail, queueDueEmails } from './morning-email';
 import { preparePush } from './push-delivery';
@@ -248,6 +248,15 @@ describe('a reminder of a task of someone without an account (ADR-0014 §2, clar
     goTo(h, `${week}T18:00`);
     await queueDueReminders(context);
     expect(await whom(h)).toEqual([sams, sams]);
+  });
+
+  it('comes to the child instead once they have an account, also a managed one', async () => {
+    const { h, context } = await household(['alex']);
+    const accountId = await managedTestAccount(db, { guardians: [await accountOf(h, h.alex)] });
+    await h.inIt((tx) => tx.update(members).set({ accountId }).where(eq(members.id, h.sam)));
+    goTo(h, `${week}T17:00`);
+    await queueDueReminders(context);
+    expect(await whom(h)).toEqual([{ to: h.sam, of: null }]);
   });
 
   it('doesn’t come once the task is done, nor its push', async () => {

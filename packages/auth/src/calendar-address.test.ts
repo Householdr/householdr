@@ -152,8 +152,11 @@ describe('making an address (ADR-0041 §2)', () => {
     );
     if (!created.ok) throw new Error('No household');
     expect(await works(await made(await signIn(email)))).toBe(true);
-    const child = await addTestChild(context.auth, context.db, created.householdId);
-    const session = { id: crypto.randomUUID(), accountId: child, culture: 'en-BE' };
+    const child = await addTestChild(context.db, created.householdId);
+    const session = {
+      ...{ id: crypto.randomUUID(), accountId: child, culture: 'en-BE' },
+      ...{ managed: true, approved: true },
+    };
     expect(await calendarAddressOf(context, session)).toBeNull();
     expect(await makeCalendarAddress(context, session)).toEqual({
       ok: false,
