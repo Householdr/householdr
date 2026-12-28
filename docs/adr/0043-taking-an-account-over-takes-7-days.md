@@ -108,10 +108,10 @@ account (ADR-0014 §2). They **never** hold the new address, a device or its pla
   (ADR-0033). The operator can do both, when the child asks for it or their safety needs it.
 - **Unlinking** the account from a profile, **removing** the child from a household and a guardian who
   **steps down** or deletes their own account stay possible, and none of them ends it.
-- **The age** is checked once, when it is asked, with the countries of the child's households then
-  (ADR-0010 §9). If one of those countries changes while it is open, or the child joins another
-  household, and they wouldn't have the consent age there, that **counts as a report** (§3). After the
-  operator's yes, no such change matters any more.
+- **The age** is checked when it is asked and when the new address is confirmed, which starts the 7
+  days, with the countries of the child's households then (ADR-0010 §9). From then on, if one of those
+  countries changes, or the child joins another household, and they wouldn't have the consent age there,
+  that **counts as a report** (§3). After the operator's yes, no such change matters any more.
 - **Turning 18** changes nothing for one that is open, a check included. Asked from 18, when the account
   has no guardians any more, it takes effect at once, as before (ADR-0010 §7).
 - **Suspending** the account ends it, as it does any change of address under way (ADR-0018 §8), and
