@@ -65,6 +65,11 @@ connected apps. A calendar service gets the names and times of the tasks, and we
 data to one. This is looked at on every fetch: the address of an account that turns out to be a child's
 gives "not found" too.
 
+> **Clarification (2026-12-28):** a managed account
+> ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §7) can have one once its person is
+> 18 or older **and** has taken it over. Making an address sends a security e-mail (§2), which can't
+> reach an account that has no e-mail address of its own yet.
+
 The page says it before the address is made: the calendar service you choose will know these tasks, and
 anyone with the address can read them.
 

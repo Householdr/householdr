@@ -1,20 +1,26 @@
 import {
+  accountPushSent,
   cultureFor,
   deleteExpiredPushes,
+  deleteOldAccountPushes,
   leadsTo,
+  prepareAccountPush,
   preparePush,
   pushSent,
+  queueDueAccountPushes,
   queueDuePushes,
   queueDueReminders,
   type JobQueue,
   type Jobs,
   type Logger,
+  type PreparedAccountPush,
   type PreparedPush,
   type Push,
   type PushContent,
   type PushDeliveryContext,
 } from '@householdr/application';
-import { cutNames, sentence } from './notification-text';
+import { m } from './lib/paraglide/messages.js';
+import { cutNames, sayIn, sentence } from './notification-text';
 
 /** What the pushes' jobs need: delivering them, and the push port, without which none is offered. */
 export interface PushesContext extends Omit<PushDeliveryContext, 'pushOffered'> {
@@ -30,7 +36,12 @@ export const delivery = (context: PushesContext): PushDeliveryContext => ({
 /** Queues the pushes that are due, every minute (ADR-0014 §7). */
 export async function tickPushes(context: PushesContext & { queue: JobQueue; logger: Logger }) {
   const { queue, logger } = context;
-  await queueDuePushes({ ...delivery(context), queue, logger });
+  // Whatever fails in a household, the others that are due are queued too.
+  try {
+    await queueDueAccountPushes({ ...delivery(context), queue });
+  } finally {
+    await queueDuePushes({ ...delivery(context), queue, logger });
+  }
 }
 
 /**
@@ -42,9 +53,13 @@ export async function tickReminders(context: PushesContext & { queue: JobQueue; 
   await queueDueReminders({ ...delivery(context), queue, logger });
 }
 
-/** Forgets when pushes were sent, two days on (ADR-0012 §2, clarification). */
+/** Forgets when pushes were sent, two days on, and those too late to send (ADR-0012 §2, §5). */
 export async function forgetSentPushes(context: PushesContext) {
-  await deleteExpiredPushes(context);
+  try {
+    await deleteOldAccountPushes(context);
+  } finally {
+    await deleteExpiredPushes(context);
+  }
 }
 
 /** How many tasks a reminder's push names, so that it stays small enough for a push service. */
@@ -70,6 +85,15 @@ export function pushContent(push: PreparedPush, householdId: string): PushConten
   };
 }
 
+/** Sends `content` to each of an account's devices, and says what came of each. */
+const sendTo = (push: Push, targets: PreparedPush['targets'], content: PushContent) =>
+  Promise.all(
+    targets.map(async (target) => ({
+      endpoint: target.endpoint,
+      outcome: await push.send(target, content),
+    })),
+  );
+
 /**
  * Sends a notification's push to every device its member turned push on for, if it should go now
  * (ADR-0014 §7), and records what came of it.
@@ -80,16 +104,41 @@ export async function deliverPush(context: PushesContext, job: Jobs['notificatio
   if (!prepared || !push) return;
   const culture = cultureFor(prepared.culture, context.flags);
   const content = pushContent({ ...prepared, culture }, job.household);
-  const outcomes = await Promise.all(
-    prepared.targets.map(async (target) => ({
-      endpoint: target.endpoint,
-      outcome: await push.send(target, content),
-    })),
-  );
+  const outcomes = await sendTo(push, prepared.targets, content);
   await pushSent(delivery(context), {
     ...job,
     account: prepared.account,
     place: prepared.place,
     outcomes,
   });
+}
+
+/** What a guardian's push says of a child: never which one, nor which household (ADR-0014 §2). */
+const aboutChild = {
+  'child-removed': m['push.child-removed'],
+  'child-took-over': m['push.child-took-over'],
+} as const;
+
+/**
+ * What an account message's push says, in the language of whoever gets it (ADR-0014 §6). It comes
+ * from no household, so it has the app's name.
+ */
+export const accountPushContent = ({
+  kind,
+  culture,
+}: Pick<PreparedAccountPush, 'kind' | 'culture'>): PushContent => ({
+  title: 'Householdr',
+  body: aboutChild[kind]({}, sayIn(culture)),
+  path: '/',
+});
+
+/** Sends an account message's push to every device its account turned push on for (ADR-0014 §7). */
+export async function deliverAccountPush(context: PushesContext, job: Jobs['account-push']) {
+  const { push } = context;
+  const prepared = await prepareAccountPush(delivery(context), job);
+  if (!prepared || !push) return;
+  const { account, place, targets, kind } = prepared;
+  const culture = cultureFor(prepared.culture, context.flags);
+  const outcomes = await sendTo(push, targets, accountPushContent({ kind, culture }));
+  await accountPushSent(delivery(context), { ...job, account, place, outcomes });
 }

@@ -8,7 +8,6 @@ import {
   type JobQueue,
   type Transaction,
 } from '@householdr/db';
-import { canForAccount } from '@householdr/domain';
 import {
   TransactionRollbackError,
   and,
@@ -22,6 +21,7 @@ import {
 } from 'drizzle-orm';
 import type { AccountContext } from '../notifications/preferences';
 import type { Clock } from '../ports';
+import { canForOwnAccount } from './account';
 import { recoveryWait, type RecoveryWaits } from './recovery-wait';
 import { accountExport, type ExportContext } from './export-account';
 
@@ -52,16 +52,11 @@ const asDate = (instant: Temporal.Instant) => new Date(instant.epochMilliseconds
 
 /**
  * Whether the signed-in account may download the data: its own, and only its own (ADR-0018 §2). No
- * use case here takes another account, so a guardian gets nothing of a child's (ADR-0012 §3). Once
- * managed accounts exist, this reads whether the account is one, and the file must leave out its
- * generated address, which is never shown (ADR-0010 §7, clarification).
+ * use case here takes another account, so a guardian gets nothing of a child's (ADR-0012 §3), nor
+ * does a child whose account is managed (§6, clarification).
  */
-const mayExport = ({ account }: AccountContext) =>
-  canForAccount({ account, twoFactor: false }, 'account.export', {
-    id: account,
-    managed: false,
-    guardians: [],
-  });
+const mayExport = ({ db, account }: AccountContext) =>
+  canForOwnAccount(db, account, 'account.export');
 
 /** The account's export that hasn't expired, if it has one. */
 const current = ({ account, clock }: OwnExportContext) =>
@@ -89,7 +84,7 @@ type DataExportResult =
 
 /** Where the account's own export stands, for its page (ADR-0012 §6). */
 export async function dataExportOf(context: RecentContext): Promise<DataExportResult> {
-  if (!mayExport(context)) return { ok: false, error: 'not-allowed' };
+  if (!(await mayExport(context))) return { ok: false, error: 'not-allowed' };
   return { ok: true, state: await stateOf(context), confirm: !context.recentSignIn };
 }
 
@@ -112,7 +107,7 @@ type AskDataExportResult =
  * needs a recent sign-in (ADR-0010 §6, clarification).
  */
 export async function askDataExport(context: AskingContext): Promise<AskDataExportResult> {
-  if (!mayExport(context)) return { ok: false, error: 'not-allowed' };
+  if (!(await mayExport(context))) return { ok: false, error: 'not-allowed' };
   if (await recoveryWait(context, context.account)) return { ok: false, error: 'recovery-wait' };
   if (!context.recentSignIn) return { ok: false, error: 'not-recent' };
   const { db, account, queue, counterKey } = context;
@@ -169,7 +164,7 @@ type DownloadDataExportResult =
 export async function downloadDataExport(
   context: RecentContext,
 ): Promise<DownloadDataExportResult> {
-  if (!mayExport(context)) return { ok: false, error: 'not-allowed' };
+  if (!(await mayExport(context))) return { ok: false, error: 'not-allowed' };
   if (await recoveryWait(context, context.account)) return { ok: false, error: 'recovery-wait' };
   if (!context.recentSignIn) return { ok: false, error: 'not-recent' };
   const [row] = await context.db

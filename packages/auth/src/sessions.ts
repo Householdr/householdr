@@ -10,9 +10,9 @@ import {
   type Transaction,
 } from '@householdr/db';
 import { parseCookies } from 'better-auth/cookies';
-import { and, eq, gt, isNull, lte, ne } from 'drizzle-orm';
+import { and, eq, gt, isNull, lte, ne, or } from 'drizzle-orm';
 import * as v from 'valibot';
-import { sessionYearEnds, unusedSessionEnds, type Auth } from './auth';
+import { managedUnusedSessionEnds, sessionYearEnds, unusedSessionEnds, type Auth } from './auth';
 import { cookieHeader, cookiesFrom, type Cookie } from './cookies';
 import { holdAccount } from './holds';
 
@@ -28,20 +28,26 @@ export interface Session {
   accountId: string;
   /** The account's culture, such as `nl-BE`: how values are written for it (ADR-0008 §6). */
   culture: string;
+  /** Whether its guardians manage the account, as a child's (ADR-0010 §7). */
+  managed: boolean;
+  /** Whether another device approved it (ADR-0010 §4): a managed account's, by a guardian (§7). */
+  approved: boolean;
 }
 
 const day = Temporal.Duration.from({ hours: 24 });
 
 /**
- * When a session used `now` ends: 30 days later (ADR-0010 §6), and at most a year after it was
- * started (ADR-0037 §2). Null while that needs no writing: it was used in the last day.
+ * When a session used `now` ends: 30 days later, or 90 for a managed account's, as signing a child in
+ * again needs a guardian (ADR-0010 §6), and at most a year after it was started (ADR-0037 §2). Null
+ * while that needs no writing: it was used in the last day.
  */
 function extendedTo(
   { createdAt, updatedAt, expiresAt }: { createdAt: Date; updatedAt: Date; expiresAt: Date },
+  managed: boolean,
   now: Temporal.Instant,
 ): Temporal.Instant | null {
   const instant = (date: Date) => Temporal.Instant.fromEpochMilliseconds(date.getTime());
-  const unused = now.add(unusedSessionEnds);
+  const unused = now.add(managed ? managedUnusedSessionEnds : unusedSessionEnds);
   const last = sessionYearEnds(createdAt);
   const ends = Temporal.Instant.compare(unused, last) < 0 ? unused : last;
   const dayLater = (from: Date, to: Temporal.Instant) =>
@@ -65,7 +71,8 @@ export async function currentSession(
   if (!response) return { session: null, cookies };
   // The library dates and ends sessions by the real time, so this does too.
   const now = Temporal.Now.instant();
-  const ends = extendedTo(response.session, now);
+  const managed = response.user.managed === true;
+  const ends = extendedTo(response.session, managed, now);
   if (ends) {
     const { internalAdapter } = await auth.$context;
     const extended = await internalAdapter.updateSession(response.session.token, {
@@ -83,6 +90,8 @@ export async function currentSession(
       id: response.session.id,
       accountId: response.user.id,
       culture: response.user.culture,
+      managed,
+      approved: response.session.approved === true,
     },
     cookies,
   };
@@ -100,7 +109,7 @@ export interface SessionsContext {
  * the check it began with (ADR-0019 §1). It never extends the session, as a request does.
  */
 export async function sessionStands(
-  { db, clock }: SessionsContext,
+  { db, clock }: { db: Database | Transaction; clock: Clock },
   session: Session,
 ): Promise<boolean> {
   const [row] = await db
@@ -181,8 +190,8 @@ export async function signOutDevice(
 
 /**
  * Signs every device of the account out except this one (ADR-0010 §6). An approval that a device
- * hasn't collected yet lapses with them (§4, clarification): the account is held, so none is
- * collected meanwhile.
+ * hasn't collected yet lapses with them (§4, clarification), also one this device gave for a child:
+ * the account is held, so none of its own is collected meanwhile.
  */
 export async function signOutOtherDevices(context: SessionsContext, session: Session) {
   await context.db.transaction(async (tx) => {
@@ -193,34 +202,45 @@ export async function signOutOtherDevices(context: SessionsContext, session: Ses
 
 /**
  * The same within the change `tx`, which holds the account already: turning two-factor on does it too,
- * so that two factors count for every session (ADR-0037 §1, clarification).
+ * so that two factors count for every session (ADR-0037 §1, clarification). The devices of children
+ * the account guards stay signed in.
  */
 export async function endOtherSessions(tx: Transaction, session: Session) {
   await tx
     .delete(deviceRequests)
-    .where(and(eq(deviceRequests.accountId, session.accountId), isNull(deviceRequests.usedAt)));
+    .where(
+      and(
+        or(
+          eq(deviceRequests.accountId, session.accountId),
+          eq(deviceRequests.approvedBySession, session.id),
+        ),
+        isNull(deviceRequests.usedAt),
+      ),
+    );
   await endSessions(tx, session.accountId, { except: session.id });
 }
 
 /**
  * Ends every session of the account within the change `tx`, but `except` if given, and the address of
  * its calendar, which works without one (ADR-0041 §2). Whatever signs an account out everywhere, or
- * everywhere else, does it here, so none of it leaves the address working.
+ * everywhere else, does it here, so none of it leaves the address working. Returns the sessions ended.
  */
 export async function endSessions(
   tx: Transaction,
   accountId: string,
   { except }: { except?: string } = {},
-) {
+): Promise<string[]> {
   await tx.delete(calendarAddresses).where(eq(calendarAddresses.accountId, accountId));
-  await tx
+  const ended = await tx
     .delete(sessions)
     .where(
       and(
         eq(sessions.userId, accountId),
         except === undefined ? undefined : ne(sessions.id, except),
       ),
-    );
+    )
+    .returning({ id: sessions.id });
+  return ended.map(({ id }) => id);
 }
 
 /**
@@ -231,7 +251,7 @@ export async function endSessions(
  * old session as it starts the new one. The account is held first, in the order of `holds.ts`, so
  * whatever ends all its sessions meanwhile, such as a reset, comes before or after.
  */
-export async function replacing(tx: Transaction, old: Session) {
+export async function replacing(tx: Transaction, old: Pick<Session, 'id' | 'accountId'>) {
   await tx
     .select({ id: accounts.id })
     .from(accounts)
@@ -259,7 +279,7 @@ export async function replacing(tx: Transaction, old: Session) {
 /** Puts the session that `cookies` start in the place of `old`, in the browser that has it. */
 export async function replaceSession(
   { auth, db }: { auth: Auth; db: Database },
-  old: Session,
+  old: Pick<Session, 'id' | 'accountId'>,
   cookies: Cookie[],
 ) {
   const { session } = await currentSession(auth, new Headers({ cookie: cookieHeader(cookies) }));

@@ -1,5 +1,6 @@
-import { sql, type SQL } from 'drizzle-orm';
+import { eq, sql, type SQL } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
+import { accounts } from './auth-schema';
 import type { Database, Transaction } from './connection';
 
 /**
@@ -80,6 +81,21 @@ export async function deletedProfileHouseholds(db: Database): Promise<string[]> 
 }
 
 /**
+ * The ids of the households with a consent record for the child's account `accountId`, found before
+ * one is set, as that account is deleted (ADR-0012 §5, ADR-0008 §9, clarifications). Read each one
+ * with `inHousehold`, as usual; the household itself may be gone.
+ */
+export async function childConsentHouseholds(
+  tx: Transaction,
+  accountId: string,
+): Promise<string[]> {
+  const { rows } = await tx.execute<{ id: string }>(
+    sql`select child_consent_households(${accountId}::uuid) as id`,
+  );
+  return rows.map((row) => row.id);
+}
+
+/**
  * The ids of the households past setup, which have a first plan week (ADR-0007 §2), and not paused
  * (ADR-0018 §8, clarifications), found before one is set, for the scheduler (ADR-0008 §10). Read
  * each one with `inHousehold`, as usual.
@@ -103,10 +119,28 @@ export async function openHouseholds(db: Database | Transaction): Promise<string
 export const accountSuspended = (column: PgColumn): SQL<boolean> =>
   sql<boolean>`account_suspended(${column})`;
 
+/** Whether account `accountId` is suspended; not one that is gone (ADR-0018 §8, clarifications). */
+export async function isSuspended(db: Database | Transaction, accountId: string): Promise<boolean> {
+  const [account] = await db
+    .select({ suspended: accountSuspended(accounts.id) })
+    .from(accounts)
+    .where(eq(accounts.id, accountId));
+  return account?.suspended ?? false;
+}
+
 /**
- * Whether household `id` is paused (ADR-0018 §8, clarifications): it has no adult left with an account
- * that isn't suspended. Nothing stores it; this is the one place that says so, for pages and jobs.
- * Read with `inHousehold`.
+ * The account's own e-mail address, in a query of `accounts`; null for a managed account, whose
+ * generated one is never shown or mailed (ADR-0010 §7, clarification). Whatever shows an address or
+ * sends to one reads it with this.
+ */
+export const ownAddress: SQL<string | null> = sql<
+  string | null
+>`case when ${accounts.managed} then null else ${accounts.email} end`;
+
+/**
+ * Whether household `id` is paused (ADR-0018 §8, clarifications): it has no adult left with an
+ * account that isn't suspended, nor still managed (ADR-0010 §7). Nothing stores it; this is the one
+ * place that says so, for pages and jobs. Read with `inHousehold`.
  */
 export async function householdPaused(tx: Transaction, id: string): Promise<boolean> {
   const { rows } = await tx.execute<{ paused: boolean }>(

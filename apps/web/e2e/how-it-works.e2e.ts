@@ -78,6 +78,9 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page).toHaveURL('/how-it-works');
       await expect(page.getByText('Nobody gets punished: you catch up later.')).toBeVisible();
       await expect(page.getByText('Missing a task is never punished')).toHaveCount(0);
+      // They have one home, and run their account themselves.
+      await expect(page.getByText('two homes')).toHaveCount(0);
+      await expect(page.getByText('looks after your account')).toHaveCount(0);
       if (javaScriptEnabled) await expectAccessible(page, 'for a child');
       await page.getByRole('link', { name: 'To your household' }).first().click();
       await expect(page).toHaveURL(`/households/${id}`);

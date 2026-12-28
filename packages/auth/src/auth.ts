@@ -50,6 +50,9 @@ export interface AuthSettings {
 /** After how long without use a session ends (ADR-0010 §6). */
 export const unusedSessionEnds = Temporal.Duration.from({ hours: 30 * 24 });
 
+/** The same for a child's managed account, as signing in again needs a guardian (ADR-0010 §6). */
+export const managedUnusedSessionEnds = Temporal.Duration.from({ hours: 90 * 24 });
+
 /**
  * When a session started at `createdAt` ends, however much it is used: a year later (ADR-0037 §2).
  * Signing in starts one, and so does confirming it's you.
@@ -152,7 +155,11 @@ export function createAuth({ db, baseUrl, secret, totpKeys, clearExpired = true 
     },
     user: {
       // Every account has a culture (ADR-0008 §6), also those the library makes.
-      additionalFields: { culture: { type: 'string', required: true, input: false } },
+      additionalFields: {
+        culture: { type: 'string', required: true, input: false },
+        // Whether it is a child's managed account, whose sessions last longer (ADR-0010 §6).
+        managed: { type: 'boolean', required: false, input: false },
+      },
     },
     session: {
       // A session lasts 30 days (ADR-0010 §6). `currentSession` extends one in use, as the library

@@ -1,4 +1,4 @@
-import { recoversPasskey, resetLink, setNewPassword } from '@householdr/auth';
+import { makesFirstWayIn, recoversPasskey, resetLink, setNewPassword } from '@householdr/auth';
 import { error, fail, redirect } from '@sveltejs/kit';
 import { onTheWayBack } from '#lib/after-sign-in.js';
 import { authContext } from '#lib/server/auth.js';
@@ -30,6 +30,8 @@ export const load: PageServerLoad = async ({ locals, cookies }) => {
     code: link?.code ?? null,
     // Whether using it undoes a recovery with a code (ADR-0030 §2).
     undoes: link?.undoes ?? false,
+    // After a child took the account over, which leaves no way to sign in (ADR-0010 §7).
+    first: await makesFirstWayIn(context, token),
     passkey: passkeys && (await recoversPasskey(context, token)),
   };
 };

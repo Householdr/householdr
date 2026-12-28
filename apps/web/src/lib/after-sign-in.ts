@@ -1,7 +1,13 @@
 import type { ResolvedPathname } from '$app/types';
 
 /** The pages signing in goes back to, by what the sign-in page's address calls them. */
-const back = { invitation: '/invitation', 'approve-device': '/approve-device' } as const;
+const back = {
+  invitation: '/invitation',
+  'guardian-invitation': '/guardian-invitation',
+  'approve-device': '/approve-device',
+} as const;
+type Named = keyof typeof back;
+const isNamed = (next: string): next is Named => Object.hasOwn(back, next);
 
 /**
  * The whole path of a page of a household or of the account, which signing in goes back to as well.
@@ -15,10 +21,9 @@ const isOwnPage = (path: string): path is ResolvedPathname => ownPage.test(path)
 type Address = { searchParams: Pick<URLSearchParams, 'get'> };
 
 /** The page `url` asks to go back to: only one of these, whatever the address says. */
-const nextOf = (url: Address): keyof typeof back | ResolvedPathname | null => {
+const nextOf = (url: Address): Named | ResolvedPathname | null => {
   const next = url.searchParams.get('next');
-  if (next === 'invitation' || next === 'approve-device') return next;
-  return next !== null && isOwnPage(next) ? next : null;
+  return next !== null && (isNamed(next) || isOwnPage(next)) ? next : null;
 };
 
 /**
@@ -30,7 +35,7 @@ const nextOf = (url: Address): keyof typeof back | ResolvedPathname | null => {
 export const afterSignIn = (url: Address): ResolvedPathname => {
   const next = nextOf(url);
   if (next === null) return '/';
-  return next === 'invitation' || next === 'approve-device' ? back[next] : next;
+  return isNamed(next) ? back[next] : next;
 };
 
 /**

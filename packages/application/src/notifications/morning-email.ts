@@ -6,6 +6,7 @@ import {
   members,
   notificationPreferences,
   notifications,
+  ownAddress,
   occurrences,
   openHouseholds,
   plans,
@@ -354,7 +355,7 @@ export async function prepareMorningEmail(
     // link is always for the address the e-mail goes to (ADR-0028 §1).
     const [account] = await tx
       .select({
-        to: accounts.email,
+        to: ownAddress,
         culture: accounts.culture,
         suspended: accountSuspended(accounts.id),
       })
@@ -362,6 +363,7 @@ export async function prepareMorningEmail(
       .where(eq(accounts.id, member.account))
       .for('key share');
     if (!account) return null;
+    const { to } = account;
     const rows = await tx
       .select({
         id: notifications.id,
@@ -428,8 +430,10 @@ export async function prepareMorningEmail(
       context.flags.isOn('push-notifications') &&
       (await workingPush(tx, member.account, now)).length > 0;
     const isEmailed = (kind: NotificationKind) =>
-      // Nothing is sent to a suspended account (§2, clarification).
+      // Nothing is sent to a suspended account (§2, clarification), nor to a managed one, which has
+      // no address of its own (§3, clarification).
       !account.suspended &&
+      to !== null &&
       channelsFor(kind, {
         choice: choiceFor(kind, preferences.channels),
         child: member.role === 'child',
@@ -452,14 +456,15 @@ export async function prepareMorningEmail(
         ? await takeReminders(tx, job.member, planned, morning)
         : [];
     const summaries = account.suspended ? [] : taken;
-    if (told.length === 0 && reminders.length === 0 && summaries.length === 0) return null;
+    const nothing = told.length === 0 && reminders.length === 0 && summaries.length === 0;
+    if (to === null || nothing) return null;
     // The summary says that the plan is published, so nothing else does.
     const summarised = new Set(summaries.map(({ week }) => week.first.toString()));
     const said = told.filter(
       ({ kind, weekStart }) => kind !== 'plan.published' || !summarised.has(weekStart ?? ''),
     );
     return {
-      to: account.to,
+      to,
       culture: account.culture,
       household: member.household,
       timeZone: member.timeZone,

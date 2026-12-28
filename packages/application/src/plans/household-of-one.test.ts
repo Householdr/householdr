@@ -317,8 +317,9 @@ describe('livesAlone (ADR-0036 §1)', () => {
     expect(await leaveHousehold(h.adult, { shownAs: 'name' })).toMatchObject({ ok: true });
     expect(await livesAlone(h.head)).toBe(true);
     expect(await livesAlone({ ...h.head, flags: settableFlags() })).toBe(false);
-    // A profile without an account counts too.
-    expect(await addAdult(h.head, { name: 'Sam' })).toMatchObject({ ok: true });
+    // A profile without an account counts too, a child's as well.
+    const sam = { householdId: h.householdId, name: 'Sam', role: 'child' as const };
+    await h.inIt((tx) => tx.insert(members).values({ ...sam, birthDate: '2019-03-01' }));
     expect(await livesAlone(h.head)).toBe(false);
   });
 });

@@ -18,6 +18,7 @@ import {
 import { idleQueue } from '@householdr/db/testing';
 import type { HomePattern } from '@householdr/domain';
 import { and, eq, sql } from 'drizzle-orm';
+import { accountOf } from '../accounts/account';
 import { patternColumns } from '../availability/stored-pattern';
 import { completeOccurrence } from '../completions/complete-occurrence';
 import { createHousehold } from '../households/create-household';
@@ -76,7 +77,7 @@ export async function plannedHousehold(
     {
       db,
       actor: { account: robin, twoFactor: true },
-      account: { id: robin, managed: false, guardians: [] },
+      account: await accountOf(db, robin),
     },
     {
       name: 'Ash Lane',

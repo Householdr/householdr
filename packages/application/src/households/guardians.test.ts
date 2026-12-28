@@ -1,4 +1,12 @@
-import { accounts, members, notifications, profileGuardians, type Database } from '@householdr/db';
+import {
+  accountGuardians,
+  accounts,
+  assignments,
+  members,
+  notifications,
+  profileGuardians,
+  type Database,
+} from '@householdr/db';
 import { startTestQueue, testDatabase } from '@householdr/db/testing';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -6,9 +14,12 @@ import { householdNotifications } from '../notifications/household-notifications
 import { draftPlan } from '../plans/draft-plan';
 import { publishPlan } from '../plans/publish-plan';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
+import { managedTestAccount, recordingLogger } from '../testing';
 import { householdActivity } from './activity';
 import { correctProfile } from './correct-profile';
 import { deleteProfile, profileToDelete } from './delete-profile';
+import { makeGrownAdultsIn } from './coming-of-age';
+import { deleteFormerNames } from './former-names';
 import { leaveHousehold } from './leave';
 import { removeMember } from './remove-member';
 import { unlinkAccount } from './unlink-account';
@@ -77,7 +88,10 @@ const guarded = async (birthDate = '2016-03-01') => {
 };
 type Guarded = Awaited<ReturnType<typeof guarded>>;
 
-const correct = (h: Guarded, sent: { name?: string; role?: string; birthDate?: string }) =>
+const correct = (
+  h: Guarded,
+  sent: { name?: string; role?: string; birthDate?: string; version?: number },
+) =>
   correctProfile(
     { ...h.head, consentText },
     {
@@ -100,7 +114,8 @@ const kimNow = async (h: Guarded) => {
   );
   return row;
 };
-const guardians = (h: Guarded) => h.inIt((tx) => tx.select().from(profileGuardians));
+const guardians = (h: Guarded) =>
+  h.inIt((tx) => tx.select().from(profileGuardians).where(eq(profileGuardians.memberId, h.kim)));
 
 const refused = { ok: false, error: 'guarded' };
 
@@ -221,6 +236,12 @@ describe('another guardian’s say in a child’s profile (ADR-0029)', () => {
     const unlinked = await unlinkAccount({ ...returned.head, queue }, { member: member.id });
     expect(unlinked).toEqual({ ok: true });
     await expectASay(returned);
+
+    // Also once the profile that account had is made a child's.
+    const profile = { member: member.id, name: 'Alex', role: 'child', birthDate: '2016-03-01' };
+    const sent = { ...profile, consent: true, version: 2 };
+    expect(await correctProfile({ ...returned.head, consentText }, sent)).toEqual({ ok: true });
+    await expectASay(returned);
   });
 
   it('ends when they leave themself after an account was unlinked', async () => {
@@ -237,6 +258,120 @@ describe('another guardian’s say in a child’s profile (ADR-0029)', () => {
       tx.delete(profileGuardians).where(eq(profileGuardians.accountId, h.alexAccount)),
     );
     await expectNoSay(h);
+  });
+});
+
+describe('the say of guardians after a child’s account is unlinked (ADR-0010 §10, ADR-0029)', () => {
+  /** Kim with a managed account, which the guardians of the profile guard too. */
+  const withAccount = async () => {
+    const h = await guarded();
+    const both = [await accountOf(h, h.robin), h.alexAccount];
+    const account = await managedTestAccount(db, { guardians: both });
+    await h.inIt((tx) =>
+      tx.update(members).set({ accountId: account }).where(eq(members.id, h.kim)),
+    );
+    return { ...h, account };
+  };
+  const unlink = (h: Guarded, member: string) => unlinkAccount({ ...h.head, queue }, { member });
+  /** That correcting Kim's profile without an account gives `result`. */
+  const expectCorrecting = async (h: Guarded, result: unknown) => {
+    h.clock.advance({ hours: 1 });
+    expect(await unlink(h, h.kim)).toEqual({ ok: true });
+    expect(await correct(h, { birthDate: '2015-03-01', version: 2 })).toEqual(result);
+  };
+
+  it('is there, and they keep guarding the account', async () => {
+    const h = await withAccount();
+    await expectCorrecting(h, refused);
+    const ofAccount = eq(accountGuardians.childId, h.account);
+    expect(await db.$count(accountGuardians, ofAccount)).toBe(2);
+  });
+
+  it('is there for one whom a head removed before', async () => {
+    const h = await withAccount();
+    expect(await removeMember(h.head, { member: h.alex })).toEqual({ ok: true });
+    await expectCorrecting(h, refused);
+  });
+
+  it('is there for one whose own account was unlinked before', async () => {
+    const h = await withAccount();
+    expect(await unlink(h, h.alex)).toEqual({ ok: true });
+    await expectCorrecting(h, refused);
+  });
+
+  it('isn’t there for one who left themself before', async () => {
+    const h = await withAccount();
+    expect(await leaveHousehold(h.adult, { shownAs: 'name' })).toEqual({ ok: true });
+    await expectCorrecting(h, { ok: true });
+  });
+});
+
+describe('a former child’s profile (ADR-0012 §5, clarification)', () => {
+  /** Kim, whose account is gone, removed by Robin. */
+  const removedKim = async (birthDate?: string) => {
+    const h = await guarded(birthDate);
+    await h.inIt((tx) => tx.update(members).set({ hadAccount: true }).where(eq(members.id, h.kim)));
+    expect(await removeMember(h.head, { member: h.kim })).toEqual({ ok: true });
+    return h;
+  };
+  /** What the nightly job leaves of Kim's profile. */
+  const nextNight = async (h: Guarded) => {
+    await deleteFormerNames({ db, clock: h.clock, logger: recordingLogger() });
+    return kimNow(h);
+  };
+  const kept = { name: 'Kim', role: 'child', birthDate: '2016-03-01' };
+  const gone = { name: '', role: 'adult', birthDate: null };
+
+  it('is kept while another guardian decides about it, and goes the night after they left', async () => {
+    const h = await removedKim();
+    expect(await nextNight(h)).toEqual(kept);
+    expect(await guardians(h)).toHaveLength(2);
+    expect(await leaveHousehold(h.adult, { shownAs: 'name' })).toEqual({ ok: true });
+    expect(await nextNight(h)).toEqual(gone);
+    expect(await guardians(h)).toEqual([]);
+  });
+
+  it('goes the night after the other guardian’s account is deleted', async () => {
+    const h = await removedKim();
+    expect(await nextNight(h)).toEqual(kept);
+    await db.delete(accounts).where(eq(accounts.id, h.alexAccount));
+    expect(await nextNight(h)).toEqual(gone);
+  });
+
+  it('goes when they turn 18', async () => {
+    // 18 tomorrow.
+    const h = await removedKim('2008-10-09');
+    expect(await nextNight(h)).toEqual({ ...kept, birthDate: '2008-10-09' });
+    h.clock.advance({ hours: 24 });
+    await makeGrownAdultsIn({ db, clock: h.clock }, h.householdId);
+    expect(await nextNight(h)).toEqual(gone);
+  });
+
+  it('goes within a day when only the head who removed them guarded it', async () => {
+    const h = await guarded();
+    const alexs = eq(profileGuardians.accountId, h.alexAccount);
+    await h.inIt((tx) => tx.delete(profileGuardians).where(alexs));
+    await h.inIt((tx) => tx.update(members).set({ hadAccount: true }).where(eq(members.id, h.kim)));
+    await removeMember(h.head, { member: h.kim });
+    expect(await nextNight(h)).toEqual(gone);
+  });
+
+  it('is kept while anyone decides about it once the log no longer says who removed them', async () => {
+    const h = await guarded();
+    // Only Alex guards Kim, and is the head who removes them.
+    const robins = eq(profileGuardians.accountId, await accountOf(h, h.robin));
+    await h.inIt(async (tx) => {
+      await tx.delete(profileGuardians).where(robins);
+      await tx.update(members).set({ hadAccount: true }).where(eq(members.id, h.kim));
+      await tx.update(members).set({ role: 'head' }).where(eq(members.id, h.alex));
+    });
+    const alex = { ...h.head, member: { ...h.head.member, id: h.alex } };
+    expect(await removeMember(alex, { member: h.kim })).toEqual({ ok: true });
+    await h.inIt((tx) => tx.delete(assignments).where(eq(assignments.memberId, h.alex)));
+    await h.inIt((tx) => tx.delete(members).where(eq(members.id, h.alex)));
+    expect(await nextNight(h)).toEqual(kept);
+    await h.inIt((tx) => tx.delete(profileGuardians));
+    expect(await nextNight(h)).toEqual(gone);
   });
 });
 
