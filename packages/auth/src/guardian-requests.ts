@@ -7,6 +7,7 @@ import {
   dropRequest,
   membership,
   showsAgain,
+  type Flags,
 } from '@householdr/application';
 import type { GuardianRequestKind, JobQueue, Transaction } from '@householdr/db';
 import { holdForDeletion } from './account-deletion';
@@ -29,17 +30,23 @@ export type AnswerRequestResult =
   | { ok: false; error: 'taking-over' }
   | { ok: false; error: 'not-recent' };
 
+/** What answering takes, with the flags for what becomes of the tasks of a profile it deletes. */
+interface AnsweringContext extends SessionsContext {
+  queue: JobQueue;
+  flags?: Flags;
+}
+
 /**
  * Answers a request for the guardian signed in, and carries it out once every other guardian agreed,
  * as the one who asked would alone: so only while they still could, and all or nothing. The answer is
  * kept first, so should that fail, whoever agreed can agree again.
  */
 export async function answerRequest(
-  context: SessionsContext & { queue: JobQueue },
+  context: AnsweringContext,
   session: Session,
   input: unknown,
 ): Promise<AnswerRequestResult> {
-  const { db, clock, queue } = context;
+  const { db, clock } = context;
   const recentSignIn = await signedInRecently(context, session);
   const answer = await answerGuardians(
     { db, clock, account: session.accountId, recentSignIn },
@@ -48,7 +55,7 @@ export async function answerRequest(
   if (!answer.ok) return answer;
   if (answer.refused) return { ok: true, done: 'refused' };
   const { id, kind } = answer.request;
-  const result = await carryOut({ db, clock, queue }, answer.request);
+  const result = await carryOut(context, answer.request);
   if (result.ok) return { ok: true, done: kind };
   if (result.error === 'guarded') return { ok: true, done: 'waiting' };
   if (result.error === 'taking-over') return { ok: false, error: 'taking-over' };
@@ -60,7 +67,7 @@ type Request = Extract<Awaited<ReturnType<typeof answerGuardians>>, { refused: f
 
 /** Does what `request` asks as the one who asked, if every other guardian agreed by now. */
 async function carryOut(
-  { db, clock, queue }: Pick<SessionsContext, 'db' | 'clock'> & { queue: JobQueue },
+  { db, clock, queue, flags }: AnsweringContext,
   request: Request,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   // Whoever asked confirmed it is them when they did, if doing it takes that.
@@ -92,5 +99,5 @@ async function carryOut(
   const byHead = { ...asAsked, householdId, member };
   return request.kind === 'profile.correct'
     ? correctAsAgreed(byHead, { member: memberId, name, birthDate })
-    : deleteProfile(byHead, { member: memberId });
+    : deleteProfile({ ...byHead, flags }, { member: memberId });
 }

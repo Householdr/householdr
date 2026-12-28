@@ -13,11 +13,11 @@ import { byName } from '#lib/template-names.js';
 import type { Actions, PageServerLoad } from './$types';
 
 /**
- * The household's context for the head giving a task its dates, while the release flag is on
- * (CODE-20); the guard has checked that they are one of its members (ADR-0017 §2).
+ * The household's context for the head giving a task its dates; the guard has checked that they are
+ * one of its members (ADR-0017 §2).
  */
 async function householdContext(locals: App.Locals) {
-  if (!locals.flags['dates-from-file'] || !locals.membership) error(404);
+  if (!locals.membership) error(404);
   const { db, clock } = await authContext();
   return { db, clock, ...locals.membership };
 }

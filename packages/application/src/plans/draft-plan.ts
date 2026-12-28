@@ -29,6 +29,7 @@ import {
 import { and, eq, gt, gte, inArray, lt, lte, notExists, sql } from 'drizzle-orm';
 import * as v from 'valibot';
 import { householdBurdens } from '../burdens/household-burdens';
+import { onlyMemberOf } from '../households/household-of-one';
 import { notify } from '../notifications/notify';
 import { closeDue } from './closing';
 import { closedDatesOf, lastDoneOf } from '../tasks/last-done';
@@ -82,7 +83,7 @@ export async function draftPlan(context: PlanContext, input: unknown): Promise<D
   if (!parsed.success) return { ok: false, error: 'invalid' };
   const { householdId } = context;
   return inHousehold(context.db, householdId, async (tx): Promise<DraftPlanResult> => {
-    const planning = await planningOf(tx, { lock: true });
+    const planning = await planningOf(tx, { lock: true, flags: context.flags });
     const week = planWeek(parsed.output.week, planning.calendar);
     const { firstWeek } = planning;
     if (!firstWeek || Temporal.PlainDate.compare(week.start, firstWeek) < 0) {
@@ -247,7 +248,8 @@ export async function draftWeek(tx: Transaction, draft: Draft): Promise<string |
   const today = householdDate(draft.now, calendar.timeZone);
   // What earlier weeks close by now isn't in the pool any more.
   await closeDue(tx, draft.now, calendar.timeZone);
-  const away = await awayIn(tx, week);
+  const only = await onlyMemberOf(tx, planning.flags);
+  const away = await awayIn(tx, week, only);
   const household = await tasksOf(tx, calendar.timeZone);
   const earlier = await earlierOccurrences(tx, week, calendar.timeZone);
   const weekResult = weekOccurrences({
@@ -258,7 +260,7 @@ export async function draftWeek(tx: Transaction, draft: Draft): Promise<string |
     placedEarlier: earlier.placed,
     // Days away since a "since last done" clock started don't count towards it (§8): those periods
     // too, which end before the week and change nothing else about it.
-    away: await awaySince(tx, clocksFrom(household) ?? week.start, week),
+    away: await awaySince(tx, clocksFrom(household) ?? week.start, week, only),
     now: draft.now,
   });
   if (!weekResult.planned) {
@@ -268,8 +270,15 @@ export async function draftWeek(tx: Transaction, draft: Draft): Promise<string |
   }
   // Shares and availability count over the days at home still to come (ADR-0005 §5, ADR-0007 §3).
   const inPlan = weekResult.occurrences.map(({ task }) => task);
-  const people = await membersOf(tx, planning, week, [...away, ...goneDays(week, today)], inPlan);
-  const rules = await rulesByTask(tx);
+  const people = await membersOf(
+    tx,
+    planning,
+    week,
+    [...away, ...goneDays(week, today)],
+    inPlan,
+    only,
+  );
+  const rules = await rulesByTask(tx, only);
   const burdenOf = await householdBurdens(tx, today);
   const allocation = allocate({
     week: week.start,

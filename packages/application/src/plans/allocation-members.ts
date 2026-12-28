@@ -20,8 +20,10 @@ export async function membersOf(
   week: PlanWeek,
   away: readonly Absence[],
   inPlan: readonly string[],
+  /** In a household of one (ADR-0036 §2). */
+  only: string | undefined,
 ): Promise<AllocationMember[]> {
-  const portions = await fairPortions(tx, planning.calendar, week, away);
+  const portions = await fairPortions(tx, planning.calendar, week, away, { only });
   // Up to the week before last: the week before this one is underway as it is drafted, and its work
   // counts from the draft after (ADR-0002 §3, clarification).
   const lastWeekStart = planWeek(week.start.subtract({ days: 1 }), planning.calendar).start;
