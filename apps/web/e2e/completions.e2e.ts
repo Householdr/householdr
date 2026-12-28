@@ -282,9 +282,10 @@ test('what next week’s draft takes over is still this week’s to do, and done
   accounts,
   account,
 }) => {
-  // Robin alone, with dishes every day and the windows every two weeks from today.
+  // Every task Robin's, with dishes every day and the windows every two weeks from today.
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await accounts.addProfile(id, 'Kim', { share: 0 });
   await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'daily' });
   await accounts.addTask(id, { name: 'Windows', duration: 15, frequency: 'biweekly' });
   await accounts.publishThisWeek(id);

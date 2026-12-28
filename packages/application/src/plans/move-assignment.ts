@@ -105,7 +105,7 @@ export async function moveAssignment(
     const today = householdDate(context.clock.now(), calendar.timeZone);
     const over = Temporal.PlainDate.compare(today, Temporal.PlainDate.from(row.weekEnd)) >= 0;
     if (row.status !== 'open' || over) return { ok: false, error: 'not-movable' };
-    if (member === null && (published || (await onlyMemberOf(tx, context.flags)) !== undefined)) {
+    if (member === null && (published || (await onlyMemberOf(tx)) !== undefined)) {
       return { ok: false, error: 'not-movable' };
     }
     if (row.version !== version) return { ok: false, error: 'conflict' };

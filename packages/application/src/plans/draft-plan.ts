@@ -83,7 +83,7 @@ export async function draftPlan(context: PlanContext, input: unknown): Promise<D
   if (!parsed.success) return { ok: false, error: 'invalid' };
   const { householdId } = context;
   return inHousehold(context.db, householdId, async (tx): Promise<DraftPlanResult> => {
-    const planning = await planningOf(tx, { lock: true, flags: context.flags });
+    const planning = await planningOf(tx, { lock: true });
     const week = planWeek(parsed.output.week, planning.calendar);
     const { firstWeek } = planning;
     if (!firstWeek || Temporal.PlainDate.compare(week.start, firstWeek) < 0) {
@@ -116,7 +116,7 @@ export async function draftPlan(context: PlanContext, input: unknown): Promise<D
     if (planId === undefined) return { ok: true, planned: false };
     // The heads hear of a week's draft once, when it is first made (ADR-0014 §2, clarification), but
     // for someone alone, who has nobody to check it for (ADR-0036 §3).
-    if (!existing && (await onlyMemberOf(tx, context.flags)) === undefined) {
+    if (!existing && (await onlyMemberOf(tx)) === undefined) {
       await notify(tx, householdId, now, actor, {
         event: { kind: 'plan.drafted' },
         week: week.start,
@@ -261,7 +261,7 @@ export async function draftWeek(tx: Transaction, draft: Draft): Promise<string |
   const today = householdDate(draft.now, calendar.timeZone);
   // What earlier weeks close by now isn't in the pool any more.
   await closeDue(tx, draft.now, calendar.timeZone);
-  const only = await onlyMemberOf(tx, planning.flags);
+  const only = await onlyMemberOf(tx);
   const away = await awayIn(tx, week, only);
   const household = await tasksOf(tx, calendar.timeZone);
   const earlier = await earlierOccurrences(tx, week, calendar.timeZone);

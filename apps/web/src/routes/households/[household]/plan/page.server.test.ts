@@ -415,6 +415,9 @@ describe('moving a task to someone else (ADR-0006 §2–§3)', () => {
 
   it('lets a head take a task of the draft away from everyone, while that is released', async () => {
     const membership = await drafted();
+    const { db, clock } = test.context;
+    const added = await addAdult({ db, clock, ...membership }, { name: 'Alex' });
+    if (!added.ok) throw new Error('No adult');
     const open = async () =>
       (await opened({ membership })) as {
         nextWeek: {
@@ -437,7 +440,7 @@ describe('moving a task to someone else (ADR-0006 §2–§3)', () => {
       unassigned: true,
     });
     expect((await open()).nextWeek).toMatchObject({
-      members: [{ assignments: [] }],
+      members: [{ assignments: [] }, { assignments: [] }],
       unassigned: [{ id: assignment, cause: 'unassigned by head' }],
     });
   });

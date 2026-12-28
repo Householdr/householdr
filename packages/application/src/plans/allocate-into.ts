@@ -74,7 +74,7 @@ export async function allocateInto(
     start: Temporal.PlainDate.from(plan.weekStart),
     end: Temporal.PlainDate.from(plan.weekEnd),
   };
-  const only = await onlyMemberOf(tx, planning.flags);
+  const only = await onlyMemberOf(tx);
   const isLeft = placedWith === null && only === undefined;
   // Shares and availability count over the days at home still to come, as when drafting.
   const away = [

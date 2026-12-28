@@ -1,6 +1,7 @@
 import { householdNotifications, type NotificationAbout } from '@householdr/application';
 import { error } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
+import { flagsOf } from '#lib/server/flags-of.js';
 import type { PageServerLoad } from './$types';
 
 /** What a notification is about as page data: days as `YYYY-MM-DD`, times of a day to the minute. */
@@ -39,7 +40,8 @@ function aboutData(about: NotificationAbout): NotificationAbout<string, string> 
 export const load = (async ({ locals }) => {
   if (!locals.membership) error(404);
   const { db, clock } = await authContext();
-  const result = await householdNotifications({ db, clock, ...locals.membership });
+  const flags = flagsOf(locals);
+  const result = await householdNotifications({ db, clock, flags, ...locals.membership });
   if (!result.ok) error(403);
   return {
     household: result.household,
