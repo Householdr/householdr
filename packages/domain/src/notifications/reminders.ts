@@ -31,6 +31,8 @@ export interface RemindedOccurrence {
   member: string | null;
   /** Its reminders that `dueReminders` settled before, so none comes twice (ADR-0014 §7). */
   settled: readonly ReminderKind[];
+  /** For whom it settled each of the others, when several get them (§2, clarification). */
+  settledFor: Partial<Record<ReminderKind, readonly string[]>>;
 }
 
 /** A member with an account, whom reminders can go to. */
@@ -91,21 +93,32 @@ interface ReminderNotification {
   occurrences: string[];
 }
 
+/**
+ * A reminder decided, in a notification or as none comes: for all who get it, or `for` those named,
+ * as the others' quiet hours have it come to them later (ADR-0014 §2, clarification).
+ */
+interface SettledReminder {
+  occurrence: string;
+  kind: ReminderKind;
+  for?: string[];
+}
+
 /** What to do about the reminders due at a moment. */
 interface DueReminders {
   notifications: ReminderNotification[];
   /**
-   * The reminders decided now, in a notification or as none comes: each is decided once, so
-   * someone given the occurrence later doesn't get one that fell due before.
+   * The reminders decided now: each is decided once, so someone given the occurrence later doesn't
+   * get one that fell due before.
    */
-  settled: { occurrence: string; kind: ReminderKind }[];
+  settled: SettledReminder[];
 }
 
-/** A reminder still to be decided, with when it is due. */
+/** A reminder still to be decided for whoever gets it, if anyone, with when it is due to them. */
 interface Upcoming {
   occurrence: RemindedOccurrence;
   kind: ReminderKind;
-  /** When it would be due without anyone's quiet hours. */
+  to: string | null;
+  /** When it would be due without their quiet hours. */
   time: Temporal.Instant;
   at: Temporal.Instant;
 }
@@ -140,35 +153,46 @@ function canFrom(
 }
 
 /**
- * The reminders of `occurrence` still to be decided, with when each is due (ADR-0014 §4,
- * clarification): as its window opens, and 1 hour before it closes if it is open longer than that,
- * each before the quiet hours of whoever gets it if it falls in them. It is due to all who get it at
- * once, so before the first of their quiet hours (§2, clarification).
+ * The reminders of `occurrence` still to be decided, for each who gets them, with when each is due
+ * (ADR-0014 §4, clarification): as its window opens, and 1 hour before it closes if it is open longer
+ * than that, each before their own quiet hours if it falls in them. One that nobody is left to get
+ * is due at its own time, to nobody.
  */
 function upcoming(occurrence: RemindedOccurrence, household: HouseholdReminders): Upcoming[] {
-  const quiet = remindedOf(occurrence.member, household).map((reminded) => reminded.quiet);
-  return timesOf(occurrence, quiet, household.timeZone).filter(
-    ({ kind }) => !occurrence.settled.includes(kind),
-  );
+  const { settled, settledFor, member } = occurrence;
+  const reminded = remindedOf(member, household);
+  return timesOf(occurrence)
+    .filter(({ kind }) => !settled.includes(kind))
+    .flatMap(({ kind, time }): Upcoming[] => {
+      const left = reminded.filter(({ id }) => !settledFor[kind]?.includes(id));
+      if (left.length === 0) return [{ occurrence, kind, to: null, time, at: time }];
+      return left.map(({ id, quiet }) => {
+        const at = reminderTime(time, quiet, household.timeZone);
+        return { occurrence, kind, to: id, time, at };
+      });
+    });
 }
 
-/** The reminders of `occurrence`, decided or not, with when each is due around all of `quiet`. */
-function timesOf(
-  occurrence: RemindedOccurrence,
-  quiet: readonly QuietHours[],
-  timeZone: string,
-): Upcoming[] {
-  const nudge = occurrence.end.subtract(beforeClosing);
-  const times: [ReminderKind, Temporal.Instant][] = [['start', occurrence.start]];
-  if (isAfter(nudge, occurrence.start)) times.push(['nudge', nudge]);
-  return times.map(([kind, time]) => ({
-    occurrence,
-    kind,
-    time,
-    at: quiet
-      .map((hours) => reminderTime(time, hours, timeZone))
-      .reduce((first, at) => (isAfter(first, at) ? at : first), time),
-  }));
+/** The reminders of `occurrence`, decided or not, with when each is due without quiet hours. */
+function timesOf({ start, end }: RemindedOccurrence): Pick<Upcoming, 'kind' | 'time'>[] {
+  const nudge = end.subtract(beforeClosing);
+  const first = { kind: 'start', time: start } as const;
+  return isAfter(nudge, start) ? [first, { kind: 'nudge', time: nudge }] : [first];
+}
+
+/** `decided`, some of the reminders `all`, by occurrence and kind: for all who get it, or for whom. */
+function settledOf(all: readonly Upcoming[], decided: ReadonlySet<Upcoming>): SettledReminder[] {
+  const settled = new Map<string, SettledReminder>();
+  for (const { occurrence, kind } of decided) {
+    const same = all.filter((other) => other.occurrence === occurrence && other.kind === kind);
+    const now = same.filter((other) => decided.has(other));
+    settled.set(`${occurrence.id} ${kind}`, {
+      occurrence: occurrence.id,
+      kind,
+      ...(now.length < same.length ? { for: now.flatMap(({ to }) => to ?? []) } : {}),
+    });
+  }
+  return [...settled.values()];
 }
 
 /**
@@ -192,13 +216,13 @@ function mayRemind(
 /**
  * The household's reminders due at `now`, each decided once (ADR-0014 §4, §7, clarifications): one
  * notification for each member with any, which takes along those due within the next 5 minutes, or
- * one for each who gets them instead (§2, clarification). One that fell due earlier, before its plan
- * was published or while the worker was down, counts as due now. None comes for an occurrence nobody
- * has, or that `mayRemind` refuses.
+ * one for each who gets them instead, by their own quiet hours (§2, clarification). One that fell due
+ * earlier, before its plan was published or while the worker was down, counts as due now. None comes
+ * for an occurrence nobody has, or that `mayRemind` refuses.
  */
 export function dueReminders(household: HouseholdReminders, now: Temporal.Instant): DueReminders {
-  const pending = household.occurrences
-    .flatMap((occurrence) => upcoming(occurrence, household))
+  const all = household.occurrences.flatMap((occurrence) => upcoming(occurrence, household));
+  const pending = all
     .filter(({ at }) => !isAfter(at, now.add(together)))
     .toSorted((a, b) => Temporal.Instant.compare(a.at, b.at));
   const isDue = ({ at }: Upcoming) => !isAfter(at, now);
@@ -206,37 +230,31 @@ export function dueReminders(household: HouseholdReminders, now: Temporal.Instan
   const notifications: ReminderNotification[] = [];
   for (const { id } of [...household.members, ...household.through]) {
     const theirs = pending.filter(({ occurrence }) => mayRemind(occurrence, id, household, now));
-    if (!theirs.some(isDue)) continue;
-    for (const reminder of theirs) settled.add(reminder);
-    const occurrences = [...new Set(theirs.map(({ occurrence }) => occurrence.id))];
-    for (const reminded of remindedOf(id, household)) {
-      notifications.push({
-        member: reminded.id,
-        ...(reminded.id === id ? {} : { of: id }),
-        occurrences,
-      });
+    for (const { id: member } of remindedOf(id, household)) {
+      const come = theirs.filter(({ to }) => to === member);
+      if (!come.some(isDue)) continue;
+      for (const reminder of come) settled.add(reminder);
+      const occurrences = [...new Set(come.map(({ occurrence }) => occurrence.id))];
+      notifications.push({ member, ...(member === id ? {} : { of: id }), occurrences });
     }
   }
-  return {
-    notifications,
-    settled: Array.from(settled, ({ occurrence, kind }) => ({ occurrence: occurrence.id, kind })),
-  };
+  return { notifications, settled: settledOf(all, settled) };
 }
 
 /**
- * The reminders of open occurrences due by `now` only because of the quiet hours of whoever has
- * the occurrence, their own time still to come. Settled as work changes hands without notice, they
- * don't come at that moment (ADR-0014 §2, clarification).
+ * The reminders of open occurrences due by `now` only because of the quiet hours of whoever gets
+ * them, their own time still to come. Settled as work changes hands without notice, they don't come
+ * at that moment (ADR-0014 §2, clarification).
  */
 export function earlyReminders(
   household: HouseholdReminders,
   now: Temporal.Instant,
 ): DueReminders['settled'] {
-  return household.occurrences
+  const all = household.occurrences
     .filter(({ isOpen }) => isOpen)
-    .flatMap((occurrence) => upcoming(occurrence, household))
-    .filter(({ time, at }) => !isAfter(at, now) && isAfter(time, now))
-    .map(({ occurrence, kind }) => ({ occurrence: occurrence.id, kind }));
+    .flatMap((occurrence) => upcoming(occurrence, household));
+  const early = all.filter(({ time, at }) => !isAfter(at, now) && isAfter(time, now));
+  return settledOf(all, new Set(early));
 }
 
 /** The occurrences whose reminders go to `member`: theirs, and others' whose reminders they get. */
@@ -305,8 +323,8 @@ function dueAt(
   const cannotUntil = canFrom(reminded, of ?? reminded.id, household);
   const due = household.occurrences
     .filter(({ id }) => occurrences.includes(id))
-    .flatMap((occurrence) => timesOf(occurrence, [reminded.quiet], household.timeZone))
-    .map(({ at }) => at)
+    .flatMap(timesOf)
+    .map(({ time }) => reminderTime(time, reminded.quiet, household.timeZone))
     .filter((at) => !isAfter(at, notifiedAt) && isAfter(at.add(untilNoticed), notifiedAt))
     .reduce((first, at) => (isAfter(first, at) ? at : first), notifiedAt);
   return cannotUntil ? later(cannotUntil, due) : due;
@@ -315,8 +333,9 @@ function dueAt(
 /**
  * When the push of `reminder`, tried at `now`, can go out, as far as is known then, and what it is
  * still about by that time (ADR-0014 §4, clarifications): once the member and whoever has the tasks
- * can again (`canFrom`) and outside the member's quiet hours, or just into them if it was due before, for the occurrences they may still be
- * reminded of, in the notification's order. It is about none a day after its notification.
+ * can again (`canFrom`) and outside the member's quiet hours, or just into them if it was due before,
+ * for the occurrences they may still be reminded of, in the notification's order. It is about none a
+ * day after its notification.
  */
 function foreseen(
   reminder: PendingReminder,
@@ -379,18 +398,23 @@ export function reminderPushTimes(
   const reminded = household.members.find(({ id }) => id === member);
   if (!reminded) return [];
   const whose = remindersFor(member, household);
-  const planned = whose.flatMap((of) => plannedOf(household, of, now));
+  const planned = whose.flatMap((of) => plannedOf(household, { of, to: member }, now));
   return [...pending.filter(({ of }) => whose.includes(of ?? member)), ...planned]
     .map((reminder) => foreseen(reminder, reminded, household, later(reminder.notifiedAt, now)))
     .filter(({ occurrences }) => occurrences.length > 0)
     .map(({ at }) => at);
 }
 
-/** The notifications of `of`'s reminders not yet due, as far as is known at `now`. */
-function plannedOf(household: HouseholdReminders, of: string, now: Temporal.Instant) {
+/** The notifications of `of`'s reminders not yet due to member `to`, as far as is known at `now`. */
+function plannedOf(
+  household: HouseholdReminders,
+  { of, to }: { of: string; to: string },
+  now: Temporal.Instant,
+) {
   const planned: { notifiedAt: Temporal.Instant; of: string; occurrences: string[] }[] = [];
   const reminders = household.occurrences
     .flatMap((occurrence) => upcoming(occurrence, household))
+    .filter((reminder) => reminder.to === to)
     .map(({ occurrence, at }) => ({ occurrence, at: later(at, now) }))
     .filter(({ occurrence, at }) => mayRemind(occurrence, of, household, at))
     .toSorted((a, b) => Temporal.Instant.compare(a.at, b.at));

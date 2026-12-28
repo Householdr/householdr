@@ -38,6 +38,7 @@ import {
   isNull,
   lte,
   max,
+  ne,
   or,
   sql,
   type SQL,
@@ -99,6 +100,7 @@ export async function remindersOf(
       end: occurrences.windowEnd,
       status: occurrences.status,
       settled: occurrences.settledReminders,
+      settledFor: occurrences.settledFor,
       member: assignments.memberId,
     })
     .from(assignments)
@@ -176,7 +178,7 @@ export async function remindersOf(
       cannotUntil: untilOf.get(id) ?? null,
     })),
     occurrences: rows.map(
-      ({ id, assignment, unlistedOn, start, end, status, member, settled }) => ({
+      ({ id, assignment, unlistedOn, start, end, status, member, settled, settledFor }) => ({
         id,
         assignment,
         unlistedOn,
@@ -185,6 +187,7 @@ export async function remindersOf(
         isOpen: status === 'open',
         member,
         settled,
+        settledFor,
       }),
     ),
   };
@@ -205,18 +208,25 @@ async function guardiansByChild(tx: Transaction, children: string[]) {
   return guardians;
 }
 
-/** Keeps with their occurrences that `decided`, some of `reminders`, were decided. */
+/** Keeps with their occurrences that `decided`, some of `reminders`, were decided, and for whom. */
 async function settle(
   tx: Transaction,
   { occurrences: read }: HouseholdReminders,
   decided: ReturnType<typeof earlyReminders>,
 ) {
-  for (const { id, settled } of read) {
-    const kinds = decided.filter(({ occurrence }) => occurrence === id).map(({ kind }) => kind);
-    if (kinds.length === 0) continue;
+  for (const { id, settled, settledFor: before } of read) {
+    const theirs = decided.filter(({ occurrence }) => occurrence === id);
+    if (theirs.length === 0) continue;
+    const forAll = theirs.flatMap(({ kind, for: some }) => (some ? [] : [kind]));
+    const forSome = theirs.flatMap(({ kind, for: some }) =>
+      some ? [[kind, [...(before[kind] ?? []), ...some]] as const] : [],
+    );
+    const settledFor = Object.fromEntries(
+      [...Object.entries(before), ...forSome].filter(([kind]) => !forAll.some((k) => k === kind)),
+    );
     await tx
       .update(occurrences)
-      .set({ settledReminders: [...settled, ...kinds] })
+      .set({ settledReminders: [...settled, ...forAll], settledFor })
       .where(eq(occurrences.id, id));
   }
 }
@@ -323,13 +333,28 @@ export async function settleQuietMoves(
 export const unlist = (tx: Transaction, member: string, which?: SQL) =>
   tx
     .update(occurrences)
-    .set({ listedTo: sql`array_remove(${occurrences.listedTo}, ${member}::uuid)` })
+    .set({
+      listedTo: sql`array_remove(${occurrences.listedTo}, ${member}::uuid)`,
+      // Whose it was says nothing once nobody is left who was told.
+      listedFor: sql`case when ${occurrences.listedTo} <> array[${member}::uuid] then ${occurrences.listedFor} end`,
+    })
     .where(and(arrayContains(occurrences.listedTo, [member]), which));
 
 /**
+ * Forgets, of the occurrences that `which` says, or any, whom a morning e-mail listed them for, and
+ * for whom their reminders were decided (ADR-0012 §1).
+ */
+export const forgetTold = (tx: Transaction, which?: SQL) =>
+  tx
+    .update(occurrences)
+    .set({ listedTo: [], listedFor: null, settledFor: {} })
+    .where(and(or(ne(occurrences.listedTo, []), ne(occurrences.settledFor, {})), which));
+
+/**
  * Makes the held reminder pushes of member `member`, and those that go to others for them, due at
- * `now`, inside `tx`, as their "I can't today" ends or its end moves (ADR-0014 §4, clarification): each is decided again, so one still
- * held, such as by quiet hours, waits on. One being decided right now is too, once that is done.
+ * `now`, inside `tx`, as their "I can't today" ends or its end moves (ADR-0014 §4, clarification):
+ * each is decided again, so one still held, such as by quiet hours, waits on. One being decided right
+ * now is too, once that is done.
  */
 export async function releaseReminders(tx: Transaction, member: string, now: Date) {
   await tx

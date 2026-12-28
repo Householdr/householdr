@@ -21,6 +21,7 @@ import { signInWithPassword } from './sign-in';
 import {
   addTestPasskey,
   createTestAccount,
+  giveTestCalendar,
   giveTestRecoveryCodes,
   lastTestRecoveryCode,
   startTestQueue,
@@ -151,11 +152,14 @@ const codeNow = (key: string) => totpCode(key, test.context.clock.now());
 const wrongCode = (key: string) => String((Number(codeNow(key)) + 1) % 1_000_000).padStart(6, '0');
 
 describe('registering a new passkey with a reset link (ADR-0010 §8)', () => {
-  it('registers it, ends every session, and e-mails the member', async () => {
+  it('registers it, ends every session and the calendar’s address, and e-mails the member', async () => {
     const { id, token, codes } = await lost();
+    const hasCalendar = await giveTestCalendar(test.context.db, id);
     expect(await recoversPasskey(context, token)).toBe(true);
     const passkey = await made(token, codes[0]);
+    expect(await hasCalendar()).toBe(true);
     expect(await recover(token, passkey)).toEqual({ ok: true });
+    expect(await hasCalendar()).toBe(false);
     expect(await standing(id)).toEqual({
       passkeys: 2,
       sessions: 0,

@@ -52,10 +52,10 @@ Whatever is sold, these hold:
 | Balances, ledger, rebalance rate | ✅ | ✅ |
 | Comparison game and burden learning | ✅ | ✅ |
 | Reminders (push, e-mail, in-app) | ✅ | ✅ |
+| A member's own tasks in their calendar ([ADR-0041](0041-your-own-tasks-in-your-calendar.md)) | ✅ | ✅ |
 | Data export and deletion | ✅ (everything, §3) | ✅ |
 | **Detailed history** (individual completions and ledger entries) | Last **3 months** | All |
 | **Calendar import and sync**: subscribe a schedule to an iCal feed, such as a municipality's waste calendar, so holiday shifts arrive automatically ([ADR-0004](0004-recurrence-schedules.md), future section) | — | ✅ |
-| **Calendar export**: a member's own plan as a feed for Google, Apple or Outlook calendars | — | ✅ |
 | **Insights**: trends over time, per-task and per-member statistics | — | ✅ |
 | **Custom template library**: save task sets and reuse or share them between households (useful for co-parents) | — | ✅ |
 

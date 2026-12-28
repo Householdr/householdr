@@ -180,9 +180,11 @@ messages, re-engagement nudges ("we miss you"), and promotional **push** notific
 > choices, quiet hours and *I can't today*, the second one before the window closes, the morning
 > e-mail and the checks before it goes. Whose tasks they are stays part of it:
 >
-> - It comes to all of them at once, before the first of their quiet hours if it falls in any.
+> - It comes to each by their own quiet hours, never by someone else's, which its time would show.
 > - Reminders due within 5 minutes come as one for each member whose tasks they are (§4,
 >   clarification), so a reader's own are never mixed with someone else's.
+> - Once the task becomes the reader's own, a morning e-mail that listed it as someone else's doesn't
+>   count as having told them: they hear of it as of any task given to them (§5, clarification).
 > - Its push also waits while the member who has the task can't, as said for them (*I can't today*).
 > - A guardian who isn't a member of the household gets nothing from it, nor does someone who is no
 >   longer the guardian, or no longer a member, when it goes out.

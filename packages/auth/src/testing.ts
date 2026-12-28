@@ -28,6 +28,7 @@ import {
   accountEmails,
   accounts,
   assignments,
+  calendarAddresses,
   connect,
   forgetCount,
   households,
@@ -572,15 +573,20 @@ export async function testAccounts(url: string, totpKey?: string) {
     /**
      * Takes household `householdId` out of setup from last plan week on, gives it `tasks` and
      * plans that week as the scheduler did before it began, has the accounts at `doneBy` do every
-     * task it gave them, and settles it, now that it is over (ADR-0002 §1, §7). Returns the
-     * week's first day.
+     * task it gave them, and settles it, now that it is over (ADR-0002 §1, §7), by what was done if
+     * `owedByDone` (ADR-0040 §2). Returns the week's first day.
      */
     settleLastWeek: async (
       householdId: string,
       {
         tasks,
         doneBy,
-      }: { tasks: { name: string; duration: number; frequency: string }[]; doneBy: string[] },
+        owedByDone = false,
+      }: {
+        tasks: { name: string; duration: number; frequency: string }[];
+        doneBy: string[];
+        owedByDone?: boolean;
+      },
     ) => {
       const timeZone = 'Europe/Brussels';
       const today = Temporal.Now.plainDateISO(timeZone);
@@ -631,7 +637,11 @@ export async function testAccounts(url: string, totpKey?: string) {
         }
       }
       const now = { now: () => Temporal.Now.instant() };
-      const settled = await settlePlanWeek({ ...scheduler, clock: now }, { week: week.toString() });
+      const flags = settableFlags({ 'owed-by-done': owedByDone });
+      const settled = await settlePlanWeek(
+        { ...scheduler, clock: now, flags },
+        { week: week.toString() },
+      );
       if (!settled.ok || !settled.settled) throw new Error('Not settled');
       return week.toString();
     },
@@ -678,6 +688,14 @@ export const addTestPush = (
   db
     .insert(pushSubscriptions)
     .values({ accountId, sessionId: id, endpoint, p256dh: 'key', auth: 'secret' });
+
+/** Gives the account an address for its calendar, and returns whether it still has it (ADR-0041 §2). */
+export async function giveTestCalendar(db: Database, accountId: string) {
+  const tokenHash = randomBytes(32).toString('base64url');
+  await db.insert(calendarAddresses).values({ accountId, tokenHash, madeOn: '2026-10-08' });
+  return async () =>
+    (await db.$count(calendarAddresses, eq(calendarAddresses.tokenHash, tokenHash))) > 0;
+}
 
 /** The browsers that get a push for the account of `session`, each with the session it is for. */
 export const testPushes = (db: Database, { accountId }: Session) =>

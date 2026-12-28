@@ -986,6 +986,7 @@ describe('tables outside a household (ADR-0008 §9, clarification)', () => {
     expect(rows.map((r) => r.name)).toEqual([
       'auth.account_emails',
       'auth.accounts',
+      'auth.calendar_addresses',
       'auth.credentials',
       'auth.data_exports',
       'auth.device_requests',

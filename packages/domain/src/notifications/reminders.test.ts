@@ -38,6 +38,7 @@ const occurrence = (
   isOpen: true,
   member: 'ann',
   settled: [],
+  settledFor: {},
   ...rest,
 });
 const household = (
@@ -461,15 +462,45 @@ describe('the reminders of someone without an account (ADR-0014 §2, clarificati
     expect(dueReminders(household([sams]), now)).toEqual({ notifications: [], settled });
   });
 
-  it('come to all at once, before the first of their quiet hours', () => {
+  describe('around quiet hours', () => {
     const early = occurrence('bin', '2026-10-13T06:00', '2026-10-13T06:30', { member: 'sam' });
     const quiet = {
       start: Temporal.PlainTime.from('20:00'),
       end: Temporal.PlainTime.from('07:00'),
     };
-    const both = household([early], { through, members: [ann, { ...bob, quiet }] });
-    expect(dueReminders(both, local('2026-10-12T19:58')).notifications).toEqual([]);
-    expect(dueReminders(both, local('2026-10-12T19:59')).notifications).toHaveLength(2);
+    const both = (rest: Partial<RemindedOccurrence> = {}) =>
+      household([{ ...early, ...rest }], { through, members: [ann, { ...bob, quiet }] });
+    const to = (member: string) => [{ member, of: 'sam', occurrences: ['bin'] }];
+    const bobs = { settledFor: { start: ['bob'] } };
+
+    it('come to each before their own, never by someone else’s', () => {
+      expect(dueReminders(both(), local('2026-10-12T19:58'))).toEqual(none);
+      expect(dueReminders(both(), local('2026-10-12T19:59'))).toEqual({
+        notifications: to('bob'),
+        settled: [{ occurrence: 'bin', kind: 'start', for: ['bob'] }],
+      });
+      expect(dueReminders(both(bobs), local('2026-10-12T21:28'))).toEqual(none);
+      expect(dueReminders(both(bobs), local('2026-10-12T21:29'))).toEqual({
+        notifications: to('ann'),
+        settled,
+      });
+    });
+
+    it('are decided for each once as the work changes hands without notice', () => {
+      expect(earlyReminders(both(), local('2026-10-12T20:00'))).toEqual([
+        { occurrence: 'bin', kind: 'start', for: ['bob'] },
+      ]);
+      expect(earlyReminders(both(bobs), local('2026-10-12T20:00'))).toEqual([]);
+      expect(earlyReminders(both(bobs), local('2026-10-12T21:30'))).toEqual(settled);
+    });
+
+    it('have their room in each one’s day at their own time', () => {
+      const pushed = (member: string, rest = {}) =>
+        reminderPushTimes(both(rest), member, [], local('2026-10-12T19:00'));
+      expect(pushed('ann')).toEqual([local('2026-10-12T21:29')]);
+      expect(pushed('bob')).toEqual([local('2026-10-12T19:59')]);
+      expect(pushed('bob', bobs)).toEqual([]);
+    });
   });
 
   it('are pushed while the reader still gets them, and both they and whoever has it can', () => {

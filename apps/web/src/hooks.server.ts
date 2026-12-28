@@ -57,6 +57,7 @@ const tokenLinkPages = new Set([
   '/change-email',
   '/approve-device/[code]',
   '/approve-device',
+  '/calendar/[token].ics',
 ]);
 
 /**
@@ -108,10 +109,12 @@ const complete = (request: Request) =>
  * Who the request is signed in as, from its session cookie (ADR-0010 §6, ADR-0023 §2,
  * clarification). Only a request with the cookie needs the database. One with a body, such as a
  * form, waits for it once signed in, so that who is asking is looked up when the request is complete.
+ * A calendar's address is for whoever has it: nothing there looks at a session (ADR-0041).
  */
 export const authenticate: Handle = async ({ event, resolve }) => {
   event.locals.session = null;
-  if (event.cookies.get(sessionCookie) !== undefined) {
+  const own = event.route.id !== '/calendar/[token].ics';
+  if (own && event.cookies.get(sessionCookie) !== undefined) {
     event.locals.session = await signedInAs(event);
     if (event.locals.session && event.request.body) {
       await complete(event.request);

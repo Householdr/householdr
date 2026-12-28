@@ -208,6 +208,8 @@ The app's logs name a page by its route, never by its address, and leave out the
 from. If your proxy keeps an access log, keep neither the full address nor the `Referer` header in
 it ([ADR-0012](adr/0012-privacy-and-data-protection.md) §2). Caddy's error log would keep addresses
 too, so the first block of this `Caddyfile` leaves those lines out; do the same with another proxy's.
+This matters most for the address a member gives their calendar app: whoever reads it in a log can follow
+their tasks for as long as it works ([ADR-0041](adr/0041-your-own-tasks-in-your-calendar.md) §2).
 Some pages take a head's answers in their address, such as whether the home has children, and tell
 them that the answers aren't kept.
 
@@ -384,8 +386,9 @@ docker compose exec worker /nodejs/bin/node build/operator.js sign-out-everyone
 Add `--confirm` to do it. Everyone is signed out on every device at once, and a device that was waiting
 to be signed in from another one has to ask again. Links to reset a password stop working: whoever
 needs one asks for a new one. Push notifications stop on every device until its holder turns them on
-there again. Nobody gets an e-mail about it. Passwords, passkeys, two-factor and recovery codes stay as
-they are, so everyone signs in as before, and so does anyone who knows someone's password.
+there again, and a calendar app that follows someone's tasks stops until they make a new address for
+it. Nobody gets an e-mail about it. Passwords, passkeys, two-factor and recovery codes stay as they
+are, so everyone signs in as before, and so does anyone who knows someone's password.
 
 ### After a break-in
 

@@ -45,9 +45,9 @@ export async function tickEmails(
  * day's reminders, each task with its window, the reader's own first, the summary of
  * their week if they chose it, with a link to the plan, then each notification in the
  * sentence of its list, in the order they came, and a link to that list; then why it came, with a
- * link to choose otherwise, and one to turn its e-mails off at once (§6, clarification). The names of the household, its
- * tasks and its members are plain, escaped text, cut to a fixed length, never a link (ADR-0017 §5,
- * clarification).
+ * link to choose otherwise, and one to turn its e-mails off at once (§6, clarification). The names of
+ * the household, its tasks and its members are plain, escaped text, cut to a fixed length, never a
+ * link (ADR-0017 §5, clarification).
  */
 export function morningEmail(email: PreparedEmail, householdId: string, origin: string): Mail {
   const unsubscribe = `${origin}/unsubscribe/${email.unsubscribe}`;

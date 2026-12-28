@@ -849,6 +849,7 @@
   "balances.page-title": "Saldo’s · Householdr",
   "balances.title": "Saldo’s",
   "balances.intro": "Een saldo vergelijkt wat iemand gedaan heeft met het eigen eerlijke deel van het werk in het huishouden, in punten. Positief betekent voor op dat deel, negatief betekent achter.",
+  "balances.together": "Samen komen de saldo’s op nul uit.",
   "balances.evening-out": "De planningen van de volgende weken trekken de saldo’s gelijk: wie achter staat, krijgt wat meer te doen, wie voor staat wat minder.",
   "balances.rate-fast": "Dit huishouden trekt ze snel gelijk: binnen twee à drie weken.",
   "balances.rate-normal": "Dit huishouden trekt ze in een gewoon tempo gelijk: in ongeveer een maand.",
@@ -1484,7 +1485,7 @@
   "plan.swap-task": "{task} ({day})",
   "plan.swap-offer-hand-off": "{from} biedt {to} aan: {give}, zonder iets terug te vragen.",
   "plan.swap-offer-trade": "{from} biedt {to} aan: {give}, voor {take}.",
-  "plan.swap-balance": "Je saldo: nu {now}, {after} als het gedaan is",
+  "plan.swap-balance": "Je saldo: nu {now}, ongeveer {after} als het gedaan is",
   "plan.swap-accept": "Accepteren",
   "plan.swap-decline": "Weigeren",
   "plan.swap-waiting": "Wacht op een antwoord van {name}.",
@@ -2277,5 +2278,16 @@
   "approvals.turned-off": "Goedkeuring staat uit voor {name}.",
   "approvals.failed": "Dat is niet gelukt",
   "approvals.gone": "De taak is niet meer gedaan: die werd al ongedaan gemaakt.",
-  "approvals.week-over": "De taak kan niet meer open: de week is voorbij."
+  "approvals.week-over": "De taak kan niet meer open: de week is voorbij.",
+  "own-calendar.week-tasks": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} taak voor deze week",
+        "countPlural=other": "{count} taken voor deze week"
+      }
+    }
+  ],
+  "own-calendar.in-household": "{name} ({household})"
 }

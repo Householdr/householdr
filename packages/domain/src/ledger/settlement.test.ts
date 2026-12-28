@@ -100,6 +100,12 @@ describe('settleWeek (ADR-0002 §1)', () => {
     ]);
   });
 
+  it('makes the others share what one does or skips, when owed by what was done (ADR-0040 §2)', () => {
+    // Ann and Bob share equally, and Bob skips a task of 40 points.
+    const done = [points('ann', 80), points('bob', 40)];
+    expect(changes(even, done, done)).toEqual({ ann: 20, bob: -20 });
+  });
+
   it('owes nothing when nobody was here', () => {
     const nobody = new Map([
       ['ann', 0],
