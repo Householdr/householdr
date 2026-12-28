@@ -225,7 +225,7 @@ export const areaNamesByLanguage: Record<'en' | 'nl', Record<CatalogueArea, stri
     bathroom: 'Badkamer',
     'living-spaces': 'Leefruimtes',
     bedrooms: 'Slaapkamers',
-    laundry: 'Was en strijk',
+    laundry: 'Was',
     waste: 'Afval',
     outdoor: 'Buiten',
     pets: 'Huisdieren',
