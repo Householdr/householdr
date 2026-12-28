@@ -157,13 +157,12 @@ export async function takeSummaries(
         : plan.weekStart === week && isSummarised(plan.publishedAt, since, now),
     );
   const last = summarised
-    .map(({ publishedAt }) => publishedAt)
-    .toSorted(Temporal.Instant.compare)
+    .toSorted((a, b) => Temporal.Instant.compare(a.publishedAt, b.publishedAt))
     .at(-1);
   if (!last) return [];
   await tx
     .update(members)
-    .set({ weekSummaryOf: asDate(last), weekSummaryRetryAfter: null })
+    .set({ weekSummaryOf: asDate(last.publishedAt), weekSummaryRetryAfter: null })
     .where(eq(members.id, member));
   const today = householdDate(now, times.timeZone).toString();
   const rows = await tx
