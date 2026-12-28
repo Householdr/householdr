@@ -2,7 +2,8 @@
 
 - **Status:** Accepted; that a flexible task that comes more than once in a plan week can be done any
   time in it (§4, and §3, clarification of 2026-10-13) is superseded by
-  [ADR-0038](0038-tasks-that-come-several-times-a-week.md)
+  [ADR-0038](0038-tasks-that-come-several-times-a-week.md); that a schedule has at most 50 extra dates
+  (§3, clarification of 2026-10-13) is superseded by [ADR-0042](0042-dates-from-a-calendar-file.md)
 - **Date:** 2026-10-03
 - **Deciders:** Jens
 - **Related:** [ADR-0001](0001-domain-model-and-weekly-allocation.md)
@@ -244,6 +245,9 @@ when it was last done*. Template tasks without a natural date default to it.
 - Exception handling makes holiday shifts possible but manual, until calendar import exists.
 
 ## Future: calendar import (optional, long term)
+
+> **Clarification (2026-12-28):** taking the dates from a calendar **file** is decided in
+> [ADR-0042](0042-dates-from-a-calendar-file.md). Following an address stays for later.
 
 Many municipalities, and apps such as Recycle!, publish collection calendars, some as iCal feeds.
 Importing or subscribing to one (with a filter like "summary contains PMD") would remove the yearly
