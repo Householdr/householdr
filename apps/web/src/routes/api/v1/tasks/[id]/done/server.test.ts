@@ -68,9 +68,19 @@ describe('/api/v1/tasks/{id}/done', () => {
     expect([response.status, await response.json()]).toEqual([status, { error }]);
   });
 
-  it('does nothing without a key that works, or with the flag off', async () => {
-    expect((await send('PUT', 'Bearer other')).status).toBe(401);
-    expect((await send('PUT', undefined, false)).status).toBe(404);
-    expect(asked).not.toHaveBeenCalled();
-  });
+  it.each(['PUT', 'DELETE'] as const)(
+    '%s does nothing without a key that works, or with the flag off',
+    async (method) => {
+      const answers = [
+        [await send(method, ''), 401, 'unknown-key'],
+        [await send(method, 'Bearer other'), 401, 'unknown-key'],
+        [await send(method, undefined, false), 404, 'not-found'],
+      ] as const;
+      for (const [response, status, error] of answers) {
+        expect([response.status, await response.json()]).toEqual([status, { error }]);
+        expect(response.headers.get('cache-control')).toBe('no-store');
+      }
+      expect(asked).not.toHaveBeenCalled();
+    },
+  );
 });
