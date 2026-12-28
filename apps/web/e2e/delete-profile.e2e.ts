@@ -78,6 +78,7 @@ for (const javaScriptEnabled of [true, false]) {
         await former.getByRole('link', { name: title }).click();
         await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
         await expect(page.getByText('Sam')).toHaveCount(0);
+        await expect(page.getByText('Everyone in the household')).toHaveCount(alone ? 0 : 1);
         if (javaScriptEnabled) await expectAccessible(page, 'a former member’s');
         await page.getByRole('button', { name: title }).click();
 
