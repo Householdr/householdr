@@ -584,7 +584,7 @@ describe('at the same moment (TEST-10)', () => {
     }
   });
 
-  it('an account is linked, or taken over by the child, but not both', async () => {
+  it('an account is linked, and the child starts taking it over, by their age in the households it then has', async () => {
     const { db } = test.context;
     const context = { ...test.context, logger: recordingLogger(), terms: null };
     for (const first of ['link', 'take over'] as const) {
@@ -616,8 +616,9 @@ describe('at the same moment (TEST-10)', () => {
         expect(await guards(child)).toHaveLength(2);
       } else {
         const results = await queued(child, [taking, linking]);
-        expect(results).toMatchObject([{ ok: true }, refused('not-allowed')]);
-        expect((await second.child())?.accountId).toBeNull();
+        // Until it is the child's own, their guardians link it as before (ADR-0043 §5).
+        expect(results).toMatchObject([{ ok: true }, { ok: true }]);
+        expect((await second.child())?.accountId).toBe(child);
       }
     }
   });

@@ -39,6 +39,8 @@ export interface Jobs {
    * each time zone: carries nothing (ADR-0010 §7, clarification).
    */
   'coming-of-age': Record<string, never>;
+  /** Makes the accounts whose child asked for it 7 days ago their own (ADR-0043 §1). */
+  'take-overs': Record<string, never>;
   /**
    * Forgets when pushes and same-day e-mails took their place in the daily ceiling, two days on:
    * carries nothing (ADR-0014 §4–§5, clarifications).
@@ -157,6 +159,7 @@ const queues: Record<QueueName, Parameters<PgBoss['createQueue']>[1]> = {
   'closed-households': { retryLimit: 0 },
   inactivity: { retryLimit: 0 },
   'coming-of-age': { retryLimit: 0 },
+  'take-overs': { retryLimit: 0 },
   'expired-pushes': { retryLimit: 0 },
   'expired-account-emails': { retryLimit: 0 },
   'expired-security-records': { retryLimit: 0 },
@@ -230,6 +233,8 @@ const schedules: Partial<Record<QueueName, string>> = {
   inactivity: '7 12 * * *',
   // Every hour, just after it begins, so soon after midnight in most time zones.
   'coming-of-age': '3 * * * *',
+  // Every hour, off the full hour and the other jobs: within an hour of the 7 days (ADR-0043 §1).
+  'take-overs': '13 * * * *',
   // Every night, off the other deletions.
   'expired-security-records': '47 4 * * *',
   // Every night, off the other deletions.
