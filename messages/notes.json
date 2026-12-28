@@ -8006,8 +8006,20 @@
     "note": "Under that heading.",
     "needsReview": ["nl"]
   },
+  "access-keys.addresses": {
+    "note": "Under a new key, and above the list of keys. Then come two addresses, each with who it is for.",
+    "needsReview": ["nl"]
+  },
   "access-keys.assistant": {
-    "note": "Under access-keys.intro, for whoever connects an AI assistant (ADR-0026). MCP is the name of a standard, and “bearer token” is what assistants call such a key in their settings, so both stay as they are. {address} is a web address.",
+    "note": "Above the first address (ADR-0026). MCP is the name of a standard, and “bearer token” is what assistants call such a key in their settings, so both stay as they are.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.other-tool": {
+    "note": "Above the second address: for a tool that isn’t an AI assistant, such as a screen in the kitchen.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.docs": {
+    "note": "A link under those addresses, to documentation that is only in English.",
     "needsReview": ["nl"]
   },
   "access-keys.ends": {

@@ -1198,7 +1198,10 @@ describe('the access keys for someone’s own tools (ADR-0025 §2)', () => {
     expect(await keysOf(session)).toEqual({
       list: [],
       max: 5,
-      assistants: 'https://householdr.example.org/mcp',
+      addresses: {
+        assistant: 'https://householdr.example.org/mcp',
+        tool: 'https://householdr.example.org/api/v1',
+      },
     });
     const made = await submit('makeKey', session, { ...screen, mayMark: 'on' }, flags);
     expect(made.returned).toEqual({

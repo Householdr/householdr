@@ -17,7 +17,7 @@
   let {
     keys,
     max,
-    assistants,
+    addresses,
     waitDays,
     confirm,
     locale,
@@ -26,8 +26,8 @@
     keys: { id: string; name: string; mayMark: boolean; madeOn: string; until: string }[];
     /** How many an account can have. */
     max: number;
-    /** The address of the MCP server, for an AI assistant (ADR-0026 §2). */
-    assistants: string;
+    /** Where a tool sends its key: the MCP server (ADR-0026 §2), and the API (ADR-0025 §1). */
+    addresses: { assistant: string; tool: string };
     /** While making one waits after a recovery with a code (ADR-0030 §2). */
     waitDays: number | null;
     /** Whether they confirm it's them first (ADR-0010 §6). */
@@ -65,7 +65,6 @@
   {/key}
   <p role="status" class="empty:hidden">{sent?.ended ? m['access-keys.ended']() : ''}</p>
   <p>{m['access-keys.intro']()}</p>
-  <p class="wrap-break-word">{m['access-keys.assistant']({ address: assistants })}</p>
   <p>{m['access-keys.ends']()}</p>
 
   {#if sent?.secret}
@@ -85,6 +84,30 @@
       </p>
     </div>
   {/if}
+
+  <!-- Beside the new key and the list, as a tool asks for both. -->
+  <div class="flex flex-col gap-2">
+    <p>{m['access-keys.addresses']()}</p>
+    <dl class="flex flex-col gap-2">
+      <div>
+        <dt>{m['access-keys.assistant']()}</dt>
+        <dd class="font-medium wrap-break-word select-all">{addresses.assistant}</dd>
+      </div>
+      <div>
+        <dt>{m['access-keys.other-tool']()}</dt>
+        <dd class="font-medium wrap-break-word select-all">{addresses.tool}</dd>
+      </div>
+    </dl>
+    <!-- In a new tab, as the key above shows only this once. -->
+    <a
+      href="https://github.com/Householdr/householdr/blob/main/docs/api.md"
+      target="_blank"
+      rel="external noopener noreferrer"
+      class="flex min-h-11 items-center self-start underline underline-offset-4"
+    >
+      {m['access-keys.docs']()}
+    </a>
+  </div>
 
   {#if keys.length > 0}
     <ul aria-labelledby="access-keys" class="flex flex-col divide-y rounded-lg border">

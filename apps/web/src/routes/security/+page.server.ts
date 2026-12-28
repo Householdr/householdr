@@ -145,7 +145,10 @@ export const load = (async ({ cookies, locals, url }) => {
     keys: keys && {
       list: keys,
       max: maxAccessKeys,
-      assistants: new URL('/mcp', url.origin).href,
+      addresses: {
+        assistant: new URL('/mcp', url.origin).href,
+        tool: new URL('/api/v1', url.origin).href,
+      },
     },
     passkeys,
     // A managed account's guardians approve its devices (ADR-0010 §7).
