@@ -17,16 +17,16 @@ import {
 } from '@householdr/db';
 import { idleQueue } from '@householdr/db/testing';
 import type { HomePattern } from '@householdr/domain';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { accountOf } from '../accounts/account';
 import { patternColumns } from '../availability/stored-pattern';
+import { completeOccurrence } from '../completions/complete-occurrence';
 import { createHousehold } from '../households/create-household';
 import type { TellingContext } from '../households/closing';
 import type { InvitingContext } from '../households/invitations';
 import { membership, type HouseholdContext } from '../households/membership';
 import { addTask } from '../tasks/add-task';
-import type { Flags } from '../ports';
-import { settableClock, settableFlags } from '../testing';
+import { settableClock } from '../testing';
 import type { PlanContext } from './planning';
 
 // A task's own name, or its template's slug for a copy that follows it (ADR-0016 §6).
@@ -39,7 +39,7 @@ let next = 0;
 /**
  * A household founded by Robin, a head with two factors, with Alex, an adult with an account. Its
  * weeks start on Mondays in `timeZone`; it is past setup from the week of `started`, unless that
- * is null, having started now if `startedNow`. Its flags are at their defaults, but for `released`.
+ * is null, having started now if `startedNow`.
  * The clock reads Thursday 8 October 2026, 10:00 in Brussels.
  */
 export async function plannedHousehold(
@@ -49,13 +49,11 @@ export async function plannedHousehold(
     country = 'BE',
     started = '2026-10-12',
     startedNow = false,
-    released = {},
   }: {
     timeZone?: string;
     country?: string;
     started?: string | null;
     startedNow?: boolean;
-    released?: Parameters<typeof settableFlags>[0];
   } = {},
 ) {
   const account = async (name: string) => {
@@ -101,21 +99,19 @@ export async function plannedHousehold(
     if (started) await tx.update(households).set({ firstPlanWeek: started, startedNow });
   });
   const clock = settableClock(Temporal.Instant.from('2026-10-08T08:00:00Z'));
-  const flags = settableFlags(released);
   const as = async (
     accountId: string,
   ): Promise<HouseholdContext & InvitingContext & TellingContext> => {
     const member = await membership({ db, clock }, accountId, householdId);
     if (!member) throw new Error('Not a member');
     const counterKey = (kind: string, household: string) => `${kind} ${household}`;
-    return { db, clock, flags, queue: idleQueue, householdId, member, counterKey };
+    return { db, clock, queue: idleQueue, householdId, member, counterKey };
   };
   const head = await as(robin);
   const adult = await as(alex);
-  const scheduler: PlanContext & { flags: Flags } = {
+  const scheduler: PlanContext = {
     db,
     clock,
-    flags,
     householdId,
     member: 'scheduler',
   };
@@ -199,6 +195,21 @@ export async function plannedHousehold(
         if (!row) throw new Error('No task');
         return row.id;
       }),
+    /** Robin does all that is open in the plan of `week`, whoever has it. */
+    doEverything: async (week: string) => {
+      const open = await inIt((tx) =>
+        tx
+          .select({ occurrence: occurrences.id })
+          .from(occurrences)
+          .innerJoin(assignments, eq(assignments.occurrenceId, occurrences.id))
+          .innerJoin(plans, eq(plans.id, assignments.planId))
+          .where(and(eq(plans.weekStart, week), eq(occurrences.status, 'open'))),
+      );
+      for (const { occurrence } of open) {
+        const result = await completeOccurrence(head, { occurrence });
+        if (!result.ok) throw new Error(`Not done: ${result.error}`);
+      }
+    },
     /** Plans an absence for a member, both days included. */
     absent: (memberId: string, firstDay: string, lastDay: string) =>
       inIt((tx) => tx.insert(absences).values({ householdId, memberId, firstDay, lastDay })),

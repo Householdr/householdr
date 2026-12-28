@@ -302,10 +302,7 @@ export async function prepareSameDayEmail(
         start: Temporal.PlainDate.from(row.weekStart),
         end: Temporal.PlainDate.from(row.weekEnd),
       };
-    const daysOf =
-      week && context.flags.isOn('tasks-own-days')
-        ? await ownDaysIn(tx, week, timeZone)
-        : () => undefined;
+    const daysOf = week ? await ownDaysIn(tx, week, timeZone) : () => undefined;
     const urgent = sameDayTasks(kind, await tasksOf(tx, row, now, daysOf), {
       now,
       morning,

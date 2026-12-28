@@ -1397,8 +1397,8 @@ export const assignments = pgTable(
     /** Points: the task's minutes times the member's burden (ADR-0001 §5). */
     cost: doublePrecision(),
     /**
-     * Once swapped, the cost it had before its first swap, which is still what the week's settlement
-     * charges, unless everyone owes their part of what was done (ADR-0040 §2): swaps don't change what anyone owes (ADR-0002 §1, §5). Shown to nobody.
+     * Once swapped, the cost it had before its first swap. Settling goes by what was done (ADR-0040
+     * §2), so nothing reads it any more. Shown to nobody.
      */
     chargedCost: doublePrecision(),
     reason: text().$type<Reason>(),

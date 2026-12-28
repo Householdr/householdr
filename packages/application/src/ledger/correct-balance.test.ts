@@ -298,7 +298,9 @@ describe('a correction and the plans (ADR-0002 §3, clarification)', () => {
     const h = await withDishes();
     await drafted(h, week1);
     await publishPlan(h.scheduler, { week: week1 });
-    h.clock.advance({ hours: 11 * 24 });
+    h.clock.advance({ hours: 4 * 24 });
+    await h.doEverything(week1);
+    h.clock.advance({ hours: 7 * 24 });
     const confirmed = await checked(h.head, filled(h.alex));
     let both!: Promise<unknown[]>;
     // Both wait for the household, the settlement first.

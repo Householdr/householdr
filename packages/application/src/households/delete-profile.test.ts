@@ -420,6 +420,7 @@ describe('deleteProfile (ADR-0012 §6)', () => {
     ] as const) {
       const h = await started(share === undefined ? {} : { share });
       expect(await deleteProfile(recently(h.head), { member: h.kim })).toEqual({ ok: true });
+      await h.doEverything(thisWeek);
       h.clock.advance({ hours: 5 * 24 });
       await settlePlanWeek(h.scheduler, { week: thisWeek });
       const entries = await h.inIt((tx) => tx.select().from(ledgerEntries));
@@ -427,7 +428,7 @@ describe('deleteProfile (ADR-0012 §6)', () => {
       // Kim was there from Monday to Thursday 10:00, 82 of the week's 168 hours.
       const hours = (82 * percent) / 100;
       expect(change.get(h.kim)).toBeCloseTo((-700 * hours) / (168 + 168 + hours), 6);
-      expect(change.get(h.robin)).toBeCloseTo((-700 * 168) / (168 + 168 + hours), 6);
+      expect(change.get(h.robin)).toBeCloseTo((700 * (168 + hours)) / (168 + 168 + hours), 6);
     }
   });
 
@@ -477,6 +478,7 @@ describe('deleteProfile (ADR-0012 §6)', () => {
     ) => {
       const h = await started();
       expect(await end(recently(h.head), { member: h.kim })).toEqual({ ok: true });
+      await h.doEverything(thisWeek);
       h.clock.advance({ hours: 5 * 24 });
       expect(await settlePlanWeek(h.scheduler, { week: thisWeek })).toMatchObject({
         settled: true,
@@ -655,6 +657,7 @@ describe('deleteProfileByOperator, for whoever objects (ADR-0012 §6, clarificat
       const open = await h.inIt((tx) =>
         tx.select().from(assignments).where(eq(assignments.memberId, h.kim)),
       );
+      await h.doEverything(thisWeek);
       h.clock.advance({ hours: 5 * 24 });
       await settlePlanWeek(h.scheduler, { week: thisWeek });
       const entries = await h.inIt((tx) => tx.select().from(ledgerEntries));

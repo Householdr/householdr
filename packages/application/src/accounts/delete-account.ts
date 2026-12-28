@@ -30,7 +30,7 @@ import {
 } from '../households/guardians';
 import { startYearOf } from '../households/parental-consent';
 import type { AccountContext } from '../notifications/preferences';
-import type { Clock, Flags } from '../ports';
+import type { Clock } from '../ports';
 import { canForGuarded, canForOwnAccount } from './account';
 import { recoveryWait, type MayWait, type RecoveryWaits } from './recovery-wait';
 import { accountWish, requestStands } from './guardian-requests';
@@ -53,8 +53,6 @@ interface DeletionContext extends AccountContext, MayWait {
 }
 
 interface DeletingContext extends DeletionContext, TellingContext {
-  /** For what becomes of the tasks they leave (ADR-0005 §4). */
-  flags?: Flags;
   /**
    * Drops the account's e-mails and links that wait, and holds the account until `tx` ends, unless
    * it is gone already, or the session that asks has ended. Signing in is the authentication
@@ -399,12 +397,12 @@ async function erase(
   context: DeletingContext,
   { showsName, expected }: { showsName: boolean; expected: string | null },
 ) {
-  const { account, clock, queue, flags, holdAccount } = context;
+  const { account, clock, queue, holdAccount } = context;
   const ids = await householdsOf(tx, account);
   const effects: Effect[] = [];
   for (const id of ids) {
     const effect = await inHousehold(tx, id, (own) =>
-      endIn(own, { householdId: id, clock, queue, flags }, account, showsName),
+      endIn(own, { householdId: id, clock, queue }, account, showsName),
     );
     if (effect) effects.push(effect);
   }
@@ -455,7 +453,7 @@ async function erase(
  */
 async function endIn(
   tx: Transaction,
-  household: { householdId: string; clock: Clock; flags: Flags | undefined } & TellingContext,
+  household: { householdId: string; clock: Clock } & TellingContext,
   account: string,
   showsName: boolean,
 ): Promise<Effect | null> {

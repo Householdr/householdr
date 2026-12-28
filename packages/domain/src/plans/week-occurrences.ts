@@ -60,11 +60,6 @@ export interface WeekInput {
    * still to come has none.
    */
   now?: Temporal.Instant;
-  /**
-   * Whether a task without set times that comes more than once in the week belongs to its own days
-   * each time (ADR-0038).
-   */
-  ownDays?: boolean;
 }
 
 export interface WeekOccurrences {
@@ -148,7 +143,7 @@ export function weekOccurrences(input: WeekInput): WeekOccurrences {
     } else if (r.kind === 'schedule') {
       // The dates on days already gone aren't planned, but do count for which days are whose.
       const all = occurrences(r.schedule, r.timing, start, end.subtract({ days: 1 }), calendar);
-      const dates = input.ownDays && r.timing.kind === 'flexible' ? all.map((o) => o.date) : [];
+      const dates = r.timing.kind === 'flexible' ? all.map((o) => o.date) : [];
       for (const o of all) {
         if (Temporal.PlainDate.compare(o.date, firstDay) < 0) continue;
         const days = ownDays(o.date, dates, { start, end }, calendar.timeZone);

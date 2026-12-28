@@ -158,6 +158,7 @@ describe('deleteFormerNames (ADR-0012 §5, clarification)', () => {
       ok: true,
     });
     expect(await deleteFormerNames(work(h))).toBe(1);
+    await h.doEverything(week);
     h.clock.advance({ hours: 5 * 24 });
     await settlePlanWeek(h.scheduler, { week });
     const entries = await h.inIt((tx) => tx.select().from(ledgerEntries));

@@ -7,6 +7,7 @@ import {
   comparisons,
   ledgerEntries,
   members,
+  occurrences,
   unavailabilities,
   type Database,
   type Transaction,
@@ -27,7 +28,6 @@ import { proposeSwap } from '../plans/swaps';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
 import { viewPlan } from '../plans/view-plan';
 import { changeShare } from '../shares/shares';
-import { settableFlags } from '../testing';
 import { householdActivity } from './activity';
 import { managedTestAccount } from '../testing';
 import { endOwnMembership } from './end-own-membership';
@@ -141,20 +141,13 @@ describe('leaveHousehold (ADR-0005 §4, ADR-0018 §2)', () => {
       // Saturday's dishes have to be done on Saturday; Friday's had to be done by this morning.
       const friday = rows.find((row) => row.date === '2026-10-09');
       if (!saturday || !friday) throw new Error('No dishes');
-      await tx
-        .update(assignments)
-        .set({
-          windowStart: new Date('2026-10-09T22:00:00Z'),
-          windowEnd: new Date('2026-10-10T22:00:00Z'),
-        })
-        .where(eq(assignments.occurrenceId, saturday.occurrence));
-      await tx
-        .update(assignments)
-        .set({
-          windowStart: new Date('2026-10-07T22:00:00Z'),
-          windowEnd: new Date('2026-10-08T06:00:00Z'),
-        })
-        .where(eq(assignments.occurrenceId, friday.occurrence));
+      const fixed = async (occurrence: string, windowStart: string, windowEnd: string) => {
+        const set = { windowStart: new Date(windowStart), windowEnd: new Date(windowEnd) };
+        await tx.update(occurrences).set(set).where(eq(occurrences.id, occurrence));
+        await tx.update(assignments).set(set).where(eq(assignments.occurrenceId, occurrence));
+      };
+      await fixed(saturday.occurrence, '2026-10-09T22:00:00Z', '2026-10-10T22:00:00Z');
+      await fixed(friday.occurrence, '2026-10-07T22:00:00Z', '2026-10-08T06:00:00Z');
     });
     expect(await leave(h.adult)).toEqual({ ok: true });
     expect(await whoHas(h)).toEqual([
@@ -190,9 +183,10 @@ describe('leaveHousehold (ADR-0005 §4, ADR-0018 §2)', () => {
     }
   });
 
-  it('counts their fair portion of the week up to the moment they left', async () => {
+  it('counts their fair portion of what was done, up to the moment they left (ADR-0040 §2)', async () => {
     const h = await published();
     expect(await leave(h.adult)).toEqual({ ok: true });
+    await h.doEverything(thisWeek);
     h.clock.advance({ hours: 96 });
     expect(await settlePlanWeek(h.scheduler, { week: thisWeek })).toEqual({
       ok: true,
@@ -205,25 +199,9 @@ describe('leaveHousehold (ADR-0005 §4, ADR-0018 §2)', () => {
     );
     const change = new Map(entries.map((e) => [e.member, e.change]));
     // The plan is for Thursday on, 96 hours, all at home; Alex was there for 11 of them, Robin for
-    // all, and nobody did the 80 points of dishes yet.
+    // all, who did the 80 points of dishes.
     expect(change.get(h.alex)).toBeCloseTo((-80 * 11) / 107, 6);
-    expect(change.get(h.robin)).toBeCloseTo((-80 * 96) / 107, 6);
-  });
-
-  it('counts their portion of what was done, which the others share (ADR-0040 §2)', async () => {
-    const h = await published();
-    const open = (await h.plan(thisWeek))?.rows.find((row) => row.status === 'open');
-    const logged = await completeOccurrence(h.head, { occurrence: open?.occurrence });
-    expect(logged).toMatchObject({ ok: true });
-    expect(await leave(h.adult)).toEqual({ ok: true });
-    h.clock.advance({ hours: 96 });
-    const flags = settableFlags({ 'owed-by-done': true });
-    await settlePlanWeek({ ...h.scheduler, flags }, { week: thisWeek });
-    const entries = await h.inIt((tx) => tx.select().from(ledgerEntries));
-    const change = new Map(entries.map((e) => [e.memberId, e.change]));
-    // One of the dishes of 20 points; Alex was there for 11 of the 107 hours of both.
-    expect(change.get(h.alex)).toBeCloseTo((-20 * 11) / 107, 6);
-    expect(change.get(h.robin)).toBeCloseTo((20 * 11) / 107, 6);
+    expect(change.get(h.robin)).toBeCloseTo((80 * 11) / 107, 6);
   });
 
   it('counts that portion by the share they had, one set before the start too (ADR-0002 §1)', async () => {
@@ -236,13 +214,14 @@ describe('leaveHousehold (ADR-0005 §4, ADR-0018 §2)', () => {
       // As set during setup: on the member alone, without a change to a share kept.
       await h.share(h.alex, 25);
       expect(await end(h)).toEqual({ ok: true });
+      await h.doEverything(thisWeek);
       h.clock.advance({ hours: 96 });
       await settlePlanWeek(h.scheduler, { week: thisWeek });
       const entries = await h.inIt((tx) => tx.select().from(ledgerEntries));
       const change = new Map(entries.map((e) => [e.memberId, e.change]));
       // A quarter of the 11 hours Alex was there, and all of Robin's 96.
       expect(change.get(h.alex)).toBeCloseTo((-80 * 2.75) / 98.75, 6);
-      expect(change.get(h.robin)).toBeCloseTo((-80 * 96) / 98.75, 6);
+      expect(change.get(h.robin)).toBeCloseTo((80 * 2.75) / 98.75, 6);
     }
   });
 
@@ -253,6 +232,7 @@ describe('leaveHousehold (ADR-0005 §4, ADR-0018 §2)', () => {
     const changed = await changeShare(h.head, { member: h.alex, percent: 80, version: 1 });
     expect(changed).toMatchObject({ ok: true });
     expect(await leave(h.adult)).toEqual({ ok: true });
+    await h.doEverything(thisWeek);
     h.clock.advance({ hours: 96 });
     await settlePlanWeek(h.scheduler, { week: thisWeek });
     const entries = await h.inIt((tx) => tx.select().from(ledgerEntries));

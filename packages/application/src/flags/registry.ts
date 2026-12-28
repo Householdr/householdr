@@ -112,27 +112,6 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
-  'tasks-own-days': {
-    kind: 'release',
-    description:
-      'A task without set times that comes more than once in a plan week is each time for the days from its date until the next one: they decide who can get it, what “I can’t today” moves and what the household’s time away skips (ADR-0038).',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
-  'not-three-times': {
-    kind: 'release',
-    description:
-      'Nobody gets a task that comes once in a plan three times in a row, if someone else can do it, instead of the penalty for having had it last week (ADR-0040 §1).',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
-  'owed-by-done': {
-    kind: 'release',
-    description:
-      'Settling a week by what was done instead of what was planned, so its changes add up to zero, and the sentence about that on the balances page (ADR-0040 §2). Each week is settled once, by what the flag says then, and stays as it was settled.',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
 } as const satisfies Record<string, Flag>;
 
 export type FlagKey = keyof typeof flags;
