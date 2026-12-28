@@ -18,12 +18,15 @@ export type FinishableStep = (typeof finishableSteps)[number];
 export interface SetupTasks {
   /** Whether any of its tasks usually follows an outside calendar, which step 5 is for. */
   calendar: boolean;
+  /** Whether it is a household of one, with nobody to divide them with (ADR-0036 §2). */
+  alone: boolean;
 }
 
 const steps: readonly SetupStep[] = [2, 3, 4, 5, 6, 7];
 
-/** Step 5 is passed over without a task it is for. */
-const has = (step: SetupStep, { calendar }: SetupTasks) => step !== 5 || calendar;
+/** Step 5 is passed over without a task it is for, and step 6 without anyone else to do them. */
+const has = (step: SetupStep, { calendar, alone }: SetupTasks) =>
+  (step !== 5 || calendar) && (step !== 6 || !alone);
 
 /** The step that comes before `step`, if a head can go back to one: step 1 is done only once. */
 export const stepBefore = (step: SetupStep, tasks: SetupTasks): SetupStep | undefined =>

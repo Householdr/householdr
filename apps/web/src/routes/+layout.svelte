@@ -28,7 +28,7 @@
 <!-- As high as the window, so that the menu is at the bottom of a short page too. -->
 <div class={[menu.household && 'flex min-h-dvh flex-col']}>
   {#if menu.household}
-    <Menu household={menu.household} path={menu.path} />
+    <Menu household={menu.household} alone={menu.alone} path={menu.path} />
   {/if}
 
   {@render children()}

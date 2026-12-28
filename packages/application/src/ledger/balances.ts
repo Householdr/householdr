@@ -9,16 +9,11 @@ import {
   type RebalancePreset,
   type Role,
 } from '@householdr/domain';
-import { asc, desc, eq, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
+import { desc, eq, isNull, lt, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { HouseholdContext } from '../households/context';
-import {
-  isCurrentMember,
-  isDeletableFormer,
-  named,
-  shownName,
-  type Named,
-} from '../households/former-members';
+import { isCurrentMember, named, shownName, type Named } from '../households/former-members';
+import { formerMembersOf, type FormerMember } from '../households/view-former-members';
 import { planningOf } from '../plans/planning';
 
 /**
@@ -90,14 +85,7 @@ export interface MemberBalance {
  * A former member's frozen balance and its history (ADR-0005 §4, clarification): by name if they
  * chose it, or none, for "Former member" (ADR-0018 §2, clarification).
  */
-type FormerMemberBalance = Named &
-  Omit<MemberBalance, 'id' | 'name'> & {
-    /**
-     * The profile the viewer may delete: for a head, that of someone who never had an account; null
-     * for everyone else, as a member without a name has no id here (ADR-0012 §6, clarification).
-     */
-    deletes: string | null;
-  };
+type FormerMemberBalance = FormerMember & Omit<MemberBalance, 'id' | 'name'>;
 
 type HouseholdBalancesResult =
   | {
@@ -145,16 +133,7 @@ export async function householdBalances(
       .from(members)
       .where(isCurrentMember);
     people.sort((a, b) => roleOrder[a.role] - roleOrder[b.role] || a.name.localeCompare(b.name));
-    const former = await tx
-      .select({
-        id: members.id,
-        name: shownName(),
-        role: members.role,
-        neverHadAccount: sql<boolean>`${isDeletableFormer}`,
-      })
-      .from(members)
-      .where(isNotNull(members.leftAt))
-      .orderBy(desc(members.leftAt), asc(members.id));
+    const former = await formerMembersOf(tx, context.member);
     const balances = await balancesOf(tx);
     const by = alias(members, 'by');
     const entries = await tx
@@ -209,15 +188,7 @@ export async function householdBalances(
       mayCorrect: firstWeek !== undefined && can(context.member, { action: 'ledger.correct' }),
       members: people.map(({ id, name }) => ({ id, name, ...balanceOf(id) })),
       // After the current members, frozen, each theirs alone (ADR-0005 §4, clarifications).
-      former: former.map(({ neverHadAccount, role, ...member }) => {
-        const profile = { id: member.id, role, hasAccount: false, twoFactor: false };
-        const mayDelete = can(context.member, { action: 'profile.delete', member: profile });
-        return {
-          ...named(member),
-          deletes: neverHadAccount && mayDelete ? member.id : null,
-          ...balanceOf(member.id),
-        };
-      }),
+      former: former.map(([id, member]) => ({ ...member, ...balanceOf(id) })),
     };
   });
 }

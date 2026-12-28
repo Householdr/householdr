@@ -17,7 +17,7 @@ import { leaveHousehold, leaveOptions } from '../households/leave';
 import { draftPlan } from '../plans/draft-plan';
 import { publishPlan } from '../plans/publish-plan';
 import { plannedHousehold } from '../plans/testing';
-import { lockWaits } from '../testing';
+import { lockWaits, settableFlags } from '../testing';
 import { comparisonGame } from './comparison-game';
 import { feedbackAsked, giveFeedback } from './feedback';
 import { householdBurdens } from './household-burdens';
@@ -108,6 +108,15 @@ describe('feedbackAsked (ADR-0003 §3b, clarification)', () => {
     expect(await feedbackAsked(h.adult, completion)).toBe(true);
     expect(await feedbackAsked(h.head, completion)).toBe(false);
     expect(await feedbackAsked(h.adult, await done(h, h.adult, { drawn: false }))).toBe(false);
+  });
+
+  it('asks nothing of someone alone (ADR-0036 §2)', async () => {
+    const h = await household();
+    const completion = await done(h, h.adult);
+    await h.inIt((tx) => tx.delete(members).where(eq(members.id, h.robin)));
+    const flags = settableFlags({ 'household-of-one': true });
+    expect(await feedbackAsked({ ...h.adult, flags }, completion)).toBe(false);
+    expect(await feedbackAsked(h.adult, completion)).toBe(true);
   });
 
   it('asks each only about what they logged themselves', async () => {

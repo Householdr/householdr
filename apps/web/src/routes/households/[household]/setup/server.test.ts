@@ -87,7 +87,7 @@ describe('setting up a household, step by step (ADR-0007 §2, clarification)', (
     expect(await shown(locals)).toEqual({
       alone: false,
       menu: false,
-      setup: { next: 7, tasks: { calendar: false } },
+      setup: { next: 7, tasks: { calendar: false, alone: false } },
     });
   });
 

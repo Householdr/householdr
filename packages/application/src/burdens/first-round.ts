@@ -11,6 +11,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import * as v from 'valibot';
 import type { HouseholdContext } from '../households/context';
 import { isCurrentMember } from '../households/former-members';
+import { onlyMemberOf } from '../households/household-of-one';
 import type { Random } from '../ports';
 import { justTheName } from '../tasks/task-name';
 import { comparisonAnswer } from './answer-comparison';
@@ -72,6 +73,10 @@ export async function firstRounds(
     return { offered: false, children: [] };
   }
   return inHousehold(context.db, context.householdId, async (tx) => {
+    // Offered once there is someone to divide with (ADR-0036 §5).
+    if ((await onlyMemberOf(tx, context.flags)) !== undefined) {
+      return { offered: false, children: [] };
+    }
     const { next } = await roundOf(tx, context, self.id);
     const profiles = await tx.select(playerColumns).from(members).where(isCurrentMember);
     const children: ChildRound[] = [];
