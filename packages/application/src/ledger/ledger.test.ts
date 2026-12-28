@@ -513,7 +513,7 @@ describe('settling a week with a swap (ADR-0002 §1, §5)', () => {
     return { Alex: difference('Alex'), Robin: difference('Robin'), Sam: difference('Sam') };
   };
 
-  /** What the bins cost whoever has them, and what they are charged at if not that. */
+  /** What the bins cost whoever has them, and what they cost before their first swap, if any. */
   const costs = async (h: Three) => {
     const [row] = await h.inIt((tx) =>
       tx
@@ -540,7 +540,7 @@ describe('settling a week with a swap (ADR-0002 §1, §5)', () => {
     expect(shown).toEqual({ by: -20, answering: wholePoints(cost ?? 0) });
   });
 
-  it('charges what the plan gave, also once it is swapped on', async () => {
+  it('changes the balances of who had it first and who has it last, once it is swapped on', async () => {
     const h = await threeOfThem();
     const changed = await changedBy(h, async () => {
       await handedOff(h, h.bins.id, h.alex, h.robin);
@@ -552,7 +552,7 @@ describe('settling a week with a swap (ADR-0002 §1, §5)', () => {
     expect(changed.Sam).toBeCloseTo(20, 9);
   });
 
-  it('charges whoever a head moves it to after a swap at their own cost', async () => {
+  it('counts at their own cost for whoever a head moves it to after a swap', async () => {
     const h = await threeOfThem();
     await handedOff(h, h.bins.id, h.alex, h.robin);
     expect(await costs(h)).toMatchObject({ charged: 20 });
@@ -572,7 +572,7 @@ describe('settling a week with a swap (ADR-0002 §1, §5)', () => {
     expect(await costs(h)).toEqual({ cost: 20, charged: null });
   });
 
-  it('charges whoever gets it when who swapped it in can’t today at their own cost', async () => {
+  it('counts at their own cost for whoever gets it when who swapped it in can’t today', async () => {
     const h = await threeOfThem();
     await handedOff(h, h.bins.id, h.alex, h.robin);
     expect(await reportUnavailable(h.head, { member: h.robin, lastDay: '2026-10-18' })).toEqual({

@@ -38,7 +38,7 @@ let next = 0;
 /**
  * A household founded by Robin, a head with two factors, with Alex, an adult with an account. Its
  * weeks start on Mondays in `timeZone`; it is past setup from the week of `started`, unless that
- * is null, having started now if `startedNow`. Its flags are at their defaults.
+ * is null, having started now if `startedNow`.
  * The clock reads Thursday 8 October 2026, 10:00 in Brussels.
  */
 export async function plannedHousehold(
