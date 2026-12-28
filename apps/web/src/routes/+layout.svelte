@@ -33,8 +33,8 @@
     <Menu household={menu.household} alone={menu.alone} path={menu.path} />
   {/if}
 
-  {#if data.becomesOwnOn}
-    <TakingOver day={data.becomesOwnOn} locale={data.locale} />
+  {#if data.becomesOwn}
+    <TakingOver {...data.becomesOwn} locale={data.locale} />
   {:else if data.becomesOwnNoMore}
     <TakeOverEnded />
   {/if}
