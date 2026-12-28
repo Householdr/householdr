@@ -39,10 +39,13 @@ export const unwarned = { warningQueuedOn: null, deletionDay: null };
 
 const asDate = (instant: Temporal.Instant) => new Date(instant.epochMilliseconds);
 
+/** The number the operator files a case under: never a name or an address (SEC-3). */
+export const caseNumber = v.pipe(v.string(), v.regex(/^[A-Za-z0-9-]{1,40}$/));
+
 /** What the operator's command to suspend an account takes (CODE-12). */
 const suspending = v.object({
   reason: v.picklist(suspensionReasons),
-  caseNumber: v.pipe(v.string(), v.regex(/^[A-Za-z0-9-]{1,40}$/)),
+  caseNumber,
 });
 
 interface SuspensionContext {

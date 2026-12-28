@@ -186,8 +186,7 @@ export function queueAccountEmail(
     | 'child-inactive'
     | 'child-took-over'
     | 'child-takes-over'
-    | 'take-over-started'
-    | 'take-over-ended'
+    | ToNewAddress
     | GuardianEmailKind
   >,
 ) {
@@ -207,14 +206,18 @@ export function queueEmailChangedEmail(
   return queueEmail(tx, queue, { kind: 'email-changed', accountId, email: previous });
 }
 
+/** What only the new address of a child who takes their account over is told. */
+type ToNewAddress = Extract<AccountEmailKind, `take-over-${string}`>;
+
 /**
  * Queues what the new address of a child who takes `accountId` over is told, inside `tx`: that it
- * started, or that it ended (ADR-0043 §4). The account doesn't have that address yet.
+ * started, is being checked, goes ahead after that, or ended (ADR-0043 §4). The account doesn't have
+ * that address yet.
  */
 export function queueTakeOverEmail(
   tx: Transaction,
   queue: JobQueue,
-  kind: 'take-over-started' | 'take-over-ended',
+  kind: ToNewAddress,
   { accountId, email }: { accountId: string; email: string },
 ) {
   return queueEmail(tx, queue, { kind, accountId, email });
@@ -300,6 +303,11 @@ export async function prepareAccountEmail(
     return address ? startedEmail(context, { id, accountId, email: address, culture }) : null;
   }
   if (kind === 'take-over-ended') return address ? { kind, to: address, culture } : null;
+  if (kind === 'take-over-checking' || kind === 'take-over-goes-ahead') {
+    // Not once it ended.
+    const open = await takeOverStarted(context.db, accountId);
+    return address && open ? { kind, to: address, culture } : null;
+  }
   // Nor to a managed one, which has no address of its own (ADR-0010 §7, clarification).
   if (!to) return null;
   const about = { kind, address, accountId, to, culture, household, child, birthDate };
@@ -320,10 +328,7 @@ async function emailToAccount(
     child,
     birthDate,
   }: {
-    kind: Exclude<
-      AccountEmailKind,
-      'sign-up' | 'email-change' | 'take-over-started' | 'take-over-ended'
-    >;
+    kind: Exclude<AccountEmailKind, 'sign-up' | 'email-change' | ToNewAddress>;
     address: string | null;
     accountId: string;
     to: string;
@@ -390,6 +395,8 @@ const isGuardianEmail = (kind: AccountEmailKind): kind is GuardianEmailKind =>
   kind === 'guardian-joined' ||
   kind === 'guardian-left' ||
   kind === 'child-take-over-ended' ||
+  kind === 'child-take-over-checking' ||
+  kind === 'child-take-over-goes-ahead' ||
   (kind !== 'child-removed' && guardianEmails.has(kind));
 
 /**
@@ -411,7 +418,11 @@ export async function passToGuardians(
         and(
           eq(accountEmails.id, id),
           inArray(accountEmails.accountId, managed),
-          notInArray(accountEmails.kind, ['email-change', 'take-over-started', 'take-over-ended']),
+          notInArray(accountEmails.kind, [
+            'email-change',
+            ...(['take-over-started', 'take-over-ended'] as const),
+            ...(['take-over-checking', 'take-over-goes-ahead'] as const),
+          ]),
         ),
       )
       .returning({ kind: accountEmails.kind, child: accountEmails.accountId });
@@ -610,9 +621,14 @@ function startedEmail(
   });
 }
 
-/** The e-mails with a link to stop taking `accountId` over that aren't sent yet. */
+/** The e-mails to the new address about taking `accountId` over, while it is open, not sent yet. */
 const startedEmailsOf = (accountId: string) =>
-  and(eq(accountEmails.accountId, accountId), eq(accountEmails.kind, 'take-over-started'));
+  and(
+    eq(accountEmails.accountId, accountId),
+    inArray(accountEmails.kind, [
+      ...(['take-over-started', 'take-over-checking', 'take-over-goes-ahead'] as const),
+    ]),
+  );
 
 /** Holds those e-mails until `tx` ends, as ending it takes them before the links (`holds.ts`). */
 export async function holdStartedEmails(tx: Transaction, accountId: string) {

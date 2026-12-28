@@ -54,10 +54,33 @@
   </h1>
   <p role="status" class="empty:-mb-6">{children.statusOf() || children.statusOf('requests')}</p>
 
-  {#each data.takingOver as { id, name, day } (id)}
-    <p class="rounded-lg border p-4 wrap-anywhere">
-      {m['children.taking-over']({ name, day: dayText(day, data.locale) })}
-    </p>
+  {#each data.takingOver as { id, name, day, state } (id)}
+    <div class="flex flex-col gap-4 rounded-lg border p-4 wrap-anywhere">
+      <p id="taking-over-{id}">
+        {state === 'checking'
+          ? m['children.taking-over-checking']({ name })
+          : m['children.taking-over']({ name, day: dayText(day, data.locale) })}
+      </p>
+      {#if state === 'approved'}
+        <p>{m['children.taking-over-checked']({ name })}</p>
+      {:else if state === 'open'}
+        <!-- No veto: it has the operator check it with the child (ADR-0043 §3). -->
+        <form method="POST" action="?/reportTakeOver" class="flex flex-col gap-2" use:enhance>
+          <input type="hidden" name="child" value={id} />
+          <Button
+            type="submit"
+            variant="outline"
+            aria-describedby="taking-over-{id} report-{id}"
+            class="h-auto min-h-11 self-start whitespace-normal"
+          >
+            {m['children.report']()}
+          </Button>
+          <p id="report-{id}" class="text-sm text-muted-foreground">
+            {m['children.report-hint']()}
+          </p>
+        </form>
+      {/if}
+    </div>
   {/each}
 
   {#if data.requests.length > 0}

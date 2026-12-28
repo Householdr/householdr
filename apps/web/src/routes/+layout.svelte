@@ -32,8 +32,8 @@
     <Menu household={menu.household} path={menu.path} />
   {/if}
 
-  {#if data.becomesOwnOn}
-    <TakingOver day={data.becomesOwnOn} locale={data.locale} />
+  {#if data.becomesOwn}
+    <TakingOver {...data.becomesOwn} locale={data.locale} />
   {/if}
 
   {@render children()}

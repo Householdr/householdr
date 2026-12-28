@@ -317,6 +317,12 @@ describe('accountPushContent (ADR-0014 §2, clarification)', () => {
       path: '/children',
     });
     expect(said('child-take-over-ended')).toMatchObject({ path: '/children' });
+    // Neither says why (§3).
+    for (const kind of ['take-over-checking', 'take-over-goes-ahead'] as const) {
+      expect(said(kind)).toMatchObject({ path: '/security#take-over' });
+      expect(said(`child-${kind}`)).toMatchObject({ path: '/children' });
+    }
+    expect(said('take-over-checking').body).toContain('being checked with you');
   });
 
   it('says it in the guardian’s language (ADR-0014 §6)', () => {

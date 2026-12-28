@@ -135,8 +135,28 @@ describe('the devices of a guardian’s children', () => {
        values ($1, 'mia@example.org', '2026-10-08T10:00:00Z')`,
       [theirs],
     );
-    const takingOver = [{ id: theirs, name: 'Mia', day: '2026-10-15' }];
+    const takingOver = [{ id: theirs, name: 'Mia', day: '2026-10-15', state: 'open' }];
     expect(await given(load, pending)).toMatchObject({ ...waiting, takingOver });
+    // And each of them, but nobody else, has it checked, also without two factors.
+    const report = (as: Parameters<typeof given>[1], of = theirs) =>
+      given(actions.reportTakeOver, as, { child: of });
+    expect(await report(other)).toBe(403);
+    expect(await report(pending, 'nobody')).toBe(403);
+    expect(await report(pending)).toEqual({ done: 'take-over-reported' });
+    expect(await given(load, pending)).toMatchObject({
+      takingOver: [{ id: theirs, state: 'checking' }],
+    });
+    await context.db.$client.query(
+      'update auth.take_overs set approved_at = reported_at where account_id = $1',
+      [theirs],
+    );
+    expect(await report(pending)).toMatchObject({
+      ...{ status: 409, data: { done: 'take-over-checked' } },
+    });
+    await context.db.$client.query('delete from auth.take_overs where account_id = $1', [theirs]);
+    expect(await report(pending)).toMatchObject({
+      ...{ status: 409, data: { done: 'take-over-not-open' } },
+    });
   });
 
   it('come with what the guardians decide together, to answer or withdraw (ADR-0033)', async () => {

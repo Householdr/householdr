@@ -35,7 +35,7 @@ describe('the layout data', () => {
       signOut: false,
       mayChangeChild: false,
       childrenStay: false,
-      becomesOwnOn: null,
+      becomesOwn: null,
     });
   });
 
@@ -83,8 +83,8 @@ describe('the layout data', () => {
     const taking = { ...session, accountId: child, managed: true };
     const released = { ...flags, 'children-accounts': true };
     const said = async (route: string, as: object = taking, on: object = released) =>
-      ((await loaded({ flags: on, session: as }, route)) as { becomesOwnOn: string | null })
-        .becomesOwnOn;
+      ((await loaded({ flags: on, session: as }, route)) as { becomesOwn: object | null })
+        .becomesOwn;
     expect(await said('/')).toBeNull();
     await db.$client.query(
       `insert into auth.take_overs (account_id, email, started_at)
@@ -92,7 +92,7 @@ describe('the layout data', () => {
       [child],
     );
     for (const route of ['/', '/households/[household]/plan', '/paused'])
-      expect(await said(route), route).toBe('2026-10-15');
+      expect(await said(route), route).toEqual({ day: '2026-10-15', state: 'open' });
     expect(await said('/security')).toBeNull();
     // Only the child themselves, and not before it is released (CODE-20).
     expect(await said('/', session)).toBeNull();

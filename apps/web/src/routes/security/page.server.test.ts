@@ -1179,7 +1179,10 @@ describe('a child who takes over their account on the security page (ADR-0010 §
       [session.accountId],
     );
     const page = await loadFor({ session, flags: released });
-    expect(page).toMatchObject({ becomesOwnOn: '2026-10-15', takeOver: null });
+    expect(page).toMatchObject({
+      becomesOwn: { day: '2026-10-15', state: 'open' },
+      takeOver: null,
+    });
     expect(JSON.stringify(page)).not.toContain('mia-to-be');
     const again = (await submit('takeOver', session, { email: 'other@example.org' }, released))
       .returned;
@@ -1188,9 +1191,30 @@ describe('a child who takes over their account on the security page (ADR-0010 §
     expect(await stop()).toEqual({ takeOver: 'stopped' });
     expect(await stop()).toEqual({ takeOver: 'not-open' });
     expect(await loadFor({ session, flags: released })).toMatchObject({
-      becomesOwnOn: null,
+      becomesOwn: null,
       takeOver: { by: 'child' },
     });
+  });
+
+  it('says that it is being checked, and stops it only until that is done (ADR-0043 §2, §3)', async () => {
+    const session = await child();
+    const { db } = test.context;
+    await db.$client.query(
+      `insert into auth.take_overs (account_id, email, started_at, reported_at)
+       values ($1, 'mia-checked@example.org', '2026-10-08T10:00:00Z', '2026-10-08T10:00:00Z')`,
+      [session.accountId],
+    );
+    const shown = () => loadFor({ session, flags: released });
+    expect(await shown()).toMatchObject({ becomesOwn: { state: 'checking' }, takeOver: null });
+    await db.$client.query(
+      'update auth.take_overs set approved_at = reported_at where account_id = $1',
+      [session.accountId],
+    );
+    const approved = { becomesOwn: { day: '2026-10-15', state: 'approved' } };
+    expect(await shown()).toMatchObject(approved);
+    const { returned } = await submit('stopTakeOver', session, {}, released);
+    expect(returned).toEqual({ takeOver: 'only-link' });
+    expect(await shown()).toMatchObject(approved);
   });
 
   it('asks for a passkey once the approval is over 10 minutes old (ADR-0028 §3)', async () => {

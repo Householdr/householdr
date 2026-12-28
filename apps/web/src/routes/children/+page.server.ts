@@ -3,7 +3,7 @@ import {
   guardiansFor,
   isLastGuardian,
   managedChildrenOf,
-  takesOverOn,
+  openTakeOver,
   withdrawRequest,
 } from '@householdr/application';
 import {
@@ -11,6 +11,7 @@ import {
   guardedChildren,
   offersTwoFactor,
   removeChildsPasskey,
+  reportTakeOver,
   signOutChildsDevice,
   type GuardedChangeResult,
 } from '@householdr/auth';
@@ -44,8 +45,8 @@ export const load = (async ({ locals, url }) => {
   // in, whatever else they can't do for now (ADR-0043 §3).
   const takingOver = [];
   for (const { id, name } of guarded) {
-    const day = await takesOverOn(context.db, id);
-    if (day) takingOver.push({ id, name, day });
+    const open = await openTakeOver(context.db, id);
+    if (open) takingOver.push({ id, name, ...open });
   }
   const waitDays = await recoveryWaitDays(locals);
   // Without two factors they can't act for a child, but still step down (ADR-0010 §9, clarification).
@@ -117,6 +118,15 @@ export const actions = {
     const withdrawn = await withdrawRequest(context, account, { request: form.get('request') });
     if (withdrawn) return { done: 'request-withdrawn' as const };
     return fail(404, { done: 'request-gone' as const });
+  },
+  // Has the operator check with the child that they asked for it (ADR-0043 §3).
+  reportTakeOver: async ({ locals, request }) => {
+    const { context, account } = await guardian(locals);
+    const form = await request.formData();
+    const result = await reportTakeOver(context, account, { child: form.get('child') });
+    if (result.ok) return { done: 'take-over-reported' as const };
+    if (result.error === 'not-allowed') error(403);
+    return fail(409, { done: `take-over-${result.error}` as const });
   },
   signOutDevice: async ({ locals, request }) => {
     const { context, account } = await guardian(locals);

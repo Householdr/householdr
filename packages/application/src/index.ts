@@ -176,10 +176,11 @@ export {
   guardiansOf,
   lockHouseholdsOf,
   mayTakeOver,
+  openTakeOver,
   takeOverDay,
   takeOverStarted,
   takeOverTime,
-  takesOverOn,
+  type OpenTakeOver,
   type TakingOver,
 } from './accounts/take-over';
 export {
