@@ -449,7 +449,7 @@ export async function prepareMorningEmail(
         isReleased(kind, context.flags) &&
         isEmailed(kind),
     );
-    const planned = lists ? await remindersOf(tx, now, context.flags) : null;
+    const planned = lists ? await remindersOf(tx, now) : null;
     if (planned) await forgetLost(tx, job.member, planned);
     const reminders =
       planned && isEmailed('reminder.due')

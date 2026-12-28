@@ -3,7 +3,9 @@
 - **Status:** Accepted; that the app limits requests in general (§5) is superseded by
   [ADR-0031](0031-the-proxy-limits-requests-in-general.md); that a token in a link is single-use and
   short-lived (§4), for the address of a member's calendar, is superseded by
-  [ADR-0041](0041-your-own-tasks-in-your-calendar.md)
+  [ADR-0041](0041-your-own-tasks-in-your-calendar.md); that endpoints accept only same-origin requests
+  (§4), for the public API and the MCP server, is superseded by
+  [ADR-0025](0025-public-api-and-connected-apps.md)
 - **Date:** 2026-10-04
 - **Deciders:** Jens
 - **Related:** [ADR-0008](0008-tech-stack.md) §9 (row-level security),

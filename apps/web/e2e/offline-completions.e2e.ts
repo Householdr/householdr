@@ -45,6 +45,7 @@ test('a task marked done without a connection is sent once there is one', async 
 }) => {
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await accounts.addProfile(id, 'Kim', { share: 0 });
   await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
   await accounts.addTask(id, { name: 'Vacuum', duration: 30, frequency: 'weekly' });
   await accounts.publishThisWeek(id);
@@ -229,6 +230,7 @@ test('nothing takes the plan away silently while a task waits', async ({
 }) => {
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await accounts.addProfile(id, 'Kim', { share: 0 });
   await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
   await accounts.addTask(id, { name: 'Vacuum', duration: 30, frequency: 'weekly' });
   await accounts.publishThisWeek(id);
@@ -287,6 +289,7 @@ test('once sent, a task no longer says that it waits, also before the plan loads
 }) => {
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await accounts.addProfile(id, 'Kim', { share: 0 });
   await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
   await accounts.addTask(id, { name: 'Vacuum', duration: 30, frequency: 'weekly' });
   await accounts.publishThisWeek(id);
@@ -568,6 +571,7 @@ test('without live updates, the plan loads once a task is sent', async ({
   await forceFlags(context, baseURL, { ...flags, 'live-updates': false });
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await accounts.addProfile(id, 'Kim', { share: 0 });
   await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
   await accounts.publishThisWeek(id);
   await signIn(page, account, `/households/${id}`);
@@ -673,6 +677,7 @@ test('live updates load the plan only once nothing waits to be sent any more', a
 }) => {
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await accounts.addProfile(id, 'Kim', { share: 0 });
   await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
   await accounts.addTask(id, { name: 'Vacuum', duration: 30, frequency: 'weekly' });
   await accounts.publishThisWeek(id);

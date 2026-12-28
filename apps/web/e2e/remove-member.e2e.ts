@@ -52,7 +52,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page.getByRole('status').filter({ hasText: 'removed' })).toHaveText(
         'The member you removed is no longer in the household.',
       );
-      const members = page.getByRole('list', { name: 'Members' });
+      const members = page.getByRole('list', { name: 'Members', exact: true });
       await expect(members.getByRole('listitem')).toHaveCount(1);
       if (javaScriptEnabled) await expectAccessible(page, 'removed');
 

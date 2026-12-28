@@ -297,7 +297,9 @@ export async function prepareSameDayEmail(
     const morning = emailTime(ready, preferences.quietHours, timeZone);
     // That e-mail is due by now, as after a worker outage: it takes the notification.
     if (Temporal.Instant.compare(morning, now) <= 0) return null;
-    if (await cannot(tx, row.memberId, now)) return null;
+    // Alone, one from before holds nothing back, as it doesn't in the plan (ADR-0036 §2).
+    const only = await onlyMemberOf(tx);
+    if (row.memberId !== only && (await cannot(tx, row.memberId, now))) return null;
     const week = row.weekStart !== null &&
       row.weekEnd !== null && {
         start: Temporal.PlainDate.from(row.weekStart),
@@ -312,7 +314,7 @@ export async function prepareSameDayEmail(
       away: await awayPeriodsOf(tx, {
         from: householdDate(now, timeZone),
         before: householdDate(morning, timeZone).add({ days: 1 }),
-        only: await onlyMemberOf(tx, context.flags),
+        only,
       }),
     });
     if (urgent.length === 0) return null;
