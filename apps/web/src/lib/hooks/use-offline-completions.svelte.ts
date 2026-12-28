@@ -106,14 +106,16 @@ export function useOfflineCompletions(
         queue.set(occurrence, entry);
         continue;
       }
-      if (result.type === 'success') {
+      const outcome = result.type === 'failure' ? (result.data as ItemOutcome) : {};
+      const success = result.type === 'success';
+      // Done, by them or by someone else before: it stays so until the page's own data tells.
+      if (success || outcome.problem === 'already-done') {
         queue.set(occurrence, { ...entry, state: 'sent' });
-        done.push(entry.task);
       } else {
         queue.delete(occurrence);
-        const outcome = result.type === 'failure' ? (result.data as ItemOutcome) : {};
-        not.push({ task: entry.task, outcome });
       }
+      if (success) done.push(entry.task);
+      else not.push({ task: entry.task, outcome });
     }
     sending = false;
     // What the last round came to stays until there is something new to say.
@@ -176,7 +178,7 @@ export function useOfflineCompletions(
     applyAction({ type: 'success', status: 200, location: location.href, data: { ...data } });
 
   return {
-    /** Whether task `occurrence` waits to be sent, or for the page to show that it was. */
+    /** Whether task `occurrence` waits to be sent, or for the page to show that it is done. */
     has: (occurrence: string) => queue.has(occurrence),
     /** Whether task `occurrence` still waits to be sent. */
     waits,

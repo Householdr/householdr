@@ -2635,7 +2635,7 @@
     "needsReview": ["nl"]
   },
   "plan.completed": {
-    "note": "Read out after the reader marked a task done (UI-12). {task} is the task's name as the household typed it.",
+    "note": "Read out after the reader marked a task done (UI-12). Also shown at a task marked done without a connection, from when it is sent until the plan shows who did it and when. {task} is the task's name as the household typed it.",
     "needsReview": ["nl"]
   },
   "plan.reopened": {
