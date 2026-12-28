@@ -1,12 +1,12 @@
 # ADR-0040: The division stays fair over many weeks
 
-- **Status:** Draft
+- **Status:** Accepted (2026-12-28, Jens)
 - **Date:** 2026-12-27
 - **Deciders:** Jens
 - **Related:** [ADR-0001](0001-domain-model-and-weekly-allocation.md) (how work is given out),
   [ADR-0002](0002-balance-ledger.md) (balances),
   [ADR-0005](0005-membership-and-availability.md) §4 (joining)
-- **Supersedes, once accepted:**
+- **Supersedes:**
   - in [ADR-0001](0001-domain-model-and-weekly-allocation.md) §7, the rotation penalty (step 5 and the
     clarification of 2026-10-07) (§1)
   - in [ADR-0002](0002-balance-ledger.md) §1, that what a member owes follows the work allocated, and
@@ -100,7 +100,7 @@ different tasks hard and forgot one task in ten. Each figure is the average of t
 - **One parent with one child is worse off.** The child may do few of the tasks, so now gets those every
   week. Taking them away makes the division less fair: for a child of 10, 3.7% from the fair part per
   month instead of 1.4%, and the child's balance falls further
-  behind than it does now.
+  behind than it does now. A head can give the child a lower share, or bind a task to them.
 - **Someone who does all their tasks can end a week behind**, if another does a lot extra. A skipped task
   counts for less on one's own balance, and puts the others ahead.
 - A week in which nobody does anything changes no balance.
@@ -108,8 +108,3 @@ different tasks hard and forgot one task in ten. Each figure is the average of t
 - No stored data changes. Balances from before keep what they have, so in a household where they sank,
   a newcomer still looks ahead.
 - Building it is one small pull request for each part, each behind a release flag.
-
-## Open questions
-
-- Is the result for one parent with one child acceptable? Proposed: yes. A head can give the child a
-  lower share, or bind a task to them.

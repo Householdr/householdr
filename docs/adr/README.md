@@ -2,8 +2,8 @@
 
 | ADR | Title | Status |
 |---|---|---|
-| [0001](0001-domain-model-and-weekly-allocation.md) | Domain model and weekly allocation | Accepted, superseded in part by 0039 |
-| [0002](0002-balance-ledger.md) | Balance ledger — deficits, credit and swaps | Accepted, superseded in part by 0039 |
+| [0001](0001-domain-model-and-weekly-allocation.md) | Domain model and weekly allocation | Accepted, superseded in part by 0039 and 0040 |
+| [0002](0002-balance-ledger.md) | Balance ledger — deficits, credit and swaps | Accepted, superseded in part by 0039 and 0040 |
 | [0003](0003-burden-estimation.md) | Burden estimation — global seed, implicit ratings and the comparison game | Accepted, superseded in part by 0034 |
 | [0004](0004-recurrence-schedules.md) | Recurrence schedules | Accepted |
 | [0005](0005-membership-and-availability.md) | Membership and availability | Accepted |
@@ -39,7 +39,7 @@
 | [0035](0035-members-are-told-when-their-household-closes.md) | Members are told when their household closes | Accepted |
 | [0037](0037-a-weaker-way-in-never-opens-a-stronger-one.md) | A weaker way in never opens what a stronger one guards | Accepted |
 | [0039](0039-what-our-policies-promise.md) | What our policies promise, the product does | Accepted |
-| [0040](0040-fair-over-many-weeks.md) | The division stays fair over many weeks | Draft |
+| [0040](0040-fair-over-many-weeks.md) | The division stays fair over many weeks | Accepted |
 
 ## Planned
 
