@@ -1330,7 +1330,9 @@
   "schedule.fourth": "4th",
   "schedule.last": "last",
   "schedule.on": "on {dates}",
+  "schedule.on-many": "on {count} dates, up to {last}",
   "schedule.also-on": "also on {dates}",
+  "schedule.also-on-many": "also on {count} dates, up to {last}",
   "schedule.not-on": "not on {dates}",
   "schedule.rules": "Rules",
   "schedule.rules-hint": "Up to 5. The task happens on every date a rule gives.",
@@ -1366,7 +1368,7 @@
   "schedule.add-exception": "Add a date to leave out",
   "schedule.in-words": "In words: {words}",
   "tasks.invalid-rules": "Give up to 5 rules, each every 1 to 52 weeks or 1 to 12 months, on at least one day, with a first date from today up to a year from now. A rule for part of the year needs a date in it within two years of its first date. Add a rule or an extra date.",
-  "tasks.invalid-extra-dates": "Give up to 50 extra dates, each once, from today up to two years from now.",
+  "tasks.invalid-extra-dates": "Give up to 120 extra dates, each once, from today up to two years from now.",
   "tasks.invalid-exception-dates": "Give up to 50 dates to leave out, each once, from today up to two years from now.",
   "tasks.shared": "Same dates as another task",
   "tasks.shared-with": "Same dates as",
@@ -2465,6 +2467,61 @@
   "account.language-invalid": "Choose a language and a country from the lists.",
   "account.language-conflict": "Your account was changed on another device a moment ago, so this wasn’t saved. Check your choice and save it again if you want it.",
   "account.language-now": "Now: {language}, {country}",
+  "dates-file.link": "Take the dates from a calendar file",
+  "dates-file.link-hint": "Some waste collectors offer such a file. What you changed on this page and haven’t saved isn’t kept.",
+  "dates-file.page-title": "Dates of {task} from a file · {household} · Householdr",
+  "dates-file.title": "{task}: take the dates from a calendar file",
+  "dates-file.intro": "Some waste collectors offer their calendar as a file for a digital calendar, usually with a name that ends in .ics. Add that file here, and then pick which of its dates belong to this task.",
+  "dates-file.replaces": "The dates you pick replace the days this task is on now. Its times stay the same. Only the dates are kept, not the file.",
+  "dates-file.file": "Calendar file",
+  "dates-file.other-file": "Use another calendar file",
+  "dates-file.file-hint": "An .ics file of up to 500 KB",
+  "dates-file.read": "Show what’s in it",
+  "dates-file.pick-title": "What’s in the file",
+  "dates-file.pick": "Which of these belong to this task?",
+  "dates-file.pick-hint": "The dates from today up to two years from now, each title with its own.",
+  "dates-file.untitled": "Without a title",
+  "dates-file.dates": [
+    {
+      "declarations": ["input count", "input first", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} date, on {first}",
+        "countPlural=other": "{count} dates, first on {first}"
+      }
+    }
+  ],
+  "dates-file.repeating": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} entry in the file repeats by a rule, so it isn’t shown here. You can make such a rule yourself in the task’s schedule.",
+        "countPlural=other": "{count} entries in the file repeat by a rule, so they aren’t shown here. You can make such rules yourself in the task’s schedule."
+      }
+    }
+  ],
+  "dates-file.undated": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} entry in the file has no date we can read, so it isn’t shown here.",
+        "countPlural=other": "{count} entries in the file have no date we can read, so they aren’t shown here."
+      }
+    }
+  ],
+  "dates-file.save": "Save the dates",
+  "dates-file.back": "Back without these dates",
+  "dates-file.not-read": "The file wasn’t read",
+  "dates-file.failed": "Saving the dates didn’t work",
+  "dates-file.missing": "Choose a calendar file.",
+  "dates-file.too-large": "This file is too large. Choose one of up to 500 KB, with up to 1,000 entries.",
+  "dates-file.unreadable": "This isn’t a complete calendar file. Download it again, and choose the file whose name ends in .ics.",
+  "dates-file.no-dates": "There’s nothing to take over from this file for the next two years. Choose another one.",
+  "dates-file.none-picked": "Tick at least one title with a date from today on.",
+  "dates-file.too-many": "These titles have {count} dates together, and a task can have up to 120. Tick fewer.",
+  "dates-file.conflict": "This task changed a moment ago, so the dates weren’t saved. What you ticked is still here: look at the task now, then save again if you still want to replace its days.",
   "take-over.intro-adult": "You’re 18, so your parents or guardians no longer manage this account. Give it your own e-mail address to run it yourself. Devices and passkeys added earlier keep working until you confirm that address, which signs them all out. Your household stays as it is.",
   "take-over.shared": "Others use this device too. They can open your account here until you confirm that address.",
   "take-over.no-passkey": "Without a passkey, you can’t confirm here that it’s you. Ask a head of your household to invite you again. Once you have the link, sign out on this device first and then open it: you make a new account and keep your place in the household. Are you in no household? Then ask whoever runs this Householdr for help.",

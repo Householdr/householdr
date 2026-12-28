@@ -58,6 +58,16 @@ describe('scheduleWords (ADR-0004 §3)', () => {
     expect(season('12-01', '02-28')).toBe('Every Tuesday from 1 December to 28 February');
   });
 
+  it('says how many extra dates there are, and the last, when there are more than ten (ADR-0042 §1)', () => {
+    const rule = { kind: 'weeks', every: 1, days: [3], start } as const;
+    const extraDates = Array.from({ length: 11 }, (_, i) => `2027-01-${String(21 - i)}`);
+    expect(words({ extraDates })).toBe('On 11 dates, up to 21 January 2027');
+    expect(words({ rules: [rule], extraDates })).toMatch(
+      /; also on 11 dates, up to 21 January 2027$/,
+    );
+    expect(words({ extraDates: extraDates.slice(1) })).toMatch(/^On 11 January 2027, .* and 20 /);
+  });
+
   it('adds extra dates in order, or gives them alone', () => {
     const rule = { kind: 'weeks', every: 1, days: [3], start } as const;
     expect(words({ rules: [rule], extraDates: ['2026-12-24', '2026-11-12'] })).toBe(

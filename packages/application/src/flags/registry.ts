@@ -126,6 +126,13 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
+  'dates-from-file': {
+    kind: 'release',
+    description:
+      'A head takes a task’s dates from a calendar file, such as a waste collection’s, and picks which of its titles are the task (ADR-0042).',
+    owner: 'Jens',
+    expires: '2027-03-31',
+  },
 } as const satisfies Record<string, Flag>;
 
 export type FlagKey = keyof typeof flags;
