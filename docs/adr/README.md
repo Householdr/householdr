@@ -5,7 +5,7 @@
 | [0001](0001-domain-model-and-weekly-allocation.md) | Domain model and weekly allocation | Accepted, superseded in part by 0039 |
 | [0002](0002-balance-ledger.md) | Balance ledger — deficits, credit and swaps | Accepted, superseded in part by 0039 |
 | [0003](0003-burden-estimation.md) | Burden estimation — global seed, implicit ratings and the comparison game | Accepted, superseded in part by 0034 |
-| [0004](0004-recurrence-schedules.md) | Recurrence schedules | Accepted |
+| [0004](0004-recurrence-schedules.md) | Recurrence schedules | Accepted, superseded in part by 0038 |
 | [0005](0005-membership-and-availability.md) | Membership and availability | Accepted |
 | [0006](0006-plan-lifecycle-and-completion.md) | Plan lifecycle and completion | Accepted |
 | [0007](0007-onboarding.md) | Onboarding a new household | Accepted, superseded in part by 0039 |
@@ -38,6 +38,7 @@
 | [0034](0034-no-household-average.md) | No household average of how hard tasks are | Accepted |
 | [0035](0035-members-are-told-when-their-household-closes.md) | Members are told when their household closes | Accepted |
 | [0037](0037-a-weaker-way-in-never-opens-a-stronger-one.md) | A weaker way in never opens what a stronger one guards | Accepted |
+| [0038](0038-tasks-that-come-several-times-a-week.md) | Tasks that come several times a week belong to their days | Accepted |
 | [0039](0039-what-our-policies-promise.md) | What our policies promise, the product does | Accepted |
 
 ## Planned
