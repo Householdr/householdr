@@ -87,6 +87,7 @@ const on = {
   'drag-in-draft': false,
   'tasks-own-days': false,
   'not-three-times': false,
+  'choose-language': false,
   'owed-by-done': false,
   'push-notifications': true,
   'morning-email': true,

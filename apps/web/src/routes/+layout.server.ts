@@ -3,7 +3,7 @@ import { getLocale } from '#lib/paraglide/runtime.js';
 import { openRoutes } from '#lib/server/open-routes.js';
 import type { LayoutServerLoad } from './$types';
 
-// Pages get the request's flags with their data, and the locale to write values in: the page's
+// Pages get the request's flags with their data, their language, and the locale to write values in: the page's
 // language with the account's conventions (ADR-0008 §6). Components take what they need as props
 // (ADR-0015 §3, CODE-21).
 //
@@ -12,6 +12,7 @@ import type { LayoutServerLoad } from './$types';
 // its own. A page that anyone may open isn't about the account signed in, such as a step of signing in.
 export const load: LayoutServerLoad = ({ locals, route }) => ({
   flags: locals.flags,
+  language: getLocale(),
   locale: formattingLocale(getLocale(), locals.session?.culture ?? null),
   signOut:
     locals.session !== null &&

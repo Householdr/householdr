@@ -6797,5 +6797,37 @@
   "email.calendar-address-made.account": {
     "note": "After that link. “sign out all other devices” is the button of security.sign-out-others.",
     "needsReview": ["nl"]
+  },
+  "language.title": {
+    "note": "Heading above the choice of a language: on the account page, with the country, and on the sign-in page, with a button for each language in its own name (ADR-0016 §2).",
+    "needsReview": ["nl"]
+  },
+  "account.country-hint": {
+    "note": "Under the country next to the language on the account page: it decides the conventions only, not where a household is.",
+    "needsReview": ["nl"]
+  },
+  "account.save-language": {
+    "note": "The button of the language and the country on the account page.",
+    "needsReview": ["nl"]
+  },
+  "account.language-saved": {
+    "note": "After saving them. The page is in the new language by then.",
+    "needsReview": ["nl"]
+  },
+  "account.language-failed": {
+    "note": "Heading of the box that says why they weren’t saved.",
+    "needsReview": ["nl"]
+  },
+  "account.language-invalid": {
+    "note": "When what was sent isn’t in the lists.",
+    "needsReview": ["nl"]
+  },
+  "account.language-conflict": {
+    "note": "When the account was changed from another device since the page loaded (ADR-0019 §5). Only the person can change it, so it was them, elsewhere.",
+    "needsReview": ["nl"]
+  },
+  "account.language-now": {
+    "note": "After a conflict, what is saved now. {language} is a language in its own name, such as Nederlands; {country} is a country’s name in the reader’s language.",
+    "needsReview": ["nl"]
   }
 }

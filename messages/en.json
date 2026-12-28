@@ -707,7 +707,10 @@
     {
       "declarations": ["input count", "local countPlural = count: plural"],
       "selectors": ["countPlural"],
-      "match": { "countPlural=one": "{count} task", "countPlural=other": "{count} tasks" }
+      "match": {
+        "countPlural=one": "{count} task",
+        "countPlural=other": "{count} tasks"
+      }
     }
   ],
   "plan.list-done": "{done} of {count} done",
@@ -2316,5 +2319,13 @@
   "email.calendar-address-made.done": "A private address for a calendar was just made in your Householdr account. Whoever has it can read your tasks of this week and the next.",
   "email.calendar-address-made.not-you": "Wasn’t it you? Then choose “End the address” on your account page. From then on, nobody can read your tasks with it.",
   "email.calendar-address-made.action": "Go to your account",
-  "email.calendar-address-made.account": "Someone else may be signed in to your account too. On the security page, change your password if you have one, remove any passkeys you don’t recognise, and sign out all other devices."
+  "email.calendar-address-made.account": "Someone else may be signed in to your account too. On the security page, change your password if you have one, remove any passkeys you don’t recognise, and sign out all other devices.",
+  "language.title": "Language",
+  "account.country-hint": "For how dates, times and numbers are written. It changes nothing in your households.",
+  "account.save-language": "Save your language and country",
+  "account.language-saved": "Your language and country are saved.",
+  "account.language-failed": "Your language and country weren’t saved",
+  "account.language-invalid": "Choose a language and a country from the lists.",
+  "account.language-conflict": "Your account was changed on another device a moment ago, so this wasn’t saved. Check your choice and save it again if you want it.",
+  "account.language-now": "Now: {language}, {country}"
 }
