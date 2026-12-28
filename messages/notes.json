@@ -4194,6 +4194,18 @@
     "note": "In a task's place in the plan, once the reader offered it in a swap, until it is answered. {name} is whom it is offered to.",
     "needsReview": ["nl"]
   },
+  "plan.dates-run-out": {
+    "note": "Heading on the plan page, for heads, above plan.no-dates-after (ADR-0042 §3).",
+    "needsReview": ["nl"]
+  },
+  "plan.no-dates-after": {
+    "note": "On the plan page, for heads, from four weeks before the last date of a task that comes on given dates only, such as a bin on its collection days, and until it gets new ones (ADR-0042 §3). {tasks} is the task’s name, or several that share their dates, joined, such as “Bins in and Bins out”; {last} is a day such as “29 December 2026”.",
+    "needsReview": ["nl"]
+  },
+  "plan.new-dates": {
+    "note": "Link below plan.no-dates-after, to the task's page.",
+    "needsReview": ["nl"]
+  },
   "plan.swaps": {
     "note": "Heading of the swaps waiting for an answer that the reader is in.",
     "needsReview": ["nl"]

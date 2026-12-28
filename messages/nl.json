@@ -1492,6 +1492,23 @@
   "plan.swap-label": "Aanbieden: {task}, {day}",
   "plan.swap-proposed": "{task} is aangeboden. Het verhuist zodra de ander accepteert.",
   "plan.swap-offered": "Aangeboden aan {name}. Er is nog geen antwoord.",
+  "plan.dates-run-out": "Taken die nieuwe datums nodig hebben",
+  "plan.no-dates-after": [
+    {
+      "declarations": [
+        "input count",
+        "input tasks",
+        "input last",
+        "local countPlural = count: plural"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "“{tasks}” heeft geen datums na {last}.",
+        "countPlural=other": "{tasks} hebben geen datums na {last}."
+      }
+    }
+  ],
+  "plan.new-dates": "De datums van “{task}” wijzigen",
   "plan.swaps": "Ruilen die op een antwoord wachten",
   "plan.swap-task": "{task} ({day})",
   "plan.swap-offer-hand-off": "{from} biedt {to} aan: {give}, zonder iets terug te vragen.",

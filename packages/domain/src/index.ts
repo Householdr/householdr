@@ -208,6 +208,7 @@ export {
   type CalendarFile,
   type TitledDates,
 } from './schedules/calendar-file';
+export { runsOutAfter } from './schedules/run-out';
 export { expand } from './schedules/expand';
 export {
   defaultTiming,

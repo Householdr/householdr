@@ -1,5 +1,6 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
+  import DatesRunOut from '#lib/components/DatesRunOut.svelte';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import PlanWeek from '#lib/components/PlanWeek.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
@@ -94,6 +95,10 @@
     >
       {m['plan.next-draft']()}
     </a>
+  {/if}
+
+  {#if data.runOut.length > 0}
+    <DatesRunOut runOut={data.runOut} household={params.household} locale={data.locale} />
   {/if}
 
   <!-- Swaps waiting for an answer, with what each does to the reader's own balance (ADR-0002 §5). -->

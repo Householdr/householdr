@@ -1492,6 +1492,23 @@
   "plan.swap-label": "Offer: {task}, {day}",
   "plan.swap-proposed": "{task} is offered. It moves once they accept.",
   "plan.swap-offered": "Offered to {name}, waiting for an answer.",
+  "plan.dates-run-out": "Tasks that need new dates",
+  "plan.no-dates-after": [
+    {
+      "declarations": [
+        "input count",
+        "input tasks",
+        "input last",
+        "local countPlural = count: plural"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "“{tasks}” has no dates after {last}.",
+        "countPlural=other": "{tasks} have no dates after {last}."
+      }
+    }
+  ],
+  "plan.new-dates": "Change the dates of “{task}”",
   "plan.swaps": "Swaps waiting for an answer",
   "plan.swap-task": "{task} ({day})",
   "plan.swap-offer-hand-off": "{from} offers {to}: {give}, for nothing in return.",

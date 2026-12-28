@@ -1,6 +1,7 @@
 import {
   answerSwap,
   completeOccurrence,
+  datesRunOut,
   draftPlan,
   feedbackAsked,
   giveFeedback,
@@ -17,7 +18,7 @@ import {
 import { error, fail } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
 import { getLocale } from '#lib/paraglide/runtime.js';
-import { nameOf } from '#lib/template-names.js';
+import { nameOf, namesOf } from '#lib/template-names.js';
 import type { Actions, PageServerLoad } from './$types';
 
 /**
@@ -113,6 +114,7 @@ export const load = (async ({ locals }) => {
   const result = await viewPlan(context);
   if (!result.ok) error(403);
   const approval = locals.flags['child-approval'];
+  const runOut = locals.flags['dates-from-file'] ? await datesRunOut(context) : [];
   return {
     household: result.household,
     timeZone: result.timeZone,
@@ -120,6 +122,12 @@ export const load = (async ({ locals }) => {
     nextWeek: weekData(result.nextWeek, approval),
     mayPublish: result.mayPublish,
     swaps: result.swaps,
+    // For a head to give new dates to (ADR-0042 §3).
+    runOut: runOut.map(({ tasks, last }) => ({
+      task: { id: tasks[0].id, name: nameOf(tasks[0]) },
+      names: namesOf(tasks),
+      last: last.toString(),
+    })),
     // From the plan, as from the tasks page.
     mayAddOneOffs: result.mayAddOneOffs,
     you: context.member.id,
