@@ -342,6 +342,27 @@ touches it, and how people exercise their rights.
 > is used, revoked or replaced, after 7 days, or with the account of whoever made it. *Download my
 > data* has the ones the account made, without the link.
 
+> **Clarification (2026-12-28):** the reminders of someone without an account go to their guardians
+> in the household, or to its heads ([ADR-0014](0014-notifications-and-reminders.md) §2,
+> clarification). So an **occurrence** keeps the **members whose morning e-mail listed it**, no
+> longer only the last one, and whose it was then, each forgotten as the clarification of 2026-12-23
+> on reminders says. It also keeps **for whom a reminder was decided**, as each has their own quiet
+> hours, only until it was for all of them, or at most a day after its window closed. An **in-app
+> notification** of such a reminder also keeps whose tasks it is about.
+
+> **Clarification (2026-12-28):** the private **address of a member's own calendar**
+> ([ADR-0041](0041-your-own-tasks-in-your-calendar.md) §2) is account data on the basis of the contract
+> (b): only its token's hash and the day it was made. It is kept until the address ends, and *Download
+> my data* says since when there is one.
+
+> **Clarification (2026-12-28):** for the **weekly summary**
+> ([ADR-0014](0014-notifications-and-reminders.md) §2, clarification), the **notification
+> preferences** also keep since when it is on, so that it starts with the next plan. A **member's**
+> record keeps when the plan of their last summary was published, so that none comes twice, and, after
+> one failed, when to try again; never when one was sent. Both are forgotten when their membership
+> ends, and otherwise the night after they are over. They are shown to nobody, and aren't in *Download
+> my data*, like what reminders keep (clarification of 2026-12-23).
+
 What is deliberately **not** stored:
 
 - **No reasons**: not for a reduced share, not for an absence, not for sudden unavailability. "I can't
@@ -795,6 +816,11 @@ Self-service wherever possible, so exercising a right never needs an e-mail to u
 
 > **Clarification (2026-12-24):** the **browser push services** are those of
 > [ADR-0017](0017-security-baseline.md) §6, so Microsoft's too.
+
+> **Clarification (2026-12-28):** a member of 18 or older can let a **calendar service** they choose
+> follow their own tasks ([ADR-0041](0041-your-own-tasks-in-your-calendar.md)). It gets the names and
+> times of those tasks, and the household's name if they belong to more than one. It fetches them at the
+> member's own request; we have no agreement with it.
 
 No other third party receives personal data. Error reporting and monitoring, when added, are
 self-hosted or EU-hosted, and scrub personal data before anything leaves the application.

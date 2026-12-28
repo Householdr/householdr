@@ -3,7 +3,7 @@
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
-  import { afterSignIn } from '#lib/after-sign-in.js';
+  import { afterSignIn, onTheWayBack } from '#lib/after-sign-in.js';
   import ChildrenHere from '#lib/components/ChildrenHere.svelte';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
@@ -17,14 +17,10 @@
   let { data, form }: PageProps = $props();
   const passkeys = usePasskeys();
 
-  /**
-   * Signs in with a passkey, then goes where a password sign-in goes, with every page's data loaded
-   * anew for the account, as after the password form (ADR-0008 §6).
-   */
+  /** Signs in with a passkey, then goes where a password sign-in goes. */
   async function signInWithPasskey() {
-    if (await passkeys.sign('/sign-in/passkey'))
-      await goto(resolve(afterSignIn(page.url)), { refreshAll: true });
-    else if (passkeys.outcome === 'suspended') await goto(resolve('/suspended'));
+    await passkeys.signIn(afterSignIn(page.url));
+    if (passkeys.outcome === 'suspended') await goto(resolve('/suspended'));
   }
 
   /** A password sign-in replaces what a passkey's failure said. */
@@ -119,14 +115,14 @@
   </form>
 
   <a
-    href={resolve('/sign-in/device')}
+    href={onTheWayBack(resolve('/sign-in/device'), page.url)}
     class="flex min-h-11 items-center self-start underline underline-offset-4"
   >
     {m['sign-in.device']()}
   </a>
   {#if data.flags['children-accounts']}
     <a
-      href={resolve('/sign-in/device?child')}
+      href={onTheWayBack(resolve('/sign-in/device?child'), page.url)}
       class="flex min-h-11 items-center self-start underline underline-offset-4"
     >
       {m['sign-in.child-device']()}
@@ -134,7 +130,7 @@
   {/if}
   {#if data.flags['password-reset']}
     <a
-      href={resolve('/forgot-password')}
+      href={onTheWayBack(resolve('/forgot-password'), page.url)}
       class="flex min-h-11 items-center self-start underline underline-offset-4"
     >
       {m['sign-in.forgot-password']()}

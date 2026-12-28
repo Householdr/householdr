@@ -16,6 +16,8 @@ type CounterKind =
   | 'data-exports:day'
   | 'guardian-requests:day'
   | 'guardian-invitations:day'
+  | 'calendar-addresses:hour'
+  | 'calendar-addresses:day'
   | 'invitations:day'
   | 'device-sign-in:device'
   | 'device-sign-in:address'

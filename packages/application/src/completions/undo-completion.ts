@@ -10,6 +10,7 @@ import { can } from '@householdr/domain';
 import { eq } from 'drizzle-orm';
 import * as v from 'valibot';
 import type { HouseholdContext } from '../households/context';
+import { planNextTime } from '../plans/next-time';
 import { planningOf } from '../plans/planning';
 import { creditedMembers, inPlanWeek, thisPlanWeek } from './completion-week';
 
@@ -31,7 +32,8 @@ type UndoCompletionResult =
  * Undoes a completion within its plan week (ADR-0006 §4, clarification): by whoever logged it, a
  * member it credits, or a head. Its occurrence is open again, and nobody is credited for it.
  * Undoing a completion that credits others is written to the activity log, once per member it
- * credited besides whoever undoes it (ADR-0018 §5).
+ * credited besides whoever undoes it (ADR-0018 §5). For a task counted from when it was last done,
+ * the next one it brought gives way to it (ADR-0004 §8, clarification).
  */
 export async function undoCompletion(
   context: HouseholdContext,
@@ -43,15 +45,15 @@ export async function undoCompletion(
   const { householdId } = context;
   return inHousehold(context.db, householdId, async (tx): Promise<UndoCompletionResult> => {
     // As settling locks it, so that a week never settles with what is being undone.
-    await planningOf(tx, { lock: true });
+    const planning = await planningOf(tx, { lock: true, flags: context.flags });
     const [found] = await tx
       .select({ occurrenceId: completions.occurrenceId })
       .from(completions)
       .where(eq(completions.id, parsed.output.completion));
     if (!found) return { ok: false, error: 'not-found' };
     // The occurrence first, as completing locks it, so an undo and a tap wait for each other.
-    await tx
-      .select({ id: occurrences.id })
+    const [occurrence] = await tx
+      .select({ taskId: occurrences.taskId })
       .from(occurrences)
       .where(eq(occurrences.id, found.occurrenceId))
       .for('update');
@@ -64,13 +66,14 @@ export async function undoCompletion(
       .from(completions)
       .innerJoin(plans, eq(plans.id, completions.planId))
       .where(eq(completions.id, parsed.output.completion));
-    if (!completion) return { ok: false, error: 'not-found' };
+    if (!completion || !occurrence) return { ok: false, error: 'not-found' };
     const credited = (await creditedMembers(tx, parsed.output.completion)).map((m) => m.id);
     const { loggedBy } = completion;
     const may = (inWeek: boolean) =>
       can(actor, { action: 'completion.undo', loggedBy, credited, inPlanWeek: inWeek });
     if (!may(true)) return { ok: false, error: 'not-allowed' };
-    const { today } = await thisPlanWeek(tx, context.clock.now());
+    const now = context.clock.now();
+    const { today } = await thisPlanWeek(tx, now);
     if (!may(inPlanWeek(completion, today))) return { ok: false, error: 'week-over' };
 
     await tx.delete(completions).where(eq(completions.id, parsed.output.completion));
@@ -80,7 +83,7 @@ export async function undoCompletion(
       .where(eq(occurrences.id, found.occurrenceId));
     const others = credited.filter((member) => member !== actor.id);
     if (others.length > 0) {
-      const at = new Date(context.clock.now().epochMilliseconds);
+      const at = new Date(now.epochMilliseconds);
       await tx.insert(activityLog).values(
         others.map((subjectId) => ({
           householdId,
@@ -92,6 +95,12 @@ export async function undoCompletion(
       );
     }
     await announceChange(tx, 'completion', actor.id);
+    await planNextTime(
+      tx,
+      { householdId, planning, now, actor: actor.id },
+      occurrence.taskId,
+      found.occurrenceId,
+    );
     return { ok: true };
   });
 }

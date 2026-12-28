@@ -1,5 +1,6 @@
 import { askedToSignIn, askToSignIn, deviceCookie } from '@householdr/auth';
 import { fail, redirect } from '@sveltejs/kit';
+import { onTheWayBack } from '#lib/after-sign-in.js';
 import { authContext } from '#lib/server/auth.js';
 import { everyChildHere } from '#lib/server/children-on-device.js';
 import { collect, needsDeviceSignIn } from '#lib/server/device-sign-in.js';
@@ -37,13 +38,13 @@ export const actions = {
     if (!result.ok) return fail(429, { error: result.error });
     cookies.set(result.cookie.name, result.cookie.value, result.cookie.options);
     // Loads anew, so that sending the page again asks for no other code.
-    redirect(303, forChild ? '/sign-in/device?child' : '/sign-in/device');
+    redirect(303, onTheWayBack(forChild ? '/sign-in/device?child' : '/sign-in/device', url));
   },
   // Goes on once the other device approved it; the page does so by itself where scripts run.
   collect: async (event) => {
     needsDeviceSignIn(event.locals);
     const result = await collect(event);
-    if (result === 'signed-in') redirect(303, '/signed-in');
+    if (result === 'signed-in') redirect(303, onTheWayBack('/signed-in', event.url));
     return fail(result === 'waiting' ? 409 : 410, { error: result });
   },
 } satisfies Actions;

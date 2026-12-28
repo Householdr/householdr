@@ -66,6 +66,10 @@ No SMS: it costs money per message and needs phone numbers, which we otherwise d
 | Verification, invitation, password reset | Recipient | — | ✅ | **No** (only sent on request) |
 | Data export ready, account inactivity warning | Account owner | — | ✅ | **No** |
 
+> **Clarification (2026-12-28):** one more security e-mail, with the same channels as a new device:
+> **a calendar address was made** ([ADR-0041](0041-your-own-tasks-in-your-calendar.md) §2), to the
+> account's owner. It never holds the address.
+
 The Push and E-mail columns are the **defaults**. For every row marked *Yes*, each member chooses
 how they get it (§3). Rows marked **No** keep their channels: security and account messages always
 reach the person, and a member leaving is shown to heads in the app only, so that leaving stays
@@ -198,6 +202,48 @@ messages, re-engagement nudges ("we miss you"), and promotional **push** notific
 > a task or a child's name, and leads to the page where heads approve
 > ([ADR-0006](0006-plan-lifecycle-and-completion.md) §4). Nothing is sent if nothing it told of waits
 > any more. By e-mail, for whoever chose that, it joins the next morning e-mail (§5).
+
+> **Clarification (2026-12-28):** the reminder of a fixed task given to someone **without an
+> account** goes to that member's **guardians in the household** who have one, or, if there are
+> none, to the household's **heads** who do. It says whose task it is, so that it doesn't read as the
+> reader's own. For whoever gets it, it follows what §4 and §5 say of any reminder: the reader's own
+> choices, quiet hours and *I can't today*, the second one before the window closes, the morning
+> e-mail and the checks before it goes. Whose tasks they are stays part of it:
+>
+> - It comes to each by their own quiet hours, never by someone else's, which its time would show.
+> - Reminders due within 5 minutes come as one for each member whose tasks they are (§4,
+>   clarification), so a reader's own are never mixed with someone else's.
+> - Once the task becomes the reader's own, a morning e-mail that listed it as someone else's doesn't
+>   count as having told them: they hear of it as of any task given to them (§5, clarification).
+> - Its push also waits while the member who has the task can't, as said for them (*I can't today*).
+> - A guardian who isn't a member of the household gets nothing from it, nor does someone who is no
+>   longer the guardian, or no longer a member, when it goes out.
+> - An account that is **suspended** gets nothing (clarification of 2026-12-23). It still counts, so
+>   the heads aren't told in its place, which would show that something is wrong with it.
+>
+> It tells nobody more than the plan does, which shows every member who has which task and by when.
+> Other notifications still go to members with an account only.
+
+> **Clarification (2026-12-28):** the **plan summary for the coming week** lists, by e-mail, what a
+> member has to do in a published plan: their open tasks in it as the e-mail is made, each with its
+> window if it is at set times, and otherwise with its day, or *any day* if it comes from an earlier
+> week, as the plan shows them.
+>
+> - It is **off until the member turns it on** on the settings page, with one choice for all their
+>   households, and starts with the next plan published after that. Children don't get it (§3), nor
+>   does a suspended account.
+> - It is part of the **next morning e-mail** after the plan is published (§5), so it comes once a
+>   week for each household and has no time or unsubscribe link of its own. The one-click
+>   unsubscribe turns it off too (§6).
+> - It comes **in place of** *your week's plan is published*, which that morning e-mail then
+>   doesn't say. If that notification needs the same day (§5, clarification), the summary goes with
+>   its e-mail instead, with any still waiting of a plan published before it, and not again in the
+>   morning. So nobody gets two e-mails about one plan. A push that the plan is published is a
+>   choice of its own, and stays as it is.
+> - A head who published the plan early gets it too: they chose it, and it tells what they have to
+>   do, not what they did.
+> - It leaves out what no e-mail may tell that day (clarification of 2026-12-22: work that a leave
+>   moves). With nothing left to do, it doesn't come.
 
 ### 3. Preferences
 

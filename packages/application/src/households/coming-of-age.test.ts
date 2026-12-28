@@ -272,11 +272,17 @@ describe('a child who turns 18 (ADR-0010 §7)', () => {
       ownHouseholdToCreate({ db, clock: h.clock, account: accountId, terms: null });
     expect(await start()).toMatchObject({ error: 'not-allowed' });
     // What they chose to get notifications of stays as they chose it (ADR-0014 §3).
-    const own = { db, account: accountId };
+    const own = { db, clock: h.clock, account: accountId };
     const everywhere = notificationCategories.map((category) => [category, 'app']);
     const choices = {
       ...(Object.fromEntries(everywhere) as object),
-      ...{ quietStart: '20:00', quietEnd: '08:00', emailFallback: false, version: 0 },
+      ...{
+        quietStart: '20:00',
+        quietEnd: '08:00',
+        emailFallback: false,
+        weekSummary: false,
+        version: 0,
+      },
     };
     expect(await changeNotificationPreferences(own, choices)).toEqual({ ok: true });
     const chosen = await notificationPreferencesOf(own);

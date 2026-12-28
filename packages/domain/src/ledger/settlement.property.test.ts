@@ -32,7 +32,7 @@ describe('settlement invariants (ADR-0002 §1)', () => {
     );
   });
 
-  it('changes the balances by nothing overall when the plan is followed exactly', async () => {
+  it('changes the balances by nothing overall when owed by what was done, as when the plan is followed exactly (ADR-0040 §2)', async () => {
     await fc.assert(
       fc.property(fairFractions, fc.array(points), (f, plan) => {
         expect(sum(settleWeek(f, plan, plan).map((s) => s.change))).toBeCloseTo(0, 9);
@@ -86,6 +86,7 @@ describe('settlement invariants (ADR-0002 §1)', () => {
             balance: 0,
             load: 0,
             lastWeek: new Set(),
+            hadTwice: new Set(),
           })),
           tasks: durations.map((duration, i) => ({
             id: `t${String(i)}`,

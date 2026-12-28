@@ -11,7 +11,6 @@ import {
   accounts,
   passkeys,
   refusedBy,
-  sessions,
   verifications,
   type Transaction,
 } from '@householdr/db';
@@ -29,7 +28,7 @@ import { checkFactor, type Factor } from './factor';
 import { AccountGone, holdAccount } from './holds';
 import { addingConfirmationsOf, approvedByGuardian } from './passkeys';
 import type { Terms } from './passkey-sign-up';
-import type { Session } from './sessions';
+import { endSessions, type Session } from './sessions';
 import { signUpRequest } from './sign-up';
 import { holdSuspension } from './suspension';
 
@@ -122,12 +121,9 @@ function taken(
     await forgetEmailChanges(tx, accountId);
     await tx.delete(verifications).where(addingConfirmationsOf(accountId));
     await holdWithGuardians(tx, accountId);
-    const ended = await tx
-      .delete(sessions)
-      .where(eq(sessions.userId, accountId))
-      .returning({ id: sessions.id });
+    const ended = await endSessions(tx, accountId);
     const by =
-      ended.some(({ id }) => id === sessionId) && !(await holdSuspension(tx, accountId))
+      ended.includes(sessionId) && !(await holdSuspension(tx, accountId))
         ? await mayTakeOver({ db: tx, clock }, accountId)
         : null;
     if (!by) throw new NotTakenOver();

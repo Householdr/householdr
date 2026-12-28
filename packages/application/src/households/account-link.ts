@@ -3,12 +3,12 @@ import {
   feedback,
   members,
   notifications,
-  occurrences,
   type JobQueue,
   type Transaction,
 } from '@householdr/db';
 import { eq, sql } from 'drizzle-orm';
 import { queueAccountEmail } from '../accounts/account-email';
+import { unlist } from '../notifications/reminders';
 import type { Clock } from '../ports';
 import { changeLog } from './change-log';
 import { dropHeadProposals } from './head-proposals';
@@ -57,6 +57,8 @@ export async function releaseProfile(tx: Transaction, clock: Clock, memberId: st
       hadAccount: true,
       unlinkedAt: new Date(clock.now().epochMilliseconds),
       remindersEmailAfter: null,
+      weekSummaryOf: null,
+      weekSummaryRetryAfter: null,
       // Its answers go below, so whoever is linked next is offered a first round of their own.
       firstRoundOver: false,
       version: sql`${members.version} + 1`,
@@ -65,7 +67,7 @@ export async function releaseProfile(tx: Transaction, clock: Clock, memberId: st
   await tx.delete(comparisons).where(eq(comparisons.memberId, memberId));
   await tx.delete(feedback).where(eq(feedback.memberId, memberId));
   await tx.delete(notifications).where(eq(notifications.memberId, memberId));
-  await tx.update(occurrences).set({ listedFor: null }).where(eq(occurrences.listedFor, memberId));
+  await unlist(tx, memberId);
   await dropHeadProposals(tx, memberId);
 }
 

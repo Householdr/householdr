@@ -12,7 +12,7 @@ import {
   type Database,
 } from '@householdr/db';
 import { startTestQueue, testDatabase } from '@householdr/db/testing';
-import { and, eq } from 'drizzle-orm';
+import { and, arrayContains, eq, isNotNull } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { accountExport } from '../accounts/export-account';
 import { completeOccurrence } from '../completions/complete-occurrence';
@@ -95,7 +95,10 @@ const lived = async () => {
       .values({ ...own, harderTaskId: windows, easierTaskId: dishes, answeredAt: at }),
   );
   await h.inIt((tx) =>
-    tx.update(members).set({ firstRoundOver: true }).where(eq(members.id, h.alex)),
+    tx
+      .update(members)
+      .set({ firstRoundOver: true, weekSummaryOf: new Date('2026-10-09T08:00:00Z') })
+      .where(eq(members.id, h.alex)),
   );
   await draftPlan(h.head, { week: thisWeek });
   await publishPlan(h.head, { week: thisWeek, version: (await h.plan(thisWeek))?.version });
@@ -135,7 +138,7 @@ const lived = async () => {
   await h.inIt((tx) =>
     tx
       .update(occurrences)
-      .set({ listedFor: h.alex })
+      .set({ listedTo: [h.alex] })
       .where(and(eq(occurrences.taskId, windows), eq(occurrences.date, '2026-10-08'))),
   );
   return { ...h, account: accountId };
@@ -150,7 +153,8 @@ const personal = async (h: Lived) => {
     firstRoundsOver: await tx.$count(members, eq(members.firstRoundOver, true)),
     notifications: await tx.$count(notifications, eq(notifications.memberId, h.alex)),
     proposals: await tx.$count(headProposals),
-    listed: await tx.$count(occurrences, eq(occurrences.listedFor, h.alex)),
+    listed: await tx.$count(occurrences, arrayContains(occurrences.listedTo, [h.alex])),
+    summaries: await tx.$count(members, isNotNull(members.weekSummaryOf)),
     guards: await tx.$count(profileGuardians, eq(profileGuardians.accountId, h.account)),
     completions: await tx.$count(completions),
   }));
@@ -169,6 +173,7 @@ const before = {
     notifications: 1,
     proposals: 1,
     listed: 1,
+    summaries: 1,
     guards: 1,
     completions: 1,
   },
@@ -182,6 +187,7 @@ const after = {
     notifications: 0,
     proposals: 0,
     listed: 0,
+    summaries: 0,
     guards: 1,
     completions: 1,
   },

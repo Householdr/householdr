@@ -1,4 +1,4 @@
-import { accounts, passkeys, sessions, withdrawAttempt } from '@householdr/db';
+import { accounts, passkeys, withdrawAttempt } from '@householdr/db';
 import { isAPIError } from 'better-auth/api';
 import { eq } from 'drizzle-orm';
 import * as v from 'valibot';
@@ -7,7 +7,7 @@ import { createAuth } from './auth';
 import { cookiesFrom, type Cookie } from './cookies';
 import { deviceOf } from './device';
 import { challengeOf } from './factor';
-import { CodeUsed, redeemCode, undoRecovery } from './code-recovery';
+import { CodeUsed, redeemCode, setSinceRecovery, undoRecovery } from './code-recovery';
 import { AccountGone, holdAccount } from './holds';
 import { accountRecovering, hashOf, resetLinkId } from './links';
 import { challengeHeaders } from './passkey-sign-up';
@@ -20,6 +20,7 @@ import {
   type LinkCodeFailure,
 } from './password-reset';
 import { giveFirstRecoveryCodes, type NewCodes } from './recovery-codes';
+import { endSessions } from './sessions';
 import type { Client, SignInContext } from './sign-in';
 import { knowOnlyThisBrowser } from './known-browsers';
 import { hasNoWayIn, waysIn } from './ways-in';
@@ -188,7 +189,7 @@ export async function recoverWithPasskey(
       const { internalAdapter } = await auth.$context;
       const used = await internalAdapter.consumeVerificationValue(resetLinkId(token));
       if (used?.value !== accountId) throw new NotRecovered('expired');
-      await tx.delete(sessions).where(eq(sessions.userId, accountId));
+      await endSessions(tx, accountId);
       let added: { id: string };
       try {
         added = await accountRecovering.run({ id: accountId }, () =>
@@ -201,7 +202,13 @@ export async function recoverWithPasskey(
         if (!isAPIError(error)) throw error;
         throw new NotRecovered('failed');
       }
-      await tx.update(passkeys).set(deviceOf(client.userAgent)).where(eq(passkeys.id, added.id));
+      await tx
+        .update(passkeys)
+        .set({
+          ...deviceOf(client.userAgent),
+          createdAt: setSinceRecovery(accountId, passkeys.createdAt),
+        })
+        .where(eq(passkeys.id, added.id));
       await queueAccountEmail(
         tx,
         context.queue,

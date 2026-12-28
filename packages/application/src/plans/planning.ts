@@ -10,7 +10,8 @@ import {
 import { and, gte, lt } from 'drizzle-orm';
 import * as v from 'valibot';
 import type { HouseholdsContext } from '../households/context';
-import type { Clock } from '../ports';
+import { defaultFlags } from '../flags/values';
+import type { Clock, Flags } from '../ports';
 import { calendarColumns, calendarOf } from '../shares/member-share';
 
 /**
@@ -32,6 +33,10 @@ export interface Planning {
   /** Whether it started now, whose first draft waits for a head (ADR-0007 §3). */
   startedNow: boolean;
   rebalance: RebalancePreset;
+  /** Whether tasks that come several times a week belong to their days (ADR-0038, CODE-20). */
+  ownDays: boolean;
+  /** Whether nobody gets the same task three times in a row (ADR-0040 §1, CODE-20). */
+  notThreeTimes: boolean;
 }
 
 /**
@@ -48,8 +53,13 @@ export interface Planning {
  * The strength: `no key update`, which doesn't hold up a row that only refers to the household, as
  * every insert does. Such an insert may come after a member's row is locked, so holding it up could
  * be a deadlock. It also means that inserting alone doesn't wait for this lock: take it.
+ *
+ * Whoever drafts or re-allocates passes on its context's `flags`, which say by which rules.
  */
-export async function planningOf(tx: Transaction, { lock = false } = {}): Promise<Planning> {
+export async function planningOf(
+  tx: Transaction,
+  { lock = false, flags = defaultFlags }: { lock?: boolean; flags?: Flags | undefined } = {},
+): Promise<Planning> {
   const query = tx
     .select({
       ...calendarColumns,
@@ -68,6 +78,8 @@ export async function planningOf(tx: Transaction, { lock = false } = {}): Promis
     firstWeek: row.firstPlanWeek === null ? undefined : Temporal.PlainDate.from(row.firstPlanWeek),
     startedNow: row.startedNow,
     rebalance: row.rebalance,
+    ownDays: flags.isOn('tasks-own-days'),
+    notThreeTimes: flags.isOn('not-three-times'),
   };
 }
 

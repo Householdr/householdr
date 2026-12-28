@@ -23,13 +23,14 @@ import { currentSession } from './sessions';
 import { signInWithPassword } from './sign-in';
 import {
   createTestAccount,
+  giveTestCalendar,
   giveTestRecoveryCodes,
   lastTestRecoveryCode,
+  startTestQueue,
   testPasswordFactor,
   testSignInContext,
   totpCode,
   turnOnTestTwoFactor,
-  startTestQueue,
 } from './testing';
 import { finishTwoFactor, startTwoFactor } from './two-factor';
 import { signInWithCode } from './two-factor-sign-in';
@@ -137,14 +138,16 @@ describe('asking for a reset link (ADR-0010 §8)', () => {
 });
 
 describe('choosing a new password (ADR-0010 §2, §8)', () => {
-  it('sets it, ends every session, and queues the notice', async () => {
+  it('sets it, ends every session and the calendar’s address, and queues the notice', async () => {
     const account = await newAccount();
+    const hasCalendar = await giveTestCalendar(test.context.db, account.id);
     expect(await signIn(account.email, password)).toMatchObject({ ok: true });
     const token = await linkFor(account.id, account.email);
     expect(await setNewPassword(context, { token, password: newPassword })).toEqual({ ok: true });
     expect(
       await test.context.db.select().from(sessions).where(eq(sessions.userId, account.id)),
     ).toEqual([]);
+    expect(await hasCalendar()).toBe(false);
     expect(await waiting(account.id)).toEqual(['password-changed']);
     expect(await signIn(account.email, password)).toMatchObject({ error: 'incorrect' });
     expect(await signIn(account.email, newPassword)).toMatchObject({ ok: true });

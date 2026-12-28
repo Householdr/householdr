@@ -9,6 +9,7 @@ import {
   notifications,
   occurrences,
   plans,
+  profileGuardians,
   queueJob,
   startedHouseholds,
   tasks,
@@ -21,11 +22,29 @@ import {
   dueReminders,
   earlyReminders,
   householdDate,
+  remindedInstead,
   reminderPushTimes,
   type HouseholdReminders,
 } from '@householdr/domain';
-import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lte, max, or, sql } from 'drizzle-orm';
+import {
+  and,
+  arrayContains,
+  asc,
+  desc,
+  eq,
+  gt,
+  inArray,
+  isNotNull,
+  isNull,
+  lte,
+  max,
+  ne,
+  or,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
 import { eachHousehold } from '../households/each-household';
+import { isCurrentMember } from '../households/former-members';
 import { planningOf } from '../plans/planning';
 import type { Logger } from '../ports';
 import { quietHoursOf, savedOf } from './preferences';
@@ -56,9 +75,10 @@ interface PlannedReminders extends HouseholdReminders {
 /**
  * What the household's reminders depend on at `now` (ADR-0014 §4, clarifications): the fixed
  * tasks' occurrences in its published plans whose window hasn't closed, each with whoever has it
- * now, and in which assignment; and, of those, the members with an account, with their quiet hours
- * and when their last "I can't today" ends or ended, if any (ADR-0005 §3): not one that ended over a
- * day ago, before any notification whose push may still go out. An occurrence carried over is in two
+ * now, and in which assignment; the members with an account, with their quiet hours; those without
+ * one who have an occurrence, with who gets their reminders (§2, clarification); and when the last "I
+ * can't today" of each ends or ended, if any (ADR-0005 §3): not one that ended over a day ago,
+ * before any notification whose push may still go out. An occurrence carried over is in two
  * plans: it is done from the later one once that week has begun, and from the first until then
  * (ADR-0002 §2, ADR-0006 §4). A task is fixed as it is now: one planned for any time that week and
  * given set times since is reminded of by its window in the plan, the week's.
@@ -80,17 +100,13 @@ export async function remindersOf(
       end: occurrences.windowEnd,
       status: occurrences.status,
       settled: occurrences.settledReminders,
+      settledFor: occurrences.settledFor,
       member: assignments.memberId,
-      account: members.accountId,
-      quietStart: notificationPreferences.quietStart,
-      quietEnd: notificationPreferences.quietEnd,
     })
     .from(assignments)
     .innerJoin(plans, eq(plans.id, assignments.planId))
     .innerJoin(occurrences, eq(occurrences.id, assignments.occurrenceId))
     .innerJoin(tasks, eq(tasks.id, occurrences.taskId))
-    .leftJoin(members, eq(members.id, assignments.memberId))
-    .leftJoin(notificationPreferences, eq(notificationPreferences.accountId, members.accountId))
     .where(
       and(
         eq(plans.status, 'published'),
@@ -106,14 +122,20 @@ export async function remindersOf(
       desc(sql`case when ${hasBegun} then ${plans.weekStart} end`),
       asc(plans.weekStart),
     );
-  const quietOf = new Map(
-    rows.flatMap(({ member, account, quietStart, quietEnd }) =>
-      member && account ? [[member, quietHoursOf({ quietStart, quietEnd })] as const] : [],
-    ),
-  );
   if (rows.length === 0) {
-    return { timeZone, awayPeriods: [], members: [], occurrences: [] };
+    return { timeZone, awayPeriods: [], members: [], through: [], occurrences: [] };
   }
+  const people = await tx
+    .select({
+      id: members.id,
+      role: members.role,
+      account: members.accountId,
+      quietStart: notificationPreferences.quietStart,
+      quietEnd: notificationPreferences.quietEnd,
+    })
+    .from(members)
+    .leftJoin(notificationPreferences, eq(notificationPreferences.accountId, members.accountId))
+    .where(isCurrentMember);
   const cannot = await tx
     .select({ member: unavailabilities.memberId, until: max(unavailabilities.endsAt) })
     .from(unavailabilities)
@@ -127,6 +149,13 @@ export async function remindersOf(
   const untilOf = new Map(
     cannot.map(({ member, until }) => [member, until && asInstant(until)] as const),
   );
+  const having = new Set(rows.map(({ member }) => member));
+  const without = people.filter(({ id, account }) => account === null && having.has(id));
+  const reachable = people.map(({ id, role, account }) => ({ id, role, hasAccount: !!account }));
+  const guardiansOf = await guardiansByChild(
+    tx,
+    without.map(({ id }) => id),
+  );
   const away = await tx
     .select({ from: awayPeriods.firstDay, to: awayPeriods.lastDay })
     .from(awayPeriods);
@@ -136,13 +165,20 @@ export async function remindersOf(
       from: Temporal.PlainDate.from(from),
       to: Temporal.PlainDate.from(to),
     })),
-    members: Array.from(quietOf, ([id, quiet]) => ({
+    members: people
+      .filter(({ account }) => account !== null)
+      .map(({ id, quietStart, quietEnd }) => ({
+        id,
+        quiet: quietHoursOf({ quietStart, quietEnd }),
+        cannotUntil: untilOf.get(id) ?? null,
+      })),
+    through: without.map(({ id }) => ({
       id,
-      quiet,
+      to: remindedInstead(reachable, guardiansOf.get(id) ?? new Set()),
       cannotUntil: untilOf.get(id) ?? null,
     })),
     occurrences: rows.map(
-      ({ id, assignment, unlistedOn, start, end, status, member, settled }) => ({
+      ({ id, assignment, unlistedOn, start, end, status, member, settled, settledFor }) => ({
         id,
         assignment,
         unlistedOn,
@@ -151,23 +187,46 @@ export async function remindersOf(
         isOpen: status === 'open',
         member,
         settled,
+        settledFor,
       }),
     ),
   };
 }
 
-/** Keeps with their occurrences that `decided`, some of `reminders`, were decided. */
+/** The members of the household who guard each of child profiles `children` (ADR-0010 §9). */
+async function guardiansByChild(tx: Transaction, children: string[]) {
+  const guardians = new Map<string, Set<string>>();
+  if (children.length === 0) return guardians;
+  const rows = await tx
+    .select({ child: profileGuardians.memberId, guardian: members.id })
+    .from(profileGuardians)
+    .innerJoin(members, eq(members.accountId, profileGuardians.accountId))
+    .where(inArray(profileGuardians.memberId, children));
+  for (const { child, guardian } of rows) {
+    guardians.set(child, (guardians.get(child) ?? new Set()).add(guardian));
+  }
+  return guardians;
+}
+
+/** Keeps with their occurrences that `decided`, some of `reminders`, were decided, and for whom. */
 async function settle(
   tx: Transaction,
   { occurrences: read }: HouseholdReminders,
   decided: ReturnType<typeof earlyReminders>,
 ) {
-  for (const { id, settled } of read) {
-    const kinds = decided.filter(({ occurrence }) => occurrence === id).map(({ kind }) => kind);
-    if (kinds.length === 0) continue;
+  for (const { id, settled, settledFor: before } of read) {
+    const theirs = decided.filter(({ occurrence }) => occurrence === id);
+    if (theirs.length === 0) continue;
+    const forAll = theirs.flatMap(({ kind, for: some }) => (some ? [] : [kind]));
+    const forSome = theirs.flatMap(({ kind, for: some }) =>
+      some ? [[kind, [...(before[kind] ?? []), ...some]] as const] : [],
+    );
+    const settledFor = Object.fromEntries(
+      [...Object.entries(before), ...forSome].filter(([kind]) => !forAll.some((k) => k === kind)),
+    );
     await tx
       .update(occurrences)
-      .set({ settledReminders: [...settled, ...kinds] })
+      .set({ settledReminders: [...settled, ...forAll], settledFor })
       .where(eq(occurrences.id, id));
   }
 }
@@ -208,7 +267,7 @@ async function remindHousehold(context: RemindersContext, household: string) {
     const reminders = await remindersOf(tx, now);
     const due = dueReminders(reminders, now);
     await settle(tx, reminders, due.settled);
-    for (const { member, occurrences: reminded } of due.notifications) {
+    for (const { member, of, occurrences: reminded } of due.notifications) {
       const [notification] = await tx
         .insert(notifications)
         .values({
@@ -217,6 +276,8 @@ async function remindHousehold(context: RemindersContext, household: string) {
           kind: 'reminder.due',
           at: asDate(now),
           reminded,
+          // Whose they are, if not the reader's own (§2, clarification).
+          subjectId: of ?? null,
           pushAfter: asDate(now),
           // Never e-mailed itself: the morning e-mail lists the day's reminders (§5).
           emailAfter: null,
@@ -249,28 +310,51 @@ export async function settleQuietMoves(
   // Those whoever got them has now: one moved in next week's plan alone isn't theirs yet.
   const theirs = reminders.occurrences.filter(({ assignment }) => moved.includes(assignment));
   await settle(tx, reminders, earlyReminders({ ...reminders, occurrences: theirs }, now));
-  const awaitsToday = tx
+  const awaitsToday = await tx
     .select({ id: members.id })
     .from(members)
     .where(or(isNull(members.remindersEmailAfter), lte(members.remindersEmailAfter, asDate(now))));
-  await tx
-    .update(occurrences)
-    .set({ listedFor: null })
-    .where(
-      and(
-        inArray(
-          occurrences.id,
-          theirs.map(({ id }) => id),
-        ),
-        inArray(occurrences.listedFor, awaitsToday),
+  for (const { id: member } of awaitsToday) {
+    await unlist(
+      tx,
+      member,
+      inArray(
+        occurrences.id,
+        theirs.map(({ id }) => id),
       ),
     );
+  }
 }
 
 /**
- * Makes the held reminder pushes of member `member` due at `now`, inside `tx`, as their "I can't
- * today" ends or its end moves (ADR-0014 §4, clarification): each is decided again, so one still
- * held, such as by quiet hours, waits on. One being decided right now is too, once that is done.
+ * Forgets that a morning e-mail listed the occurrences that `which` says, or any, for member `member`
+ * (ADR-0014 §5, clarification).
+ */
+export const unlist = (tx: Transaction, member: string, which?: SQL) =>
+  tx
+    .update(occurrences)
+    .set({
+      listedTo: sql`array_remove(${occurrences.listedTo}, ${member}::uuid)`,
+      // Whose it was says nothing once nobody is left who was told.
+      listedFor: sql`case when ${occurrences.listedTo} <> array[${member}::uuid] then ${occurrences.listedFor} end`,
+    })
+    .where(and(arrayContains(occurrences.listedTo, [member]), which));
+
+/**
+ * Forgets, of the occurrences that `which` says, or any, whom a morning e-mail listed them for, and
+ * for whom their reminders were decided (ADR-0012 §1).
+ */
+export const forgetTold = (tx: Transaction, which?: SQL) =>
+  tx
+    .update(occurrences)
+    .set({ listedTo: [], listedFor: null, settledFor: {} })
+    .where(and(or(ne(occurrences.listedTo, []), ne(occurrences.settledFor, {})), which));
+
+/**
+ * Makes the held reminder pushes of member `member`, and those that go to others for them, due at
+ * `now`, inside `tx`, as their "I can't today" ends or its end moves (ADR-0014 §4, clarification):
+ * each is decided again, so one still held, such as by quiet hours, waits on. One being decided right
+ * now is too, once that is done.
  */
 export async function releaseReminders(tx: Transaction, member: string, now: Date) {
   await tx
@@ -278,7 +362,7 @@ export async function releaseReminders(tx: Transaction, member: string, now: Dat
     .set({ pushAfter: now })
     .where(
       and(
-        eq(notifications.memberId, member),
+        or(eq(notifications.memberId, member), eq(notifications.subjectId, member)),
         eq(notifications.kind, 'reminder.due'),
         isNotNull(notifications.pushAfter),
       ),
@@ -346,7 +430,11 @@ export async function remindersToPush(
       // starts, so one the tick notifies in between counts twice at worst, never not at all.
       const reminders = await remindersOf(tx, now);
       const pending = await tx
-        .select({ at: notifications.at, reminded: notifications.reminded })
+        .select({
+          at: notifications.at,
+          reminded: notifications.reminded,
+          subjectId: notifications.subjectId,
+        })
         .from(notifications)
         .where(
           and(
@@ -359,8 +447,9 @@ export async function remindersToPush(
         ...reminderPushTimes(
           reminders,
           member.id,
-          pending.map(({ at, reminded }) => ({
+          pending.map(({ at, reminded, subjectId }) => ({
             notifiedAt: asInstant(at),
+            of: subjectId,
             occurrences: reminded ?? [],
           })),
           now,

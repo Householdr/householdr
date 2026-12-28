@@ -27,6 +27,7 @@ import { proposeSwap } from '../plans/swaps';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
 import { viewPlan } from '../plans/view-plan';
 import { changeShare } from '../shares/shares';
+import { settableFlags } from '../testing';
 import { householdActivity } from './activity';
 import { managedTestAccount } from '../testing';
 import { endOwnMembership } from './end-own-membership';
@@ -209,6 +210,22 @@ describe('leaveHousehold (ADR-0005 §4, ADR-0018 §2)', () => {
     expect(change.get(h.robin)).toBeCloseTo((-80 * 96) / 107, 6);
   });
 
+  it('counts their portion of what was done, which the others share (ADR-0040 §2)', async () => {
+    const h = await published();
+    const open = (await h.plan(thisWeek))?.rows.find((row) => row.status === 'open');
+    const logged = await completeOccurrence(h.head, { occurrence: open?.occurrence });
+    expect(logged).toMatchObject({ ok: true });
+    expect(await leave(h.adult)).toEqual({ ok: true });
+    h.clock.advance({ hours: 96 });
+    const flags = settableFlags({ 'owed-by-done': true });
+    await settlePlanWeek({ ...h.scheduler, flags }, { week: thisWeek });
+    const entries = await h.inIt((tx) => tx.select().from(ledgerEntries));
+    const change = new Map(entries.map((e) => [e.memberId, e.change]));
+    // One of the dishes of 20 points; Alex was there for 11 of the 107 hours of both.
+    expect(change.get(h.alex)).toBeCloseTo((-20 * 11) / 107, 6);
+    expect(change.get(h.robin)).toBeCloseTo((20 * 11) / 107, 6);
+  });
+
   it('counts that portion by the share they had, one set before the start too (ADR-0002 §1)', async () => {
     for (const end of [
       (h: PlannedHousehold) => leave(h.adult),
@@ -258,7 +275,11 @@ describe('leaveHousehold (ADR-0005 §4, ADR-0018 §2)', () => {
         answeredAt: new Date('2026-10-07T10:00:00Z'),
       }),
     );
-    await h.inIt((tx) => tx.update(members).set({ firstRoundOver: true }));
+    await h.inIt((tx) =>
+      tx
+        .update(members)
+        .set({ firstRoundOver: true, weekSummaryOf: new Date('2026-10-09T08:00:00Z') }),
+    );
     // Away on Monday and from today to Friday, and next week; can't today too.
     await h.absent(h.alex, '2026-10-05', '2026-10-05');
     await h.absent(h.alex, '2026-10-08', '2026-10-09');
@@ -285,7 +306,7 @@ describe('leaveHousehold (ADR-0005 §4, ADR-0018 §2)', () => {
       );
     expect(await leave(h.adult)).toEqual({ ok: true });
     expect(await h.inIt((tx) => tx.select().from(comparisons))).toEqual([]);
-    expect(await alexRow(h)).toMatchObject({ firstRoundOver: false });
+    expect(await alexRow(h)).toMatchObject({ firstRoundOver: false, weekSummaryOf: null });
     expect(await days()).toEqual([{ first: '2026-10-05' }, { first: '2026-10-08' }]);
     expect(await h.inIt((tx) => tx.select().from(unavailabilities))).toHaveLength(1);
     expect(await patterns()).toHaveLength(1);

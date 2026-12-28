@@ -1,7 +1,9 @@
 # ADR-0001: Domain model and weekly allocation
 
 - **Status:** Accepted; in §3 (clarifications of 2026-10-13 and 2026-12-23), that only heads see
-  constraints is superseded by [ADR-0039](0039-what-our-policies-promise.md) §1
+  constraints is superseded by [ADR-0039](0039-what-our-policies-promise.md) §1; in §7, the rotation
+  penalty (step 5, and the clarification of 2026-10-07) is superseded by
+  [ADR-0040](0040-fair-over-many-weeks.md) §1
 - **Date:** 2026-10-03
 - **Deciders:** Jens
 - **Related:** [ADR-0002](0002-balance-ledger.md) (ledger), [ADR-0003](0003-burden-estimation.md) (how

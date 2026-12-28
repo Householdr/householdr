@@ -325,6 +325,13 @@ describe('pushContent for a reminder (ADR-0014 §4, §6)', () => {
     expect(pushContent({ ...push, about, culture: 'en-US' }, 'h-1').body).toMatch(
       /^Time to do: Bins \(by Tuesday 07:00\sAM\) and Cook \(by Tuesday 07:30\sPM\)\.$/,
     );
+    // Of someone without an account, to their guardian or a head (§2, clarification).
+    const sams = { ...push, about: { ...about, member: 'Sam' } };
+    expect(pushContent(sams, 'h-1').body).toBe(
+      'Sam has to do: Bins (by Tuesday 07:00) and Cook (by Tuesday 19:30).',
+    );
+    const longName = { ...push, about: { ...about, member: 'x'.repeat(200) } };
+    expect(pushContent(longName, 'h-1').body).toMatch(/^x{49}… has to do: /);
     // Small enough for any push service (RFC 8030 §7.2), however many and however long.
     const long = Array.from({ length: 7 }, () => task('🧹'.repeat(200), '2026-10-13T07:00'));
     const { body } = pushContent({ ...push, about: { ...about, tasks: long } }, 'h-1');

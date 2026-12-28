@@ -2,6 +2,7 @@ import { memberToRemove, removeMember } from '@householdr/application';
 import { signedInRecently } from '@householdr/auth';
 import { error, redirect } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
+import { flagsOf } from '#lib/server/flags-of.js';
 import type { Actions, PageServerLoad } from './$types';
 
 /**
@@ -14,7 +15,7 @@ async function removingContext(locals: App.Locals) {
   const context = await authContext();
   const recentSignIn = await signedInRecently(context, locals.session);
   const { db, clock, queue } = context;
-  return { db, clock, queue, ...locals.membership, recentSignIn };
+  return { db, clock, queue, flags: flagsOf(locals), ...locals.membership, recentSignIn };
 }
 
 /** The member a head is asked to confirm removing (ADR-0005 §4, ADR-0018 §4). */

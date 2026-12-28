@@ -96,7 +96,7 @@ describe('what a managed account may do itself (TEST-4, ADR-0010 §7)', () => {
   });
 
   it('leaves its notifications to its guardians (ADR-0014 §3)', async () => {
-    const context = { db, account: await managedTestAccount(db) };
+    const context = { db, clock, account: await managedTestAccount(db) };
     expect(await notificationPreferencesOf(context)).toEqual(notAllowed);
     expect(await changeNotificationPreferences(context, {})).toEqual(notAllowed);
   });

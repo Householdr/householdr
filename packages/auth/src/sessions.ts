@@ -2,6 +2,7 @@ import type { Clock } from '@householdr/application';
 import {
   accounts,
   accountSuspended,
+  calendarAddresses,
   deviceRequests,
   pushSubscriptions,
   sessions,
@@ -216,9 +217,30 @@ export async function endOtherSessions(tx: Transaction, session: Session) {
         isNull(deviceRequests.usedAt),
       ),
     );
-  await tx
+  await endSessions(tx, session.accountId, { except: session.id });
+}
+
+/**
+ * Ends every session of the account within the change `tx`, but `except` if given, and the address of
+ * its calendar, which works without one (ADR-0041 §2). Whatever signs an account out everywhere, or
+ * everywhere else, does it here, so none of it leaves the address working. Returns the sessions ended.
+ */
+export async function endSessions(
+  tx: Transaction,
+  accountId: string,
+  { except }: { except?: string } = {},
+): Promise<string[]> {
+  await tx.delete(calendarAddresses).where(eq(calendarAddresses.accountId, accountId));
+  const ended = await tx
     .delete(sessions)
-    .where(and(eq(sessions.userId, session.accountId), ne(sessions.id, session.id)));
+    .where(
+      and(
+        eq(sessions.userId, accountId),
+        except === undefined ? undefined : ne(sessions.id, except),
+      ),
+    )
+    .returning({ id: sessions.id });
+  return ended.map(({ id }) => id);
 }
 
 /**

@@ -18,7 +18,7 @@ import {
   type NotificationPreferences,
   type QuietHours,
 } from '@householdr/domain';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import * as v from 'valibot';
 import { canForGuarded, canForOwnAccount } from '../accounts/account';
 import type { Clock } from '../ports';
@@ -49,10 +49,7 @@ const timeOfDay = v.pipe(
 const toTheMinute = (time: Temporal.PlainTime) => time.toString({ smallestUnit: 'minute' });
 
 /** What saving the preferences sends (CODE-12), with these choices: quiet hours that can be kept. */
-const changedWith = (
-  choices: readonly ChannelChoice[],
-  emailFallback: v.GenericSchema<boolean>,
-) => {
+const changedWith = (choices: readonly ChannelChoice[], byEmail: v.GenericSchema<boolean>) => {
   const channel = v.picklist(choices);
   return v.pipe(
     v.object({
@@ -66,7 +63,8 @@ const changedWith = (
       'came-of-age': channel,
       quietStart: timeOfDay,
       quietEnd: timeOfDay,
-      emailFallback,
+      emailFallback: byEmail,
+      weekSummary: byEmail,
       version: v.pipe(v.number(), v.integer(), v.minValue(0)),
     }),
     v.forward(
@@ -133,6 +131,9 @@ export async function savedOf(
     channels: channelsWith(row.channels, defaults),
     quietHours: quietHoursOf(row),
     emailFallback: row.emailFallback,
+    weekSummarySince:
+      row.weekSummarySince &&
+      Temporal.Instant.fromEpochMilliseconds(row.weekSummarySince.getTime()),
     version: row.version,
   };
 }
@@ -165,8 +166,8 @@ type NotificationPreferencesResult =
 
 /**
  * The account's notification preferences, for its settings page (ADR-0014 §3, clarifications): a
- * channel for each category, quiet hours and the e-mail fallback, the defaults until it chooses. A
- * child's managed account has them on its guardians' page.
+ * channel for each category, quiet hours, the e-mail fallback and the weekly summary, the defaults
+ * until it chooses. A child's managed account has them on its guardians' page.
  */
 export async function notificationPreferencesOf(
   context: PreferencesContext,
@@ -189,11 +190,12 @@ type ChangeNotificationPreferencesResult =
 /**
  * Saves the account's notification preferences from the version its form was loaded with
  * (ADR-0014 §3, ADR-0019 §5). They are the account's, apart from any household, so a member of two
- * households sets them once. A guardian saves those of a child's managed account. The account is held
- * from the check until they are saved, so nobody saves them who may no longer choose.
+ * households sets them once. Of the weekly summary, it keeps since when it is on. A guardian saves
+ * those of a child's managed account. The account is held from the check until they are saved, so
+ * nobody saves them who may no longer choose.
  */
 export async function changeNotificationPreferences(
-  context: PreferencesContext,
+  context: PreferencesContext & { clock: Clock },
   input: unknown,
 ): Promise<ChangeNotificationPreferencesResult> {
   return context.db.transaction(async (tx): Promise<ChangeNotificationPreferencesResult> => {
@@ -208,7 +210,9 @@ export async function changeNotificationPreferences(
       const keys = parsed.issues.map(({ path }) => path?.[0]?.key).filter(isField);
       return { ok: false, error: 'invalid', fields: [...new Set(keys)] };
     }
-    const { version, quietStart, quietEnd, emailFallback, ...channels } = parsed.output;
+    const { version, quietStart, quietEnd, emailFallback, weekSummary, ...channels } =
+      parsed.output;
+    const now = new Date(context.clock.now().epochMilliseconds);
     const values = {
       channels,
       quietStart: toTheMinute(quietStart),
@@ -224,12 +228,23 @@ export async function changeNotificationPreferences(
         ? // The first save: unless another device saved first.
           await tx
             .insert(notificationPreferences)
-            .values({ accountId: context.account, ...values, version: 1 })
+            .values({
+              accountId: context.account,
+              ...values,
+              weekSummarySince: weekSummary ? now : null,
+              version: 1,
+            })
             .onConflictDoNothing()
             .returning({ version: notificationPreferences.version })
         : await tx
             .update(notificationPreferences)
-            .set({ ...values, version: nextVersion(table) })
+            .set({
+              ...values,
+              weekSummarySince: weekSummary
+                ? sql`coalesce(${notificationPreferences.weekSummarySince}, ${now})`
+                : null,
+              version: nextVersion(table),
+            })
             .where(atVersion(table, context.account, version))
             .returning({ version: notificationPreferences.version });
     if (saved.length > 0) return { ok: true };

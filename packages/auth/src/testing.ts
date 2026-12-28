@@ -31,6 +31,7 @@ import {
   accountEmails,
   accounts,
   assignments,
+  calendarAddresses,
   connect,
   credentials,
   forgetCount,
@@ -393,6 +394,9 @@ export async function testAccounts(url: string, totpKey?: string) {
         name: string;
         duration: number;
         frequency: string;
+        /** How long after it was last done it is due, for `since-last-done` (ADR-0004 §8). */
+        everyCount?: number;
+        everyUnit?: string;
         onMiss?: string;
         /** Its times on its day (ADR-0004 §4), for a task at set times. */
         window?: { from: string; to: string };
@@ -620,8 +624,8 @@ export async function testAccounts(url: string, totpKey?: string) {
     },
     /**
      * Has the worker send the account at `email` its morning e-mail from household `householdId`,
-     * as if what waits for it came an hour ago and the quiet hours it saved ended since (ADR-0014
-     * §5).
+     * as if what waits for it came, and its plan was published, an hour ago, the quiet hours it
+     * saved ended since, and any weekly summary was chosen before (ADR-0014 §2, §5).
      */
     sendMorningEmail: async (householdId: string, email: string) => {
       const now = Temporal.Now.zonedDateTimeISO('Europe/Brussels');
@@ -638,6 +642,15 @@ export async function testAccounts(url: string, totpKey?: string) {
         .where(eq(notificationPreferences.accountId, account.id))
         .returning();
       if (saved.length === 0) throw new Error('No saved settings');
+      await db
+        .update(notificationPreferences)
+        .set({ weekSummarySince: new Date(now.subtract({ hours: 2 }).epochMilliseconds) })
+        .where(
+          and(
+            eq(notificationPreferences.accountId, account.id),
+            isNotNull(notificationPreferences.weekSummarySince),
+          ),
+        );
       const queue = await startTestQueue(db);
       try {
         await inHousehold(db, householdId, async (tx) => {
@@ -651,6 +664,7 @@ export async function testAccounts(url: string, totpKey?: string) {
             .update(notifications)
             .set({ at, emailAfter: at })
             .where(and(eq(notifications.memberId, member.id), isNotNull(notifications.emailAfter)));
+          await tx.update(plans).set({ publishedAt: at }).where(isNotNull(plans.publishedAt));
           await queueJob(queue, tx, 'morning-email', { household: householdId, member: member.id });
         });
       } finally {
@@ -660,15 +674,20 @@ export async function testAccounts(url: string, totpKey?: string) {
     /**
      * Takes household `householdId` out of setup from last plan week on, gives it `tasks` and
      * plans that week as the scheduler did before it began, has the accounts at `doneBy` do every
-     * task it gave them, and settles it, now that it is over (ADR-0002 §1, §7). Returns the
-     * week's first day.
+     * task it gave them, and settles it, now that it is over (ADR-0002 §1, §7), by what was done if
+     * `owedByDone` (ADR-0040 §2). Returns the week's first day.
      */
     settleLastWeek: async (
       householdId: string,
       {
         tasks,
         doneBy,
-      }: { tasks: { name: string; duration: number; frequency: string }[]; doneBy: string[] },
+        owedByDone = false,
+      }: {
+        tasks: { name: string; duration: number; frequency: string }[];
+        doneBy: string[];
+        owedByDone?: boolean;
+      },
     ) => {
       const timeZone = 'Europe/Brussels';
       const today = Temporal.Now.plainDateISO(timeZone);
@@ -719,7 +738,11 @@ export async function testAccounts(url: string, totpKey?: string) {
         }
       }
       const now = { now: () => Temporal.Now.instant() };
-      const settled = await settlePlanWeek({ ...scheduler, clock: now }, { week: week.toString() });
+      const flags = settableFlags({ 'owed-by-done': owedByDone });
+      const settled = await settlePlanWeek(
+        { ...scheduler, clock: now, flags },
+        { week: week.toString() },
+      );
       if (!settled.ok || !settled.settled) throw new Error('Not settled');
       return week.toString();
     },
@@ -766,6 +789,14 @@ export const addTestPush = (
   db
     .insert(pushSubscriptions)
     .values({ accountId, sessionId: id, endpoint, p256dh: 'key', auth: 'secret' });
+
+/** Gives the account an address for its calendar, and returns whether it still has it (ADR-0041 §2). */
+export async function giveTestCalendar(db: Database, accountId: string) {
+  const tokenHash = randomBytes(32).toString('base64url');
+  await db.insert(calendarAddresses).values({ accountId, tokenHash, madeOn: '2026-10-08' });
+  return async () =>
+    (await db.$count(calendarAddresses, eq(calendarAddresses.tokenHash, tokenHash))) > 0;
+}
 
 /** The browsers that get a push for the account of `session`, each with the session it is for. */
 export const testPushes = (db: Database, { accountId }: Session) =>

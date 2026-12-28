@@ -3,6 +3,7 @@ import {
   accountGuardians,
   accountHouseholds,
   accounts,
+  calendarAddresses,
   credentials,
   inHousehold,
   passkeys,
@@ -111,6 +112,10 @@ async function aboutAccount(db: Database, account: string, now: Date) {
     .from(unsubscribeTokens)
     .where(eq(unsubscribeTokens.accountId, account))
     .orderBy(asc(unsubscribeTokens.expiresAt));
+  const [calendarAddress] = await db
+    .select({ madeOn: calendarAddresses.madeOn })
+    .from(calendarAddresses)
+    .where(eq(calendarAddresses.accountId, account));
   return {
     account: {
       name: row.name,
@@ -195,12 +200,15 @@ async function aboutAccount(db: Database, account: string, now: Date) {
       channels: preferences.channels,
       quietHours: preferences.quietHours,
       emailFallback: preferences.emailFallback,
+      weekSummarySince: preferences.weekSummarySince,
     },
     pushSubscriptions: subscriptions.map(({ endpoint, ...device }) => ({
       ...device,
       service: new URL(endpoint).hostname,
     })),
     pushesSentAt: pushes.map(({ at }) => at),
+    // Since when its calendar has an address, which nothing can show again (ADR-0041 §2).
+    calendarAddressSince: calendarAddress?.madeOn ?? null,
     unsubscribeLinksUntil: unsubscribeLinks.map(({ until }) => until),
   };
 }

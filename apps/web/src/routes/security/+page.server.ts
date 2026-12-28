@@ -36,6 +36,7 @@ import { addingPasskeyCookie } from '#lib/server/adding-passkey.js';
 import { authContext } from '#lib/server/auth.js';
 import { daysSince } from '#lib/server/days-since.js';
 import { factorFailed, factorOf, factorProblem } from '#lib/server/factor.js';
+import { hasCalendar } from '#lib/server/has-calendar.js';
 import { passkeysSession } from '#lib/server/passkeys.js';
 import { qrCode } from '#lib/server/qr-code.js';
 import { sharesDevice } from '#lib/server/children-on-device.js';
@@ -87,6 +88,7 @@ const confirmingFor = [
   'remove-member',
   'delete-profile',
   'data-export',
+  'calendar-address',
   'approve-device',
   'head-role',
   'unlink-account',
@@ -124,6 +126,8 @@ export const load = (async ({ cookies, locals, url }) => {
       ...device,
       daysSinceUse: daysSince(now, lastUsed),
     })),
+    // Signing out all other devices ends its address too (ADR-0041 §2).
+    hasCalendar: await hasCalendar(locals),
     passkeys,
     // A managed account's guardians approve its devices (ADR-0010 §7).
     mayApprove,

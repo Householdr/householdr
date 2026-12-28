@@ -185,6 +185,7 @@ describe('the operator’s commands', () => {
       lines: [
         'Would sign out: everyone',
         'Sessions: 1, requests to sign in a new device: 0',
+        'Calendar addresses: 0',
         'Nothing has changed. Add --confirm to do it.',
       ],
     });
@@ -193,6 +194,7 @@ describe('the operator’s commands', () => {
       lines: [
         'Signed out: everyone',
         `Sessions: ${String(count)}, requests to sign in a new device: 0`,
+        'Calendar addresses: 0',
       ],
     });
     expect(await run(`${all} --confirm`)).toEqual(ended(1));

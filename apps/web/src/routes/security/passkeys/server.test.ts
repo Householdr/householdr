@@ -51,9 +51,14 @@ const on = {
   'child-approval': false,
   'offline-completions': false,
   'live-updates': true,
+  'calendar-address': false,
   'drag-in-draft': false,
+  'tasks-own-days': false,
+  'not-three-times': false,
+  'owed-by-done': false,
   'push-notifications': true,
   'morning-email': true,
+  'week-summary': false,
   reminders: true,
 };
 let next = 0;

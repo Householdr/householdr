@@ -54,6 +54,7 @@ import { requestTakeOver, takeOver } from './take-over';
 import {
   addTestPasskey,
   createTestAccount,
+  giveTestCalendar,
   passkeyInsteadOfPassword,
   startTestQueue,
   testAuthenticator,
@@ -238,6 +239,8 @@ describe('a child who takes over their account (ADR-0010 §7)', () => {
   it('gets an own account, without the ways in and the guardians it had', async () => {
     const child = await mia();
     await testSessionOf(context.auth, child.id);
+    // As every session ends, so would an address of a calendar (ADR-0041 §2).
+    const hasCalendar = await giveTestCalendar(context.db, child.id);
     // One for the guardians that the worker didn't pass on yet.
     await context.db.transaction((tx) => queueAccountEmail(tx, queue, child.id, 'passkey-removed'));
     const { email, token } = await linkFor(child.session);
@@ -248,6 +251,7 @@ describe('a child who takes over their account (ADR-0010 §7)', () => {
       account: { managed: false, email, confirmed: true, birthDate: '2013-10-08' },
       ...{ passkeys: 0, sessions: 0, guardians: 0 },
     });
+    expect(await hasCalendar()).toBe(false);
     expect(await emailsTo(child.id)).toEqual([]);
     for (const guardian of child.guardians) {
       const mails = await emailsTo(guardian);
@@ -409,7 +413,13 @@ describe('a child who takes over their account (ADR-0010 §7)', () => {
     const chosen = {
       ...{ 'plan.published': 'app', reminders: 'push', 'plan.changed': 'app', swaps: 'app' },
       ...{ 'plan.drafted': 'app', approvals: 'app', head: 'app', 'came-of-age': 'app' },
-      ...{ quietStart: '20:15', quietEnd: '07:30', emailFallback: false, version: 0 },
+      ...{
+        quietStart: '20:15',
+        quietEnd: '07:30',
+        emailFallback: false,
+        weekSummary: false,
+        version: 0,
+      },
     };
     expect(await changeNotificationPreferences(asGuardian, chosen)).toEqual({ ok: true });
     const before = await notificationPreferencesOf(asGuardian);

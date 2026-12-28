@@ -127,6 +127,23 @@ describe('weekOccurrences, "since last done" (ADR-0004 §8)', () => {
     expect(ids({ tasks: [oven('2026-09-10')] })).toEqual([]);
   });
 
+  it('plans it a day later when its day had one that is done already', () => {
+    const [done, recurrence] = [oven('2026-09-03'), oven('2026-09-03').recurrence];
+    if (recurrence.kind !== 'sinceLastDone') throw new Error('Not an interval');
+    const again = { ...done, recurrence: { ...recurrence, closed: new Set(['2026-10-15']) } };
+    expect(ids({ tasks: [again] })).toEqual(['oven@2026-10-16']);
+  });
+
+  it('closes any other one that is still open as missed, as it is done since', () => {
+    const open = [
+      rolled('oven@2026-10-01', 'oven', '2026-10-01'),
+      rolled('oven@2026-10-15', 'oven', '2026-10-15'),
+    ];
+    const result = plan({ tasks: [oven('2026-09-03')], open });
+    expect(result.occurrences.map((o) => o.id)).toEqual(['oven@2026-10-15']);
+    expect(result.missed).toEqual(['oven@2026-10-01']);
+  });
+
   it('gives it the whole week', () => {
     expect(shown(plan({ tasks: [oven('2026-08-20')] }).occurrences[0])).toEqual(week);
   });

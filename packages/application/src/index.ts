@@ -151,7 +151,7 @@ export {
   unsubscribe,
   unsubscribeLinkWorks,
 } from './notifications/unsubscribe';
-export { type NotificationAbout, type PlanDays, type TaskWindow } from './notifications/about';
+export { type NotificationAbout, type PlanDays, type ReminderWindow } from './notifications/about';
 // The page a notification leads to, which the worker's push and the web app's list both need.
 export { leadsTo } from '@householdr/domain';
 export {
@@ -253,11 +253,14 @@ export {
 export { tellGuardian } from './accounts/account-email';
 export type { PushDeliveryContext } from './notifications/push-context';
 export { queueDueReminders } from './notifications/reminders';
+export type { SummarisedTask, WeekSummary } from './notifications/week-summary';
 export {
   devicePushEndpoints,
   removePushSubscription,
   savePushSubscription,
 } from './notifications/push-subscriptions';
+export { isChildAnywhere } from './calendar/child-account';
+export { calendarTokenHash, ownCalendar, type CalendarEntry } from './calendar/own-calendar';
 export { closeDueOccurrences } from './plans/closing';
 export { draftPlan } from './plans/draft-plan';
 export { queueDuePlanSteps, type ScheduleContext } from './plans/plan-schedule';

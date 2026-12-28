@@ -11,7 +11,7 @@ import {
   ledgerEntries,
   members,
   nextVersion,
-  occurrences,
+  notifications,
   parentalConsents,
   plans,
   swaps,
@@ -25,6 +25,7 @@ import { householdDate } from '@householdr/domain';
 import { and, eq, gt, gte, inArray, lte, or, sql } from 'drizzle-orm';
 import { endApproval } from '../completions/approval';
 import { notify } from '../notifications/notify';
+import { unlist } from '../notifications/reminders';
 import { redraftOpen } from '../plans/draft-plan';
 import type { Planning } from '../plans/planning';
 import { reallocateLeaver } from '../plans/reallocate';
@@ -125,11 +126,13 @@ export async function endMembership(
       namedHead: false,
       agreedToDelete: false,
       remindersEmailAfter: null,
+      weekSummaryOf: null,
+      weekSummaryRetryAfter: null,
       firstRoundOver: false,
       version: sql`${members.version} + 1`,
     })
     .where(eq(members.id, memberId));
-  await tx.update(occurrences).set({ listedFor: null }).where(eq(occurrences.listedFor, memberId));
+  await unlist(tx, memberId);
   // Silently: whoever proposed them, or was proposed by them, sees it is gone (ADR-0018 §8).
   await dropHeadProposals(tx, memberId);
   const closed = await tx
@@ -205,7 +208,12 @@ export async function endMembership(
   await tx
     .delete(unavailabilities)
     .where(and(eq(unavailabilities.memberId, memberId), gte(unavailabilities.startsAt, leftAt)));
-  if (!keep) await tx.delete(members).where(eq(members.id, memberId));
+  if (keep) return;
+  // Without their record, a reminder of their tasks would read as one of the reader's own.
+  await tx
+    .delete(notifications)
+    .where(and(eq(notifications.subjectId, memberId), eq(notifications.kind, 'reminder.due')));
+  await tx.delete(members).where(eq(members.id, memberId));
 }
 
 /** The account member `memberId` has, if any. */

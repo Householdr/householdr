@@ -1,7 +1,7 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
-  import { afterSignIn, nextOf, onTheWayBack } from '#lib/after-sign-in.js';
+  import { afterSignIn, onTheWayBack } from '#lib/after-sign-in.js';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
   import RecoveryCodes from '#lib/components/RecoveryCodes.svelte';
@@ -14,10 +14,7 @@
   import type { PageProps } from './$types';
 
   let { form }: PageProps = $props();
-  const startAgain = $derived.by(() => {
-    const next = nextOf(page.url);
-    return next ? resolve(`/sign-in?next=${next}`) : resolve('/sign-in');
-  });
+  const startAgain = $derived(onTheWayBack(resolve('/sign-in'), page.url));
 
   /** Why signing in with the code didn't work, in words (CODE-13). */
   const problem = $derived.by(() => {
@@ -51,7 +48,7 @@
     <RecoveryCodes
       codes={recoveryCodes}
       level={1}
-      next={{ href: resolve(afterSignIn(page.url)), text: m['recovery-codes.continue']() }}
+      next={{ href: afterSignIn(page.url), text: m['recovery-codes.continue']() }}
     />
   {:else}
     <h1 class="text-2xl font-semibold">{m['sign-in-code.title']()}</h1>

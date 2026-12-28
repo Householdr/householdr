@@ -7,6 +7,7 @@ import {
   comparisons,
   completionCredits,
   completions,
+  calendarAddresses,
   credentials,
   type Database,
   feedback,
@@ -110,7 +111,7 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
     why: 'ids and keys; of the endpoint, only the service',
   },
   'auth.notification_preferences': {
-    in: 'channels quiet_start quiet_end email_fallback',
+    in: 'channels quiet_start quiet_end email_fallback week_summary_since',
     out: 'account_id version',
     why: 'an id, and how updates are made',
   },
@@ -131,6 +132,11 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
   'auth.suspensions': {
     out: 'id account_id reason case_number suspended_at ended_at',
     why: 'the operator’s log, given on request (ADR-0012 §2, clarification)',
+  },
+  'auth.calendar_addresses': {
+    in: 'made_on',
+    out: 'account_id token_hash',
+    why: 'an id and a secret',
   },
   'auth.unsubscribe_tokens': {
     in: 'expires_at',
@@ -173,7 +179,7 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
   },
   'public.members': {
     in: 'name role birth_date share_percent joined_at left_at shows_name named_head agreed_to_delete corrected_before_start first_round_over needs_approval',
-    out: 'id household_id account_id former_account_id had_account unlinked_at reminders_email_after deletion_day version',
+    out: 'id household_id account_id former_account_id had_account unlinked_at reminders_email_after week_summary_of week_summary_retry_after deletion_day version',
     why: 'ids, that they had this account, when an earlier one was unlinked, what the worker has still to do, a warning that opening the household forgets, and how updates are made',
   },
   'public.profile_guardians': {
@@ -274,7 +280,7 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
   },
   'public.occurrences': {
     in: 'task_id date',
-    out: 'id household_id window_start window_end status closed_by_plan settled_reminders listed_for',
+    out: 'id household_id window_start window_end status closed_by_plan settled_reminders settled_for listed_to listed_for',
     why: 'the household’s: who did it is in the completions; and what the worker has still to do',
   },
   'public.invitations': {
@@ -440,6 +446,9 @@ describe('the account in its export (ADR-0012 §6, clarification)', () => {
     });
     await db.insert(sentPushes).values({ accountId: id, sentAt: at });
     await db
+      .insert(calendarAddresses)
+      .values({ accountId: id, tokenHash: 'secret-calendar', madeOn: '2026-10-07' });
+    await db
       .insert(unsubscribeTokens)
       .values({ accountId: id, tokenHash: 'secret-unsubscribe', expiresAt: until });
     await db.insert(verifications).values([
@@ -506,11 +515,13 @@ describe('the account in its export (ADR-0012 §6, clarification)', () => {
         channels: expect.any(Object) as object,
         quietHours: { start: expect.any(String) as string, end: expect.any(String) as string },
         emailFallback: true,
+        weekSummarySince: null,
       },
       pushSubscriptions: [
         { ...device, addedAt: then, service: 'updates.push.services.mozilla.com' },
       ],
       pushesSentAt: [then],
+      calendarAddressSince: '2026-10-07',
       unsubscribeLinksUntil: [until.toISOString()],
     });
     expect(JSON.stringify(file)).not.toContain('secret');

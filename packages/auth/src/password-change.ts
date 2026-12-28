@@ -1,6 +1,7 @@
 import { credentials, verifications } from '@householdr/db';
 import { sql } from 'drizzle-orm';
 import { forgetEmailChanges, queueAccountEmail } from './account-emails';
+import { setSinceRecovery } from './code-recovery';
 import { checkFactor, type Factor, type FactorFailure } from './factor';
 import { whileSignedIn } from './holds';
 import { passwordBreached, passwordLengthProblem } from './new-password';
@@ -44,7 +45,10 @@ export async function changePassword(
   if (!checked.ok) return checked;
   const internal = await context.auth.$context;
   const hash = await internal.password.hash(password);
-  const at = new Date(context.clock.now().epochMilliseconds);
+  const updatedAt = setSinceRecovery(
+    session.accountId,
+    new Date(context.clock.now().epochMilliseconds),
+  );
   return whileSignedIn(context, session, async (tx, hold) => {
     // First, since adding a first password holds the account's key, which confirming a new address
     // waits for while it holds its link.
@@ -65,12 +69,13 @@ export async function changePassword(
         accountId: session.accountId,
         providerId: passwordProvider,
         password: hash,
+        updatedAt,
       })
       .onConflictDoUpdate({
         target: credentials.userId,
         // The index's own condition, as written, for the database to find the index by.
         targetWhere: sql`${credentials.providerId} = 'credential'`,
-        set: { password: hash, updatedAt: at },
+        set: { password: hash, updatedAt },
       });
     await queueAccountEmail(tx, context.queue, session.accountId, 'password-set');
     return { ok: true } as const;

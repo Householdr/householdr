@@ -1,6 +1,6 @@
 {
-  "id": "db52dcff-0c31-4f77-b15b-478f1ea7d046",
-  "prevId": "e85a5513-1cc4-4323-b702-8c83dae7a7b2",
+  "id": "0867bb45-71a2-41ea-870e-e2f679c3dc07",
+  "prevId": "f3cc7435-c681-410d-9a1b-93d37068b42b",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -642,7 +642,7 @@
         },
         "assignments_reason": {
           "name": "assignments_reason",
-          "value": "\"assignments\".\"reason\" in ('bound', 'assigned by head', 'linked', 'only eligible member',\n        'lowest relative load', 'catching up', 're-allocated: member unavailable', 'swapped')"
+          "value": "\"assignments\".\"reason\" in ('bound', 'assigned by head', 'linked', 'only eligible member',\n        'lowest relative load', 'catching up', 're-allocated: member unavailable', 'swapped',\n        'someone else had it twice')"
         },
         "assignments_unassigned_cause": {
           "name": "assignments_unassigned_cause",
@@ -2230,6 +2230,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "week_summary_of": {
+          "name": "week_summary_of",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "week_summary_retry_after": {
+          "name": "week_summary_retry_after",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "corrected_before_start": {
           "name": "corrected_before_start",
           "type": "boolean",
@@ -2737,7 +2749,7 @@
         },
         "notifications_subject_id": {
           "name": "notifications_subject_id",
-          "value": "\"notifications\".\"kind\" in ('membership.ended', 'guardianship.ended', 'member.came-of-age') or \"notifications\".\"subject_id\" is null"
+          "value": "\"notifications\".\"kind\" in ('membership.ended', 'guardianship.ended', 'member.came-of-age', 'reminder.due') or \"notifications\".\"subject_id\" is null"
         },
         "notifications_in_app_only": {
           "name": "notifications_in_app_only",
@@ -2807,6 +2819,20 @@
           "notNull": true,
           "default": "'{}'"
         },
+        "settled_for": {
+          "name": "settled_for",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "listed_to": {
+          "name": "listed_to",
+          "type": "uuid[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
+        },
         "listed_for": {
           "name": "listed_for",
           "type": "uuid",
@@ -2853,6 +2879,22 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "occurrences_listed_to": {
+          "name": "occurrences_listed_to",
+          "columns": [
+            {
+              "expression": "household_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"occurrences\".\"listed_to\" <> '{}'",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -3007,12 +3049,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "child_account_id": {
-          "name": "child_account_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "child_name": {
           "name": "child_name",
           "type": "text",
@@ -3089,38 +3125,9 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "parental_consents_child_account": {
-          "name": "parental_consents_child_account",
-          "columns": [
-            {
-              "expression": "child_account_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
-        "parental_consents_child_account_id_accounts_id_fk": {
-          "name": "parental_consents_child_account_id_accounts_id_fk",
-          "tableFrom": "parental_consents",
-          "tableTo": "accounts",
-          "schemaTo": "auth",
-          "columnsFrom": [
-            "child_account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
         "parental_consents_given_by_accounts_id_fk": {
           "name": "parental_consents_given_by_accounts_id_fk",
           "tableFrom": "parental_consents",
@@ -4563,12 +4570,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "child_id": {
-          "name": "child_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -4592,124 +4593,23 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
-        },
-        "account_emails_child_id_accounts_id_fk": {
-          "name": "account_emails_child_id_accounts_id_fk",
-          "tableFrom": "account_emails",
-          "tableTo": "accounts",
-          "schemaTo": "auth",
-          "columnsFrom": [
-            "child_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "account_emails_child": {
-          "name": "account_emails_child",
-          "value": "(\"auth\".\"account_emails\".\"kind\" = 'child-inactive') = (\"auth\".\"account_emails\".\"child_id\" is not null)"
-        },
         "account_emails_household": {
           "name": "account_emails_household",
           "value": "(\"auth\".\"account_emails\".\"kind\" = 'household-inactive') = (\"auth\".\"account_emails\".\"household_id\" is not null)"
         },
         "account_emails_kind": {
           "name": "account_emails_kind",
-          "value": "\"auth\".\"account_emails\".\"kind\" in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'email-change', 'email-changed', 'passkey-added', 'passkey-recovered', 'recovered-with-code', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed', 'account-unlinked', 'data-export-ready', 'device-approved', 'new-browser', 'account-inactive', 'household-inactive', 'child-device-approved', 'child-passkey-added', 'child-passkey-removed', 'child-new-browser', 'child-unlinked', 'child-removed', 'child-took-over', 'child-inactive', 'guardians-asked')"
+          "value": "\"auth\".\"account_emails\".\"kind\" in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'email-change', 'email-changed', 'passkey-added', 'passkey-recovered', 'recovered-with-code', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed', 'account-unlinked', 'data-export-ready', 'device-approved', 'new-browser', 'calendar-address-made', 'account-inactive', 'household-inactive')"
         },
         "account_emails_recipient": {
           "name": "account_emails_recipient",
           "value": "(\"auth\".\"account_emails\".\"kind\" = 'sign-up' and \"auth\".\"account_emails\".\"account_id\" is null and \"auth\".\"account_emails\".\"email\" is not null)\n        or (\"auth\".\"account_emails\".\"kind\" in ('email-change', 'email-changed') and \"auth\".\"account_emails\".\"account_id\" is not null and \"auth\".\"account_emails\".\"email\" is not null)\n        or (\"auth\".\"account_emails\".\"kind\" not in ('sign-up', 'email-change', 'email-changed') and \"auth\".\"account_emails\".\"account_id\" is not null and \"auth\".\"account_emails\".\"email\" is null)"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "auth.account_guardians": {
-      "name": "account_guardians",
-      "schema": "auth",
-      "columns": {
-        "child_id": {
-          "name": "child_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "guardian_id": {
-          "name": "guardian_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "account_guardians_guardian": {
-          "name": "account_guardians_guardian",
-          "columns": [
-            {
-              "expression": "guardian_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "account_guardians_child_id_accounts_id_fk": {
-          "name": "account_guardians_child_id_accounts_id_fk",
-          "tableFrom": "account_guardians",
-          "tableTo": "accounts",
-          "schemaTo": "auth",
-          "columnsFrom": [
-            "child_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "account_guardians_guardian_id_accounts_id_fk": {
-          "name": "account_guardians_guardian_id_accounts_id_fk",
-          "tableFrom": "account_guardians",
-          "tableTo": "accounts",
-          "schemaTo": "auth",
-          "columnsFrom": [
-            "guardian_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "account_guardians_child_id_guardian_id_pk": {
-          "name": "account_guardians_child_id_guardian_id_pk",
-          "columns": [
-            "child_id",
-            "guardian_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "account_guardians_other": {
-          "name": "account_guardians_other",
-          "value": "\"auth\".\"account_guardians\".\"child_id\" <> \"auth\".\"account_guardians\".\"guardian_id\""
         }
       },
       "isRLSEnabled": false
@@ -4794,19 +4694,6 @@
           "notNull": true,
           "default": 0
         },
-        "managed": {
-          "name": "managed",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "birth_date": {
-          "name": "birth_date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
         "last_used_on": {
           "name": "last_used_on",
           "type": "date",
@@ -4877,12 +4764,62 @@
         "accounts_recovery": {
           "name": "accounts_recovery",
           "value": "(\"auth\".\"accounts\".\"recovered_at\" is null) = (\"auth\".\"accounts\".\"waits_until\" is null)"
-        },
-        "accounts_managed": {
-          "name": "accounts_managed",
-          "value": "not \"auth\".\"accounts\".\"managed\" or (\"auth\".\"accounts\".\"email\" like '%.invalid'\n        and not \"auth\".\"accounts\".\"email_verified\" and not \"auth\".\"accounts\".\"two_factor_enabled\")"
         }
       },
+      "isRLSEnabled": false
+    },
+    "auth.calendar_addresses": {
+      "name": "calendar_addresses",
+      "schema": "auth",
+      "columns": {
+        "account_id": {
+          "name": "account_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "token_hash": {
+          "name": "token_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "made_on": {
+          "name": "made_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "calendar_addresses_account_id_accounts_id_fk": {
+          "name": "calendar_addresses_account_id_accounts_id_fk",
+          "tableFrom": "calendar_addresses",
+          "tableTo": "accounts",
+          "schemaTo": "auth",
+          "columnsFrom": [
+            "account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "calendar_addresses_token_hash": {
+          "name": "calendar_addresses_token_hash",
+          "nullsNotDistinct": false,
+          "columns": [
+            "token_hash"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "auth.credentials": {
@@ -5138,13 +5075,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "for_child": {
-          "name": "for_child",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "browser": {
           "name": "browser",
           "type": "text",
@@ -5304,203 +5234,6 @@
       },
       "isRLSEnabled": false
     },
-    "auth.guardian_answers": {
-      "name": "guardian_answers",
-      "schema": "auth",
-      "columns": {
-        "request_id": {
-          "name": "request_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "guardian_id": {
-          "name": "guardian_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "guardian_answers_guardian": {
-          "name": "guardian_answers_guardian",
-          "columns": [
-            {
-              "expression": "guardian_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "guardian_answers_request_id_guardian_requests_id_fk": {
-          "name": "guardian_answers_request_id_guardian_requests_id_fk",
-          "tableFrom": "guardian_answers",
-          "tableTo": "guardian_requests",
-          "schemaTo": "auth",
-          "columnsFrom": [
-            "request_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "guardian_answers_guardian_id_accounts_id_fk": {
-          "name": "guardian_answers_guardian_id_accounts_id_fk",
-          "tableFrom": "guardian_answers",
-          "tableTo": "accounts",
-          "schemaTo": "auth",
-          "columnsFrom": [
-            "guardian_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "guardian_answers_request_id_guardian_id_pk": {
-          "name": "guardian_answers_request_id_guardian_id_pk",
-          "columns": [
-            "request_id",
-            "guardian_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "auth.guardian_requests": {
-      "name": "guardian_requests",
-      "schema": "auth",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "child_id": {
-          "name": "child_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "asked_by": {
-          "name": "asked_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "birth_date": {
-          "name": "birth_date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "expires_at": {
-          "name": "expires_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "guardian_requests_asked_by": {
-          "name": "guardian_requests_asked_by",
-          "columns": [
-            {
-              "expression": "asked_by",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "guardian_requests_child_id_accounts_id_fk": {
-          "name": "guardian_requests_child_id_accounts_id_fk",
-          "tableFrom": "guardian_requests",
-          "tableTo": "accounts",
-          "schemaTo": "auth",
-          "columnsFrom": [
-            "child_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "guardian_requests_asked_by_accounts_id_fk": {
-          "name": "guardian_requests_asked_by_accounts_id_fk",
-          "tableFrom": "guardian_requests",
-          "tableTo": "accounts",
-          "schemaTo": "auth",
-          "columnsFrom": [
-            "asked_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "guardian_requests_childId_unique": {
-          "name": "guardian_requests_childId_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "child_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "guardian_requests_kind": {
-          "name": "guardian_requests_kind",
-          "value": "\"auth\".\"guardian_requests\".\"kind\" in ('account.delete', 'account.birth-date')"
-        },
-        "guardian_requests_birth_date": {
-          "name": "guardian_requests_birth_date",
-          "value": "(\"auth\".\"guardian_requests\".\"kind\" = 'account.birth-date') = (\"auth\".\"guardian_requests\".\"birth_date\" is not null)"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "auth.known_browsers": {
       "name": "known_browsers",
       "schema": "auth",
@@ -5624,6 +5357,12 @@
           "type": "boolean",
           "primaryKey": false,
           "notNull": true
+        },
+        "week_summary_since": {
+          "name": "week_summary_since",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         },
         "version": {
           "name": "version",
@@ -6080,7 +5819,7 @@
           "name": "ip_address",
           "type": "text",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "browser": {
           "name": "browser",
@@ -6093,30 +5832,9 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
-        },
-        "approved_by": {
-          "name": "approved_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
-        "security_records_approved_by": {
-          "name": "security_records_approved_by",
-          "columns": [
-            {
-              "expression": "approved_by",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "security_records_account": {
           "name": "security_records_account",
           "columns": [
@@ -6168,20 +5886,6 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
-        },
-        "security_records_approved_by_accounts_id_fk": {
-          "name": "security_records_approved_by_accounts_id_fk",
-          "tableFrom": "security_records",
-          "tableTo": "accounts",
-          "schemaTo": "auth",
-          "columnsFrom": [
-            "approved_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -6191,14 +5895,6 @@
         "security_records_kind": {
           "name": "security_records_kind",
           "value": "\"auth\".\"security_records\".\"kind\" in ('sign-in', 'device-approval')"
-        },
-        "security_records_approved_by": {
-          "name": "security_records_approved_by",
-          "value": "\"auth\".\"security_records\".\"approved_by\" is null or \"auth\".\"security_records\".\"kind\" = 'device-approval'"
-        },
-        "security_records_ip_address": {
-          "name": "security_records_ip_address",
-          "value": "\"auth\".\"security_records\".\"ip_address\" is not null or \"auth\".\"security_records\".\"kind\" = 'device-approval'"
         }
       },
       "isRLSEnabled": false

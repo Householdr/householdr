@@ -2,6 +2,7 @@ import { askToDeleteProfile, deleteProfile, profileToDelete } from '@householdr/
 import { signedInRecently } from '@householdr/auth';
 import { error, fail, redirect } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
+import { flagsOf } from '#lib/server/flags-of.js';
 import type { Actions, PageServerLoad } from './$types';
 
 /**
@@ -15,7 +16,7 @@ async function deletingContext(locals: App.Locals) {
   const recentSignIn = await signedInRecently(context, locals.session);
   const { db, clock, queue, counterKey } = context;
   const asks = { queue, counterKey, account: locals.session.accountId };
-  return { db, clock, ...locals.membership, recentSignIn, asks };
+  return { db, clock, flags: flagsOf(locals), ...locals.membership, recentSignIn, asks };
 }
 
 /** The profile a head is asked to confirm deleting (ADR-0012 §6). */

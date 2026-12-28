@@ -9,7 +9,7 @@ import {
   type JobQueue,
   type Transaction,
 } from '@householdr/db';
-import { and, eq, gte } from 'drizzle-orm';
+import { and, eq, gte, sql, type SQLWrapper } from 'drizzle-orm';
 import * as v from 'valibot';
 import { queueAccountEmail } from './account-emails';
 import type { Auth } from './auth';
@@ -104,10 +104,18 @@ export async function redeemCode(
     throw new CodeUsed('The recovery code can’t be used any more.');
   const now = clock.now();
   const waiting = await recoveryWait({ db: tx, clock }, accountId);
+  // After everything the account had, whatever the clock said when that was set.
+  const recoveredAt = sql`greatest(
+    ${asDate(now)}::timestamptz,
+    (select max(${passkeys.createdAt}) + interval '1 millisecond' from ${passkeys}
+      where ${passkeys.userId} = ${accountId}),
+    (select max(${credentials.updatedAt}) + interval '1 millisecond' from ${credentials}
+      where ${credentials.userId} = ${accountId})
+  )`;
   await tx
     .update(accounts)
     .set({
-      ...(waiting ? {} : { recoveredAt: asDate(now) }),
+      ...(waiting ? {} : { recoveredAt }),
       waitsUntil: asDate(now.add(recoveryWaitTime)),
     })
     .where(eq(accounts.id, accountId));
@@ -118,6 +126,17 @@ export async function redeemCode(
   });
   return 'recoveryCodes' in rest ? rest : {};
 }
+
+/**
+ * When a password or passkey of the account was set, for its row: at `at`, but never before a
+ * recovery with a code that came first, also if the clock was set back since. So undoing that
+ * finds it (ADR-0030 §2). The account is held as it is written.
+ */
+export const setSinceRecovery = (accountId: string, at: Date | SQLWrapper) =>
+  sql`greatest(
+    ${at}::timestamptz,
+    (select ${accounts.recoveredAt} from ${accounts} where ${accounts.id} = ${accountId})
+  )`;
 
 /**
  * Undoes a recovery with a code, for a link e-mailed to the account's address that is being used

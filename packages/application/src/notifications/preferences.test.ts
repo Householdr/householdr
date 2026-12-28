@@ -15,6 +15,9 @@ beforeAll(async () => {
 });
 afterAll(() => close());
 
+/** When each account's settings are first saved. */
+const chosen = Temporal.Instant.from('2026-10-08T08:00:00Z');
+
 let next = 0;
 /** An account of its own for each test, as its context. */
 const signedIn = async () => {
@@ -23,7 +26,7 @@ const signedIn = async () => {
     .values({ name: 'Robin', email: `robin-${String(++next)}@example.org`, culture: 'en-BE' })
     .returning({ id: accounts.id });
   if (!row) throw new Error('No account');
-  return { db, account: row.id };
+  return { db, account: row.id, clock: settableClock(chosen) };
 };
 
 const time = (text: string) => Temporal.PlainTime.from(text);
@@ -41,6 +44,7 @@ const form = {
   quietStart: '22:15',
   quietEnd: '06:45',
   emailFallback: false,
+  weekSummary: false,
   version: 0,
 };
 
@@ -61,6 +65,7 @@ describe('notificationPreferencesOf (ADR-0014 §3)', () => {
         },
         quietHours: { start: time('21:30'), end: time('07:30') },
         emailFallback: true,
+        weekSummarySince: null,
         version: 0,
       },
     });
@@ -86,6 +91,7 @@ describe('changeNotificationPreferences (ADR-0014 §3, ADR-0019 §5)', () => {
         },
         quietHours: { start: time('22:15'), end: time('06:45') },
         emailFallback: false,
+        weekSummarySince: null,
         version: 1,
       },
     });
@@ -107,6 +113,27 @@ describe('changeNotificationPreferences (ADR-0014 §3, ADR-0019 §5)', () => {
         version: 2,
       },
     });
+  });
+
+  it('keeps since when the weekly summary is on, until it is turned off (§2, clarification)', async () => {
+    const context = await signedIn();
+    const since = async () => {
+      const result = await notificationPreferencesOf(context);
+      return result.ok && (result.preferences.weekSummarySince?.toString() ?? null);
+    };
+    const save = async (weekSummary: boolean, version: number) => {
+      const saved = await changeNotificationPreferences(context, { ...form, weekSummary, version });
+      expect(saved).toEqual({ ok: true });
+      context.clock.advance({ hours: 1 });
+    };
+    await save(true, 0);
+    expect(await since()).toBe('2026-10-08T08:00:00Z');
+    await save(true, 1);
+    expect(await since()).toBe('2026-10-08T08:00:00Z');
+    await save(false, 2);
+    expect(await since()).toBeNull();
+    await save(true, 3);
+    expect(await since()).toBe('2026-10-08T11:00:00Z');
   });
 
   it('keeps each account’s apart', async () => {
@@ -171,6 +198,7 @@ describe('changeNotificationPreferences (ADR-0014 §3, ADR-0019 §5)', () => {
         },
         quietHours: { start: time('22:15'), end: time('06:45') },
         emailFallback: false,
+        weekSummarySince: null,
         version: 1,
       },
     });
@@ -208,7 +236,7 @@ describe('a child’s managed account, by its guardians (ADR-0014 §3, ADR-0010 
       quietStart: '20:00',
       quietEnd: '08:00',
     },
-    ...{ emailFallback: false, version: 0 },
+    ...{ emailFallback: false, weekSummary: false, version: 0 },
   };
   const notAllowed = { ok: false, error: 'not-allowed' };
 
@@ -244,10 +272,11 @@ describe('a child’s managed account, by its guardians (ADR-0014 §3, ADR-0010 
       reminders: 'email',
       swaps: 'push-and-email',
       emailFallback: true,
+      weekSummary: true,
     };
     expect(await changeNotificationPreferences(context, sent)).toEqual({
       ...{ ok: false, error: 'invalid' },
-      fields: ['reminders', 'swaps', 'emailFallback'],
+      fields: ['reminders', 'swaps', 'emailFallback', 'weekSummary'],
     });
   });
 

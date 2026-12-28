@@ -12,7 +12,7 @@ import {
   type Jobs,
 } from '@householdr/db';
 import { startTestQueue, testDatabase } from '@householdr/db/testing';
-import { and, asc, desc, eq, isNotNull } from 'drizzle-orm';
+import { and, asc, desc, eq, isNotNull, ne, or } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { reportUnavailable } from '../availability/unavailability';
 import { completeOccurrence } from '../completions/complete-occurrence';
@@ -490,17 +490,29 @@ describe('the day’s reminders in the morning e-mail (ADR-0014 §5, clarificati
     const listedFor = (h: PlannedHousehold) =>
       h.inIt((tx) =>
         tx
-          .select({ member: occurrences.listedFor })
+          .select({ members: occurrences.listedTo })
           .from(occurrences)
-          .where(isNotNull(occurrences.listedFor)),
+          .where(
+            or(
+              ne(occurrences.listedTo, []),
+              isNotNull(occurrences.listedFor),
+              ne(occurrences.settledFor, {}),
+            ),
+          ),
       );
     const closed = await household();
     await toMonday(closed.h, closed.context);
     await emails(closed.h, closed.context);
     goTo(closed.h, '2026-10-12T18:59');
     await forgetListedReminders(closed.context);
-    expect(await listedFor(closed.h)).toEqual([{ member: closed.h.robin }]);
+    expect(await listedFor(closed.h)).toEqual([{ members: [closed.h.robin] }]);
     goTo(closed.h, '2026-10-12T19:00');
+    await forgetListedReminders(closed.context);
+    expect(await listedFor(closed.h)).toEqual([]);
+    // Nor for whom a reminder was decided, when several get it (§2, clarification).
+    const alexHad = { settledFor: { start: [closed.h.alex] } };
+    await closed.h.inIt((tx) => tx.update(occurrences).set(alexHad));
+    goTo(closed.h, '2026-10-19T00:00');
     await forgetListedReminders(closed.context);
     expect(await listedFor(closed.h)).toEqual([]);
 
@@ -509,7 +521,7 @@ describe('the day’s reminders in the morning e-mail (ADR-0014 §5, clarificati
     await giveTo(h, 'Paint', week, h.alex);
     await toMonday(h, context);
     await emails(h, context);
-    expect(await listedFor(h)).toEqual([{ member: h.alex }, { member: h.alex }]);
+    expect(await listedFor(h)).toEqual([{ members: [h.alex] }, { members: [h.alex] }]);
     // Alex's cooking is done, so only the painting goes to Robin.
     await cookedMonday(h);
     await alexLeaves(h);
@@ -542,7 +554,7 @@ describe('the day’s reminders in the morning e-mail (ADR-0014 §5, clarificati
 
     // The clean-up visits no closed household, so closing it forgets at once.
     await h.inIt((tx) => tx.update(assignments).set({ unlistedOn: '2026-10-13' }));
-    await h.inIt((tx) => tx.update(occurrences).set({ listedFor: h.robin }));
+    await h.inIt((tx) => tx.update(occurrences).set({ listedTo: [h.robin] }));
     expect(
       await leaveHousehold(h.head, { shownAs: 'former member', expected: 'closes' }),
     ).toMatchObject({
@@ -629,7 +641,7 @@ describe('the day’s reminders in the morning e-mail (ADR-0014 §5, clarificati
     const email = await emailTo(h, context);
     if (!email) throw new Error('No e-mail');
     const job = { household: h.householdId, member: h.robin };
-    await morningEmailFailed(context, { ...job, taken: email.taken, listed: email.listed });
+    await morningEmailFailed(context, { ...email, ...job });
     h.clock.advance({ minutes: 4 });
     expect(await emails(h, context)).toEqual(new Map());
     h.clock.advance({ minutes: 1 });

@@ -1,5 +1,7 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
+  import { page } from '$app/state';
+  import { afterSignIn } from '#lib/after-sign-in.js';
   import { Button } from '#lib/components/ui/button/index.js';
   import { enhance } from '#lib/enhance.js';
   import { usePasskeys } from '#lib/hooks/use-passkeys.svelte.js';
@@ -17,7 +19,7 @@
 <main class="mx-auto flex w-full max-w-sm flex-col gap-6 px-4 py-12">
   <h1 class="text-2xl font-semibold">{m['signed-in.title']()}</h1>
   <p class="wrap-anywhere">{m['signed-in.account']({ email: data.account })}</p>
-  <Button href={resolve('/')} class="w-full">{m['signed-in.continue']()}</Button>
+  <Button href={afterSignIn(page.url)} class="w-full">{m['signed-in.continue']()}</Button>
 
   {#if data.mayChangeChild}
     <!-- For another child: signing out would take a guardian's approval again (ADR-0010 §7). -->

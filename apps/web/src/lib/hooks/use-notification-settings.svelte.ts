@@ -87,6 +87,7 @@ export function useNotificationSettings(locale: string) {
     quietStart: m['notification-settings.invalid-time'],
     quietEnd: m['notification-settings.invalid-quiet-end'],
     emailFallback: m['notification-settings.invalid-fallback'],
+    weekSummary: m['notification-settings.invalid-fallback'],
   };
 
   /** The same, for a child's managed account, which gets no e-mail (ADR-0014 §3). */

@@ -55,6 +55,7 @@ export {
   type BurdenTask,
   type Evidence,
 } from './burdens/estimate';
+export { ownDays } from './plans/own-days';
 export { asksFeedback } from './burdens/feedback';
 export { firstRound } from './burdens/first-round';
 export { inRandomOrder, nextPair } from './burdens/next-pair';
@@ -109,6 +110,7 @@ export {
   emailTime,
   gatheredAt,
   netChanges,
+  isSummarised,
   isTooLate,
   joinsGathering,
   mornings,
@@ -123,6 +125,8 @@ export {
   earlyReminders,
   listedInMorning,
   reminderPush,
+  remindedInstead,
+  remindedOccurrences,
   reminderPushTimes,
   type HouseholdReminders,
   type RemindedMember,
@@ -176,6 +180,7 @@ export {
   startChoices,
   type StartChoice,
 } from './plans/start';
+export { nextTime } from './plans/next-time';
 export {
   averageWeeklyMinutes,
   goneDays,

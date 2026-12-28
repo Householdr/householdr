@@ -94,6 +94,11 @@ export interface NotificationPreferences {
   quietHours: QuietHours;
   /** Whether what would have been pushed is e-mailed when push doesn't reach the member (§5). */
   emailFallback: boolean;
+  /**
+   * Since when a summary of their tasks for the coming week is e-mailed to them, or null for an
+   * account that didn't choose it (§2, clarification).
+   */
+  weekSummarySince: Temporal.Instant | null;
 }
 
 /** What an account has until it chooses: the catalogue's channels, 21:30 to 07:30, the fallback on. */
@@ -104,6 +109,7 @@ export const defaultPreferences: Readonly<NotificationPreferences> = {
     end: Temporal.PlainTime.from('07:30'),
   },
   emailFallback: true,
+  weekSummarySince: null,
 };
 
 /**
@@ -123,6 +129,7 @@ export const managedPreferences: Readonly<NotificationPreferences> = {
   },
   quietHours: defaultPreferences.quietHours,
   emailFallback: false,
+  weekSummarySince: null,
 };
 
 /** The categories only heads or guardians get, so a child never does (ADR-0014 §2). */
@@ -173,7 +180,7 @@ const withoutEmailChoice: Record<ChannelChoice, ChannelChoice> = {
 /**
  * `preferences` with every e-mail choice turned off, as the one-click unsubscribe does (ADR-0014
  * §6, clarification): *e-mail* becomes *only in the app*, *push and e-mail* becomes *push*, and the
- * e-mail fallback goes off. Quiet hours stay as they are.
+ * e-mail fallback and the weekly summary go off. Quiet hours stay as they are.
  */
 export function withoutEmail(preferences: NotificationPreferences): NotificationPreferences {
   return {
@@ -185,5 +192,6 @@ export function withoutEmail(preferences: NotificationPreferences): Notification
       ]),
     ) as Record<NotificationCategory, ChannelChoice>,
     emailFallback: false,
+    weekSummarySince: null,
   };
 }

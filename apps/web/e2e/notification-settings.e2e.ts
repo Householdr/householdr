@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { forgetMail, mailTo } from './mail';
 
 // The account's own notification settings (ADR-0014 §3, clarifications): a channel for each
 // category, the locked rows, quiet hours and the e-mail fallback, saved from the version
@@ -141,6 +142,49 @@ test('a member chooses how reminders reach them (ADR-0014 §3)', async ({
   await expect(page.getByRole('status').first()).toHaveText('The settings are saved.');
   await page.reload();
   await expect(reminders).toHaveValue('app');
+});
+
+test('a member chooses a weekly summary, which comes by e-mail (ADR-0014 §2)', async ({
+  page,
+  context,
+  baseURL,
+  accounts,
+  account,
+}) => {
+  await forceFlags(context, baseURL, { ...flags, 'week-summary': true });
+  await forgetMail(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
+  await signIn(page, account, `/households/${id}`);
+  await page.goto('/notification-settings');
+  const summary = page.getByRole('checkbox', {
+    name: 'E-mail me my tasks for the coming week, once its plan is published',
+  });
+  await expect(summary).not.toBeChecked();
+  await summary.check();
+  await page.getByRole('button', { name: 'Save the settings' }).click();
+  await expect(page.getByRole('status').first()).toHaveText('The settings are saved.');
+  await page.reload();
+  await expect(summary).toBeChecked();
+  await expectAccessible(page, 'the weekly summary chosen');
+
+  await accounts.publishThisWeek(id);
+  await accounts.sendMorningEmail(id, account.email);
+  const text = await mailTo(account.email, /: your morning e-mail for /);
+  expect(text).toMatch(/^Your tasks in Ash Lane for .+:\s+- Dishes: \w+, \d+ \w+\.\s/);
+  expect(text).toContain(`/households/${id}/plan`);
+  expect(text).not.toContain('is published');
+});
+
+test('the weekly summary isn’t offered until it is released (CODE-20)', async ({
+  page,
+  accounts,
+  account,
+}) => {
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await signIn(page, account, `/households/${id}`);
+  await page.goto('/notification-settings');
+  await expect(page.getByRole('checkbox')).toHaveCount(1);
 });
 
 test('that a member left shows as a locked row (ADR-0014 §3)', async ({

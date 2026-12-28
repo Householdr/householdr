@@ -8,7 +8,7 @@ import {
   removeMember,
   settlePlanWeek,
 } from '@householdr/application';
-import { settableClock } from '@householdr/application/testing';
+import { settableClock, settableFlags } from '@householdr/application/testing';
 import {
   createTestAccount,
   idleQueue,
@@ -32,9 +32,9 @@ afterAll(() => test.close());
 /**
  * Ash Lane in Brussels, founded by Robin, a head with two factors, with vacuuming on Wednesdays:
  * the week of Monday 12 October 2026 is published, and once it is over, settled with nobody having
- * vacuumed. With `sam`, Sam is a member that week too, removed once it is settled.
+ * vacuumed, by what was done if `owedByDone`. With `sam`, Sam is a member that week too, removed once it is settled.
  */
-const settled = async ({ sam = false } = {}) => {
+const settled = async ({ sam = false, owedByDone = false } = {}) => {
   const accountId = await createTestAccount(test.context.auth, {
     email: `robin-${crypto.randomUUID()}@example.org`,
     password: 'correct horse battery staple',
@@ -74,7 +74,8 @@ const settled = async ({ sam = false } = {}) => {
   await publishPlan(scheduler, { week: '2026-10-12' });
   // Monday 19 October in Brussels: the week is over.
   clock.advance({ hours: 11 * 24 });
-  await settlePlanWeek(scheduler, { week: '2026-10-12' });
+  const flags = settableFlags({ 'owed-by-done': owedByDone });
+  await settlePlanWeek({ ...scheduler, flags }, { week: '2026-10-12' });
   if (added?.ok) {
     await removeMember(
       { db, clock, queue: idleQueue, ...head, recentSignIn: true },
@@ -84,11 +85,11 @@ const settled = async ({ sam = false } = {}) => {
   return { ...head, sam: added?.ok ? added.memberId : null };
 };
 
-const opened = async (locals: object, { search = '' } = {}) => {
+const opened = async (locals: object, { search = '', owedByDone = false } = {}) => {
   const url = new URL(`https://householdr.example.org/${search}`);
   try {
     return await load({
-      locals,
+      locals: { flags: { 'owed-by-done': owedByDone }, ...locals },
       url,
     } as unknown as Parameters<typeof load>[0]);
   } catch (thrown) {
@@ -111,6 +112,7 @@ describe('the balances page (ADR-0002 §6)', () => {
         },
       ],
       former: [],
+      comeToZero: false,
       mayCorrect: true,
       you: head.member.id,
       deleted: false,
@@ -120,6 +122,15 @@ describe('the balances page (ADR-0002 §6)', () => {
     expect(await opened({ membership })).toEqual(expected);
     const adult = { ...membership, member: { ...head.member, role: 'adult' as const } };
     expect(await opened({ membership: adult })).toEqual({ ...expected, mayCorrect: false });
+  });
+
+  it('says that the balances come to zero while they do, once released (ADR-0040 §2)', async () => {
+    const before = await settled();
+    const zero = await settled({ owedByDone: true });
+    const on = { owedByDone: true };
+    expect(await opened({ membership: before }, on)).toMatchObject({ comeToZero: false });
+    expect(await opened({ membership: zero }, on)).toMatchObject({ comeToZero: true });
+    expect(await opened({ membership: zero })).toMatchObject({ comeToZero: false });
   });
 
   it('shows a former member’s frozen balance after the members’ (ADR-0005 §4)', async () => {

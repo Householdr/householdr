@@ -23,6 +23,7 @@ import { deleteOldSuspensions, liftSuspension, suspendAccount, useAccount } from
 import {
   addTestPasskey,
   createTestAccount,
+  giveTestCalendar,
   giveTestRecoveryCodes,
   lastTestRecoveryCode,
   startTestQueue,
@@ -85,9 +86,10 @@ const logOf = (id: string) =>
   context.db.select().from(suspensions).where(eq(suspensions.accountId, id));
 
 describe('suspending an account (ADR-0018 §8, clarifications)', () => {
-  it('ends its sessions, its links, its unsent e-mails and pushes, and its data export', async () => {
+  it('ends its sessions, its calendar’s address, its links, its unsent e-mails and pushes, and its data export', async () => {
     const { id, email } = await newAccount();
     const { session } = await signedIn(email);
+    const hasCalendar = await giveTestCalendar(context.db, id);
     await requestPasswordReset(context, { email });
     const change = { email: `new-${String(++next)}@example.org` };
     await requestEmailChange(context, session, change, testPasswordFactor(password));
@@ -116,6 +118,7 @@ describe('suspending an account (ADR-0018 §8, clarifications)', () => {
     });
     expect(await isSuspended(context.db, id)).toBe(true);
     expect(await sessionsOf(id)).toEqual([]);
+    expect(await hasCalendar()).toBe(false);
     expect(await links()).toEqual([]);
     expect(
       await context.db.select().from(accountEmails).where(eq(accountEmails.accountId, id)),

@@ -21,6 +21,7 @@ import * as v from 'valibot';
 import type { HouseholdContext } from '../households/context';
 import { householdBurdens } from '../burdens/household-burdens';
 import { notifyWaiting } from '../notifications/notify';
+import { planNextTime } from '../plans/next-time';
 import { planningOf } from '../plans/planning';
 import { rulesAgainst } from '../tasks/rules-against';
 import { named, type Named } from '../households/former-members';
@@ -75,7 +76,8 @@ type CompleteOccurrenceResult =
  * by another member, who may not learn of them, it is recorded as any other (ADR-0002 §4,
  * clarification). An occurrence is done once: the same completion sent again changes nothing, and
  * any other finds it done, with who did it (ADR-0019 §6), unless a head logs what a child already
- * did, which approves it.
+ * did, which approves it. A task counted from when it was last done is due again an interval later,
+ * also in a plan already made (ADR-0004 §8, clarification).
  */
 export async function completeOccurrence(
   context: HouseholdContext,
@@ -88,7 +90,8 @@ export async function completeOccurrence(
   const { householdId } = context;
   return inHousehold(context.db, householdId, async (tx): Promise<CompleteOccurrenceResult> => {
     // As settling locks it, so that a week never settles without what is being done in it.
-    const { calendar } = await planningOf(tx, { lock: true });
+    const planning = await planningOf(tx, { lock: true, flags: context.flags });
+    const { calendar } = planning;
     const doers = await membersOf(tx, doerIds);
     if (doers.length !== doerIds.length) return { ok: false, error: 'not-found' };
     if (!doers.every((member) => can(actor, { action: 'completion.log', member }))) {
@@ -196,6 +199,7 @@ export async function completeOccurrence(
       await notifyWaiting(tx, { householdId, at: now, actor: actor.id });
     }
     await announceChange(tx, 'completion', actor.id);
+    await planNextTime(tx, { householdId, planning, now, actor: actor.id }, occurrence.taskId);
     return { ok: true, completionId: completion.id };
   });
 }

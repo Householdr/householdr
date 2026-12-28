@@ -60,7 +60,12 @@ export type AccountEmail =
   | {
       kind: Exclude<
         AccountEmailKind,
-        LinkKind | 'email-changed' | 'data-export-ready' | GuardianEmailKind | Warning['kind']
+        | LinkKind
+        | 'email-changed'
+        | 'data-export-ready'
+        | 'calendar-address-made'
+        | GuardianEmailKind
+        | Warning['kind']
       >;
       to: string;
     }
@@ -79,6 +84,8 @@ export type AccountEmail =
    * token (ADR-0012 §6, clarification).
    */
   | { kind: 'data-export-ready'; to: string; link: string }
+  /** That a calendar address was made, with a link to the page that ends it (ADR-0041 §2). */
+  | { kind: 'calendar-address-made'; to: string; link: string }
   | Warning;
 
 /**
@@ -253,7 +260,8 @@ export async function prepareAccountEmail(
   }
   // To the previous address, which the account no longer has (ADR-0014 §2).
   if (kind === 'email-changed') return address ? { kind, to: address, account: accountId } : null;
-  if (kind === 'data-export-ready') return { kind, to, link: `${origin(context.auth)}/account` };
+  if (kind === 'data-export-ready' || kind === 'calendar-address-made')
+    return { kind, to, link: `${origin(context.auth)}/account` };
   if (kind === 'password-reset') return resetEmail(context, accountId);
   if (isGuardianEmail(kind)) return { kind, to, link: `${origin(context.auth)}/children` };
   return { kind, to };

@@ -161,6 +161,18 @@ set no lower age. Below that age, a person with parental responsibility has to c
   > such e-mail, nor does a sign-in another security e-mail already told about: an approved device
   > (§4), or the browser that just recovered the account (§8). The e-mail names no location.
 
+> **Clarification (2026-12-28):** someone who opens a page of a household or of their account while
+> signed out, such as the plan from an e-mail's link, goes on to that page once signed in, whichever
+> way they sign in. The page itself then decides whether they may see it, as always.
+>
+> - The sign-in page's address names the page by its path only, and only a path of those pages is
+>   followed. No address can lead to another site.
+> - A page whose link holds a secret isn't among them, so a token never ends up in another address or
+>   a log ([ADR-0017](0017-security-baseline.md) §4). An invitation (§5) and a device to approve (§4)
+>   keep their own way back, by name.
+> - What a form sent while signed out is gone, so that leads to the start page, as does signing in
+>   after a reset link from an e-mail (§8), which doesn't carry the page.
+
 ### 3. Heads and guardians must use two factors
 
 Heads manage children's data and remove members, and guardians approve children's devices (§7, §9),

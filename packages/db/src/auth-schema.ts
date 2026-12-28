@@ -475,6 +475,7 @@ export type AccountEmailKind =
   | 'data-export-ready'
   | 'device-approved'
   | 'new-browser'
+  | 'calendar-address-made'
   | 'account-inactive'
   | 'household-inactive'
   /** To a guardian, that a child's managed account isn't used and is deleted (ADR-0033). */
@@ -537,7 +538,7 @@ export const accountEmails = auth.table(
     ),
     check(
       'account_emails_kind',
-      sql`${t.kind} in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'email-change', 'email-changed', 'passkey-added', 'passkey-recovered', 'recovered-with-code', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed', 'account-unlinked', 'data-export-ready', 'device-approved', 'new-browser', 'account-inactive', 'household-inactive', 'child-device-approved', 'child-passkey-added', 'child-passkey-removed', 'child-new-browser', 'child-unlinked', 'child-removed', 'child-took-over', 'child-inactive', 'guardians-asked', 'guardian-joined', 'guardian-left')`,
+      sql`${t.kind} in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'email-change', 'email-changed', 'passkey-added', 'passkey-recovered', 'recovered-with-code', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed', 'account-unlinked', 'data-export-ready', 'device-approved', 'new-browser', 'calendar-address-made', 'account-inactive', 'household-inactive', 'child-device-approved', 'child-passkey-added', 'child-passkey-removed', 'child-new-browser', 'child-unlinked', 'child-removed', 'child-took-over', 'child-inactive', 'guardians-asked', 'guardian-joined', 'guardian-left')`,
     ),
     // A sign-up's goes to an address, every other one to an account. A change of address is the
     // account's and holds the address it goes to: the new one to confirm, or the previous one to
@@ -589,6 +590,8 @@ export const notificationPreferences = auth.table(
     quietStart: time().notNull(),
     quietEnd: time().notNull(),
     emailFallback: boolean().notNull(),
+    /** Since when the weekly summary is e-mailed; null while it isn't (ADR-0014 §2). */
+    weekSummarySince: timestamp({ withTimezone: true }),
     /** What a change is made from (ADR-0019 §5). */
     version: integer().notNull(),
   },
@@ -699,6 +702,20 @@ export const unsubscribeTokens = auth.table(
   },
   (t) => [index('unsubscribe_tokens_expires').on(t.expiresAt)],
 );
+
+/**
+ * The address of an account's own calendar, which its calendar app fetches (ADR-0041 §2): its token's
+ * hash, as only the page that made it ever shows it. It works until it is ended, also whenever the
+ * account's other devices are all signed out.
+ */
+export const calendarAddresses = auth.table('calendar_addresses', {
+  accountId: uuid()
+    .primaryKey()
+    .references(() => accounts.id, { onDelete: 'cascade' }),
+  tokenHash: text().notNull().unique('calendar_addresses_token_hash'),
+  /** The day it was made, in UTC. */
+  madeOn: date().notNull(),
+});
 
 /**
  * An account's export, *Download my data* (ADR-0012 §6, clarification): one at a time, kept 24 hours

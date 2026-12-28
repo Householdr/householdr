@@ -273,7 +273,10 @@ describe('preparePush (ADR-0014 §3–§5, §7)', () => {
         ...{ 'plan.drafted': 'app', approvals: 'app', head: 'app', 'came-of-age': 'app' },
       };
       const times = { quietStart: '21:30', quietEnd: '07:30' };
-      const input = { ...channels, ...times, emailFallback: false, version: 0 };
+      const input = {
+        ...{ ...channels, ...times, emailFallback: false },
+        ...{ weekSummary: false, version: 0 },
+      };
       const choosing = { db, clock: h.clock, account: child, guardian };
       expect(await changeNotificationPreferences(choosing, input)).toEqual({ ok: true });
     }

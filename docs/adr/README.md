@@ -2,10 +2,10 @@
 
 | ADR | Title | Status |
 |---|---|---|
-| [0001](0001-domain-model-and-weekly-allocation.md) | Domain model and weekly allocation | Accepted, superseded in part by 0039 |
-| [0002](0002-balance-ledger.md) | Balance ledger — deficits, credit and swaps | Accepted, superseded in part by 0039 |
+| [0001](0001-domain-model-and-weekly-allocation.md) | Domain model and weekly allocation | Accepted, superseded in part by 0039 and 0040 |
+| [0002](0002-balance-ledger.md) | Balance ledger — deficits, credit and swaps | Accepted, superseded in part by 0039 and 0040 |
 | [0003](0003-burden-estimation.md) | Burden estimation — global seed, implicit ratings and the comparison game | Accepted, superseded in part by 0034 |
-| [0004](0004-recurrence-schedules.md) | Recurrence schedules | Accepted |
+| [0004](0004-recurrence-schedules.md) | Recurrence schedules | Accepted, superseded in part by 0038 |
 | [0005](0005-membership-and-availability.md) | Membership and availability | Accepted |
 | [0006](0006-plan-lifecycle-and-completion.md) | Plan lifecycle and completion | Accepted |
 | [0007](0007-onboarding.md) | Onboarding a new household | Accepted, superseded in part by 0039 |
@@ -18,7 +18,7 @@
 | [0014](0014-notifications-and-reminders.md) | Notifications and reminders | Accepted, superseded in part by 0032 and 0035 |
 | [0015](0015-feature-flags-and-experiments.md) | Feature flags, segments and experiments (public copy; how our Flipt runs is private) | Accepted, superseded in part by 0032 |
 | [0016](0016-localisation.md) | Localisation | Accepted, superseded in part by 0032 |
-| [0017](0017-security-baseline.md) | Security baseline | Accepted, superseded in part by 0031 |
+| [0017](0017-security-baseline.md) | Security baseline | Accepted, superseded in part by 0031 and 0041 |
 | [0018](0018-household-safety.md) | Safety inside the household | Accepted, superseded in part by 0029, 0030, 0035 and 0039 |
 | [0019](0019-live-updates-and-concurrent-edits.md) | Live updates and concurrent edits | Accepted |
 | 0020 | Hosting and operations | Private |
@@ -38,7 +38,10 @@
 | [0034](0034-no-household-average.md) | No household average of how hard tasks are | Accepted |
 | [0035](0035-members-are-told-when-their-household-closes.md) | Members are told when their household closes | Accepted |
 | [0037](0037-a-weaker-way-in-never-opens-a-stronger-one.md) | A weaker way in never opens what a stronger one guards | Accepted |
+| [0038](0038-tasks-that-come-several-times-a-week.md) | Tasks that come several times a week belong to their days | Accepted |
 | [0039](0039-what-our-policies-promise.md) | What our policies promise, the product does | Accepted |
+| [0040](0040-fair-over-many-weeks.md) | The division stays fair over many weeks | Accepted |
+| [0041](0041-your-own-tasks-in-your-calendar.md) | Your own tasks in your calendar | Accepted |
 
 ## Planned
 

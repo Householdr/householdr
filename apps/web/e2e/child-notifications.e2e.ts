@@ -4,7 +4,7 @@ import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 
 const flags = {
   ...{ 'sign-in': true, onboarding: true, passkeys: true, reminders: true },
-  'children-accounts': true,
+  ...{ 'children-accounts': true, 'week-summary': true },
 };
 
 for (const javaScriptEnabled of [true, false]) {
@@ -28,6 +28,8 @@ for (const javaScriptEnabled of [true, false]) {
       const reminders = page.getByLabel('Reminders of tasks at set times');
       await expect(reminders).toHaveValue('app');
       await expect(reminders.getByRole('option')).toHaveText(['Push', 'Only in the app']);
+      // No child gets the weekly summary (§2, clarification).
+      await expect(page.getByRole('checkbox')).toHaveCount(0);
       if (javaScriptEnabled) await expectAccessible(page, 'a child’s notifications');
       await reminders.selectOption({ label: 'Push' });
       await page.getByLabel('Until').fill('21:30');

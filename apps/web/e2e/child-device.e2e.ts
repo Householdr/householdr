@@ -59,7 +59,8 @@ for (const javaScriptEnabled of [true, false]) {
       const tablet = await deviceOf(browser, 'tablet', flags, { javaScriptEnabled });
       const asking = await tablet.newPage();
       if (javaScriptEnabled) await withAuthenticator(asking);
-      await asking.goto('/sign-in');
+      // On the way to a page, which signing in leads back to (ADR-0010 §2, clarification).
+      await asking.goto(`/households/${id}`);
       await asking.getByRole('link', { name: 'Ask a parent' }).click();
       await expect(asking).toHaveTitle('Ask a parent · Householdr');
       if (javaScriptEnabled) await expectAccessible(asking, 'asking a parent');
@@ -95,6 +96,8 @@ for (const javaScriptEnabled of [true, false]) {
 
       if (!javaScriptEnabled) await asking.getByRole('button', { name: 'continue' }).click();
       await expect(asking.getByText('the account of Mia')).toBeVisible({ timeout: 15_000 });
+      const goesOn = asking.getByRole('link', { name: 'Continue' });
+      await expect(goesOn).toHaveAttribute('href', `/households/${id}`);
       if (javaScriptEnabled) {
         // Its first passkey, without a password or another passkey to confirm it with (§7).
         await asking.getByRole('link', { name: 'Add a passkey' }).click();

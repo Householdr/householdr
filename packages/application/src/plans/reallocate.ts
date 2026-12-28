@@ -1,6 +1,7 @@
 import {
   announceChange,
   assignments,
+  completions,
   nextVersion,
   occurrences,
   plans,
@@ -30,11 +31,14 @@ import { balancesOf } from '../ledger/balances';
 import { notifyPlanChanged } from '../notifications/notify';
 import { settleQuietMoves } from '../notifications/reminders';
 import { rulesByTask } from '../tasks/task-rules';
+import { isWorkOf } from './allocate-into';
 import { allocationTasks } from './allocation-tasks';
 import { earlierLinks } from './earlier-links';
 import { fairPortions } from './fair-portions';
 import { linkPartners } from './link-partners';
+import { ownDaysIn } from './own-days';
 import { awayIn, type Planning } from './planning';
+import { rotationOf } from './rotation';
 
 // Re-allocation after publishing (ADR-0006 §3): the normal allocator on some occurrences of a
 // published plan only, with the week's current loads as its starting point.
@@ -72,7 +76,8 @@ const planColumns = {
 /**
  * Re-allocates member `memberId`'s open occurrences in this plan week's published plan that they
  * can no longer do at `now`, once their "I can't today" is stored (ADR-0005 §3, with its
- * clarification): those with no part of what is left of their window in which they are available.
+ * clarification): those with no part of what is left of their window, or of their own days in it
+ * (ADR-0038 §2), in which they are available.
  * Each goes to one of the others available during what is left of it, by the allocator's usual
  * rule, counting what everyone has in the plan already, with the reason "re-allocated: member
  * unavailable" (ADR-0001 §7), and whoever gets one is told their plan changed (ADR-0014 §2,
@@ -135,8 +140,9 @@ export async function reallocateLeaver(
 /** What re-allocating takes from a member, and what becomes of what nobody else can take. */
 interface Rule {
   /**
-   * What is left of an open occurrence's `window` to re-allocate, given the member's availability
-   * in its week if the plan includes them: none to keep it theirs, null to leave it unassigned.
+   * What is left of an open occurrence's `window`, or of its own days (ADR-0038 §2), to
+   * re-allocate, given the member's availability in its week if the plan includes them: none to
+   * keep it theirs, null to leave it unassigned.
    */
   left: (window: Window, availability: Availability | undefined) => Window | null | undefined;
   nobody: 'stays' | 'unassigned';
@@ -175,10 +181,13 @@ async function reallocateIn(
       date: occurrences.date,
       status: occurrences.status,
       duration: tasks.duration,
+      /** The plan of the week it was done in, if it is. */
+      doneIn: completions.planId,
     })
     .from(assignments)
     .innerJoin(occurrences, eq(occurrences.id, assignments.occurrenceId))
     .innerJoin(tasks, eq(tasks.id, occurrences.taskId))
+    .leftJoin(completions, eq(completions.occurrenceId, occurrences.id))
     .where(eq(assignments.planId, plan.id));
 
   // The members as the plan was made for, from its draft (ADR-0002 §1, clarification), with what
@@ -192,11 +201,15 @@ async function reallocateIn(
     timeZone,
   );
   const away = [...(await awayIn(tx, week)), ...goneDays(week, draftedOn)];
-  const people = await membersOf(tx, planning, week, away, plan.draftedAt);
+  const people = await membersOf(tx, planning, week, away, {
+    draftedAt: plan.draftedAt,
+    inPlan: rows.filter(isWorkOf(plan.id)).map(({ taskId }) => taskId),
+  });
   const availability = people.find((member) => member.id === memberId)?.availability;
 
   const zoned = (at: Date) =>
     Temporal.Instant.fromEpochMilliseconds(at.getTime()).toZonedDateTimeISO(timeZone);
+  const daysOf = planning.ownDays ? await ownDaysIn(tx, week, timeZone) : () => undefined;
   const unassign: { id: string; cause: UnassignedCause }[] = [];
   const planned = rows.map((row) => {
     const date = Temporal.PlainDate.from(row.date);
@@ -210,7 +223,7 @@ async function reallocateIn(
   });
   const affected = planned.flatMap(({ row, occurrence }) => {
     if (row.memberId !== memberId || row.status !== 'open') return [];
-    const left = rule.left(occurrence.window, availability);
+    const left = rule.left(daysOf(occurrence) ?? occurrence.window, availability);
     if (left === null) unassign.push({ id: row.id, cause: 'nobody eligible' });
     if (!left) return [];
     return [{ row, occurrence: { ...occurrence, window: left } }];
@@ -325,25 +338,21 @@ async function reallocateIn(
  * The members as the allocator sees them in plan week `week`, as drafting does (ADR-0001 §6–§7):
  * their fair portion as it now stands, which one who joined after the plan was drafted at
  * `draftedAt` has none of (ADR-0002 §1, clarification); a child's birth date; their balance as the
- * draft caught up on it, settled up to the week before last (ADR-0002 §3, clarification); and the
- * tasks they had in last week's plan. Their loads are the caller's.
+ * draft caught up on it, settled up to the week before last (ADR-0002 §3, clarification); and which
+ * of the tasks `inPlan`, one for each occurrence that is work of the week, they had in earlier plans.
+ * Their loads are the caller's.
  */
 async function membersOf(
   tx: Transaction,
   planning: Planning,
   week: PlanWeek,
   away: readonly Absence[],
-  draftedAt: Date,
+  { draftedAt, inPlan }: { draftedAt: Date; inPlan: readonly string[] },
 ): Promise<AllocationMember[]> {
   const portions = await fairPortions(tx, planning.calendar, week, away, { draftedAt });
   const lastWeekStart = planWeek(week.start.subtract({ days: 1 }), planning.calendar).start;
   const balances = await balancesOf(tx, { before: lastWeekStart });
-  const lastWeek = await tx
-    .select({ memberId: assignments.memberId, taskId: occurrences.taskId })
-    .from(assignments)
-    .innerJoin(plans, eq(plans.id, assignments.planId))
-    .innerJoin(occurrences, eq(occurrences.id, assignments.occurrenceId))
-    .where(eq(plans.weekEnd, week.start.toString()));
+  const rotation = await rotationOf(tx, week, inPlan, planning);
   return portions.map(({ id, birthDate, availability, fairFraction }) => ({
     id,
     fairFraction,
@@ -351,6 +360,6 @@ async function membersOf(
     ...(birthDate === undefined ? {} : { birthDate }),
     balance: balances.get(id) ?? 0,
     load: 0,
-    lastWeek: new Set(lastWeek.filter((a) => a.memberId === id).map((a) => a.taskId)),
+    ...rotation(id),
   }));
 }

@@ -88,9 +88,9 @@ describe('a child’s notifications, for their guardian', () => {
     expect(await given(load, robin, child)).toMatchObject({
       preferences: { 'plan.published': 'push', quietStart: '20:00', version: 1 },
     });
-    const byEmail = { ...form, swaps: 'email', version: '1' };
+    const byEmail = { ...form, swaps: 'email', weekSummary: 'on', version: '1' };
     expect(await given(actions.save, robin, child, byEmail)).toMatchObject({
-      ...{ status: 400, data: { invalid: ['swaps'], values: { swaps: 'email' } } },
+      ...{ status: 400, data: { invalid: ['swaps', 'weekSummary'], values: { swaps: 'email' } } },
     });
   });
 
