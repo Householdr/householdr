@@ -74,9 +74,15 @@ export interface Assignment {
   reason: Reason;
 }
 
-/** Why an occurrence stayed unassigned, for the heads (ADR-0001 §7, clarification). */
+/**
+ * Why nobody has an occurrence, for the heads (ADR-0001 §7, clarification). The allocator gives all
+ * but the last, which is for one a head took away from everyone in a draft (ADR-0006 §2).
+ */
 export type UnassignedCause =
-  'nobody eligible' | 'bound member not eligible' | 'linked member not eligible';
+  | 'nobody eligible'
+  | 'bound member not eligible'
+  | 'linked member not eligible'
+  | 'unassigned by head';
 
 export interface Allocation {
   /** Unit by unit, in time order. */

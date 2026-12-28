@@ -52,7 +52,9 @@ const on = {
   'offline-completions': false,
   'live-updates': true,
   'calendar-address': false,
+  'unassign-in-draft': false,
   'choose-language': false,
+  'choose-theme': false,
 };
 let next = 0;
 
