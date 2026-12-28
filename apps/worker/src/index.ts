@@ -37,6 +37,7 @@ import {
   deleteInactiveAccounts,
   deleteOldDeviceRequests,
   deleteOldSuspensions,
+  finishTakeOvers,
   forgetOldBrowsers,
   deleteOldAccountEmails,
   instanceOrigin,
@@ -266,6 +267,10 @@ export async function workQueues(context: WorkerContext) {
   });
   await queue.work<Jobs['coming-of-age']>('coming-of-age', () =>
     makeGrownChildrenAdults({ ...context, logger: stdoutLogger() }),
+  );
+  // Behind no flag: what a child was told would happen does.
+  await queue.work<Jobs['take-overs']>('take-overs', () =>
+    finishTakeOvers({ ...context, queue, logger: stdoutLogger() }),
   );
   // Like the other deletions, behind no flag (ADR-0012 §5).
   await queue.work<Jobs['expired-pushes']>('expired-pushes', () => forgetSentPushes(context));

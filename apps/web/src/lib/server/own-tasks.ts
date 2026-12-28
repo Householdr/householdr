@@ -29,7 +29,7 @@ const instant = (at: Temporal.ZonedDateTime) =>
 export async function ownTasksFor(locals: App.Locals, holder: KeyHolder) {
   const { db, clock } = await authContext();
   const flags = flagsOf(locals);
-  const { culture, tasks } = await ownTasks({ db, clock, flags }, holder);
+  const { culture, tasks } = await ownTasks({ db, clock }, holder);
   const locale = languageFor(culture, flags);
   return tasks.map((task) => written(task, locale));
 }

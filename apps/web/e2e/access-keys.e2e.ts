@@ -77,6 +77,9 @@ for (const javaScriptEnabled of [true, false]) {
 
       const field = section.getByLabel('Your new key');
       await expect(field).toHaveValue(/^[\w-]{43}$/);
+      // The notice waits for the next page: without JavaScript, leaving this one loses the key.
+      const notice = page.getByRole('complementary', { name: 'A new access key' });
+      await expect(notice).toHaveCount(0);
       if (javaScriptEnabled) {
         await expect(field).toBeFocused();
         await expectAccessible(page, 'a new key');
@@ -114,6 +117,7 @@ for (const javaScriptEnabled of [true, false]) {
       // It isn't shown again, and the page to leave the household says there is one.
       await page.goto(`/households/${id}/leave`);
       await expect(page.getByText('You have an access key for your own tools.')).toBeVisible();
+      await expect(notice).toBeVisible();
       if (javaScriptEnabled) {
         await expectAccessible(page, 'leaving with a key');
         await expectFits(page);

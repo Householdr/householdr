@@ -93,7 +93,7 @@ export async function completeOccurrence(
   const { householdId } = context;
   return inHousehold(context.db, householdId, async (tx): Promise<CompleteOccurrenceResult> => {
     // As settling locks it, so that a week never settles without what is being done in it.
-    const planning = await planningOf(tx, { lock: true, flags: context.flags });
+    const planning = await planningOf(tx, { lock: true });
     const { calendar } = planning;
     const doers = await membersOf(tx, doerIds);
     if (doers.length !== doerIds.length) return { ok: false, error: 'not-found' };
@@ -130,7 +130,7 @@ export async function completeOccurrence(
     // Done by others than its assignee, it is picked up: their work now (ADR-0006 §3).
     const { assignee, cost } = planned;
     // What nobody has in a household of one is its member's (ADR-0036 §2).
-    if (onlyOwn && (assignee ?? (await onlyMemberOf(tx, context.flags))) !== actor.id) {
+    if (onlyOwn && (assignee ?? (await onlyMemberOf(tx))) !== actor.id) {
       return { ok: false, error: 'not-found' };
     }
     const pickers = assignee === null || doerIds.includes(assignee) ? [] : doerIds;

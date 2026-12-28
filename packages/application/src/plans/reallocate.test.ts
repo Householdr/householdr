@@ -335,6 +335,7 @@ describe('who re-allocating gives a task to (ADR-0001 §3, §7, ADR-0005 §3–�
   const moved = (name: string) => [`${name} (re-allocated: member unavailable)`];
   const stays = ['Alex (lowest relative load)'];
   const bound = (memberId: string) => ({ memberId, constraint: 'bound' as const });
+  const excluded = (memberId: string) => ({ memberId, constraint: 'excluded' as const });
 
   it('leaves a task bound only to a member who can’t with them (ADR-0005 §3)', async () => {
     const h = await published((h, { dishes }) =>
@@ -397,9 +398,11 @@ describe('who re-allocating gives a task to (ADR-0001 §3, §7, ADR-0005 §3–�
     });
 
     it('leaves it when everyone else is excluded', async () => {
-      const h = await published((h, { dishes }) =>
-        rules(h, dishes, { constraints: [{ memberId: h.robin, constraint: 'excluded' }] }),
-      );
+      const h = await published(async (h, { dishes }) => {
+        const sam = await add(h, 'Sam');
+        await h.share(sam, 10);
+        await rules(h, dishes, { constraints: [excluded(h.robin), excluded(sam)] });
+      });
       expect(await stop(h)).toEqual({ ok: true });
       expect(await have(h, 'Dishes')).toEqual(nobody);
       expect(await have(h, 'Windows')).toEqual(moved('Robin'));
@@ -424,8 +427,10 @@ describe('who re-allocating gives a task to (ADR-0001 §3, §7, ADR-0005 §3–�
           // Robin may do only the plants, and would get them if they went on their own.
           const plants = await h.task('Plants', 20, 'weekly', '2026-10-08');
           await rules(h, plants, { constraints: [], linkedTo: windows });
-          await rules(h, windows, { constraints: [{ memberId: h.robin, constraint: 'excluded' }] });
-          if (samToo) await h.share(await add(h, 'Sam'), 10);
+          const sam = await add(h, 'Sam');
+          await h.share(sam, 10);
+          const never = [excluded(h.robin), ...(samToo ? [] : [excluded(sam)])];
+          await rules(h, windows, { constraints: never });
         });
         expect(await stop(h)).toEqual({ ok: true });
         expect(await have(h, 'Plants')).toEqual(samToo ? moved('Sam') : nobody);

@@ -14,12 +14,7 @@ import {
   removeMember,
   withdrawRequest,
 } from '@householdr/application';
-import {
-  lockWaits,
-  managedTestAccount,
-  settableFlags,
-  startWithTask,
-} from '@householdr/application/testing';
+import { lockWaits, managedTestAccount, startWithTask } from '@householdr/application/testing';
 import {
   accountEmails,
   accountGuardians,
@@ -294,6 +289,7 @@ describe('askGuardians', () => {
       ...{ id: request, child: 'Mia', kind: 'account.delete', birthDate: null },
       ...{ name: null, household: null, oldBirthDate: null, adult: false },
       until: clock.now().add({ hours: 168 }),
+      takingOver: false,
     };
     const seen = async ({ id }: Guardian) => (await guardianRequestsFor(test.context, id)).requests;
     expect(await seen(robin)).toEqual([{ ...shown, own: true, agreed: true }]);
@@ -648,6 +644,7 @@ describe('a child’s profile (ADR-0029)', () => {
       ...{ id: request, child: 'Kim', kind: 'profile.correct', ...to, adult: false },
       oldBirthDate: '2014-03-02',
       until: test.context.clock.now().add({ hours: 168 }),
+      takingOver: false,
     };
     const seen = async ({ id }: Guardian) => (await guardianRequestsFor(test.context, id)).requests;
     // Named to its members only, as Alex isn't in it (ADR-0018 §6).
@@ -718,9 +715,8 @@ describe('a child’s profile (ADR-0029)', () => {
       await tx.update(plans).set({ status: 'published', publishedAt: new Date() });
     });
     expect(await askToDelete(h, h.robin)).toEqual({ ok: true });
-    const flags = settableFlags({ 'household-of-one': true });
     const agreed = { request: await requestAbout(h), answer: 'yes' };
-    expect(await answerRequest({ ...test.context, flags }, h.alex.session, agreed)).toEqual({
+    expect(await answerRequest(test.context, h.alex.session, agreed)).toEqual({
       ...{ ok: true, done: 'profile.delete' },
     });
     const whose = await inHousehold(db, householdId, (tx) =>

@@ -14,6 +14,8 @@ export interface ItemOutcome {
   waiting?: boolean;
   undone?: boolean;
   moved?: boolean;
+  /** Whether it was taken away from everyone instead. */
+  unassigned?: boolean;
   proposed?: boolean;
   answered?: 'accepted' | 'declined' | 'withdrawn';
   swapProblem?: string;

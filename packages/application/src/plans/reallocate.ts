@@ -202,7 +202,7 @@ async function reallocateIn(
     timeZone,
   );
   // Whoever is left may be alone by now (ADR-0036 §2).
-  const only = await onlyMemberOf(tx, planning.flags);
+  const only = await onlyMemberOf(tx);
   const away = [...(await awayIn(tx, week, only)), ...goneDays(week, draftedOn)];
   const people = await membersOf(tx, planning, week, away, {
     draftedAt: plan.draftedAt,
@@ -313,7 +313,7 @@ async function reallocateIn(
     });
   } else {
     const moved = allocation.assignments.map(({ occurrence }) => idOf(occurrence));
-    await settleQuietMoves(tx, now, moved, planning.flags);
+    await settleQuietMoves(tx, now, moved);
   }
   if (rule.nobody === 'unassigned') {
     for (const { occurrence, cause } of allocation.unassigned) {

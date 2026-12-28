@@ -3,7 +3,7 @@ import { accounts, accountSuspended, calendarAddresses, type Database } from '@h
 import { and, eq, not } from 'drizzle-orm';
 import * as v from 'valibot';
 import { isAnyTime, ownWeeks, whenOf, type OwnWeek } from '../plans/own-weeks';
-import type { Clock, Flags } from '../ports';
+import type { Clock } from '../ports';
 import type { TaskName } from '../tasks/task-name';
 import { isChildAnywhere } from './child-account';
 
@@ -52,12 +52,12 @@ export type CalendarEntry = {
  * Being fetched isn't using the account or opening a household (§2).
  */
 export async function ownCalendar(
-  context: { db: Database; clock: Clock; flags?: Flags },
+  context: { db: Database; clock: Clock },
   token: unknown,
 ): Promise<{ culture: string; entries: CalendarEntry[] } | null> {
   const parsed = v.safeParse(calendarToken, token);
   if (!parsed.success) return null;
-  const { db, clock, flags } = context;
+  const { db, clock } = context;
   const [holder] = await db
     .select({ id: accounts.id, culture: accounts.culture })
     .from(calendarAddresses)
@@ -70,7 +70,7 @@ export async function ownCalendar(
     );
   // A child has none, whatever their other households (§3).
   if (!holder || (await isChildAnywhere(db, holder.id))) return null;
-  const households = await ownWeeks({ db, clock, flags }, holder.id);
+  const households = await ownWeeks({ db, clock }, holder.id);
   const several = households.length > 1;
   const entries = households.flatMap(({ name, member, weeks }) =>
     weeks.flatMap((week) => entriesOf(week, member.id, several ? name : null)),

@@ -1,4 +1,4 @@
-import { createHousehold, membership } from '@householdr/application';
+import { addAdult, createHousehold, membership } from '@householdr/application';
 import { startWithTask } from '@householdr/application/testing';
 import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
 import { isHttpError, isRedirect } from '@sveltejs/kit';
@@ -43,7 +43,8 @@ const inSetup = async () => {
   const member = await membership(test.context, accountId, householdId);
   if (!member) throw new Error('Not a member');
   const head = { householdId, member: { ...member, twoFactor: true } };
-  return { flags: { onboarding: true, 'household-of-one': false }, membership: head };
+  await addAdult({ ...test.context, ...head }, { name: 'Alex' });
+  return { flags: { onboarding: true }, membership: head };
 };
 type Locals = Awaited<ReturnType<typeof inSetup>>;
 const adult = ({ flags, membership: { householdId, member } }: Locals) => ({
@@ -124,8 +125,8 @@ describe('setting up a household, step by step (ADR-0007 §2, clarification)', (
   });
 
   it('is not there while onboarding is off, nor without a household (CODE-20)', async () => {
-    const off = { ...(await inSetup()), flags: { onboarding: false, 'household-of-one': false } };
-    const nowhere = { flags: { onboarding: true, 'household-of-one': false } };
+    const off = { ...(await inSetup()), flags: { onboarding: false } };
+    const nowhere = { flags: { onboarding: true } };
     for (const locals of [off, nowhere]) {
       expect(await resumed(locals)).toBe(404);
       expect(await finished(locals, '2')).toBe(404);

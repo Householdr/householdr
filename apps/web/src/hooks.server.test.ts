@@ -40,7 +40,7 @@ beforeAll(async () => {
 });
 afterAll(() => test.close());
 
-const page = '<html lang="%paraglide.lang%"></html>';
+const page = '<html lang="%paraglide.lang%" data-theme="%householdr.theme%"></html>';
 
 /**
  * Runs `work` with the clock far on, given that day in UTC: later than today, the day the database
@@ -119,6 +119,27 @@ describe('the start of the server', () => {
   });
 });
 
+describe('the theme of a page (ADR-0011 §3)', () => {
+  const themeOf = async (kept: string | undefined, on = true) => {
+    const locals = { flags: { 'choose-theme': on }, session: null };
+    const cookies: Record<string, string> = kept ? { '__Host-householdr.theme': kept } : {};
+    const response = await respond(localise, {}, locals, cookies);
+    return /data-theme="([^"]*)"/.exec(await response.text())?.[1];
+  };
+
+  it('is the one chosen on this browser, or the device’s own', async () => {
+    expect(await themeOf('dark')).toBe('dark');
+    expect(await themeOf('light')).toBe('light');
+    expect(await themeOf(undefined)).toBe('system');
+    // Never what else a cookie says, which would be in the page (SEC-4).
+    expect(await themeOf('"><b>')).toBe('system');
+  });
+
+  it('is the device’s own while the flag is off (CODE-20)', async () => {
+    expect(await themeOf('dark', false)).toBe('system');
+  });
+});
+
 describe('the language of a page (ADR-0016 §1)', () => {
   const dutch = { 'accept-language': 'nl-BE,nl;q=0.9' };
   const chosen = (language: string) => ({ '__Host-householdr.language': language });
@@ -131,7 +152,7 @@ describe('the language of a page (ADR-0016 §1)', () => {
   ) => {
     const flags = { 'choose-language': true };
     const response = await respond(localise, headers, { flags, session: null, ...locals }, cookies);
-    return /lang="(.*)"/.exec(await response.text())?.[1];
+    return /lang="([^"]*)"/.exec(await response.text())?.[1];
   };
 
   it('is English for everyone while the flag is off, whatever they chose (CODE-20)', async () => {
@@ -219,6 +240,8 @@ describe('the security headers (ADR-0017 §4)', () => {
       '/change-email',
       '/approve-device/[code]',
       '/approve-device',
+      '/stop-take-over/[token]',
+      '/stop-take-over',
       '/calendar/[token].ics',
     ]) {
       const headers = (await respond(keepReferrer, {}, {}, {}, route)).headers;
@@ -248,8 +271,9 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       'live-updates': true,
       'calendar-address': false,
       'access-keys': false,
+      'unassign-in-draft': false,
       'choose-language': false,
-      'household-of-one': false,
+      'choose-theme': false,
       'push-notifications': true,
       'morning-email': true,
       reminders: true,
@@ -272,8 +296,9 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       'live-updates': true,
       'calendar-address': false,
       'access-keys': false,
+      'unassign-in-draft': false,
       'choose-language': false,
-      'household-of-one': false,
+      'choose-theme': false,
       'push-notifications': true,
       'morning-email': true,
       reminders: true,
@@ -558,6 +583,8 @@ describe('the guard (ADR-0017 §2)', () => {
       '/mcp',
       '/unsubscribe/[token]',
       '/unsubscribe',
+      '/stop-take-over/[token]',
+      '/stop-take-over',
       '/.well-known/security.txt',
     ];
     // Every folder of the routes with a page or an endpoint, so a new one is asked for too.
@@ -637,26 +664,23 @@ describe('the guard (ADR-0017 §2)', () => {
       expect(locals.membership).toEqual({
         householdId: household,
         member: { id: member, role: 'head', hasAccount: true, twoFactor: false },
-        flags: { isOn: expect.any(Function) as unknown },
       });
     });
 
     it('leads from what is only about dividing to the household of one, until someone joins (ADR-0036 §2)', async () => {
       const { locals, household, member } = await founder();
-      const on = { ...locals, flags: { 'household-of-one': true } } as App.Locals;
-      const off = { ...locals, flags: { 'household-of-one': false } } as App.Locals;
       const dividing = ['balances', 'balances/[member]', 'shares', 'comparisons'].map(
         (page) => `${route}/${page}`,
       );
       for (const page of [...dividing, `${route}/comparisons/first`]) {
-        expect(await outcome(on, page, { household }), page).toBe(`→ /households/${household}`);
-        expect(await outcome(off, page, { household }), page).toBe(200);
+        expect(await outcome(locals, page, { household }), page).toBe(`→ /households/${household}`);
       }
-      expect(await outcome(on, `${route}/tasks`, { household })).toBe(200);
+      expect(await outcome(locals, `${route}/tasks`, { household })).toBe(200);
       const head = { id: member, role: 'head' as const, hasAccount: true, twoFactor: true };
       const context = { ...test.context, householdId: household, member: head };
       expect(await addAdult(context, { name: 'Kim' })).toMatchObject({ ok: true });
-      for (const page of dividing) expect(await outcome(on, page, { household }), page).toBe(200);
+      for (const page of dividing)
+        expect(await outcome(locals, page, { household }), page).toBe(200);
     });
 
     it('keeps the day a member last opened it (ADR-0012 §2, clarification)', async () => {
