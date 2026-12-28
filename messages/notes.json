@@ -6358,6 +6358,10 @@
     "note": "Link to the instance's own privacy policy, where someone signs up or creates their account, and on the account page (ADR-0012 §9).",
     "needsReview": ["nl"]
   },
+  "accessibility.read": {
+    "note": "Link to the accessibility statement of whoever runs this Householdr: how accessible it is, what isn't yet, and how to report a problem (ADR-0011 §9).",
+    "needsReview": ["nl"]
+  },
   "contact.ask": {
     "note": "Link to the instance's contact (an e-mail address or a page) on the pages of a suspended account and a paused household (ADR-0018 §8).",
     "needsReview": ["nl"]

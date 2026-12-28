@@ -1,5 +1,6 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
+  import AccessibilityLink from '#lib/components/AccessibilityLink.svelte';
   import CalendarAddress from '#lib/components/CalendarAddress.svelte';
   import CultureChoice from '#lib/components/CultureChoice.svelte';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
@@ -227,6 +228,7 @@
   {/if}
 
   <PrivacyLink href={data.privacy} />
+  <AccessibilityLink href={data.accessibility} />
 
   {#if data.dataExport}
     <a

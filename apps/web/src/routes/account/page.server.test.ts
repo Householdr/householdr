@@ -144,6 +144,7 @@ describe('the account page (ADR-0012 §6)', () => {
       waitDays: null,
       formerHouseholds: [],
       privacy: null,
+      accessibility: null,
     });
     expect(await named(locals, { name: 'Robin Peeters', version: '1' })).toEqual({ saved: true });
     expect(await opened(locals)).toEqual({
@@ -155,14 +156,17 @@ describe('the account page (ADR-0012 §6)', () => {
       waitDays: null,
       formerHouseholds: [],
       privacy: null,
+      accessibility: null,
     });
   });
 
-  it('links to the instance’s privacy policy, where it has one (ADR-0021 §5, clarification)', async () => {
+  it('links to the instance’s privacy policy and accessibility statement, where it has them (ADR-0011 §9, ADR-0021 §5, clarification)', async () => {
     const { session } = await signedIn();
     vi.stubEnv('PRIVACY_URL', 'https://householdr.example.org/privacy');
+    vi.stubEnv('ACCESSIBILITY_URL', 'https://householdr.example.org/accessibility');
     expect(await opened({ flags: on, session })).toMatchObject({
       privacy: 'https://householdr.example.org/privacy',
+      accessibility: 'https://householdr.example.org/accessibility',
     });
     vi.unstubAllEnvs();
   });

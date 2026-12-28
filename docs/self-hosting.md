@@ -32,6 +32,9 @@ check (`BREACHED_PASSWORD_CHECK`), which gets the first five characters of a pas
 to people they add, who may have no account, so give your notice a section for them: "If someone added
 you".
 
+If you publish an accessibility statement for your instance, set `ACCESSIBILITY_URL` to its address,
+and the sign-in page and the account page link to it.
+
 ## What you need
 
 - A server with Docker Engine and Docker Compose 2.23.1 or later, for x86-64 (`linux/amd64`).
