@@ -114,8 +114,9 @@ export async function draftPlan(context: PlanContext, input: unknown): Promise<D
     // Without a plan, one there was before is gone.
     if (planId !== undefined || existing) await announceChange(tx, 'draft', actor);
     if (planId === undefined) return { ok: true, planned: false };
-    // The heads hear of a week's draft once, when it is first made (ADR-0014 §2, clarification).
-    if (!existing) {
+    // The heads hear of a week's draft once, when it is first made (ADR-0014 §2, clarification), but
+    // for someone alone, who has nobody to check it for (ADR-0036 §3).
+    if (!existing && (await onlyMemberOf(tx, context.flags)) === undefined) {
       await notify(tx, householdId, now, actor, {
         event: { kind: 'plan.drafted' },
         week: week.start,
