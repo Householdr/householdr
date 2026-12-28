@@ -146,12 +146,9 @@ test('a member chooses how reminders reach them (ADR-0014 §3)', async ({
 
 test('a member chooses a weekly summary, which comes by e-mail (ADR-0014 §2)', async ({
   page,
-  context,
-  baseURL,
   accounts,
   account,
 }) => {
-  await forceFlags(context, baseURL, { ...flags, 'week-summary': true });
   await forgetMail(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
@@ -174,17 +171,6 @@ test('a member chooses a weekly summary, which comes by e-mail (ADR-0014 §2)', 
   expect(text).toMatch(/^Your tasks in Ash Lane for .+:\s+- Dishes: any day\.\s/);
   expect(text).toContain(`/households/${id}/plan`);
   expect(text).not.toContain('is published');
-});
-
-test('the weekly summary isn’t offered until it is released (CODE-20)', async ({
-  page,
-  accounts,
-  account,
-}) => {
-  const id = await accounts.addHousehold(account.email, 'Ash Lane');
-  await signIn(page, account, `/households/${id}`);
-  await page.goto('/notification-settings');
-  await expect(page.getByRole('checkbox')).toHaveCount(1);
 });
 
 test('that a member left shows as a locked row (ADR-0014 §3)', async ({

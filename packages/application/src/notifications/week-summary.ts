@@ -33,9 +33,8 @@ export interface WeekSummary {
 const asDate = (instant: Temporal.Instant) => new Date(instant.epochMilliseconds);
 const asInstant = (date: Date) => Temporal.Instant.fromEpochMilliseconds(date.getTime());
 
-/** Whether summaries go: once they are released, with the morning e-mail (ADR-0015 §4). */
-const sendsSummaries = ({ flags }: { flags: Flags }) =>
-  flags.isOn('week-summary') && flags.isOn('morning-email');
+/** Whether summaries go: while the morning e-mail does (ADR-0015 §4). */
+const sendsSummaries = ({ flags }: { flags: Flags }) => flags.isOn('morning-email');
 
 /** What a member's record says of the summaries they had: the last plan's, and when to try again. */
 const had = { of: members.weekSummaryOf, retryAfter: members.weekSummaryRetryAfter };
