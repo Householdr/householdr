@@ -1330,7 +1330,9 @@
   "schedule.fourth": "4e",
   "schedule.last": "laatste",
   "schedule.on": "op {dates}",
+  "schedule.on-many": "op {count} datums, tot en met {last}",
   "schedule.also-on": "ook op {dates}",
+  "schedule.also-on-many": "ook op {count} datums, tot en met {last}",
   "schedule.not-on": "niet op {dates}",
   "schedule.rules": "Regels",
   "schedule.rules-hint": "Tot 5. De taak valt op elke datum die een regel geeft.",
@@ -1366,7 +1368,7 @@
   "schedule.add-exception": "Datum om over te slaan toevoegen",
   "schedule.in-words": "In woorden: {words}",
   "tasks.invalid-rules": "Geef tot 5 regels, elk om de 1 tot 52 weken of 1 tot 12 maanden, op minstens één dag, met een eerste datum vanaf vandaag tot een jaar vanaf nu. Een regel voor een deel van het jaar heeft daarin een datum nodig binnen twee jaar na de eerste datum. Voeg een regel of een extra datum toe.",
-  "tasks.invalid-extra-dates": "Geef tot 50 extra datums, elk één keer, vanaf vandaag tot twee jaar vanaf nu.",
+  "tasks.invalid-extra-dates": "Geef tot 120 extra datums, elk één keer, vanaf vandaag tot twee jaar vanaf nu.",
   "tasks.invalid-exception-dates": "Geef tot 50 datums om over te slaan, elk één keer, vanaf vandaag tot twee jaar vanaf nu.",
   "tasks.shared": "Zelfde datums als een andere taak",
   "tasks.shared-with": "Zelfde datums als",
@@ -2467,6 +2469,61 @@
   "account.language-invalid": "Kies een taal en een land uit de lijsten.",
   "account.language-conflict": "Je account is net op een ander apparaat gewijzigd, dus dit is niet bewaard. Kijk je keuze na en bewaar die opnieuw als je dat wilt.",
   "account.language-now": "Nu: {language}, {country}",
+  "dates-file.link": "De datums uit een kalenderbestand halen",
+  "dates-file.link-hint": "Sommige afvalophalers bieden zo’n bestand aan. Wat je op deze pagina hebt gewijzigd en nog niet hebt bewaard, blijft niet staan.",
+  "dates-file.page-title": "Datums van {task} uit een bestand · {household} · Householdr",
+  "dates-file.title": "{task}: de datums uit een kalenderbestand halen",
+  "dates-file.intro": "Sommige afvalophalers bieden hun kalender aan als bestand voor een digitale agenda, meestal met een naam die eindigt op .ics. Voeg dat bestand hier toe en kies daarna welke datums bij deze taak horen.",
+  "dates-file.replaces": "De datums die je kiest, komen in de plaats van de dagen waarop deze taak nu valt. De tijden blijven dezelfde. Alleen de datums worden bewaard, niet het bestand.",
+  "dates-file.file": "Kalenderbestand",
+  "dates-file.other-file": "Een ander kalenderbestand gebruiken",
+  "dates-file.file-hint": "Een .ics-bestand tot 500 KB",
+  "dates-file.read": "Tonen wat erin staat",
+  "dates-file.pick-title": "Wat er in het bestand staat",
+  "dates-file.pick": "Welke horen bij deze taak?",
+  "dates-file.pick-hint": "De datums vanaf vandaag tot twee jaar vanaf nu, bij elke titel de zijne.",
+  "dates-file.untitled": "Zonder titel",
+  "dates-file.dates": [
+    {
+      "declarations": ["input count", "input first", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} datum, op {first}",
+        "countPlural=other": "{count} datums, de eerste op {first}"
+      }
+    }
+  ],
+  "dates-file.repeating": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} item in het bestand herhaalt zich volgens een regel en staat hier daarom niet bij. Zo’n regel kun je zelf maken in het schema van de taak.",
+        "countPlural=other": "{count} items in het bestand herhalen zich volgens een regel en staan hier daarom niet bij. Zulke regels kun je zelf maken in het schema van de taak."
+      }
+    }
+  ],
+  "dates-file.undated": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} item in het bestand heeft geen datum die we kunnen lezen en staat hier daarom niet bij.",
+        "countPlural=other": "{count} items in het bestand hebben geen datum die we kunnen lezen en staan hier daarom niet bij."
+      }
+    }
+  ],
+  "dates-file.save": "Datums bewaren",
+  "dates-file.back": "Terug zonder deze datums",
+  "dates-file.not-read": "Het bestand is niet gelezen",
+  "dates-file.failed": "De datums bewaren is niet gelukt",
+  "dates-file.missing": "Kies een kalenderbestand.",
+  "dates-file.too-large": "Dit bestand is te groot. Kies er een tot 500 KB, met hoogstens 1.000 items.",
+  "dates-file.unreadable": "Dit is geen volledig kalenderbestand. Download het opnieuw en kies het bestand waarvan de naam eindigt op .ics.",
+  "dates-file.no-dates": "Uit dit bestand valt voor de komende twee jaar niets over te nemen. Kies een ander.",
+  "dates-file.none-picked": "Vink minstens één titel aan met een datum vanaf vandaag.",
+  "dates-file.too-many": "Deze titels hebben samen {count} datums, en een taak kan er hoogstens 120 hebben. Vink er minder aan.",
+  "dates-file.conflict": "Deze taak is net gewijzigd, dus de datums zijn niet bewaard. Wat je aanvinkte, staat er nog: bekijk de taak zoals die nu is, en bewaar opnieuw als je de dagen nog wilt vervangen.",
   "take-over.intro-adult": "Je bent 18, dus je ouders of voogden beheren dit account niet meer. Geef het je eigen e-mailadres om het zelf te beheren. Apparaten en passkeys van vroeger blijven werken tot je dat adres bevestigt: dan worden ze allemaal uitgelogd. Je huishouden blijft zoals het is.",
   "take-over.shared": "Anderen gebruiken dit apparaat ook. Zij kunnen je account hier openen tot je dat adres bevestigt.",
   "take-over.no-passkey": "Zonder passkey kun je hier niet bevestigen dat jij het bent. Vraag een hoofd van je huishouden om je opnieuw uit te nodigen. Heb je de link, log dan eerst uit op dit apparaat en open hem daarna: je maakt een nieuw account en houdt je plaats in het huishouden. Zit je in geen huishouden? Vraag dan hulp aan wie deze Householdr beheert.",

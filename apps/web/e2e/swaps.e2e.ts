@@ -76,7 +76,8 @@ for (const javaScriptEnabled of [true, false]) {
         }
         await expect(waiting(other).getByText('Waiting for Robin to answer.')).toBeVisible();
         await expect(waiting(other).getByText(balance)).toHaveCount(1);
-        await expect(waiting(other).getByRole('button')).toHaveCount(0);
+        // They can withdraw it, not answer it.
+        await expect(waiting(other).getByRole('button')).toHaveText(['Withdraw the offer']);
 
         // Robin sees what it does to their own balance, and accepts.
         await signIn(page, account, `/households/${id}`);
@@ -211,7 +212,7 @@ for (const javaScriptEnabled of [true, false]) {
         account,
       }, testInfo) => {
         // Live updates are off, so Alex's page still shows the offer once it is withdrawn.
-        const on = { ...flags, 'withdraw-swap': true, 'live-updates': false };
+        const on = { ...flags, 'live-updates': false };
         await forceFlags(context, baseURL, on);
         const id = await accounts.addHousehold(account.email, 'Ash Lane');
         const alex = { email: `${testInfo.testId}-alex@example.org`, password: account.password };
@@ -272,7 +273,6 @@ test('an offer to withdraw fits 320 px in Dutch, also with text at 200% (UI-16)'
   accounts,
   account,
 }, testInfo) => {
-  await forceFlags(context, baseURL, { ...flags, 'withdraw-swap': true });
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   const alex = { email: `${testInfo.testId}-alex@example.org`, password: account.password };
   await accounts.add(alex);

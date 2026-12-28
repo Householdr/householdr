@@ -85,13 +85,6 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
-  'withdraw-swap': {
-    kind: 'release',
-    description:
-      'Withdrawing a swap offer on the plan before it is answered, by whoever proposed it, or a head for a profile without an account (ADR-0002 §5, clarification).',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
   'live-updates': {
     kind: 'kill-switch',
     description:
@@ -116,6 +109,13 @@ export const flags = {
     kind: 'release',
     description:
       'Reading the app in Dutch: choosing a language and country on the account page, or a language on the sign-in page, and pages in the account’s language or, before signing in, the browser’s (ADR-0016 §1, §2). On only for an instance that invites its households, as a trial, until no message needs review any more (§4, clarification).',
+    owner: 'Jens',
+    expires: '2027-03-31',
+  },
+  'dates-from-file': {
+    kind: 'release',
+    description:
+      'A head takes a task’s dates from a calendar file, such as a waste collection’s, and picks which of its titles are the task (ADR-0042).',
     owner: 'Jens',
     expires: '2027-03-31',
   },

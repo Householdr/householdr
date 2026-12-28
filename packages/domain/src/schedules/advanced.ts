@@ -35,8 +35,9 @@ export type AdvancedRule =
 /** The limits of the advanced editor (ADR-0004 §3, clarifications). */
 export const advancedSchedule = {
   rules: 5,
-  /** Of extra dates, and of exception dates. */
-  dates: 50,
+  /** A weekly collection for two years, as a calendar file gives them (ADR-0042 §2). */
+  extraDates: 120,
+  exceptionDates: 50,
   weeks: 52,
   months: 12,
 } as const;
@@ -170,20 +171,19 @@ export function advancedScheduleOf(schedule: Schedule): AdvancedSchedule | undef
 
 /**
  * Whether a schedule of the advanced editor can be saved (ADR-0004 §3, clarifications): up to five
- * rules, each within the limits; up to 50 extra and 50 exception dates, each once; and at least one
- * rule or extra date. Its first times and dates are checked on their own (`isStartDay`,
- * `isScheduleDate`).
+ * rules, each within the limits; up to 120 extra dates (ADR-0042 §2) and 50 exception dates, each
+ * once; and at least one rule or extra date. Its first times and dates are checked on their own
+ * (`isStartDay`, `isScheduleDate`).
  */
 export function isAdvancedSchedule(advanced: AdvancedSchedule): boolean {
   const { rules, extraDates, exceptionDates } = advanced;
-  const once = (dates: readonly Temporal.PlainDate[]) =>
-    dates.length <= advancedSchedule.dates &&
-    new Set(dates.map((date) => date.toString())).size === dates.length;
+  const once = (dates: readonly Temporal.PlainDate[], most: number) =>
+    dates.length <= most && new Set(dates.map((date) => date.toString())).size === dates.length;
   return (
     rules.length <= advancedSchedule.rules &&
     rules.every(isAdvancedRule) &&
-    once(extraDates) &&
-    once(exceptionDates) &&
+    once(extraDates, advancedSchedule.extraDates) &&
+    once(exceptionDates, advancedSchedule.exceptionDates) &&
     (rules.length > 0 || extraDates.length > 0)
   );
 }
