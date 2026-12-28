@@ -3,6 +3,8 @@ import {
   guardiansOf,
   householdWarned,
   householdWarning,
+  takeOverDay,
+  takeOverStarted,
   tellGuardian,
   type Clock,
 } from '@householdr/application';
@@ -21,7 +23,7 @@ import {
   type Transaction,
   verifications,
 } from '@householdr/db';
-import { and, eq, inArray, like, lt, ne } from 'drizzle-orm';
+import { and, eq, inArray, like, lt, notInArray } from 'drizzle-orm';
 import { accountWarned, accountWarning } from './account-warning';
 import { createAuth, type Auth } from './auth';
 import type { CounterKey } from './counter-keys';
@@ -31,6 +33,7 @@ import {
   hashOf,
   linkInTheMaking,
   signUpLinkId,
+  stopLinkId,
   type Link,
 } from './links';
 
@@ -79,11 +82,15 @@ export type EmailToAccount =
         | 'email-changed'
         | 'data-export-ready'
         | 'calendar-address-made'
+        | 'took-over'
+        | TakeOverNews['kind']
         | GuardianEmailKind
         | Warning['kind']
       >;
       to: string;
     }
+  /** That the account is the child's own now, with a link to make a way to sign in (ADR-0043 §1). */
+  | { kind: 'took-over'; to: string; link: string }
   /**
    * What happened to a child's managed account, to one of its guardians, with a link to the page of
    * their children's devices. It names neither the child nor a household (ADR-0014 §2).
@@ -101,7 +108,20 @@ export type EmailToAccount =
   | { kind: 'data-export-ready'; to: string; link: string }
   /** That a calendar address was made, with a link to the page that ends it (ADR-0041 §2). */
   | { kind: 'calendar-address-made'; to: string; link: string }
+  | TakeOverNews
   | Warning;
+
+/** That a child is taking their account over, on `day`, in the account's culture (ADR-0043 §4). */
+export type TakeOverNews = { to: string; culture: string; day: string; link: string } & (
+  | {
+      /** To the new address, with a link that stops it, for whoever reads that address. */
+      kind: 'take-over-started';
+    }
+  | {
+      /** To a guardian, with a link to the page of their children. It names nobody (ADR-0014 §2). */
+      kind: 'child-takes-over';
+    }
+);
 
 /**
  * That nobody used the account, or opened the household, for 24 months, so that it is deleted on a
@@ -165,6 +185,9 @@ export function queueAccountEmail(
     | 'household-inactive'
     | 'child-inactive'
     | 'child-took-over'
+    | 'child-takes-over'
+    | 'take-over-started'
+    | 'take-over-ended'
     | GuardianEmailKind
   >,
 ) {
@@ -182,6 +205,19 @@ export function queueEmailChangedEmail(
   previous: string,
 ) {
   return queueEmail(tx, queue, { kind: 'email-changed', accountId, email: previous });
+}
+
+/**
+ * Queues what the new address of a child who takes `accountId` over is told, inside `tx`: that it
+ * started, or that it ended (ADR-0043 §4). The account doesn't have that address yet.
+ */
+export function queueTakeOverEmail(
+  tx: Transaction,
+  queue: JobQueue,
+  kind: 'take-over-started' | 'take-over-ended',
+  { accountId, email }: { accountId: string; email: string },
+) {
+  return queueEmail(tx, queue, { kind, accountId, email });
 }
 
 /**
@@ -260,6 +296,10 @@ export async function prepareAccountEmail(
     const change = address && (await emailChangeEmail(context, { id, accountId, email: address }));
     return change ? { ...change, culture } : null;
   }
+  if (kind === 'take-over-started') {
+    return address ? startedEmail(context, { id, accountId, email: address, culture }) : null;
+  }
+  if (kind === 'take-over-ended') return address ? { kind, to: address, culture } : null;
   // Nor to a managed one, which has no address of its own (ADR-0010 §7, clarification).
   if (!to) return null;
   const about = { kind, address, accountId, to, culture, household, child, birthDate };
@@ -280,7 +320,10 @@ async function emailToAccount(
     child,
     birthDate,
   }: {
-    kind: Exclude<AccountEmailKind, 'sign-up' | 'email-change'>;
+    kind: Exclude<
+      AccountEmailKind,
+      'sign-up' | 'email-change' | 'take-over-started' | 'take-over-ended'
+    >;
     address: string | null;
     accountId: string;
     to: string;
@@ -304,6 +347,13 @@ async function emailToAccount(
     const keep = `${origin(context.auth)}/children`;
     return deletionDay ? { kind, to, account: child, culture, deletionDay, keep } : null;
   }
+  if (kind === 'child-takes-over') {
+    // Nor once it ended.
+    if (!child || !(await guardiansOf(context.db, child)).includes(accountId)) return null;
+    const started = await takeOverStarted(context.db, child);
+    const link = `${origin(context.auth)}/children`;
+    return started && { kind, to, culture, day: takeOverDay(started), link };
+  }
   if (kind === 'household-inactive') {
     const about = household && (await householdWarning(context, { household, account: accountId }));
     if (!about) return null;
@@ -314,7 +364,8 @@ async function emailToAccount(
   if (kind === 'email-changed') return address ? { kind, to: address, account: accountId } : null;
   if (kind === 'data-export-ready' || kind === 'calendar-address-made')
     return { kind, to, link: `${origin(context.auth)}/account` };
-  if (kind === 'password-reset') return resetEmail(context, accountId);
+  if (kind === 'password-reset' || kind === 'took-over')
+    return resetEmail(context, accountId, kind);
   if (isGuardianEmail(kind)) return { kind, to, link: `${origin(context.auth)}/children` };
   return { kind, to };
 }
@@ -338,14 +389,15 @@ const isGuardianEmail = (kind: AccountEmailKind): kind is GuardianEmailKind =>
   kind === 'guardians-asked' ||
   kind === 'guardian-joined' ||
   kind === 'guardian-left' ||
+  kind === 'child-take-over-ended' ||
   (kind !== 'child-removed' && guardianEmails.has(kind));
 
 /**
  * Passes the account e-mail of the row `id` on to the guardians, if it is about a child's managed
  * account, which has no address of its own (ADR-0010 §7, ADR-0014 §2): each guardian gets one of
  * their own, tried again on its own, in place of the child's. It is done as the e-mail goes out, so
- * a change that holds the child's account never waits for a guardian's. The link to take the account
- * over is the child's, and stays.
+ * a change that holds the child's account never waits for a guardian's. What goes to the address the
+ * child takes the account over with is the child's, and stays.
  */
 export async function passToGuardians(
   { db, queue, clock }: { db: Database; queue: JobQueue; clock: Clock },
@@ -359,7 +411,7 @@ export async function passToGuardians(
         and(
           eq(accountEmails.id, id),
           inArray(accountEmails.accountId, managed),
-          ne(accountEmails.kind, 'email-change'),
+          notInArray(accountEmails.kind, ['email-change', 'take-over-started', 'take-over-ended']),
         ),
       )
       .returning({ kind: accountEmails.kind, child: accountEmails.accountId });
@@ -385,12 +437,16 @@ export async function passToGuardians(
 }
 
 /**
- * The e-mail with a link to choose a new password, made now, to the address the account has now. The
+ * The e-mail with a link to choose a way to sign in, made now, to the address the account has now. The
  * account is held until the link is written, in the same transaction: a change of address waits for
  * it, and then stops the link with the others (ADR-0028 §1); a change that came first is waited for
  * here, and the link goes to the new address.
  */
-function resetEmail(context: AccountEmailContext, accountId: string) {
+function resetEmail(
+  context: AccountEmailContext,
+  accountId: string,
+  kind: 'password-reset' | 'took-over',
+) {
   return context.db.transaction(async (tx): Promise<EmailToAccount | null> => {
     const [account] = await tx
       .select({ email: accounts.email })
@@ -400,7 +456,7 @@ function resetEmail(context: AccountEmailContext, accountId: string) {
     if (!account) return null;
     const token = await resetToken(tx, context.auth, account.email);
     return {
-      kind: 'password-reset',
+      kind,
       to: account.email,
       link: `${origin(context.auth)}/reset-password/${token}`,
     };
@@ -509,20 +565,90 @@ function emailChangeEmail(
   });
 }
 
+/**
+ * How long a link to stop taking an account over is kept at most: longer than that can take, as it
+ * goes with it (ADR-0043 §2).
+ */
+const stopLinkLifetime = Temporal.Duration.from({ hours: 30 * 24 });
+
+/**
+ * The e-mail `id` that tells `email` that it becomes the address of `accountId`, and when, with a link
+ * made now that stops it (ADR-0043 §2, §4), or null once that ended. Its row is held until the link is
+ * written: ending it drops the row first (`forgetStopLinks`), so no link outlives it.
+ */
+function startedEmail(
+  context: AccountEmailContext,
+  {
+    id,
+    accountId,
+    email,
+    culture,
+  }: { id: string; accountId: string; email: string; culture: string },
+): Promise<(TakeOverNews & { kind: 'take-over-started' }) | null> {
+  return context.db.transaction(async (tx) => {
+    const [held] = await tx
+      .select({ id: accountEmails.id })
+      .from(accountEmails)
+      .where(eq(accountEmails.id, id))
+      .for('update');
+    const started = held && (await takeOverStarted(tx, accountId));
+    if (!started) return null;
+    const token = randomBytes(32).toString('base64url');
+    const expiresAt = Temporal.Now.instant().add(stopLinkLifetime);
+    const stored = {
+      identifier: hashOf(stopLinkId(token)),
+      expiresAt: new Date(expiresAt.epochMilliseconds),
+    };
+    await tx
+      .insert(verifications)
+      .values({ id, ...stored, purpose: 'take-over-stop', value: accountId })
+      .onConflictDoUpdate({ target: verifications.id, set: stored });
+    return {
+      ...{ kind: 'take-over-started', to: email, culture, day: takeOverDay(started) },
+      link: `${origin(context.auth)}/stop-take-over/${token}`,
+    } as const;
+  });
+}
+
+/** The e-mails with a link to stop taking `accountId` over that aren't sent yet. */
+const startedEmailsOf = (accountId: string) =>
+  and(eq(accountEmails.accountId, accountId), eq(accountEmails.kind, 'take-over-started'));
+
+/** Holds those e-mails until `tx` ends, as ending it takes them before the links (`holds.ts`). */
+export async function holdStartedEmails(tx: Transaction, accountId: string) {
+  await tx
+    .select({ id: accountEmails.id })
+    .from(accountEmails)
+    .where(startedEmailsOf(accountId))
+    .for('update');
+}
+
+/** Drops the links to stop taking `accountId` over, and before them the e-mails they'd go out with. */
+export async function forgetStopLinks(tx: Transaction, accountId: string) {
+  await tx.delete(accountEmails).where(startedEmailsOf(accountId));
+  await tx
+    .delete(verifications)
+    .where(and(eq(verifications.purpose, 'take-over-stop'), eq(verifications.value, accountId)));
+}
+
 /** Which links to confirm a new address are the account's. */
 const emailChangeLinksOf = (accountId: string) =>
   and(eq(verifications.purpose, 'email-change'), like(verifications.value, `${accountId} %`));
 
 /**
  * Drops the account's changes of address under way, inside `tx`: the e-mails not sent yet, then the
- * links. Whoever needs both takes them in this order, so one being sent is waited for, and its link
- * goes too.
+ * links, whose ids it gives. Whoever needs both takes them in this order, so one being sent is waited
+ * for, and its link goes too.
  */
-export async function forgetEmailChanges(tx: Transaction, accountId: string) {
+export async function forgetEmailChanges(tx: Transaction, accountId: string): Promise<string[]> {
   await tx
     .delete(accountEmails)
     .where(and(eq(accountEmails.accountId, accountId), eq(accountEmails.kind, 'email-change')));
-  await tx.delete(verifications).where(emailChangeLinksOf(accountId));
+  const links = await tx
+    .delete(verifications)
+    .where(emailChangeLinksOf(accountId))
+    .returning({ id: verifications.id });
+  return links.map(({ id }) => id);
 }
 
 /**

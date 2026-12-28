@@ -179,6 +179,12 @@ export {
   guardiansOf,
   lockHouseholdsOf,
   mayTakeOver,
+  sawTakeOverEnd,
+  takeOverDay,
+  takeOverEnded,
+  takeOverStarted,
+  takeOverTime,
+  takesOverOn,
   type TakingOver,
 } from './accounts/take-over';
 export {
@@ -261,7 +267,7 @@ export {
   queueDueAccountPushes,
   type PreparedAccountPush,
 } from './notifications/account-push';
-export { tellGuardian } from './accounts/account-email';
+export { pushToAccount, tellGuardian } from './accounts/account-email';
 export type { PushDeliveryContext } from './notifications/push-context';
 export { queueDueReminders } from './notifications/reminders';
 export type { SummarisedTask, WeekSummary } from './notifications/week-summary';

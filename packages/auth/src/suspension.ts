@@ -18,13 +18,14 @@ import {
   dataExports,
   suspensionReasons,
   suspensions,
+  takeOvers,
   verifications,
   type Database,
   type Transaction,
 } from '@householdr/db';
 import { and, eq, isNull, lt, lte } from 'drizzle-orm';
 import * as v from 'valibot';
-import { forgetEmailChanges } from './account-emails';
+import { forgetEmailChanges, forgetStopLinks } from './account-emails';
 import { AccountGone, holdAccount } from './holds';
 import { endSessions } from './sessions';
 
@@ -90,6 +91,7 @@ export async function suspendAccount(
       const homes = await holdHomes(tx, accountId);
       await tx.delete(accountEmails).where(eq(accountEmails.accountId, accountId));
       await forgetEmailChanges(tx, accountId);
+      await forgetStopLinks(tx, accountId);
       await holdAccount(tx, accountId);
       await sameHomes(tx, accountId, homes);
       const [suspended] = await tx
@@ -99,6 +101,8 @@ export async function suspendAccount(
         .onConflictDoNothing()
         .returning({ id: suspensions.id });
       if (!suspended) return { ok: false, error: 'suspended-already' };
+      // A child's taking it over ends, and nobody is told (ADR-0043 §5).
+      await tx.delete(takeOvers).where(eq(takeOvers.accountId, accountId));
       const done = await suspendInHouseholds(tx, clock, accountId);
       await tx.delete(accountPushes).where(eq(accountPushes.accountId, accountId));
       await tx
