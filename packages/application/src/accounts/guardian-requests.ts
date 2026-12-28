@@ -23,7 +23,7 @@ import { hasHeadPowers } from '../households/sign-in-methods';
 import type { Clock } from '../ports';
 import { canForGuarded } from './account';
 import { queueAccountEmail } from './account-email';
-import { guardiansOf } from './take-over';
+import { guardiansOf, takeOverStarted } from './take-over';
 
 // What the guardians of a child decide together: about the child's managed account (ADR-0033), or
 // about a profile without one, which a head asks (ADR-0029). One asks, every other guardian agrees,
@@ -167,6 +167,8 @@ export type AskGuardiansResult =
   | { ok: false; error: 'not-allowed' }
   /** The child's account is suspended, so the operator does it by hand (ADR-0018 §2). */
   | { ok: false; error: 'suspended' }
+  /** The child is taking the account over (ADR-0043 §5). */
+  | { ok: false; error: 'taking-over' }
   /** Nobody else guards the child, so there is nobody to ask. */
   | { ok: false; error: 'alone' }
   /** The sign-in isn't recent: they confirm it is them first (ADR-0010 §6). */
@@ -200,6 +202,7 @@ export async function askGuardians(
       return { ok: false, error: 'not-allowed' };
     }
     if (await isSuspended(tx, child)) return { ok: false, error: 'suspended' };
+    if (await takeOverStarted(tx, child)) return { ok: false, error: 'taking-over' };
     const others = (await guardiansOf(tx, child)).filter((id) => id !== account);
     if (others.length === 0) return { ok: false, error: 'alone' };
     if (!context.recentSignIn) return { ok: false, error: 'not-recent' };
@@ -269,6 +272,8 @@ export interface GuardianRequest {
   own: boolean;
   /** Whether it waits for others only, as they agreed or asked it. */
   agreed: boolean;
+  /** Whether nobody can agree to it now, as the child is taking the account over (ADR-0043 §5). */
+  takingOver: boolean;
   /** Until when it can be answered. */
   until: Temporal.Instant;
 }
@@ -327,6 +332,7 @@ export async function guardianRequestsFor(
       adult: birthDate !== null && isAdultOn(Temporal.PlainDate.from(birthDate), today),
       // When the last guardian to answer is gone, any of those who agreed carries it out.
       agreed: own || (missing.size > 0 && !missing.has(account)),
+      takingOver: request.childId !== null && (await takeOverStarted(db, request.childId)) !== null,
       until: Temporal.Instant.fromEpochMilliseconds(request.expiresAt.getTime()),
     });
   }
@@ -385,6 +391,8 @@ export type GuardianAnswerResult =
   /** They don't agree, which ends it. */
   | { ok: true; refused: true }
   | { ok: true; refused: false; request: RequestRow }
+  /** Not while the child is taking the account over; it stays for its 7 days (ADR-0043 §5). */
+  | { ok: false; error: 'taking-over' }
   /** Over, or none that is theirs to answer. */
   | { ok: false; error: 'not-found' }
   /** The sign-in isn't recent: they confirm it is them first (ADR-0010 §6). */
@@ -426,6 +434,9 @@ export async function answerGuardians(
     if (answer === 'no') {
       await tx.delete(guardianRequests).where(eq(guardianRequests.id, id));
       return { ok: true, refused: true };
+    }
+    if (request.childId !== null && (await takeOverStarted(tx, request.childId))) {
+      return { ok: false, error: 'taking-over' };
     }
     if (!recentSignIn && request.kind !== 'profile.correct') {
       return { ok: false, error: 'not-recent' };
