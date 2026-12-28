@@ -1,6 +1,6 @@
 # ADR-0025: A public API for your own tasks
 
-- **Status:** Draft
+- **Status:** Accepted (2026-12-28, Jens)
 - **Date:** 2026-10-08, revised 2026-12-28
 - **Deciders:** Jens
 - **Related:** [ADR-0006](0006-plan-lifecycle-and-completion.md) §4 (completing and undoing);
@@ -14,6 +14,10 @@
   [ADR-0037](0037-a-weaker-way-in-never-opens-a-stronger-one.md) (every way in);
   [ADR-0041](0041-your-own-tasks-in-your-calendar.md) (the calendar address, which this follows);
   [ADR-0026](0026-mcp-server.md) (AI assistants)
+- **Supersedes:**
+  - in [ADR-0008](0008-tech-stack.md) §4, that there is no public API in v1;
+  - in [ADR-0017](0017-security-baseline.md) §4, that endpoints accept only same-origin requests, for
+    `/api/v1` and `/mcp` only (§4)
 
 ## Context
 

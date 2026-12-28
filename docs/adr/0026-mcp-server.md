@@ -1,6 +1,6 @@
 # ADR-0026: An MCP server for AI assistants
 
-- **Status:** Draft
+- **Status:** Accepted (2026-12-28, Jens)
 - **Date:** 2026-10-08, revised 2026-12-28
 - **Deciders:** Jens
 - **Related:** [ADR-0025](0025-public-api-and-connected-apps.md) (the API and access keys);
@@ -36,10 +36,12 @@ The web app serves MCP at **`/mcp`**, in the free core, on every instance.
 
 - The assistant sends an access key (ADR-0025 §2) in the `Authorization` header. So it is for adults, ends
   where a key ends, and is made on the same page.
-- That works in assistants that let you enter a key for a server. Claude does. ChatGPT, on 28 December
-  2026, offers only OAuth or no sign-in at all, so it can't connect yet. The page says which kind of
-  assistant works, without promising brands, and that a key belongs only in a connector
-  of your own (ADR-0025 §3).
+- An assistant that accepts a bearer token for an MCP server of your own can connect without extra work on
+  our side, over Streamable HTTP and HTTPS. According to their documentation of 28 December 2026, Claude
+  and Mistral's assistant ([connectors](https://docs.mistral.ai/vibe/work/web/connectors/mcp-connectors))
+  do. ChatGPT offers only OAuth or no sign-in at all, so it can't connect yet.
+- The page says which kind of assistant works, without promising brands, and that a key belongs only in a
+  connector of your own (ADR-0025 §3).
 - The specification makes authorisation optional, and asks servers that offer it over HTTP to use OAuth.
   We don't claim to: `/mcp` publishes no OAuth metadata. If an "Allow" button comes (ADR-0025 §5), it
   serves both.

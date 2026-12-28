@@ -1,6 +1,7 @@
 # ADR-0008: Tech stack and engineering principles
 
-- **Status:** Accepted
+- **Status:** Accepted; that there is no public API in v1 (§4) is superseded by
+  [ADR-0025](0025-public-api-and-connected-apps.md)
 - **Date:** 2026-10-04
 - **Deciders:** Jens
 - **Related:** [ADR-0001](0001-domain-model-and-weekly-allocation.md) (allocator),
