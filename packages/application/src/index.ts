@@ -91,6 +91,12 @@ export type { ProfileProblem } from './households/profile-fields';
 export { memberToRemove, removeMember } from './households/remove-member';
 export { name as nameField } from './households/name';
 export {
+  changePlanSettings,
+  planSettings,
+  type PlanSettings,
+  type PlanSettingsField,
+} from './households/plan-settings';
+export {
   changeHouseholdSettings,
   householdSettings,
   type HouseholdSettings,

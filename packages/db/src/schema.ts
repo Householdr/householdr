@@ -530,6 +530,12 @@ export type ActivityAction =
   | 'household.timeZone'
   | 'household.language'
   | 'household.country'
+  /**
+   * A head changed when plans are drafted and published (ADR-0006 §2) or how fast balances even out
+   * (ADR-0002 §3), never to what (ADR-0018 §5, clarification).
+   */
+  | 'household.planTimes'
+  | 'household.rebalance'
   /** A head started the household, which ends setting it up (ADR-0007 §2 step 7, §3). */
   | 'household.started'
   /**
@@ -761,7 +767,8 @@ export const activityLog = pgTable(
     check(
       'activity_log_action',
       sql`${t.action} in ('household.name', 'household.timeZone', 'household.language',
-        'household.country', 'household.started', 'completion.logged', 'completion.undone',
+        'household.country', 'household.planTimes', 'household.rebalance',
+        'household.started', 'completion.logged', 'completion.undone',
         'completion.picked-up', 'share.changed', 'temporary-share.added',
         'temporary-share.removed', 'absence.added', 'absence.removed', 'unavailable.reported',
         'unavailable.ended', 'away.added', 'away.removed', 'member.removed', 'one-off.added',

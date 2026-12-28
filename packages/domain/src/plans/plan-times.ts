@@ -16,6 +16,14 @@ export interface PlanTimings {
 /** A draft 48 hours before the week starts, published 12 hours before (ADR-0006 §2). */
 export const defaultPlanTimings: PlanTimings = { draft: 48, publish: 12 };
 
+/**
+ * How long before the week a head can have it drafted and published, in hours, the default first
+ * for the draft and the earliest first for publishing (ADR-0006 §2): every draft choice comes
+ * before every publish choice, so any two go together.
+ */
+export const draftChoices = [48, 72, 96] as const;
+export const publishChoices = [24, 12, 6] as const;
+
 /** Where a plan is: a draft only heads see, or published and frozen (ADR-0006 §2–§3). */
 export type PlanStatus = 'draft' | 'published';
 

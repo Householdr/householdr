@@ -53,6 +53,7 @@ const on = {
   'live-updates': true,
   'calendar-address': false,
   'choose-language': false,
+  'plan-settings': false,
   'push-notifications': true,
   'morning-email': true,
   reminders: true,

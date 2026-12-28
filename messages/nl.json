@@ -2767,5 +2767,43 @@
   "push.child-take-over-ended": "Je kind neemt het eigen account nu niet over. We hebben je er een e-mail over gestuurd.",
   "guardian-requests.taking-over": "Dit kan niet zolang het kind het account aan het overnemen is.",
   "take-over.ended": "Het is gestopt: dit account wordt nu niet van jezelf. Er is niets veranderd.",
-  "take-over.ended-seen": "Begrepen"
+  "take-over.ended-seen": "Begrepen",
+  "activity.household-plan-times": [
+    {
+      "declarations": ["input who", "input actor"],
+      "selectors": ["who"],
+      "match": {
+        "who=you": "Je hebt gewijzigd wanneer de planningen van het huishouden gemaakt worden.",
+        "who=*": "{actor} heeft gewijzigd wanneer de planningen van het huishouden gemaakt worden."
+      }
+    }
+  ],
+  "activity.household-rebalance": [
+    {
+      "declarations": ["input who", "input actor"],
+      "selectors": ["who"],
+      "match": {
+        "who=you": "Je hebt gewijzigd hoe snel het huishouden de saldo’s gelijktrekt.",
+        "who=*": "{actor} heeft gewijzigd hoe snel het huishouden de saldo’s gelijktrekt."
+      }
+    }
+  ],
+  "plan-settings.page-title": "De week plannen · Householdr",
+  "plan-settings.title": "De week plannen",
+  "plan-settings.draft": "Wanneer hoofden het concept zien",
+  "plan-settings.draft-alone": "Wanneer je de planning van volgende week ziet",
+  "plan-settings.days-before": "{days} dagen voor de week begint",
+  "plan-settings.publish": "Wanneer iedereen de planning ziet",
+  "plan-settings.day-before": "De dag voor de week begint, om {time}",
+  "plan-settings.times-hint": "Een gepubliceerde planning blijft zoals ze is. Een concept dat klaarstaat, wordt op het nieuwe tijdstip gepubliceerd, of meteen als dat al voorbij is.",
+  "plan-settings.rebalance": "Hoe snel saldo’s gelijkgetrokken worden",
+  "plan-settings.rate-fast": "Snel: binnen twee à drie weken",
+  "plan-settings.rate-normal": "Gewoon: in ongeveer een maand",
+  "plan-settings.rate-slow": "Langzaam: in een seizoen",
+  "plan-settings.rebalance-hint": "Dit telt vanaf nu, telkens als taken aan iemand gegeven worden. Wat al gepland is, blijft zoals het is.",
+  "plan-settings.invalid-draft": "Kies wanneer het concept gemaakt wordt.",
+  "plan-settings.invalid-draft-alone": "Kies wanneer je de planning van volgende week ziet.",
+  "plan-settings.invalid-publish": "Kies wanneer iedereen de planning ziet.",
+  "plan-settings.invalid-rebalance": "Kies hoe snel saldo’s gelijkgetrokken worden.",
+  "plan-settings.back": "Terug naar de instellingen"
 }

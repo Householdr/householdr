@@ -166,9 +166,11 @@ export {
 } from './permissions/two-factors';
 export {
   defaultPlanTimings,
+  draftChoices,
   duePlanStep,
   nextPlanWeek,
   planTimes,
+  publishChoices,
   type PlanStatus,
   weekHasBegun,
   type PlanStep,

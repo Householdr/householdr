@@ -53,6 +53,7 @@ const on = {
   'live-updates': true,
   'calendar-address': false,
   'choose-language': false,
+  'plan-settings': false,
 };
 let next = 0;
 
