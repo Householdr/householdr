@@ -8,4 +8,6 @@ export const dividingRoutes = new Set([
   '/households/[household]/shares',
   '/households/[household]/comparisons',
   '/households/[household]/comparisons/first',
+  // A weekly pattern, which counts only beside someone else.
+  '/households/[household]/availability/[member]',
 ]);
