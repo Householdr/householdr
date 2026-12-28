@@ -1,0 +1,124 @@
+# ADR-0043: Taking a child's account over takes 7 days
+
+- **Status:** Accepted (2026-12-28, Jens)
+- **Date:** 2026-12-28
+- **Deciders:** Jens
+- **Related:** [ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §7, §9 (taking over,
+  consent age), [ADR-0012](0012-privacy-and-data-protection.md) §2, §5 (what is stored, how long),
+  [ADR-0014](0014-notifications-and-reminders.md) §2 (who is told what),
+  [ADR-0018](0018-household-safety.md) §6, §8 (guardians, the operator),
+  [ADR-0030](0030-recovery-codes-for-every-account.md) §2 (7 days for what is risky),
+  [ADR-0033](0033-ending-a-childs-managed-account.md) (what guardians decide together)
+- **Supersedes:**
+  - in [ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §7 (*Growing up*, with its
+    clarification of 2026-12-24), for a child with guardians, that taking the account over takes
+    effect as soon as the new address is confirmed, and that it ends if the child isn't of the consent
+    age any more because a household's country changed
+  - in [ADR-0014](0014-notifications-and-reminders.md) §2, that guardians are told only once a child
+    took their account over
+  - in [ADR-0018](0018-household-safety.md) §6, that guardians step back at once
+
+## Context
+
+From the consent age, a child can take their managed account over from their guardians (ADR-0010 §7).
+That is their own choice, and hard to turn back: the guardians no longer run the account, and every
+session and passkey goes. Until now it happens at once, and the guardians hear of it afterwards. The
+child and the guardians should have time to notice, and to say so if something isn't right, without a
+guardian deciding for the child.
+
+## Decision
+
+**Taking the account over takes 7 days, and everyone involved is told right away. The child can stop it
+at any time. A guardian can't, but can report that they don't think their child asked for it. The
+operator then checks with the child, within 14 days. If it was the child, it goes ahead, and no guardian
+can hold it up again.**
+
+### 1. The 7 days
+
+- The child asks as before (ADR-0010 §7). The page says first that their guardians will be told, that
+  it takes 7 days, and whom to write to if that worries them (the abuse contact, ADR-0018 §8). They
+  accept the terms there.
+- The 7 days start when the child confirms the link sent to the new address. Until they are over, the
+  account stays as it is: managed, with the same guardians, devices and passkeys. **Signing out its
+  devices neither stops nor restarts them.**
+- After 7 days the app makes the change by itself, within an hour, as ADR-0010 §7 describes it. The new
+  address gets a link to make a way to sign in, and the reset link does the same later (ADR-0010 §8).
+- There is **one at a time** for an account. For another address, the child stops it and asks again.
+
+### 2. Stopping it
+
+- The child stops it in the app, on any device where the account is signed in, or with the link in the
+  e-mail to the new address, as the link that undoes a recovery (ADR-0030 §2). Nothing has changed then,
+  and they can ask again at once.
+- Once the operator found that it was the child (§3), only the link to the new address stops it.
+
+### 3. A guardian's report
+
+- While it is open, every guardian sees it on the page with their children, with a button to report "I
+  don't think my child asked for this". It is no veto, and the page says so.
+- The 7 days go on, but the change **waits for the operator** if they end first. The operator checks with
+  the child themself, asking no more than is needed. The child reads in the app, and at the new address,
+  that this is being checked, and whom to write to.
+- **It was the child:** it goes ahead, at once if the 7 days are over. It can't be reported again.
+- **It wasn't:** it ends. Anything more, such as suspending an account, is a decision of its own
+  (ADR-0018 §8).
+- **No decision within 14 days** of the report: it ends, as no answer means no elsewhere (ADR-0033).
+  The child can ask again at once. The worker's log names the open checks, by id, every day.
+- **Nobody is told who reported it**, and it isn't stored. The app says only that it is being checked.
+  A child, or a guardian, shouldn't have to answer for it at home.
+- The operator has one command for it. Without a decision it shows, in ids and dates, what is open. With
+  one it asks for a case number, and to confirm. It never shows the new address.
+
+### 4. Who is told
+
+| What happened | The child, in the app and by push on their devices | The new address | Every guardian, in the app, by e-mail and by push |
+|---|---|---|---|
+| It was asked, with the day it takes effect | ✅ | ✅ | ✅ |
+| It is being checked | ✅ | ✅ | ✅ |
+| It goes ahead after the check | ✅ | ✅ | ✅ |
+| It ended: stopped, or after the check | ✅ | ✅ | ✅ |
+| It is done | — | ✅ | ✅ |
+
+Nobody can turn these off. Those to guardians go to all of them alike, and say neither which child nor
+which household, as all e-mails about a managed account (ADR-0014 §2). They **never** hold the new
+address, a device or its place, nor why it ended.
+
+### 5. What happens meanwhile
+
+- **The age** is checked when it is asked. A change of country, or another household, changes nothing for
+  one that is open, as it doesn't for existing accounts (ADR-0010 §9). If the birth date is corrected
+  (ADR-0033) and the child was too young for it, it ends.
+- **Turning 18** changes nothing for one that is open, a check included. Asked from 18, when the account
+  has no guardians any more, it takes effect at once, as before (ADR-0010 §7).
+- **Suspending** the account ends it, as it does any change of address under way (ADR-0018 §8), and
+  nobody is told. **Deleting** the account takes it along.
+- It also ends if the new address has an account of its own by then.
+- A **guardian who joins** meanwhile sees it as the others do. One who steps down, or is suspended,
+  changes nothing.
+
+### 6. What is stored
+
+- **The open take-over**: the account, the new address, which terms were accepted, when it was asked,
+  and, if it was reported, when, and what the operator decided. The basis is the contract (b), and for
+  the report our legitimate interest (f) in protecting accounts. It is deleted as soon as it is done or
+  ends.
+- **The operator's log** keeps the account, the decision, its date and the case number for **1 year**
+  after the decision, as for a suspension. The account's id leaves it with the account (ADR-0012 §5).
+
+## Alternatives considered
+
+- **Every guardian agrees first**, as for deleting the account (ADR-0033). The child would need
+  permission for what is their own choice, and a guardian who never answers would block it.
+- **Let a guardian stop it.** That is the same veto, only later.
+- **Confirm it on a device the child already uses**, without a wait. A new, lost or shared device would
+  each need an exception.
+- **Go ahead after 14 days without a decision.** A report would then mean nothing if nobody looked, and
+  the change is hard to turn back. Asking again is easy.
+
+## Consequences
+
+- A child waits a week, once. They use the app as before meanwhile.
+- The operator has to look at a report in time. An instance needs an abuse contact for that.
+- Until it is done, the child sees, corrects or deletes their data through a guardian or the operator,
+  as before.
+- This comes before accounts for children are turned on.

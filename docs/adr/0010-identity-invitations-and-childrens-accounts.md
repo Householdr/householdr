@@ -18,7 +18,9 @@
   a session in use never ends, and in §8, that the e-mail link alone is enough for an account with a
   passkey, by [ADR-0037](0037-a-weaker-way-in-never-opens-a-stronger-one.md); in §9, that whoever
   adds a child's profile consents to the child using the service is superseded by
-  [ADR-0039](0039-what-our-policies-promise.md) §2
+  [ADR-0039](0039-what-our-policies-promise.md) §2; in §7, for a child with guardians, that taking
+  the account over takes effect at once is superseded by
+  [ADR-0043](0043-taking-an-account-over-takes-7-days.md)
 - **Date:** 2026-10-04
 - **Deciders:** Jens
 - **Related:** [ADR-0001](0001-domain-model-and-weekly-allocation.md) (roles, children),
