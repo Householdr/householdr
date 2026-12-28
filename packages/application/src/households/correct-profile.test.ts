@@ -415,7 +415,10 @@ it('reports the conflict before anything the form couldn’t know (ADR-0019 §5)
 });
 
 describe('the share a corrected role and age give (ADR-0001 §4, ADR-0002 §1)', () => {
-  /** This week's plan published before it began, with Sam in it, as an adult or born `birthDate`. */
+  /**
+   * This week's plan published before it began, with Sam in it, as an adult or born `birthDate`. By
+   * Thursday, Robin has done all of it, 700 points.
+   */
   const published = async ({ share, birthDate }: { share?: number; birthDate?: string } = {}) => {
     const h = await plannedHousehold(db, { started: thisWeek });
     const sam = await profile(h, 'Sam', { birthDate });
@@ -425,9 +428,10 @@ describe('the share a corrected role and age give (ADR-0001 §4, ADR-0002 §1)',
     await draftPlan(h.scheduler, { week: thisWeek });
     await publishPlan(h.scheduler, { week: thisWeek });
     h.clock.advance({ hours: 5 * 24 });
+    await h.doEverything(thisWeek);
     return { ...h, sam };
   };
-  /** What this week changes each balance by, once it is over and nobody did anything. */
+  /** What this week changes each balance by, once it is over. */
   const settled = async (h: PlannedHousehold) => {
     h.clock.advance({ hours: 5 * 24 });
     expect(await settlePlanWeek(h.scheduler, { week: thisWeek })).toEqual({
@@ -464,7 +468,8 @@ describe('the share a corrected role and age give (ADR-0001 §4, ADR-0002 §1)',
     expect(await percentNow(h, h.sam)).toBe(49);
     const changes = await settled(h);
     // The three were adults with a full share as the plan was published: a third of 700 each.
-    for (const name of ['Robin', 'Alex', 'Sam']) expect(changes[name]).toBeCloseTo(-700 / 3);
+    for (const name of ['Alex', 'Sam']) expect(changes[name]).toBeCloseTo(-700 / 3);
+    expect(changes.Robin).toBeCloseTo((2 * 700) / 3);
     expect(await sharesKept(h)).toEqual([
       { fromWeek: thisWeek, percent: 100 },
       { fromWeek: nextWeek, percent: null },

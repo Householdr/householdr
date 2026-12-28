@@ -9,6 +9,7 @@ import {
 } from '@householdr/db';
 import { emailTime, householdDate, isSummarised, type QuietHours } from '@householdr/domain';
 import { and, asc, eq, gt, inArray, isNotNull, min, ne, sql } from 'drizzle-orm';
+import { ownDaysIn } from '../plans/own-days';
 import type { Flags } from '../ports';
 import { taskNameOf, type TaskName } from '../tasks/task-name';
 import type { PlanDays } from './about';
@@ -16,8 +17,7 @@ import { quietHoursOf } from './preferences';
 
 /**
  * A member's task in a week's summary: at set times, with its window as the plan has it; otherwise
- * with the day it is planned for, or none if it is from an earlier week and can be done any day, as
- * the plan's page says.
+ * with its day, or none if it can be done any day of that week, as the plan's page says.
  */
 export type SummarisedTask = { task: TaskName } & (
   | { start: Temporal.Instant; end: Temporal.Instant; day?: never }
@@ -171,6 +171,7 @@ export async function takeSummaries(
   const rows = await tx
     .select({
       plan: assignments.planId,
+      id: tasks.id,
       name: tasks.name,
       template: tasks.template,
       timing: tasks.timing,
@@ -200,24 +201,40 @@ export async function takeSummaries(
       asc(tasks.template),
       asc(assignments.id),
     );
-  return summarised.flatMap(({ id, weekStart, weekEnd }) => {
+  const summaries: WeekSummary[] = [];
+  for (const { id, weekStart, weekEnd } of summarised) {
     const theirs = rows.filter(({ plan }) => plan === id);
-    if (theirs.length === 0) return [];
-    return [
-      {
-        week: {
-          first: Temporal.PlainDate.from(weekStart),
-          last: Temporal.PlainDate.from(weekEnd).subtract({ days: 1 }),
-        },
-        tasks: theirs.map(({ timing, date, start, end, ...row }) => ({
-          task: taskNameOf(row),
-          ...(timing === 'fixed'
-            ? { start: asInstant(start), end: asInstant(end) }
-            : { day: date < weekStart ? null : Temporal.PlainDate.from(date) }),
-        })),
-      },
-    ];
-  });
+    if (theirs.length === 0) continue;
+    const planned = {
+      start: Temporal.PlainDate.from(weekStart),
+      end: Temporal.PlainDate.from(weekEnd),
+    };
+    const daysOf = await ownDaysIn(tx, planned, times.timeZone);
+    const midnight = (day: Temporal.PlainDate) =>
+      day.toZonedDateTime({ timeZone: times.timeZone }).epochMilliseconds;
+    // From an earlier week, or open all of this one and not for days of its own (ADR-0038 §1).
+    const isForAnyDay = ({ id: task, date, start, end }: (typeof theirs)[number]) =>
+      date < weekStart ||
+      (start.getTime() <= midnight(planned.start) &&
+        end.getTime() >= midnight(planned.end) &&
+        !daysOf({ task, date: Temporal.PlainDate.from(date) }));
+    const listed = theirs.map((row): SummarisedTask => {
+      const task = taskNameOf(row);
+      if (row.timing === 'fixed') {
+        return { task, start: asInstant(row.start), end: asInstant(row.end) };
+      }
+      return { task, day: isForAnyDay(row) ? null : Temporal.PlainDate.from(row.date) };
+    });
+    summaries.push({
+      week: { first: planned.start, last: planned.end.subtract({ days: 1 }) },
+      // Those for any day can be done from the first on.
+      tasks: [
+        ...listed.filter(({ day }) => day === null),
+        ...listed.filter(({ day }) => day !== null),
+      ],
+    });
+  }
+  return summaries;
 }
 
 /** Gives back the `summaries` of an e-mail that couldn't be sent, to be taken again from `again` on. */

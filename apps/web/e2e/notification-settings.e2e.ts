@@ -168,7 +168,7 @@ test('a member chooses a weekly summary, which comes by e-mail (ADR-0014 §2)', 
   await accounts.publishThisWeek(id);
   await accounts.sendMorningEmail(id, account.email);
   const text = await mailTo(account.email, /: your morning e-mail for /);
-  expect(text).toMatch(/^Your tasks in Ash Lane for .+:\s+- Dishes: \w+, \d+ \w+\.\s/);
+  expect(text).toMatch(/^Your tasks in Ash Lane for .+:\s+- Dishes: any day\.\s/);
   expect(text).toContain(`/households/${id}/plan`);
   expect(text).not.toContain('is published');
 });

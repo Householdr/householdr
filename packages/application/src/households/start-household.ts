@@ -130,7 +130,7 @@ export async function startHousehold(
   const { householdId } = context;
   return inHousehold(context.db, householdId, async (tx): Promise<StartHouseholdResult> => {
     // Locked, so a household starts once however many heads start it at the same moment.
-    const planning = await planningOf(tx, { lock: true, flags: context.flags });
+    const planning = await planningOf(tx, { lock: true });
     if (planning.firstWeek) return { ok: false, error: 'already-started' };
     if (!(await hasTasks(tx))) return { ok: false, error: 'no-tasks' };
     const now = context.clock.now();

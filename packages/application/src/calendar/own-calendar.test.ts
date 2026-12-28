@@ -15,7 +15,6 @@ import { draftPlan } from '../plans/draft-plan';
 import { publishPlan } from '../plans/publish-plan';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
 import { addTask } from '../tasks/add-task';
-import { settableFlags } from '../testing';
 import { ownCalendar, type CalendarEntry } from './own-calendar';
 
 // Someone's own tasks at a private address (ADR-0041), on a real database (TEST-11).
@@ -116,7 +115,7 @@ describe('ownCalendar (ADR-0041 §1)', () => {
     expect(new Set(entries?.map(({ id }) => id)).size).toBe(3);
   });
 
-  it('shows one that comes several times a week on its days, once they count (ADR-0038 §1)', async () => {
+  it('shows one that comes several times a week on its days (ADR-0038 §1)', async () => {
     const h = await plannedHousehold(db);
     await h.task('Dust', 15, 'weekly', week);
     await h.task('Dinner', 30, 'daily', week);
@@ -127,8 +126,7 @@ describe('ownCalendar (ADR-0041 §1)', () => {
     const token = await address(h, h.alex);
     const times =
       'times Cook 2026-10-14T17:00:00+02:00[Europe/Brussels] 2026-10-14T18:30:00+02:00[Europe/Brussels]';
-    const flags = settableFlags({ 'tasks-own-days': true });
-    const entries = await ownCalendar({ db, clock: h.clock, flags }, token);
+    const entries = await seenBy(h, token);
     expect(entries?.map(shown).sort()).toEqual([
       ...[12, 13, 14, 15, 16, 17, 18].map(
         (day) => `days Dinner 2026-10-${String(day)} 2026-10-${String(day + 1)}`,
@@ -137,11 +135,6 @@ describe('ownCalendar (ADR-0041 §1)', () => {
       'week Dust 2026-10-12 2026-10-19',
     ]);
     expect(new Set(entries?.map(({ id }) => id)).size).toBe(9);
-    // As the plan has it while its flag is off.
-    expect((await seenBy(h, token))?.map(shown).sort()).toEqual([
-      times,
-      `week ${'Dinner+'.repeat(7)}Dust 2026-10-12 2026-10-19`,
-    ]);
   });
 
   it('puts one at set times that was carried over with those of any time that week', async () => {
