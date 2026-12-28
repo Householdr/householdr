@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 import { forgetMail, mailTo } from './mail';
 
 // The private address of someone's own calendar (ADR-0041): made on the account page, shown once,
@@ -100,6 +100,51 @@ for (const javaScriptEnabled of [true, false]) {
       expect([ended.status, never.status]).toEqual([404, 404]);
       expect(ended.text).toBe(never.text);
     });
+
+    for (const way of ['the e-mail', 'the security page'] as const) {
+      test(`an address made on a device that is signed out since ends through ${way}`, async ({
+        page,
+        browser,
+        account,
+      }) => {
+        await forgetMail(account.email);
+        const laptop = await deviceOf(browser, 'laptop', flags, { javaScriptEnabled });
+        const elsewhere = await laptop.newPage();
+        await signIn(elsewhere, account, '/');
+        await elsewhere.goto('/account');
+        await elsewhere.getByRole('button', { name: 'Make an address' }).click();
+        const address = await elsewhere.getByLabel('The address of your calendar').inputValue();
+        await signIn(page, account, '/');
+        await page.goto('/security');
+        const devices = page.getByRole('region', { name: 'Signed-in devices' });
+        await devices.getByRole('button', { name: 'Sign out', exact: true }).click();
+        await expect(devices.getByRole('status')).toHaveText('That device is signed out.');
+        expect((await fetched(page, address)).status).toBe(200);
+
+        const others = devices.getByRole('button', { name: 'Sign out all other devices' });
+        await expect(others).toHaveAccessibleDescription(
+          'This also ends the private address of your calendar.',
+        );
+        if (way === 'the e-mail') {
+          const mail = await mailTo(
+            account.email,
+            'An address was made for your Householdr calendar',
+          );
+          expect(mail).not.toContain('.ics');
+          await page.goto(/Go to your account:\s+(\S+)/.exec(mail)?.[1] ?? '');
+          await page.getByRole('button', { name: 'End the address' }).click();
+          await expect(page.getByText('The address has ended.')).toBeVisible();
+        } else {
+          if (javaScriptEnabled) await expectAccessible(page, 'an address, no other devices');
+          await others.focus();
+          await page.keyboard.press('Enter');
+          await expect(devices.getByRole('status')).toHaveText('All other devices are signed out.');
+          await expect(others).toHaveCount(0);
+        }
+        expect((await fetched(page, address)).status).toBe(404);
+        await laptop.close();
+      });
+    }
 
     test('after an old sign-in, they confirm it’s them first', async ({
       page,

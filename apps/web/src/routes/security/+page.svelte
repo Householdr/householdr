@@ -280,9 +280,28 @@
         </li>
       {/each}
     </ul>
-    {#if data.devices.some((device) => !device.current)}
-      <form method="POST" action="?/signOutOthers" data-send-anyway use:enhance={endSession}>
-        <Button type="submit" variant="outline">{m['security.sign-out-others']()}</Button>
+    <!-- Also without other devices: one signed out by itself can have left a calendar address, which
+         this ends (ADR-0041 §2). -->
+    {#if data.hasCalendar || data.devices.some((device) => !device.current)}
+      <form
+        method="POST"
+        action="?/signOutOthers"
+        data-send-anyway
+        use:enhance={endSession}
+        class="flex flex-col items-start gap-2"
+      >
+        <Button
+          type="submit"
+          variant="outline"
+          aria-describedby={data.hasCalendar ? 'others-calendar' : undefined}
+        >
+          {m['security.sign-out-others']()}
+        </Button>
+        {#if data.hasCalendar}
+          <p id="others-calendar" class="text-sm text-muted-foreground">
+            {m['security.sign-out-others-calendar']()}
+          </p>
+        {/if}
       </form>
     {/if}
     <p role="status">{status}</p>

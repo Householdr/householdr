@@ -59,6 +59,7 @@
   ],
   "security.sign-out": "Sign out",
   "security.sign-out-others": "Sign out all other devices",
+  "security.sign-out-others-calendar": "This also ends the private address of your calendar.",
   "security.signed-out": "That device is signed out.",
   "security.signed-out-others": "All other devices are signed out.",
   "security.not-found": "That device was already signed out.",
@@ -2291,7 +2292,7 @@
   "own-calendar.address-help": "Copy it now: it’s shown only this once. Add it in your calendar app as a calendar from a web address (URL).",
   "own-calendar.copy": "Copy the address",
   "own-calendar.copied": "The address is copied.",
-  "own-calendar.since": "You have an address, made on {day}. It works until you end it here or sign out all your other devices.",
+  "own-calendar.since": "You have an address, made on {day}. It works until you end it here, or choose “Sign out all other devices” on the security page.",
   "own-calendar.again": "Make a new address",
   "own-calendar.again-help": "Lost the address? A new one ends the one you have.",
   "own-calendar.end": "End the address",
@@ -2304,5 +2305,7 @@
   "leave.calendar-link": "Go to your account",
   "email.calendar-address-made.subject": "An address was made for your Householdr calendar",
   "email.calendar-address-made.done": "A private address for a calendar was just made in your Householdr account. Whoever has it can read your tasks of this week and the next.",
-  "email.calendar-address-made.not-you": "Wasn’t it you? Then someone else is signed in to your account. On the security page, change your password if you have one, remove any passkeys you don’t recognise, and sign out all other devices: that ends the address too."
+  "email.calendar-address-made.not-you": "Wasn’t it you? Then choose “End the address” on your account page. From then on, nobody can read your tasks with it.",
+  "email.calendar-address-made.action": "Go to your account",
+  "email.calendar-address-made.account": "Someone else may be signed in to your account too. On the security page, change your password if you have one, remove any passkeys you don’t recognise, and sign out all other devices."
 }

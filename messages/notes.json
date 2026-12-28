@@ -126,6 +126,10 @@
     "note": "Button that signs out every device but the one in use.",
     "needsReview": ["nl"]
   },
+  "security.sign-out-others-calendar": {
+    "note": "Under that button, when their calendar has a private address (ADR-0041).",
+    "needsReview": ["nl"]
+  },
   "security.signed-out": {
     "note": "Status message after signing out another device.",
     "needsReview": ["nl"]
@@ -6747,7 +6751,15 @@
     "needsReview": ["nl"]
   },
   "email.calendar-address-made.not-you": {
-    "note": "For someone who didn't make it.",
+    "note": "For someone who didn't make it. “End the address” is the button of own-calendar.end. A link to the account page follows.",
+    "needsReview": ["nl"]
+  },
+  "email.calendar-address-made.action": {
+    "note": "The link to the account page, in that e-mail.",
+    "needsReview": ["nl"]
+  },
+  "email.calendar-address-made.account": {
+    "note": "After that link. “sign out all other devices” is the button of security.sign-out-others.",
     "needsReview": ["nl"]
   }
 }

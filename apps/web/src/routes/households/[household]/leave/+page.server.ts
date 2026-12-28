@@ -1,7 +1,7 @@
 import { leaveHousehold, leaveOptions } from '@householdr/application';
-import { calendarAddressOf } from '@householdr/auth';
 import { error, fail, redirect } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
+import { hasCalendar } from '#lib/server/has-calendar.js';
 import { recoveryWaitDays } from '#lib/server/recovery-wait.js';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -15,12 +15,6 @@ async function householdContext(locals: App.Locals) {
   return { db, clock, queue, ...locals.membership };
 }
 
-/** Whether their own calendar has an address, which outlives the household (ADR-0041). */
-async function hasCalendar({ flags, session }: App.Locals) {
-  if (!flags['calendar-address'] || !session) return false;
-  return Boolean((await calendarAddressOf(await authContext(), session))?.madeOn);
-}
-
 /** What the member is asked before they leave, and the support line (ADR-0018 §2, §8). */
 export const load = (async ({ locals }) => {
   const result = await leaveOptions(await householdContext(locals));
@@ -32,6 +26,7 @@ export const load = (async ({ locals }) => {
     successors,
     expected,
     support,
+    // It outlives the household (ADR-0041).
     hasCalendar: await hasCalendar(locals),
     waitDays: await recoveryWaitDays(locals),
   };

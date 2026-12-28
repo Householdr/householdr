@@ -51,6 +51,10 @@ tasks, in your own tool.
 - It works until you end it on that page. It also ends **whenever the account's other devices are all
   signed out**: by you, by turning two-factor on, by a recovery or its undoing, or by a suspension.
   Deleting the account deletes it.
+  > **Clarification (2026-12-28):** that is signing out all other devices at once. Signing out one device,
+  > also the last other one, leaves the address: someone who signs out an old laptop keeps their calendar.
+  > So the security page offers "Sign out all other devices" as long as there is an address, and says that
+  > it ends the address too. The security e-mail leads to ending it on the account page.
 - An address that ended gives the same "not found" as one that never existed.
 - Logs never contain it, as with other links. Fetching it doesn't count as using the account.
 
