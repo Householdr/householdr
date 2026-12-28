@@ -10,7 +10,7 @@ import { calendarAddresses, countAllowed, type JobQueue } from '@householdr/db';
 import { eq } from 'drizzle-orm';
 import { queueAccountEmail } from './account-emails';
 import type { CounterKey } from './counter-keys';
-import { whileSignedIn } from './holds';
+import { holdAccount, whileSignedIn } from './holds';
 import { signedInRecently } from './passkeys';
 import type { Session, SessionsContext } from './sessions';
 
@@ -70,6 +70,8 @@ export async function makeCalendarAddress(
     { key: counterKey('calendar-addresses:day', accountId), max: 12, hours: 24 },
   ].map(({ hours, ...limit }) => ({ ...limit, window: Temporal.Duration.from({ hours }) }));
   const result = await whileSignedIn(context, session, async (tx, hold) => {
+    // Whatever ends the address, or the sessions, comes before or after.
+    await holdAccount(tx, accountId);
     await hold();
     if (!(await countAllowed(tx, allowances, clock.now()))) {
       return { ok: false, error: 'later' } as const;
