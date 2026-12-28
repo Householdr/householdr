@@ -1,7 +1,9 @@
 # ADR-0007: Onboarding a new household
 
 - **Status:** Accepted; in §2, that whoever adds a child consents to the child using the service is
-  superseded by [ADR-0039](0039-what-our-policies-promise.md) §2
+  superseded by [ADR-0039](0039-what-our-policies-promise.md) §2; in §2, §3 and §4, for a household
+  of one, step 6, the draft of Start now and the first round are superseded by
+  [ADR-0036](0036-a-household-of-one.md) §2 and §3
 - **Date:** 2026-10-03
 - **Deciders:** Jens
 - **Related:** [ADR-0001](0001-domain-model-and-weekly-allocation.md), [ADR-0002](0002-balance-ledger.md),
