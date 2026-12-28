@@ -3,6 +3,7 @@ import { recoveryWait, recoveryWaitTime, type Clock } from '@householdr/applicat
 import {
   accounts,
   credentials,
+  isSuspended,
   passkeys,
   withdrawAttempt,
   type JobQueue,
@@ -21,7 +22,6 @@ import {
   type NewCodes,
 } from './recovery-codes';
 import { countSignIn, passwordSignIn, type Client, type SignInContext } from './sign-in';
-import { isSuspended } from './suspension';
 
 /** What the form for getting back in sends (CODE-12). */
 const codeEntry = v.object({ email: passwordSignIn.entries.email, code: recoveryCode });

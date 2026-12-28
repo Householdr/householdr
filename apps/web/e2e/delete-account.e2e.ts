@@ -98,7 +98,7 @@ for (const javaScriptEnabled of [true, false]) {
   });
 }
 
-test('names the household of each child left without a guardian, also of the same name', async ({
+test('names each child left without a guardian, with their household or by their account', async ({
   page,
   accounts,
   account,
@@ -107,6 +107,7 @@ test('names the household of each child left without a guardian, also of the sam
     const id = await accounts.addHousehold(account.email, name);
     await accounts.addChild(id, 'Kim', '2016-03-01', account.email);
   }
+  await accounts.addChildAccount(account.email, []);
   await signIn(page, account, '/');
   // From the account page, so that the browser makes the page itself.
   await page.goto('/account');
@@ -115,9 +116,33 @@ test('names the household of each child left without a guardian, also of the sam
     const warning = `Kim in ${name} will have no guardian any more: you’re the only one.`;
     await expect(page.getByText(warning)).toBeVisible();
   }
+  const ofAccount = 'Mia’s account will have no guardian any more: you’re the only one.';
+  await expect(page.getByText(ofAccount)).toBeVisible();
   await expectAccessible(page, 'children without a guardian');
   await submit(page).click();
   await expect(page).toHaveURL('/sign-in?account=deleted');
+});
+
+test('a child with an account of their own deletes it, and their profile stays (ADR-0010 §10)', async ({
+  page,
+  accounts,
+  account,
+}, testInfo) => {
+  const { id } = await household(accounts, account, testInfo);
+  const kim = { email: `${testInfo.testId}-kim@example.org`, password: account.password };
+  await accounts.add(kim);
+  await accounts.addMember(kim.email, id, 'Kim', 'child');
+  await signIn(page, kim, `/households/${id}`);
+  await page.goto('/account/delete');
+  const effects = page.getByRole('region', { name: 'Your households' });
+  await expect(effects).toContainText('You stay in Ash Lane, without an account.');
+  await expect(effects).toContainText('none of your parents or guardians is in Ash Lane');
+  await expect(page.getByRole('radio')).toHaveCount(0);
+  await expectAccessible(page, 'a child’s own account');
+  await submit(page).click();
+  await expect(page).toHaveURL('/sign-in?account=deleted');
+  await signIn(page, account, `/households/${id}`);
+  await expect(page.getByText('Kim').first()).toBeVisible();
 });
 
 test('pressed twice, deletes it once and says so', async ({ page, accounts, account }) => {

@@ -1,5 +1,5 @@
 import { assignments, plans, type Database } from '@householdr/db';
-import { announcements, testDatabase } from '@householdr/db/testing';
+import { announcements, idleQueue, testDatabase } from '@householdr/db/testing';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { addAbsence } from './availability/absences';
@@ -15,7 +15,7 @@ import { startHousehold } from './households/start-household';
 import { draftPlan } from './plans/draft-plan';
 import { moveAssignment } from './plans/move-assignment';
 import { publishPlan } from './plans/publish-plan';
-import { answerSwap, proposeSwap } from './plans/swaps';
+import { answerSwap, proposeSwap, withdrawSwap } from './plans/swaps';
 import { plannedHousehold, type PlannedHousehold } from './plans/testing';
 import { addOneOff } from './tasks/add-one-off';
 import { removeTask } from './tasks/remove-task';
@@ -191,7 +191,9 @@ describe('what open pages hear of (ADR-0019 §1)', () => {
 
   it('a member a head removed, whose tasks go to others', async () => {
     const h = await household();
-    const heard = await announced(() => removeMember(recently(h.head), { member: h.alex }));
+    const heard = await announced(() =>
+      removeMember({ ...recently(h.head), queue: idleQueue }, { member: h.alex }),
+    );
     expect(heard).toEqual([
       { household: h.householdId, type: 'plan', by: h.robin },
       { household: h.householdId, type: 'draft', by: h.robin },
@@ -214,7 +216,7 @@ describe('what they never hear of (ADR-0019 §1, clarification)', () => {
     expect(plan?.rows.some((row) => row.member === 'Robin')).toBe(true);
   });
 
-  it('nothing of a swap offered or declined, which is between two members', async () => {
+  it('nothing of a swap offered, declined or withdrawn, which is between two members', async () => {
     const h = await household();
     let swap = '';
     expect(
@@ -223,6 +225,8 @@ describe('what they never hear of (ADR-0019 §1, clarification)', () => {
       }),
     ).toEqual([]);
     expect(await announced(() => answerSwap(h.head, { swap, accept: false }))).toEqual([]);
+    const again = await offer(h);
+    expect(await announced(() => withdrawSwap(h.adult, { swap: again }))).toEqual([]);
   });
 
   it('nothing of days away planned, or of an answer in the comparison game', async () => {

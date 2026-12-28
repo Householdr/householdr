@@ -16,7 +16,7 @@ import {
   taskConstraints,
   type Database,
 } from '@householdr/db';
-import { startTestQueue, testDatabase } from '@householdr/db/testing';
+import { idleQueue, startTestQueue, testDatabase } from '@householdr/db/testing';
 import { desc, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { householdBalances } from '../ledger/balances';
@@ -56,6 +56,7 @@ const thisWeek = '2026-10-05';
 
 const recently = (context: HouseholdContext, recentSignIn = true) => ({
   ...context,
+  queue: idleQueue,
   recentSignIn,
 });
 
@@ -280,7 +281,7 @@ describe('deleteProfile (ADR-0012 §6)', () => {
       name: null,
       consent: true,
       birthDate: true,
-      guarded: false,
+      ...{ guarded: false, asked: false },
       confirm: false,
       logged: true,
     });
@@ -469,7 +470,12 @@ describe('deleteProfile (ADR-0012 §6)', () => {
   });
 
   it('settles the week as if they had only been removed (ADR-0005 §4)', async () => {
-    const settledAfter = async (end: typeof deleteProfile) => {
+    const settledAfter = async (
+      end: (
+        context: Parameters<typeof removeMember>[0],
+        input: unknown,
+      ) => Promise<{ ok: boolean }>,
+    ) => {
       const h = await started();
       expect(await end(recently(h.head), { member: h.kim })).toEqual({ ok: true });
       await h.doEverything(thisWeek);
@@ -944,7 +950,7 @@ describe('profileToDelete (ADR-0012 §6)', () => {
       name: 'Kim',
       consent: true,
       birthDate: true,
-      guarded: false,
+      ...{ guarded: false, asked: false },
       confirm: false,
       logged: true,
     });
