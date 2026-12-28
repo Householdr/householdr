@@ -7,6 +7,7 @@ import {
   inHousehold,
   occurrences,
   type Database,
+  scheduleDate,
 } from '@householdr/db';
 import type { Window } from '@householdr/domain';
 import { and, eq, inArray, not } from 'drizzle-orm';
@@ -121,7 +122,7 @@ async function daysIn(
   return inHousehold(db, householdId, async (tx) => {
     const daysOf = await ownDaysIn(tx, week, timeZone);
     const rows = await tx
-      .select({ id: occurrences.id, task: occurrences.taskId, date: occurrences.date })
+      .select({ id: occurrences.id, task: occurrences.taskId, date: scheduleDate })
       .from(occurrences)
       .where(
         inArray(

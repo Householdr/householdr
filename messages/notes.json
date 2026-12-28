@@ -4330,7 +4330,7 @@
     "note": "Instead of the form, when no task has a next time in a later week, or all of them still have one to do this week.",
     "needsReview": ["nl"]
   },
-  "ahead.which": {
+  "work.which": {
     "note": "Label of the choice of the task that was done.",
     "needsReview": ["nl"]
   },
@@ -4346,15 +4346,15 @@
     "note": "Status once a task was marked done ahead.",
     "needsReview": ["nl"]
   },
-  "ahead.no-doers": {
+  "work.no-doers": {
     "note": "Summary when nobody was ticked.",
     "needsReview": ["nl"]
   },
-  "ahead.already-done": {
+  "work.already-done": {
     "note": "When someone else marked it done just before. {doers} is a list of names, with “you” for the reader.",
     "needsReview": ["nl"]
   },
-  "ahead.not-for": {
+  "work.not-for": {
     "note": "When the task's rules keep it from someone ticked. {names} is a list of names, the reader as “Robin (you)”.",
     "needsReview": ["nl"]
   },
@@ -4362,12 +4362,44 @@
     "note": "When the plan or the task changed since the page was opened.",
     "needsReview": ["nl"]
   },
-  "ahead.back": {
+  "work.back": {
     "note": "Link at the bottom of the page, to the household's plan.",
     "needsReview": ["nl"]
   },
+  "extra.page-title": {
+    "note": "Browser tab title of the page where someone logs work that no plan had (ADR-0002 §4). Householdr is the product name, not translated.",
+    "needsReview": ["nl"]
+  },
+  "extra.title": {
+    "note": "Heading of that page, and the link to it from the plan: a task done once more than planned, such as cleaning the windows again.",
+    "needsReview": ["nl"]
+  },
+  "extra.intro": {
+    "note": "What the page is for.",
+    "needsReview": ["nl"]
+  },
+  "extra.no-plan": {
+    "note": "Instead of the form, when this week has no published plan for the work to count in.",
+    "needsReview": ["nl"]
+  },
+  "extra.none": {
+    "note": "Instead of the form, when the household has no task with dates of its own.",
+    "needsReview": ["nl"]
+  },
+  "extra.which-hint": {
+    "note": "Below the choice of the task: work that is planned isn't extra.",
+    "needsReview": ["nl"]
+  },
+  "extra.done": {
+    "note": "Status once extra work was logged.",
+    "needsReview": ["nl"]
+  },
+  "extra.gone": {
+    "note": "When the task was removed, or this week's plan is gone, since the page was opened.",
+    "needsReview": ["nl"]
+  },
   "plan.also-done": {
-    "note": "Heading below this week's plan, of what was done this week without being in it, such as a task of a later week done ahead. Only there when there is something.",
+    "note": "Heading below this week's plan, of what was done this week without being in it, a task of a later week done ahead or extra work. Only there when there is something.",
     "needsReview": ["nl"]
   },
   "plan.also-undone": {

@@ -7,6 +7,7 @@ import {
   plans,
   tasks,
   type Transaction,
+  scheduleDate,
 } from '@householdr/db';
 import {
   allocate,
@@ -179,7 +180,7 @@ async function reallocateIn(
       windowEnd: assignments.windowEnd,
       occurrenceId: occurrences.id,
       taskId: occurrences.taskId,
-      date: occurrences.date,
+      date: scheduleDate,
       status: occurrences.status,
       duration: tasks.duration,
       /** The plan of the week it was done in, if it is. */

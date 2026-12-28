@@ -17,6 +17,7 @@ describe('withForcedFlags (ADR-0015 §10)', () => {
     'drag-in-draft': false,
     'choose-language': false,
     'do-ahead': false,
+    'extra-work': false,
     'household-of-one': false,
     'push-notifications': true,
     'morning-email': true,

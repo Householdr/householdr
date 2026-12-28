@@ -6,6 +6,7 @@ import {
   plans,
   tasks,
   type Transaction,
+  scheduleDate,
 } from '@householdr/db';
 import { emailTime, householdDate, isSummarised, type QuietHours } from '@householdr/domain';
 import { and, asc, eq, gt, inArray, isNotNull, min, ne, sql } from 'drizzle-orm';
@@ -175,7 +176,7 @@ export async function takeSummaries(
       name: tasks.name,
       template: tasks.template,
       timing: tasks.timing,
-      date: occurrences.date,
+      date: scheduleDate,
       start: assignments.windowStart,
       end: assignments.windowEnd,
     })

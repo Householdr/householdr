@@ -250,6 +250,7 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       'drag-in-draft': false,
       'choose-language': false,
       'do-ahead': false,
+      'extra-work': false,
       'household-of-one': false,
       'push-notifications': true,
       'morning-email': true,
@@ -275,6 +276,7 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       'drag-in-draft': false,
       'choose-language': false,
       'do-ahead': false,
+      'extra-work': false,
       'household-of-one': false,
       'push-notifications': true,
       'morning-email': true,
@@ -639,7 +641,7 @@ describe('the guard (ADR-0017 §2)', () => {
       const { locals, household, member } = await founder();
       const on = { ...locals, flags: { 'household-of-one': true } } as App.Locals;
       const off = { ...locals, flags: { 'household-of-one': false } } as App.Locals;
-      const dividing = ['balances', 'balances/[member]', 'shares', 'comparisons'].map(
+      const dividing = ['balances', 'balances/[member]', 'shares', 'comparisons', 'plan/extra'].map(
         (page) => `${route}/${page}`,
       );
       for (const page of [...dividing, `${route}/comparisons/first`]) {

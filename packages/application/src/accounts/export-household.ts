@@ -24,6 +24,7 @@ import {
   unavailabilities,
   type ActivityAction,
   type Transaction,
+  scheduleDate,
 } from '@householdr/db';
 import { can, householdDate, wholePoints, type TemplateKey } from '@householdr/domain';
 import { and, asc, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
@@ -419,7 +420,7 @@ async function assignmentsOf(
       plan: plans.status,
       draftedAt: plans.draftedAt,
       task: namedBy(tasks),
-      date: occurrences.date,
+      date: scheduleDate,
       from: assignments.windowStart,
       until: assignments.windowEnd,
       points: assignments.cost,

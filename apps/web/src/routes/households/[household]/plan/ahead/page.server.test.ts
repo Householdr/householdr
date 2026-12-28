@@ -101,7 +101,7 @@ describe('the page where a task is done ahead (ADR-0002 §4, clarification)', ()
     });
     const time = `${h.windows}@2026-10-21`;
     const fields: [string, string][] = [
-      ['time', time],
+      ['choice', time],
       ['doer', you],
     ];
     expect(await sent(h, fields)).toEqual({ done: true });
@@ -112,19 +112,19 @@ describe('the page where a task is done ahead (ADR-0002 §4, clarification)', ()
     const h = await household();
     const doer = ['doer', h.head.member.id] as [string, string];
     const time = `${h.windows}@2026-10-21`;
-    expect(await sent(h, [['time', time]])).toEqual({
+    expect(await sent(h, [['choice', time]])).toEqual({
       status: 400,
-      data: { problem: 'no-doers', time },
+      data: { problem: 'no-doers', chosen: time },
     });
-    expect(await sent(h, [['time', `${h.windows}@2026-10-28`], doer])).toEqual({
+    expect(await sent(h, [['choice', `${h.windows}@2026-10-28`], doer])).toEqual({
       status: 409,
       data: { problem: 'not-next' },
     });
-    expect(await sent(h, [['time', 'nothing'], doer])).toBe(400);
+    expect(await sent(h, [['choice', 'nothing'], doer])).toBe(400);
     expect(await sent(h, [doer])).toBe(400);
     expect(
       await sent(h, [
-        ['time', time],
+        ['choice', time],
         ['doer', crypto.randomUUID()],
       ]),
     ).toBe(404);

@@ -218,6 +218,16 @@
     </a>
   {/if}
 
+  <!-- Work that no plan has, which only counts beside someone else (ADR-0036 §2). -->
+  {#if data.flags['extra-work'] && plan.weeks.length > 0 && !data.alone}
+    <a
+      href={resolve('/households/[household]/plan/extra', params)}
+      class="flex min-h-11 items-center self-start underline underline-offset-4"
+    >
+      {m['extra.title']()}
+    </a>
+  {/if}
+
   <!-- To the tasks page's form, which starts on today, so on this week (ADR-0006 §3). -->
   {#if data.mayAddOneOffs}
     <a

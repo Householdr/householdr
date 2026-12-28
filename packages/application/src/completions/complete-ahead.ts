@@ -5,6 +5,7 @@ import {
   occurrences,
   tasks,
   type Transaction,
+  scheduleDate,
 } from '@householdr/db';
 import {
   can,
@@ -58,7 +59,7 @@ async function timesAhead(tx: Transaction, planning: Planning, now: Temporal.Ins
       member: assignments.memberId,
       cost: assignments.cost,
       taskId: occurrences.taskId,
-      date: occurrences.date,
+      date: scheduleDate,
       windowStart: occurrences.windowStart,
       windowEnd: occurrences.windowEnd,
     })
@@ -78,7 +79,7 @@ async function timesAhead(tx: Transaction, planning: Planning, now: Temporal.Ins
   // What a plan has or had, or was done, of the weeks still to come.
   const weekEnd = week.end.toZonedDateTime({ timeZone: calendar.timeZone });
   const stored = await tx
-    .select({ taskId: occurrences.taskId, date: occurrences.date })
+    .select({ taskId: occurrences.taskId, date: scheduleDate })
     .from(occurrences)
     .where(
       or(
@@ -236,7 +237,7 @@ export async function completeAhead(
         planId,
         assigned: time.assigned,
         doers,
-        ahead: true,
+        beside: true,
       },
     );
     // Nothing keeps one that nobody did and no plan has.

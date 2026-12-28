@@ -53,8 +53,8 @@ interface ItemData {
 interface ExtraData {
   occurrence: string;
   task: string;
-  /** `YYYY-MM-DD`: the day it was for. */
-  date: string;
+  /** `YYYY-MM-DD`: the day it was planned for; none for extra work. */
+  date: string | null;
   completion: NonNullable<ItemData['completion']>;
 }
 
@@ -580,7 +580,7 @@ export function usePlan(
       alsoDone: week.alsoDone.map(({ occurrence, task, date, completion }) => ({
         occurrence,
         task,
-        done: doneOf(completion, task, weekDay(date, locale)),
+        done: doneOf(completion, task, weekDay(date ?? completion.day, locale)),
       })),
     };
   };

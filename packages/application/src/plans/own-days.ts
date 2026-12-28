@@ -1,4 +1,4 @@
-import { occurrences, tasks, type Transaction } from '@householdr/db';
+import { occurrences, tasks, type Transaction, scheduleDate } from '@householdr/db';
 import { ownDays, type PlanWeek } from '@householdr/domain';
 import { and, eq, gte, isNotNull, lt } from 'drizzle-orm';
 
@@ -12,7 +12,7 @@ export async function ownDaysIn(tx: Transaction, week: PlanWeek, timeZone: strin
   const midnight = (day: Temporal.PlainDate) =>
     new Date(day.toZonedDateTime({ timeZone }).epochMilliseconds);
   const rows = await tx
-    .select({ task: occurrences.taskId, date: occurrences.date })
+    .select({ task: occurrences.taskId, date: scheduleDate })
     .from(occurrences)
     .innerJoin(tasks, eq(tasks.id, occurrences.taskId))
     .where(

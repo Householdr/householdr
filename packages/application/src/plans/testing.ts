@@ -14,6 +14,7 @@ import {
   tasks,
   temporaryShares,
   type Database,
+  scheduleDate,
 } from '@householdr/db';
 import { idleQueue } from '@householdr/db/testing';
 import type { HomePattern } from '@householdr/domain';
@@ -254,7 +255,7 @@ export async function plannedHousehold(
         const rows = await tx
           .select({
             task: taskNameColumn,
-            date: occurrences.date,
+            date: scheduleDate,
             occurrence: occurrences.id,
             status: occurrences.status,
             member: members.name,
@@ -278,7 +279,7 @@ export async function plannedHousehold(
           .select({
             id: occurrences.id,
             task: taskNameColumn,
-            date: occurrences.date,
+            date: scheduleDate,
             status: occurrences.status,
             closedByPlan: occurrences.closedByPlan,
             windowEnd: occurrences.windowEnd,

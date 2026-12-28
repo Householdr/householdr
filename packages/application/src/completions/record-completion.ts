@@ -25,7 +25,8 @@ import { rulesAgainst } from '../tasks/rules-against';
 import { approveCredits } from './approval';
 import { creditedMembers } from './completion-week';
 
-// What completing a task of this week and doing one ahead have in common (ADR-0006 §4, ADR-0002 §4).
+// What completing a task of this week, doing one ahead and logging extra work have in common
+// (ADR-0006 §4, ADR-0002 §4).
 
 type RecordCompletionResult =
   | { ok: true; completionId: string }
@@ -39,8 +40,9 @@ type RecordCompletionResult =
  * Records that `doers` did open `occurrence`, logged by the member of `context`, in this week's
  * published plan `planId`: the week it is done in, which its settlement credits them for (ADR-0002
  * §1). It is `assigned` to a member in the plan of its week, at the cost stored there; done by
- * others, they pick it up. One of a later week, done `ahead`, is beyond anyone's assignment this
- * week, so its task's rules count for whoever does it, but for its own assignee (§4, clarification).
+ * others, they pick it up. Work `beside` this week's plan, done ahead or extra, is beyond anyone's
+ * assignment this week, so its task's rules count for whoever does it, but for its own assignee (§4,
+ * clarification).
  * Its caller holds the household's planning lock and the occurrence.
  */
 export async function recordCompletion(
@@ -52,13 +54,13 @@ export async function recordCompletion(
     planId,
     assigned,
     doers,
-    ahead = false,
+    beside = false,
   }: {
     occurrence: { id: string; taskId: string; duration: number };
     planId: string;
     assigned: { member: string; cost: number | null } | undefined;
     doers: readonly (Member & { needsApproval: boolean })[];
-    ahead?: boolean;
+    beside?: boolean;
   },
 ): Promise<RecordCompletionResult> {
   const actor = context.member;
@@ -69,7 +71,7 @@ export async function recordCompletion(
   // Done by others than its assignee, it is picked up: their work now (ADR-0006 §3).
   const pickers = assigned === undefined || theirs ? [] : doerIds;
   const seesRules = can(actor, { action: 'household.tasks' });
-  const told = (ahead && !theirs ? doerIds : pickers).filter(
+  const told = (beside && !theirs ? doerIds : pickers).filter(
     (doer) => seesRules || doer === actor.id,
   );
   if (told.length > 0) {

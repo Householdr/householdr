@@ -748,6 +748,8 @@ describe('plans, occurrences and assignments (ADR-0001 §1, ADR-0006)', () => {
       );
     expect(await refusal(add({ date: '2026-10-14' }))).toBe('occurrences_task_date');
     expect(await refusal(add({ windowEnd: window.windowStart }))).toBe('occurrences_window');
+    // Only extra work, stored as it is done, has no date (ADR-0002 §4).
+    expect(await refusal(add({ date: null }))).toBe('occurrences_extra');
     expect(await refusal(add({ status: 'missed' }))).toBe('occurrences_closed');
     expect(await refusal(add({ status: 'away' }))).toBe('occurrences_closed');
     // Open, or done, with the plan that closes it if it is still open when that plan's week begins.
