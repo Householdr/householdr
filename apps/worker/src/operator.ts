@@ -15,8 +15,8 @@ import {
   type JobQueue,
 } from '@householdr/application';
 import {
-  deleteForSuspended,
-  exportForSuspended,
+  deleteByOperator,
+  exportByOperator,
   leaveForSuspended,
   liftSuspension,
   signOutEveryone,
@@ -30,8 +30,9 @@ const usage = `Usage:
   invite-head <account of its suspended head> --household <id>
   close --household <id> [--confirm]
   leave <suspended account> --household <id> [--show-name] [--confirm]
-  delete <suspended account> [--show-name] [--confirm]
+  delete <suspended or child's managed account> [--show-name] [--confirm]
   data <suspended account>
+  data <child's managed account> --guardian <id of the account of the guardian who asks>
   delete-profile --household <id> --member <id> [--confirm]
   sign-out-everyone [--confirm]
 <account> is --account <id> or --email <address>, one of the two.
@@ -70,6 +71,7 @@ export async function operate(context: OperatorContext, args: string[]): Promise
         reason: { type: 'string' },
         case: { type: 'string' },
         household: { type: 'string' },
+        guardian: { type: 'string' },
         member: { type: 'string' },
         'show-name': { type: 'boolean', default: false },
         confirm: { type: 'boolean', default: false },
@@ -105,7 +107,7 @@ export async function operate(context: OperatorContext, args: string[]): Promise
   if (command === 'leave' || command === 'delete') return end(context, command, values);
   if (command === 'sign-out-everyone') return signOutAll(context, values);
   if (command === 'data') {
-    const result = await exportForSuspended(
+    const result = await exportByOperator(
       // In English, as this program doesn't wait for a flag server.
       { ...context, templateName: templateNames(defaultFlags) },
       values,
@@ -151,7 +153,7 @@ async function deleteProfile(
     lines: [
       `${confirm ? 'Deleted' : 'Would delete'}: profile ${String(member)}`,
       `- ${String(household)}: ${former ? 'former' : 'current'} member${hadAccount ? ', had an account before' : ''}`,
-      ...(consents > 0 ? [`Consent records kept for a year: ${String(consents)}`] : []),
+      ...(consents > 0 ? [`Consent records kept: ${String(consents)}`] : []),
       ...(guardians.length > 0 ? [`Guardians with a say: ${guardians.join(' ')}`] : []),
       ...(confirm ? [] : ['Nothing has changed. Add --confirm to do it.']),
     ],
@@ -189,7 +191,7 @@ async function suspend(
     { preview: !confirm },
   );
   if (!result.ok) return refused(`Refused: ${result.error}`, usage);
-  const { accountId, effects } = result;
+  const { accountId, effects, onlyGuardianOf } = result;
   const paused = effects.filter((effect) => effect.paused).length;
   return {
     ok: true,
@@ -206,12 +208,18 @@ async function suspend(
             : []),
         ].join(' '),
       ),
+      ...(onlyGuardianOf.length > 0
+        ? [`Only guardian of the accounts ${onlyGuardianOf.join(' ')}`]
+        : []),
       ...(confirm ? [] : ['Nothing has changed. Add --confirm to do it.']),
     ],
   };
 }
 
-/** Leaves a household for a suspended account, or deletes the account (ADR-0018 §2, clarification). */
+/**
+ * Leaves a household for a suspended account, or deletes the account, or a child's managed one
+ * (ADR-0018 §2, clarification, ADR-0033).
+ */
 async function end(
   context: OperatorContext,
   command: 'leave' | 'delete',
@@ -219,13 +227,20 @@ async function end(
     account?: string;
     email?: string;
     household?: string;
+    reason?: string;
+    case?: string;
+    guardian?: string;
+    member?: string;
     'show-name': boolean;
     confirm: boolean;
   },
 ): Promise<Answer> {
-  const { confirm } = values;
+  const { confirm, household: from, reason, case: caseNumber, guardian, member } = values;
+  // Neither can be undone, so an option that would change nothing is refused, not ignored.
+  const unused = [reason, caseNumber, guardian, member, ...(command === 'delete' ? [from] : [])];
+  if (unused.some((value) => value !== undefined)) return refused(usage);
   const shownAs = values['show-name'] ? 'name' : 'former member';
-  const does = command === 'leave' ? leaveForSuspended : deleteForSuspended;
+  const does = command === 'leave' ? leaveForSuspended : deleteByOperator;
   const result = await does(context, values, { shownAs, preview: !confirm });
   if (!result.ok) return refused(`Refused: ${result.error}`);
   const [done, would] = command === 'leave' ? ['Left', 'Would leave'] : ['Deleted', 'Would delete'];
@@ -240,7 +255,10 @@ async function end(
         ].join(' '),
       ),
       ...(result.unguarded
-        ? [`Children left without a guardian: ${String(result.unguarded)}`]
+        ? [`Children’s profiles and accounts left without a guardian: ${String(result.unguarded)}`]
+        : []),
+      ...(!confirm && result.guardians?.length
+        ? [`Guardians who have to agree: ${result.guardians.join(' ')}`]
         : []),
       ...(confirm ? [] : ['Nothing has changed. Add --confirm to do it.']),
     ],

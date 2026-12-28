@@ -52,6 +52,7 @@ const elsewhere = [
 describe('where signing in leads', () => {
   it.each([
     ['invitation', '/invitation'],
+    ['guardian-invitation', '/guardian-invitation'],
     ['approve-device', '/approve-device'],
     ...ownPages.map((path) => [path, path]),
     ...elsewhere.map((next) => [next, '/']),

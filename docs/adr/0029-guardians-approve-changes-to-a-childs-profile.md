@@ -38,6 +38,25 @@ This is about a child's profile **without an account**.
   guardian with a say approves in the app, and no answer means no. The details are settled when it is
   built.
 
+> **Clarification (2026-12-24):** the approval works as for a managed account
+> ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §10, clarification of 2026-12-24),
+> with the same request:
+>
+> - A **head** asks, whether or not they guard the child. Every guardian with a say agrees, also one who
+>   isn't in the household, except whoever asked. The last to agree carries it out, as the head who
+>   asked: so only while that person still could.
+> - The others have **7 days**. One who doesn't agree ends the request, and whoever asked can withdraw
+>   it. There is **one request at a time** for a child.
+> - A correction asks for the name and the birth date together, and the page shows what would change. A
+>   date that says 18 or older says that the profile becomes an adult's. The request never says who
+>   asks. It names the household to its members, and to any other guardian says that it is one they
+>   aren't in (ADR-0018 §6).
+> - Deleting takes a recent sign-in, from whoever asks and whoever agrees; correcting takes none, as it
+>   does for a head alone.
+> - The request goes when the child, or whoever asked, leaves the household, when the child gets an
+>   account, and when the profile becomes an adult's.
+> - The operator still helps when a guardian can't answer, and with a **former** member's profile.
+
 Removing a child from the household stays as it is (ADR-0010 §10), and so does everything the plan
 needs, such as shares, availability and acting for the child.
 

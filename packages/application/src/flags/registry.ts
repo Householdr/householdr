@@ -53,6 +53,13 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
+  'children-accounts': {
+    kind: 'release',
+    description:
+      'Children’s accounts: a guardian sets up a child’s managed account by approving their device, and runs it on the page “Your children”, with its devices, notifications, birth date and deletion (ADR-0010 §4, §7, §9, ADR-0033). Children of the consent age are invited to an account of their own, or take over the managed one. Guardians decide together about a child’s account or profile, and invite another guardian (ADR-0029).',
+    owner: 'Jens',
+    expires: '2027-03-31',
+  },
   'push-notifications': {
     kind: 'kill-switch',
     description:

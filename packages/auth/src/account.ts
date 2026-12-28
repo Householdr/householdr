@@ -1,18 +1,32 @@
-import { accounts, credentials, type Database } from '@householdr/db';
+import { accounts, credentials, ownAddress, type Database } from '@householdr/db';
 import { and, eq, isNotNull } from 'drizzle-orm';
 import type { Session } from './sessions';
 
 /**
  * The address of the session's account: what it signs in with and gets its e-mails at, which its
- * security page shows (ADR-0010 §1, §2).
+ * security page shows (ADR-0010 §1, §2); null for a managed account, which has none of its own (§7,
+ * clarification).
  */
-export async function accountAddress(context: { db: Database }, session: Session): Promise<string> {
-  const [account] = await context.db
-    .select({ email: accounts.email })
+export async function accountAddress(
+  context: { db: Database },
+  session: Session,
+): Promise<string | null> {
+  return (await accountShown(context, session)).email;
+}
+
+/** What names the session's account: its address, or its name where it is managed (ADR-0010 §7). */
+export async function accountLabel(context: { db: Database }, session: Session): Promise<string> {
+  const { email, name } = await accountShown(context, session);
+  return email ?? name;
+}
+
+async function accountShown({ db }: { db: Database }, { accountId }: Session) {
+  const [account] = await db
+    .select({ email: ownAddress, name: accounts.name })
     .from(accounts)
-    .where(eq(accounts.id, session.accountId));
+    .where(eq(accounts.id, accountId));
   if (!account) throw new Error('A session without an account.');
-  return account.email;
+  return account;
 }
 
 /**

@@ -1,14 +1,13 @@
 import {
-  accountEmails,
   comparisons,
   feedback,
   members,
   notifications,
-  queueJob,
   type JobQueue,
   type Transaction,
 } from '@householdr/db';
 import { eq, sql } from 'drizzle-orm';
+import { queueAccountEmail } from '../accounts/account-email';
 import { unlist } from '../notifications/reminders';
 import type { Clock } from '../ports';
 import { changeLog } from './change-log';
@@ -40,6 +39,16 @@ export async function endAccountLink(
     const log = await changeLog(tx, { householdId, clock, member: { id: by } });
     await log('account.unlinked', memberId);
   }
+  await releaseProfile(tx, clock, memberId);
+  await queueAccountEmail(tx, queue, accountId, 'account-unlinked');
+}
+
+/**
+ * Leaves member `memberId` without its account, which is unlinked or deleted (ADR-0010 §10): the
+ * profile keeps its role, history and balance, and what was only the account holder's goes, as
+ * `endAccountLink` says. Its caller holds the household and then the member's row.
+ */
+export async function releaseProfile(tx: Transaction, clock: Clock, memberId: string) {
   await tx
     .update(members)
     .set({
@@ -60,12 +69,6 @@ export async function endAccountLink(
   await tx.delete(notifications).where(eq(notifications.memberId, memberId));
   await unlist(tx, memberId);
   await dropHeadProposals(tx, memberId);
-  const [email] = await tx
-    .insert(accountEmails)
-    .values({ kind: 'account-unlinked', accountId })
-    .returning({ id: accountEmails.id });
-  if (!email) throw new Error('No account e-mail was written.');
-  await queueJob(queue, tx, 'account-email', { id: email.id });
 }
 
 /**

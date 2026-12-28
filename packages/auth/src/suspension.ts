@@ -1,14 +1,18 @@
 import {
   accountNamed,
+  againIfJoined,
+  holdHomes,
   isAccountNamed,
   resumeInHouseholds,
+  sameHomes,
   suspendInHouseholds,
   utcDay,
   type Clock,
-  type SuspensionEffect,
+  type Suspended,
 } from '@householdr/application';
 import {
   accountEmails,
+  accountPushes,
   accounts,
   accountSuspended,
   dataExports,
@@ -21,7 +25,7 @@ import {
 import { and, eq, isNull, lt, lte } from 'drizzle-orm';
 import * as v from 'valibot';
 import { forgetEmailChanges } from './account-emails';
-import { holdAccount } from './holds';
+import { AccountGone, holdAccount } from './holds';
 import { endSessions } from './sessions';
 
 // Suspending an account, and lifting that, by the operator (ADR-0018 §8, clarifications; ADR-0030 §4).
@@ -30,7 +34,7 @@ import { endSessions } from './sessions';
 const kept = Temporal.Duration.from({ hours: 365 * 24 });
 
 /** What an account that is used forgets: any warning that it would be deleted (ADR-0012 §5). */
-const unwarned = { warningQueuedOn: null, deletionDay: null };
+export const unwarned = { warningQueuedOn: null, deletionDay: null };
 
 const asDate = (instant: Temporal.Instant) => new Date(instant.epochMilliseconds);
 
@@ -46,7 +50,7 @@ interface SuspensionContext {
 }
 
 export type SuspendResult =
-  | { ok: true; accountId: string; effects: SuspensionEffect[] }
+  | ({ ok: true; accountId: string } & Suspended)
   /** Not one account named, a reason from the list and a case number. */
   | { ok: false; error: 'invalid' }
   /** No account has that id or address. */
@@ -76,11 +80,18 @@ export async function suspendAccount(
   if (!named.success || !parsed.success) return { ok: false, error: 'invalid' };
   const { reason, caseNumber } = parsed.output;
   try {
-    return await db.transaction(async (tx): Promise<SuspendResult> => {
+    return await againIfJoined(db, async (tx): Promise<SuspendResult> => {
       const found = await theAccount(tx, named.output);
       if (!found) return { ok: false, error: 'not-found' };
       if (found.suspended) return { ok: false, error: 'suspended-already' };
       const accountId = found.id;
+      // The households first, then what an account's changes hold, in their order (`holds.ts`). Held,
+      // the account joins no other household before it is suspended.
+      const homes = await holdHomes(tx, accountId);
+      await tx.delete(accountEmails).where(eq(accountEmails.accountId, accountId));
+      await forgetEmailChanges(tx, accountId);
+      await holdAccount(tx, accountId);
+      await sameHomes(tx, accountId, homes);
       const [suspended] = await tx
         .insert(suspensions)
         .values({ accountId, reason, caseNumber, suspendedAt: asDate(clock.now()) })
@@ -88,11 +99,8 @@ export async function suspendAccount(
         .onConflictDoNothing()
         .returning({ id: suspensions.id });
       if (!suspended) return { ok: false, error: 'suspended-already' };
-      // The households before the account, as deleting an account takes them.
-      const effects = await suspendInHouseholds(tx, clock, accountId);
-      await forgetEmailChanges(tx, accountId);
-      await tx.delete(accountEmails).where(eq(accountEmails.accountId, accountId));
-      await holdAccount(tx, accountId);
+      const done = await suspendInHouseholds(tx, clock, accountId);
+      await tx.delete(accountPushes).where(eq(accountPushes.accountId, accountId));
       await tx
         .delete(verifications)
         .where(
@@ -100,12 +108,14 @@ export async function suspendAccount(
         );
       await endSessions(tx, accountId);
       await tx.delete(dataExports).where(eq(dataExports.accountId, accountId));
-      const result = { ok: true, accountId, effects } as const;
+      const result = { ok: true, accountId, ...done } as const;
       if (preview) throw new OnlyPreview(result);
       return result;
     });
   } catch (error) {
     if (error instanceof OnlyPreview) return error.result;
+    // Deleted at that very moment.
+    if (error instanceof AccountGone) return { ok: false, error: 'not-found' };
     throw error;
   }
 }
@@ -123,13 +133,18 @@ export async function holdSuspension(tx: Transaction, accountId: string) {
   return open.length > 0;
 }
 
-/** The account the operator named, and whether it is suspended. */
+/** The account the operator named, whether it is suspended or managed, and a child's birth date. */
 export async function theAccount(
   tx: Database | Transaction,
   named: Parameters<typeof isAccountNamed>[0],
 ) {
   const [account] = await tx
-    .select({ id: accounts.id, suspended: accountSuspended(accounts.id) })
+    .select({
+      id: accounts.id,
+      suspended: accountSuspended(accounts.id),
+      managed: accounts.managed,
+      birthDate: accounts.birthDate,
+    })
     .from(accounts)
     .where(isAccountNamed(named));
   return account;
@@ -191,15 +206,6 @@ export async function useAccount({ db, clock }: SuspensionContext, accountId: st
       .where(and(eq(accounts.id, accountId), lt(accounts.lastUsedOn, today)));
   }
   return true;
-}
-
-/** Whether the account is suspended (ADR-0018 §8, clarifications). */
-export async function isSuspended(db: Database | Transaction, accountId: string) {
-  const [account] = await db
-    .select({ suspended: accountSuspended(accounts.id) })
-    .from(accounts)
-    .where(eq(accounts.id, accountId));
-  return account?.suspended ?? false;
 }
 
 /**

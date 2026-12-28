@@ -539,6 +539,24 @@ describe('withdrawing a swap (ADR-0002 §5, clarification)', () => {
     expect(logged).toEqual([{ action: 'swap.withdrawn', subject: h.alex }]);
   });
 
+  it('is for a child with an account themself, not for a head (ADR-0010 §7)', async () => {
+    const { h, swap } = await offered();
+    await h.inIt((tx) =>
+      tx
+        .update(members)
+        .set({ role: 'child', birthDate: '2014-10-13' })
+        .where(eq(members.id, h.alex)),
+    );
+    const refused = { ok: false, error: 'not-allowed' };
+    expect(await withdrawSwap(h.head, { swap })).toEqual(refused);
+    const child = { ...h.adult, member: { ...h.adult.member, role: 'child' as const } };
+    const view = await viewPlan(child);
+    expect(view.ok && view.swaps).toMatchObject([{ mayAnswer: false, mayWithdraw: true }]);
+    expect(await withdrawSwap(child, { swap })).toEqual({ ok: true });
+    const logged = await h.inIt((tx) => tx.select({ id: activityLog.id }).from(activityLog));
+    expect(logged).toEqual([]);
+  });
+
   it('finds nothing of another household, or that isn’t a swap (TEST-4)', async () => {
     const { h, swap } = await offered();
     const elsewhere = await published();

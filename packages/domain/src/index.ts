@@ -83,6 +83,7 @@ export { inactivityDays } from './households/inactivity';
 export { householdDate } from './households/date';
 export { supportServiceIn, type SupportService } from './households/support-services';
 export { isAdultOn } from './members/age';
+export { hasConsentAgeOn } from './members/consent-age';
 export { headCandidates, type HeadCandidate } from './members/succession';
 export {
   areQuietHours,
@@ -92,6 +93,8 @@ export {
   channelsWith,
   defaultPreferences,
   isChosen,
+  managedCategories,
+  managedPreferences,
   notificationCategories,
   type ChannelChoice,
   type ChosenKind,
@@ -100,6 +103,7 @@ export {
   type QuietHours,
   withoutEmail,
 } from './notifications/preferences';
+export { managedChannelChoices } from './notifications/managed-channels';
 export { isKnownPushService } from './notifications/push-services';
 export {
   channelsFor,
