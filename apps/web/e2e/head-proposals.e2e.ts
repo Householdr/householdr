@@ -59,6 +59,10 @@ for (const javaScriptEnabled of [true, false]) {
         'You’re head now.',
       );
       await expect(question).toHaveCount(0);
+      // The whole question left, so the focus goes to the page's own heading (UI-7).
+      if (javaScriptEnabled) {
+        await expect(other.getByRole('heading', { level: 1 })).toBeFocused();
+      }
       await device.close();
 
       await page.goto(`/households/${id}`);
@@ -117,6 +121,7 @@ test('after an old sign-in, the head confirms it’s them first', async ({
   const confirm = page.getByRole('region', { name: 'Confirm it’s you' });
   await expect(confirm).toContainText('Asking someone to become head and stepping down');
   await confirm.getByLabel('Password').fill(account.password);
+  await confirm.getByLabel('Code from your authenticator app').fill(await accounts.appCode());
   await confirm.getByRole('button', { name: 'Confirm' }).click();
   await expect(page).toHaveURL('/security?confirm=head-role&confirmed');
   await expect(

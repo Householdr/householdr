@@ -3,6 +3,7 @@ import {
   createHmac,
   generateKeyPairSync,
   randomBytes,
+  randomInt,
   sign,
   type KeyObject,
 } from 'node:crypto';
@@ -41,10 +42,14 @@ import {
   queueJob,
   recoveryCodes,
   sessions,
+  tasks,
+  twoFactors,
   type Database,
   type JobQueue,
 } from '@householdr/db';
 import { idleQueue, startTestQueue, testDatabase } from '@householdr/db/testing';
+import { createOTP } from '@better-auth/utils/otp';
+import { symmetricEncrypt } from 'better-auth/crypto';
 import { and, eq, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm';
 import {
   forgetAccountEmail,
@@ -57,8 +62,7 @@ import type { Cookie } from './cookies';
 import { counterKeys } from './counter-keys';
 import { factorChallenge, type Factor, type FactorChange } from './factor';
 import { addPasskey, confirmAddingPasskey, passkeyOptions, type PasskeysContext } from './passkeys';
-import { hashOf } from './links';
-import { giveRecoveryCodes } from './recovery-codes';
+import { codeHash, giveRecoveryCodes } from './recovery-codes';
 import { currentSession, sessionCookie, type Session } from './sessions';
 import { signInWithPassword, type Client, type SignInContext } from './sign-in';
 import { suspendAccount } from './suspension';
@@ -149,16 +153,29 @@ export async function serverDatabase() {
   return { url, close };
 }
 
+/** The secret of the authenticator app of every account `addSecondFactor` is for. */
+const testAppSecret = 'anauthenticatorappsownsecretofit';
+
 /**
  * Adds accounts to the database at `url` from a process other than the server's, such as an
- * end-to-end test's. Until sign-up exists, this is how an account comes to be.
+ * end-to-end test's. Until sign-up exists, this is how an account comes to be. `totpKey` is the
+ * server's own key for two-factor secrets, version 1, for `addSecondFactor`.
  */
-export async function testAccounts(url: string) {
+export async function testAccounts(url: string, totpKey?: string) {
   const { db, close } = await connect(url, (error) => {
     throw error;
   });
   const secret = randomBytes(32).toString('base64');
-  const auth = createAuth({ db, baseUrl: 'http://localhost', secret });
+  const totpKeys = totpKey ? { current: 1, keys: new Map([[1, totpKey]]) } : testTotpKeys();
+  const auth = createAuth({ db, baseUrl: 'http://localhost', secret, totpKeys });
+  const idOf = async (email: string) => {
+    const [account] = await db
+      .select({ id: accounts.id })
+      .from(accounts)
+      .where(eq(accounts.email, email));
+    if (!account) throw new Error('No such account');
+    return account.id;
+  };
   return {
     add: (account: TestAccount) => createTestAccount(auth, account),
     /** Suspends the account at `email`, as the operator's command does (ADR-0018 §8). */
@@ -172,17 +189,40 @@ export async function testAccounts(url: string) {
       if (!result.ok) throw new Error(`Not suspended: ${result.error}`);
     },
     /**
-     * Gives the account at `email` a second factor, as heads need (ADR-0010 §3): a passkey that no
-     * device holds, so it can't sign in.
+     * Turns two-factor on for the account at `email`, as a head with a password needs (ADR-0037 §1),
+     * for the app of `appCode`.
      */
     addSecondFactor: async (email: string) => {
-      const [account] = await db
-        .select({ id: accounts.id })
-        .from(accounts)
-        .where(eq(accounts.email, email));
-      if (!account) throw new Error('No such account');
+      const id = await idOf(email);
+      const { secretConfig } = await auth.$context;
+      const encrypted = (data: string) => symmetricEncrypt({ key: secretConfig, data });
+      const row = { secret: await encrypted(testAppSecret), backupCodes: await encrypted('[]') };
+      await db.transaction(async (tx) => {
+        await tx.insert(twoFactors).values({ ...row, userId: id, verified: true });
+        await tx.update(accounts).set({ twoFactorEnabled: true }).where(eq(accounts.id, id));
+      });
+    },
+    /** The code the app shows now of any account `addSecondFactor` was for: each works once. */
+    appCode: () => createOTP(testAppSecret).totp(),
+    /**
+     * One more recovery code for the account at `email`, to sign in with, and another that is left
+     * then: using the last one shows ten new ones first (ADR-0030 §1).
+     */
+    oneMoreRecoveryCode: async (email: string) => {
+      const accountId = await idOf(email);
+      const newCode = () =>
+        Array.from({ length: 16 }, () => 'ABCDEFGH'.charAt(randomInt(8)))
+          .join('')
+          .replace(/.{4}(?=.)/g, '$&-');
+      const code = newCode();
+      const hashes = await Promise.all([code, newCode()].map((one) => codeHash(accountId, one)));
+      await db.insert(recoveryCodes).values(hashes.map((hash) => ({ accountId, hash })));
+      return code;
+    },
+    /** Gives the account at `email` a passkey that no device holds, so it can't sign in with it. */
+    addPasskey: async (email: string) => {
       await db.insert(passkeys).values({
-        userId: account.id,
+        userId: await idOf(email),
         publicKey: 'a-key-no-device-holds',
         credentialID: randomBytes(16).toString('base64url'),
         counter: 0,
@@ -294,6 +334,9 @@ export async function testAccounts(url: string) {
         name: string;
         duration: number;
         frequency: string;
+        /** How long after it was last done it is due, for `since-last-done` (ADR-0004 §8). */
+        everyCount?: number;
+        everyUnit?: string;
         onMiss?: string;
         /** Its times on its day (ADR-0004 §4), for a task at set times. */
         window?: { from: string; to: string };
@@ -322,6 +365,12 @@ export async function testAccounts(url: string) {
         }),
       });
       if (!result.ok) throw new Error(`No task: ${result.error}`);
+    },
+    /** Moves the one-off task `name` of household `householdId` to a week long over, never planned. */
+    letOneOffPass: async (householdId: string, name: string) => {
+      await inHousehold(db, householdId, (tx) =>
+        tx.update(tasks).set({ once: '2026-01-05', deadline: null }).where(eq(tasks.name, name)),
+      );
     },
     /**
      * Plans an absence for the account at `email` in household `householdId`, both days included,
@@ -713,15 +762,29 @@ export function totpCode(key: string, at: Temporal.Instant = Temporal.Now.instan
 export const giveTestRecoveryCodes = ({ db }: { db: Database }, accountId: string) =>
   db.transaction((tx) => giveRecoveryCodes(tx, accountId));
 
+/**
+ * The password with a recovery code, one of ten new ones: what an account with a passkey and no
+ * two-factor confirms a change with, besides that passkey (ADR-0037 §1).
+ */
+export async function testCodeFactor(
+  context: { db: Database },
+  accountId: string,
+  password: string,
+): Promise<Factor> {
+  const [code] = await giveTestRecoveryCodes(context, accountId);
+  return testPasswordFactor(password, code);
+}
+
 /** One of the `codes` of `accountId`, as its last: the others are gone, as if they were used. */
 export async function lastTestRecoveryCode(
   { db }: { db: Database },
   accountId: string,
   [last = '']: string[],
 ) {
+  const kept = await codeHash(accountId, last);
   await db
     .delete(recoveryCodes)
-    .where(and(eq(recoveryCodes.accountId, accountId), ne(recoveryCodes.hash, hashOf(last))));
+    .where(and(eq(recoveryCodes.accountId, accountId), ne(recoveryCodes.hash, kept)));
   return last;
 }
 

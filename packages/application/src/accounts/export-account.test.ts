@@ -3,6 +3,7 @@ import {
   accountEmails,
   accounts,
   activityLog,
+  assignments,
   comparisons,
   completionCredits,
   completions,
@@ -546,6 +547,9 @@ describe('a household in the export (ADR-0012 §6, clarification)', () => {
         proposedAt: at,
         answeredAt: at,
       });
+      // Points are kept with decimals, and are whole in the file, as in the app.
+      await tx.update(completionCredits).set({ points: 20.4 });
+      await tx.update(assignments).set({ cost: 19.6 });
     });
 
     const file = await exported(h, await accountOf(h, h.alex));
@@ -614,7 +618,7 @@ describe('a household in the export (ADR-0012 §6, clarification)', () => {
         },
       ],
       ledger: [
-        { kind: 'settlement', week: thisWeek, points: 12.5, postedAt: '2026-10-08' },
+        { kind: 'settlement', week: thisWeek, points: 13, postedAt: '2026-10-08' },
         {
           kind: 'correction',
           points: -30,

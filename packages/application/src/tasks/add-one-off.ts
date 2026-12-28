@@ -3,6 +3,7 @@ import { can, householdDate, occurrenceId, oneOffOccurrence, planWeek } from '@h
 import { eq } from 'drizzle-orm';
 import * as v from 'valibot';
 import type { HouseholdContext } from '../households/membership';
+import { notifyPlanChanged } from '../notifications/notify';
 import { allocateInto } from '../plans/allocate-into';
 import { planningOf } from '../plans/planning';
 import { oneOffInput, refusedOneOffFields, type OneOffField } from './one-off-fields';
@@ -71,12 +72,18 @@ export async function addOneOff(
       Temporal.ZonedDateTime.compare(own.window.end, week.end.toZonedDateTime(calendar.timeZone)) <=
       0;
     if (plan && withinWeek) {
-      await allocateInto(
+      const change = await allocateInto(
         tx,
         { householdId, planning, plan, now, actor: context.member.id },
         { id: occurrenceId(task.id, date), task: task.id, date, window: own.window },
         { id: task.id, duration },
       );
+      if (plan.status === 'published' && change) {
+        await notifyPlanChanged(tx, householdId, now, context.member.id, {
+          week: week.start,
+          changes: [change],
+        });
+      }
     }
     return { ok: true, taskId: task.id, name };
   });

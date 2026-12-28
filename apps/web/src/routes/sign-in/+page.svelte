@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { enhance, type SubmitFunction } from '$app/forms';
+  import type { SubmitFunction } from '$app/forms';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
@@ -8,6 +8,7 @@
   import { Button } from '#lib/components/ui/button/index.js';
   import { Input } from '#lib/components/ui/input/index.js';
   import { Label } from '#lib/components/ui/label/index.js';
+  import { enhance } from '#lib/enhance.js';
   import { usePasskeys } from '#lib/hooks/use-passkeys.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
   import type { PageProps } from './$types';
@@ -100,13 +101,26 @@
     <Button type="submit" class="mt-2 w-full">{m['sign-in.submit']()}</Button>
   </form>
 
-  <p><a href={resolve('/sign-in/device')} class="underline">{m['sign-in.device']()}</a></p>
+  <a
+    href={resolve('/sign-in/device')}
+    class="flex min-h-11 items-center self-start underline underline-offset-4"
+  >
+    {m['sign-in.device']()}
+  </a>
   {#if data.flags['password-reset']}
-    <p>
-      <a href={resolve('/forgot-password')} class="underline">{m['sign-in.forgot-password']()}</a>
-    </p>
+    <a
+      href={resolve('/forgot-password')}
+      class="flex min-h-11 items-center self-start underline underline-offset-4"
+    >
+      {m['sign-in.forgot-password']()}
+    </a>
   {/if}
   {#if data.flags.onboarding}
-    <p><a href={resolve('/sign-up')} class="underline">{m['sign-in.create-household']()}</a></p>
+    <a
+      href={resolve('/sign-up')}
+      class="flex min-h-11 items-center self-start underline underline-offset-4"
+    >
+      {m['sign-in.create-household']()}
+    </a>
   {/if}
 </main>

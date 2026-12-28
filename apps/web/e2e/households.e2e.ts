@@ -1,4 +1,5 @@
-import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { expect, expectAccessible, forceFlags, lowLinks, signIn, test } from './fixtures';
+import { privacyUrl } from './global-setup';
 
 // Where a signed-in account starts: its household, or the list of them (ADR-0005 §1), and a
 // household's page, for its members only (ADR-0017 §2). Behind onboarding's flag (CODE-20).
@@ -33,6 +34,8 @@ for (const javaScriptEnabled of [true, false]) {
       // Adding members waits for a second factor (ADR-0010 §3).
       await expect(page.getByRole('heading', { name: 'Add an adult' })).toHaveCount(0);
       await expect(page.getByRole('heading', { name: 'Add a child' })).toHaveCount(0);
+      // So does setting it up, which has no menu (ADR-0011 §2, clarification).
+      await expect(page.getByRole('navigation', { name: 'Main menu' })).toHaveCount(0);
       if (javaScriptEnabled) await expectAccessible(page);
       await page.getByRole('link', { name: 'Security', exact: true }).click();
       await expect(page).toHaveURL('/security');
@@ -51,7 +54,7 @@ for (const javaScriptEnabled of [true, false]) {
       await form.getByLabel('Name').fill('Sam');
       await form.getByRole('button', { name: 'Add', exact: true }).click();
       await expect(form.getByRole('status')).toHaveText(
-        'Sam is added. Let them know: once they join with an account of their own, they can see everything recorded about them.',
+        'Sam is added. Let them know: once they join with an account of their own, they can see or download everything recorded about them.',
       );
       await expect(page.getByRole('list', { name: 'Members' }).getByRole('listitem')).toHaveText([
         /Robin \(you\)\s*Head/,
@@ -80,7 +83,7 @@ for (const javaScriptEnabled of [true, false]) {
       if (javaScriptEnabled) await expectAccessible(page, 'name refused');
     });
 
-    test('a head adds a child, giving their consent as a parent', async ({
+    test('a head adds a child, confirming their parental responsibility', async ({
       page,
       accounts,
       account,
@@ -94,7 +97,7 @@ for (const javaScriptEnabled of [true, false]) {
         'If you don’t have it, as a step-parent may not, invite one of the child’s parents to add them instead.',
       );
       const consent = form.getByRole('checkbox', {
-        name: 'I have parental responsibility for this child, and I agree to them using Householdr.',
+        name: 'I have parental responsibility for this child, and I want to add a profile for them.',
       });
       // Never ticked for them (PRIN-14).
       await expect(consent).not.toBeChecked();
@@ -103,7 +106,7 @@ for (const javaScriptEnabled of [true, false]) {
       await consent.check();
       await form.getByRole('button', { name: 'Add', exact: true }).click();
       await expect(form.getByRole('status')).toHaveText(
-        'Kim is added. Let them know, in words they understand: once they have an account of their own, they can see everything recorded about them.',
+        'Kim is added. Let them know, in words they understand: once they have an account of their own, they can see or download everything recorded about them.',
       );
       await expect(page.getByRole('list', { name: 'Members' }).getByRole('listitem')).toHaveText([
         /Robin \(you\)\s*Head/,
@@ -112,7 +115,11 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(form.getByLabel('Name')).toHaveValue('');
       await expect(form.getByLabel('Birth date')).toHaveValue('');
       await expect(consent).not.toBeChecked();
-      if (javaScriptEnabled) await expectAccessible(page, 'child added');
+      if (javaScriptEnabled) {
+        // The next Tab carries on from here, not from the top of the page (UI-7).
+        await expect(form.getByRole('button', { name: 'Add', exact: true })).toBeFocused();
+        await expectAccessible(page, 'child added');
+      }
     });
 
     test('says what a child’s profile needs, and keeps what was entered', async ({
@@ -138,6 +145,7 @@ for (const javaScriptEnabled of [true, false]) {
         'Enter their name, up to 100 characters.',
         'They’re 18 or older: add them as an adult instead.',
       ]);
+      expect(await lowLinks(page)).toEqual([]);
       const birthDate = form.getByLabel('Birth date');
       await expect(form.getByLabel('Name')).toHaveAttribute('aria-invalid', 'true');
       await expect(birthDate).toHaveAttribute('aria-invalid', 'true');
@@ -154,6 +162,29 @@ for (const javaScriptEnabled of [true, false]) {
     });
   });
 }
+
+test('whoever goes on elsewhere while a form is on its way keeps the focus there (UI-7)', async ({
+  page,
+  accounts,
+  account,
+}) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await signIn(page, account, `/households/${id}`);
+  const answer = Promise.withResolvers<undefined>();
+  await page.route(/\?\/addAdult$/, async (route) => {
+    await answer.promise;
+    await route.continue();
+  });
+  const adult = page.getByRole('region', { name: 'Add an adult' });
+  await adult.getByLabel('Name').fill('Alex');
+  await adult.getByRole('button', { name: 'Add', exact: true }).click();
+  const next = page.getByRole('region', { name: 'Add a child' }).getByLabel('Name');
+  await next.focus();
+  answer.resolve(undefined);
+  await expect(adult.getByRole('status')).toContainText('Alex');
+  await expect(next).toBeFocused();
+});
 
 test('lists the households of an account in several', async ({ page, accounts, account }) => {
   const birch = await accounts.addHousehold(account.email, 'Birch Court');
@@ -184,4 +215,61 @@ test('a household is not found for anyone outside it', async ({
   await signIn(page, account, '/');
   expect((await page.goto(`/households/${theirs}`))?.status()).toBe(404);
   expect((await page.goto(`/households/${crypto.randomUUID()}`))?.status()).toBe(404);
+});
+
+test('the links to a household’s other pages are all easy to tap (UI-8)', async ({
+  page,
+  context,
+  baseURL,
+  accounts,
+  account,
+}) => {
+  await forceFlags(context, baseURL, { 'sign-in': true, onboarding: true, walkthrough: true });
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await signIn(page, account, `/households/${id}`);
+  const links = page
+    .getByRole('navigation', { name: 'More about the household' })
+    .getByRole('link');
+  await expect(links.filter({ hasText: 'How it works' })).toBeVisible();
+  const small = await links.evaluateAll((all) =>
+    all
+      .filter((link) => link.getBoundingClientRect().height < 44)
+      .map((link) => link.textContent.trim()),
+  );
+  expect(small).toEqual([]);
+});
+
+test('after adding someone, a head can copy the privacy policy’s link to pass it on (ADR-0012 §9)', async ({
+  page,
+  context,
+  accounts,
+  account,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await signIn(page, account, `/households/${id}`);
+  const link = page.getByLabel('Link to the privacy policy');
+  await expect(link).toHaveCount(0);
+
+  const adult = page.getByRole('region', { name: 'Add an adult' });
+  await adult.getByLabel('Name').fill('Sam');
+  await adult.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(adult.getByText(/^Pass the privacy policy on to Sam today: /)).toBeVisible();
+  await expect(link).toHaveValue(privacyUrl);
+  await expectAccessible(page, 'policy to pass on');
+  await adult.getByRole('button', { name: 'Copy the link' }).click();
+  await expect(adult.getByText('The link is copied.')).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(privacyUrl);
+
+  // For a child too, in place of the adult's.
+  const child = page.getByRole('region', { name: 'Add a child' });
+  await child.getByLabel('Name').fill('Kim');
+  await child.getByLabel('Birth date').fill(yearsAgo(8));
+  await child.getByRole('checkbox').check();
+  await child.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(child.getByText(/^Pass the privacy policy on to Kim today: /)).toBeVisible();
+  await expect(link).toHaveCount(1);
+  await expect(link).toHaveValue(privacyUrl);
 });

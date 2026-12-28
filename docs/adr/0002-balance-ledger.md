@@ -1,6 +1,8 @@
 # ADR-0002: Balance ledger — deficits, credit and swaps
 
-- **Status:** Accepted
+- **Status:** Accepted; in §4 and §5 (clarifications of 2026-12-23), that only heads see
+  constraints, not the refusals it explains, is superseded by
+  [ADR-0039](0039-what-our-policies-promise.md) §1
 - **Date:** 2026-10-03
 - **Deciders:** Jens
 - **Related:** [ADR-0001](0001-domain-model-and-weekly-allocation.md)
@@ -185,6 +187,10 @@ The UI shows the effect on both balances before the other member accepts.
 > - When the proposer may no longer have the task they asked for, accepting closes the swap in the same
 >   words as when it can't go through for any other reason.
 > - A head acting for a profile without an account is told in that profile's place.
+
+> **Clarification (2026-12-25):** a swap nobody answered **lapses when its week ends**, as nothing in it
+> can change hands any more. The plan's page no longer shows it, and its notification says that the
+> offer no longer applies. Nobody is told.
 
 ### 6. Balances are visible to the whole household
 

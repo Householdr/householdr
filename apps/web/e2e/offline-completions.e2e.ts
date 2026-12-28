@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { toggleChoices, unfold } from './plan';
 
 // Tasks marked done without a connection wait in the open page, and are sent later (ADR-0019 §7).
 
@@ -11,8 +12,20 @@ test.beforeEach(async ({ context, baseURL }) => {
 
 const box = (page: Page, task: string) =>
   page.getByRole('checkbox', { name: new RegExp(`^Done: ${task}, `) });
-const itemOf = (page: Page, task: string) => page.getByRole('listitem').filter({ hasText: task });
+/** `task` in this week's plan: from Saturday on, a head sees next week's draft as well (ADR-0006 §2). */
+const itemOf = (page: Page, task: string) =>
+  page
+    .getByRole('region', { name: /^This week: / })
+    .getByRole('listitem')
+    .filter({ hasText: task });
 const waits = 'Not sent yet. Keep this page open until it’s sent.';
+
+/**
+ * Takes the mouse off the plan's lists. While it rests on one, a change that may reorder it waits
+ * (ADR-0019 §4), and with it what was sent: such as next week's draft, which the worker makes from
+ * Saturday on.
+ */
+const leaveLists = (page: Page) => page.mouse.move(0, 0);
 
 /**
  * Opens the page at `path` and waits until live updates loaded it once more, as they do for what
@@ -60,6 +73,7 @@ test('a task marked done without a connection is sent once there is one', async 
   await expect(box(page, 'Vacuum')).not.toBeChecked();
   await expect(itemOf(page, 'Vacuum')).not.toContainText(waits);
 
+  await leaveLists(page);
   await context.setOffline(false);
   await expect(page.getByText('Sent and marked done: Dishes.')).toBeVisible();
   await expect(itemOf(page, 'Dishes')).toContainText(/Done today .*by you/);
@@ -90,6 +104,9 @@ test('a task that someone else did meanwhile stays theirs, and the page says so'
   // Robin picks up Alex's task, which has no box for them.
   await context.setOffline(true);
   const dishes = itemOf(page, 'Dishes');
+  const week = page.getByRole('region', { name: /^This week: / });
+  await unfold(week.getByRole('region', { name: 'Alex' }));
+  await toggleChoices(dishes);
   await dishes.getByText('Someone did it?').click();
   await dishes.getByRole('checkbox', { name: 'Alex' }).uncheck();
   await dishes.getByRole('button', { name: /^Mark as done: Dishes, / }).click();
@@ -111,6 +128,7 @@ test('a task that someone else did meanwhile stays theirs, and the page says so'
     await device.close();
   }
 
+  await leaveLists(page);
   await context.setOffline(false);
   await expect(page.getByText('Dishes is done already, by Alex.')).toBeVisible();
   await expect(dishes).toContainText('Done today by Alex.');
@@ -185,6 +203,8 @@ test('two tasks of the same name that someone else did are both said', async ({
     const other = await device.newPage();
     await signIn(other, alex, `/households/${id}`);
     await other.goto(`/households/${id}/plan`);
+    const week = other.getByRole('region', { name: /^This week: / });
+    await unfold(week.getByRole('region', { name: 'Robin' }));
     for (const done of [1, 2]) {
       const open = itemOf(other, 'Dishes').filter({ hasText: 'Someone did it?' }).first();
       await open.getByText('Someone did it?').click();
@@ -273,6 +293,7 @@ test('once sent, a task no longer says that it waits, also before the plan loads
   await signIn(page, account, `/households/${id}`);
   await open(page, `/households/${id}/plan`);
   // An open choice keeps live updates from loading the plan (ADR-0019 §3).
+  await toggleChoices(itemOf(page, 'Vacuum'));
   await itemOf(page, 'Vacuum').getByText('Done together, or by someone else?').click();
   await context.setOffline(true);
   await box(page, 'Dishes').click();
@@ -327,6 +348,7 @@ test('a task marked done again while an earlier one is sent goes as it was chose
   await page.route('**/plan?/completeBy', (route) => route.abort());
   await box(page, 'Vacuum').click();
   const vacuum = itemOf(page, 'Vacuum');
+  await toggleChoices(vacuum);
   await vacuum.getByText('Done together, or by someone else?').click();
   await vacuum.getByRole('checkbox', { name: 'Robin (you)' }).uncheck();
   await vacuum.getByRole('checkbox', { name: 'Alex' }).check();
@@ -334,6 +356,7 @@ test('a task marked done again while an earlier one is sent goes as it was chose
   await expect(vacuum).toContainText(waits);
 
   await page.unroute('**/plan?/completeBy');
+  await leaveLists(page);
   arrive();
   await expect(vacuum).toContainText('Done today by Alex.');
   await expect(itemOf(page, 'Dishes')).toContainText(/Done today .*by you/);
@@ -600,7 +623,7 @@ test('signing out is never held back, and forms are sent as ever without the fea
 
   for (const from of ['/security', '/signed-in']) {
     await page.goto(from);
-    await page.getByRole('button', { name: 'Sign out', exact: true }).first().click();
+    await page.getByRole('button', { name: 'Sign out', exact: true }).click();
     await expect(page).toHaveURL(/\/sign-in/);
     if (from === '/security') await signIn(page, account, `/households/${id}`);
   }

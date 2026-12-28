@@ -14,6 +14,7 @@ export { createAuth, type Auth, type AuthSettings } from './auth';
 export { type Cookie } from './cookies';
 export { deleteForgottenCounts } from './forgotten-counts';
 export { counterKeys, type CounterKey } from './counter-keys';
+export { instanceOrigin } from './instance-origin';
 export { sessionSecret } from './session-secret';
 export { totpKeys, type TotpKeys } from './totp-keys';
 export {

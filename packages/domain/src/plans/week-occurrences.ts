@@ -1,4 +1,5 @@
 import type { PlannedOccurrence } from '../allocation/units';
+import { householdDate } from '../households/date';
 import {
   occurrences,
   oneOffOccurrence,
@@ -15,12 +16,17 @@ import { intervalTimesPerYear, timesPerYear } from '../schedules/yearly';
 export type Recurrence =
   | { kind: 'schedule'; schedule: Schedule; timing: Timing }
   | { kind: 'oneOff'; date: Temporal.PlainDate; deadline?: Temporal.PlainDate }
-  | {
-      kind: 'sinceLastDone';
-      every: Interval;
-      start: Temporal.PlainDate;
-      lastDone?: Temporal.PlainDate;
-    };
+  | SinceLastDoneRecurrence;
+
+/** "About every N days after it was last done" (ADR-0004 §8), as it stands. */
+export interface SinceLastDoneRecurrence {
+  kind: 'sinceLastDone';
+  every: Interval;
+  start: Temporal.PlainDate;
+  lastDone?: Temporal.PlainDate;
+  /** The dates, as `YYYY-MM-DD`, of its occurrences that are done or missed. */
+  closed?: ReadonlySet<string>;
+}
 
 export interface PlanTask {
   id: string;
@@ -41,19 +47,18 @@ export interface WeekInput {
   tasks: readonly PlanTask[];
   /**
    * Occurrences from earlier plans that are still open, each with its own window (as `occurrences`
-   * gives it, not the week it was planned in). "Since last done" tasks are left out: they keep
-   * their one open occurrence here (ADR-0004 §8).
+   * gives it, not the week it was planned in).
    */
   open: readonly PlannedOccurrence[];
   /** Floating occurrences an earlier plan already placed, by id. */
   placedEarlier: ReadonlySet<string>;
   away: readonly AwayPeriod[];
   /**
-   * The day the plan is made, in the household's time zone. A week planned once it has begun, as
-   * when a household starts now (ADR-0007 §3), has days already gone (`goneDays`); a week still to
-   * come has none.
+   * When the plan is made. A week planned once it has begun, as when a household starts now
+   * (ADR-0007 §3), has days already gone (`goneDays`), and windows of today that have closed; a week
+   * still to come has none.
    */
-  today?: Temporal.PlainDate;
+  now?: Temporal.Instant;
 }
 
 export interface WeekOccurrences {
@@ -63,11 +68,15 @@ export interface WeekOccurrences {
   occurrences: PlannedOccurrence[];
   /**
    * Open occurrences that close as missed: lapsing ones whose window has ended, and rolled-over
-   * ones a new occurrence of the same task replaces (ADR-0002 §2, clarifications).
+   * ones a new occurrence of the same task replaces (ADR-0002 §2, clarifications), as any but the
+   * next one of a "since last done" task (ADR-0004 §8).
    */
   missed: string[];
-  /** Occurrences whose whole window falls while the household is away: closed as away. */
-  skipped: string[];
+  /**
+   * Occurrences whose whole window falls while the household is away, each with that window: closed
+   * as away.
+   */
+  skipped: PlannedOccurrence[];
 }
 
 /**
@@ -81,7 +90,8 @@ export function weekOccurrences(input: WeekInput): WeekOccurrences {
   // The days already gone count as days away (ADR-0007 §3): for whether the week gets a plan, and
   // for how far floating occurrences fill it. A schedule's dates on them aren't planned: its next
   // date is. They don't pause a "since last done" clock, which household-away days do.
-  const gone = input.today ? goneDays({ start, end }, input.today) : [];
+  const { now } = input;
+  const gone = now ? goneDays({ start, end }, householdDate(now, calendar.timeZone)) : [];
   const away = [...input.away, ...gone];
   const firstDay = gone[0]?.to.add({ days: 1 }) ?? start;
   const awayThrough = (from: Temporal.PlainDate, until: Temporal.PlainDate) =>
@@ -97,6 +107,9 @@ export function weekOccurrences(input: WeekInput): WeekOccurrences {
     date: o.date,
     window: o.window,
   });
+  // Nobody can do what closed before the plan is made (ADR-0007 §3, clarification).
+  const closed = (w: Window) =>
+    now !== undefined && Temporal.Instant.compare(w.end.toInstant(), now) <= 0;
   const windowAway = (w: Window) =>
     awayThrough(
       w.start.toPlainDate(),
@@ -105,9 +118,10 @@ export function weekOccurrences(input: WeekInput): WeekOccurrences {
 
   const due: PlannedOccurrence[] = [];
   const floating: PlannedOccurrence[] = [];
-  const skipped: string[] = [];
+  const skipped: PlannedOccurrence[] = [];
   const consider = (o: PlannedOccurrence) => {
-    if (windowAway(o.window)) skipped.push(o.id);
+    if (closed(o.window)) return;
+    if (windowAway(o.window)) skipped.push(o);
     else due.push(o);
   };
   const float = (o: PlannedOccurrence) => {
@@ -140,7 +154,7 @@ export function weekOccurrences(input: WeekInput): WeekOccurrences {
       if (within(o.window, week)) consider(o);
       else float(o);
     } else {
-      const date = dueDate({ every: r.every, start: r.start }, r.lastDone, input.away);
+      const date = nextDate(r, input.away);
       if (Temporal.PlainDate.compare(date, end) < 0)
         due.push(planned(task.id, { date, window: week }));
     }
@@ -152,11 +166,17 @@ export function weekOccurrences(input: WeekInput): WeekOccurrences {
   let kept: PlannedOccurrence[] = [];
   const dueTasks = new Set(due.map((o) => o.task));
   const policy = new Map(input.tasks.map((t) => [t.id, t.onMiss]));
+  const sinceLastDone = new Set(
+    input.tasks.filter((t) => t.recurrence.kind === 'sinceLastDone').map((t) => t.id),
+  );
+  const dueIds = new Set(due.map((o) => o.id));
   for (const o of input.open) {
     const onMiss = policy.get(o.task);
     if (!onMiss) throw new RangeError(`Unknown task ${o.task}`);
-    if (onMiss === 'lapse') {
-      if (compare(o.window.end, week.start) <= 0) missed.push(o.id);
+    if (sinceLastDone.has(o.task)) {
+      if (!dueIds.has(o.id)) missed.push(o.id);
+    } else if (onMiss === 'lapse') {
+      if (compare(o.window.end, week.start) <= 0 || closed(o.window)) missed.push(o.id);
       else kept.push({ ...o, window: clip(o.window, week) });
     } else if (dueTasks.has(o.task)) {
       missed.push(o.id);
@@ -202,12 +222,37 @@ export function weekOccurrences(input: WeekInput): WeekOccurrences {
     kept = kept.filter((b) => b.task !== o.task);
   }
 
-  const all = [...due, ...kept, ...placed].sort(
-    (a, b) =>
-      Temporal.ZonedDateTime.compare(a.window.start, b.window.start) ||
-      (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+  return {
+    planned: true,
+    occurrences: [...due, ...kept, ...placed].sort(byStart),
+    missed: missed.sort(),
+    skipped: skipped.sort(byStart),
+  };
+}
+
+/**
+ * The date of a "since last done" task's one open occurrence: its due date (ADR-0004 §8), or the
+ * next day at home without an occurrence that is done or missed, as an occurrence is known by its
+ * date. One done ahead can be due again on the very day it was.
+ */
+export function nextDate(
+  { every, start, lastDone, closed }: SinceLastDoneRecurrence,
+  away: readonly AwayPeriod[],
+): Temporal.PlainDate {
+  let date = dueDate({ every, start }, lastDone, away);
+  while (closed?.has(date.toString())) {
+    do date = date.add({ days: 1 });
+    while (isAway(date, away));
+  }
+  return date;
+}
+
+// By window start, then id, so the same occurrences always come out in the same order.
+function byStart(a: PlannedOccurrence, b: PlannedOccurrence) {
+  return (
+    Temporal.ZonedDateTime.compare(a.window.start, b.window.start) ||
+    (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
   );
-  return { planned: true, occurrences: all, missed: missed.sort(), skipped: skipped.sort() };
 }
 
 /**

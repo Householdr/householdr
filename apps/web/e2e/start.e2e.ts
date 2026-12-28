@@ -68,7 +68,9 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page.getByRole('region', { name: 'Ready to start?' })).toHaveCount(0);
       await expect(page.getByRole('link', { name: 'Start the household' })).toHaveCount(0);
       await page.getByRole('link', { name: 'Activity' }).click();
-      await expect(page.getByRole('listitem')).toHaveText([/^\s*You started the household\./]);
+      await expect(page.getByRole('main').getByRole('listitem')).toHaveText([
+        /^\s*You started the household\./,
+      ]);
       expect((await page.goto(`/households/${id}/start`))?.status()).toBe(200);
       await expect(page.getByText('Your household has started.')).toBeVisible();
       await expect(page.getByRole('button', { name: 'Start', exact: true })).toHaveCount(0);
@@ -81,6 +83,7 @@ for (const javaScriptEnabled of [true, false]) {
     }) => {
       await accounts.addSecondFactor(account.email);
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
+      await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'daily' });
       await signIn(page, account, `/households/${id}`);
       await openStart(page, id);
       const weekStart = page.getByRole('radio', { name: /^Start on / });
@@ -98,6 +101,31 @@ for (const javaScriptEnabled of [true, false]) {
       if (javaScriptEnabled) await expectAccessible(page, 'started on the week start day');
     });
 
+    test('a household without tasks is led to the catalogue, and can start once it has one', async ({
+      page,
+      accounts,
+      account,
+    }) => {
+      await accounts.addSecondFactor(account.email);
+      const id = await accounts.addHousehold(account.email, 'Ash Lane');
+      await signIn(page, account, `/households/${id}`);
+      await expect(page.getByRole('region', { name: 'Choose the tasks' })).toBeVisible();
+      await expect(page.getByRole('region', { name: 'Ready to start?' })).toHaveCount(0);
+      await page.goto(`/households/${id}/start`);
+      await expect(
+        page.getByText('Your household needs at least one task before it can start.'),
+      ).toBeVisible();
+      await expect(page.getByRole('radio')).toHaveCount(0);
+      if (javaScriptEnabled) await expectAccessible(page, 'start without tasks');
+      await page.getByRole('link', { name: 'Choose tasks from the catalogue' }).click();
+      await expect(page).toHaveURL(`/households/${id}/tasks/catalogue`);
+
+      await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'daily' });
+      await page.goto(`/households/${id}`);
+      await openStart(page, id);
+      await expect(page.getByRole('radio')).toHaveCount(2);
+    });
+
     test('a second start is refused, and the summary of why takes the focus', async ({
       page,
       context,
@@ -106,6 +134,7 @@ for (const javaScriptEnabled of [true, false]) {
     }) => {
       await accounts.addSecondFactor(account.email);
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
+      await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'daily' });
       await signIn(page, account, `/households/${id}`);
       await openStart(page, id);
       // Started meanwhile, from another tab.
@@ -136,6 +165,7 @@ test('the activity log lists what was set before the start, the head’s own sha
 }, testInfo) => {
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'daily' });
   const alex = { email: `${testInfo.testId}-alex@example.org`, password: account.password };
   await accounts.add(alex);
   await accounts.addMember(alex.email, id, 'Alex');
@@ -158,7 +188,7 @@ test('the activity log lists what was set before the start, the head’s own sha
     const other = await theirs.newPage();
     await signIn(other, alex, `/households/${id}`);
     await other.getByRole('link', { name: 'Activity' }).click();
-    const entry = other.getByRole('listitem');
+    const entry = other.getByRole('main').getByRole('listitem');
     await expect(entry).toHaveCount(1);
     await expect(entry).toContainText('Robin started the household.');
     // The list is the reader's language's, with or without a comma before "and".
@@ -180,6 +210,7 @@ test('only heads are led to Start, and its page is forbidden to anyone else', as
 }, testInfo) => {
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'daily' });
   const alex = { email: `${testInfo.testId}-alex@example.org`, password: account.password };
   await accounts.add(alex);
   await accounts.addMember(alex.email, id, 'Alex');
@@ -193,6 +224,7 @@ test('only heads are led to Start, and its page is forbidden to anyone else', as
   };
   await accounts.add(noSecondFactor);
   const theirs = await accounts.addHousehold(noSecondFactor.email, 'Birch Court');
+  await accounts.addTask(theirs, { name: 'Dishes', duration: 20, frequency: 'daily' });
   const context = await deviceOf(browser, 'sam', flags);
   try {
     const other = await context.newPage();

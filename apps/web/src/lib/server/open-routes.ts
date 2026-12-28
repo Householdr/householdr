@@ -1,0 +1,34 @@
+/** The routes anyone may open; every other one needs a session (ADR-0017 §2). */
+export const openRoutes = new Set([
+  '/sign-in',
+  '/sign-in/passkey/options',
+  '/sign-in/passkey',
+  '/sign-in/two-factor',
+  '/sign-in/device',
+  '/sign-in/device/session',
+  // Where signing in to a suspended account leads; it says nothing of whose it is (ADR-0018 §8).
+  '/suspended',
+  // The link in a waiting device's QR code; the page it leads to needs a session (ADR-0010 §4).
+  '/approve-device/[code]',
+  '/forgot-password',
+  '/recovery-code',
+  '/reset-password',
+  '/reset-password/passkey/options',
+  '/reset-password/passkey',
+  '/reset-password/[token]',
+  '/sign-up',
+  '/sign-up/[token]',
+  '/sign-up/household',
+  '/sign-up/household/passkey/options',
+  '/sign-up/household/passkey',
+  '/invitations/[token]',
+  '/invitation',
+  '/invitation/passkey/options',
+  '/invitation/passkey',
+  '/health',
+  // An e-mail's one-click unsubscribe works without signing in (ADR-0014 §6, clarification).
+  '/unsubscribe/[token]',
+  '/unsubscribe',
+  // How to report a vulnerability, for anyone (ADR-0017 §11).
+  '/.well-known/security.txt',
+]);

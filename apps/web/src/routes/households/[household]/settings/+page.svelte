@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { enhance } from '$app/forms';
   import { resolve } from '$app/paths';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
@@ -7,6 +6,7 @@
   import { Input } from '#lib/components/ui/input/index.js';
   import { Label } from '#lib/components/ui/label/index.js';
   import { NativeSelect, NativeSelectOption } from '#lib/components/ui/native-select/index.js';
+  import { enhance } from '#lib/enhance.js';
   import { useHouseholdSettings } from '#lib/hooks/use-household-settings.svelte.js';
   import { languageName } from '#lib/intl.js';
   import { m } from '#lib/paraglide/messages.js';
@@ -176,7 +176,10 @@
     {m['settings.delete']()}
   </a>
 
-  <a href={resolve('/households/[household]', params)} class="underline underline-offset-4">
+  <a
+    href={resolve('/households/[household]', params)}
+    class="flex min-h-11 items-center self-start underline underline-offset-4"
+  >
     {m['settings.back']()}
   </a>
 </main>

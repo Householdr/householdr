@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { enhance } from '$app/forms';
   import { resolve } from '$app/paths';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
@@ -8,9 +7,11 @@
   import { Button } from '#lib/components/ui/button/index.js';
   import { Input } from '#lib/components/ui/input/index.js';
   import { Label } from '#lib/components/ui/label/index.js';
-  import { calendarDay, calendarDays, percentage } from '#lib/intl.js';
+  import { enhance } from '#lib/enhance.js';
+  import { calendarDay, calendarDays, listOf, percentage } from '#lib/intl.js';
   import { m } from '#lib/paraglide/messages.js';
   import type { MemberShare, Role, TemporaryShareField } from '@householdr/application';
+  import type { Constraint } from '@householdr/domain';
   import type { PageProps } from './$types';
 
   let { data, form, params }: PageProps = $props();
@@ -20,6 +21,13 @@
     head: m['household.head'],
     adult: m['household.adult'],
     child: m['household.child'],
+  };
+
+  /** Tasks by what a head set for a member on them, in words (ADR-0001 §3). */
+  const limitWords: Record<Constraint, (inputs: { tasks: string }) => string> = {
+    bound: m['shares.limits-bound'],
+    excluded: m['shares.limits-excluded'],
+    allowed: m['shares.limits-allowed'],
   };
 
   /** A share this week in words, and where it comes from (ADR-0001 §4). */
@@ -32,6 +40,9 @@
       ? m['shares.by-age']({ share: amount })
       : m['shares.default']({ share: amount });
   };
+
+  /** The role of whoever looks, by which the page says who sees a share. */
+  const role = $derived(data.shares.find(({ id }) => id === data.you)?.role);
 
   /** The member whose form came back, if it did. */
   const answered = $derived(form && 'member' in form ? form.member : undefined);
@@ -91,9 +102,10 @@
   <p>{m['shares.intro']()}</p>
   <!-- Shares can reveal illness or disability, so nobody else sees them (ADR-0018 §4). -->
   <p class="text-sm text-muted-foreground">
-    {#if data.mayChange}
+    {#if role === 'head'}
+      <!-- Also while a head's powers wait for two factors (ADR-0037 §1). -->
       {m['shares.private-heads']()}
-    {:else if data.shares.find(({ id }) => id === data.you)?.role === 'child'}
+    {:else if role === 'child'}
       <!-- Their guardians see it too (ADR-0012 §3). -->
       {m['shares.private-child']()}
     {:else}
@@ -227,6 +239,22 @@
           </ul>
         {/if}
 
+        <!-- The reader's own and their children's only (ADR-0039 §1). -->
+        {#if loaded.limits.length > 0}
+          <div class="flex flex-col gap-1">
+            <p id="limits-{share.id}" class="text-sm text-muted-foreground">
+              {m['shares.limits']({ name: share.name })}
+            </p>
+            <ul aria-labelledby="limits-{share.id}" class="flex flex-col gap-1">
+              {#each loaded.limits as { constraint, tasks } (constraint)}
+                <li class="wrap-break-word">
+                  {limitWords[constraint]({ tasks: listOf(tasks, data.locale) })}
+                </li>
+              {/each}
+            </ul>
+          </div>
+        {/if}
+
         {#if data.mayChange}
           {@const kept = temporary?.member === share.id ? temporary.values : undefined}
           {@const prefix = `temporary-${share.id}`}
@@ -323,7 +351,10 @@
     <SetupContinue step={6} household={params.household} />
   {/if}
 
-  <a href={resolve('/households/[household]', params)} class="underline underline-offset-4">
+  <a
+    href={resolve('/households/[household]', params)}
+    class="flex min-h-11 items-center self-start underline underline-offset-4"
+  >
     {m['settings.back']()}
   </a>
 </main>

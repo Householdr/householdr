@@ -15,6 +15,8 @@ services:
   # superuser, postgres, is only for administration from inside the container.
   postgres:
     image: postgres:18@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579 # 18
+    # Keeps less in the logs: errors without their details.
+    command: postgres -c log_error_verbosity=terse
     restart: unless-stopped
     environment:
       POSTGRES_DB: householdr

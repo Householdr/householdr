@@ -60,7 +60,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(field).toHaveAccessibleDescription(
         'At least 12 characters, and no other rules.',
       );
-      // Without two-factor on, the new password is all it asks for (ADR-0010 §8).
+      // For an account with only a password, a new one is all it asks for (ADR-0037 §1).
       await expect(page.getByLabel(/code/i)).toHaveCount(0);
       if (javaScriptEnabled) await expectAccessible(page, 'new password');
 
@@ -139,9 +139,10 @@ test.describe('a new passkey with the link (ADR-0010 §8)', () => {
     await expect(page).toHaveURL('/reset-password');
   };
 
-  test('registers it, signs every device out, and signs in with it', async ({
+  test('registers it with a recovery code, signs every device out, and signs in with it', async ({
     page,
     browser,
+    accounts,
     account,
   }) => {
     // The device whose passkey is lost, still signed in.
@@ -150,13 +151,18 @@ test.describe('a new passkey with the link (ADR-0010 §8)', () => {
     await withAuthenticator(there);
     await signInWithForm(there, account);
     await addPasskeyOnPage(there, account.password);
+    const [recoveryCode = ''] = await accounts.giveRecoveryCodes(account.email);
 
     await forceFlags(page.context(), test.info().project.use.baseURL, flags);
     await withAuthenticator(page);
     await forgetMail(account.email);
     await openLink(page, account.email);
     const section = page.getByRole('form', { name: 'Or add a new passkey' });
-    await expect(section.getByLabel(/code/i)).toHaveCount(0);
+    // The account has a passkey, so the link asks for a recovery code too (ADR-0037 §1), and says
+    // what to do without one (ADR-0030 §3, §4).
+    const code = section.getByLabel('Recovery code');
+    await expect(code).toHaveAccessibleDescription(/K3X9-APM7-QRT2-WZ4H/);
+    await expect(page.getByText('Don’t have a code? Then a head of your household')).toBeVisible();
     // Without JavaScript no passkey can be made, and the page says so. Playwright's text locators
     // skip what is inside <noscript> (TEST-3 exception).
     const plain = await deviceOf(browser, 'plain', flags, { javaScriptEnabled: false });
@@ -169,6 +175,13 @@ test.describe('a new passkey with the link (ADR-0010 §8)', () => {
     await expect(plainPage.getByLabel('New password')).toBeVisible();
     await plain.close();
     await expectAccessible(page, 'a password or a passkey');
+    await code.fill('AAAA-AAAA-AAAA-AAAA');
+    await section.getByRole('button', { name: 'Add a new passkey' }).click();
+    await expect(page.getByRole('region', { name: 'Adding a passkey didn’t work' })).toContainText(
+      'The recovery code is incorrect, or it was used already.',
+    );
+    await expectAccessible(page, 'wrong recovery code for a passkey');
+    await code.fill(recoveryCode);
     await section.getByRole('button', { name: 'Add a new passkey' }).click();
     await expect(page).toHaveURL('/sign-in?passkey=added');
     await expect(page.getByRole('status')).toHaveText(
@@ -185,6 +198,34 @@ test.describe('a new passkey with the link (ADR-0010 §8)', () => {
     await old.close();
   });
 
+  test('a new password for an account with a passkey needs a recovery code too (ADR-0037 §1)', async ({
+    page,
+    browser,
+    accounts,
+    account,
+  }) => {
+    await accounts.addPasskey(account.email);
+    const [recoveryCode = ''] = await accounts.giveRecoveryCodes(account.email);
+    await forgetMail(account.email);
+    // Also without JavaScript (CODE-13).
+    const plain = await deviceOf(browser, 'plain', flags, { javaScriptEnabled: false });
+    await page.close();
+    const form = await plain.newPage();
+    await openLink(form, account.email);
+    await form.getByLabel('New password').fill('a whole new password');
+    await form.getByLabel('Recovery code').fill('AAAA-AAAA-AAAA-AAAA');
+    await form.getByRole('button', { name: 'Save the new password' }).click();
+    await expect(
+      form.getByRole('region', { name: 'Saving the password didn’t work' }),
+    ).toContainText('The recovery code is incorrect, or it was used already.');
+    await form.getByLabel('New password').fill('a whole new password');
+    await form.getByLabel('Recovery code').fill(recoveryCode);
+    await form.getByRole('button', { name: 'Save the new password' }).click();
+    await expect(form).toHaveURL('/sign-in?password=changed');
+    await signInWithForm(form, { ...account, password: 'a whole new password' });
+    await plain.close();
+  });
+
   test('asks for a code while two-factor is on, and not again if no passkey was made', async ({
     page,
     browser,
@@ -197,11 +238,13 @@ test.describe('a new passkey with the link (ADR-0010 §8)', () => {
     await withAuthenticator(there);
     await signInWithForm(there, account);
     await addPasskeyOnPage(there, account.password);
+    const [first = ''] = await accounts.giveRecoveryCodes(account.email);
     const twoFactor = there.getByRole('region', { name: 'Two-factor authentication' });
     await twoFactor.getByRole('button', { name: 'Turn on two-factor authentication' }).click();
     const key = ((await twoFactor.getByRole('code').textContent()) ?? '').replaceAll(' ', '');
     await twoFactor.getByLabel('Code from the app').fill(totpCode(key));
     await twoFactor.getByLabel('Your current password').fill(account.password);
+    await twoFactor.getByLabel('One of your recovery codes').fill(first);
     await twoFactor.getByRole('button', { name: 'Turn on', exact: true }).click();
     await expect(twoFactor.getByRole('status')).toHaveText('Two-factor authentication is on.');
     const [recoveryCode = ''] = await accounts.giveRecoveryCodes(account.email);

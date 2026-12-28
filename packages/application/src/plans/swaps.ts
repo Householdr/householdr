@@ -12,7 +12,7 @@ import {
   type Transaction,
 } from '@householdr/db';
 import { can, householdDate, swapEffect, wholePoints, type Member } from '@householdr/domain';
-import { and, eq, inArray, or, sql } from 'drizzle-orm';
+import { and, eq, getTableColumns, gt, inArray, or, sql } from 'drizzle-orm';
 import * as v from 'valibot';
 import { isCurrentMember } from '../households/former-members';
 import type { HouseholdContext } from '../households/membership';
@@ -113,7 +113,7 @@ type ProposeSwapResult =
   | { ok: false; error: 'not-swappable' }
   /** The rules of the task asked for keep it from the proposer, whom only this tells. */
   | { ok: false; error: 'not-for-them' }
-  /** It is offered in another swap that waits for an answer already. */
+  /** It is offered in a swap that waits for an answer already, to someone else or for something else. */
   | { ok: false; error: 'already-proposed' };
 
 /**
@@ -123,7 +123,8 @@ type ProposeSwapResult =
  * head proposing for a profile without an account is logged (ADR-0018 §5). It holds the
  * household's planning lock, as leaving does, so that a member leaving at the same moment leaves
  * first and isn't offered a swap that would wait for them (ADR-0019 §6). It refuses a task whose
- * rules keep it from the proposer. When they keep `give` from `to`, it says nothing: only heads see
+ * rules keep it from the proposer. The same offer sent twice, as by a second press of its button, is
+ * one offer. When they keep `give` from `to`, it says nothing: only heads see
  * constraints, so `to` learns that themselves when they accept (ADR-0002 §5, clarification).
  */
 export async function proposeSwap(
@@ -167,7 +168,15 @@ export async function proposeSwap(
       })
       .onConflictDoNothing()
       .returning({ id: swaps.id });
-    if (!added) return { ok: false, error: 'already-proposed' };
+    if (!added) {
+      const [waiting] = await tx
+        .select({ id: swaps.id, to: swaps.toMember, take: swaps.take })
+        .from(swaps)
+        .where(and(eq(swaps.give, give), eq(swaps.status, 'pending')));
+      return waiting?.to === to && waiting.take === (take ?? null)
+        ? { ok: true, swapId: waiting.id }
+        : { ok: false, error: 'already-proposed' };
+    }
     await notify(tx, context.householdId, context.clock.now(), context.member.id, {
       event: { kind: 'swap.proposed', to },
       week: Temporal.PlainDate.from(given.weekStart),
@@ -362,16 +371,23 @@ export interface PendingSwap {
 
 /**
  * The swaps waiting for an answer that the member viewing is in, or may act in for a profile
- * without an account, with what accepting would do to their own balance (ADR-0002 §5,
- * clarification): what they have now at the cost stored with it, as doing it credits them, and what
- * they would get at their own burden as of `today`, as accepting stores it.
+ * without an account, but not once their week is over, on `today` (ADR-0002 §5, clarification), with
+ * what accepting would do to their own balance: what they have now at the cost stored with it, as
+ * doing it credits them, and what they would get at their own burden as of `today`, as accepting
+ * stores it.
  */
 export async function pendingSwaps(
   tx: Transaction,
   viewer: Member,
   today: Temporal.PlainDate,
 ): Promise<PendingSwap[]> {
-  const rows = await tx.select().from(swaps).where(eq(swaps.status, 'pending'));
+  const rows = await tx
+    .select(getTableColumns(swaps))
+    .from(swaps)
+    .innerJoin(assignments, eq(assignments.id, swaps.give))
+    .innerJoin(plans, eq(plans.id, assignments.planId))
+    // Both its occurrences are in one plan.
+    .where(and(eq(swaps.status, 'pending'), gt(plans.weekEnd, today.toString())));
   if (rows.length === 0) return [];
   const people = new Map(
     (

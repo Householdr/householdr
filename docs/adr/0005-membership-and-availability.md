@@ -185,6 +185,10 @@ keep producing occurrences that pile up as overdue work for the return. A head c
   > morning; on the day of return, it can be done in what is left of its window, or follows its
   > on-miss policy.
 
+  > **Clarification (2026-12-25):** a **one-off task** whose whole window falls in the period is
+  > skipped too. It has no next occurrence, so it stays in the list of tasks as still to do, where it
+  > can get a new date or a later deadline.
+
 - "Since last done" clocks **pause** for the period
   ([ADR-0004](0004-recurrence-schedules.md) §8), so the oven isn't suddenly overdue on the way back.
 - **Balances don't move**: nothing is owed for skipped occurrences

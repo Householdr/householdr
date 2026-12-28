@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { enhance } from '$app/forms';
   import { resolve } from '$app/paths';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import QrCode from '#lib/components/QrCode.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
+  import { enhance } from '#lib/enhance.js';
   import { useDeviceWait } from '#lib/hooks/use-device-wait.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
   import type { PageProps } from './$types';
@@ -62,5 +62,10 @@
     </form>
   {/if}
 
-  <p><a href={resolve('/sign-in')} class="underline">{m['device.other-way']()}</a></p>
+  <a
+    href={resolve('/sign-in')}
+    class="flex min-h-11 items-center self-start underline underline-offset-4"
+  >
+    {m['device.other-way']()}
+  </a>
 </main>

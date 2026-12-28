@@ -58,6 +58,7 @@
   />
   <p id="one-off-name-hint" class="text-sm text-muted-foreground">
     {m['tasks.one-off-name-hint']()}
+    {m['tasks.private-hint']()}
   </p>
   <FieldProblem id="{id('name')}-problem" problem={problemOf('name')} />
 </div>

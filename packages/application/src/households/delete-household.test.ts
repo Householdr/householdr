@@ -234,7 +234,7 @@ describe('cancelHouseholdDeletion (ADR-0012 §6, clarification)', () => {
     // What was still waiting to be sent about it is dropped (ADR-0014 §2, clarification).
     const dropped = await h.inIt(async (tx) => {
       const rows = await tx.select().from(notifications);
-      return closedQuestions(tx, rows);
+      return closedQuestions(tx, rows, h.clock.now());
     });
     expect(dropped.size).toBe(1);
   });

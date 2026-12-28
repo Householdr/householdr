@@ -6,13 +6,19 @@
   without an account, that leaving a household changes nothing for a guardian is superseded by
   [ADR-0029](0029-guardians-approve-changes-to-a-childs-profile.md); in §2, that recovery codes come
   with two-factor only, in §5, that only heads invite and that a person invited again takes over the
-  burdens, in §8, that a recovery code works only after the e-mail link, that a new invitation closes
-  the old account and, where the link undoes a recovery, that the other passkeys and the password
-  stay, and in §3 and §4, for 7 days after a recovery with a code, what can be done at once, are
-  superseded by [ADR-0030](0030-recovery-codes-for-every-account.md); in §10, that a guardian alone can
-  delete a managed account is superseded by [ADR-0033](0033-ending-a-childs-managed-account.md), and
-  (clarification of 2026-12-22) that leaving or deleting an account sends other members nothing, when it
-  closes the household, by [ADR-0035](0035-members-are-told-when-their-household-closes.md)
+  burdens, in §8, that a recovery code works only after the e-mail link, that a new invitation
+  closes the old account and, where the link undoes a recovery, that the other passkeys and the
+  password stay, and in §3 and §4, for 7 days after a recovery with a code, what can be done at
+  once, are superseded by [ADR-0030](0030-recovery-codes-for-every-account.md); in §10, that a
+  guardian alone can delete a managed account is superseded by
+  [ADR-0033](0033-ending-a-childs-managed-account.md), and (clarification of 2026-12-22) that
+  leaving or deleting an account sends other members nothing, when it closes the household, by
+  [ADR-0035](0035-members-are-told-when-their-household-closes.md); in §3 (clarification of
+  2026-10-09), that a passkey is enough for a head or guardian who also has a password, in §6, that
+  a session in use never ends, and in §8, that the e-mail link alone is enough for an account with a
+  passkey, by [ADR-0037](0037-a-weaker-way-in-never-opens-a-stronger-one.md); in §9, that whoever
+  adds a child's profile consents to the child using the service is superseded by
+  [ADR-0039](0039-what-our-policies-promise.md) §2
 - **Date:** 2026-10-04
 - **Deciders:** Jens
 - **Related:** [ADR-0001](0001-domain-model-and-weekly-allocation.md) (roles, children),
@@ -296,8 +302,10 @@ Rules:
   > [ADR-0028](0028-one-way-e-mail-changes-and-sign-in-factors.md) §3 leaves this as it is: neither
   > changes how the account signs in.
 
-  > **Clarification (2026-12-25):** every page of a household ends with a button to sign out of this
-  > device, as the security page has.
+  > **Clarification (2026-12-25):** every page that needs a sign-in ends with a button to sign out of
+  > this device, so the list of devices on the security page has one only for the others. Two kinds
+  > don't: an error page, which leads to the start page, and the page a new device gets once it is
+  > signed in, which has its own beside the question whether it's your account (§4).
 
 ### 7. Children
 

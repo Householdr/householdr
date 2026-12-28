@@ -3,7 +3,6 @@ import { refreshAll } from '$app/navigation';
 import { dayText } from '#lib/intl.js';
 import { m } from '#lib/paraglide/messages.js';
 import type { FormerHousehold } from '@householdr/application';
-import { tick } from 'svelte';
 
 /** What the form action says of a choice sent: saved without a problem, or why it wasn't. */
 interface Sent {
@@ -86,16 +85,13 @@ export function useFormerHouseholds(
     },
     /**
      * Sends a choice, which stays as made rather than going back to the one the page loaded with.
-     * Once it is saved, the focus stays on its button, which SvelteKit would take it from (UI-7).
      * After a refusal the list is loaded again, as it is without JavaScript: at the version now, or
      * without a household that is gone; the error summary takes the focus.
      */
-    save: (({ submitter }) =>
+    save: (() =>
       async ({ result, update }) => {
         await update({ reset: false });
         if (result.type === 'failure') await refreshAll();
-        await tick();
-        if (result.type === 'success') submitter?.focus();
       }) satisfies SubmitFunction,
   };
 }

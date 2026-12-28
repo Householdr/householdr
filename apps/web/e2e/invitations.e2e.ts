@@ -255,7 +255,10 @@ test('copies the link where the browser can', async ({ page, context, accounts, 
 async function confirmNewAddress(invitee: Page, link: string, email: string) {
   await forgetMail(email);
   await invitee.goto(link);
-  await invitee.getByRole('link', { name: 'New here? Create an account' }).click();
+  const newHere = invitee.getByRole('link', { name: 'New here? Create an account' });
+  // What most who are invited need, so as easy to tap as anything else (UI-8).
+  expect((await newHere.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  await newHere.click();
   await expect(invitee).toHaveURL('/sign-up');
   await invitee.getByLabel('E-mail address').fill(email);
   await invitee.getByRole('button', { name: 'Send the link' }).click();
@@ -301,6 +304,11 @@ test('someone new creates an account with a passkey from the link, and joins', a
   await invitee.getByRole('button', { name: 'Create my account with a passkey and join' }).click();
   await expect(invitee.getByRole('list', { name: 'Your recovery codes' })).toBeVisible();
   await expectAccessible(invitee, 'recovery codes');
+  // Loading the page again would lead on without them, to the household.
+  const again = await invitee.context().newPage();
+  await again.goto('/invitation');
+  await expect(again).toHaveURL(`/households/${id}`);
+  await again.close();
   await passRecoveryCodes(invitee);
   // How the app works comes first (ADR-0007 §5).
   await expect(invitee).toHaveURL('/how-it-works');

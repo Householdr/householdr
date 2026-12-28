@@ -1,11 +1,11 @@
 <script lang="ts">
-  import { enhance } from '$app/forms';
   import { resolve } from '$app/paths';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { Input } from '#lib/components/ui/input/index.js';
   import { Label } from '#lib/components/ui/label/index.js';
+  import { enhance } from '#lib/enhance.js';
   import { dayText } from '#lib/intl.js';
   import { m } from '#lib/paraglide/messages.js';
   import type { ProfileProblem } from '@householdr/application';
@@ -216,7 +216,7 @@
             checked={values.consent}
             {...problemAttributes('consent')}
           />
-          {m['household.child-consent']()}
+          {m['profile.child-consent']()}
         </label>
         <FieldProblem id="consent-problem" problem={problemOf('consent')} />
         <p class="text-sm text-muted-foreground">{m['profile.invitation-ends']()}</p>

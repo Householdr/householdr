@@ -102,10 +102,7 @@ test('asks for a factor again once a passkey was refused, as its confirmation is
 /** Adds a passkey on the security page `page` shows, and signs out of this device. */
 async function addPasskeyAndSignOut(page: Page, password: string) {
   await addPasskeyOnPage(page, password);
-  await page
-    .getByRole('list', { name: 'Signed-in devices' })
-    .getByRole('button', { name: 'Sign out' })
-    .click();
+  await page.getByRole('contentinfo').getByRole('button', { name: 'Sign out' }).click();
   await expect(page).toHaveURL('/sign-in');
 }
 
@@ -164,10 +161,7 @@ test('says when a passkey doesn’t sign in, and keeps the password', async ({
   await expectAccessible(page, 'a factor to remove a passkey');
   await removing.getByRole('button', { name: 'Use a passkey instead' }).click();
   await expect(page.getByText('The passkey is removed.')).toBeVisible();
-  await page
-    .getByRole('list', { name: 'Signed-in devices' })
-    .getByRole('button', { name: 'Sign out' })
-    .click();
+  await page.getByRole('contentinfo').getByRole('button', { name: 'Sign out' }).click();
 
   await page.getByRole('button', { name: 'Sign in with a passkey' }).click();
   const summary = page.getByRole('region', { name: 'Signing in didn’t work' });
@@ -181,17 +175,19 @@ test('says when a passkey doesn’t sign in, and keeps the password', async ({
 });
 
 // Two of what still asks for a recent sign-in (ADR-0010 §6).
-for (const { what, confirmFor, allowed } of [
+for (const { what, confirmFor, allowed, back } of [
   {
     what: 'removing a member',
     confirmFor: 'remove-member',
     allowed: 'remove the member without confirming again. Go back to remove them.',
+    back: { name: 'Back to your households', url: '/' },
   },
   {
     what: 'a copy of the account’s data',
     confirmFor: 'data-export',
     allowed:
       'ask for a copy of your data and download it without confirming again. Go back to your account to do that.',
+    back: { name: 'Back to your account', url: '/account' },
   },
 ]) {
   test(`confirms it’s you with a passkey for ${what}, once the sign-in is 10 minutes old`, async ({
@@ -213,6 +209,9 @@ for (const { what, confirmFor, allowed } of [
     await expect(
       page.getByRole('status').filter({ hasText: 'Confirmed. For the next 10 minutes' }),
     ).toHaveText(`Confirmed. For the next 10 minutes, you can ${allowed}`);
+    // The page's own way back at its end can be the same as this one.
+    const straightBack = page.getByRole('link', { name: back.name }).first();
+    await expect(straightBack).toHaveAttribute('href', back.url);
   });
 }
 
@@ -226,6 +225,7 @@ for (const javaScriptEnabled of [true, false]) {
     test('removes a passkey added on another device, and e-mails the member', async ({
       page,
       browser,
+      accounts,
       account,
     }) => {
       // Only a browser with JavaScript can add one: a laptop, with Firefox on Linux.
@@ -252,7 +252,18 @@ for (const javaScriptEnabled of [true, false]) {
         name: 'Remove the passkey on Firefox on Linux',
       });
       if (javaScriptEnabled) await expect(removing.getByRole('heading')).toBeFocused();
+      // The password needs a recovery code, as the account has a passkey (ADR-0037 §1).
+      const [code = ''] = await accounts.giveRecoveryCodes(account.email);
+      const codeField = removing.getByLabel('One of your recovery codes');
       await removing.getByLabel('Your current password').fill(account.password);
+      await codeField.fill('AAAA-AAAA-AAAA-AAAA');
+      await removing.getByRole('button', { name: 'Remove' }).click();
+      await expect(
+        page.getByRole('region', { name: 'Removing the passkey didn’t work' }),
+      ).toContainText('The recovery code is incorrect, or it was used already.');
+      if (javaScriptEnabled) await expectAccessible(page, 'wrong recovery code');
+      await removing.getByLabel('Your current password').fill(account.password);
+      await codeField.fill(code);
       await removing.getByRole('button', { name: 'Remove' }).click();
       await expect(section.getByRole('status')).toHaveText('The passkey is removed.');
       await expect(section).toContainText('You have no passkeys yet.');
@@ -269,21 +280,23 @@ for (const javaScriptEnabled of [true, false]) {
       account,
     }) => {
       // A passkey no device holds.
-      await accounts.addSecondFactor(account.email);
+      await accounts.addPasskey(account.email);
       await signInWithForm(page, account);
       const elsewhere = await context.newPage();
       await elsewhere.goto('/security');
 
       /** Asks to remove the passkey on `on`, up to the factor it asks for. */
-      const askToRemove = async (on: Page) => {
+      const askToRemove = async (on: Page, code = '') => {
         const section = on.getByRole('region', { name: 'Passkeys' });
         await section.getByRole('listitem').getByRole('button', { name: 'Remove' }).click();
         const removing = section.getByRole('form', { name: /^Remove the passkey on / });
         await removing.getByLabel('Your current password').fill(account.password);
+        await removing.getByLabel('One of your recovery codes').fill(code);
         return { section, confirm: removing.getByRole('button', { name: 'Remove' }) };
       };
-      const here = await askToRemove(page);
-      const there = await askToRemove(elsewhere);
+      const [first, second] = await accounts.giveRecoveryCodes(account.email);
+      const here = await askToRemove(page, first);
+      const there = await askToRemove(elsewhere, second);
       await there.confirm.click();
       await expect(there.section.getByRole('status')).toHaveText('The passkey is removed.');
 
@@ -303,14 +316,16 @@ for (const javaScriptEnabled of [true, false]) {
       accounts,
       account,
     }) => {
-      await accounts.addSecondFactor(account.email);
+      await accounts.addPasskey(account.email);
       await signInWithForm(page, account);
       const elsewhere = await context.newPage();
       await elsewhere.goto('/security');
       const there = elsewhere.getByRole('region', { name: 'Passkeys' });
       await there.getByRole('listitem').getByRole('button', { name: 'Remove' }).click();
       const removing = there.getByRole('form', { name: /^Remove the passkey on / });
+      const [code = ''] = await accounts.giveRecoveryCodes(account.email);
       await removing.getByLabel('Your current password').fill(account.password);
+      await removing.getByLabel('One of your recovery codes').fill(code);
       await removing.getByRole('button', { name: 'Remove' }).click();
       await expect(there.getByRole('status')).toHaveText('The passkey is removed.');
 
@@ -330,7 +345,7 @@ for (const javaScriptEnabled of [true, false]) {
     }) => {
       await signInWithForm(page, account);
       // A passkey no device holds, and a password without two-factor.
-      await accounts.addSecondFactor(account.email);
+      await accounts.addPasskey(account.email);
       await accounts.addHousehold(account.email, 'Ash Lane');
       await page.goto('/security');
       const section = page.getByRole('region', { name: 'Passkeys' });
@@ -338,7 +353,9 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(passkeys).toHaveCount(1);
       await passkeys.getByRole('button', { name: 'Remove' }).click();
       const removing = section.getByRole('form', { name: /^Remove the passkey on / });
+      const [code = ''] = await accounts.giveRecoveryCodes(account.email);
       await removing.getByLabel('Your current password').fill(account.password);
+      await removing.getByLabel('One of your recovery codes').fill(code);
       await removing.getByRole('button', { name: 'Remove' }).click();
       const summary = page.getByRole('region', { name: 'Removing the passkey didn’t work' });
       await expect(summary).toContainText(

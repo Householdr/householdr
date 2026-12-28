@@ -23,6 +23,7 @@ import { and, eq, isNull } from 'drizzle-orm';
 import * as v from 'valibot';
 import { planningOf, type Planning } from '../plans/planning';
 import type { Clock } from '../ports';
+import { hasTasks } from '../tasks/has-tasks';
 import { headsOf } from './closing';
 import type { HouseholdContext, HouseholdsContext } from './context';
 import { isCurrentMember } from './former-members';
@@ -58,8 +59,8 @@ async function memberIn(
 /**
  * The member the signed-in account is in household `id`, as permissions see them, or null if it is
  * none of its members: what the guard checks before anything in a household (ADR-0017 §2). Head
- * powers wait for two factors: a passkey, or a password with TOTP (ADR-0010 §3). For 7 days after a
- * recovery with a code they wait too, as without them (ADR-0030 §2).
+ * powers wait for two factors on every way in (`hasHeadPowers`). For 7 days after a recovery with a
+ * code they wait too, as without them (ADR-0030 §2).
  */
 export async function membership(
   context: HouseholdsContext & { clock: Clock },
@@ -216,6 +217,8 @@ type ViewHouseholdResult =
       mayChangeSettings: boolean;
       /** Whether they may start it: a head, while it is in setup (ADR-0007 §2 step 7). */
       mayStart: boolean;
+      /** Whether it has a task, which it needs to start (ADR-0007 §2, clarification). */
+      hasTasks: boolean;
       /**
        * If the household's last head named them head as they left, and they haven't said yet
        * whether they take it on: whether they may decline it, which the only adult with an account
@@ -347,6 +350,7 @@ export async function viewHousehold(context: HouseholdContext): Promise<ViewHous
       mayChangeSettings,
       // Starting is a setting of the household's, which only heads change (ADR-0007 §2).
       mayStart: mayChangeSettings && !planning.firstWeek,
+      hasTasks: await hasTasks(tx),
       namedHead,
       askedAsHead: asked
         ? {

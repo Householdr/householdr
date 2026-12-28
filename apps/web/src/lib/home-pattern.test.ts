@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { patternWords, timeHereWords } from './home-pattern';
+import { patternWords, timeHereWords, timesFor } from './home-pattern';
 
 // When a member is usually here, in words (ADR-0005 §2, clarification).
 
@@ -25,6 +25,29 @@ describe('patternWords', () => {
     expect(say({ ...days, days: [1], from: '00:00', to: '00:00' })).toBe(
       'Every week on Monday, all day.',
     );
+  });
+});
+
+describe('timesFor', () => {
+  const evenings = { from: '18:00', to: '18:00' };
+  const midnights = { from: '00:00', to: '00:00' };
+
+  it('starts the same days every week on whole days, and the other shapes on evenings', () => {
+    expect(timesFor('days', evenings)).toEqual(midnights);
+    for (const kind of ['week', 'fortnight']) {
+      expect(timesFor(kind, midnights)).toEqual(evenings);
+      expect(timesFor(kind, evenings)).toEqual(evenings);
+    }
+  });
+
+  it('keeps times that were changed', () => {
+    for (const times of [
+      { from: '18:00', to: '17:00' },
+      { from: '00:00', to: '18:00' },
+    ]) {
+      for (const kind of ['days', 'week', 'fortnight'])
+        expect(timesFor(kind, times)).toEqual(times);
+    }
   });
 });
 

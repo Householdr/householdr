@@ -51,7 +51,8 @@ export function repeatedKeys(text: string): { key: string; line: number }[] {
 
 /**
  * Checks that every maintained language has every message of the base language, with the same
- * placeholders, and that every message has a note for translators (ADR-0016 §3, §4).
+ * placeholders, that every message has a note for translators (ADR-0016 §3, §4), and that none has
+ * a straight apostrophe, as the others have a curly one.
  */
 export function checkMessages(
   base: Catalogue,
@@ -75,6 +76,13 @@ export function checkMessages(
     for (const key of otherKeys) {
       if (!baseKeys.includes(key))
         problems.push(`${other.locale} has "${key}", which ${base.locale} hasn't.`);
+    }
+  }
+  for (const { locale, messages } of [base, ...others]) {
+    for (const [key, message] of Object.entries(messages)) {
+      if (JSON.stringify(message).includes("'")) {
+        problems.push(`${locale} "${key}" has a straight apostrophe: use ’.`);
+      }
     }
   }
   const locales = new Set([base.locale, ...others.map((o) => o.locale)]);

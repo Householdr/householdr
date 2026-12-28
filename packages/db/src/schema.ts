@@ -592,6 +592,12 @@ export type ActivityAction =
    */
   | 'approval.changed'
   /**
+   * Once it has started, a head changed whether a task is always, never or allowed anyway for its
+   * subject, their own included; never which task or what was set (ADR-0001 §3, ADR-0018 §5,
+   * clarification).
+   */
+  | 'limits.changed'
+  /**
    * A member added a one-off task, named by its name, which every member sees in the task list
    * anyway (ADR-0006 §3, ADR-0018 §5, clarifications).
    */
@@ -628,24 +634,26 @@ const toWhom = sql.raw(`'completion.logged', 'completion.undone', 'completion.pi
   'absence.removed', 'unavailable.reported', 'unavailable.ended', 'member.removed',
   'member.promoted', 'member.succeeded', 'assignment.given', 'assignment.taken', 'swap.proposed', 'swap.answered', 'profile.corrected',
   'account.unlinked', 'balance.corrected', 'approval.changed',
-  'pattern.changed'`);
+  'pattern.changed', 'limits.changed'`);
 
 /**
  * What was set before the household started, which its start entry lists
  * (ADR-0007 §2, ADR-0018 §5, clarifications): whose share a head set, as a share of their own or a
  * temporary one, for which profiles without an account days away were planned, by a head acting for
- * them, and whose profile a head corrected. Member ids only, never a value: no share, no day, not
- * what was corrected. After the start, each such change is an entry of its own, naming its subject.
+ * them, whose profile a head corrected, and for whom a task has a constraint. Member ids only, never
+ * a value: no share, no day, not what was corrected, no task. After the start, each such change is an entry of its own, naming its subject.
  */
 export interface SetBeforeStart {
   shares: string[];
   daysAway: string[];
   /** Missing in the entries made before corrections were kept. */
   profiles?: string[];
+  /** Missing in the entries made before constraints were logged. */
+  limits?: string[];
 }
 
 // An entry of the start entry's object that isn't one of its lists of member ids (UUIDs).
-const notMemberIds = `$.keyvalue() ? ((@.key != "shares" && @.key != "daysAway" && @.key != "profiles")
+const notMemberIds = `$.keyvalue() ? ((@.key != "shares" && @.key != "daysAway" && @.key != "profiles" && @.key != "limits")
   || @.value.type() != "array"
   || exists(@.value[*] ? (@.type() != "string"
     || !(@ like_regex "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"))))`;
@@ -740,7 +748,7 @@ export const activityLog = pgTable(
         'swap.answered', 'profile.corrected', 'member.promoted',
         'profile.deleted', 'account.unlinked', 'member.succeeded', 'balance.corrected',
         'deletion.started', 'deletion.confirmed', 'deletion.cancelled',
-        'deletion.restored', 'approval.changed', 'pattern.changed')`,
+        'deletion.restored', 'approval.changed', 'pattern.changed', 'limits.changed')`,
     ),
     // The actions about a task name it, and only they.
     check(
@@ -751,7 +759,7 @@ export const activityLog = pgTable(
     // Only the actions done to someone name them. One way only: a subject whose profile goes
     // leaves the entry without them.
     check('activity_log_subject', sql`${t.subjectId} is null or ${t.action} in (${toWhom})`),
-    // The start entry, and only it, lists what was set before the start: two lists of member ids,
+    // The start entry, and only it, lists what was set before the start: lists of member ids,
     // and nothing else, so never a value (ADR-0018 §5).
     check(
       'activity_log_set_before_start',
@@ -1170,7 +1178,8 @@ export const availabilityPatterns = pgTable(
 /**
  * A head's setting for one task and one member (ADR-0001 §1, §3 with its clarification): always
  * theirs, never theirs, or allowed below the task's minimum age, the domain's `Constraint`. A member
- * without one takes the task if they fit. Only heads see them. It goes with the task or the member.
+ * without one takes the task if they fit. Only the heads, the member themselves and a child's
+ * guardians see them (ADR-0039 §1). It goes with the task or the member.
  */
 export const taskConstraints = pgTable(
   'task_constraints',

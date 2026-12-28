@@ -1,17 +1,23 @@
 <script lang="ts">
-  import { enhance } from '$app/forms';
   import { resolve } from '$app/paths';
+  import { page } from '$app/state';
+  import { afterSignIn, nextOf, onTheWayBack } from '#lib/after-sign-in.js';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
   import RecoveryCodes from '#lib/components/RecoveryCodes.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { Input } from '#lib/components/ui/input/index.js';
   import { Label } from '#lib/components/ui/label/index.js';
+  import { enhance } from '#lib/enhance.js';
   import { useOneSubmit } from '#lib/hooks/use-one-submit.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
   import type { PageProps } from './$types';
 
   let { form }: PageProps = $props();
+  const startAgain = $derived.by(() => {
+    const next = nextOf(page.url);
+    return next ? resolve(`/sign-in?next=${next}`) : resolve('/sign-in');
+  });
 
   /** Why signing in with the code didn't work, in words (CODE-13). */
   const problem = $derived.by(() => {
@@ -45,7 +51,7 @@
     <RecoveryCodes
       codes={recoveryCodes}
       level={1}
-      next={{ href: resolve('/'), text: m['recovery-codes.continue']() }}
+      next={{ href: resolve(afterSignIn(page.url)), text: m['recovery-codes.continue']() }}
     />
   {:else}
     <h1 class="text-2xl font-semibold">{m['sign-in-code.title']()}</h1>
@@ -62,10 +68,20 @@
     {/key}
 
     {#if form?.error === 'expired'}
-      <p><a href={resolve('/sign-in')} class="underline">{m['sign-in-code.start-again']()}</a></p>
+      <a
+        href={startAgain}
+        class="flex min-h-11 items-center self-start underline underline-offset-4"
+      >
+        {m['sign-in-code.start-again']()}
+      </a>
     {:else}
       <p id="code-intro">{m['sign-in-code.intro']()}</p>
-      <form method="POST" action="?/code" use:enhance={signIn} class="flex flex-col gap-4">
+      <form
+        method="POST"
+        action={onTheWayBack('?/code', page.url)}
+        use:enhance={signIn}
+        class="flex flex-col gap-4"
+      >
         <div class="flex flex-col gap-2">
           <Label for="code">{m['sign-in-code.code']()}</Label>
           <Input
@@ -89,7 +105,7 @@
         </summary>
         <form
           method="POST"
-          action="?/recoveryCode"
+          action={onTheWayBack('?/recoveryCode', page.url)}
           use:enhance={signIn}
           class="mt-2 flex flex-col gap-4"
         >
@@ -121,7 +137,12 @@
         </form>
       </details>
 
-      <p><a href={resolve('/sign-in')} class="underline">{m['sign-in-code.start-again']()}</a></p>
+      <a
+        href={startAgain}
+        class="flex min-h-11 items-center self-start underline underline-offset-4"
+      >
+        {m['sign-in-code.start-again']()}
+      </a>
     {/if}
   {/if}
 </main>

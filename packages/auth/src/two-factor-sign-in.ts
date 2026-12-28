@@ -1,6 +1,5 @@
 import { createOTP } from '@better-auth/utils/otp';
 import {
-  accounts,
   countAllowed,
   countAttempt,
   forgetCount,
@@ -16,8 +15,15 @@ import { and, eq } from 'drizzle-orm';
 import * as v from 'valibot';
 import { authWithin, type Auth } from './auth';
 import { cookiesFrom, type Cookie } from './cookies';
+import { AccountGone, holdAccount } from './holds';
 import { finishSignIn } from './known-browsers';
-import { recoveryCode, useRecoveryCode, type NewCodes, type UseOptions } from './recovery-codes';
+import {
+  codeHash,
+  recoveryCode,
+  useRecoveryCodeOf,
+  type NewCodes,
+  type UseOptions,
+} from './recovery-codes';
 import type { Client, SignInContext, StartedSession } from './sign-in';
 import { isSuspended } from './suspension';
 import { stepCookie, stepIn, stepOf } from './two-factor-step';
@@ -129,15 +135,6 @@ export async function appSecret(
   if (!row) return null;
   const { secretConfig } = await context.auth.$context;
   return symmetricDecrypt({ key: secretConfig, data: row.secret });
-}
-
-/** Whether the account has two-factor on, so a password alone doesn't sign in to it. */
-export async function twoFactorOn(context: Pick<SignInContext, 'db'>, accountId: string) {
-  const [account] = await context.db
-    .select({ on: accounts.twoFactorEnabled })
-    .from(accounts)
-    .where(eq(accounts.id, accountId));
-  return account?.on ?? false;
 }
 
 /**
@@ -301,9 +298,11 @@ async function withRecoveryCode(
   finish: (auth: Auth, tx: Transaction, code: string) => Promise<Finished>,
   options?: UseOptions,
 ): Promise<(Finished & NewCodes) | { ok: false; error: 'incorrect' | 'last-code' | 'suspended' }> {
+  const hash = await codeHash(accountId, code);
   try {
     return await context.db.transaction(async (tx) => {
-      const spent = await useRecoveryCode({ db: tx }, accountId, code, options);
+      await holdAccount(tx, accountId);
+      const spent = await useRecoveryCodeOf(tx, accountId, hash, options);
       if (!spent.ok) return spent;
       const auth = await authWithin(context.auth, tx);
       const secret = await appSecret({ auth, db: tx }, accountId);
@@ -314,6 +313,7 @@ async function withRecoveryCode(
       return { ...finished, ...spent };
     });
   } catch (error) {
+    if (error instanceof AccountGone) return { ok: false, error: 'incorrect' };
     if (error instanceof PasswordChanged) return error.finished;
     if (error instanceof Suspended) return { ok: false, error: 'suspended' };
     throw error;

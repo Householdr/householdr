@@ -177,19 +177,27 @@ describe('plan generation invariants (ADR-0001 §7, ADR-0004 §4, ADR-0005 §5)'
         household,
         fc.integer({ min: 0, max: weeks - 1 }),
         fc.integer({ min: 0, max: 10 }),
-        ({ calendar, tasks, away }, w, d) => {
+        fc.constantFrom('00:00', '18:00', '22:00', '23:59'),
+        ({ calendar, tasks, away }, w, d, time) => {
           const week = planWeek(first.add({ weeks: w }), calendar);
           const today = week.start.add({ days: d });
           const input = { week: week.start, calendar, tasks, open: [], away };
-          const result = weekOccurrences({ ...input, placedEarlier: new Set(), today });
+          const now = today.toZonedDateTime({ timeZone: calendar.timeZone, plainTime: time });
+          const result = weekOccurrences({
+            ...input,
+            placedEarlier: new Set(),
+            now: now.toInstant(),
+          });
           // Planned while a day left is at home; nothing scheduled on a day gone.
           const left = days(today, Math.max(0, today.until(week.end).days));
           expect(result.planned).toBe(left.some((day) => !isAway(away, day)));
           for (const o of result.occurrences) {
             if (!o.task.startsWith('floating')) expect(before(o.date, today)).toBe(false);
+            // Whatever is planned can still be done.
+            expect(Temporal.ZonedDateTime.compare(o.window.end, now)).toBe(1);
           }
-          // On the week's first day nothing is gone: the week is planned as usual.
-          if (d === 0) {
+          // As the week's first day starts nothing is gone: the week is planned as usual.
+          if (d === 0 && now.equals(now.startOfDay())) {
             const usual = weekOccurrences({ ...input, placedEarlier: new Set() });
             expect(result.occurrences.map((o) => o.id)).toEqual(usual.occurrences.map((o) => o.id));
           }

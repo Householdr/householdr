@@ -2,6 +2,7 @@ import { goto } from '$app/navigation';
 import { resolve } from '$app/paths';
 import { onMount } from 'svelte';
 import { passkeysSupported } from '#lib/hooks/use-passkeys.svelte.js';
+import { answerOf, creationOptionsOf } from '#lib/webauthn-json.js';
 
 /**
  * Why no passkey was added: the endpoints' error codes, the browser made none, the device has one
@@ -35,7 +36,7 @@ export function usePasskeyRecovery() {
   let code = $state('');
   let recoveryCodes = $state.raw<string[] | null>(null);
   let added = $state(false);
-  /** Whether the server asked for a code, also when two-factor went on after the page opened. */
+  /** Whether the server asked for a code, also when the link came to need one after the page opened. */
   let codeAsked = $state(false);
   /**
    * The challenge given, kept while no passkey was made with it, so that trying again needs no other
@@ -92,13 +93,13 @@ export function usePasskeyRecovery() {
           return;
         }
       }
-      const publicKey = PublicKeyCredential.parseCreationOptionsFromJSON(given.options);
+      const publicKey = creationOptionsOf(given.options);
       const credential = await navigator.credentials.create({ publicKey });
       if (!(credential instanceof PublicKeyCredential)) throw new Error('No passkey made.');
       // Once a passkey is sent, its challenge is used up, whatever comes of it.
       given = null;
       sent = true;
-      const response = credential.toJSON() as unknown;
+      const response = answerOf(credential);
       const finished = await post('/reset-password/passkey', { response }, 'unsure');
       if (!finished) return;
       const answer = (await finished.json()) as { recoveryCodes?: string[] };

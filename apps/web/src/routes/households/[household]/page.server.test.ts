@@ -5,9 +5,8 @@ import {
   invite,
   leaveHousehold,
   membership,
-  startHousehold,
 } from '@householdr/application';
-import { keptConsents } from '@householdr/application/testing';
+import { keptConsents, startWithTask } from '@householdr/application/testing';
 import { createAuth } from '@householdr/auth';
 import {
   createTestAccount,
@@ -159,9 +158,11 @@ describe('a household’s page (ADR-0007 §1)', () => {
         },
       ],
       mayAddMembers: false,
+      privacy: null,
       mayLeave: true,
       mayChangeSettings: false,
       mayStart: false,
+      hasTasks: false,
       namedHead: null,
       askedAsHead: null,
       deletion: null,
@@ -193,15 +194,25 @@ describe('a household’s page (ADR-0007 §1)', () => {
     const membership = withTwoFactor(await founded());
     expect(await opened({ flags: { onboarding: true }, membership })).toMatchObject({
       mayAddMembers: true,
+      privacy: null,
     });
+  });
+
+  it('has the privacy policy for a head to pass on, where there is one (ADR-0012 §9)', async () => {
+    const membership = withTwoFactor(await founded());
+    vi.stubEnv('PRIVACY_URL', 'https://householdr.example.org/privacy');
+    expect(await opened({ flags: { onboarding: true }, membership })).toMatchObject({
+      privacy: 'https://householdr.example.org/privacy',
+    });
+    vi.unstubAllEnvs();
   });
 
   it('lets a head start it while in setup, then says when the first plan comes (ADR-0007 §3)', async () => {
     const membership = withTwoFactor(await founded());
     const locals = { flags: { onboarding: true }, membership };
-    expect(await opened(locals)).toMatchObject({ mayStart: true, started: null });
+    expect(await opened(locals)).toMatchObject({ mayStart: true, hasTasks: false, started: null });
     const { db, clock } = test.context;
-    await startHousehold({ db, clock, ...membership }, { when: 'week start' });
+    await startWithTask({ db, clock, ...membership }, 'week start');
     // The test clock reads Thursday 8 October 2026: the first plan is for the week of 12 October,
     // drafted on Saturday 10 October at 00:00 and published on Sunday 11 October at 12:00.
     expect(
@@ -276,7 +287,7 @@ describe('a household’s page (ADR-0007 §1)', () => {
       },
     ]);
     expect(m['household.child-consent']()).toBe(
-      'I have parental responsibility for this child, and I agree to them using Householdr.',
+      'I have parental responsibility for this child, and I want to add a profile for them.',
     );
   });
 

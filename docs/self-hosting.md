@@ -28,7 +28,9 @@ instance stores and for how long is in [ADR-0012](adr/0012-privacy-and-data-prot
 and who receives data in §8. An instance connects out to three parties only: your SMTP provider, the
 browser push services your members' devices use, and Have I Been Pwned for the breached-password
 check (`BREACHED_PASSWORD_CHECK`), which gets the first five characters of a password's hash. Set
-`PRIVACY_URL` to your notice's address, and the app links to it.
+`PRIVACY_URL` to your notice's address, and the app links to it. Heads are asked to pass that link on
+to people they add, who may have no account, so give your notice a section for them: "If someone added
+you".
 
 ## What you need
 
@@ -61,13 +63,15 @@ Every setting is explained in the file itself. With Compose, set at least:
   because they go into a URL, where `@`, `/` or `:` would break it. Compose builds `DATABASE_URL`
   and `MIGRATION_DATABASE_URL` from them, so leave those two lines as they are.
 - **`ORIGIN`**: the address people use, such as `https://householdr.example.org`. Passkeys belong to
-  its host name, so choose it once.
+  its host name, so choose it once. With anything after the host, even a slash, `web` and `worker`
+  don't start.
 - **`SESSION_SECRET`**: generate it with `openssl rand -base64 32`. With fewer than 32 characters,
   `web` and `worker` don't start.
 - **`TOTP_ENCRYPTION_KEYS`** and **`TOTP_ENCRYPTION_KEY_CURRENT`**, for two-factor authentication:
   `1:` followed by a key from `openssl rand -base64 32`, and `1`. With a key of fewer than 43
   characters, `web` doesn't start. Leave both empty for an instance without two-factor: it isn't
-  offered then, and heads secure their account with a passkey. Once someone has two-factor on, keep
+  offered then, and only heads without a password, who sign in with a passkey, can do what heads do.
+  Once someone has two-factor on, keep
   the keys, and a copy of them: see [Backups](#backups). To change one later, see
   [Changing a two-factor key](#changing-a-two-factor-key).
 - **`SMTP_HOST`**, **`SMTP_PORT`**, **`SMTP_USER`**, **`SMTP_PASSWORD`** and **`MAIL_FROM`**.
@@ -94,6 +98,10 @@ Put both lines in `.env`, with `VAPID_SUBJECT` set to an address where push serv
 such as `mailto:admin@example.org`. Keep the same keys for as long as the instance runs, unless the
 private one may have got out: with new keys, push shows as off on every device and nothing arrives
 until its holder turns it on there again.
+
+The app asks people to agree before push goes on for a device, and says through which companies messages
+go and what the risk is ([ADR-0014](adr/0014-notifications-and-reminders.md) §7). Your privacy notice has
+to say the same. Without the keys, push isn't offered.
 
 ## 3. Start it
 
@@ -142,7 +150,8 @@ Then run `docker compose up -d`, and keep a copy of both: see [Backups](#backups
 From then on, the new key encrypts what is saved. What the old key encrypted stays as it is, so keep
 the old key: without it, the codes of everyone who set two-factor up with it can't be checked. A
 member's authenticator app moves to the new key only when they turn two-factor off and on again. A head
-without a passkey adds one first, because they can't turn two-factor off without it.
+without a passkey adds one first, because they can't turn two-factor off without it. While it is off,
+what only heads and guardians can do waits for them.
 
 This counts the accounts that still need each version:
 
@@ -163,7 +172,14 @@ as long as you keep dumps from before that.
 your domain over HTTPS:
 
 ```caddyfile
+{
+	log default {
+		exclude http.log.error http.handlers.reverse_proxy
+	}
+}
+
 householdr.example.org {
+	encode
 	reverse_proxy 127.0.0.1:3000
 }
 ```
@@ -178,6 +194,10 @@ without buffering it, and leave the connection open while something passes at le
 Serve browsers over HTTP/2 or later, as Caddy does: over HTTP/1.1 they allow only a few connections
 to a site at once, which open pages would use up.
 
+The app compresses its scripts and styles, but leaves its pages to your proxy, as `encode` does here.
+Another proxy should compress `text/html` and `application/json`, and leave alone `text/event-stream`
+and what the app already compressed.
+
 The app limits signing in, sending e-mails and making invitations. It doesn't limit requests in
 general: that is up to your proxy, per address
 ([ADR-0031](adr/0031-the-proxy-limits-requests-in-general.md)). Set it up before you open an instance
@@ -186,8 +206,10 @@ to the internet, and count an IPv6 address by its /64 prefix. Caddy can't do it 
 
 The app's logs name a page by its route, never by its address, and leave out the page someone came
 from. If your proxy keeps an access log, keep neither the full address nor the `Referer` header in
-it ([ADR-0012](adr/0012-privacy-and-data-protection.md) §2). Some pages take a head's answers in
-their address, such as whether the home has children, and tell them that the answers aren't kept.
+it ([ADR-0012](adr/0012-privacy-and-data-protection.md) §2). Caddy's error log would keep addresses
+too, so the first block of this `Caddyfile` leaves those lines out; do the same with another proxy's.
+Some pages take a head's answers in their address, such as whether the home has children, and tell
+them that the answers aren't kept.
 
 ## Suspending an account
 
@@ -212,6 +234,10 @@ until a year after the suspension ended.
 - **`paused`**: nobody is left who can run the household, so nothing is planned or sent for it until
   you lift the suspension.
 - **`only guardian of`**: profiles of children without another guardian.
+
+For `misuse`, write to the account's address yourself, as the app sends it nothing: what happened, which
+rule it is about, how long it lasts and how to object, never who reported it. After a take-over or lost
+access, send nothing ([ADR-0039](adr/0039-what-our-policies-promise.md) §4).
 
 `suspend`, `lift` and `invite-head` take the account by its address, with `--email`, or by its id, with
 `--account <id>`. `suspend` prints the id, and the list of suspensions below shows it. An address can
@@ -297,6 +323,52 @@ account get one, a day later: that the household has closed, not who closed it o
 
 The file holds everything about the account. Hand it over in a way only they can open, not by e-mail
 to the account's address, and then delete it.
+
+## Deleting the profile of someone without an account
+
+Someone in a household may have no account: a head added them without one, or their account was
+unlinked or deleted. If they object to their profile, you can delete it
+([ADR-0012](adr/0012-privacy-and-data-protection.md) §6). So can a head in the app, if it never had an
+account. Do it once you are certain who asks, within a month. For a child, a guardian asks. Until you
+are certain, don't say whether there is a profile.
+
+Ask for the name they go by in the household and the e-mail address of a member who has an account.
+This lists the profiles that could be theirs, former members' included:
+
+```sh
+docker compose exec postgres psql --username postgres --dbname householdr --command "
+  select m.household_id as household, m.id as member, m.name, m.role, m.left_at, m.had_account
+  from members m join members other on other.household_id = m.household_id
+  join auth.accounts a on a.id = other.account_id
+  where a.email = 'person@example.org' and m.name ilike '%Sam%'
+  and m.name <> '' and m.account_id is null and m.former_account_id is null"
+```
+
+This only shows what deleting it would do, in ids and counts:
+
+```sh
+docker compose exec worker /nodejs/bin/node build/operator.js delete-profile --household <id> --member <id>
+```
+
+- **`had an account before`**: a head may have unlinked it, for instance because the wrong person had
+  accepted the invitation. So having had the account isn't enough. Be as sure as you can that you are
+  talking to the person the profile is about: by something only they know, and by the address of that
+  account. Its holder got an e-mail when it was unlinked. The app doesn't keep which account it was.
+- **`Consent records kept for a year`**: the proof that a guardian agreed to the use of a child's data,
+  with the child's name and birth date.
+- **`Guardians with a say`**: the accounts of a child's guardians. If one of them may disagree with
+  whoever asks, settle that first: the command doesn't
+  ([ADR-0029](adr/0029-guardians-approve-changes-to-a-childs-profile.md)).
+
+Tell the person that first, and that it can't be undone. Add `--confirm` to do it. They are no longer in
+the household, and their name is gone from it. What they did stays as a former member's, because the
+others' balances depend on it. If they were still a member, the heads see in the app that a membership
+ended, not why. Nobody gets an e-mail about it, so tell them when it is done.
+
+It refuses a profile that an account is linked to (`has-account`), also a former member's whose account
+is still there. Its holder does this in the app: they leave the household,
+choose to show as “Former member” or delete their account. When
+the account is suspended, use `leave` or `delete`, [as above](#suspending-an-account).
 
 ## Signing everyone out
 
@@ -420,7 +492,14 @@ that the restore below starts the old version.
 The database holds everything. A dump while the instance runs:
 
 ```sh
-docker compose exec -T postgres pg_dump --username postgres --format custom householdr > householdr.dump
+(umask 077 && docker compose exec -T postgres pg_dump --username postgres --format custom householdr > "householdr-$(date +%F).dump")
+```
+
+It gets the date in its name, and only you can read the file. Check right away that the whole dump can
+be read, which changes nothing:
+
+```sh
+docker compose exec -T postgres pg_restore --file /dev/null < householdr-YYYY-MM-DD.dump && echo "The dump can be read."
 ```
 
 Keep dumps somewhere other than the server, and as private as the instance: they contain every
@@ -433,15 +512,21 @@ two-factor on then can't sign in with their password until the keys are back, an
 code to choose a new one with a reset link. A passkey still signs them in, and can turn two-factor
 off.
 
-Restoring replaces the whole database with the one in the dump, tables a newer release added
-included. These commands stop the app and the worker first, so nothing is connected to it, and
-start everything again only if the restore succeeded. Before that, they forget the warnings that an
+To move to another server, set it up there with the same two-factor keys in `.env`, while the database
+passwords may be new, start it with `docker compose up -d`, and restore a dump as below.
+
+**Restoring first removes the database that is there**, tables a newer release added included, then
+makes the one in the dump. So these commands first read the whole dump, and change nothing if that
+fails. Then they stop the app and the worker, so nothing is connected to the database, and start
+everything again only if the restore succeeded. Before that, they forget the warnings that an
 account or household is deleted because nobody used it: someone may have come back since the dump.
-Whoever is still away is warned again, with 30 new days:
+Whoever is still away is warned again, with 30 new days. Fill in the name of your dump:
 
 ```sh
-docker compose stop web worker &&
-  docker compose exec -T postgres pg_restore --username postgres --dbname postgres --clean --if-exists --create --exit-on-error < householdr.dump &&
+dump=householdr-YYYY-MM-DD.dump
+docker compose exec -T postgres pg_restore --file /dev/null < "$dump" &&
+  docker compose stop web worker &&
+  docker compose exec -T postgres pg_restore --username postgres --dbname postgres --clean --if-exists --create --exit-on-error < "$dump" &&
   docker compose exec -T postgres psql --username postgres --dbname householdr --set ON_ERROR_STOP=1 --command '
     do $$ begin
       update auth.accounts set warning_queued_on = null, deletion_day = null;
@@ -452,9 +537,12 @@ docker compose stop web worker &&
   docker compose up -d
 ```
 
-If the restore fails, it stops at the first error and leaves the database half restored, so `web`
-and `worker` stay stopped. Fix the cause, such as a damaged or incomplete dump, and run the same
-commands again: the restore drops the database and creates it anew each time.
+If it doesn't end with `web` and `worker` started, the restore failed. Once it has begun, it stops at
+the first error and leaves the database half restored, so `web` and `worker` stay stopped. Fix the
+cause, such as a damaged or incomplete dump, and run the same commands again: the restore drops the
+database and creates it anew each time.
 
 A dump also brings back the sessions that were in it: after restoring one from before you
-[signed everyone out](#signing-everyone-out), do that again.
+[signed everyone out](#signing-everyone-out), do that again. The same goes for what you did by hand
+since the dump, such as suspending or deleting an account or changing who guards a child: go through
+your notes.

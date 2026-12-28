@@ -70,7 +70,11 @@ export {
 } from './households/restore-household';
 export { stepDown, stepDownOptions } from './households/step-down';
 export { correctProfile, profileToCorrect } from './households/correct-profile';
-export { deleteProfile, profileToDelete } from './households/delete-profile';
+export {
+  deleteProfile,
+  deleteProfileByOperator,
+  profileToDelete,
+} from './households/delete-profile';
 export {
   resumeInHouseholds,
   suspendInHouseholds,
@@ -163,6 +167,8 @@ export {
   type PreferencesField,
   type SavedPreferences,
 } from './notifications/preferences';
+export { accountCode } from './households/sign-in-methods';
+export type { CodeBeside } from '@householdr/domain';
 export { recoveryWait, recoveryWaitTime, type RecoveryWaits } from './accounts/recovery-wait';
 export { accountNamed, isAccountNamed } from './accounts/named-account';
 export { accountDetailsOf, changeAccountName, type AccountDetails } from './accounts/details';

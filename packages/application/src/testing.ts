@@ -7,10 +7,12 @@ import {
   tasks,
   type Database,
 } from '@householdr/db';
-import type { CatalogueArea, TemplateKey } from '@householdr/domain';
+import type { CatalogueArea, StartChoice, TemplateKey } from '@householdr/domain';
 import { eq, sql } from 'drizzle-orm';
 import { defaultFlags } from './flags/values';
 import type { FlagKey } from './flags/registry';
+import type { HouseholdContext } from './households/membership';
+import { startHousehold } from './households/start-household';
 import type {
   Clock,
   Flags,
@@ -23,6 +25,7 @@ import type {
   PushOutcome,
   PushTarget,
 } from './ports';
+import { addTask } from './tasks/add-task';
 
 export { makeGrownAdultsIn } from './households/coming-of-age';
 
@@ -200,4 +203,12 @@ export async function lockWaits(db: Database): Promise<number> {
     where datname = current_database() and cardinality(pg_blocking_pids(pid)) > 0`,
   );
   return rows.length;
+}
+
+/** Starts the household with one weekly task, which it needs to start (ADR-0007 §2, clarification). */
+export async function startWithTask(context: HouseholdContext, when: StartChoice) {
+  const task = { name: 'Oven', duration: 30, frequency: 'weekly', onMiss: 'roll over' };
+  const added = await addTask(context, task);
+  if (!added.ok) throw new Error(`No task: ${added.error}`);
+  return startHousehold(context, { when });
 }

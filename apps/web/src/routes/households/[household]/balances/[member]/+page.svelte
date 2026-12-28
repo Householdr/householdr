@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { enhance } from '$app/forms';
   import { resolve } from '$app/paths';
   import type { Attachment } from 'svelte/attachments';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
@@ -9,6 +8,7 @@
   import { Label } from '#lib/components/ui/label/index.js';
   import { balancePoints } from '#lib/balance-points.js';
   import { correctionReasonWords } from '#lib/correction-reasons.js';
+  import { enhance } from '#lib/enhance.js';
   import { m } from '#lib/paraglide/messages.js';
   import type { CorrectionField } from '@householdr/application';
   import type { PageProps } from './$types';

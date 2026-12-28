@@ -45,7 +45,7 @@ export async function emptyProfile(
   const role = row.role === 'child' ? 'adult' : row.role;
   await tx
     .update(members)
-    .set({ name: '', role, birthDate: null, version: nextVersion(members) })
+    .set({ name: '', showsName: false, role, birthDate: null, version: nextVersion(members) })
     .where(eq(members.id, row.id));
   await tx.delete(profileGuardians).where(eq(profileGuardians.memberId, row.id));
   await tx.delete(notifications).where(eq(notifications.memberId, row.id));

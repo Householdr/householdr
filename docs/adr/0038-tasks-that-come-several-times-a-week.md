@@ -1,10 +1,13 @@
 # ADR-0038: Tasks that come several times a week belong to their days
 
-- **Status:** Draft
+- **Status:** Accepted (2026-12-28, Jens)
 - **Date:** 2026-12-25
 - **Deciders:** Jens
 - **Related:** [ADR-0004](0004-recurrence-schedules.md) (when a task can be done),
   [ADR-0005](0005-membership-and-availability.md) (who is available)
+- **Supersedes:** in [ADR-0004](0004-recurrence-schedules.md) §4, that a flexible task can always be
+  done any time in its plan week, and in §3 (clarification of 2026-10-13) the same for an advanced
+  schedule, for a task that comes more than once in that week
 
 ## Context
 
@@ -43,6 +46,9 @@ before the first date belong to none. One-off, "since last done" and floating ta
 - **What moves with "I can't today":** a task they can't do in what is left of its days (ADR-0005 §3).
 - **What the household's time away skips:** a task whose days all fall in it (ADR-0005 §5).
 
+If a daily task is linked to a weekly one (ADR-0001 §7), one person gets all of that week, and has to be
+there on each of those days. If nobody is, it all stays unassigned until a head gives it to someone.
+
 ### 3. What they don't decide
 
 - **When it can be ticked off.** Yesterday's dishes can still be marked done this morning, and swapped,
@@ -68,14 +74,6 @@ before the first date belong to none. One-off, "since last done" and floating ta
   the hour matters, the task needs set times.
 - An offer to swap one of today's daily tasks is e-mailed the same day, as the next morning would be
   too late (ADR-0014 §5).
-- It amends [ADR-0004](0004-recurrence-schedules.md) §4 (flexible tasks) and §3 (the clarification of
-  2026-10-13 on advanced schedules). The other ADRs named here stay as they are.
+- The other ADRs named here stay as they are.
 - It counts from the next draft. Plans already made and stored data don't change.
 - Building it is one small pull request behind a release flag.
-
-## Open questions
-
-- If a daily task is linked to a weekly one
-  ([ADR-0001](0001-domain-model-and-weekly-allocation.md) §7), one person gets all of that week, and
-  now has to be there on each of those days. If nobody is, it all stays unassigned until a head gives
-  it to someone. Is that all right? Proposed: yes. Such links are rare, and heads see it in the draft.

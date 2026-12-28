@@ -603,7 +603,7 @@ describe('the notification that something waits (ADR-0014 §2, clarification)', 
           .select()
           .from(notifications)
           .where(eq(notifications.kind, 'completion.waiting'));
-        return (await closedQuestions(tx, rows)).size;
+        return (await closedQuestions(tx, rows, h.clock.now())).size;
       });
     for (const completion of completions) {
       expect(await closed()).toBe(0);
@@ -634,6 +634,7 @@ describe('the notification that something waits (ADR-0014 §2, clarification)', 
       closedQuestions(
         tx,
         await tx.select().from(notifications).where(eq(notifications.kind, 'completion.waiting')),
+        h.clock.now(),
       ),
     );
     expect(await told(h)).toHaveLength(1);
