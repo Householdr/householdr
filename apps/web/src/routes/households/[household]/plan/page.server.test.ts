@@ -125,6 +125,7 @@ describe('a household’s plan page (ADR-0006 §2)', () => {
     const membership = await drafted();
     expect(await opened({ membership })).toEqual({
       live: ['completion', 'plan', 'draft', 'household'],
+      runOut: [],
       household: 'Ash Lane',
       timeZone: 'Europe/Brussels',
       thisWeek: null,
@@ -752,5 +753,25 @@ describe('how a task was, after doing it (ADR-0003 §3b)', () => {
     const profile = { ...head, member: { ...head.member, hasAccount: false } };
     expect(await send('feedback', { membership: profile }, {})).toBe(403);
     expect(await send('feedback', { membership: null }, {})).toBe(404);
+  });
+});
+
+describe('tasks that run out of dates (ADR-0042 §3)', () => {
+  it('names them for a head, with their last date', async () => {
+    const membership = await founded();
+    const { db, clock } = test.context;
+    const task = await addTask(
+      { db, clock, ...membership },
+      {
+        ...{ name: 'Put the PMD bin out', duration: 5, onMiss: 'roll over', frequency: 'advanced' },
+        ...{ rules: [], extraDates: ['2026-10-20', '2026-10-13'], exceptionDates: [] },
+      },
+    );
+    if (!task.ok) throw new Error(`No task: ${task.error}`);
+    const name = 'Put the PMD bin out';
+    expect(await opened({ membership })).toMatchObject({
+      runOut: [{ task: { id: task.taskId, name }, names: [name], last: '2026-10-20' }],
+    });
+    expect(await opened({ membership: asAdult(membership) })).toMatchObject({ runOut: [] });
   });
 });

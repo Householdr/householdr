@@ -73,10 +73,9 @@ const outcome = async <T>(run: () => T | Promise<T>) => {
 
 type Founded = Awaited<ReturnType<typeof founded>>;
 
-/** What the page of the recycling answers `call`, with the flag and as a head unless told otherwise. */
-const event = (h: Founded, { task = h.bin, search = '', flag = true, role = 'head' } = {}) => ({
+/** What the page of the recycling answers `call`, as a head unless told otherwise. */
+const event = (h: Founded, { task = h.bin, search = '', role = 'head' } = {}) => ({
   locals: {
-    flags: { 'dates-from-file': flag },
     membership: { ...h.membership, member: { ...h.membership.member, role } },
   },
   params: { household: h.membership.householdId, task },
@@ -134,7 +133,7 @@ const taskOf = async (h: Founded) => {
 };
 
 describe('the dates of a calendar file (ADR-0042 §1)', () => {
-  it('is there with the flag, for heads, and for a task of the household', async () => {
+  it('is there for heads, and for a task of the household', async () => {
     const h = await founded();
     expect(await opened(h)).toEqual({
       household: 'Ash Lane',
@@ -143,7 +142,6 @@ describe('the dates of a calendar file (ADR-0042 §1)', () => {
     });
     expect(await opened(h, { search: '?from=setup' })).toMatchObject({ setup: true });
     const refused = [
-      [{ flag: false }, 404],
       [{ role: 'adult' }, 403],
       [{ task: crypto.randomUUID() }, 404],
       [{ task: (await founded()).bin }, 404],
