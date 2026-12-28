@@ -291,3 +291,13 @@ export async function plannedHousehold(
 }
 
 export type PlannedHousehold = Awaited<ReturnType<typeof plannedHousehold>>;
+
+/**
+ * Closes the households `opened` for a test once it is done, and forgets them: the jobs visit every
+ * open household, so each later test in the file would wait for them all.
+ */
+export async function closeHouseholds(opened: PlannedHousehold[]) {
+  for (const h of opened.splice(0)) {
+    await h.inIt((tx) => tx.update(households).set({ closedAt: new Date() }));
+  }
+}

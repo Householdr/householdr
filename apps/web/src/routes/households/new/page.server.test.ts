@@ -39,8 +39,13 @@ const outcome = async (work: () => unknown) => {
     throw thrown;
   }
 };
-const opened = (locals: object) =>
-  outcome(() => load({ locals } as unknown as Parameters<typeof load>[0]));
+/** Opens the page, on a browser where `language` was chosen before signing in, if given. */
+const opened = (locals: object, language?: string) => {
+  const cookies = {
+    get: (name: string) => (name === '__Host-householdr.language' ? language : undefined),
+  };
+  return outcome(() => load({ cookies, locals } as unknown as Parameters<typeof load>[0]));
+};
 const sent = (
   locals: object,
   fields: Record<string, string>,
@@ -83,6 +88,18 @@ describe('starting a household with an account (ADR-0018 §4)', () => {
     expect(again.form.key).not.toBe(page.form.key);
     expect(await sent(locals, { ...fields, name: 'Ash Lane' }, again.form.key)).not.toBe(landed);
     expect((await mine()).map(({ name }) => name).sort()).toEqual(['Ash Lane', 'Birch Court']);
+  });
+
+  it('starts with the account’s language, once a language can be chosen (ADR-0016 §2, CODE-20)', async () => {
+    const locals = await signedIn();
+    const inDutch = { ...locals, session: { ...locals.session, culture: 'nl-BE' } };
+    const flags = { ...locals.flags, 'choose-language': true };
+    // Also where someone chose another before signing in, on this browser.
+    expect(await opened({ ...inDutch, flags }, 'en')).toMatchObject({
+      languages: ['en', 'nl'],
+      chosenLanguage: 'nl',
+    });
+    expect(await opened(inDutch, 'nl')).toMatchObject({ languages: ['en'], chosenLanguage: null });
   });
 
   it('keeps what was entered when it is refused (UI-10)', async () => {
