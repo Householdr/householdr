@@ -1,5 +1,4 @@
 import type { Flags } from '@householdr/application';
-import type { Actions } from '@sveltejs/kit';
 import { describe, expect, it, vi } from 'vitest';
 import { actions as accountDelete } from '../../routes/account/delete/+page.server';
 import { actions as availability } from '../../routes/households/[household]/availability/+page.server';
@@ -40,7 +39,7 @@ vi.mock('@householdr/auth', async (original) => ({
 }));
 vi.mock('#lib/server/auth.js', () => ({ authContext: () => Promise.resolve({}) }));
 
-const routes: [string, Actions[string] | undefined][] = [
+const routes: [string, (event: never) => Promise<unknown>][] = [
   ['drafting a plan again', plan.redraft],
   ['starting', start.default],
   ['“I can’t today”', availability.unavailable],
@@ -61,9 +60,7 @@ describe('the request’s flags', () => {
       params: { household: 'household', member: 'member' },
       request: new Request('http://localhost', { method: 'POST', body: new FormData() }),
     };
-    const called: unknown = await Promise.resolve(action?.(event as never)).catch(
-      (error: unknown) => error,
-    );
+    const called: unknown = await action(event as never).catch((error: unknown) => error);
     if (!(called instanceof Called)) throw new Error('No use case was called.');
     expect(called.context.flags?.isOn('tasks-own-days')).toBe(true);
     expect(called.context.flags?.isOn('sign-in')).toBe(true);
