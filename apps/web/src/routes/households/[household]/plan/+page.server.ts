@@ -120,11 +120,7 @@ export const load = (async ({ locals }) => {
     thisWeek: weekData(result.thisWeek, approval),
     nextWeek: weekData(result.nextWeek, approval),
     mayPublish: result.mayPublish,
-    // Withdrawing one shows only once that is released (CODE-20).
-    swaps: result.swaps.map((swap) => ({
-      ...swap,
-      mayWithdraw: swap.mayWithdraw && locals.flags['withdraw-swap'],
-    })),
+    swaps: result.swaps,
     // From the plan, as from the tasks page.
     mayAddOneOffs: result.mayAddOneOffs,
     you: context.member.id,
@@ -282,7 +278,6 @@ export const actions = {
 
   // Withdraws a swap nobody answered yet, for whoever proposed it (ADR-0002 §5, clarification).
   withdraw: async ({ locals, request }) => {
-    if (!locals.flags['withdraw-swap']) error(404);
     const context = await householdContext(locals);
     const swap = field(await request.formData(), 'swap');
     const result = await withdrawSwap(context, { swap });
