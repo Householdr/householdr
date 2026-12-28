@@ -14,7 +14,7 @@ import * as v from 'valibot';
 import { householdAccess } from '../households/membership';
 import { ownDaysIn } from '../plans/own-days';
 import { viewPlan, type PlannedAssignment, type WeekPlan } from '../plans/view-plan';
-import type { Clock, Flags } from '../ports';
+import type { Clock } from '../ports';
 import type { TaskName } from '../tasks/task-name';
 import { isChildAnywhere } from './child-account';
 
@@ -63,12 +63,12 @@ export type CalendarEntry = {
  * Being fetched isn't using the account or opening a household (§2).
  */
 export async function ownCalendar(
-  context: { db: Database; clock: Clock; flags?: Flags },
+  context: { db: Database; clock: Clock },
   token: unknown,
 ): Promise<{ culture: string; entries: CalendarEntry[] } | null> {
   const parsed = v.safeParse(calendarToken, token);
   if (!parsed.success) return null;
-  const { db, clock, flags } = context;
+  const { db, clock } = context;
   const [holder] = await db
     .select({ id: accounts.id, culture: accounts.culture })
     .from(calendarAddresses)
@@ -86,7 +86,7 @@ export async function ownCalendar(
     const member = await householdAccess(context, holder.id, householdId, { opens: false });
     // It closed, or they became a child in it, since it was looked at.
     if (!member || member === 'paused' || member.role === 'child') continue;
-    const seen = await viewPlan({ db, clock, flags, householdId, member });
+    const seen = await viewPlan({ db, clock, householdId, member });
     if (!seen.ok) continue;
     const weeks = [];
     for (const week of [seen.thisWeek, seen.nextWeek]) {

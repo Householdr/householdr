@@ -54,7 +54,6 @@ const on = {
   'calendar-address': false,
   'choose-language': false,
   'do-ahead': false,
-  'household-of-one': false,
 };
 let next = 0;
 

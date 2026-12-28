@@ -2,6 +2,7 @@ import {
   activityLog,
   completionCredits,
   completions,
+  ledgerEntries,
   members,
   taskConstraints,
   type Database,
@@ -9,11 +10,11 @@ import {
 import { testDatabase } from '@householdr/db/testing';
 import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { settlePlanWeek } from '../ledger/settle-plan-week';
 import { draftPlan } from '../plans/draft-plan';
 import { publishPlan } from '../plans/publish-plan';
 import { plannedHousehold } from '../plans/testing';
 import { viewPlan } from '../plans/view-plan';
-import { settableFlags } from '../testing';
 import { completeAhead, viewAhead } from './complete-ahead';
 import { undoCompletion } from './undo-completion';
 
@@ -102,6 +103,51 @@ describe('completeAhead (ADR-0002 §4, clarification)', () => {
     expect(
       await completeAhead(h.adult, { task: h.vacuum, ...next, doers: [crypto.randomUUID()] }),
     ).toEqual({ ok: false, error: 'not-found' });
+  });
+
+  it('is settled with the week it is done in, and not with its own (ADR-0040 §2)', async () => {
+    const h = await household();
+    await h.doEverything(week1);
+    await make(h, week2, true);
+    await ahead(h);
+    h.clock.advance({ hours: 7 * 24 });
+    const settled = async (week: string) => {
+      expect(await settlePlanWeek(h.scheduler, { week })).toEqual({ ok: true, settled: true });
+      const rows = await h.inIt((tx) =>
+        tx
+          .select({ member: ledgerEntries.memberId, change: ledgerEntries.change })
+          .from(ledgerEntries)
+          .where(eq(ledgerEntries.week, week)),
+      );
+      return Object.fromEntries(rows.map(({ member, change }) => [member, Math.round(change)]));
+    };
+    // Robin and Alex each did 30 points that week, and nobody did anything in the next.
+    expect(await settled(week1)).toEqual({ [h.robin]: 0, [h.alex]: 0 });
+    h.clock.advance({ hours: 7 * 24 });
+    expect(await settled(week2)).toEqual({ [h.robin]: 0, [h.alex]: 0 });
+  });
+
+  it('gives nothing to a member of another household (SEC-7)', async () => {
+    const [h, other] = [await household(), await household()];
+    await h.doEverything(week1);
+    await other.doEverything(week1);
+    const theirs = await ahead(other);
+    expect(await completeAhead(h.head, { task: other.vacuum, ...next })).toEqual({
+      ok: false,
+      error: 'not-next',
+    });
+    expect(await completeAhead(h.head, { task: h.vacuum, ...next, doers: [other.alex] })).toEqual({
+      ok: false,
+      error: 'not-found',
+    });
+    expect(await undoCompletion(h.head, { completion: theirs })).toEqual({
+      ok: false,
+      error: 'not-found',
+    });
+    const seen = await viewAhead(h.head);
+    if (!seen.ok) throw new Error(seen.error);
+    expect(seen.tasks.map(({ id }) => id).toSorted()).toEqual([h.vacuum, h.windows].toSorted());
+    expect(seen.members.map(({ id }) => id).toSorted()).toEqual([h.robin, h.alex].toSorted());
   });
 
   it('changes nothing when sent again, and tells anyone else who did it', async () => {
@@ -211,8 +257,7 @@ describe('completeAhead (ADR-0002 §4, clarification)', () => {
         constraint: 'excluded',
       });
     });
-    const alone = { ...h.head, flags: settableFlags({ 'household-of-one': true }) };
-    expect(await completeAhead(alone, { task: h.vacuum, ...next })).toMatchObject({ ok: true });
+    expect(await completeAhead(h.head, { task: h.vacuum, ...next })).toMatchObject({ ok: true });
   });
 });
 

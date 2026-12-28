@@ -3,6 +3,7 @@ import {
   inHousehold,
   members,
   occurrences,
+  plans,
   tasks,
   type Transaction,
 } from '@householdr/db';
@@ -64,13 +65,15 @@ async function timesAhead(tx: Transaction, planning: Planning, now: Temporal.Ins
     })
     .from(assignments)
     .innerJoin(occurrences, eq(occurrences.id, assignments.occurrenceId))
+    .innerJoin(plans, eq(plans.id, assignments.planId))
     .where(
       and(
         eq(occurrences.status, 'open'),
         inArray(assignments.planId, [planId, ...later.map(({ plan }) => plan.id)]),
       ),
     )
-    .orderBy(occurrences.date);
+    // One can be in two weeks' plans, where it is carried over: then as the first of them has it.
+    .orderBy(occurrences.date, plans.weekStart);
   const thisWeeks = new Set(open.filter((row) => row.planId === planId).map((row) => row.taskId));
   const zoned = (at: Date) =>
     Temporal.Instant.fromEpochMilliseconds(at.getTime()).toZonedDateTimeISO(calendar.timeZone);
@@ -87,7 +90,7 @@ async function timesAhead(tx: Transaction, planning: Planning, now: Temporal.Ins
       ),
     );
   const taken = Map.groupBy(stored, (row) => row.taskId);
-  const away = await awayPeriodsOf(tx, { only: await onlyMemberOf(tx, planning.flags) });
+  const away = await awayPeriodsOf(tx, { only: await onlyMemberOf(tx) });
   for (const { task } of await tasksOf(tx, calendar.timeZone)) {
     if (thisWeeks.has(task.id)) continue;
     const held = open.find((row) => row.taskId === task.id);
@@ -140,7 +143,7 @@ export async function viewAhead(context: HouseholdContext): Promise<ViewAheadRes
     return { ok: false, error: 'not-allowed' };
   }
   return inHousehold(context.db, context.householdId, async (tx) => {
-    const planning = await planningOf(tx, { flags: context.flags });
+    const planning = await planningOf(tx);
     const { planId, times } = await timesAhead(tx, planning, context.clock.now());
     const names = await tx
       .select({ id: tasks.id, name: tasks.name, template: tasks.template })
@@ -208,7 +211,7 @@ export async function completeAhead(
   return inHousehold(context.db, householdId, async (tx): Promise<CompleteAheadResult> => {
     // As drafting and settling lock it, so that neither misses it, and of two at once the second
     // finds it done.
-    const planning = await planningOf(tx, { lock: true, flags: context.flags });
+    const planning = await planningOf(tx, { lock: true });
     const doers = await membersOf(tx, doerIds);
     if (doers.length !== doerIds.length) return { ok: false, error: 'not-found' };
     if (!doers.every((member) => can(actor, { action: 'completion.log', member }))) {

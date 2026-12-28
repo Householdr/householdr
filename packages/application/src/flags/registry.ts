@@ -112,13 +112,6 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
-  'household-of-one': {
-    kind: 'release',
-    description:
-      'In a household with one member, everything about dividing work is left out and doesn’t count (ADR-0036).',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
 } as const satisfies Record<string, Flag>;
 
 export type FlagKey = keyof typeof flags;

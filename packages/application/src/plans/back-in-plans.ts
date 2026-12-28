@@ -34,7 +34,7 @@ export async function backInPlans(
   const task = (await tasksOf(tx, calendar.timeZone)).find((t) => t.task.id === row.taskId)?.task;
   if (task && task.recurrence.kind !== 'sinceLastDone') {
     const id = occurrenceId(row.taskId, Temporal.PlainDate.from(row.date));
-    const only = await onlyMemberOf(tx, planning.flags);
+    const only = await onlyMemberOf(tx);
     const today = householdDate(now, calendar.timeZone);
     for (const { plan, week } of await plansFrom(tx, today)) {
       const begun = Temporal.PlainDate.compare(week.start, today) <= 0;
