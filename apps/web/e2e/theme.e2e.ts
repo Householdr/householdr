@@ -43,7 +43,7 @@ for (const javaScriptEnabled of [true, false]) {
       account,
     }) => {
       await page.emulateMedia({ colorScheme: 'light' });
-      await signIn(page, account, '/account');
+      await signIn(page, account);
       await page.goto('/account');
       await expect(
         choice(page).getByRole('radio', { name: 'As set on this device' }),
