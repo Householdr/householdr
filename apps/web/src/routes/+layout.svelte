@@ -22,6 +22,11 @@
   useLanguage();
   const forms = useOfflineForms();
   const menu = useMenu();
+  // A new access key shows only once, and the notice's button or link would take it away, so the notice
+  // waits for the next page.
+  const madeKey = $derived(
+    Boolean((page.form as { key?: { secret?: string } } | null)?.key?.secret),
+  );
 </script>
 
 <svelte:head>
@@ -40,8 +45,7 @@
     <TakeOverEnded />
   {/if}
 
-  <!-- Not beside a new key, which its button or link would take away for good: it shows only once. -->
-  {#if !page.error && !page.form?.key?.secret && data.newKeys.length > 0}
+  {#if !page.error && !madeKey && data.newKeys.length > 0}
     <NewAccessKeys keys={data.newKeys} />
   {/if}
 
