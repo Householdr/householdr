@@ -85,7 +85,7 @@ describe('What’s new (ADR-0032)', () => {
 
   it('has neither page nor link for a child', async () => {
     const { householdId } = await founded();
-    const mia = await addTestChild(test.context.auth, test.context.db, householdId);
+    const mia = await addTestChild(test.context.db, householdId);
     expect(await opened(mia)).toBe(404);
     expect(await linked(mia, householdId)).toBeNull();
   });

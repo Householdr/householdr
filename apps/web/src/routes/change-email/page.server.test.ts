@@ -1,18 +1,20 @@
 import { type JobQueue } from '@householdr/application';
-import { recordingLogger } from '@householdr/application/testing';
+import { managedTestAccount, recordingLogger } from '@householdr/application/testing';
 import {
   currentSession,
   prepareAccountEmail,
   requestEmailChange,
+  requestTakeOver,
   signInWithPassword,
 } from '@householdr/auth';
 import {
   createTestAccount,
   testPasswordFactor,
+  testSessionOf,
   testSignInContext,
   startTestQueue,
 } from '@householdr/auth/testing';
-import { isActionFailure, isHttpError } from '@sveltejs/kit';
+import { isActionFailure, isHttpError, isRedirect } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { actions, load } from './+page.server';
 
@@ -21,7 +23,8 @@ import { actions, load } from './+page.server';
 
 let test: Awaited<ReturnType<typeof testSignInContext>>;
 let queue: JobQueue;
-const context = () => ({ ...test.context, queue, logger: recordingLogger() });
+let terms: { url: string; version: string } | null = null;
+const context = () => ({ ...test.context, queue, logger: recordingLogger(), terms });
 vi.mock('#lib/server/auth.js', () => ({ authContext: () => Promise.resolve(context()) }));
 
 beforeAll(async () => {
@@ -78,16 +81,19 @@ const addressOf = async (id: string) =>
     )
   ).rows[0]?.email;
 
-const cookiesWith = (token: string | undefined, remove = vi.fn()) => ({
+const cookiesWith = (token: string | undefined, remove = vi.fn(), set = vi.fn()) => ({
   get: (name: string) => (name === cookie ? token : undefined),
   delete: remove,
+  set,
 });
 
-const opened = async (token: string | undefined, session: Session | null) => {
+const on = { 'children-accounts': true, 'password-reset': true };
+
+const opened = async (token: string | undefined, session: Session | null, flags = on) => {
   try {
     return {
       returned: await load({
-        locals: { session },
+        locals: { session, flags },
         cookies: cookiesWith(token),
       } as unknown as Parameters<typeof load>[0]),
     };
@@ -96,23 +102,36 @@ const opened = async (token: string | undefined, session: Session | null) => {
   }
 };
 
-const confirmed = async (token: string | undefined, session: Session | null) => {
+const confirmed = async (
+  token: string | undefined,
+  session: Session | null,
+  flags = on,
+  sent: Record<string, string> = {},
+) => {
   const remove = vi.fn();
+  const set = vi.fn();
   const event = {
-    locals: { session },
-    cookies: cookiesWith(token, remove),
+    locals: { session, flags },
+    request: { formData: () => Promise.resolve(new Map(Object.entries(sent))) },
+    cookies: cookiesWith(token, remove, set),
   } as unknown as Parameters<typeof actions.default>[0];
   try {
-    return { returned: await actions.default(event), remove };
+    return { returned: await actions.default(event), remove, set };
   } catch (thrown) {
-    return { thrown, remove };
+    return { thrown, remove, set };
   }
 };
 
 describe('the page that confirms a new address (ADR-0010 §1, §2)', () => {
   it('shows the new address while the link works, and changes nothing just by opening', async () => {
     const { id, session, to, token } = await linked();
-    expect((await opened(token, session)).returned).toEqual({ address: to, otherAccount: false });
+    expect((await opened(token, session)).returned).toEqual({
+      address: to,
+      otherAccount: false,
+      managed: false,
+      guarded: false,
+      terms: null,
+    });
     expect(await addressOf(id)).not.toBe(to);
   });
 
@@ -124,7 +143,13 @@ describe('the page that confirms a new address (ADR-0010 §1, §2)', () => {
     expect(await addressOf(id)).toBe(to);
     const again = (await confirmed(token, session)).returned;
     expect(isActionFailure(again) && again.data).toEqual({ error: 'expired' });
-    expect((await opened(token, session)).returned).toEqual({ address: null, otherAccount: false });
+    expect((await opened(token, session)).returned).toEqual({
+      address: null,
+      otherAccount: false,
+      managed: false,
+      guarded: false,
+      terms: null,
+    });
   });
 
   it('says a link that isn’t one no longer works', async () => {
@@ -132,6 +157,9 @@ describe('the page that confirms a new address (ADR-0010 §1, §2)', () => {
     expect((await opened(undefined, session)).returned).toEqual({
       address: null,
       otherAccount: false,
+      managed: false,
+      guarded: false,
+      terms: null,
     });
     const { returned } = await confirmed('not-a-token', session);
     expect(isActionFailure(returned) && [returned.status, returned.data]).toEqual([
@@ -147,6 +175,9 @@ describe('the page that confirms a new address (ADR-0010 §1, §2)', () => {
     expect((await opened(token, other.session)).returned).toEqual({
       address: null,
       otherAccount: true,
+      managed: false,
+      guarded: false,
+      terms: null,
     });
     const { returned } = await confirmed(token, other.session);
     expect(isActionFailure(returned) && returned.data).toEqual({ error: 'other-account' });
@@ -160,5 +191,86 @@ describe('the page that confirms a new address (ADR-0010 §1, §2)', () => {
     const { token } = await linked();
     expect(isHttpError((await opened(token, null)).thrown, 401)).toBe(true);
     expect(isHttpError((await confirmed(token, null)).thrown, 401)).toBe(true);
+  });
+});
+
+describe('the page that has a child take over their account (ADR-0010 §7)', () => {
+  /** A child of the consent age who asked for it: their session, and the token of their link. */
+  const asked = async () => {
+    const id = await managedTestAccount(test.context.db, { birthDate: '2008-01-01' });
+    const { session } = await testSessionOf(test.context.auth, id);
+    const to = `mia-${String(++next)}@example.org`;
+    const factor = testPasswordFactor(password);
+    const sent = await requestTakeOver(context(), session, { email: to }, factor);
+    expect(sent).toEqual({ ok: true, email: to });
+    const { rows } = await test.context.db.$client.query<{ id: string }>(
+      'select id from auth.account_emails where account_id = $1',
+      [id],
+    );
+    const prepared = await prepareAccountEmail(test.context, rows[0]?.id ?? '');
+    if (prepared?.kind !== 'email-change') throw new Error('No link');
+    return { id, session, to, token: prepared.link.split('/').at(-1) ?? '' };
+  };
+
+  it('says nothing of guardians to someone who turned 18', async () => {
+    const { id, session, token } = await asked();
+    await test.context.db.$client.query(
+      'update auth.accounts set birth_date = null where id = $1',
+      [id],
+    );
+    expect((await opened(token, session)).returned).toMatchObject({
+      managed: true,
+      guarded: false,
+    });
+  });
+
+  it('says so, and goes on to choose how to sign in, with a token of its own', async () => {
+    const { id, session, to, token } = await asked();
+    expect((await opened(token, session)).returned).toEqual({
+      address: to,
+      otherAccount: false,
+      managed: true,
+      guarded: true,
+      terms: null,
+    });
+    const { thrown, remove, set } = await confirmed(token, session);
+    expect(isRedirect(thrown) && thrown.location).toBe('/reset-password');
+    expect(remove).toHaveBeenCalledWith(cookie, expect.objectContaining({ path: '/' }));
+    expect(set).toHaveBeenCalledExactlyOnceWith(
+      '__Host-householdr.reset',
+      expect.any(String),
+      expect.objectContaining({ httpOnly: true, secure: true }),
+    );
+    expect(await addressOf(id)).toBe(to);
+    const { returned } = await confirmed(token, session);
+    expect(isActionFailure(returned) && returned.data).toEqual({ error: 'expired' });
+  });
+
+  it('asks to accept the instance’s terms, and keeps the link until they are (§1, clarification)', async () => {
+    terms = { url: 'https://householdr.example.org/terms', version: '2026-10-01' };
+    try {
+      const { id, session, to, token } = await asked();
+      expect((await opened(token, session)).returned).toMatchObject({ terms: terms.url });
+      const { returned, remove } = await confirmed(token, session);
+      expect(isActionFailure(returned) && returned.data).toEqual({ error: 'terms' });
+      expect(remove).not.toHaveBeenCalled();
+      expect(await addressOf(id)).not.toBe(to);
+      const { thrown } = await confirmed(token, session, on, { terms: 'on' });
+      expect(isRedirect(thrown) && thrown.location).toBe('/reset-password');
+      expect(await addressOf(id)).toBe(to);
+    } finally {
+      terms = null;
+    }
+  });
+
+  it('changes nothing while either isn’t released (CODE-20)', async () => {
+    const { id, session, to, token } = await asked();
+    for (const off of ['children-accounts', 'password-reset']) {
+      const flags = { ...on, [off]: false };
+      expect((await opened(token, session, flags)).returned).toMatchObject({ address: null });
+      const { returned } = await confirmed(token, session, flags);
+      expect(isActionFailure(returned) && returned.data).toEqual({ error: 'expired' });
+      expect(await addressOf(id)).not.toBe(to);
+    }
   });
 });

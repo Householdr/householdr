@@ -106,6 +106,13 @@ const suspend = (account: string) =>
     suspendedAt: new Date('2026-10-08T08:00:00Z'),
   });
 
+/** Makes `account` a child's managed one (ADR-0010 §7). */
+const manage = (account: string) =>
+  db
+    .update(accounts)
+    .set({ managed: true, birthDate: '2014-03-02', email: `${account}@managed.invalid` })
+    .where(eq(accounts.id, account));
+
 /** Until when the member's notifications may go in a morning e-mail, as stored, oldest first. */
 const emailAfter = async (h: PlannedHousehold, member: string) => {
   const rows = await h.inIt((tx) =>
@@ -353,6 +360,14 @@ describe('prepareMorningEmail (ADR-0014 §3, §5, clarification)', () => {
     h.clock.advance(h.clock.now().until(friday));
     expect(await prepareMorningEmail(context, job)).toBeNull();
     await db.delete(suspensions).where(eq(suspensions.accountId, account));
+    expect(await prepareMorningEmail(context, job)).toBeNull();
+    expect(await emailAfter(h, h.robin)).toEqual([null, null]);
+  });
+
+  it('sends nothing to a managed account, which has no address of its own (§3, clarification)', async () => {
+    const { h, account, context, job } = await household();
+    await manage(account);
+    h.clock.advance(h.clock.now().until(friday));
     expect(await prepareMorningEmail(context, job)).toBeNull();
     expect(await emailAfter(h, h.robin)).toEqual([null, null]);
   });

@@ -69,17 +69,14 @@ export {
   type ClosedHousehold,
 } from './households/restore-household';
 export { stepDown, stepDownOptions } from './households/step-down';
-export { correctProfile, profileToCorrect } from './households/correct-profile';
+export { correctAsAgreed, correctProfile, profileToCorrect } from './households/correct-profile';
 export {
+  askToDeleteProfile,
   deleteProfile,
   deleteProfileByOperator,
   profileToDelete,
 } from './households/delete-profile';
-export {
-  resumeInHouseholds,
-  suspendInHouseholds,
-  type SuspensionEffect,
-} from './households/suspension';
+export { resumeInHouseholds, suspendInHouseholds, type Suspended } from './households/suspension';
 export { closePausedHousehold, inviteHeadAgain } from './households/paused-households';
 export { deleteClosedHouseholds } from './households/closed-households';
 export {
@@ -114,6 +111,7 @@ export {
 } from './households/create-own-household';
 export { finishSetupStep, setupProgress } from './households/setup-steps';
 export { startHousehold, startOptions } from './households/start-household';
+export { accountsToLink, linkManagedAccount } from './households/link-account';
 export { accountToUnlink, inviteAgain, unlinkAccount } from './households/unlink-account';
 export {
   acceptInvitation,
@@ -172,12 +170,50 @@ export { accountCode } from './households/sign-in-methods';
 export { partsOf, type CodeBeside, type Language } from '@householdr/domain';
 export { recoveryWait, recoveryWaitTime, type RecoveryWaits } from './accounts/recovery-wait';
 export { accountNamed, isAccountNamed } from './accounts/named-account';
+export { accountOf, canForGuarded, canForOwnAccount } from './accounts/account';
+export {
+  endGuardianship,
+  guardiansOf,
+  lockHouseholdsOf,
+  mayTakeOver,
+  type TakingOver,
+} from './accounts/take-over';
+export {
+  childrenToSignIn,
+  managedChildrenInHouseholds,
+  managedChildrenOf,
+  setUpManagedAccount,
+  type ManagedAccountContext,
+} from './households/child-devices';
 export {
   accountDetailsOf,
   changeAccountName,
   changeCulture,
   type AccountDetails,
 } from './accounts/details';
+export {
+  answerGuardians,
+  askGuardians,
+  deleteExpiredGuardianRequests,
+  dropRequest,
+  guardianRequestsFor,
+  isAsked,
+  withdrawRequest,
+  type GuardianRequest,
+} from './accounts/guardian-requests';
+export {
+  acceptGuardianInvitation,
+  deleteExpiredGuardianInvitations,
+  guardianInvitationWorks,
+  guardiansFor,
+  inviteGuardian,
+  isLastGuardian,
+  openGuardianInvitation,
+  revokeGuardianInvitation,
+  stepDownAsGuardian,
+} from './accounts/co-guardians';
+export { againIfJoined, holdHomes, sameHomes } from './accounts/joined';
+export { birthDateToCorrect, correctBirthDate } from './accounts/birth-date';
 export { cultureFor, languageFor } from './accounts/language';
 export { accountDeletionOf, deleteAccount, showsAgain } from './accounts/delete-account';
 export {
@@ -189,6 +225,7 @@ export {
 } from './accounts/data-export';
 export { accountExport } from './accounts/export-account';
 export type { TemplateName } from './accounts/export-household';
+export { guardianExport } from './accounts/guardian-export';
 export {
   changeShownAs,
   formerHouseholdsOf,
@@ -214,6 +251,14 @@ export {
   queueDuePushes,
   type PreparedPush,
 } from './notifications/push-delivery';
+export {
+  accountPushSent,
+  deleteOldAccountPushes,
+  prepareAccountPush,
+  queueDueAccountPushes,
+  type PreparedAccountPush,
+} from './notifications/account-push';
+export { tellGuardian } from './accounts/account-email';
 export type { PushDeliveryContext } from './notifications/push-context';
 export { queueDueReminders } from './notifications/reminders';
 export type { SummarisedTask, WeekSummary } from './notifications/week-summary';
