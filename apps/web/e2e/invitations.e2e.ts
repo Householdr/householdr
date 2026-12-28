@@ -413,7 +413,9 @@ test('a child from the consent age joins with an account of their own, and their
   // How the app works comes first, in a child's words, with nothing about a guardian: the account
   // is their own (ADR-0007 §5).
   await expect(invitee).toHaveURL('/how-it-works');
-  await expect(invitee.getByText('Your parent or guardian looks after your account.')).toHaveCount(0);
+  await expect(invitee.getByText('Your parent or guardian looks after your account.')).toHaveCount(
+    0,
+  );
   await expectAccessible(invitee, 'how it works, for a child');
   await invitee.getByRole('link', { name: 'To your household' }).first().click();
   await expect(invitee).toHaveURL(`/households/${id}`);

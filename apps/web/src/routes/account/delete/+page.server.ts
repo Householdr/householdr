@@ -8,6 +8,7 @@ import {
 import { holdForDeletion, signedInRecently, signOut, type Session } from '@householdr/auth';
 import { error, fail, redirect } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
+import { flagsOf } from '#lib/server/flags-of.js';
 import { recoveryWaitDays } from '#lib/server/recovery-wait.js';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -18,12 +19,13 @@ function signedIn(locals: App.Locals): Session {
 }
 
 /** What deleting the account signed in needs (ADR-0010 §6, §10). */
-async function deletionContext(session: Session) {
+async function deletionContext(locals: App.Locals, session: Session) {
   const { db, clock, queue } = await authContext();
   return {
     db,
     clock,
     queue,
+    flags: flagsOf(locals),
     account: session.accountId,
     recentSignIn: await signedInRecently({ db, clock }, session),
     holdAccount: (tx: Parameters<typeof holdForDeletion>[0]) => holdForDeletion(tx, session),
@@ -32,7 +34,7 @@ async function deletionContext(session: Session) {
 
 /** What deleting the account does, said before it is done (ADR-0010 §10, clarification). */
 export const load = (async ({ locals }) => {
-  const context = await deletionContext(signedIn(locals));
+  const context = await deletionContext(locals, signedIn(locals));
   const result = await accountDeletionOf(context);
   if (!result.ok) error(403);
   const { households, profiles, children, agreed, confirm, expected } = result;
@@ -67,7 +69,7 @@ export const actions = {
     const before = Math.trunc(Number(sent(form.get('shownAgain')) ?? 0));
     const shownAgain = before > 0 ? before : 0;
     const input = { shownAs, expected, shownAgain };
-    const result = await deleteAccount(await deletionContext(session), input);
+    const result = await deleteAccount(await deletionContext(locals, session), input);
     if (result.ok) {
       const cleared = await signOut(await authContext(), session);
       for (const cookie of cleared) cookies.set(cookie.name, cookie.value, cookie.options);

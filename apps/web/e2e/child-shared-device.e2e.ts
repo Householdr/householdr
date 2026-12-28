@@ -65,11 +65,21 @@ const approve = async (asking: Page, phone: Page, name: string) => {
   await expect(phone.getByText('shows the child’s name')).toBeVisible();
 };
 
+/**
+ * The tablet, whose page is `asking`, goes on as child `name`, whom a guardian approved. It asks every
+ * 5 seconds, which `child-device.e2e.ts` waits for: here its clock goes on instead.
+ */
+const goesOn = async (asking: Page, name: string, javaScriptEnabled: boolean) => {
+  if (javaScriptEnabled) await asking.clock.runFor(5000);
+  else await asking.getByRole('button', { name: 'continue' }).click();
+  await expect(asking.getByText(`the account of ${name}`)).toBeVisible({ timeout: 15_000 });
+};
+
 /** The guardian on `phone` puts child `name` on the tablet, whose page is `asking`. */
 const putOn = async (asking: Page, phone: Page, name: string, javaScriptEnabled = true) => {
+  if (javaScriptEnabled) await asking.clock.install();
   await approve(asking, phone, name);
-  if (!javaScriptEnabled) await asking.getByRole('button', { name: 'continue' }).click();
-  await expect(asking.getByText(`the account of ${name}`)).toBeVisible({ timeout: 15_000 });
+  await goesOn(asking, name, javaScriptEnabled);
 };
 
 const goOnAs = (shown: Page, name: string) =>
@@ -304,14 +314,14 @@ for (const javaScriptEnabled of [true, false]) {
       // Once Mia signed out, the same code will do.
       await theirs.goto('/security');
       await theirs.getByRole('button', { name: 'Sign out', exact: true }).click();
+      await expect(theirs).toHaveURL('/sign-in');
       await theirs.goto('/sign-in/device?child');
       await other.reload();
       await other.getByRole('radio', { name: 'Kim' }).check();
       await other.getByRole('checkbox', { name: 'I have parental responsibility' }).check();
       await other.getByRole('button', { name: 'Approve this device' }).click();
       await expect(other.getByText('shows the child’s name')).toBeVisible();
-      if (!javaScriptEnabled) await theirs.getByRole('button', { name: 'continue' }).click();
-      await expect(theirs.getByText('the account of Kim')).toBeVisible({ timeout: 15_000 });
+      await goesOn(theirs, 'Kim', javaScriptEnabled);
       await phone.close();
       await tablet.close();
     });
