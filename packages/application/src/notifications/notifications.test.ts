@@ -698,7 +698,10 @@ describe('a changed plan (ADR-0014 §2, §4, ADR-0006 §5, clarifications)', () 
     const removing = { ...h.head, recentSignIn: true };
     expect(await removeMember(removing, { member: h.alex })).toEqual({ ok: true });
     const theirs = new Set(alexs.map(({ id }) => id));
-    const toKim = (await open()).filter(({ id, member }) => theirs.has(id) && member !== h.robin);
+    const toKim = (await open()).filter(
+      // Those of days gone by go to nobody (ADR-0038 §2).
+      ({ id, member }) => theirs.has(id) && member !== h.robin && member !== null,
+    );
     expect((await changes(h)).map(({ to, count }) => ({ to, count }))).toEqual([
       { to: 'Kim', count: toKim.length },
     ]);
@@ -734,9 +737,12 @@ describe('a changed plan (ADR-0014 §2, §4, ADR-0006 §5, clarifications)', () 
   it('tells whoever gets a task when someone can’t today, never who said so (ADR-0005 §3)', async () => {
     const h = await household();
     await underWay(h);
-    // Alex can't for the rest of the week, when any task on a simple frequency may still be done.
+    // Alex can't for the rest of the week; a daily task of a day gone by stays (ADR-0038 §2).
     const plan = await h.plan(week);
-    const left = plan?.rows.filter((r) => r.member === 'Alex' && r.status === 'open') ?? [];
+    const left =
+      plan?.rows.filter(
+        (r) => r.member === 'Alex' && r.status === 'open' && r.date >= '2026-10-14',
+      ) ?? [];
     expect(await reportUnavailable(h.adult, { member: h.alex, lastDay: '2026-10-18' })).toEqual({
       ok: true,
     });

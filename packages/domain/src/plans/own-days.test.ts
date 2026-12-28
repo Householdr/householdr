@@ -38,7 +38,6 @@ const plan = (planned: PlanTask, input: Partial<WeekInput> = {}) =>
     open: [],
     placedEarlier: new Set(),
     away: [],
-    ownDays: true,
     ...input,
   });
 /** `from-to`, by day of the month and both included, or `any` for any time that week. */
@@ -95,11 +94,10 @@ describe('the days a task is for (ADR-0038 §1)', () => {
     for (const day of dates) expect(ownDays(day, dates, week, 'Europe/Brussels')).toBeUndefined();
   });
 
-  it('changes nothing about when it can be done (§3), nor without the rule', () => {
-    const without = plan(everyDay, { ownDays: false });
-    expect(without.occurrences.every((o) => !('days' in o))).toBe(true);
-    const windows = plan(everyDay).occurrences.map(({ window }) => window);
-    expect(windows).toEqual(without.occurrences.map(({ window }) => window));
+  it('changes nothing about when it can be done (§3)', () => {
+    const { occurrences } = plan(everyDay);
+    const [once] = plan(task('FREQ=WEEKLY;BYDAY=TU')).occurrences;
+    for (const { window } of occurrences) expect(window).toEqual(once?.window);
   });
 
   it('counts the schedule’s dates before the household started in a week cut off', () => {

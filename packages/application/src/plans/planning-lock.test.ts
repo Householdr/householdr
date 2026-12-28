@@ -440,11 +440,10 @@ describe('a schedule stays for a task that joins it (ADR-0004 §1)', () => {
 });
 
 describe('a week settles with what was done in it (ADR-0002 §1)', () => {
-  /** The changes the settlement makes, all together: what was done less what was allocated. */
-  const settledTotal = async (h: PlannedHousehold) => {
+  /** The changes the settlement makes to the three balances, lowest first. */
+  const changes = async (h: PlannedHousehold) => {
     const entries = await h.inIt((tx) => tx.select().from(ledgerEntries));
-    expect(entries.length).toBeGreaterThan(0);
-    return entries.reduce((sum, { change }) => sum + change, 0);
+    return entries.map(({ change }) => change).toSorted((a, b) => a - b);
   };
   const settling = (h: PlannedHousehold) => () => {
     h.clock.advance({ hours: 5 * 24 });
@@ -460,7 +459,8 @@ describe('a week settles with what was done in it (ADR-0002 §1)', () => {
       settling(h),
     );
     expect(both).toMatchObject([done, done]);
-    expect(await settledTotal(h)).toBeCloseTo(0, 6);
+    // Robin did 30 points, of which each owes a third.
+    expect(await changes(h)).toEqual([-10, -10, 20]);
   });
 
   it('doesn’t count one being undone as the week is settled', async () => {
@@ -477,7 +477,7 @@ describe('a week settles with what was done in it (ADR-0002 §1)', () => {
       settling(h),
     );
     expect(both).toMatchObject([done, done]);
-    expect(await settledTotal(h)).toBeCloseTo(-30, 6);
+    expect(await changes(h)).toEqual([0, 0, 0]);
   });
 });
 
