@@ -11,15 +11,15 @@
 | [0007](0007-onboarding.md) | Onboarding a new household | Accepted, superseded in part by 0036 and 0039 |
 | [0008](0008-tech-stack.md) | Tech stack and engineering principles | Accepted |
 | [0009](0009-development-workflow-and-releases.md) | Development workflow, CI/CD and releases | Accepted, superseded in part by 0024 and 0027 |
-| [0010](0010-identity-invitations-and-childrens-accounts.md) | Identity, invitations and children's accounts | Accepted, superseded in part by 0028, 0029, 0030, 0033, 0035, 0037 and 0039 |
+| [0010](0010-identity-invitations-and-childrens-accounts.md) | Identity, invitations and children's accounts | Accepted, superseded in part by 0028, 0029, 0030, 0033, 0035, 0037, 0039 and 0043 |
 | [0011](0011-accessibility-and-responsive-baseline.md) | Accessibility and responsive-first baseline | Accepted |
 | [0012](0012-privacy-and-data-protection.md) | Privacy and data protection | Accepted, superseded in part by 0029, 0030, 0033, 0034, 0035 and 0039 |
 | [0013](0013-monetisation.md) | Monetisation (public copy; billing operations private) | Draft |
-| [0014](0014-notifications-and-reminders.md) | Notifications and reminders | Accepted, superseded in part by 0032, 0035 and 0036 |
+| [0014](0014-notifications-and-reminders.md) | Notifications and reminders | Accepted, superseded in part by 0032, 0035, 0036 and 0043 |
 | [0015](0015-feature-flags-and-experiments.md) | Feature flags, segments and experiments (public copy; how our Flipt runs is private) | Accepted, superseded in part by 0032 |
 | [0016](0016-localisation.md) | Localisation | Accepted, superseded in part by 0032 |
 | [0017](0017-security-baseline.md) | Security baseline | Accepted, superseded in part by 0031 and 0041 |
-| [0018](0018-household-safety.md) | Safety inside the household | Accepted, superseded in part by 0029, 0030, 0035 and 0039 |
+| [0018](0018-household-safety.md) | Safety inside the household | Accepted, superseded in part by 0029, 0030, 0035, 0039 and 0043 |
 | [0019](0019-live-updates-and-concurrent-edits.md) | Live updates and concurrent edits | Accepted |
 | 0020 | Hosting and operations | Private |
 | [0021](0021-self-hosted-edition.md) | A source-available, self-hostable core | Accepted, superseded in part by 0024 |
@@ -34,7 +34,7 @@
 | [0030](0030-recovery-codes-for-every-account.md) | Recovery codes for every account, and the way back without them | Accepted |
 | [0031](0031-the-proxy-limits-requests-in-general.md) | The proxy limits requests in general | Accepted |
 | [0032](0032-whats-new-ships-with-the-app.md) | What's new ships with the app | Accepted |
-| [0033](0033-ending-a-childs-managed-account.md) | Ending a child's managed account | Accepted |
+| [0033](0033-ending-a-childs-managed-account.md) | Ending a child's managed account | Accepted, superseded in part by 0043 |
 | [0034](0034-no-household-average.md) | No household average of how hard tasks are | Accepted |
 | [0035](0035-members-are-told-when-their-household-closes.md) | Members are told when their household closes | Accepted |
 | [0036](0036-a-household-of-one.md) | A household of one | Accepted |
@@ -44,6 +44,7 @@
 | [0040](0040-fair-over-many-weeks.md) | The division stays fair over many weeks | Accepted |
 | [0041](0041-your-own-tasks-in-your-calendar.md) | Your own tasks in your calendar | Accepted |
 | [0042](0042-dates-from-a-calendar-file.md) | A task's dates from a calendar file | Accepted |
+| [0043](0043-taking-an-account-over-takes-7-days.md) | Taking a child's account over takes 7 days | Accepted |
 
 ## Planned
 

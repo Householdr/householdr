@@ -367,7 +367,6 @@ for (const javaScriptEnabled of [true, false]) {
       await openPlan(page, id);
       const elsewhere = await context.newPage();
       await elsewhere.goto(`/households/${id}/plan`);
-      // The worker may have drafted this week's plan too by now, with a button of its own.
       const nextWeek = elsewhere.getByRole('region', { name: /^Next week: / });
       await nextWeek.getByRole('button', { name: 'Draft it again' }).click();
       await expect(

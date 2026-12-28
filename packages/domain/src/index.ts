@@ -207,6 +207,12 @@ export {
   type Weekday,
   type WeekdayOfMonth,
 } from './schedules/advanced';
+export {
+  calendarFile,
+  readCalendarFile,
+  type CalendarFile,
+  type TitledDates,
+} from './schedules/calendar-file';
 export { expand } from './schedules/expand';
 export {
   defaultTiming,

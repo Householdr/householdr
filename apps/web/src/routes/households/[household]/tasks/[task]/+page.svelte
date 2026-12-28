@@ -60,7 +60,9 @@
     {/if}
   {/key}
 
-  <p role="status" class="empty:hidden">{form?.saved ? m['task.saved']() : ''}</p>
+  <p role="status" class="empty:hidden">
+    {form?.saved || (!form && data.datesSaved) ? m['task.saved']() : ''}
+  </p>
 
   <form method="POST" action="?/save" use:enhance={save} class="flex flex-col gap-4">
     <input type="hidden" name="version" value={values.version} />
@@ -83,6 +85,9 @@
       submit={m['task.save']()}
       alone={data.alone}
       locale={data.locale}
+      fileHref={data.flags['dates-from-file']
+        ? resolve('/households/[household]/tasks/[task]/calendar-file', params)
+        : undefined}
     />
     <TaskRulesFields
       {values}

@@ -375,6 +375,10 @@ What is deliberately **not** stored:
 - **No location tracking.** The approximate location of a sign-in is derived from its IP address,
   shown to the account owner, and kept only as long as the security record.
 
+> **Clarification (2026-12-28):** while a child is **taking their account over**, the app keeps the new
+> address and how far it is, and the operator's log what the operator decided about it
+> ([ADR-0043](0043-taking-an-account-over-takes-7-days.md) §6).
+
 ### 3. Who sees what
 
 | Data | The member | Other members | Heads | Guardians | Operator |
@@ -501,6 +505,10 @@ by the fewest people possible, and every such access is logged with its reason.
 > **Clarification (2026-12-23):** the **operator's log** of suspended accounts (§2, clarification) is
 > kept until **1 year after the suspension ended**: when it was lifted, or when the account was
 > deleted. The account's id leaves the log with the account; the case number stays.
+
+> **Clarification (2026-12-28):** an open **take-over** (§2, clarification) is deleted as soon as it is
+> done or ends. The operator's log of it is kept for **1 year** after the decision
+> ([ADR-0043](0043-taking-an-account-over-takes-7-days.md) §6).
 
 > **Clarification (2026-12-23):** a **browser that signed in** (§2, clarification) is kept for **1 year**
 > after its last sign-in to the account, or until the account is deleted, or recovered from another
