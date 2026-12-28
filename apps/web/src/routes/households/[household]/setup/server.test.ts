@@ -43,7 +43,7 @@ const inSetup = async () => {
   const member = await membership(test.context, accountId, householdId);
   if (!member) throw new Error('Not a member');
   const head = { householdId, member: { ...member, twoFactor: true } };
-  return { flags: { onboarding: true }, membership: head };
+  return { flags: { onboarding: true, 'household-of-one': false }, membership: head };
 };
 type Locals = Awaited<ReturnType<typeof inSetup>>;
 const adult = ({ flags, membership: { householdId, member } }: Locals) => ({
@@ -85,6 +85,7 @@ describe('setting up a household, step by step (ADR-0007 §2, clarification)', (
       expect(await resumed(locals)).toBe(page);
     }
     expect(await shown(locals)).toEqual({
+      alone: false,
       menu: false,
       setup: { next: 7, tasks: { calendar: false, alone: false } },
     });
@@ -105,7 +106,7 @@ describe('setting up a household, step by step (ADR-0007 §2, clarification)', (
       ...locals,
       membership: { householdId, member: { ...member, twoFactor: false } },
     };
-    expect(await shown(waiting)).toEqual({ menu: false, setup: null });
+    expect(await shown(waiting)).toEqual({ alone: false, menu: false, setup: null });
     expect(await resumed(waiting)).toBe('…');
     expect(await finished(waiting, '2')).toBe(403);
     const { db, clock } = test.context;
@@ -123,12 +124,16 @@ describe('setting up a household, step by step (ADR-0007 §2, clarification)', (
   });
 
   it('is not there while onboarding is off, nor without a household (CODE-20)', async () => {
-    const off = { ...(await inSetup()), flags: { onboarding: false } };
-    const nowhere = { flags: { onboarding: true } };
+    const off = { ...(await inSetup()), flags: { onboarding: false, 'household-of-one': false } };
+    const nowhere = { flags: { onboarding: true, 'household-of-one': false } };
     for (const locals of [off, nowhere]) {
       expect(await resumed(locals)).toBe(404);
       expect(await finished(locals, '2')).toBe(404);
-      expect(await shown(locals)).toEqual({ menu: locals.flags.onboarding, setup: null });
+      expect(await shown(locals)).toEqual({
+        alone: false,
+        menu: locals.flags.onboarding,
+        setup: null,
+      });
     }
   });
 });
