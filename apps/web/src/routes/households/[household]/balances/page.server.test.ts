@@ -1,14 +1,16 @@
 import {
   addAdult,
   addTask,
+  completeOccurrence,
   createHousehold,
   draftPlan,
   membership,
   publishPlan,
   removeMember,
   settlePlanWeek,
+  viewPlan,
 } from '@householdr/application';
-import { settableClock, settableFlags } from '@householdr/application/testing';
+import { settableClock } from '@householdr/application/testing';
 import { createTestAccount, startTestHousehold, testSignInContext } from '@householdr/auth/testing';
 import { isHttpError } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -26,10 +28,10 @@ afterAll(() => test.close());
 
 /**
  * Ash Lane in Brussels, founded by Robin, a head with two factors, with vacuuming on Wednesdays:
- * the week of Monday 12 October 2026 is published, and once it is over, settled with nobody having
- * vacuumed, by what was done if `owedByDone`. With `sam`, Sam is a member that week too, removed once it is settled.
+ * the week of Monday 12 October 2026 is published, Robin vacuums, and once it is over, it is settled.
+ * With `sam`, Sam is a member that week too, removed once it is settled if `removed`.
  */
-const settled = async ({ sam = false, owedByDone = false } = {}) => {
+const settled = async ({ sam = false, removed = false } = {}) => {
   const accountId = await createTestAccount(test.context.auth, {
     email: `robin-${crypto.randomUUID()}@example.org`,
     password: 'correct horse battery staple',
@@ -67,21 +69,26 @@ const settled = async ({ sam = false, owedByDone = false } = {}) => {
   const scheduler = { db, clock, householdId, member: 'scheduler' as const };
   await draftPlan(scheduler, { week: '2026-10-12' });
   await publishPlan(scheduler, { week: '2026-10-12' });
+  clock.advance({ hours: 6 * 24 });
+  const plan = await viewPlan({ db, clock, ...head });
+  const [vacuum] =
+    (plan.ok && plan.thisWeek?.members.flatMap(({ assignments }) => assignments)) || [];
+  const done = await completeOccurrence({ db, clock, ...head }, { occurrence: vacuum?.occurrence });
+  if (!done.ok) throw new Error(`Not done: ${done.error}`);
   // Monday 19 October in Brussels: the week is over.
-  clock.advance({ hours: 11 * 24 });
-  const flags = settableFlags({ 'owed-by-done': owedByDone });
-  await settlePlanWeek({ ...scheduler, flags }, { week: '2026-10-12' });
-  if (added?.ok) {
+  clock.advance({ hours: 5 * 24 });
+  await settlePlanWeek(scheduler, { week: '2026-10-12' });
+  if (removed && added?.ok) {
     await removeMember({ db, clock, ...head, recentSignIn: true }, { member: added.memberId });
   }
   return { ...head, sam: added?.ok ? added.memberId : null };
 };
 
-const opened = async (locals: object, { search = '', owedByDone = false } = {}) => {
+const opened = async (locals: object, { search = '' } = {}) => {
   const url = new URL(`https://householdr.example.org/${search}`);
   try {
     return await load({
-      locals: { flags: { 'owed-by-done': owedByDone }, ...locals },
+      locals,
       url,
     } as unknown as Parameters<typeof load>[0]);
   } catch (thrown) {
@@ -92,19 +99,21 @@ const opened = async (locals: object, { search = '', owedByDone = false } = {}) 
 
 describe('the balances page (ADR-0002 §6)', () => {
   it('shows every member’s balance and what each settled week changed it by, for any member', async () => {
-    const head = await settled();
+    const { sam, ...head } = await settled({ sam: true });
+    const week = { kind: 'settlement', start: '2026-10-12', last: '2026-10-18' };
     const expected = {
       rebalance: 'normal',
       members: [
         {
           id: head.member.id,
           name: 'Robin',
-          balance: -30,
-          history: [{ kind: 'settlement', start: '2026-10-12', last: '2026-10-18', change: -30 }],
+          balance: 15,
+          history: [{ ...week, change: 15 }],
         },
+        { id: sam, name: 'Sam', balance: -15, history: [{ ...week, change: -15 }] },
       ],
       former: [],
-      comeToZero: false,
+      comeToZero: true,
       mayCorrect: true,
       you: head.member.id,
       deleted: false,
@@ -116,19 +125,10 @@ describe('the balances page (ADR-0002 §6)', () => {
     expect(await opened({ membership: adult })).toEqual({ ...expected, mayCorrect: false });
   });
 
-  it('says that the balances come to zero while they do, once released (ADR-0040 §2)', async () => {
-    const before = await settled();
-    const zero = await settled({ owedByDone: true });
-    const on = { owedByDone: true };
-    expect(await opened({ membership: before }, on)).toMatchObject({ comeToZero: false });
-    expect(await opened({ membership: zero }, on)).toMatchObject({ comeToZero: true });
-    expect(await opened({ membership: zero })).toMatchObject({ comeToZero: false });
-  });
-
   it('shows a former member’s frozen balance after the members’ (ADR-0005 §4)', async () => {
-    const head = await settled({ sam: true });
+    const head = await settled({ sam: true, removed: true });
     expect(await opened({ membership: head })).toMatchObject({
-      members: [{ name: 'Robin', balance: -15 }],
+      members: [{ name: 'Robin', balance: 15 }],
       former: [
         {
           id: null,
@@ -142,7 +142,7 @@ describe('the balances page (ADR-0002 §6)', () => {
 
   it('has the id of a former member’s profile for a head who may delete it, never for another member (ADR-0012 §6)', async () => {
     // They never had an account, so a head may delete their profile.
-    const { sam, ...head } = await settled({ sam: true });
+    const { sam, ...head } = await settled({ sam: true, removed: true });
     const former = (deletes: string | null) => ({ former: [{ id: null, name: null, deletes }] });
     expect(sam).not.toBeNull();
     expect(await opened({ membership: head })).toMatchObject(former(sam));

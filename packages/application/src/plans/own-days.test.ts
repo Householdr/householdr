@@ -11,7 +11,6 @@ import { removeMember } from '../households/remove-member';
 import { startHousehold } from '../households/start-household';
 import { addTask } from '../tasks/add-task';
 import { writeRules } from '../tasks/task-rules';
-import { settableFlags } from '../testing';
 import { draftPlan } from './draft-plan';
 import { publishPlan } from './publish-plan';
 import { plannedHousehold, type PlannedHousehold } from './testing';
@@ -27,7 +26,6 @@ beforeAll(async () => {
 afterAll(() => close());
 
 const week = '2026-10-12';
-const flags = settableFlags({ 'tasks-own-days': true });
 const at = (text: string) => Temporal.Instant.from(text);
 const until = (h: PlannedHousehold, text: string) => {
   h.clock.advance(h.clock.now().until(at(text)));
@@ -52,17 +50,16 @@ const household = async () => {
 };
 
 /**
- * That household, its week drafted (by the rule, unless `drafted` says otherwise) and published on
- * Thursday, with everything Alex's, on Wednesday 14 October at 10:00.
+ * That household, its week drafted and published on Thursday, with everything Alex's, on Wednesday
+ * 14 October at 10:00.
  */
 const published = async (
   before: (h: PlannedHousehold) => Promise<unknown> = () => Promise.resolve(),
-  drafted = flags,
 ) => {
   const made = await household();
   const { h } = made;
   await before(h);
-  await draftPlan({ ...h.scheduler, flags: drafted }, { week });
+  await draftPlan(h.scheduler, { week });
   await publishPlan(h.scheduler, { week });
   await h.inIt((tx) =>
     tx
@@ -72,15 +69,15 @@ const published = async (
   until(h, '2026-10-14T08:00:00Z');
   return made;
 };
-const cant = (h: PlannedHousehold, lastDay: string, on = flags) =>
-  reportUnavailable({ ...h.adult, flags: on }, { member: h.alex, lastDay });
+const cant = (h: PlannedHousehold, lastDay: string) =>
+  reportUnavailable(h.adult, { member: h.alex, lastDay });
 
 describe('who gets a task that comes several times a week (ADR-0038 §2)', () => {
   it('is someone there on its day', async () => {
     const { h } = await household();
     await h.absent(h.robin, '2026-10-14', '2026-10-14');
     await h.absent(h.alex, '2026-10-16', '2026-10-17');
-    await draftPlan({ ...h.scheduler, flags }, { week });
+    await draftPlan(h.scheduler, { week });
     const dinners = await whoHas(h);
     expect(dinners).toContain('14 Alex');
     expect(dinners).toEqual(expect.arrayContaining(['16 Robin', '17 Robin']));
@@ -89,18 +86,11 @@ describe('who gets a task that comes several times a week (ADR-0038 §2)', () =>
   it('is nobody when everyone is away, as the heads see', async () => {
     const { h } = await household();
     for (const member of [h.robin, h.alex]) await h.absent(member, '2026-10-14', '2026-10-14');
-    await draftPlan({ ...h.scheduler, flags }, { week });
+    await draftPlan(h.scheduler, { week });
     const rows = (await h.plan(week))?.rows.filter((row) => row.member === null);
     expect(rows).toMatchObject([
       { task: 'Dinner', date: '2026-10-14', cause: 'nobody eligible', cost: null },
     ]);
-  });
-
-  it('is anyone there that week while the flag is off, as before', async () => {
-    const { h } = await household();
-    for (const member of [h.robin, h.alex]) await h.absent(member, '2026-10-14', '2026-10-14');
-    await draftPlan(h.scheduler, { week });
-    expect((await h.plan(week))?.rows.filter((row) => row.member === null)).toEqual([]);
   });
 
   it('is one person for all of the week when linked to a weekly one, there each day', async () => {
@@ -111,11 +101,11 @@ describe('who gets a task that comes several times a week (ADR-0038 §2)', () =>
       writeRules(tx, h.householdId, dinner, { constraints: [], linkedTo: windows }),
     );
     await h.absent(h.robin, '2026-10-14', '2026-10-14');
-    await draftPlan({ ...h.scheduler, flags }, { week });
+    await draftPlan(h.scheduler, { week });
     expect(await whoHas(h)).toEqual(everyDay('Alex'));
     expect(await whoHas(h, 'Windows')).toEqual(['18 Alex']);
     await h.absent(h.alex, '2026-10-13', '2026-10-13');
-    await draftPlan({ ...h.head, flags }, { week });
+    await draftPlan(h.head, { week });
     expect(await whoHas(h)).toEqual(everyDay('-'));
     expect(await whoHas(h, 'Windows')).toEqual(['18 -']);
   });
@@ -123,7 +113,7 @@ describe('who gets a task that comes several times a week (ADR-0038 §2)', () =>
   it('skips the days the household is away, and no more (ADR-0005 §5)', async () => {
     const { h } = await household();
     await h.away('2026-10-12', '2026-10-15');
-    await draftPlan({ ...h.scheduler, flags }, { week });
+    await draftPlan(h.scheduler, { week });
     expect((await whoHas(h)).map((dinner) => dinner.slice(0, 2))).toEqual(['16', '17', '18']);
     const skipped = (await h.occurrences()).filter(({ status }) => status === 'away');
     expect(skipped.map(({ date }) => date.slice(-2))).toEqual(['12', '13', '14', '15']);
@@ -135,7 +125,7 @@ describe('who gets a task that comes several times a week (ADR-0038 §2)', () =>
     // The clock reads Thursday 8 October.
     await h.task('Dinner', 30, 'daily', '2026-10-08');
     for (const member of [h.robin, h.alex]) await h.absent(member, '2026-10-09', '2026-10-09');
-    expect(await startHousehold({ ...h.head, flags }, { when: 'now' })).toMatchObject({ ok: true });
+    expect(await startHousehold(h.head, { when: 'now' })).toMatchObject({ ok: true });
     const dinners = await whoHas(h, 'Dinner', '2026-10-05');
     expect(dinners).toHaveLength(4);
     expect(dinners.filter((dinner) => dinner.endsWith('-'))).toEqual(['09 -']);
@@ -148,18 +138,6 @@ describe('“I can’t today” (ADR-0038 §2, ADR-0005 §3)', () => {
     expect(await cant(h, '2026-10-14')).toEqual({ ok: true });
     expect(await whoHas(h)).toEqual(everyDay('Alex', { '14': 'Robin' }));
     expect(await whoHas(h, 'Windows')).toEqual(['12 Alex']);
-  });
-
-  it('moves today’s in a plan made before the rule too, and nothing odd', async () => {
-    const { h } = await published(undefined, settableFlags());
-    expect(await cant(h, '2026-10-14')).toEqual({ ok: true });
-    expect(await whoHas(h)).toEqual(everyDay('Alex', { '14': 'Robin' }));
-  });
-
-  it('moves nothing of a daily task while the flag is off, as before', async () => {
-    const { h } = await published();
-    expect(await cant(h, '2026-10-14', settableFlags())).toEqual({ ok: true });
-    expect(await whoHas(h)).toEqual(everyDay('Alex'));
   });
 
   it('leaves days gone by and what is done with them, up to a later day', async () => {
@@ -208,7 +186,7 @@ describe('“I can’t today” (ADR-0038 §2, ADR-0005 §3)', () => {
     });
     expect(added).toMatchObject({ ok: true });
     await h.away('2026-10-12', '2026-10-14');
-    await draftPlan({ ...h.scheduler, flags }, { week });
+    await draftPlan(h.scheduler, { week });
     // Thursday's is for Thursday to Sunday, though Monday's was skipped.
     expect(await whoHas(h, 'Laundry')).toHaveLength(1);
     await publishPlan(h.scheduler, { week });
@@ -242,7 +220,7 @@ describe('a member who leaves (ADR-0038 §2, ADR-0005 §4)', () => {
 
   it('hands over the days still to come, as they leave', async () => {
     const { h } = await published();
-    expect(await leaveHousehold({ ...h.adult, flags }, { shownAs: 'former member' })).toEqual({
+    expect(await leaveHousehold(h.adult, { shownAs: 'former member' })).toEqual({
       ok: true,
     });
     expect(await whoHas(h)).toEqual(left);
@@ -251,7 +229,7 @@ describe('a member who leaves (ADR-0038 §2, ADR-0005 §4)', () => {
 
   it('as a head removes them', async () => {
     const { h } = await published();
-    const context = { ...h.head, flags, recentSignIn: true };
+    const context = { ...h.head, recentSignIn: true };
     expect(await removeMember(context, { member: h.alex })).toEqual({ ok: true });
     expect(await whoHas(h)).toEqual(left);
   });
@@ -267,7 +245,7 @@ describe('a member who leaves (ADR-0038 §2, ADR-0005 §4)', () => {
     if (!noa) throw new Error('No Noa');
     await h.inIt((tx) => tx.update(assignments).set({ memberId: noa.id }));
     await h.absent(h.alex, '2026-10-12', '2026-10-18');
-    const context = { ...h.head, flags, recentSignIn: true };
+    const context = { ...h.head, recentSignIn: true };
     expect(await deleteProfile(context, { member: noa.id })).toEqual({ ok: true });
     expect(await whoHas(h)).toEqual(left);
   });
@@ -281,7 +259,6 @@ describe('a member who leaves (ADR-0038 §2, ADR-0005 §4)', () => {
       db,
       clock: h.clock,
       queue: h.adult.queue,
-      flags,
       account: account[0]?.id ?? '',
       recentSignIn: true,
       holdAccount: () => Promise.resolve('held' as const),

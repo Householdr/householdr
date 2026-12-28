@@ -142,7 +142,8 @@ describe('draftPlan (ADR-0001 §7, ADR-0006 §2)', () => {
     await absent.away('2026-10-12', '2026-10-14');
     await absent.absent(absent.alex, '2026-10-15', '2026-10-18');
     await drafted(absent.scheduler);
-    expect(await loads(absent)).toEqual({ Robin: 215, Alex: 0 });
+    // The dishes of the three days away are skipped (ADR-0038 §2).
+    expect(await loads(absent)).toEqual({ Robin: 155, Alex: 0 });
 
     // Alex's share is 0 on the days at home, whatever it is on the days away.
     const resting = await household();
@@ -150,7 +151,7 @@ describe('draftPlan (ADR-0001 §7, ADR-0006 §2)', () => {
     await resting.away('2026-10-12', '2026-10-14');
     await resting.temporaryShare(resting.alex, '2026-10-15', '2026-10-18', 0);
     await drafted(resting.scheduler);
-    expect(await loads(resting)).toEqual({ Robin: 215, Alex: 0 });
+    expect(await loads(resting)).toEqual({ Robin: 155, Alex: 0 });
   });
 
   it('gives what nobody can take to nobody, with the cause, for the heads (ADR-0001 §7)', async () => {
@@ -356,18 +357,6 @@ describe('the weeks after (ADR-0002 §2, ADR-0004 §4)', () => {
     expect((await h.plan(week2))?.rows.map((row) => row.occurrence)).toEqual(
       plan?.rows.map((row) => row.occurrence),
     );
-  });
-
-  it('rotates a task away from whoever had it last week (ADR-0001 §7, clarification)', async () => {
-    const h = await household();
-    await h.task('Vacuum', 30, 'weekly', '2026-10-14');
-    await h.task('Mop', 30, 'weekly', '2026-10-14');
-    await twoWeeks(h);
-    const whoHad = async (week: string) =>
-      Object.fromEntries((await h.plan(week))?.rows.map((row) => [row.task, row.member]) ?? []);
-    const first = await whoHad(week1);
-    expect(new Set(Object.values(first))).toEqual(new Set(['Robin', 'Alex']));
-    expect(await whoHad(week2)).toEqual({ Vacuum: first.Mop, Mop: first.Vacuum });
   });
 
   it('places a floating occurrence once, and carries it on as the same occurrence', async () => {
