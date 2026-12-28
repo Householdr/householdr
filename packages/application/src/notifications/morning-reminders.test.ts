@@ -12,7 +12,7 @@ import {
   type Jobs,
 } from '@householdr/db';
 import { startTestQueue, testDatabase } from '@householdr/db/testing';
-import { and, asc, desc, eq, isNotNull, ne } from 'drizzle-orm';
+import { and, asc, desc, eq, isNotNull, ne, or } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { reportUnavailable } from '../availability/unavailability';
 import { completeOccurrence } from '../completions/complete-occurrence';
@@ -492,7 +492,13 @@ describe('the day’s reminders in the morning e-mail (ADR-0014 §5, clarificati
         tx
           .select({ members: occurrences.listedTo })
           .from(occurrences)
-          .where(ne(occurrences.listedTo, [])),
+          .where(
+            or(
+              ne(occurrences.listedTo, []),
+              isNotNull(occurrences.listedFor),
+              ne(occurrences.settledFor, {}),
+            ),
+          ),
       );
     const closed = await household();
     await toMonday(closed.h, closed.context);
@@ -501,6 +507,12 @@ describe('the day’s reminders in the morning e-mail (ADR-0014 §5, clarificati
     await forgetListedReminders(closed.context);
     expect(await listedFor(closed.h)).toEqual([{ members: [closed.h.robin] }]);
     goTo(closed.h, '2026-10-12T19:00');
+    await forgetListedReminders(closed.context);
+    expect(await listedFor(closed.h)).toEqual([]);
+    // Nor for whom a reminder was decided, when several get it (§2, clarification).
+    const alexHad = { settledFor: { start: [closed.h.alex] } };
+    await closed.h.inIt((tx) => tx.update(occurrences).set(alexHad));
+    goTo(closed.h, '2026-10-19T00:00');
     await forgetListedReminders(closed.context);
     expect(await listedFor(closed.h)).toEqual([]);
 

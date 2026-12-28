@@ -44,7 +44,7 @@ import {
 import { eachHousehold } from '../households/each-household';
 import { planningOf } from '../plans/planning';
 import type { Clock, Logger } from '../ports';
-import { taskNameOf } from '../tasks/task-name';
+import { taskNameOf, type TaskName } from '../tasks/task-name';
 import {
   aboutEach,
   closedQuestions,
@@ -254,8 +254,9 @@ async function forgetLost(tx: Transaction, memberId: string, planned: HouseholdR
 
 /**
  * Takes the occurrences of `planned` that the morning e-mail lists for member `memberId` and none
- * listed for them before (ADR-0014 §5, clarification), as they are now, each with its window. Work
- * that changed hands without notice isn't e-mailed that day (§2, clarification).
+ * listed for them before as the same member's (ADR-0014 §5, clarification), as they are now, each
+ * with its window. Work that changed hands without notice isn't e-mailed that day (§2,
+ * clarification).
  */
 async function takeReminders(
   tx: Transaction,
@@ -268,20 +269,31 @@ async function takeReminders(
   const mayList = planned.occurrences.filter(({ unlistedOn }) => unlistedOn !== today);
   const due = listedInMorning({ ...planned, occurrences: mayList }, memberId, { now, next });
   if (due.length === 0) return [];
-  const ids = due.map(({ id }) => id);
-  const taken = await tx
-    .update(occurrences)
-    .set({ listedTo: sql`array_append(${occurrences.listedTo}, ${memberId}::uuid)` })
-    .from(tasks)
-    .where(
-      and(
-        eq(tasks.id, occurrences.taskId),
-        inArray(occurrences.id, ids),
-        not(arrayContains(occurrences.listedTo, [memberId])),
-      ),
-    )
-    .returning({ id: occurrences.id, name: tasks.name, template: tasks.template });
-  const nameOf = new Map(taken.map(({ id, ...task }) => [id, taskNameOf(task)]));
+  const nameOf = new Map<string, TaskName>();
+  for (const [member, theirs] of Map.groupBy(due, (occurrence) => occurrence.member)) {
+    if (member === null) continue;
+    // Who was told of it as someone else's wasn't told whose it is now (§2, clarification).
+    const sameMember = sql`${occurrences.listedFor} is not distinct from ${member}::uuid`;
+    const taken = await tx
+      .update(occurrences)
+      .set({
+        listedFor: member,
+        listedTo: sql`case when ${sameMember} then ${occurrences.listedTo} else '{}' end || ${memberId}::uuid`,
+      })
+      .from(tasks)
+      .where(
+        and(
+          eq(tasks.id, occurrences.taskId),
+          inArray(
+            occurrences.id,
+            theirs.map(({ id }) => id),
+          ),
+          not(and(sameMember, arrayContains(occurrences.listedTo, [memberId])) ?? sameMember),
+        ),
+      )
+      .returning({ id: occurrences.id, name: tasks.name, template: tasks.template });
+    for (const { id, ...task } of taken) nameOf.set(id, taskNameOf(task));
+  }
   const others = due.flatMap(({ member }) => (member && member !== memberId ? [member] : []));
   const memberName = await namesOf(tx, [...new Set(others)]);
   return due.flatMap(({ id, start, end, member }) => {
@@ -300,10 +312,10 @@ async function takeReminders(
  * released (CODE-20). One whose same-day e-mail went already isn't among them (§5, clarification).
  * With them, it lists the day's reminders for a member who gets those by e-mail, while they
  * are switched on: every fixed task of theirs, or of someone whose reminders they get (§2,
- * clarification), whose first reminder is due before the next one, once each, but none due while they
- * can't (§5, clarifications). What it takes is taken off the notifications
- * first, so a job that runs again never sends it twice (ADR-0014 §7); there is none while it is
- * switched off (ADR-0015 §4).
+ * clarification), whose first reminder is due before the next one, once each, but none due while
+ * they can't (§5, clarifications). What it takes is taken off the notifications first, so a job that
+ * runs again never sends it twice (ADR-0014 §7); there is none while it is switched off (ADR-0015
+ * §4).
  */
 export async function prepareMorningEmail(
   context: MorningEmailContext,

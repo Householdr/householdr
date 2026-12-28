@@ -140,6 +140,10 @@ Channels (push, e-mail, …) belong to the notifications ADR; these are the rule
 - Heads are notified when a draft is ready for review, and when a child's completion is waiting for
   approval.
 
+> **Clarification (2026-12-28):** the reminder of a fixed task of someone without an account goes to
+> their guardians in the household, or to its heads
+> ([ADR-0014](0014-notifications-and-reminders.md) §2, clarification).
+
 ### 6. No rewards in v1
 
 There are no points shops, achievements, streaks or links to pocket money. The balance and its history

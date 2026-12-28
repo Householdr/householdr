@@ -65,6 +65,7 @@ const generated = fc
         isOpen,
         member,
         settled: [],
+        settledFor: {},
       }),
     );
     const awayPeriods =
@@ -110,19 +111,30 @@ function moments({ occurrences, members, timeZone }: HouseholdReminders, from: T
 /** What the reminders of `household` come to, ticked at each moment one can be due from `from`. */
 function ticked(household: HouseholdReminders, from: Temporal.Instant) {
   const settled = new Map<string, ReminderKind[]>();
+  const settledFor = new Map<string, Partial<Record<ReminderKind, string[]>>>();
   const came: { member: string; of?: string; at: Temporal.Instant; occurrences: string[] }[] = [];
   const current = () => ({
     ...household,
-    occurrences: household.occurrences.map((o) => ({ ...o, settled: settled.get(o.id) ?? [] })),
+    occurrences: household.occurrences.map((o) => ({
+      ...o,
+      settled: settled.get(o.id) ?? [],
+      settledFor: settledFor.get(o.id) ?? {},
+    })),
   });
   for (const at of moments(household, from)) {
     const due = dueReminders(current(), at);
     came.push(...due.notifications.map((notification) => ({ ...notification, at })));
-    for (const { occurrence, kind } of due.settled) {
+    for (const { occurrence, kind, for: some } of due.settled) {
       const before = settled.get(occurrence) ?? [];
-      // Each is decided once.
+      // Each is decided once, or once for each who gets it.
       expect(before).not.toContain(kind);
-      settled.set(occurrence, [...before, kind]);
+      if (some) {
+        const had = settledFor.get(occurrence) ?? {};
+        for (const member of some) expect(had[kind] ?? []).not.toContain(member);
+        settledFor.set(occurrence, { ...had, [kind]: [...(had[kind] ?? []), ...some] });
+      } else {
+        settled.set(occurrence, [...before, kind]);
+      }
     }
   }
   return { came, current };
@@ -164,11 +176,10 @@ describe('dueReminders invariants (ADR-0014 §4, clarification)', () => {
   it('never comes before the window opens, unless quiet hours or another bring it on', async () => {
     await fc.assert(
       fc.property(generated, ({ base, household }) => {
-        for (const { member, of, at, occurrences } of ticked(household, base).came) {
-          // Those of all who get it: it comes to them at once (§2, clarification).
-          const hours = household.members.filter(({ id }) => toOf(of ?? member).includes(id));
+        for (const { member, at, occurrences } of ticked(household, base).came) {
+          const { quiet } = household.members.find(({ id }) => id === member)!;
           const isQuiet = (time: Temporal.Instant) =>
-            hours.some(({ quiet }) => !pushTime(time, quiet, household.timeZone).equals(time));
+            !pushTime(time, quiet, household.timeZone).equals(time);
           for (const id of occurrences) {
             const { start: opens, end } = household.occurrences.find((o) => o.id === id)!;
             const lasts = opens.until(end).total('minutes');
@@ -177,6 +188,19 @@ describe('dueReminders invariants (ADR-0014 §4, clarification)', () => {
             expect(at.until(opens).total('minutes')).toBeLessThanOrEqual(5);
           }
         }
+      }),
+    );
+  });
+
+  it('comes at the same times whatever anyone else’s quiet hours are (§2, clarification)', async () => {
+    await fc.assert(
+      fc.property(generated, quiet, ({ base, household }, others) => {
+        const members = household.members.map((member) =>
+          member.id === 'bob' ? { ...member, quiet: others } : member,
+        );
+        const anns = (one: HouseholdReminders) =>
+          ticked(one, base).came.filter(({ member }) => member === 'ann');
+        expect(anns({ ...household, members })).toEqual(anns(household));
       }),
     );
   });
