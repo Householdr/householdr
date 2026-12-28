@@ -137,8 +137,9 @@ export async function reallocateLeaver(
 /** What re-allocating takes from a member, and what becomes of what nobody else can take. */
 interface Rule {
   /**
-   * What is left of an open occurrence's `window`, or its own days (ADR-0038 §2), to re-allocate, given the member's availability
-   * in its week if the plan includes them: none to keep it theirs, null to leave it unassigned.
+   * What is left of an open occurrence's `window`, or of its own days (ADR-0038 §2), to
+   * re-allocate, given the member's availability in its week if the plan includes them: none to
+   * keep it theirs, null to leave it unassigned.
    */
   left: (window: Window, availability: Availability | undefined) => Window | null | undefined;
   nobody: 'stays' | 'unassigned';
