@@ -56,7 +56,9 @@ const outcome = async <T>(work: () => Promise<T>) => {
 };
 
 const opened = (locals: object) =>
-  outcome(() => load({ locals } as unknown as Parameters<typeof load>[0]));
+  outcome(() =>
+    load({ locals: { flags: {}, ...locals } } as unknown as Parameters<typeof load>[0]),
+  );
 
 const named = (locals: object, fields: Record<string, string>) => {
   const body = new FormData();
@@ -74,6 +76,7 @@ describe('the account page (ADR-0012 §6)', () => {
     expect(await opened(locals)).toEqual({
       details: { name: 'Robin', email, version: 1 },
       dataExport: { state: 'none', confirm: false },
+      calendar: null,
       waitDays: null,
       formerHouseholds: [],
       privacy: null,
@@ -82,6 +85,7 @@ describe('the account page (ADR-0012 §6)', () => {
     expect(await opened(locals)).toEqual({
       details: { name: 'Robin Peeters', email, version: 2 },
       dataExport: { state: 'none', confirm: false },
+      calendar: null,
       waitDays: null,
       formerHouseholds: [],
       privacy: null,
@@ -236,6 +240,57 @@ describe('Download my data on the account page (ADR-0012 §6, clarification)', (
     const locals = { session: null };
     expect(await asked(locals)).toBe('/sign-in');
     expect(await download(locals)).toBe('/sign-in');
+  });
+});
+
+describe('the address of the member’s own calendar (ADR-0041)', () => {
+  const flags = { 'calendar-address': true };
+  const url = new URL('https://householdr.example.org/account');
+  const post = (action: 'makeCalendar' | 'endCalendar', locals: object) =>
+    outcome(async () =>
+      actions[action]({ locals, url } as unknown as Parameters<typeof actions.makeCalendar>[0]),
+    );
+
+  it('is shown when it is made, never again, and ends', async () => {
+    const { session } = await signedIn();
+    const locals = { flags, session };
+    expect(await opened(locals)).toMatchObject({ calendar: { madeOn: null, confirm: false } });
+    expect(await post('makeCalendar', locals)).toEqual({
+      calendar: {
+        address: expect.stringMatching(
+          /^https:\/\/householdr\.example\.org\/calendar\/[\w-]{43}\.ics$/,
+        ) as string,
+      },
+    });
+    const page = await opened(locals);
+    expect(page).toMatchObject({ calendar: { madeOn: '2026-10-08', confirm: false } });
+    expect(JSON.stringify(page)).not.toContain('.ics');
+    expect(await post('endCalendar', locals)).toEqual({ calendar: { ended: true } });
+    expect(await opened(locals)).toMatchObject({ calendar: { madeOn: null } });
+  });
+
+  it('asks to confirm it’s them after an old sign-in, and to wait after too many', async () => {
+    const { session } = await signedIn();
+    const locals = { flags, session };
+    for (let time = 0; time < 3; time++) await post('makeCalendar', locals);
+    expect(await post('makeCalendar', locals)).toEqual({
+      status: 429,
+      data: { calendar: { later: true } },
+    });
+    await test.context.db.$client.query(
+      "update auth.sessions set created_at = '2026-10-08T07:49:00Z' where id = $1",
+      [session.id],
+    );
+    expect(await opened(locals)).toMatchObject({ calendar: { confirm: true } });
+    expect(await post('makeCalendar', locals)).toBe('/account');
+  });
+
+  it('is only for whoever is signed in, and not there while its flag is off (CODE-20)', async () => {
+    const { session } = await signedIn();
+    for (const action of ['makeCalendar', 'endCalendar'] as const) {
+      expect(await post(action, { flags, session: null })).toBe('/sign-in');
+      expect(await post(action, { flags: {}, session })).toBe(404);
+    }
   });
 });
 

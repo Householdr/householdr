@@ -24,6 +24,13 @@ export const flags = {
       'Sending each member, once a day for each household as their quiet hours end, an e-mail with the notifications they get by e-mail, or by e-mail because push doesn’t reach them (ADR-0014 §5, clarification). The same-day e-mails go off with it. While it is off, what a morning e-mail already queued was to tell is dropped for good. What isn’t queued yet waits, and is e-mailed once the switch is on again, if it is under a day old.',
     owner: 'Jens',
   },
+  'week-summary': {
+    kind: 'release',
+    description:
+      'E-mailing a member who chose it on the settings page what they have to do in the week whose plan was just published, in the next morning e-mail (ADR-0014 §2, clarification). While it is off, the settings page doesn’t offer it and none goes.',
+    owner: 'Jens',
+    expires: '2027-03-31',
+  },
   reminders: {
     kind: 'kill-switch',
     description:
@@ -54,20 +61,6 @@ export const flags = {
     kind: 'release',
     description:
       'A head drags a task of a draft plan to another member’s list with a mouse, as a second way beside moving it with the form on the task (ADR-0006 §2, ADR-0011 §6).',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
-  'tasks-own-days': {
-    kind: 'release',
-    description:
-      'A task without set times that comes more than once in a plan week is each time for the days from its date until the next one: they decide who can get it, what “I can’t today” moves and what the household’s time away skips (ADR-0038).',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
-  'owed-by-done': {
-    kind: 'release',
-    description:
-      'Settling a week by what was done instead of what was planned, so its changes add up to zero, and the sentence about that on the balances page (ADR-0040 §2). Each week is settled once, by what the flag says then, and stays as it was settled.',
     owner: 'Jens',
     expires: '2027-03-31',
   },

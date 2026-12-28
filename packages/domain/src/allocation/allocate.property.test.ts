@@ -27,7 +27,7 @@ const household = (options: { constrained: boolean }): fc.Arbitrary<AllocationIn
           away: options.constrained
             ? fc.option(fc.integer({ min: 0, max: 6 }), { nil: undefined })
             : fc.constant(undefined),
-          lastWeek: options.constrained ? fc.subarray(taskIds) : fc.constant([]),
+          hadTwice: options.constrained ? fc.subarray(taskIds) : fc.constant([]),
         }),
         { minLength: 4, maxLength: 4 },
       ),
@@ -97,7 +97,7 @@ const household = (options: { constrained: boolean }): fc.Arbitrary<AllocationIn
           },
           balance: m.balance,
           load: 0,
-          lastWeek: new Set(m.lastWeek),
+          hadTwice: new Set(m.hadTwice),
         })),
         tasks: tasks.map((t, i): AllocationTask => ({
           id: taskIds[i] ?? '',

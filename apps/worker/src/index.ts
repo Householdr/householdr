@@ -112,6 +112,7 @@ export async function startWorker(env: Environment = process.env) {
   const { db, close } = await connect(settings.database, (error) => {
     logger.error('database.connection-lost', {}, error);
   });
+  const flags = flagSource(env);
   const queue = await workQueues({
     auth: createAuth({ db, baseUrl: settings.origin, secret: settings.secret }),
     db,
@@ -120,7 +121,7 @@ export async function startWorker(env: Environment = process.env) {
     origin: settings.origin,
     reportContact,
     clock: systemClock,
-    flags: flagSource(env),
+    flags,
   });
   const health = await serveHealth(settings.healthPort);
   logger.info('worker.started');
@@ -128,6 +129,7 @@ export async function startWorker(env: Environment = process.env) {
   return async () => {
     await health.close();
     await queue.stop();
+    flags.close?.();
     await close();
   };
 }

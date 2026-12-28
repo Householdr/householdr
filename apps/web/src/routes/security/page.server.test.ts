@@ -20,6 +20,7 @@ import {
   totpCode,
   turnOnTestTwoFactor,
   startTestQueue,
+  giveTestCalendar,
 } from '@householdr/auth/testing';
 import { createHousehold } from '@householdr/application';
 import { isActionFailure, isHttpError, isRedirect } from '@sveltejs/kit';
@@ -73,9 +74,10 @@ const signedIn = async (devices = 1) => {
 };
 
 type Locals = App.Locals;
-const loadFor = (locals: Partial<Locals>, address = 'https://householdr.example.org/security') =>
+type PageLocals = Omit<Partial<Locals>, 'flags'> & { flags?: Partial<Locals['flags']> };
+const loadFor = (locals: PageLocals, address = 'https://householdr.example.org/security') =>
   load({
-    locals: { session: null, ...locals },
+    locals: { session: null, flags: {}, ...locals },
     url: new URL(address),
   } as unknown as Parameters<typeof load>[0]);
 
@@ -152,6 +154,21 @@ describe('the security page’s devices (ADR-0010 §6)', () => {
       done: 'signed-out-others',
     });
     expect(await devicesOf(session)).toMatchObject([{ id: session.id }]);
+  });
+
+  it('offers to sign the others out while a calendar has an address, also without other devices (ADR-0041 §2)', async () => {
+    const session = await signedIn(2);
+    const flags = { 'calendar-address': true };
+    const hasCalendar = async (locals = { flags, session }) => (await loadFor(locals)).hasCalendar;
+    expect(await hasCalendar()).toBe(false);
+    const works = await giveTestCalendar(test.context.db, session.accountId);
+    const [, other] = await devicesOf(session);
+    await submit('signOutDevice', session, { session: other?.id ?? '' });
+    expect(await devicesOf(session)).toHaveLength(1);
+    expect([await works(), await hasCalendar()]).toEqual([true, true]);
+    expect(await hasCalendar({ flags: { 'calendar-address': false }, session })).toBe(false);
+    await submit('signOutOthers', session);
+    expect([await works(), await hasCalendar()]).toEqual([false, false]);
   });
 
   it('signs this device out, clears its cookie and goes to the sign-in page', async () => {

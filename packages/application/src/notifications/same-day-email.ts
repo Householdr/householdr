@@ -39,6 +39,7 @@ import type { MorningEmailContext } from './morning-email';
 import { savedOf } from './preferences';
 import { isReleased } from './released';
 import { newUnsubscribeToken } from './unsubscribe';
+import { giveBackSummaries, takeSummaries, type WeekSummary } from './week-summary';
 import { workingPush } from './working-push';
 
 /** A notification's same-day e-mail, as its job names it. */
@@ -97,6 +98,8 @@ export interface PreparedSameDayEmail {
   about: NotificationAbout;
   /** The fixed tasks it needs the same day for, each with its window, soonest first. */
   tasks: TaskWindow[];
+  /** Of a plan just published, what they have to do in it, if they chose the summary (§2). */
+  summaries: WeekSummary[];
   /** Its unsubscribe link's token, made for this e-mail (ADR-0014 §6, clarification). */
   unsubscribe: string;
 }
@@ -297,10 +300,7 @@ export async function prepareSameDayEmail(
         start: Temporal.PlainDate.from(row.weekStart),
         end: Temporal.PlainDate.from(row.weekEnd),
       };
-    const daysOf =
-      week && context.flags.isOn('tasks-own-days')
-        ? await ownDaysIn(tx, week, timeZone)
-        : () => undefined;
+    const daysOf = week ? await ownDaysIn(tx, week, timeZone) : () => undefined;
     const urgent = sameDayTasks(kind, await tasksOf(tx, row, now, daysOf), {
       now,
       morning,
@@ -315,6 +315,39 @@ export async function prepareSameDayEmail(
     const place = await takePlace(tx, 'email', { ...row, account }, now);
     if (!place) return null;
     await tx.update(notifications).set({ emailAfter: null }).where(eq(notifications.id, row.id));
+    // The next morning e-mail then has none of this plan's (§2, clarification).
+    const summaries =
+      kind === 'plan.published'
+        ? await takeSummaries(
+            tx,
+            context,
+            {
+              member: row.memberId,
+              role: row.role,
+              since: preferences.weekSummarySince,
+              quiet: preferences.quietHours,
+              timeZone,
+              week: row.weekStart,
+            },
+            now,
+          )
+        : [];
+    // Nor does it say that the plan of one of these is published, or an e-mail of that plan's own.
+    if (summaries.length > 0) {
+      await tx
+        .update(notifications)
+        .set({ emailAfter: null, sameDayAfter: null })
+        .where(
+          and(
+            eq(notifications.memberId, row.memberId),
+            eq(notifications.kind, 'plan.published'),
+            inArray(
+              notifications.week,
+              summaries.map(({ week }) => week.first.toString()),
+            ),
+          ),
+        );
+    }
     const [described] = await aboutEach(tx, [row], now);
     if (!described) throw new Error('A notification without what it is about.');
     return {
@@ -325,6 +358,7 @@ export async function prepareSameDayEmail(
       timeZone,
       about: described.about,
       tasks: urgent.flatMap(({ name, setTimes }) => (setTimes ? [{ ...name, ...setTimes }] : [])),
+      summaries,
       unsubscribe: await newUnsubscribeToken(tx, account, now),
     };
   });
@@ -342,14 +376,17 @@ export async function sameDayEmailFailed(
     notification: id,
     account,
     place,
-  }: SameDayEmailJob & { account: string; place: Place },
+    summaries,
+  }: SameDayEmailJob & Pick<PreparedSameDayEmail, 'account' | 'place' | 'summaries'>,
 ) {
   const now = context.clock.now();
   await inHousehold(context.db, household, async (tx) => {
     await giveBackPlace(tx, 'email', { id, account, place });
-    await tx
+    const [given] = await tx
       .update(notifications)
       .set({ emailAfter: asDate(now), sameDayAfter: asDate(now.add(retryAfter)) })
-      .where(and(eq(notifications.id, id), isNull(notifications.emailAfter)));
+      .where(and(eq(notifications.id, id), isNull(notifications.emailAfter)))
+      .returning({ member: notifications.memberId });
+    if (given) await giveBackSummaries(tx, given.member, summaries, now.add(retryAfter));
   });
 }

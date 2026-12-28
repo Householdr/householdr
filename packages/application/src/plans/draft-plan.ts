@@ -82,7 +82,7 @@ export async function draftPlan(context: PlanContext, input: unknown): Promise<D
   if (!parsed.success) return { ok: false, error: 'invalid' };
   const { householdId } = context;
   return inHousehold(context.db, householdId, async (tx): Promise<DraftPlanResult> => {
-    const planning = await planningOf(tx, { lock: true, flags: context.flags });
+    const planning = await planningOf(tx, { lock: true });
     const week = planWeek(parsed.output.week, planning.calendar);
     const { firstWeek } = planning;
     if (!firstWeek || Temporal.PlainDate.compare(week.start, firstWeek) < 0) {
@@ -260,7 +260,6 @@ export async function draftWeek(tx: Transaction, draft: Draft): Promise<string |
     // too, which end before the week and change nothing else about it.
     away: await awaySince(tx, clocksFrom(household) ?? week.start, week),
     now: draft.now,
-    ownDays: planning.ownDays,
   });
   if (!weekResult.planned) {
     if (draft.replacing) await removeDraft(tx, draft.replacing);
@@ -268,7 +267,8 @@ export async function draftWeek(tx: Transaction, draft: Draft): Promise<string |
     return undefined;
   }
   // Shares and availability count over the days at home still to come (ADR-0005 §5, ADR-0007 §3).
-  const people = await membersOf(tx, planning, week, [...away, ...goneDays(week, today)]);
+  const inPlan = weekResult.occurrences.map(({ task }) => task);
+  const people = await membersOf(tx, planning, week, [...away, ...goneDays(week, today)], inPlan);
   const rules = await rulesByTask(tx);
   const burdenOf = await householdBurdens(tx, today);
   const allocation = allocate({

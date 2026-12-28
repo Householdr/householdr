@@ -106,6 +106,7 @@ export {
   emailTime,
   gatheredAt,
   netChanges,
+  isSummarised,
   isTooLate,
   joinsGathering,
   mornings,

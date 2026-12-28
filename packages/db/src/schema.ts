@@ -239,6 +239,14 @@ export const members = pgTable(
      */
     remindersEmailAfter: timestamp({ withTimezone: true }),
     /**
+     * When the plan was published of which they last had a summary by e-mail, so that none comes twice
+     * (ADR-0014 §2, clarification). Never when one was sent (ADR-0012 §2); forgotten once it is too
+     * late for another.
+     */
+    weekSummaryOf: timestamp({ withTimezone: true }),
+    /** From when a summary that failed may be tried again; none unless one did. */
+    weekSummaryRetryAfter: timestamp({ withTimezone: true }),
+    /**
      * Whether a head corrected someone else's profile, this one, before the household started: the
      * start entry lists it, and starting clears this (ADR-0018 §5, clarification).
      */
@@ -1378,8 +1386,8 @@ export const assignments = pgTable(
     /** Points: the task's minutes times the member's burden (ADR-0001 §5). */
     cost: doublePrecision(),
     /**
-     * Once swapped, the cost it had before its first swap, which is still what the week's settlement
-     * charges, unless everyone owes their part of what was done (ADR-0040 §2): swaps don't change what anyone owes (ADR-0002 §1, §5). Shown to nobody.
+     * Once swapped, the cost it had before its first swap. Settling goes by what was done (ADR-0040
+     * §2), so nothing reads it any more. Shown to nobody.
      */
     chargedCost: doublePrecision(),
     reason: text().$type<Reason>(),
@@ -1434,7 +1442,8 @@ export const assignments = pgTable(
     check(
       'assignments_reason',
       sql`${t.reason} in ('bound', 'assigned by head', 'linked', 'only eligible member',
-        'lowest relative load', 'catching up', 're-allocated: member unavailable', 'swapped')`,
+        'lowest relative load', 'catching up', 're-allocated: member unavailable', 'swapped',
+        'someone else had it twice')`,
     ),
     check(
       'assignments_unassigned_cause',

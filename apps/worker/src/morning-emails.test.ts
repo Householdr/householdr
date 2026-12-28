@@ -83,6 +83,7 @@ const prepared: PreparedEmail = {
   timeZone: 'Europe/Brussels',
   day: Temporal.PlainDate.from('2026-10-09'),
   reminders: [],
+  summaries: [],
   notifications: [
     { kind: 'plan.drafted', week: days },
     { kind: 'plan.published', week: days },
@@ -180,7 +181,7 @@ describe('morningEmail (ADR-0014 §5–§6, clarifications)', () => {
       end: Temporal.Instant.from('2026-10-12T17:00:00Z'),
     };
     const { text, html } = morningEmail({ ...prepared, reminders: [cook] }, 'h-1', origin);
-    const line = `${name.slice(0, 49)}…: from Monday, 12 October at 17:00 until Monday, 12 October at 19:00.`;
+    const line = `${name.slice(0, 49)}…: Monday, 12 October, from 17:00 to 19:00.`;
     expect(
       text.startsWith(`Your tasks at set times in Ash Lane:\n\n- ${line}\n\nNew for you`),
     ).toBe(true);
@@ -198,7 +199,7 @@ describe('morningEmail (ADR-0014 §5–§6, clarifications)', () => {
       end: Temporal.Instant.from('2026-10-12T17:00:00Z'),
     };
     const sams = { ...cook, name: 'Bins', member: `<i>Sam</i> ${'x'.repeat(60)}` };
-    const window = 'from Monday, 12 October at 17:00 until Monday, 12 October at 19:00.';
+    const window = 'Monday, 12 October, from 17:00 to 19:00.';
     const { text, html } = morningEmail({ ...prepared, reminders: [sams, cook] }, 'h-1', origin);
     const others = [
       'Tasks at set times in Ash Lane of someone whose reminders you get:',
@@ -209,6 +210,57 @@ describe('morningEmail (ADR-0014 §5–§6, clarifications)', () => {
     expect(html).not.toContain('<i>');
     const alone = morningEmail({ ...prepared, reminders: [sams] }, 'h-1', origin).text;
     expect(alone.startsWith(others)).toBe(true);
+  });
+
+  const summary = {
+    week: days,
+    tasks: [
+      {
+        task: { name: `<i>Bins</i> ${'x'.repeat(60)}` },
+        start: Temporal.Instant.from('2026-10-12T15:00:00Z'),
+        end: Temporal.Instant.from('2026-10-12T17:00:00Z'),
+      },
+      { task: { template: 'bin-paper' as const }, day: Temporal.PlainDate.from('2026-10-14') },
+      { task: { name: 'Attic' }, day: null },
+    ],
+  };
+
+  it('has the summary of the week for whoever chose it, with a link to the plan (§2, clarification)', () => {
+    const email = { ...prepared, notifications: [], summaries: [summary] };
+    const { text, html } = morningEmail(email, 'h-1', origin);
+    expect(text.split('\n\n').slice(0, 4)).toEqual([
+      'Your tasks in Ash Lane for 12–18 October 2026:',
+      [
+        `- <i>Bins</i> ${'x'.repeat(37)}…: Monday, 12 October, from 17:00 to 19:00.`,
+        '- Put out the paper and cardboard: Wednesday, 14 October.',
+        '- Attic: any day.',
+      ].join('\n'),
+      `Open the plan:\n${origin}/households/h-1/plan`,
+      `See your notifications from this household:\n${origin}/households/h-1/notifications`,
+    ]);
+    expect(html).not.toContain('<i>');
+  });
+
+  it('names the day of a window within one day once, and both of one over two days', () => {
+    const line = (start: string, end: string, culture = 'en-BE') => {
+      const bins = {
+        name: 'Bins',
+        start: Temporal.Instant.from(start),
+        end: Temporal.Instant.from(end),
+      };
+      const { text } = morningEmail({ ...prepared, culture, reminders: [bins] }, 'h-1', origin);
+      return text.split('\n').find((said) => said.startsWith('- Bins'));
+    };
+    // The household's day, not the server's: it ends at midnight in Brussels, 22:00 in UTC.
+    expect(line('2026-10-12T15:00:00Z', '2026-10-12T21:59:00Z')).toBe(
+      '- Bins: Monday, 12 October, from 17:00 to 23:59.',
+    );
+    expect(line('2026-10-12T15:00:00Z', '2026-10-12T22:30:00Z')).toBe(
+      '- Bins: from Monday, 12 October at 17:00 until Tuesday, 13 October at 00:30.',
+    );
+    expect(line('2026-10-12T15:00:00Z', '2026-10-12T17:00:00Z', 'en-US')).toBe(
+      '- Bins: Monday, October 12, from 05:00 PM to 07:00 PM.',
+    );
   });
 
   it('writes the day with the conventions of the account’s country', () => {
@@ -290,9 +342,7 @@ describe('the morning e-mails’ jobs (ADR-0014 §5, §7)', () => {
       await tick();
       await tick();
       expect(texts()).toHaveLength(1);
-      expect(texts()[0]).toContain(
-        '- Dishes: from Monday, 12 October at 17:00 until Monday, 12 October at 19:00.',
-      );
+      expect(texts()[0]).toContain('- Dishes: Monday, 12 October, from 17:00 to 19:00.');
     } finally {
       await queue.stop({ graceful: false });
     }

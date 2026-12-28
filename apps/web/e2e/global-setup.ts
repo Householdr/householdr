@@ -4,6 +4,7 @@ import { once } from 'node:events';
 import { createInterface } from 'node:readline';
 import { serverDatabase } from '@householdr/auth/testing';
 import type { FullConfig } from '@playwright/test';
+import { flagServer } from './flags';
 import { expectMailServer, mailServer } from './mail';
 import { addressHeader, protocolHeader } from './proxy';
 
@@ -54,6 +55,8 @@ export default async function startServer(config: FullConfig) {
     },
     stdio: ['ignore', 'ignore', 'inherit'],
   });
+  // The release flags of what the tests have the worker send.
+  const flags = await flagServer(['week-summary']);
   const worker = spawn(process.execPath, ['build/index.js'], {
     cwd: new URL('../../worker/', import.meta.url),
     env: {
@@ -62,6 +65,7 @@ export default async function startServer(config: FullConfig) {
       SMTP_PORT: String(mailServer.smtp.port),
       SMTP_USER: '',
       SMTP_REQUIRE_TLS: 'false',
+      FLIPT_URL: flags.url,
       MAIL_FROM: 'Householdr <householdr@example.org>',
       // Any free port: the tests don't ask the worker's health.
       WORKER_HEALTH_PORT: '0',
@@ -72,6 +76,7 @@ export default async function startServer(config: FullConfig) {
   const stop = async () => {
     for (const child of [worker, server]) if (child.exitCode === null) child.kill();
     await Promise.all(stopped);
+    flags.close();
     await database.close();
   };
   try {

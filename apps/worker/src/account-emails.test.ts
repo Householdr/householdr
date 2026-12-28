@@ -728,3 +728,19 @@ describe('the account-unlinked e-mail (ADR-0010 §5, ADR-0030 §3)', () => {
     expect(text).toContain(`Ask for your data:\n${contact}`);
   });
 });
+
+describe('the e-mail that a calendar address was made (ADR-0041 §2, ADR-0014 §2)', () => {
+  it('leads to ending it, whichever devices are signed in, without the address', () => {
+    const link = 'https://householdr.example.org/account';
+    const mail = written({ kind: 'calendar-address-made', to: 'robin@example.org', link });
+    expect(mail.subject).toBe('An address was made for your Householdr calendar');
+    expect(mail.text).toBe(
+      [
+        'A private address for a calendar was just made in your Householdr account. Whoever has it can read your tasks of this week and the next.',
+        'Wasn’t it you? Then choose “End the address” on your account page. From then on, nobody can read your tasks with it.',
+        `Go to your account:\n${link}`,
+        'Someone else may be signed in to your account too. On the security page, change your password if you have one, remove any passkeys you don’t recognise, and sign out all other devices.',
+      ].join('\n\n'),
+    );
+  });
+});

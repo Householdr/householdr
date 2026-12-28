@@ -4,7 +4,6 @@ import {
   inactivityOn,
   showsAgain,
   type Clock,
-  type Flags,
   type Logger,
 } from '@householdr/application';
 import { accounts, type JobQueue, type Transaction } from '@householdr/db';
@@ -17,12 +16,6 @@ import { isInactive, type InactiveContext } from './account-warning';
 // and they are deleted 30 days later unless the holder signs in, which forgets the warning
 // (`useAccount`).
 
-/** What deleting them takes, with the flags for what becomes of the tasks they leave. */
-interface DeletingContext extends InactiveContext {
-  queue: JobQueue;
-  flags?: Flags;
-}
-
 /**
  * Deletes the inactive accounts whose holder was told of it at least 30 days ago, and queues the
  * warning to the others. An account is deleted as its holder does it, shown as “Former member”
@@ -31,7 +24,9 @@ interface DeletingContext extends InactiveContext {
  * account's error doesn't keep the others from their turn (CODE-3): it is logged by its ID, and the
  * job fails at the end. It logs how many warnings weren't sent the last time, for the operator.
  */
-export async function deleteInactiveAccounts(context: DeletingContext & { logger: Logger }) {
+export async function deleteInactiveAccounts(
+  context: InactiveContext & { queue: JobQueue; logger: Logger },
+) {
   const { db, clock, logger } = context;
   const { today, inactiveSince } = inactivityOn(clock);
   const found = await db
@@ -59,11 +54,10 @@ export async function deleteInactiveAccounts(context: DeletingContext & { logger
 }
 
 /** What deleting account `id` takes: nobody is signed in, so what counts is that it is still due. */
-const deleting = ({ db, clock, queue, flags }: DeletingContext, id: string) => ({
+const deleting = ({ db, clock, queue }: InactiveContext & { queue: JobQueue }, id: string) => ({
   db,
   clock,
   queue,
-  ...(flags && { flags }),
   account: id,
   // The warning and its 30 days stand in for a recent sign-in.
   recentSignIn: true,
@@ -85,7 +79,7 @@ async function isDue(tx: Transaction, clock: Clock, id: string) {
  * Queues the warning to account `id`, unless one was queued less than a week ago or it is a child's.
  * Returns whether an earlier one wasn't sent.
  */
-async function warn(context: DeletingContext, id: string) {
+async function warn(context: InactiveContext & { queue: JobQueue }, id: string) {
   if (!(await accountDeletionOf(deleting(context, id))).ok) return false;
   const { today, inactiveSince, warnAgainSince } = inactivityOn(context.clock);
   return context.db.transaction(async (tx) => {
@@ -108,7 +102,7 @@ async function warn(context: DeletingContext, id: string) {
   });
 }
 
-async function erase(context: DeletingContext, id: string) {
+async function erase(context: InactiveContext & { queue: JobQueue }, id: string) {
   const result = await deleteAccount(deleting(context, id), {
     shownAs: 'former member',
     // There is no page that said what it does, so it does whatever it does by now.

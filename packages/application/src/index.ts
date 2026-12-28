@@ -209,12 +209,14 @@ export {
 } from './notifications/push-delivery';
 export type { PushDeliveryContext } from './notifications/push-context';
 export { queueDueReminders } from './notifications/reminders';
+export type { SummarisedTask, WeekSummary } from './notifications/week-summary';
 export {
   devicePushEndpoints,
   removePushSubscription,
   savePushSubscription,
 } from './notifications/push-subscriptions';
-export { ownCalendar, type CalendarEntry } from './calendar/own-calendar';
+export { isChildAnywhere } from './calendar/child-account';
+export { calendarTokenHash, ownCalendar, type CalendarEntry } from './calendar/own-calendar';
 export { closeDueOccurrences } from './plans/closing';
 export { draftPlan } from './plans/draft-plan';
 export { queueDuePlanSteps, type ScheduleContext } from './plans/plan-schedule';

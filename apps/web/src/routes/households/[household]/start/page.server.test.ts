@@ -72,10 +72,9 @@ const start = async (locals: object, when?: string) => {
   if (when !== undefined) body.set('when', when);
   const request = new Request('https://householdr.example.org/', { method: 'POST', body });
   try {
-    return await actions.default({
-      locals: { flags: {}, ...locals },
-      request,
-    } as unknown as Parameters<typeof actions.default>[0]);
+    return await actions.default({ locals, request } as unknown as Parameters<
+      typeof actions.default
+    >[0]);
   } catch (thrown) {
     if (isHttpError(thrown)) return thrown.status;
     if (isRedirect(thrown)) return { status: thrown.status, location: thrown.location };

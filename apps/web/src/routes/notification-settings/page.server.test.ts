@@ -66,7 +66,7 @@ const form = (version: string) => ({
 
 describe('the notification settings page (ADR-0014 §3)', () => {
   it('shows the defaults, saves the form, and shows what was saved', async () => {
-    const locals = { flags: {}, session: await signedIn() };
+    const locals = { flags: { 'week-summary': false }, session: await signedIn() };
     expect(await opened(locals)).toEqual({
       preferences: {
         'plan.published': 'push',
@@ -80,11 +80,13 @@ describe('the notification settings page (ADR-0014 §3)', () => {
         quietStart: '21:30',
         quietEnd: '07:30',
         emailFallback: true,
+        weekSummary: false,
         version: 0,
       },
       // No reminders, as their switch isn’t on here.
       offered: ['plan.published', 'plan.changed', 'swaps', 'plan.drafted', 'head', 'came-of-age'],
       // No push on an instance without a VAPID key (ADR-0014 §7, clarification).
+      offersSummary: false,
       push: null,
     });
     expect(await saved(locals, form('0'))).toEqual({ saved: true });
@@ -104,9 +106,11 @@ describe('the notification settings page (ADR-0014 §3)', () => {
         quietStart: '22:00',
         quietEnd: '06:30',
         emailFallback: false,
+        weekSummary: false,
         version: 2,
       },
       offered: ['plan.published', 'plan.changed', 'swaps', 'plan.drafted', 'head', 'came-of-age'],
+      offersSummary: false,
       push: null,
     });
   });
@@ -124,6 +128,17 @@ describe('the notification settings page (ADR-0014 §3)', () => {
         'came-of-age',
       ],
     });
+  });
+
+  it('offers the weekly summary once it is released, and keeps the choice (CODE-20)', async () => {
+    const locals = { flags: { 'week-summary': true }, session: await signedIn() };
+    expect(await saved(locals, { ...form('0'), weekSummary: 'on' })).toEqual({ saved: true });
+    expect(await opened(locals)).toMatchObject({
+      offersSummary: true,
+      preferences: { weekSummary: true },
+    });
+    expect(await saved(locals, form('1'))).toEqual({ saved: true });
+    expect(await opened(locals)).toMatchObject({ preferences: { weekSummary: false } });
   });
 
   it('offers approvals once they are released (CODE-20)', async () => {

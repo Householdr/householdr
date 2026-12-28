@@ -1,7 +1,7 @@
 import type { TestInfo } from '@playwright/test';
 import type { TestAccount } from '@householdr/auth/testing';
 import { calendarDays } from '../src/lib/intl';
-import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { deviceOf, expect, expectAccessible, signIn, test } from './fixtures';
 
 // Every member's balance and what each settled week changed it by, which every member sees
 // (ADR-0002 §6), once a week is over and settled (§1, §7). The test helper plans last week, has the
@@ -10,14 +10,12 @@ import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './
 /**
  * Ash Lane, whose head Robin is the test's account, with Alex, an adult with an account. Last
  * week's plan had dishes every day and the bins once, 20 minutes each, half for each of them:
- * Robin did all of theirs and Alex none, so it settled Robin at 0 and Alex at −80 points, or with
- * `owedByDone` at +40 and −40.
+ * Robin did all of theirs, 80 points, and Alex none, so it settled Robin at +40 and Alex at −40.
  */
 const household = async (
   accounts: Parameters<Parameters<typeof test>[2]>[0]['accounts'],
   account: TestAccount,
   testInfo: TestInfo,
-  owedByDone = false,
 ) => {
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
@@ -30,7 +28,6 @@ const household = async (
       { name: 'Bins', duration: 20, frequency: 'weekly' },
     ],
     doneBy: [account.email],
-    owedByDone,
   });
   return { id, alex, week };
 };
@@ -64,20 +61,20 @@ for (const javaScriptEnabled of [true, false]) {
       );
 
       const robin = page.getByRole('region', { name: 'Robin (you)' });
-      await expect(robin.getByRole('paragraph').first()).toHaveText('0 points');
+      await expect(robin.getByRole('paragraph').first()).toHaveText('+40 points');
       const theirs = page.getByRole('region', { name: 'Alex', exact: true });
-      await expect(theirs.getByRole('paragraph').first()).toHaveText('-80 points');
+      await expect(theirs.getByRole('paragraph').first()).toHaveText('-40 points');
       // What the week changed it by, and nothing else: no share, no task, no points owed.
       const history = theirs.getByRole('table', { name: 'What changed it' });
       await expect(history.getByRole('columnheader')).toHaveText(['When', 'Change']);
       await expect(history.getByRole('row')).toHaveCount(2);
       await expect(history.getByRole('row').nth(1).getByRole('cell')).toHaveText([
         daysOf(week),
-        '-80 points',
+        '-40 points',
       ]);
       await expect(robin.getByRole('row').nth(1).getByRole('cell')).toHaveText([
         daysOf(week),
-        '0 points',
+        '+40 points',
       ]);
       if (javaScriptEnabled) await expectAccessible(page, 'balances, as a head sees them');
 
@@ -88,10 +85,10 @@ for (const javaScriptEnabled of [true, false]) {
         await signIn(other, alex, `/households/${id}`);
         await other.goto(`/households/${id}/balances`);
         const own = other.getByRole('region', { name: 'Alex (you)' });
-        await expect(own.getByRole('paragraph').first()).toHaveText('-80 points');
+        await expect(own.getByRole('paragraph').first()).toHaveText('-40 points');
         await expect(
           other.getByRole('region', { name: 'Robin', exact: true }).getByRole('paragraph').first(),
-        ).toHaveText('0 points');
+        ).toHaveText('+40 points');
         if (javaScriptEnabled)
           await expectAccessible(other, 'balances, as another member sees them');
       } finally {
@@ -123,7 +120,7 @@ for (const javaScriptEnabled of [true, false]) {
         page.getByRole('heading', { level: 1, name: 'Correct Alex’s balance' }),
       ).toBeVisible();
       const main = page.getByRole('main');
-      await expect(main).toContainText('The balance is -80 points now.');
+      await expect(main).toContainText('The balance is -40 points now.');
       await accessible(page, 'the correction to fill in');
 
       // The server refuses too many points, also when the browser doesn't check.
@@ -154,9 +151,9 @@ for (const javaScriptEnabled of [true, false]) {
       const check = page.getByRole('region', { name: 'Is this right?' });
       await expect(check).toBeFocused();
       await expect(check.getByRole('definition')).toHaveText([
-        '-80 points',
-        '+40 points',
         '-40 points',
+        '+40 points',
+        '0 points',
         'Work that wasn’t logged',
       ]);
       await accessible(page, 'the correction to confirm');
@@ -170,7 +167,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page).toHaveURL(`/households/${id}/balances?corrected`);
       await expect(page.getByRole('status')).toHaveText('The balance is corrected.');
       const theirs = page.getByRole('region', { name: 'Alex', exact: true });
-      await expect(theirs.getByRole('paragraph').first()).toHaveText('-20 points');
+      await expect(theirs.getByRole('paragraph').first()).toHaveText('+20 points');
       const cells = theirs.getByRole('row').nth(1).getByRole('cell');
       await expect(cells.first()).toContainText('Corrected by you');
       await expect(cells.first()).toContainText('Work that wasn’t logged');
@@ -257,37 +254,25 @@ test('a member who left keeps their frozen balance, after the members’, as the
   await expect(former).toContainText('The balances of those who left stay as they were');
   const theirs = former.getByRole('region', { name: 'Alex', exact: true });
   await expect(theirs.getByRole('heading', { level: 3 })).toHaveText('Alex');
-  await expect(theirs.getByRole('paragraph').first()).toHaveText('-80 points');
+  await expect(theirs.getByRole('paragraph').first()).toHaveText('-40 points');
   await expect(theirs.getByRole('row').nth(1).getByRole('cell')).toHaveText([
     daysOf(week),
-    '-80 points',
+    '-40 points',
   ]);
   // Not among the members any more.
   await expect(page.getByRole('heading', { level: 2, name: 'Alex' })).toHaveCount(0);
   await expectAccessible(page, 'with a former member');
 });
 
-test('says that together the balances come to zero, once owed by what was done (ADR-0040 §2)', async ({
+test('says that together the balances come to zero (ADR-0040 §2)', async ({
   page,
-  context,
-  baseURL,
   accounts,
   account,
 }, testInfo) => {
-  const { id } = await household(accounts, account, testInfo, true);
+  const { id } = await household(accounts, account, testInfo);
   await signIn(page, account, `/households/${id}`);
   await page.goto(`/households/${id}/balances`);
-  const sentence = page.getByText('Together, the balances come to zero.');
-  await expect(page.getByRole('heading', { level: 1, name: 'Balances' })).toBeVisible();
-  await expect(sentence).toHaveCount(0);
-
-  await forceFlags(context, baseURL, { 'owed-by-done': true });
-  await page.reload();
-  await expect(sentence).toBeVisible();
-  const balanceOf = (name: string) =>
-    page.getByRole('region', { name, exact: true }).getByRole('paragraph').first();
-  await expect(balanceOf('Robin (you)')).toHaveText('+40 points');
-  await expect(balanceOf('Alex')).toHaveText('-40 points');
+  await expect(page.getByText('Together, the balances come to zero.')).toBeVisible();
   await expectAccessible(page, 'balances that come to zero');
   // At 320 px, also with text at 200%, all of it stays on the screen (UI-16).
   await page.setViewportSize({ width: 320, height: 800 });

@@ -6,7 +6,12 @@ import {
   dataExportOf,
   formerHouseholdsOf,
 } from '@householdr/application';
-import { signedInRecently } from '@householdr/auth';
+import {
+  calendarAddressOf,
+  endCalendarAddress,
+  makeCalendarAddress,
+  signedInRecently,
+} from '@householdr/auth';
 import { error, fail, redirect } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
 import { privacyPolicy } from '#lib/server/privacy-policy.js';
@@ -37,6 +42,22 @@ async function dataExport(locals: App.Locals) {
   return { state: found.state, confirm: found.confirm };
 }
 
+/** Who is signed in, for the address of their own calendar, behind its flag (ADR-0041). */
+async function calendarContext(locals: App.Locals) {
+  if (!locals.flags['calendar-address']) error(404);
+  const context = await accountContext(locals);
+  if (!locals.session) redirect(303, '/sign-in');
+  return { context, session: locals.session };
+}
+
+/** Where the address of their own calendar stands; null for a child, or while it is off. */
+async function calendar(locals: App.Locals) {
+  if (!locals.flags['calendar-address']) return null;
+  const { context, session } = await calendarContext(locals);
+  const found = await calendarAddressOf(context, session);
+  return found && { madeOn: found.madeOn?.toString() ?? null, confirm: found.confirm };
+}
+
 /** The households the account has left. */
 async function formerHouseholds(locals: App.Locals) {
   const found = await formerHouseholdsOf(await accountContext(locals));
@@ -51,6 +72,7 @@ export const load = (async ({ locals }) => {
     details: result.details,
     waitDays: await recoveryWaitDays(locals),
     dataExport: await dataExport(locals),
+    calendar: await calendar(locals),
     formerHouseholds: await formerHouseholds(locals),
     privacy: privacyPolicy(),
   };
@@ -92,6 +114,23 @@ export const actions = {
     if (!result.ok && result.error === 'later') return fail(429, { exportLater: true });
     // Asked for, now or on another device a moment ago: the page shows that one.
     return { exportLater: false };
+  },
+  // Makes an address for their own calendar, which the page shows this once (ADR-0041 §2).
+  makeCalendar: async ({ locals, url }) => {
+    const { context, session } = await calendarContext(locals);
+    const result = await makeCalendarAddress(context, session);
+    if (result.ok) {
+      return { calendar: { address: new URL(`/calendar/${result.token}.ics`, url.origin).href } };
+    }
+    if (result.error === 'not-allowed') error(403);
+    if (result.error === 'later') return fail(429, { calendar: { later: true } });
+    // An old sign-in, or a wait after a recovery: the page says which (ADR-0030 §2).
+    redirect(303, '/account');
+  },
+  endCalendar: async ({ locals }) => {
+    const { context, session } = await calendarContext(locals);
+    await endCalendarAddress(context, session);
+    return { calendar: { ended: true } };
   },
   // Changes how a household the account has left shows the person (ADR-0018 §2, clarifications).
   shown: async ({ locals, request }) => {

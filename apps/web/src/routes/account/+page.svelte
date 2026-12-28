@@ -1,5 +1,6 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
+  import CalendarAddress from '#lib/components/CalendarAddress.svelte';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
   import PrivacyLink from '#lib/components/PrivacyLink.svelte';
@@ -141,6 +142,15 @@
         </form>
       {/each}
     </section>
+  {/if}
+
+  {#if data.calendar}
+    <CalendarAddress
+      calendar={data.calendar}
+      waitDays={data.waitDays}
+      locale={data.locale}
+      sent={form?.calendar}
+    />
   {/if}
 
   <section aria-labelledby="data-title" class="flex flex-col gap-4">

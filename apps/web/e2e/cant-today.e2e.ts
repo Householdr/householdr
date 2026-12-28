@@ -1,5 +1,5 @@
 import { weekDay } from '../src/lib/intl';
-import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { deviceOf, expect, expectAccessible, signIn, test } from './fixtures';
 import { unfold } from './plan';
 
 // "I can't today": a member says it with one tap, to the end of today or a later day of the
@@ -176,10 +176,6 @@ test.describe('tasks that come every day belong to their day (ADR-0038)', () => 
     await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'daily' });
     return { id, alex };
   };
-
-  test.beforeEach(async ({ context, baseURL }) => {
-    await forceFlags(context, baseURL, { 'tasks-own-days': true });
-  });
 
   test('“I can’t today” gives today’s to someone else, and leaves the other days’', async ({
     page,
