@@ -13,6 +13,10 @@ import {
   changePassword,
   confirmAddingPasskey,
   confirmWithPassword,
+  endAccessKey,
+  makeAccessKey,
+  maxAccessKeys,
+  seeAccessKeys,
   requestEmailChange,
   requestTakeOver,
   finishTwoFactor,
@@ -32,6 +36,7 @@ import {
   type TwoFactorSetup,
 } from '@householdr/auth';
 import { error, fail, redirect } from '@sveltejs/kit';
+import { accessKeysFor } from '#lib/server/access-keys.js';
 import { addingPasskeyCookie } from '#lib/server/adding-passkey.js';
 import { authContext } from '#lib/server/auth.js';
 import { daysSince } from '#lib/server/days-since.js';
@@ -73,6 +78,12 @@ function formSession(locals: App.Locals): Session {
   return locals.session;
 }
 
+/** Access keys exist while their flag is on (ADR-0025, CODE-20), for whoever is signed in. */
+function keysSession(locals: App.Locals): Session {
+  if (!locals.flags['access-keys']) error(404);
+  return formSession(locals);
+}
+
 /** The account's passkeys as the page lists them, named after their device (ADR-0010 §2). */
 const listed = (passkeys: Awaited<ReturnType<typeof accountPasskeys>>, now: Temporal.Instant) =>
   passkeys.map(({ addedAt, ...passkey }) => ({
@@ -89,6 +100,7 @@ const confirmingFor = [
   'delete-profile',
   'data-export',
   'calendar-address',
+  'access-key',
   'approve-device',
   'head-role',
   'unlink-account',
@@ -119,6 +131,7 @@ export const load = (async ({ cookies, locals, url }) => {
     const { requests, held } = await guardianRequestsFor(context, session.accountId);
     return held || requests.length > 0;
   };
+  const keys = await accessKeysFor(locals);
   return {
     // While changes wait after a recovery with a code (ADR-0030 §2).
     waitDays: await recoveryWaitDays(locals),
@@ -128,6 +141,8 @@ export const load = (async ({ cookies, locals, url }) => {
     })),
     // Signing out all other devices ends its address too (ADR-0041 §2).
     hasCalendar: await hasCalendar(locals),
+    // The keys for their own tools; null for a child, or while they are off (ADR-0025 §2, §3).
+    keys: keys && { list: keys, max: maxAccessKeys },
     passkeys,
     // A managed account's guardians approve its devices (ADR-0010 §7).
     mayApprove,
@@ -385,5 +400,36 @@ export const actions = {
     if (result.ok) return { recoveryCodes: result.recoveryCodes };
     const { status, data } = factorProblem('recovery-codes', result, context.clock.now());
     return fail(status, data);
+  },
+  // Makes an access key for one of their own tools, which the page shows this once (ADR-0025 §2).
+  makeKey: async ({ locals, request }) => {
+    const session = keysSession(locals);
+    const form = await request.formData();
+    const [typed, mayMark] = [form.get('name'), form.get('mayMark') === 'on'];
+    const result = await makeAccessKey(await authContext(), session, { name: typed, mayMark });
+    if (result.ok) return { key: { secret: result.secret } };
+    if (result.error === 'not-allowed') error(403);
+    // The page then asks to confirm it's them, or says how long it waits, or that there are enough.
+    if (result.error === 'not-recent') redirect(303, '/security?confirm=access-key');
+    if (result.error === 'recovery-wait' || result.error === 'too-many') redirect(303, '/security');
+    const name = typeof typed === 'string' ? typed : '';
+    return fail(result.error === 'later' ? 429 : 400, {
+      key: { problem: result.error, name, mayMark },
+    });
+  },
+  endKey: async ({ locals, request }) => {
+    const session = keysSession(locals);
+    const form = await request.formData();
+    // One that isn't there any more has ended too.
+    await endAccessKey(await authContext(), session, { key: form.get('key') });
+    return { key: { ended: true } };
+  },
+  // From the notice on every page: this device doesn't tell of these keys again (ADR-0025 §2).
+  seeKeys: async ({ locals, request }) => {
+    const session = keysSession(locals);
+    const keys = (await request.formData()).getAll('key');
+    const result = await seeAccessKeys(await authContext(), session, { keys });
+    if (!result.ok) error(400);
+    return { done: 'keys-seen' as const };
   },
 } satisfies Actions;

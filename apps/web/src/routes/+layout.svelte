@@ -2,6 +2,7 @@
   import '../app.css';
   import { page } from '$app/state';
   import Menu from '#lib/components/Menu.svelte';
+  import NewAccessKeys from '#lib/components/NewAccessKeys.svelte';
   import OfflineForms from '#lib/components/OfflineForms.svelte';
   import SignOut from '#lib/components/SignOut.svelte';
   import { useHydrationMark } from '#lib/hooks/use-hydration-mark.svelte.js';
@@ -29,6 +30,10 @@
 <div class={[menu.household && 'flex min-h-dvh flex-col']}>
   {#if menu.household}
     <Menu household={menu.household} alone={menu.alone} path={menu.path} />
+  {/if}
+
+  {#if !page.error && data.newKeys.length > 0}
+    <NewAccessKeys keys={data.newKeys} />
   {/if}
 
   {@render children()}

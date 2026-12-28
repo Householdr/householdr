@@ -1,5 +1,6 @@
 import { formattingLocale } from '#lib/intl.js';
 import { getLocale } from '#lib/paraglide/runtime.js';
+import { newAccessKeys } from '#lib/server/access-keys.js';
 import { childrenStay, mayChangeChild } from '#lib/server/children-on-device.js';
 import { openRoutes } from '#lib/server/open-routes.js';
 import type { LayoutServerLoad } from './$types';
@@ -14,7 +15,7 @@ import type { LayoutServerLoad } from './$types';
 // security page, which says that a guardian then approves the device again; the page after an
 // approval links to it (§7, clarification). A page that anyone may open isn't about the account
 // signed in, such as a step of signing in.
-export const load: LayoutServerLoad = ({ cookies, locals, route }) => ({
+export const load: LayoutServerLoad = async ({ cookies, locals, route }) => ({
   flags: locals.flags,
   language: getLocale(),
   locale: formattingLocale(getLocale(), locals.session?.culture ?? null),
@@ -28,4 +29,6 @@ export const load: LayoutServerLoad = ({ cookies, locals, route }) => ({
   mayChangeChild: mayChangeChild(locals),
   // Said beside that button to an adult who signed in on one, who should use it.
   childrenStay: childrenStay({ cookies, locals }),
+  // The access keys this device hasn't shown yet, on every page that needs a session (ADR-0025 §2).
+  newKeys: route.id !== null && !openRoutes.has(route.id) ? await newAccessKeys(locals) : [],
 });

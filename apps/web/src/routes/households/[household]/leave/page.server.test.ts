@@ -7,6 +7,7 @@ import {
 } from '@householdr/application';
 import {
   createTestAccount,
+  giveTestAccessKey,
   giveTestCalendar,
   startTestQueue,
   testSignInContext,
@@ -106,12 +107,13 @@ describe('the leave page (ADR-0005 §4, ADR-0018 §2, §8)', () => {
       successors: [],
       expected: 'closes',
       hasCalendar: false,
+      hasKeys: false,
       waitDays: null,
       support: { name: '1712', phone: '1712', website: 'https://www.1712.be' },
     });
   });
 
-  it('says whether their calendar has an address, which outlives the household (ADR-0041)', async () => {
+  it('says whether their calendar has an address, and whether they have access keys, which outlive the household (ADR-0041, ADR-0025)', async () => {
     const membership = await founded();
     const { db } = test.context;
     const { rows } = await db.$client.query<{ id: string }>(
@@ -120,11 +122,13 @@ describe('the leave page (ADR-0005 §4, ADR-0018 §2, §8)', () => {
     const accountId = rows[0]?.id ?? '';
     const session = { id: crypto.randomUUID(), accountId, culture: 'en-BE' };
     const page = (on: boolean) =>
-      opened({ membership, session, flags: { 'calendar-address': on } });
-    expect(await page(true)).toMatchObject({ hasCalendar: false });
+      opened({ membership, session, flags: { 'calendar-address': on, 'access-keys': on } });
+    expect(await page(true)).toMatchObject({ hasCalendar: false, hasKeys: false });
     await giveTestCalendar(db, accountId);
-    expect(await page(true)).toMatchObject({ hasCalendar: true });
-    expect(await page(false)).toMatchObject({ hasCalendar: false });
+    expect(await page(true)).toMatchObject({ hasCalendar: true, hasKeys: false });
+    await giveTestAccessKey(db, accountId);
+    expect(await page(true)).toMatchObject({ hasCalendar: true, hasKeys: true });
+    expect(await page(false)).toMatchObject({ hasCalendar: false, hasKeys: false });
   });
 
   it('leaves, then goes to the account’s households, which say so', async () => {

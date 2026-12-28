@@ -804,6 +804,15 @@ export async function giveTestCalendar(db: Database, accountId: string) {
     (await db.$count(accessKeys, eq(accessKeys.secretHash, secretHash))) > 0;
 }
 
+/** Gives the account an access key (ADR-0025 §2). */
+export async function giveTestAccessKey(db: Database, accountId: string) {
+  const secretHash = randomBytes(32).toString('base64url');
+  const madeOn = Temporal.Now.plainDateISO('UTC').toString();
+  await db
+    .insert(accessKeys)
+    .values({ accountId, name: 'Kitchen screen', mayMark: false, secretHash, madeOn });
+}
+
 /** The browsers that get a push for the account of `session`, each with the session it is for. */
 export const testPushes = (db: Database, { accountId }: Session) =>
   db

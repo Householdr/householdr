@@ -7997,5 +7997,145 @@
   "household.linked": {
     "note": "Status on the household’s page after linking a child’s account.",
     "needsReview": ["nl"]
+  },
+  "access-keys.title": {
+    "note": "Heading on the security page, above the keys someone makes for their own tools (ADR-0025). A key is a long secret, not a physical key. In Dutch “sleutel” is “hij/hem”.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.intro": {
+    "note": "Under that heading.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.ends": {
+    "note": "Under that: when a key stops working, and what a new password doesn’t do.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.reads": {
+    "note": "What a key may do, in the list of keys and in the notice about a new one. “It” is the key.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.marks": {
+    "note": "The same, of a key that may do more.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.works": {
+    "note": "Under that, in the list of keys. {day} and {until} are dates, such as “12 October 2026”; the last day counts.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.end": {
+    "note": "Button at each key: from then on it doesn’t work any more. The e-mail about a new key names this button.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.ended": {
+    "note": "Shown after that button.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.new": {
+    "note": "Label of the field with the key itself, right after it was made.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.new-help": {
+    "note": "Under that field.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.copy": {
+    "note": "Button that puts the key on the clipboard.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.copied": {
+    "note": "Shown after that button.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.make": {
+    "note": "Heading above the form that makes a key.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.agree-tools": {
+    "note": "The first of three texts above the button that makes a key: what pressing it agrees to. Same meaning exactly, in every language.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.agree-assistants": {
+    "note": "The second. Same meaning exactly, in every language.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.agree": {
+    "note": "The third. Same meaning exactly, in every language.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.name": {
+    "note": "Label of a field in that form.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.name-help": {
+    "note": "Under that field.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.may-mark": {
+    "note": "A box to tick in that form; it starts empty.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.may-mark-help": {
+    "note": "Under that box.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.submit": {
+    "note": "Button that makes the key, and agrees to the three access-keys.agree texts above it.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.failed": {
+    "note": "Heading of the summary when making a key didn’t go through.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.invalid": {
+    "note": "Why, and next to the field for the name.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.later": {
+    "note": "Why.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.full": {
+    "note": "Instead of the form, once someone has the most keys an account can have. {count} is 5.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.notice": {
+    "note": "Name of a notice at the top of every page, on each device that is signed in, after a key was made for the account.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.notice-reads": {
+    "note": "In that notice, once for each new key. {name} is the name its maker gave it.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.notice-marks": {
+    "note": "The same, of a key that may do more.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.notice-not-you": {
+    "note": "Under that, in the notice.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.notice-link": {
+    "note": "Link in the notice to the keys on the security page; also the link back to them after confirming it’s you.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.notice-seen": {
+    "note": "Button in the notice: it doesn’t show again on this device.",
+    "needsReview": ["nl"]
+  },
+  "security.sign-out-others-keys": {
+    "note": "Under the button to sign out all other devices, only while there is a key.",
+    "needsReview": ["nl"]
+  },
+  "security.confirm-intro-key": {
+    "note": "On the security page, when someone came from the part about access keys, further down.",
+    "needsReview": ["nl"]
+  },
+  "security.confirmed-key": {
+    "note": "On the security page, after confirming for that. A link to the access keys follows.",
+    "needsReview": ["nl"]
+  },
+  "leave.keys": {
+    "note": "On the page to leave a household, only for someone with one or more access keys. Keep it calm and neutral: others may see the screen.",
+    "needsReview": ["nl"]
   }
 }

@@ -19,7 +19,7 @@ const flags = {
   'children-accounts': true,
   'offline-completions': true,
   'calendar-address': true,
-  'access-keys': false,
+  'access-keys': true,
   'choose-language': true,
 };
 

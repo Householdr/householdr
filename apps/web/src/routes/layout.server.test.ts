@@ -1,7 +1,12 @@
 import { restingCookie } from '@householdr/auth';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { inLanguage } from '#lib/testing.js';
 import { load } from './+layout.server';
+
+vi.mock('#lib/server/access-keys.js', () => ({
+  newAccessKeys: ({ session }: App.Locals) => Promise.resolve(session ? [kitchen] : []),
+}));
+const kitchen = { id: 'key', name: 'Kitchen screen', mayMark: false };
 
 const loaded = (locals: object, route: string | null = '/security', resting?: string) =>
   load({
@@ -26,6 +31,7 @@ describe('the layout data', () => {
       signOut: false,
       mayChangeChild: false,
       childrenStay: false,
+      newKeys: [],
     });
   });
 
@@ -65,6 +71,16 @@ describe('the layout data', () => {
     expect(await said({ ...session, managed: true, approved: true })).toBe(false);
     expect(await said(null)).toBe(false);
     expect(await said(session, 'a-session', flags)).toBe(false);
+  });
+
+  it('tells of new access keys on every page that needs a session, and on no other (ADR-0025 §2)', async () => {
+    const told = async (route: string | null, as: object | null = session) =>
+      ((await loaded({ flags, session: as }, route)) as { newKeys: object[] }).newKeys;
+    for (const route of ['/', '/security', '/households/[household]/plan'])
+      expect(await told(route), route).toEqual([kitchen]);
+    for (const route of ['/sign-in', '/invitation', null])
+      expect(await told(route), String(route)).toEqual([]);
+    expect(await told('/', null)).toEqual([]);
   });
 
   it('has a page that needs a session end with a button to sign out (ADR-0010 §6)', async () => {

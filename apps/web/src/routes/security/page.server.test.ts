@@ -26,6 +26,7 @@ import {
 import { createHousehold } from '@householdr/application';
 import { isActionFailure, isHttpError, isRedirect } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { newAccessKeys } from '#lib/server/access-keys.js';
 import { actions, load } from './+page.server';
 
 // The security page maps the results of `auth` to its devices, a redirect or a status (TEST-4),
@@ -1184,5 +1185,88 @@ describe('a child who takes over their account on the security page (ADR-0010 §
       status: 400,
       data: { change: 'take-over', factor: 'factor', typed: 'mia@example.org' },
     });
+  });
+});
+
+describe('the access keys for someone’s own tools (ADR-0025 §2)', () => {
+  const flags = { ...on, 'access-keys': true };
+  const screen = { name: 'Kitchen screen' };
+  const keysOf = async (session: Locals['session']) => (await loadFor({ flags, session })).keys;
+
+  it('makes one, shows its secret this once, lists it, and ends it', async () => {
+    const session = await signedIn();
+    expect(await keysOf(session)).toEqual({ list: [], max: 5 });
+    const made = await submit('makeKey', session, { ...screen, mayMark: 'on' }, flags);
+    expect(made.returned).toEqual({
+      key: { secret: expect.stringMatching(/^[\w-]{43}$/) as string },
+    });
+    const keys = await keysOf(session);
+    const day = expect.stringMatching(/^\d{4}-\d\d-\d\d$/) as string;
+    const id = keys?.list[0]?.id ?? '';
+    expect(keys?.list).toEqual([{ id, ...screen, mayMark: true, madeOn: day, until: day }]);
+    expect((await submit('endKey', session, { key: id }, flags)).returned).toEqual({
+      key: { ended: true },
+    });
+    expect((await keysOf(session))?.list).toEqual([]);
+  });
+
+  it('makes one that only reads, unless that is chosen', async () => {
+    const session = await signedIn();
+    await submit('makeKey', session, screen, flags);
+    expect((await keysOf(session))?.list).toMatchObject([{ mayMark: false }]);
+  });
+
+  it('keeps what was typed when it has no name or a long one (UI-10)', async () => {
+    const session = await signedIn();
+    for (const name of [' ', 'x'.repeat(51)]) {
+      const { returned } = await submit('makeKey', session, { name, mayMark: 'on' }, flags);
+      expect(isActionFailure(returned) && returned).toMatchObject({
+        status: 400,
+        data: { key: { problem: 'invalid', name, mayMark: true } },
+      });
+    }
+  });
+
+  it('says so after several in an hour, and asks an old sign-in to confirm it’s them', async () => {
+    const session = await signedIn();
+    for (let time = 0; time < 3; time++) await submit('makeKey', session, screen, flags);
+    const { returned } = await submit('makeKey', session, screen, flags);
+    expect(isActionFailure(returned) && returned).toMatchObject({
+      status: 429,
+      data: { key: { problem: 'later' } },
+    });
+    const old = await signedIn();
+    const at = new Date(context.clock.now().subtract({ minutes: 11 }).epochMilliseconds);
+    await test.context.db.$client.query('update auth.sessions set created_at = $1 where id = $2', [
+      at,
+      old.id,
+    ]);
+    const { thrown } = await submit('makeKey', old, screen, flags);
+    expect(isRedirect(thrown) && thrown.location).toBe('/security?confirm=access-key');
+    expect((await keysOf(old))?.list).toEqual([]);
+  });
+
+  it('keeps that a device showed the notice of a new one, and refuses what names none', async () => {
+    const session = await signedIn();
+    await submit('makeKey', session, screen, flags);
+    const unseen = () => newAccessKeys({ flags, session } as Locals);
+    const [key] = await unseen();
+    expect(key).toEqual({ id: expect.any(String) as string, ...screen, mayMark: false });
+    const wrong = await submit('seeKeys', session, { key: 'x' }, flags);
+    expect(isHttpError(wrong.thrown, 400)).toBe(true);
+    expect(await unseen()).toHaveLength(1);
+    await submit('seeKeys', session, { key: key?.id ?? '' }, flags);
+    expect(await unseen()).toEqual([]);
+    expect((await keysOf(session))?.list).toHaveLength(1);
+  });
+
+  it('isn’t there while its flag is off (CODE-20)', async () => {
+    const session = await signedIn();
+    await submit('makeKey', session, screen, flags);
+    expect((await loadFor({ session })).keys).toBeNull();
+    expect(await newAccessKeys({ flags: on, session } as Locals)).toEqual([]);
+    for (const action of ['makeKey', 'endKey', 'seeKeys'] as const) {
+      expect(isHttpError((await submit(action, session)).thrown, 404), action).toBe(true);
+    }
   });
 });
