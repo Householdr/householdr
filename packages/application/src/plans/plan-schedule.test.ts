@@ -163,7 +163,7 @@ describe('queueDuePlanSteps (ADR-0006 §2, ADR-0008 §10)', () => {
   });
 
   it('publishes a first draft nobody is left to check (ADR-0036 §3)', async () => {
-    const h = await plannedHousehold(db);
+    const h = await household();
     await h.inIt((tx) => tx.update(households).set({ startedNow: true }));
     await draftPlan(h.scheduler, { week: '2026-10-12' });
     const clock = settableClock(Temporal.Instant.from('2026-10-14T08:00:00Z'));
