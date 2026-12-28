@@ -5,7 +5,7 @@
 | [0001](0001-domain-model-and-weekly-allocation.md) | Domain model and weekly allocation | Accepted, superseded in part by 0036, 0039 and 0040 |
 | [0002](0002-balance-ledger.md) | Balance ledger — deficits, credit and swaps | Accepted, superseded in part by 0036, 0039 and 0040 |
 | [0003](0003-burden-estimation.md) | Burden estimation — global seed, implicit ratings and the comparison game | Accepted, superseded in part by 0034 and 0036 |
-| [0004](0004-recurrence-schedules.md) | Recurrence schedules | Accepted, superseded in part by 0038 |
+| [0004](0004-recurrence-schedules.md) | Recurrence schedules | Accepted, superseded in part by 0038 and 0042 |
 | [0005](0005-membership-and-availability.md) | Membership and availability | Accepted, superseded in part by 0036 |
 | [0006](0006-plan-lifecycle-and-completion.md) | Plan lifecycle and completion | Accepted, superseded in part by 0036 |
 | [0007](0007-onboarding.md) | Onboarding a new household | Accepted, superseded in part by 0036 and 0039 |
@@ -43,6 +43,7 @@
 | [0039](0039-what-our-policies-promise.md) | What our policies promise, the product does | Accepted, superseded in part by 0036 |
 | [0040](0040-fair-over-many-weeks.md) | The division stays fair over many weeks | Accepted |
 | [0041](0041-your-own-tasks-in-your-calendar.md) | Your own tasks in your calendar | Accepted |
+| [0042](0042-dates-from-a-calendar-file.md) | A task's dates from a calendar file | Accepted |
 
 ## Planned
 
