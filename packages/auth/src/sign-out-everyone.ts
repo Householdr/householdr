@@ -1,5 +1,6 @@
 import {
   accounts,
+  calendarAddresses,
   deviceRequests,
   sessions,
   verifications,
@@ -14,6 +15,8 @@ export interface EveryoneSignedOut {
   sessions: number;
   /** The requests to sign in a new device that waited to be approved or collected. */
   deviceRequests: number;
+  /** The addresses of people's own calendars that worked (ADR-0041 §2). */
+  calendarAddresses: number;
 }
 
 /**
@@ -37,6 +40,7 @@ export async function signOutEveryone(
       deviceRequests,
       and(waiting, gt(deviceRequests.expiresAt, now)),
     ),
+    calendarAddresses: await tx.$count(calendarAddresses),
   });
   return db.transaction(async (tx) => {
     if (preview) return count(tx);
@@ -46,6 +50,7 @@ export async function signOutEveryone(
     await tx.delete(verifications).where(eq(verifications.purpose, 'password-reset'));
     await tx.delete(deviceRequests).where(waiting);
     await tx.delete(sessions);
+    await tx.delete(calendarAddresses);
     return ended;
   });
 }

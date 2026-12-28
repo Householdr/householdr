@@ -167,3 +167,85 @@ test('what the member can no longer do this week goes to someone else (ADR-0005 
   ).toHaveCount(await theirs.count());
   await expectAccessible(page, 're-allocated');
 });
+
+test.describe('tasks that come every day belong to their day (ADR-0038)', () => {
+  /** Ash Lane: Robin, its head with two factors, and Alex, with the dishes every day. */
+  const household = async (
+    { accounts, account }: Pick<Parameters<Parameters<typeof test>[2]>[0], 'accounts' | 'account'>,
+    alexEmail: string,
+  ) => {
+    await accounts.addSecondFactor(account.email);
+    const id = await accounts.addHousehold(account.email, 'Ash Lane');
+    const alex = { email: alexEmail, password: account.password };
+    await accounts.add(alex);
+    await accounts.addMember(alex.email, id, 'Alex');
+    await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'daily' });
+    return { id, alex };
+  };
+
+  test.beforeEach(async ({ context, baseURL }) => {
+    await forceFlags(context, baseURL, { ...flags, 'tasks-own-days': true });
+  });
+
+  test('“I can’t today” gives today’s to someone else, and leaves the other days’', async ({
+    page,
+    accounts,
+    account,
+  }, testInfo) => {
+    const { id, alex } = await household(
+      { accounts, account },
+      `${testInfo.testId}-alex@example.org`,
+    );
+    // Robin has all of this week's plan; Alex's share comes back once it is published.
+    await accounts.setShare(id, alex.email, 0);
+    await accounts.publishThisWeek(id);
+    await accounts.setShare(id, alex.email, 100);
+    await signIn(page, account, `/households/${id}`);
+    await page.goto(`/households/${id}/availability`);
+    const you = page.getByRole('region', { name: 'Robin (you)' });
+    const daysLeft = await you.getByLabel('Until the end of').locator('option').count();
+    const date = today().toString();
+    await you.getByRole('button', { name: 'I can’t' }).click();
+    await expect(you.getByRole('status')).toHaveText(
+      'Noted. Others see until which day, never why.',
+    );
+
+    await page.goto(`/households/${id}/plan`);
+    const week = page.getByRole('region', { name: /^This week: / });
+    await unfold(week.getByRole('region', { name: 'Alex' }));
+    const theirs = week.getByRole('region', { name: 'Alex' }).getByRole('listitem');
+    await expect(theirs).toHaveCount(1);
+    await expect(theirs.locator('time').first()).toHaveAttribute('datetime', date);
+    await expect(theirs).toContainText(
+      'It went to Alex when the person who had it couldn’t any more.',
+    );
+    // On a Sunday, today's was the last.
+    const yours = week.getByRole('region', { name: 'Robin (you)' }).getByRole('listitem');
+    await expect(yours).toHaveCount(daysLeft - 1);
+  });
+
+  test('Wednesday’s goes to someone who isn’t away on Wednesday', async ({
+    page,
+    accounts,
+    account,
+  }, testInfo) => {
+    const { id } = await household({ accounts, account }, `${testInfo.testId}-alex@example.org`);
+    const monday = Temporal.PlainDate.from(await accounts.draftNextWeek(id));
+    const wednesday = monday.add({ days: 2 }).toString();
+    await accounts.absent(id, account.email, wednesday, wednesday);
+    await signIn(page, account, `/households/${id}`);
+    await page.goto(`/households/${id}/plan`);
+    const week = page.getByRole('region', { name: /^Next week: / });
+    await week.getByRole('button', { name: 'Draft it again' }).click();
+    await expect(week.getByRole('status')).toHaveText(
+      'The draft is made again, with everyone in the household.',
+    );
+    await unfold(week.getByRole('region', { name: 'Alex' }));
+    const only = week
+      .getByRole('region', { name: 'Alex' })
+      .getByRole('listitem')
+      .filter({ hasText: 'Alex was the only one who could do it then.' });
+    await expect(only).toHaveCount(1);
+    await expect(only.locator('time').first()).toHaveAttribute('datetime', wednesday);
+  });
+});

@@ -1,15 +1,10 @@
 import type { Clock } from '@householdr/application';
-import {
-  knownBrowsers,
-  sessions,
-  type Database,
-  type JobQueue,
-  type Transaction,
-} from '@householdr/db';
+import { knownBrowsers, type Database, type JobQueue, type Transaction } from '@householdr/db';
 import { and, eq, lte } from 'drizzle-orm';
 import { queueAccountEmail } from './account-emails';
 import type { CounterKey } from './counter-keys';
 import { recordSignIn } from './security-records';
+import { endSessions } from './sessions';
 import { isSuspended } from './suspension';
 
 /** How long a browser is known after its last sign-in to the account (ADR-0010 §2). */
@@ -69,7 +64,7 @@ export async function finishSignIn(
 ): Promise<boolean> {
   return context.db.transaction(async (tx) => {
     if (await isSuspended(tx, accountId)) {
-      await tx.delete(sessions).where(eq(sessions.userId, accountId));
+      await endSessions(tx, accountId);
       return false;
     }
     const inTransaction = { ...context, db: tx };

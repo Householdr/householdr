@@ -1,4 +1,4 @@
-import { accounts, passkeys, sessions, withdrawAttempt } from '@householdr/db';
+import { accounts, passkeys, withdrawAttempt } from '@householdr/db';
 import { isAPIError } from 'better-auth/api';
 import { eq } from 'drizzle-orm';
 import * as v from 'valibot';
@@ -20,6 +20,7 @@ import {
   type LinkCodeFailure,
 } from './password-reset';
 import type { NewCodes } from './recovery-codes';
+import { endSessions } from './sessions';
 import type { Client, SignInContext } from './sign-in';
 import { knowOnlyThisBrowser } from './known-browsers';
 
@@ -179,7 +180,7 @@ export async function recoverWithPasskey(
       const { internalAdapter } = await auth.$context;
       const used = await internalAdapter.consumeVerificationValue(resetLinkId(token));
       if (used?.value !== accountId) throw new NotRecovered('expired');
-      await tx.delete(sessions).where(eq(sessions.userId, accountId));
+      await endSessions(tx, accountId);
       let added: { id: string };
       try {
         added = await accountRecovering.run({ id: accountId }, () =>

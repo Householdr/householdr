@@ -91,10 +91,31 @@ export const flags = {
       'The plan, the household’s page and its settings follow what others change while they are open, over one connection per page (ADR-0019 §1–§4). While it is off, no page opens one, those open end within 25 seconds, and a page shows what changed when it next loads.',
     owner: 'Jens',
   },
+  'calendar-address': {
+    kind: 'release',
+    description:
+      'An adult’s own tasks in their calendar app, at a private address it fetches (ADR-0041).',
+    owner: 'Jens',
+    expires: '2027-03-31',
+  },
   'drag-in-draft': {
     kind: 'release',
     description:
       'A head drags a task of a draft plan to another member’s list with a mouse, as a second way beside moving it with the form on the task (ADR-0006 §2, ADR-0011 §6).',
+    owner: 'Jens',
+    expires: '2027-03-31',
+  },
+  'tasks-own-days': {
+    kind: 'release',
+    description:
+      'A task without set times that comes more than once in a plan week is each time for the days from its date until the next one: they decide who can get it, what “I can’t today” moves and what the household’s time away skips (ADR-0038).',
+    owner: 'Jens',
+    expires: '2027-03-31',
+  },
+  'owed-by-done': {
+    kind: 'release',
+    description:
+      'Settling a week by what was done instead of what was planned, so its changes add up to zero, and the sentence about that on the balances page (ADR-0040 §2). Each week is settled once, by what the flag says then, and stays as it was settled.',
     owner: 'Jens',
     expires: '2027-03-31',
   },

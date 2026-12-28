@@ -32,6 +32,7 @@ import { AccountGone, holdAccount } from './holds';
 import { codeLinkId, passwordResetInTheMaking, resetLinkId } from './links';
 import { passwordBreached, passwordLengthProblem } from './new-password';
 import type { NewCodes } from './recovery-codes';
+import { endSessions } from './sessions';
 import type { Client, SignInContext } from './sign-in';
 import { knowOnlyThisBrowser } from './known-browsers';
 import { checkOwnCode } from './two-factor-codes';
@@ -254,8 +255,8 @@ export async function setNewPassword(
       if (!typed.code && (await codeForLink({ db: tx, clock: context.clock }, link))) {
         throw new CodeNeeded('The link needs a code by now.');
       }
-      // The library works through this transaction too, and ends every session as it writes the
-      // password. A link that is gone undoes all of it.
+      // The library works through this transaction too, and writes the password. A link that is gone
+      // undoes all of it.
       const auth = createAuth({ db: tx, ...librarySettings(context.auth), clearExpired: false });
       const codes = byCode
         ? await redeemCode(tx, auth, token, accountId, context)
@@ -263,6 +264,7 @@ export async function setNewPassword(
       await passwordResetInTheMaking.run(reset, () =>
         auth.api.resetPassword({ body: { token, newPassword: password } }),
       );
+      await endSessions(tx, accountId);
       // The library leaves the time as it was, which undoing this goes by (ADR-0030 §2).
       if (byCode) {
         await tx

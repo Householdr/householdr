@@ -182,6 +182,7 @@ describe('the security headers (ADR-0017 §4)', () => {
       '/change-email',
       '/approve-device/[code]',
       '/approve-device',
+      '/calendar/[token].ics',
     ]) {
       const headers = (await respond(keepReferrer, {}, {}, {}, route)).headers;
       expect(headers.get('referrer-policy')).toBe('same-origin');
@@ -208,7 +209,10 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       'offline-completions': false,
       'withdraw-swap': false,
       'live-updates': true,
+      'calendar-address': false,
       'drag-in-draft': false,
+      'tasks-own-days': false,
+      'owed-by-done': false,
       'push-notifications': true,
       'morning-email': true,
       reminders: true,
@@ -229,7 +233,10 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       'offline-completions': false,
       'withdraw-swap': false,
       'live-updates': true,
+      'calendar-address': false,
       'drag-in-draft': false,
+      'tasks-own-days': false,
+      'owed-by-done': false,
       'push-notifications': true,
       'morning-email': true,
       reminders: true,
@@ -332,6 +339,16 @@ describe('who a request is signed in as (ADR-0010 §6)', () => {
     expect(locals.session).toBeNull();
   });
 
+  it('is no one at the address of a calendar, whose cookie isn’t read there (ADR-0041)', async () => {
+    const reads = vi.fn(() => 'sent');
+    const route = { id: '/calendar/[token].ics' };
+    const locals = { session: undefined } as unknown as App.Locals;
+    const event = { locals, route, cookies: { get: reads } } as unknown as RequestEvent;
+    await authenticate({ event, resolve: () => Promise.resolve(new Response()) });
+    expect(locals.session).toBeNull();
+    expect(reads).not.toHaveBeenCalled();
+  });
+
   describe('with a body', () => {
     /** A post with `cookie` whose body the test sends, and what the route it reaches makes of it. */
     const posting = (cookie: Cookie, read = true) => {
@@ -352,6 +369,7 @@ describe('who a request is signed in as (ADR-0010 §6)', () => {
       });
       const event = {
         request,
+        route: { id: '/' },
         locals: {},
         cookies: { get: () => cookie.value, set },
       } as unknown as RequestEvent;
@@ -486,6 +504,7 @@ describe('the guard (ADR-0017 §2)', () => {
       '/invitation/passkey/options',
       '/invitation/passkey',
       '/health',
+      '/calendar/[token].ics',
       '/unsubscribe/[token]',
       '/unsubscribe',
       '/.well-known/security.txt',

@@ -13,7 +13,7 @@ test.beforeEach(async ({ context, baseURL }) => {
 });
 
 const waiting = (page: Page) => page.getByRole('region', { name: 'Swaps waiting for an answer' });
-const balance = /^Your balance: .+ now, .+ once it’s done$/;
+const balance = /^Your balance: .+ now, about .+ once it’s done$/;
 
 /** Offers the first `task` that can be swapped to `to`, for the choice named `choice`. */
 const offer = async (page: Page, task: string, to: string, choice: string | RegExp) => {

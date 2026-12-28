@@ -1370,7 +1370,7 @@ export const assignments = pgTable(
     cost: doublePrecision(),
     /**
      * Once swapped, the cost it had before its first swap, which is still what the week's settlement
-     * charges: swaps don't change what anyone owes (ADR-0002 §1, §5). Shown to nobody.
+     * charges, unless everyone owes their part of what was done (ADR-0040 §2): swaps don't change what anyone owes (ADR-0002 §1, §5). Shown to nobody.
      */
     chargedCost: doublePrecision(),
     reason: text().$type<Reason>(),

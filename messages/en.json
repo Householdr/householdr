@@ -849,6 +849,7 @@
   "balances.page-title": "Balances · Householdr",
   "balances.title": "Balances",
   "balances.intro": "A balance compares what someone did with their fair portion of the household’s work, in points. Positive means ahead of their fair portion, negative means behind.",
+  "balances.together": "Together, the balances come to zero.",
   "balances.evening-out": "The next weeks’ plans even balances out: whoever is behind gets a little more to do, whoever is ahead a little less.",
   "balances.rate-fast": "This household evens them out fast: within two or three weeks.",
   "balances.rate-normal": "This household evens them out at a normal pace: over about a month.",
@@ -1476,7 +1477,7 @@
   "plan.swap-task": "{task} ({day})",
   "plan.swap-offer-hand-off": "{from} offers {to}: {give}, for nothing in return.",
   "plan.swap-offer-trade": "{from} offers {to}: {give}, for {take}.",
-  "plan.swap-balance": "Your balance: {now} now, {after} once it’s done",
+  "plan.swap-balance": "Your balance: {now} now, about {after} once it’s done",
   "plan.swap-accept": "Accept",
   "plan.swap-decline": "Decline",
   "plan.swap-waiting": "Waiting for {name} to answer.",
@@ -2281,5 +2282,16 @@
   "approvals.turned-off": "Approval is off for {name}.",
   "approvals.failed": "That didn’t work",
   "approvals.gone": "The task isn’t done any more: it was undone already.",
-  "approvals.week-over": "The task can’t be opened again: its week is over."
+  "approvals.week-over": "The task can’t be opened again: its week is over.",
+  "own-calendar.week-tasks": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} task for this week",
+        "countPlural=other": "{count} tasks for this week"
+      }
+    }
+  ],
+  "own-calendar.in-household": "{name} ({household})"
 }
