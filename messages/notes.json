@@ -3726,8 +3726,16 @@
     "note": "An advanced schedule made of extra dates only, in a sentence (it starts lower case). {dates} lists days.",
     "needsReview": ["nl"]
   },
+  "schedule.on-many": {
+    "note": "As schedule.on, for more than ten dates: how many, and the last, such as “21 December 2027” (ADR-0042 §1).",
+    "needsReview": ["nl"]
+  },
   "schedule.also-on": {
     "note": "The extra dates of an advanced schedule, after its rules, separated by a semicolon. {dates} lists days.",
+    "needsReview": ["nl"]
+  },
+  "schedule.also-on-many": {
+    "note": "As schedule.also-on, for more than ten dates: how many, and the last, such as “21 December 2027” (ADR-0042 §1).",
     "needsReview": ["nl"]
   },
   "schedule.not-on": {
@@ -7352,6 +7360,118 @@
   },
   "account.language-now": {
     "note": "After a conflict, what is saved now. {language} is a language in its own name, such as Nederlands; {country} is a country’s name in the reader’s language.",
+    "needsReview": ["nl"]
+  },
+  "dates-file.link": {
+    "note": "Link in the advanced schedule editor of a task to the page that reads a calendar file, such as a waste collection's (ADR-0042 §1).",
+    "needsReview": ["nl"]
+  },
+  "dates-file.link-hint": {
+    "note": "Below dates-file.link: that link leaves the page with the task's form.",
+    "needsReview": ["nl"]
+  },
+  "dates-file.page-title": {
+    "note": "Title of the page where a head takes a task's dates from a calendar file (ADR-0042). {task} is the task's name.",
+    "needsReview": ["nl"]
+  },
+  "dates-file.title": {
+    "note": "Heading of that page. {task} is the task's name, such as “Put out the recycling”.",
+    "needsReview": ["nl"]
+  },
+  "dates-file.intro": {
+    "note": "What the page is for. Promises no file: not every collector offers one (ADR-0042, consequences).",
+    "needsReview": ["nl"]
+  },
+  "dates-file.replaces": {
+    "note": "Below dates-file.intro: what happens to the task, and to the file (ADR-0042 §1).",
+    "needsReview": ["nl"]
+  },
+  "dates-file.file": {
+    "note": "Label of the field to choose the file.",
+    "needsReview": ["nl"]
+  },
+  "dates-file.other-file": {
+    "note": "Label of the same field once a file has been read, below its titles.",
+    "needsReview": ["nl"]
+  },
+  "dates-file.file-hint": {
+    "note": "Below the field to choose the file.",
+    "needsReview": ["nl"]
+  },
+  "dates-file.read": {
+    "note": "Button that sends the file, after which the page lists its titles. Nothing is saved yet.",
+    "needsReview": ["nl"]
+  },
+  "dates-file.pick-title": {
+    "note": "Heading above the titles found in the file. It gets the focus.",
+    "needsReview": ["nl"]
+  },
+  "dates-file.pick": {
+    "note": "Legend of the checkboxes, one for each title in the file, such as “PMD” or “Paper”.",
+    "needsReview": ["nl"]
+  },
+  "dates-file.pick-hint": {
+    "note": "Below that legend.",
+    "needsReview": ["nl"]
+  },
+  "dates-file.untitled": {
+    "note": "Stands for the title of entries in the file that have none.",
+    "needsReview": ["nl"]
+  },
+  "dates-file.dates": {
+    "note": "Below a title from the file: how many dates it has, and the first, such as “5 January 2027”.",
+    "needsReview": ["nl"]
+  },
+  "dates-file.repeating": {
+    "note": "Says what was left out of the file (ADR-0042 §2). The rule is one of the advanced schedule editor.",
+    "needsReview": ["nl"]
+  },
+  "dates-file.undated": {
+    "note": "Says what was left out of the file (ADR-0042 §2).",
+    "needsReview": ["nl"]
+  },
+  "dates-file.save": {
+    "note": "Button that puts the task on the dates of the ticked titles.",
+    "needsReview": ["nl"]
+  },
+  "dates-file.back": {
+    "note": "Link back to the page the head came from, where the task's schedule is; nothing is saved.",
+    "needsReview": ["nl"]
+  },
+  "dates-file.not-read": {
+    "note": "Heading of the error summary when the file can't be used.",
+    "needsReview": ["nl"]
+  },
+  "dates-file.failed": {
+    "note": "Heading of the error summary when the picked dates weren't saved.",
+    "needsReview": ["nl"]
+  },
+  "dates-file.missing": {
+    "note": "Problem of the file field when nothing, or an empty file, was sent.",
+    "needsReview": ["nl"]
+  },
+  "dates-file.too-large": {
+    "note": "Problem of the file field (ADR-0042 §2).",
+    "needsReview": ["nl"]
+  },
+  "dates-file.unreadable": {
+    "note": "Problem of the file field when it is something else, or broke off (ADR-0042 §2).",
+    "needsReview": ["nl"]
+  },
+  "dates-file.no-dates": {
+    "note": "Problem of the file field when no entry has a date that can be used. dates-file.repeating or dates-file.undated may follow and say why.",
+    "needsReview": ["nl"]
+  },
+  "dates-file.none-picked": {
+    "note": "Problem when nothing was ticked, or all its dates have passed since.",
+    "needsReview": ["nl"]
+  },
+  "dates-file.too-many": {
+    "note": "Problem when the ticked titles have too many dates (ADR-0042 §2). {count} is over 120.",
+    "needsReview": ["nl"]
+  },
+  "dates-file.conflict": {
+    "note": "When someone else changed the task meanwhile (ADR-0019 §5). The task as it is now follows.",
     "needsReview": ["nl"]
   },
   "take-over.intro-adult": {
