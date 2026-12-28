@@ -271,6 +271,8 @@ messages, re-engagement nudges ("we miss you"), and promotional **push** notific
 >   for it later that day. It is in their list.
 > - For someone who lives alone it also counts what nobody has, which their plan shows as theirs
 >   ([ADR-0036](0036-a-household-of-one.md) §2).
+> - A member's **list** keeps only their newest one of a household: today's replaces an earlier one, so
+>   that they crowd nothing else out.
 > - Each household has its own, so a member of two gets two. It goes to members with an account only,
 >   and nobody gets someone else's.
 

@@ -131,7 +131,7 @@ async function overviewsDue(tx: Transaction, now: Temporal.Instant) {
 /**
  * Writes the daily overviews that come now, household by household, once they are released (ADR-0014
  * §2, clarification; CODE-20): each member's own, once a day, at the time they chose. It is in their
- * list; whether it is pushed is decided as for any notification, and the morning e-mail counts for
+ * list, in place of the one before; whether it is pushed is decided as for any notification, and the morning e-mail counts for
  * itself, as it can come first (§5, clarification). One household's error doesn't keep the others'
  * from coming (`eachHousehold`).
  */
@@ -146,6 +146,15 @@ export async function writeDueOverviews(context: OverviewsContext) {
       const now = context.clock.now();
       const due = await overviewsDue(tx, now);
       if (due.size === 0) return;
+      // A member's list keeps their newest alone.
+      await tx
+        .delete(notifications)
+        .where(
+          and(
+            eq(notifications.kind, 'daily.overview'),
+            inArray(notifications.memberId, [...due.keys()]),
+          ),
+        );
       await tx.insert(notifications).values(
         Array.from(due, ([memberId, counted]) => ({
           householdId,

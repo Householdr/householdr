@@ -157,17 +157,30 @@ describe('the daily overview (ADR-0014 §2, clarification)', () => {
     expect(await tickedAt(h, context, '2026-10-12T07:30')).toEqual([[h.robin, 2]]);
     expect(await tickedAt(h, context, '2026-10-12T07:31')).toHaveLength(1);
     // Paint began the day before; on Thursday only the dishes are left.
-    expect(await tickedAt(h, context, '2026-10-13T07:30')).toHaveLength(2);
-    expect(await tickedAt(h, context, '2026-10-15T07:30')).toEqual([
-      [h.robin, 2],
-      [h.robin, 2],
-      [h.robin, 1],
-    ]);
+    expect(await tickedAt(h, context, '2026-10-13T07:30')).toEqual([[h.robin, 2]]);
+    expect(await tickedAt(h, context, '2026-10-15T07:30')).toEqual([[h.robin, 1]]);
     const listed = await householdNotifications({ ...h.head, flags: context.flags });
     expect(listed.ok && listed.notifications[0]?.about).toEqual({
       kind: 'daily.overview',
       count: 1,
     });
+  });
+
+  it('replaces the member’s last one in their list, and no one else’s', async () => {
+    const { h, context } = await household();
+    await giveDay(h, '2026-10-15', h.alex);
+    expect(await tickedAt(h, context, '2026-10-14T07:30')).toEqual([[h.robin, 2]]);
+    // Robin has nothing to do on Thursday, so Wednesday's stays.
+    expect(await tickedAt(h, context, '2026-10-15T07:30')).toEqual([
+      [h.robin, 2],
+      [h.alex, 1],
+    ]);
+    expect(await tickedAt(h, context, '2026-10-16T07:30')).toEqual([
+      [h.alex, 1],
+      [h.robin, 1],
+    ]);
+    const kinds = await h.inIt((tx) => tx.select({ kind: notifications.kind }).from(notifications));
+    expect(kinds).toContainEqual({ kind: 'plan.published' });
   });
 
   it('is written once by two workers at the same time (CODE-19)', async () => {
