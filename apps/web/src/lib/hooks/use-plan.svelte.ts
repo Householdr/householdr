@@ -288,7 +288,6 @@ export function usePlan(
     /** Whether it is a household of one, with nobody to divide with (ADR-0036 §2). */
     alone: boolean;
     mayPublish: boolean;
-    flags: Record<'unassign-in-draft', boolean>;
     thisWeek: WeekData | null;
     nextWeek: WeekData | null;
     swaps: SwapData[];
@@ -445,7 +444,7 @@ export function usePlan(
                 choices: [
                   ...people.map((person) => ({ ...person, checked: person.id === assignee })),
                   // In a draft, a head can take it away from everyone (ADR-0006 §2).
-                  ...(draft && assignee !== null && data().flags['unassign-in-draft']
+                  ...(draft && assignee !== null
                     ? [{ id: 'nobody', name: m['plan.move-nobody'](), checked: false }]
                     : []),
                 ],
