@@ -147,8 +147,12 @@ export async function remindersOf(
       ),
     )
     .groupBy(unavailabilities.memberId);
+  // Alone, one from before holds nothing back, as it doesn't in the plan (ADR-0036 §2).
+  const only = await onlyMemberOf(tx, flags);
   const untilOf = new Map(
-    cannot.map(({ member, until }) => [member, until && asInstant(until)] as const),
+    cannot
+      .filter(({ member }) => member !== only)
+      .map(({ member, until }) => [member, until && asInstant(until)] as const),
   );
   const having = new Set(rows.map(({ member }) => member));
   const without = people.filter(({ id, account }) => account === null && having.has(id));
@@ -159,7 +163,7 @@ export async function remindersOf(
   );
   return {
     timeZone,
-    awayPeriods: await awayPeriodsOf(tx, { only: await onlyMemberOf(tx, flags) }),
+    awayPeriods: await awayPeriodsOf(tx, { only }),
     members: people
       .filter(({ account }) => account !== null)
       .map(({ id, quietStart, quietEnd }) => ({

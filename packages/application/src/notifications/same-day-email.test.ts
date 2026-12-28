@@ -22,7 +22,7 @@ import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { reportUnavailable } from '../availability/unavailability';
 import { endMembership } from '../households/end-membership';
-import { leaveHousehold } from '../households/leave';
+import { leaveHousehold, leaveOptions } from '../households/leave';
 import { draftPlan } from '../plans/draft-plan';
 import { moveAssignment } from '../plans/move-assignment';
 import { planningOf } from '../plans/planning';
@@ -295,6 +295,25 @@ describe('a plan change that gives a fixed task (ADR-0014 §5, clarification)', 
     h.clock.advance({ hours: 24 });
     const job = { household: h.householdId, member: h.alex };
     expect((await prepareMorningEmail(context, job))?.reminders).toEqual([cookOn('2026-10-14')]);
+  });
+
+  it('doesn’t wait for that once they live alone (ADR-0036 §2)', async () => {
+    const sent = async (on: boolean) => {
+      const { h, context } = await household();
+      const cannot = await reportUnavailable(h.adult, { member: h.alex, lastDay: tuesday });
+      expect(cannot).toEqual({ ok: true });
+      await give(h, h.alex, 'Cook', monday);
+      h.clock.advance({ minutes: 5 });
+      const options = await leaveOptions(h.head);
+      const expected = options.ok ? options.expected : '';
+      const left = await leaveHousehold(h.head, { shownAs: 'name', expected });
+      expect(left).toMatchObject({ ok: true });
+      const flags = settableFlags({ 'household-of-one': on });
+      const job = await jobOf(h, h.alex, 'plan.changed');
+      return (await prepareSameDayEmail({ ...context, flags }, job)) !== null;
+    };
+    expect(await sent(true)).toBe(true);
+    expect(await sent(false)).toBe(false);
   });
 
   it('waits for the morning with a task for later, or one at no set times', async () => {
