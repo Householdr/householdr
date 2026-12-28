@@ -41,6 +41,7 @@ for (const javaScriptEnabled of [true, false]) {
       account,
     }) => {
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
+      await accounts.addProfile(id, 'Kim');
       await signIn(page, account, `/households/${id}`);
       await openAvailability(page, id);
       const you = page.getByRole('region', { name: 'Robin (you)' });
@@ -75,6 +76,7 @@ for (const javaScriptEnabled of [true, false]) {
     }) => {
       await accounts.addSecondFactor(account.email);
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
+      await accounts.addProfile(id, 'Kim');
       await signIn(page, account, `/households/${id}`);
       await openAvailability(page, id);
       const household = page.getByRole('region', { name: 'The whole household' });
@@ -102,6 +104,7 @@ for (const javaScriptEnabled of [true, false]) {
 
     test('says when the days won’t do, and keeps them', async ({ page, accounts, account }) => {
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
+      await accounts.addProfile(id, 'Kim');
       await signIn(page, account, `/households/${id}`);
       await openAvailability(page, id);
       const you = page.getByRole('region', { name: 'Robin (you)' });

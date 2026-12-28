@@ -48,6 +48,7 @@ async function household(
 ) {
   await accounts.addSecondFactor(email);
   const id = await accounts.addHousehold(email, 'Ash Lane');
+  await accounts.addProfile(id, 'Kim');
   await accounts.addTasks(email, id, ...names);
   return id;
 }
