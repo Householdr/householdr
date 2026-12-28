@@ -101,6 +101,7 @@ describe('a task’s page (ADR-0001 §2)', () => {
     // The test clock reads 10:00 on 8 October 2026 in Brussels.
     expect(await opened({ membership }, taskId)).toEqual({
       household: 'Ash Lane',
+      datesSaved: false,
       task: {
         ...vacuum,
         id: taskId,
