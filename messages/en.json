@@ -2481,7 +2481,7 @@
   "own-calendar.copy": "Copy the address",
   "own-calendar.copied": "The address is copied.",
   "own-calendar.since": "You have an address, made on {day}. It works until you end it here, or choose “Sign out all other devices” on the security page.",
-  "own-calendar.again": "Make a new address",
+  "own-calendar.again": "I agree, make a new address",
   "own-calendar.again-help": "Lost the address? A new one ends the one you have.",
   "own-calendar.end": "End the address",
   "own-calendar.ended": "The address has ended. You can remove the calendar from your calendar app too.",
