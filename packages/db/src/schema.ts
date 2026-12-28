@@ -1385,9 +1385,6 @@ export const assignments = pgTable(
     memberId: uuid(),
     /** Points: the task's minutes times the member's burden (ADR-0001 §5). */
     cost: doublePrecision(),
-    // Here the table still has `charged_cost`, which nothing uses since a week is settled by what was
-    // done (ADR-0040 §2). A migration drops it in the release after the one that stopped writing it
-    // (CODE-16): until then, take the drop out of any other migration that is generated.
     reason: text().$type<Reason>(),
     unassignedCause: text().$type<UnassignedCause>(),
     /**
