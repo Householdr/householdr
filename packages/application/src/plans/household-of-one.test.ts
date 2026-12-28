@@ -7,7 +7,7 @@ import {
   unavailabilities,
   type Database,
 } from '@householdr/db';
-import { testDatabase } from '@householdr/db/testing';
+import { idleQueue, testDatabase } from '@householdr/db/testing';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { addAbsence } from '../availability/absences';
@@ -18,8 +18,9 @@ import { leaveHousehold } from '../households/leave';
 import { startHousehold } from '../households/start-household';
 import { balancesOf } from '../ledger/balances';
 import { settlePlanWeek } from '../ledger/settle-plan-week';
-import { remindersOf } from '../notifications/reminders';
+import { queueDueReminders, remindersOf } from '../notifications/reminders';
 import { listTasks } from '../tasks/list-tasks';
+import { recordingLogger, settableFlags } from '../testing';
 import { draftPlan } from './draft-plan';
 import { moveAssignment } from './move-assignment';
 import { publishPlan } from './publish-plan';
@@ -221,6 +222,37 @@ describe('what counts for the only member (ADR-0036 §2)', () => {
     const done = await completeOccurrence(robin, { occurrence: own?.occurrence });
     expect(done).toMatchObject({ ok: true });
     expect((await seen()).own).toMatchObject([{ completion: { doers: [{ id: h.robin }] } }]);
+  });
+
+  it('reminds whoever is left of what nobody had, and nobody while there are two', async () => {
+    const reminded = async (left: boolean) => {
+      const h = await household();
+      await binsAtNight(h);
+      const [bins] = await h.inIt((tx) => tx.select({ id: tasks.id }).from(tasks));
+      if (!bins) throw new Error('No bins');
+      await neverFor(h, bins.id, h.robin);
+      await neverFor(h, bins.id, h.alex);
+      await published(h, week1);
+      if (left) {
+        expect(await leaveHousehold(h.adult, { shownAs: 'name' })).toMatchObject({ ok: true });
+      }
+      expect(await h.whose(week1)).toEqual([['Bins', '2026-10-12', 'nobody eligible']]);
+      h.on('2026-10-12');
+      h.clock.advance({ hours: 8 });
+      await queueDueReminders({
+        ...{ db, clock: h.clock, flags: settableFlags({ reminders: true }) },
+        ...{ pushOffered: false, queue: idleQueue, logger: recordingLogger() },
+      });
+      return h.inIt((tx) =>
+        tx
+          .select({ member: members.name })
+          .from(notifications)
+          .innerJoin(members, eq(members.id, notifications.memberId))
+          .where(eq(notifications.kind, 'reminder.due')),
+      );
+    };
+    expect(await reminded(true)).toEqual([{ member: 'Robin' }]);
+    expect(await reminded(false)).toEqual([]);
   });
 });
 
