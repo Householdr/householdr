@@ -137,7 +137,7 @@ describe('making an address (ADR-0041 §2)', () => {
     expect(await makeCalendarAddress(context, session)).toMatchObject({ ok: true });
   });
 
-  it('isn’t for a child, nor does one that became a child’s work (§3)', async () => {
+  it('is for an adult, never for a child (§3)', async () => {
     const { id, email } = await newAccount();
     const created = await createHousehold(
       {
