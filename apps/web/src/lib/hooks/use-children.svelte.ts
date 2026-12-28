@@ -20,6 +20,7 @@ const statuses = {
   'request-withdrawn': m['guardian-requests.withdrawn'],
   'request-lapsed': m['guardian-requests.lapsed'],
   'request-gone': m['guardian-requests.gone'],
+  'request-taking-over': m['guardian-requests.taking-over'],
 };
 
 /** The guardian's page of their children's devices: what a change did. */

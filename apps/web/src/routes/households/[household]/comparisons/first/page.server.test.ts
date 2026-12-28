@@ -1,4 +1,5 @@
 import {
+  addAdult,
   addChild,
   addTask,
   createHousehold,
@@ -66,6 +67,7 @@ const founded = async (...names: string[]) => {
     tasks.push(added.taskId);
   }
   await startTestHousehold(db, householdId, '2026-10-05');
+  await addAdult({ ...test.context, householdId, member }, { name: 'Alex' });
   return { locals: { flags, membership: { householdId, member } }, tasks };
 };
 type Locals = Awaited<ReturnType<typeof founded>>['locals'];

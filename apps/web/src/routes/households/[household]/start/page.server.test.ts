@@ -1,4 +1,4 @@
-import { addTask, createHousehold, membership, viewPlan } from '@householdr/application';
+import { addAdult, addTask, createHousehold, membership, viewPlan } from '@householdr/application';
 import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
 import { isActionFailure, isHttpError, isRedirect } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -102,6 +102,7 @@ describe('the Start page (ADR-0007 §2 step 7, §3)', () => {
 
   it('starts now, then goes to this week’s draft for the head to publish', async () => {
     const membership = await inSetup();
+    await addAdult({ ...test.context, ...membership }, { name: 'Alex' });
     expect(await start({ membership }, 'now')).toEqual({
       status: 303,
       location: `/households/${membership.householdId}/plan`,

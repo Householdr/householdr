@@ -1,4 +1,4 @@
-import type { ChangeType, FlagKey, Flags, Member } from '@householdr/application';
+import type { ChangeType, FlagKey, Member } from '@householdr/application';
 import type { Session } from '@householdr/auth';
 
 declare global {
@@ -10,10 +10,9 @@ declare global {
       session: Session | null;
       /**
        * The household the request is about, and the member the signed-in account is in it, which
-       * the guard checked (ADR-0017 §2), with the request's flags for what is done in it; null on
-       * routes outside a household.
+       * the guard checked (ADR-0017 §2); null on routes outside a household.
        */
-      membership: { householdId: string; member: Member; flags: Flags } | null;
+      membership: { householdId: string; member: Member } | null;
     }
     interface PageData {
       /** Every flag, for the page's hooks (ADR-0015 §3). */

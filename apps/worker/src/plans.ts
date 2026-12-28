@@ -6,17 +6,15 @@ import {
   settlePlanWeek,
   type Clock,
   type Database,
-  type Flags,
   type JobQueue,
   type Jobs,
   type Logger,
 } from '@householdr/application';
 
-/** What the plans' jobs need: the database, the time and the flags. */
+/** What the plans' jobs need: the database and the time. */
 export interface PlansContext {
   db: Database;
   clock: Clock;
-  flags: Flags;
 }
 
 /** Queues the plan steps that are due, every minute (ADR-0008 §10). */
@@ -52,10 +50,9 @@ export async function settleScheduledWeek(context: PlansContext, job: Jobs['plan
   await settlePlanWeek(scheduler(context, job.household), { week: job.week });
 }
 
-const scheduler = ({ db, clock, flags }: PlansContext, householdId: string) => ({
+const scheduler = ({ db, clock }: PlansContext, householdId: string) => ({
   db,
   clock,
-  flags,
   householdId,
   member: 'scheduler' as const,
 });

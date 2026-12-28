@@ -32,6 +32,9 @@ check (`BREACHED_PASSWORD_CHECK`), which gets the first five characters of a pas
 to people they add, who may have no account, so give your notice a section for them: "If someone added
 you".
 
+If you publish an accessibility statement for your instance, set `ACCESSIBILITY_URL` to its address,
+and the sign-in page and the account page link to it.
+
 ## What you need
 
 - A server with Docker Engine and Docker Compose 2.23.1 or later, for x86-64 (`linux/amd64`).
@@ -404,6 +407,10 @@ docker compose exec postgres psql --username postgres --dbname householdr --comm
   join auth.accounts a on a.id = g.guardian_id where g.child_id = '<account of the child>'"
 ```
 
+While the child is taking the account over, which takes 7 days, the guardians can neither delete it nor
+change its birth date ([ADR-0043](adr/0043-taking-an-account-over-takes-7-days.md)). You can do both, by
+the commands here and below, when the child asks for it or their safety needs it.
+
 Be certain that every one of them agrees, or go by documented evidence, such as a court's decision
 ([ADR-0018](adr/0018-household-safety.md) §6). `delete --account <id>`, as above, then works without a
 suspension, and `--show-name` changes nothing. Without `--confirm`, it shows the guardians who have to
@@ -771,7 +778,9 @@ makes the one in the dump. So these commands first read the whole dump, and chan
 fails. Then they stop the app and the worker, so nothing is connected to the database, and start
 everything again only if the restore succeeded. Before that, they forget the warnings that an
 account or household is deleted because nobody used it: someone may have come back since the dump.
-Whoever is still away is warned again, with 30 new days. Fill in the name of your dump:
+Whoever is still away is warned again, with 30 new days. They also forget which children were taking
+over their account, which one may have stopped since: whoever still wants to asks again
+([ADR-0043](adr/0043-taking-an-account-over-takes-7-days.md)). Fill in the name of your dump:
 
 ```sh
 dump=householdr-YYYY-MM-DD.dump
@@ -784,6 +793,10 @@ docker compose exec -T postgres pg_restore --file /dev/null < "$dump" &&
       update households set warning_queued_on = null;
       update members set deletion_day = null;
     exception when undefined_column then null; -- A dump from before there were any.
+    end $$;
+    do $$ begin
+      delete from auth.take_overs;
+    exception when undefined_table then null; -- The same.
     end $$' &&
   docker compose up -d
 ```

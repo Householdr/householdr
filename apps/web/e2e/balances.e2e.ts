@@ -253,6 +253,8 @@ test('a member who left keeps their frozen balance, after the members’, as the
   await page.getByRole('radio', { name: 'Under your name, Alex' }).check();
   await page.getByRole('button', { name: 'Leave the household' }).click();
   await expect(page).toHaveURL('/?left');
+  // With someone else left, there are balances (ADR-0036 §2).
+  await accounts.addProfile(id, 'Kim');
 
   await signIn(page, account, `/households/${id}`);
   await page.goto(`/households/${id}/balances`);
@@ -299,6 +301,7 @@ test('a household with no week settled yet shows 0 for everyone, and says why', 
   account,
 }) => {
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await accounts.addProfile(id, 'Kim');
   await signIn(page, account, `/households/${id}`);
   await page.goto(`/households/${id}/balances`);
   const robin = page.getByRole('region', { name: 'Robin (you)' });

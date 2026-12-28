@@ -46,7 +46,7 @@ import { eachHousehold } from '../households/each-household';
 import { isCurrentMember } from '../households/former-members';
 import { onlyMemberOf } from '../households/household-of-one';
 import { awayPeriodsOf, planningOf } from '../plans/planning';
-import type { Flags, Logger } from '../ports';
+import type { Logger } from '../ports';
 import { quietHoursOf, savedOf } from './preferences';
 import type { PushDeliveryContext } from './push-context';
 import { isReleased } from './released';
@@ -86,7 +86,6 @@ interface PlannedReminders extends HouseholdReminders {
 export async function remindersOf(
   tx: Transaction,
   now: Temporal.Instant,
-  flags: Flags | undefined,
 ): Promise<PlannedReminders> {
   const [household] = await tx.select({ timeZone: households.timeZone }).from(households);
   if (!household) throw new Error('The household is gone.');
@@ -148,7 +147,7 @@ export async function remindersOf(
     )
     .groupBy(unavailabilities.memberId);
   // Alone, one from before holds nothing back, as it doesn't in the plan (ADR-0036 §2).
-  const only = await onlyMemberOf(tx, flags);
+  const only = await onlyMemberOf(tx);
   const untilOf = new Map(
     cannot
       .filter(({ member }) => member !== only)
@@ -258,13 +257,12 @@ export async function queueDueReminders(context: RemindersContext) {
 async function remindHousehold(context: RemindersContext, household: string) {
   await inHousehold(context.db, household, async (tx) => {
     const before = context.clock.now();
-    if (dueReminders(await remindersOf(tx, before, context.flags), before).settled.length === 0)
-      return;
+    if (dueReminders(await remindersOf(tx, before), before).settled.length === 0) return;
     // Decided again under the lock, as plans, members or another worker's tick may have changed
     // them while it waited.
     await planningOf(tx, { lock: true });
     const now = context.clock.now();
-    const reminders = await remindersOf(tx, now, context.flags);
+    const reminders = await remindersOf(tx, now);
     const due = dueReminders(reminders, now);
     await settle(tx, reminders, due.settled);
     for (const { member, of, occurrences: reminded } of due.notifications) {
@@ -304,10 +302,9 @@ export async function settleQuietMoves(
   tx: Transaction,
   now: Temporal.Instant,
   moved: readonly string[],
-  flags: Flags | undefined,
 ) {
   if (moved.length === 0) return;
-  const reminders = await remindersOf(tx, now, flags);
+  const reminders = await remindersOf(tx, now);
   // Those whoever got them has now: one moved in next week's plan alone isn't theirs yet.
   const theirs = reminders.occurrences.filter(({ assignment }) => moved.includes(assignment));
   await settle(tx, reminders, earlyReminders({ ...reminders, occurrences: theirs }, now));
@@ -429,7 +426,7 @@ export async function remindersToPush(
       if (!member) return;
       // Those not yet due first, then those notified: each query sees what was committed as it
       // starts, so one the tick notifies in between counts twice at worst, never not at all.
-      const reminders = await remindersOf(tx, now, flags);
+      const reminders = await remindersOf(tx, now);
       const pending = await tx
         .select({
           at: notifications.at,

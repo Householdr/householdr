@@ -4,7 +4,7 @@
   import { deviceName } from '#lib/device-name.js';
   import { enhance } from '#lib/enhance.js';
   import { useChildren } from '#lib/hooks/use-children.svelte.js';
-  import { listOf } from '#lib/intl.js';
+  import { dayText, listOf } from '#lib/intl.js';
   import { m } from '#lib/paraglide/messages.js';
   import { getLocale } from '#lib/paraglide/runtime.js';
   import type { PageProps } from './$types';
@@ -54,6 +54,12 @@
   </h1>
   <p role="status" class="empty:-mb-6">{children.statusOf() || children.statusOf('requests')}</p>
 
+  {#each data.takingOver as { id, name, day } (id)}
+    <p class="rounded-lg border p-4 wrap-anywhere">
+      {m['children.taking-over']({ name, day: dayText(day, data.locale) })}
+    </p>
+  {/each}
+
   {#if data.requests.length > 0}
     <section aria-labelledby="requests" class="flex flex-col gap-4">
       <h2 id="requests" class="text-lg font-semibold">
@@ -80,6 +86,9 @@
                   <p>{correction}</p>
                 {/each}
               {/if}
+              {#if request.takingOver}
+                <p>{m['children.not-while-taking-over']({ name: request.child })}</p>
+              {/if}
               <p class="text-sm text-muted-foreground">
                 {#if request.own}
                   {m['guardian-requests.own']({ count: request.daysLeft })}
@@ -102,7 +111,7 @@
                   {m['guardian-requests.withdraw']()}
                 </Button>
               {:else}
-                {#if !request.agreed}
+                {#if !request.agreed && !request.takingOver}
                   <Button
                     type="submit"
                     name="answer"

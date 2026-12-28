@@ -3,6 +3,7 @@ import {
   guardianRequestsFor,
   managedChildrenOf,
   mayTakeOver,
+  sawTakeOverEnd,
 } from '@householdr/application';
 import {
   accountAddress,
@@ -31,6 +32,7 @@ import {
   signOutDevice,
   signOutOtherDevices,
   startTwoFactor,
+  stopTakeOver,
   turnOffTwoFactor,
   type Session,
   type TwoFactorSetup,
@@ -46,7 +48,8 @@ import { passkeysSession } from '#lib/server/passkeys.js';
 import { qrCode } from '#lib/server/qr-code.js';
 import { sharesDevice } from '#lib/server/children-on-device.js';
 import { recoveryWaitDays } from '#lib/server/recovery-wait.js';
-import { takesOver } from '#lib/server/take-over.js';
+import { reportContact } from '#lib/server/report-contact.js';
+import { becomesOwnOn, takesOver } from '#lib/server/take-over.js';
 import type { Actions, PageServerLoad } from './$types';
 
 /** The page exists while sign-in's flag is on (CODE-20), for whoever is signed in. */
@@ -125,6 +128,7 @@ export const load = (async ({ cookies, locals, url }) => {
   // The address the account signs in with and gets its e-mails at (ADR-0010 §1, §2).
   const address = await accountAddress(context, session);
   const takingOver = await takesOver(locals, context, session);
+  const ownOn = await becomesOwnOn(locals);
   const mayApprove = await mayApproveDevices(context, session);
   // Whether there is something to decide with a child's other guardians (ADR-0029).
   const decides = async () => {
@@ -166,10 +170,14 @@ export const load = (async ({ cookies, locals, url }) => {
     password: { set: await accountHasPassword(context, session), address },
     // A child of the consent age makes the account their own (§7), and says it's them with a passkey,
     // unless a guardian approved this device just now. So does someone who turned 18.
-    takeOver: takingOver && {
-      by: takingOver,
-      approved: await approvedByGuardian(context, session),
-    },
+    // While they do, the day it happens and a way to stop it instead (ADR-0043 §2).
+    becomesOwnOn: ownOn,
+    takeOver:
+      ownOn === null && takingOver
+        ? { by: takingOver, approved: await approvedByGuardian(context, session) }
+        : null,
+    // Whom a child writes to if that worries them (ADR-0043 §1).
+    contact: reportContact(),
     // Nothing about it for an account without a password, whose passkeys are two factors, nor where
     // the instance has no TOTP keys, unless it is on already (ADR-0017 §7).
     twoFactor: locals.flags['two-factor'] && (offered || twoFactor?.on) ? twoFactor : null,
@@ -282,6 +290,16 @@ export const actions = {
       return fail(status, { ...data, typed: kept });
     }
     return fail(result.error === 'later' ? 429 : 400, { takeOver: result.error, typed: kept });
+  },
+  // Stops it, which needs no more than being signed in (ADR-0043 §2).
+  stopTakeOver: async ({ locals }) => {
+    const session = formSession(locals);
+    const stopped = await stopTakeOver(await authContext(), session);
+    return { takeOver: stopped ? ('stopped' as const) : ('not-open' as const) };
+  },
+  // The child has seen, on whatever page, that it ended (ADR-0043 §4).
+  sawTakeOverEnd: async ({ locals }) => {
+    await sawTakeOverEnd(await authContext(), formSession(locals).accountId);
   },
   // Sets a new password, or a first one, with a factor (ADR-0010 §2, ADR-0028 §3). It never comes
   // back into the page (ADR-0011 §6, clarification).
