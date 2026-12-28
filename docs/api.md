@@ -102,6 +102,9 @@ server ([ADR-0026](adr/0026-mcp-server.md)) over Streamable HTTP. Choose an assi
 server of your own and send it a key as a bearer token. It then has three tools: `my_tasks`, and for a key
 that may mark tasks done also `mark_done` and `undo`. Every request counts for the limit above.
 
+Besides the errors above, it answers `403` with `other-origin` to the page of another website, and `400`
+with `one-at-a-time` to several calls in one request.
+
 ## Changes
 
 Within `v1`, fields, codes and requests can be added, so ignore what you don't know. Anything that would
