@@ -73,6 +73,12 @@ gives "not found" too.
 The page says it before the address is made: the calendar service you choose will know these tasks, and
 anyone with the address can read them.
 
+> **Clarification (2026-12-28):** the page also says there that Google, Apple and Microsoft are American
+> companies, that the tasks can go to the United States, and that we have no contract with the calendar
+> service. The whole text is there before the button, not behind a link, and the button says that the
+> person **agrees**, as for push ([ADR-0014](0014-notifications-and-reminders.md) §7, clarification).
+> Nothing more is kept: the address exists only once someone agreed, with the day it was made.
+
 ### 4. Changes show up late
 
 The calendar app decides when it fetches. Microsoft says about every 3 hours for a personal account and
