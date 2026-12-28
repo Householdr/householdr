@@ -9,6 +9,7 @@
   import { m } from '#lib/paraglide/messages.js';
   import { whichWords } from '#lib/schedule-words.js';
   import { ruleField, ruleKinds, type ScheduleValues } from '#lib/task-schedule.js';
+  import type { ResolvedPathname } from '$app/types';
   import type { TaskField } from '@householdr/application';
   import { advancedSchedule, weekdays, weekdaysOfMonth } from '@householdr/domain';
 
@@ -30,6 +31,7 @@
     dates,
     action,
     locale,
+    fileHref,
   }: {
     values: ScheduleValues;
     apply: boolean;
@@ -41,6 +43,8 @@
     dates: { earliest: string; latest: string };
     action: string;
     locale: string;
+    /** Where the dates can be taken from a calendar file instead, if they can (ADR-0042 §1). */
+    fileHref?: ResolvedPathname | undefined;
   } = $props();
 
   const editor = useScheduleEditor(
@@ -106,6 +110,11 @@
   ] as const;
 </script>
 
+{#if apply && fileHref}
+  <a href={fileHref} class="flex min-h-11 items-center self-start underline underline-offset-4">
+    {m['dates-file.link']()}
+  </a>
+{/if}
 <!-- Every change to a field says the schedule in words again. -->
 <fieldset
   bind:this={rulesSet}
@@ -340,7 +349,7 @@
         </Button>
       </div>
     {/each}
-    {#if values[list.field].length < advancedSchedule.dates}
+    {#if values[list.field].length < advancedSchedule[list.field]}
       {@const next = values[list.field].length}
       <Button
         id="add-{list.row}"

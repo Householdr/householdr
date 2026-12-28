@@ -20,6 +20,7 @@ const flags = {
   'drag-in-draft': true,
   'calendar-address': true,
   'choose-language': true,
+  'dates-from-file': true,
 };
 
 /** The pages of no household, and those that need no account's own state to show. */

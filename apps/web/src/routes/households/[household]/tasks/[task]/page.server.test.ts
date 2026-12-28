@@ -63,11 +63,12 @@ const founded = async () => {
   return { membership: membershipOf, taskId: task.taskId };
 };
 
-const opened = async (locals: object, task: string) => {
+const opened = async (locals: object, task: string, search = '') => {
   try {
     return await load({
       locals,
       params: { task },
+      url: new URL(`https://householdr.example.org/${search}`),
     } as unknown as Parameters<typeof load>[0]);
   } catch (thrown) {
     if (isHttpError(thrown)) return thrown.status;
@@ -209,6 +210,14 @@ describe('a task’s page (ADR-0001 §2)', () => {
     });
     expect(await opened({ membership }, taskId)).toMatchObject({
       task: { when: 'week', window: undefined, version: 3 },
+    });
+  });
+
+  it('says that the dates from a calendar file are saved, on the way back from it (ADR-0042 §1)', async () => {
+    const { membership, taskId } = await founded();
+    expect(await opened({ membership }, taskId)).toMatchObject({ datesSaved: false });
+    expect(await opened({ membership }, taskId, '?saved=dates')).toMatchObject({
+      datesSaved: true,
     });
   });
 

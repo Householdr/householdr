@@ -185,13 +185,14 @@ export function taskInput(today: Temporal.PlainDate, kept?: KeptDays) {
   ];
   const ruleStart = (start: Temporal.PlainDate) =>
     keptStarts.some((day) => day?.equals(start)) || isStartDay(start, today);
-  // Up to 50, each once, from today up to two years on unless the schedule has it already.
-  const dates = v.pipe(
-    v.array(day),
-    v.maxLength(advancedSchedule.dates),
-    v.check((list) => new Set(list.map(String)).size === list.length),
-    v.check((list) => list.every((date) => isScheduleDate(date, today, keptDates))),
-  );
+  // Up to `most`, each once, from today up to two years on unless the schedule has it already.
+  const dates = (most: number) =>
+    v.pipe(
+      v.array(day),
+      v.maxLength(most),
+      v.check((list) => new Set(list.map(String)).size === list.length),
+      v.check((list) => list.every((date) => isScheduleDate(date, today, keptDates))),
+    );
   return v.pipe(
     v.object({
       name,
@@ -211,8 +212,8 @@ export function taskInput(today: Temporal.PlainDate, kept?: KeptDays) {
           v.check((rules) => rules.every((rule) => ruleStart(rule.start))),
         ),
       ),
-      extraDates: v.optional(dates),
-      exceptionDates: v.optional(dates),
+      extraDates: v.optional(dates(advancedSchedule.extraDates)),
+      exceptionDates: v.optional(dates(advancedSchedule.exceptionDates)),
       sharedWith: v.optional(v.pipe(v.string(), v.uuid())),
       areaId: v.optional(v.pipe(v.string(), v.uuid())),
       ownDates: v.optional(v.boolean()),
