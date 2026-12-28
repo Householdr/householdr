@@ -1,7 +1,9 @@
 import { applyAction, deserialize, type ActionResult } from '$app/forms';
 import { beforeNavigate, refreshAll } from '$app/navigation';
+import { resolve } from '$app/paths';
 import { tick, untrack } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
+import { limitWait } from '#lib/answer-limit.js';
 import type { ItemOutcome } from '#lib/item-outcome.js';
 import { m } from '#lib/paraglide/messages.js';
 
@@ -13,6 +15,9 @@ const tryAgain = 30_000;
  * moment before requests get through.
  */
 const tryAgainOnline = 2000;
+
+/** Why a request on its way is given up and sent again. */
+const newConnection = 'new connection';
 
 /** A task someone marked done while there was no connection. */
 interface Waiting {
@@ -30,19 +35,32 @@ export interface Refused {
   outcome: ItemOutcome;
 }
 
-/** Sends a form as `use:enhance` does. None when no answer came that says whether it went through. */
-async function send({ action, body }: Waiting): Promise<ActionResult | null> {
+/**
+ * Sends a form as `use:enhance` does. None when no answer came that says whether it went through;
+ * `signed-out` when it is sent on to the sign-in page; and `not-theirs` when it isn't of whoever is
+ * signed in on this device by now, or the plan isn't theirs to open any more.
+ */
+async function send(
+  { action, body }: Waiting,
+  signal: AbortSignal,
+): Promise<ActionResult | 'signed-out' | 'not-theirs' | null> {
   try {
     const response = await fetch(action, {
       method: 'POST',
       headers: { accept: 'application/json', 'x-sveltekit-action': 'true' },
       cache: 'no-store',
       body,
+      signal,
     });
-    // Signed out meanwhile, it was sent on to the sign-in page.
-    if (response.status >= 500 || response.redirected) return null;
+    if (response.status >= 500) return null;
+    if (response.status === 404) return 'not-theirs';
     const result: ActionResult = deserialize(await response.text());
-    return result.type === 'redirect' ? null : result;
+    if (result.type === 'redirect') {
+      const { pathname } = new URL(result.location, location.href);
+      return pathname === resolve('/sign-in') ? 'signed-out' : null;
+    }
+    const failed: ItemOutcome | undefined = result.type === 'failure' ? result.data : undefined;
+    return failed?.problem === 'someone-elses' ? 'not-theirs' : result;
   } catch {
     return null;
   }
@@ -52,9 +70,9 @@ async function send({ action, body }: Waiting): Promise<ActionResult | null> {
  * Keeps the tasks someone marks done without a connection, and sends them once there is one
  * (ADR-0019 §7, clarification). They are only in the open page's memory: nothing is stored on the
  * device, and leaving the page or signing out forgets them, which it asks about first, as the browser
- * does before closing it, where it can. `page` is its data, as each load of it means that the server
- * can be reached. Live updates load the page only once they are sent, when it is free; it does so
- * itself only while they are off.
+ * does before closing it, where it can. A page also forgets what waits when someone else signs in on
+ * it. `page` is its data, as each load of it means that the server can be reached. Live updates load
+ * the page only once they are sent, when it is free; it does so itself only while they are off.
  */
 export function useOfflineCompletions(
   page: () => {
@@ -67,6 +85,11 @@ export function useOfflineCompletions(
   let sent = $state<string[]>([]);
   let refused = $state<Refused[]>([]);
   let sending = false;
+  /** Whether sending needs signing in again first. */
+  let signedOut = $state(false);
+  /** The request on its way. */
+  let request: AbortController | undefined;
+  let you = page().you;
 
   const waits = (occurrence: string) => {
     const state = queue.get(occurrence)?.state;
@@ -88,6 +111,32 @@ export function useOfflineCompletions(
     }
   };
 
+  /** Says what became of a tap on the page itself, as a form's answer does. */
+  const answer = (data: ItemOutcome) =>
+    applyAction({ type: 'success', status: 200, location: location.href, data: { ...data } });
+
+  /** Forgets everything, and what the page says of it, as it isn't for whoever is signed in now. */
+  const forget = () => {
+    queue.clear();
+    sent = [];
+    refused = [];
+    signedOut = false;
+    void answer({});
+  };
+
+  /** Sends `entry`, and again when there is a new connection before the answer. */
+  const sendOne = async (entry: Waiting) => {
+    for (;;) {
+      const trying = new AbortController();
+      request = trying;
+      const answered = limitWait(trying);
+      const result = await send(entry, trying.signal);
+      answered();
+      request = undefined;
+      if (result !== null || trying.signal.reason !== newConnection) return result;
+    }
+  };
+
   const flush = async () => {
     if (sending || !navigator.onLine) return;
     const waiting = [...queue.keys()].filter(waits);
@@ -100,11 +149,20 @@ export function useOfflineCompletions(
       const entry = queue.get(occurrence);
       if (!entry) continue;
       queue.set(occurrence, { ...entry, state: 'sending' });
-      const result = await send(entry);
-      if (result === null) {
+      const result = await sendOne(entry);
+      // Forgotten meanwhile.
+      if (!queue.has(occurrence)) continue;
+      if (result !== null) signedOut = result === 'signed-out';
+      if (result === null || result === 'signed-out') {
         // No answer: it waits for the next occasion.
         queue.set(occurrence, entry);
         continue;
+      }
+      if (result === 'not-theirs') {
+        sending = false;
+        forget();
+        await load();
+        return;
       }
       const outcome = result.type === 'failure' ? (result.data as ItemOutcome) : {};
       const success = result.type === 'success';
@@ -125,12 +183,20 @@ export function useOfflineCompletions(
     if (!page().flags['live-updates']) await load();
   };
 
+  /** Sends what waits, over a connection known to work: what hangs on an earlier one goes again. */
+  const flushAnew = () => {
+    request?.abort(newConnection);
+    void flush();
+  };
+
   $effect(() => {
-    page();
+    const { you: now } = page();
     untrack(() => {
+      if (now !== you) forget();
+      you = now;
       // It shows what became of those sent before it.
       for (const [occurrence, { state }] of queue) if (state === 'sent') queue.delete(occurrence);
-      void flush();
+      flushAnew();
     });
   });
 
@@ -139,7 +205,7 @@ export function useOfflineCompletions(
     const { signal } = listening;
     let again: ReturnType<typeof setTimeout> | undefined;
     const online = () => {
-      void flush();
+      flushAnew();
       clearTimeout(again);
       again = setTimeout(() => void flush(), tryAgainOnline);
     };
@@ -173,10 +239,6 @@ export function useOfflineCompletions(
     if (anyWaits() && (type === 'leave' || !confirm(m['plan.leave']()))) cancel();
   });
 
-  /** Says what became of a tap on the page itself, as a form's answer does. */
-  const answer = (data: ItemOutcome) =>
-    applyAction({ type: 'success', status: 200, location: location.href, data: { ...data } });
-
   return {
     /** Whether task `occurrence` waits to be sent, or for the page to show that it is done. */
     has: (occurrence: string) => queue.has(occurrence),
@@ -191,6 +253,10 @@ export function useOfflineCompletions(
     },
     get refused() {
       return refused;
+    },
+    /** Whether they wait for signing in again. */
+    get signedOut() {
+      return signedOut && anyWaits();
     },
     /** Whether tasks marked done are kept at all while they can't be sent. */
     keeps: () => page().flags['offline-completions'],

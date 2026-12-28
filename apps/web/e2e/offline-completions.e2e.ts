@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Page, Route } from '@playwright/test';
 import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 import { toggleChoices, unfold } from './plan';
 
@@ -828,4 +828,213 @@ test('signing out is never held back, and forms are sent as ever without the fea
     await expect(page).toHaveURL(/\/sign-in/);
     if (from === '/security') await signIn(page, account, `/households/${id}`);
   }
+});
+
+test.describe('over a bad connection', () => {
+  let id = '';
+  const plan = () => `/households/${id}/plan`;
+  test.beforeEach(async ({ page, accounts, account }) => {
+    await accounts.addSecondFactor(account.email);
+    id = await accounts.addHousehold(account.email, 'Ash Lane');
+    await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
+    await accounts.addTask(id, { name: 'Vacuum', duration: 30, frequency: 'weekly' });
+    await accounts.publishThisWeek(id);
+    await signIn(page, account, `/households/${id}`);
+  });
+
+  /** Lets the requests to `url` hang, without any answer, until what this gives back is called. */
+  const hang = async (page: Page, url: string) => {
+    let hangs = true;
+    await page.route(url, async (route) => {
+      if (hangs) return;
+      await route.fallback();
+    });
+    return () => (hangs = false);
+  };
+
+  test('a connection that hangs is given up after a while, and what it held goes later', async ({
+    page,
+  }) => {
+    await page.clock.install();
+    await open(page, plan());
+    const sending = () => page.waitForRequest('**/plan?/complete');
+    const works = await hang(page, '**/plan?/complete');
+    let sent = sending();
+    await box(page, 'Dishes').click();
+    await sent;
+    await page.clock.runFor(16_000);
+    await expect(itemOf(page, 'Dishes')).toContainText(waits);
+    await expect(box(page, 'Dishes')).toBeChecked();
+    // Sent again by itself, it hangs again, and is given up again: it still can be taken back.
+    sent = sending();
+    await page.clock.runFor(30_000);
+    await sent;
+    const givenUp = page.waitForEvent('requestfailed');
+    await page.clock.runFor(16_000);
+    await givenUp;
+    await box(page, 'Dishes').click();
+    await expect(box(page, 'Dishes')).not.toBeChecked();
+
+    // While it hangs once more, the browser hears of a new connection, which sends it at once.
+    await box(page, 'Dishes').click();
+    await page.clock.runFor(16_000);
+    await expect(itemOf(page, 'Dishes')).toContainText(waits);
+    sent = sending();
+    await page.clock.runFor(30_000);
+    await sent;
+    works();
+    await leaveLists(page);
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await expect(page.getByText('Sent and marked done: Dishes.')).toBeVisible();
+    await expect(itemOf(page, 'Dishes')).toContainText(/Done today .*by you/);
+  });
+
+  test('a task that goes through sends one that hangs again', async ({ page }) => {
+    await page.clock.install();
+    await open(page, plan());
+    const works = await hang(page, '**/plan?/complete');
+    await box(page, 'Dishes').click();
+    await page.clock.runFor(16_000);
+    await expect(itemOf(page, 'Dishes')).toContainText(waits);
+    const sent = page.waitForRequest('**/plan?/complete');
+    await page.clock.runFor(30_000);
+    await sent;
+    works();
+    await box(page, 'Vacuum').click();
+    await expect(page.getByText('Sent and marked done: Dishes.')).toBeVisible();
+    await expect(box(page, 'Vacuum')).toBeChecked();
+  });
+
+  test('undoing over a connection that hangs says so, and keeps the plan open', async ({
+    page,
+  }) => {
+    await page.clock.install();
+    await open(page, plan());
+    await box(page, 'Dishes').click();
+    await expect(itemOf(page, 'Dishes')).toContainText(/Done today .*by you/);
+    await hang(page, '**/plan?/undo');
+    const sent = page.waitForRequest('**/plan?/undo');
+    await box(page, 'Dishes').click();
+    await sent;
+    await page.clock.runFor(16_000);
+    const said = page.getByRole('region', { name: 'That may not have gone through' });
+    await expect(said).toContainText('No answer came.');
+    await expect(said).toBeFocused();
+    await expect(box(page, 'Dishes')).toBeChecked();
+    await expectAccessible(page, 'an undo without an answer');
+  });
+
+  test('a load that is cut doesn’t take away what waits without asking', async ({
+    page,
+    context,
+  }) => {
+    const loading = page.waitForRequest('**/plan/__data.json?*');
+    let cut = false;
+    const held: Route[] = [];
+    await page.route('**/plan/__data.json?*', async (route) => {
+      if (cut) await route.abort();
+      else held.push(route);
+    });
+    await page.goto(plan());
+    await loading;
+    await context.setOffline(true);
+    await box(page, 'Dishes').click();
+    await expect(itemOf(page, 'Dishes')).toContainText(waits);
+    const asked = page.waitForEvent('dialog');
+    cut = true;
+    for (const route of held) await route.abort();
+    await (await asked).dismiss();
+    await expect(itemOf(page, 'Dishes')).toContainText(waits);
+    await context.setOffline(false);
+    await expect(page.getByText('Sent and marked done: Dishes.')).toBeVisible();
+  });
+
+  test('signed out meanwhile, the plan asks to sign in, and sends it after that', async ({
+    page,
+    context,
+    account,
+  }) => {
+    await page.clock.install();
+    await open(page, plan());
+    await context.setOffline(true);
+    await box(page, 'Dishes').click();
+    await expect(itemOf(page, 'Dishes')).toContainText(waits);
+    await context.clearCookies({ name: /session/ });
+    await context.setOffline(false);
+    await expect(page.getByText(/^You’re signed out, so what you marked done/)).toBeVisible();
+    await expect(page.getByText(/as there’s no connection/)).toHaveCount(0);
+    await expect(itemOf(page, 'Dishes')).toContainText(waits);
+    await expectAccessible(page, 'signed out while a task waits');
+
+    const opened = page.waitForEvent('popup');
+    await page.getByRole('link', { name: 'Sign in (opens in a new tab)' }).click();
+    const tab = await opened;
+    await expect(tab).toHaveURL(`/sign-in?next=${plan()}`);
+    await signIn(tab, account, `/households/${id}`);
+    await page.clock.runFor(30_000);
+    await expect(page.getByText('Sent and marked done: Dishes.')).toBeVisible();
+    await expect(page.getByText(/^You’re signed out/)).toHaveCount(0);
+  });
+
+  for (const member of [true, false]) {
+    test(`a page forgets what waits when someone else signs in on it, ${member ? 'a member' : 'of no household'}`, async ({
+      page,
+      context,
+      accounts,
+      account,
+    }, testInfo) => {
+      const alex = { email: `${testInfo.testId}-alex@example.org`, password: account.password };
+      await accounts.add(alex);
+      if (member) await accounts.addMember(alex.email, id, 'Alex');
+      await page.clock.install();
+      await open(page, plan());
+      await page.route('**/plan?/complete', (route) => route.abort());
+      await box(page, 'Dishes').click();
+      await expect(itemOf(page, 'Dishes')).toContainText(waits);
+
+      await context.clearCookies({ name: /session/ });
+      const tab = await context.newPage();
+      await signIn(tab, alex, member ? `/households/${id}` : '/');
+      await page.unroute('**/plan?/complete');
+      // Whatever it says of a task while it changes counts too.
+      await page.evaluate(() => {
+        const heard: string[] = [];
+        Object.assign(window, { heard });
+        new MutationObserver(() =>
+          heard.push(document.querySelector('main')?.innerText ?? ''),
+        ).observe(document.body, { childList: true, subtree: true, characterData: true });
+      });
+      await page.clock.runFor(30_000);
+      const theirs = member
+        ? page.getByRole('region', { name: 'Alex (you)' })
+        : page.getByRole('heading', { name: 'You can’t open this page' });
+      await expect(theirs).toBeVisible();
+      await expect(page.getByText(waits)).toHaveCount(0);
+      const heard = await page.evaluate(() => (window as unknown as { heard: string[] }).heard);
+      expect(heard.length).toBeGreaterThan(0);
+      expect(heard.join('\n')).not.toMatch(/any more|Sent and marked done/);
+      await expect(page.getByRole('status').filter({ hasText: 'Dishes' })).toHaveCount(0);
+      if (!member) return;
+      await tab.goto(plan());
+      await expect(tab.getByRole('region', { name: 'Robin' })).toContainText('0 of 2 done');
+    });
+  }
+
+  test('a task sent after its week says that the week is over', async ({ page, context }) => {
+    await open(page, plan());
+    await context.setOffline(true);
+    await box(page, 'Dishes').click();
+    await expect(itemOf(page, 'Dishes')).toContainText(waits);
+    // As the server answers then, which its own tests check.
+    await page.route('**/plan?/complete', (route) =>
+      route.fulfill({
+        json: { type: 'failure', status: 409, data: '[{"problem":1},"week-over"]' },
+      }),
+    );
+    await context.setOffline(false);
+    await expect(
+      page.getByText('Dishes can’t be marked done any more: its week is over.'),
+    ).toBeVisible();
+    await expect(box(page, 'Dishes')).not.toBeChecked();
+  });
 });

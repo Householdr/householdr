@@ -11,6 +11,7 @@ import {
   weekDay,
   weekdayOn,
 } from '#lib/intl.js';
+import { limitWait } from '#lib/answer-limit.js';
 import type { ItemOutcome } from '#lib/item-outcome.js';
 import { memberName, memberNames, type Named } from '#lib/member-names.js';
 import { m } from '#lib/paraglide/messages.js';
@@ -662,6 +663,7 @@ export function usePlan(
     if (last.problem === 'already-done') {
       return m['plan.already-done']({ task, doers: names(last.doers ?? []) });
     }
+    if (last.problem === 'week-over') return m['plan.complete-week-over']({ task });
     if (last.problem !== 'not-for-them') return m['plan.not-completable']({ task });
     const people = weeks.flatMap((week) => week.members);
     // Whoever may move it can still have it done by them (ADR-0001 §7, clarification).
@@ -679,18 +681,17 @@ export function usePlan(
         });
   };
 
+  /** Says on the plan that a form may not have gone through, instead of on an error page. */
+  const stayOpen = (status: number, problem: 'unsure' | 'no-answer') =>
+    applyAction({ type: 'failure', status, location: location.href, data: { problem } });
+
   /**
    * Leaves the plan open when a form ends in an error while tasks marked done still wait: the error
    * page in its place would lose them. The page then says so (`unsure`).
    */
   const leftOpen = async (result: ActionResult) => {
     if (result.type !== 'error' || !offline.waiting) return false;
-    await applyAction({
-      type: 'failure',
-      status: result.error.status,
-      location: location.href,
-      data: { problem: 'unsure' },
-    });
+    await stayOpen(result.error.status, 'unsure');
     return true;
   };
 
@@ -729,9 +730,15 @@ export function usePlan(
     get unsent() {
       return offline.waiting;
     },
-    /** Whether the last form may not have gone through, and the plan stayed open for what waits. */
+    /** Whether what waits needs signing in again first. */
+    get signedOut() {
+      return offline.signedOut;
+    },
+    /** Why the last form may not have gone through, when the plan stayed open instead, in words. */
     get unsure() {
-      return outcome()?.problem === 'unsure';
+      const problem = outcome()?.problem;
+      if (problem === 'unsure') return m['plan.unsure']();
+      return problem === 'no-answer' ? m['plan.no-answer']() : '';
     },
     /** Whether something in them waits for a head's approval, as far as the reader may know. */
     get waits() {
@@ -775,7 +782,9 @@ export function usePlan(
       if (lastItem?.week !== week || !last || last.problem) return '';
       const { task, feedback } = lastItem.item;
       if (last.waiting) {
-        return offline.waits(lastItem.item.occurrence) ? m['plan.waiting-status']({ task }) : '';
+        return offline.waits(lastItem.item.occurrence) && !offline.signedOut
+          ? m['plan.waiting-status']({ task })
+          : '';
       }
       if (last.answeredFeedback) return m['plan.feedback-saved']();
       if (last.completed && feedback) return m['plan.completed-ask']({ task });
@@ -870,7 +879,7 @@ export function usePlan(
      */
     thenFocus:
       (...targets: string[]): SubmitFunction =>
-      ({ action, formData, cancel }) => {
+      ({ action, formData, cancel, controller }) => {
         const marksDone = ['?/complete', '?/completeBy'].includes(action.search);
         const sent = formData.get('occurrence');
         const occurrence = typeof sent === 'string' ? sent : '';
@@ -899,15 +908,18 @@ export function usePlan(
           void keep();
           return;
         }
+        const limited = offline.keeps() && (marksDone || action.search === '?/undo');
+        /**
+         * What comes of it without an answer from the server: marked done, it waits as if there was no
+         * connection. Undoing isn't kept, but the plan is: loading it would fail or hang as well.
+         */
+        const unanswered = () =>
+          marksDone ? keep() : stayOpen(504, offline.waiting ? 'unsure' : 'no-answer');
+        const answered = limited ? limitWait(controller, unanswered) : undefined;
         return async ({ result, update }) => {
-          // No answer from the server: it waits as if there was no connection.
-          if (
-            marksDone &&
-            offline.keeps() &&
-            result.type === 'error' &&
-            result.error.status >= 500
-          ) {
-            await keep();
+          answered?.();
+          if (limited && result.type === 'error' && result.error.status >= 500) {
+            await unanswered();
             return;
           }
           if (await leftOpen(result)) return;
