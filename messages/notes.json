@@ -7227,7 +7227,7 @@
     "needsReview": ["nl"]
   },
   "own-calendar.again": {
-    "note": "Button, when there is an address already.",
+    "note": "The same button when there is an address already. It agrees to own-calendar.agree above it too.",
     "needsReview": ["nl"]
   },
   "own-calendar.again-help": {
@@ -7291,7 +7291,7 @@
     "needsReview": ["nl"]
   },
   "language.cookie": {
-    "note": "Under the buttons that choose a language on the sign-in page. “This” is the language someone chooses there.",
+    "note": "Under the choice of a language, on the sign-in page and on the account page. “This” is the language someone chooses there.",
     "needsReview": ["nl"]
   },
   "account.country-hint": {
