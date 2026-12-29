@@ -43,7 +43,7 @@
   {/if}
   <p role="status" class="empty:hidden">{saved ? m['account.language-saved']() : ''}</p>
   <!-- Sent as a whole page, which comes back in the language chosen. -->
-  <form method="POST" class="flex max-w-md flex-col gap-4">
+  <form method="POST" class="flex flex-col gap-4">
     <input type="hidden" name="version" value={version} />
     <div class="flex flex-col gap-2">
       <Label for="language">{m['household-setup.your-language']()}</Label>

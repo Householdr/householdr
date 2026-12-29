@@ -92,7 +92,7 @@
           method="POST"
           action="?/name"
           use:enhance
-          class="flex max-w-md flex-col gap-4 print:hidden"
+          class="flex flex-col gap-4 print:hidden"
         >
           <input type="hidden" name="version" value={values.version} />
           <div class="flex flex-col gap-2">
