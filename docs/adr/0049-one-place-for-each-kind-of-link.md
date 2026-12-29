@@ -6,7 +6,7 @@
 - **Related:** [ADR-0008](0008-tech-stack.md) §5 (components and icons),
   [ADR-0011](0011-accessibility-and-responsive-baseline.md) (accessibility),
   [ADR-0018](0018-household-safety.md) §2 (leaving),
-  [ADR-0046](0046-the-daily-overview-tells-what-can-wait.md) (what can wait),
+  [ADR-0036](0036-a-household-of-one.md) §2 (what someone living alone doesn't see),
   [ADR-0048](0048-the-look-of-the-app.md) (the look)
 - **Supersedes:**
   - in [ADR-0004](0004-recurrence-schedules.md) §8, that a bar shows how due a task is (§4)
@@ -23,8 +23,11 @@
     that all of the reader's own tasks are open in the plan (§3)
   - in [ADR-0036](0036-a-household-of-one.md) §5, that the household's page has a form to add someone
     (§1)
-  - in [ADR-0048](0048-the-look-of-the-app.md) §1, that red is only for what destroys something (§9),
-    in §2, what is in a child's menu (§8), and in §3, that a page's title stands in a card (§1)
+  - in [ADR-0046](0046-the-daily-overview-tells-what-can-wait.md), that what is for today is exactly what
+    the plan marks *Today* (§3)
+  - in [ADR-0048](0048-the-look-of-the-app.md) §1, that red is only for what destroys something and
+    for what went wrong (§9), in §2, what is in a child's menu (§8), and in §3, that a page's title
+    stands in a card (§1)
 
 ## Context
 
@@ -46,7 +49,8 @@ one other. On the plan, the tasks and the household's page that button is **Add*
 | Tasks | Tasks from the catalogue, a task of their own, a one-off task |
 | Household | An adult, a child |
 
-- Each leads to a **page of its own** with the form. No add form stands open under a list any more.
+- Each leads to a **page of its own** with the form. On these three pages no add form stands open under
+  the list any more. Areas are still added in place, at the top of their page, and days away on theirs.
 - It offers only what the reader may do. With one choice the button leads straight there, and with none
   there is no button.
 - On a narrow screen or with large text, the button goes under the title.
@@ -72,24 +76,30 @@ A link in a sentence stays a link. An action, or the only way on, is a button.
   step, such as setting up and comparing tasks, signing in, and invitations.
 - The **menu** has an icon above or beside each word, and marks the item a page belongs to on the pages
   below it too.
-- With text so large that its four words don't fit on one line, the menu takes two rows and scrolls with
-  the page, as it would otherwise cover too much of it.
+- In a window narrower than 17 rem, as with very large text on a phone, the menu may take two rows and
+  scrolls with the page, as it would otherwise cover too much of it.
 
 ### 3. The plan
 
 - In this week's plan, the reader's open tasks stand in two groups: **Today** and **Later this week**.
-  Today also has what is still open from earlier days, with its day, and what can be done any day, with
-  the last day to do it: "By Sunday". What is **done** is folded, with how many.
+  What is **done** is folded, with how many.
+- Under Today stands first what is for today, then what is still open from earlier days, with its day,
+  and then what can wait, with the last day to do it: "By Sunday". The daily overview keeps its two
+  counts, for today and what can wait, and both can be found back here
+  ([ADR-0046](0046-the-daily-overview-tells-what-can-wait.md)).
 - A task takes two short lines: its name, and when it is and the reader's own points. A checkbox stands
   in front of it. It opens in place for the **reason it went to them** and for doing it together, moving
   it and swapping it, one form at a time.
 - The reason is still there for every task ([PRIN-10](../standards/principles.md)), in a draft and in
   other members' lists too, but one tap away.
-- A task that was just marked done **stays where it is** until the page is opened again, with the undo
-  and the question how hard it was. So nothing moves under a finger, and a mistake is easy to put right.
-- Everyone else's tasks stay folded under their name, with how far they are. On paper everything is open,
-  reasons too.
+- A task that was just marked done **stays where it is**, with the undo and the question how hard it was,
+  also after a live update, and without JavaScript on the page that comes back. It is under Done the next
+  time the plan is opened. So nothing moves under a finger, and a mistake is easy to put right.
+- Everyone else's tasks stay folded under their name, with how far they are. On paper all lists and
+  reasons are open, without the forms.
 - When all is done, or there is nothing this week, the plan says so in a friendly sentence.
+- Someone living alone still sees no points, reasons, swaps or balances
+  ([ADR-0036](0036-a-household-of-one.md) §2).
 
 ### 4. The tasks
 
@@ -104,8 +114,12 @@ A link in a sentence stays a link. An action, or the only way on, is a button.
 - Each member has one line: a **bar** that goes left or right from the middle, the number with its sign,
   and the word "ahead" or "behind". The bar has one colour for everyone, never red: a balance isn't a
   mark ([PRIN-11](../standards/principles.md)).
-- It opens for the weeks that made it, as a table. The bar adds nothing that the words don't say
-  ([UI-15](../standards/ui.md)).
+- A full bar, to either side, is the largest balance in the household, ahead or behind. Members stand in
+  their usual order, never sorted by balance, as there are no rankings
+  ([ADR-0018](0018-household-safety.md) §7). The bar is drawn as SVG, without inline styles.
+- It opens for the weeks that made it, as a table, and for a head to correct it. The bar adds nothing
+  that the words don't say ([UI-15](../standards/ui.md)).
+- Former members stay where they are now, after the members.
 
 ### 6. The household and its members
 
@@ -116,6 +130,7 @@ A link in a sentence stays a link. An action, or the only way on, is a button.
   a child's device, starting a child's comparison round, removing and deleting. A reader who may do
   nothing there has no link to it.
 - Whoever is proposed as a head still answers on the household's page.
+- Deleting the household comes last on the page with its settings, in red.
 - How the app works is reached from the menu under the avatar
   ([ADR-0048](0048-the-look-of-the-app.md) §2) only.
 
@@ -130,11 +145,13 @@ These are never only in a menu or behind something folded, as people need them i
 or as a child:
 
 - marking a task done, and the time of a task at a set time
-- what waits for the reader: a swap, an approval, a draft to check, being asked as a head, and tasks
-  nobody has
+- "I can't today", which stays in sight on the page that says who is away
+- what waits for the reader: a swap, an approval, a draft to check, being asked as a head or named one by
+  someone who left, agreeing to delete the household, and tasks nobody has
 - that a completion isn't sent yet, or waits for approval
 - errors: a folded part with an error in it is open
 - stepping down and leaving the household, and on the page to leave, where to get help
+- on the security page, signing out other devices, with the help beside it
 - the full text of what someone agrees to, above the button that agrees
 
 **A child with a managed account** finds "Who's using this device?" in the menu under the avatar, on
@@ -144,21 +161,31 @@ coming back takes a guardian ([ADR-0048](0048-the-look-of-the-app.md) §2).
 
 ### 9. The same everywhere
 
-- Icons stand beside words, never instead of them. A person's initials always have the name beside them.
-- **Red** is for removing and deleting, and for the button that confirms leaving. That button is solid
-  red, with an outlined one beside it to cancel. The row that leads to leaving isn't red.
-- Cards have one width. Buttons take the full width on a phone only.
+- Icons stand beside words, never instead of them. A person's initials have the name beside them. Only the
+  avatar in the bar has none: its button says the name to a screen reader.
+- **Red** is for what went wrong, for removing and deleting, and for the button that confirms leaving.
+  The button that removes, deletes or leaves is solid red, with an outlined one beside it to cancel.
+  The row that leads to leaving isn't red.
+- The content has one width on every page. Cards that stand beside each other in it, as in the plan, are
+  narrower. Buttons take the full width on a phone only.
 - Checkboxes and radio buttons have the colours of the other fields, in every theme.
-- What people read is at least 16 px at the default text size; only extras are smaller.
-- A date has its year only when it would otherwise be unclear which year is meant.
-- A page explains itself in one sentence at most. The rest is on the page on how the app works.
+- What people read is at least 16 px at the default text size. Only the second line of a row, headings of
+  groups, labels, hints, tags, buttons and the menus may be smaller, never under 12 px.
+- A date has its year only when it is six months or more from today.
+- A page **introduces** itself in one sentence at most. The rest is on the page on how the app works. What
+  another ADR has people read before they decide something stays whole and in sight, such as in
+  [ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §7,
+  [ADR-0018](0018-household-safety.md) §2, §4 and §8, [ADR-0025](0025-public-api-and-connected-apps.md)
+  and [ADR-0041](0041-your-own-tasks-in-your-calendar.md).
 
 ### 10. Without JavaScript, and with the keyboard
 
 - Add, the rows that open and the folded settings are `<details>`, and all else is a link or a form. So
   all of this works before JavaScript arrives, or without it. JavaScript only adds closing a menu with
   <kbd>Esc</kbd> or a click beside it.
-- What is folded is still sent with its form.
+- What is folded is still sent with its form. No field in it relies on the browser's own check, which
+  would stop the form without saying why: the server checks it, and the page comes back with that part
+  open.
 - Add opens a list of ordinary links, reached with <kbd>Tab</kbd>, not a menu with arrow keys. A screen
   reader hears whether it is open.
 - The breadcrumb is a named landmark with an ordered list. Its arrows, and all icons, are hidden from

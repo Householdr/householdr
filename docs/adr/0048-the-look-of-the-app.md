@@ -1,8 +1,8 @@
 # ADR-0048: The look of the app
 
-- **Status:** Accepted (2026-12-29, Jens); in §1, that red is only for what destroys something, in §2,
-  what is in a child's menu, and in §3, that a page's title stands in a card, are superseded by
-  [ADR-0049](0049-one-place-for-each-kind-of-link.md) §9, §8 and §1 (2026-12-29)
+- **Status:** Accepted (2026-12-29, Jens); in §1, that red is only for what destroys something and for
+  what went wrong, in §2, what is in a child's menu, and in §3, that a page's title stands in a card,
+  are superseded by [ADR-0049](0049-one-place-for-each-kind-of-link.md) §9, §8 and §1 (2026-12-29)
 - **Date:** 2026-12-29
 - **Deciders:** Jens
 - **Related:** [ADR-0008](0008-tech-stack.md) §5 (the design tokens),

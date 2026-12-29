@@ -47,7 +47,7 @@
 | [0043](0043-taking-an-account-over-takes-7-days.md) | Taking a child's account over takes 7 days | Accepted, superseded in part by 0044 |
 | [0044](0044-taking-an-account-over-takes-7-days-from-18-too.md) | Taking an account over takes 7 days from 18 too | Accepted |
 | [0045](0045-no-number-on-the-apps-icon.md) | No number on the app's icon | Accepted |
-| [0046](0046-the-daily-overview-tells-what-can-wait.md) | The daily overview tells what can wait | Accepted |
+| [0046](0046-the-daily-overview-tells-what-can-wait.md) | The daily overview tells what can wait | Accepted, superseded in part by 0049 |
 | [0047](0047-a-guardian-answers-a-swap-for-their-child.md) | A guardian answers a swap for their child | Accepted |
 | [0048](0048-the-look-of-the-app.md) | The look of the app | Accepted, superseded in part by 0049 |
 | [0049](0049-one-place-for-each-kind-of-link.md) | One place for each kind of link | Accepted |
