@@ -74,6 +74,7 @@ import { currentSession, sessionCookie, type Session } from './sessions';
 import { signInWithPassword, type Client, type SignInContext } from './sign-in';
 import { suspendAccount } from './suspension';
 import { finishTakeOvers } from './take-over';
+import { decideTakeOver } from './take-over-check';
 import type { TotpKeys } from './totp-keys';
 import { finishTwoFactor, startTwoFactor, type TwoFactorContext } from './two-factor';
 import { usedCodeKey } from './two-factor-sign-in';
@@ -620,6 +621,19 @@ export async function testAccounts(url: string, totpKey?: string) {
       try {
         const clock = { now: () => Temporal.Now.instant() };
         await finishTakeOvers({ db, clock, queue, logger: recordingLogger() });
+      } finally {
+        await queue.stop({ graceful: false });
+      }
+    },
+    /** Has the operator find that the child of `email`'s take-over asked for it (ADR-0043 §3). */
+    foundToBeTheChild: async (email: string) => {
+      const [open] = await db.select().from(takeOvers).where(eq(takeOvers.email, email));
+      const queue = await startTestQueue(db);
+      try {
+        const context = { db, queue, clock: { now: () => Temporal.Now.instant() } };
+        const yes = { account: open?.accountId, decision: 'yes', address: email, caseNumber: '1' };
+        const decided = await decideTakeOver(context, yes, { preview: false });
+        if (!decided.ok) throw new Error(`Not decided: ${decided.error}`);
       } finally {
         await queue.stop({ graceful: false });
       }

@@ -1,5 +1,5 @@
 {
-  "id": "755a6bac-7074-4762-884f-3cf985f9b768",
+  "id": "ff81e4d2-a052-4d48-87eb-404077f0b0df",
   "prevId": "876a99dd-a9f3-41a0-a90b-92a439ea9dbd",
   "version": "7",
   "dialect": "postgresql",
@@ -2775,7 +2775,7 @@
           "name": "date",
           "type": "date",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "window_start": {
           "name": "window_start",
@@ -3008,10 +3008,6 @@
         "occurrences_status": {
           "name": "occurrences_status",
           "value": "\"occurrences\".\"status\" in ('open', 'done', 'missed', 'away')"
-        },
-        "occurrences_extra": {
-          "name": "occurrences_extra",
-          "value": "\"occurrences\".\"date\" is not null or \"occurrences\".\"status\" = 'done'"
         },
         "occurrences_closed": {
           "name": "occurrences_closed",
@@ -4668,11 +4664,11 @@
         },
         "account_emails_kind": {
           "name": "account_emails_kind",
-          "value": "\"auth\".\"account_emails\".\"kind\" in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'email-change', 'email-changed', 'passkey-added', 'passkey-recovered', 'recovered-with-code', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed', 'account-unlinked', 'data-export-ready', 'device-approved', 'new-browser', 'calendar-address-made', 'account-inactive', 'household-inactive', 'child-device-approved', 'child-passkey-added', 'child-passkey-removed', 'child-new-browser', 'child-unlinked', 'child-removed', 'child-took-over', 'child-takes-over', 'child-take-over-ended', 'take-over-started', 'take-over-ended', 'took-over', 'child-inactive', 'guardians-asked', 'guardian-joined', 'guardian-left')"
+          "value": "\"auth\".\"account_emails\".\"kind\" in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'email-change', 'email-changed', 'passkey-added', 'passkey-recovered', 'recovered-with-code', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed', 'account-unlinked', 'data-export-ready', 'device-approved', 'new-browser', 'calendar-address-made', 'account-inactive', 'household-inactive', 'child-device-approved', 'child-passkey-added', 'child-passkey-removed', 'child-new-browser', 'child-unlinked', 'child-removed', 'child-took-over', 'child-takes-over', 'child-take-over-ended', 'child-take-over-checking', 'child-take-over-goes-ahead', 'take-over-started', 'take-over-ended', 'take-over-checking', 'take-over-goes-ahead', 'took-over', 'child-inactive', 'guardians-asked', 'guardian-joined', 'guardian-left')"
         },
         "account_emails_recipient": {
           "name": "account_emails_recipient",
-          "value": "(\"auth\".\"account_emails\".\"kind\" = 'sign-up' and \"auth\".\"account_emails\".\"account_id\" is null and \"auth\".\"account_emails\".\"email\" is not null)\n        or (\"auth\".\"account_emails\".\"kind\" in ('email-change', 'email-changed', 'take-over-started', 'take-over-ended') and \"auth\".\"account_emails\".\"account_id\" is not null and \"auth\".\"account_emails\".\"email\" is not null)\n        or (\"auth\".\"account_emails\".\"kind\" not in ('sign-up', 'email-change', 'email-changed', 'take-over-started', 'take-over-ended') and \"auth\".\"account_emails\".\"account_id\" is not null and \"auth\".\"account_emails\".\"email\" is null)"
+          "value": "(\"auth\".\"account_emails\".\"kind\" = 'sign-up' and \"auth\".\"account_emails\".\"account_id\" is null and \"auth\".\"account_emails\".\"email\" is not null)\n        or (\"auth\".\"account_emails\".\"kind\" in ('email-change', 'email-changed', 'take-over-started', 'take-over-ended', 'take-over-checking', 'take-over-goes-ahead') and \"auth\".\"account_emails\".\"account_id\" is not null and \"auth\".\"account_emails\".\"email\" is not null)\n        or (\"auth\".\"account_emails\".\"kind\" not in ('sign-up', 'email-change', 'email-changed', 'take-over-started', 'take-over-ended', 'take-over-checking', 'take-over-goes-ahead') and \"auth\".\"account_emails\".\"account_id\" is not null and \"auth\".\"account_emails\".\"email\" is null)"
         }
       },
       "isRLSEnabled": false
@@ -4835,7 +4831,7 @@
       "checkConstraints": {
         "account_pushes_kind": {
           "name": "account_pushes_kind",
-          "value": "\"auth\".\"account_pushes\".\"kind\" in ('child-removed', 'child-took-over', 'child-takes-over', 'child-take-over-ended', 'take-over-started', 'take-over-ended')"
+          "value": "\"auth\".\"account_pushes\".\"kind\" in ('child-removed', 'child-took-over', 'child-takes-over', 'child-take-over-ended', 'child-take-over-checking', 'child-take-over-goes-ahead', 'take-over-started', 'take-over-ended', 'take-over-checking', 'take-over-goes-ahead')"
         }
       },
       "isRLSEnabled": false
@@ -6519,6 +6515,90 @@
       },
       "isRLSEnabled": false
     },
+    "auth.take_over_checks": {
+      "name": "take_over_checks",
+      "schema": "auth",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "decision": {
+          "name": "decision",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "case_number": {
+          "name": "case_number",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "decided_at": {
+          "name": "decided_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "take_over_checks_account": {
+          "name": "take_over_checks_account",
+          "columns": [
+            {
+              "expression": "account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "take_over_checks_account_id_accounts_id_fk": {
+          "name": "take_over_checks_account_id_accounts_id_fk",
+          "tableFrom": "take_over_checks",
+          "tableTo": "accounts",
+          "schemaTo": "auth",
+          "columnsFrom": [
+            "account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "take_over_checks_decision": {
+          "name": "take_over_checks_decision",
+          "value": "\"auth\".\"take_over_checks\".\"decision\" in ('yes', 'no')"
+        },
+        "take_over_checks_case_number": {
+          "name": "take_over_checks_case_number",
+          "value": "\"auth\".\"take_over_checks\".\"case_number\" ~ '^[A-Za-z0-9-]{1,40}$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "auth.take_overs": {
       "name": "take_overs",
       "schema": "auth",
@@ -6552,6 +6632,30 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true
+        },
+        "reported_at": {
+          "name": "reported_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "told_at": {
+          "name": "told_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "operator_told_at": {
+          "name": "operator_told_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "approved_at": {
+          "name": "approved_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
@@ -6578,6 +6682,10 @@
         "take_overs_terms": {
           "name": "take_overs_terms",
           "value": "(\"auth\".\"take_overs\".\"terms_version\" is null) = (\"auth\".\"take_overs\".\"terms_accepted_at\" is null)"
+        },
+        "take_overs_reported": {
+          "name": "take_overs_reported",
+          "value": "\"auth\".\"take_overs\".\"reported_at\" is not null or (\"auth\".\"take_overs\".\"told_at\" is null and \"auth\".\"take_overs\".\"operator_told_at\" is null and \"auth\".\"take_overs\".\"approved_at\" is null)"
         }
       },
       "isRLSEnabled": false

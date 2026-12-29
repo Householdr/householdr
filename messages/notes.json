@@ -8306,6 +8306,138 @@
     "note": "Status after agreeing to a request about a child’s account (ADR-0043 §5).",
     "needsReview": ["nl"]
   },
+  "take-over.notice-checking": {
+    "note": "Above every page of a child who is taking over their account, while whoever runs this Householdr checks it with them. Neutral: never says who asked for that, or why. (ADR-0043 §3)",
+    "needsReview": ["nl"]
+  },
+  "take-over.checking": {
+    "note": "On the child's security page, while the change is being checked. Never says who asked for that, or why. (ADR-0043 §3)",
+    "needsReview": ["nl"]
+  },
+  "take-over.checking-how": {
+    "note": "Follows take-over.checking. 'Them' is whoever runs this Householdr; the link to contact them comes below. (ADR-0043 §3)",
+    "needsReview": ["nl"]
+  },
+  "take-over.approved": {
+    "note": "On the child's security page, after the check, until the day. (ADR-0043 §3)",
+    "needsReview": ["nl"]
+  },
+  "take-over.only-link": {
+    "note": "After the check, the app itself no longer stops the change. (ADR-0043 §3)",
+    "needsReview": ["nl"]
+  },
+  "children.report": {
+    "note": "Button for a parent or guardian, below children.taking-over. (ADR-0043 §3)",
+    "needsReview": ["nl"]
+  },
+  "children.report-hint": {
+    "note": "Below the button children.report: it has something checked, and isn't a veto. (ADR-0043 §3)",
+    "needsReview": ["nl"]
+  },
+  "children.reported": {
+    "note": "Status after children.report. (ADR-0043 §3)",
+    "needsReview": ["nl"]
+  },
+  "children.report-checked": {
+    "note": "Status after children.report, when the check was done just before. (ADR-0043 §3)",
+    "needsReview": ["nl"]
+  },
+  "children.report-not-open": {
+    "note": "Status after children.report, when it was stopped or done just before. (ADR-0043 §3)",
+    "needsReview": ["nl"]
+  },
+  "children.taking-over-checking": {
+    "note": "For every guardian alike; never says who asked for the check. (ADR-0043 §3)",
+    "needsReview": ["nl"]
+  },
+  "children.taking-over-checked": {
+    "note": "After children.taking-over, which says the day. (ADR-0043 §3)",
+    "needsReview": ["nl"]
+  },
+  "email.take-over-checking.subject": {
+    "note": "To the new address of a child who is taking over their account. (ADR-0043 §3)",
+    "needsReview": ["nl"]
+  },
+  "email.take-over-checking.done": {
+    "note": "Never says who asked for the check, or why. (ADR-0043 §3)",
+    "needsReview": ["nl"]
+  },
+  "email.take-over-checking.next": {
+    "note": "A link to contact them follows, if there is one. (ADR-0043 §3)",
+    "needsReview": ["nl"]
+  },
+  "email.take-over-goes-ahead.subject": {
+    "note": "To the new address, after the check, before the 7 days are over. (ADR-0043 §3)",
+    "needsReview": ["nl"]
+  },
+  "email.take-over-goes-ahead.done": {
+    "note": "The first e-mail is email.take-over-started. (ADR-0043 §3)",
+    "needsReview": ["nl"]
+  },
+  "email.take-over-goes-ahead.stop": {
+    "note": "ADR-0043 §3, §4: what everyone involved is told of the check.",
+    "needsReview": ["nl"]
+  },
+  "email.child-take-over-checking.subject": {
+    "note": "To every guardian alike. Never says which child, who asked for the check, or why. (ADR-0043 §3)",
+    "needsReview": ["nl"]
+  },
+  "email.child-take-over-checking.done": {
+    "note": "ADR-0043 §3, §4: what everyone involved is told of the check.",
+    "needsReview": ["nl"]
+  },
+  "email.child-take-over-checking.next": {
+    "note": "ADR-0043 §3, §4: what everyone involved is told of the check.",
+    "needsReview": ["nl"]
+  },
+  "email.child-take-over-goes-ahead.subject": {
+    "note": "To every guardian alike, after the check. (ADR-0043 §3)",
+    "needsReview": ["nl"]
+  },
+  "email.child-take-over-goes-ahead.done": {
+    "note": "ADR-0043 §3, §4: what everyone involved is told of the check.",
+    "needsReview": ["nl"]
+  },
+  "email.child-take-over-goes-ahead.next": {
+    "note": "A link to the page follows. (ADR-0043 §3)",
+    "needsReview": ["nl"]
+  },
+  "push.take-over-checking": {
+    "note": "On the child's own devices. Never says who asked for the check. (ADR-0043 §3)",
+    "needsReview": ["nl"]
+  },
+  "push.take-over-goes-ahead": {
+    "note": "ADR-0043 §3, §4: what everyone involved is told of the check.",
+    "needsReview": ["nl"]
+  },
+  "push.child-take-over-checking": {
+    "note": "To every guardian alike. (ADR-0043 §3)",
+    "needsReview": ["nl"]
+  },
+  "push.child-take-over-goes-ahead": {
+    "note": "To every guardian alike. (ADR-0043 §3)",
+    "needsReview": ["nl"]
+  },
+  "email.take-over-report.subject": {
+    "note": "To whoever runs this Householdr. {account} is an id, not a name. (ADR-0043 §3)",
+    "needsReview": ["nl"]
+  },
+  "email.take-over-report.done": {
+    "note": "To whoever runs this Householdr. Nothing but the id. (ADR-0043 §3)",
+    "needsReview": ["nl"]
+  },
+  "email.take-over-report.next": {
+    "note": "To whoever runs this Householdr. (ADR-0043 §3)",
+    "needsReview": ["nl"]
+  },
+  "take-over.not-here": {
+    "note": "Status after take-over.stop, when the check was done just before; take-over.only-link below says how to stop it (ADR-0043 §2).",
+    "needsReview": ["nl"]
+  },
+  "take-over.see-more": {
+    "note": "Link in the notice above every page, to the part of the security page about it, when it is being checked or was (ADR-0043 §3).",
+    "needsReview": ["nl"]
+  },
   "take-over.ended": {
     "note": "Above every page of a child, until they have seen it (ADR-0043 §4). Never says who stopped it.",
     "needsReview": ["nl"]

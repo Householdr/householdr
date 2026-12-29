@@ -200,6 +200,16 @@ const notices = {
     m['email.take-over-ended.done'],
     m['email.take-over-ended.again'],
   ],
+  'take-over-checking': [
+    m['email.take-over-checking.subject'],
+    m['email.take-over-checking.done'],
+    m['email.take-over-checking.next'],
+  ],
+  'take-over-goes-ahead': [
+    m['email.take-over-goes-ahead.subject'],
+    m['email.take-over-goes-ahead.done'],
+    m['email.take-over-goes-ahead.stop'],
+  ],
   'child-removed': [
     m['email.child-removed.subject'],
     m['email.child-removed.done'],
@@ -257,6 +267,16 @@ const aboutChildren = {
     m['email.child-take-over-ended.subject'],
     m['email.child-take-over-ended.done'],
     m['email.child-take-over-ended.again'],
+  ],
+  'child-take-over-checking': [
+    m['email.child-take-over-checking.subject'],
+    m['email.child-take-over-checking.done'],
+    m['email.child-take-over-checking.next'],
+  ],
+  'child-take-over-goes-ahead': [
+    m['email.child-take-over-goes-ahead.subject'],
+    m['email.child-take-over-goes-ahead.done'],
+    m['email.child-take-over-goes-ahead.next'],
   ],
 } as const;
 
@@ -348,8 +368,12 @@ function calendarMade(link: string, say: { locale: Locale }): Content {
 /** Whom a child writes to if it worries them (ADR-0043 §1), at the same `contact`. */
 const worried = (contact: string | null, say: { locale: Locale }) => [
   m['email.take-over.worried']({}, say),
-  ...(contact ? [{ text: m['contact.ask']({}, say), link: contact }] : []),
+  ...asking(contact, say),
 ];
+
+/** The link to that `contact`, if there is one. */
+const asking = (contact: string | null, say: { locale: Locale }) =>
+  contact ? [{ text: m['contact.ask']({}, say), link: contact }] : [];
 
 /** That a child is taking their account over, and when: to their new address, or a guardian (ADR-0043). */
 function takeOverNews(
@@ -422,6 +446,7 @@ function content(
       ...(email.kind === 'email-changed' ? headsWayBack(email.account, contact, say) : []),
       ...(email.kind === 'account-unlinked' ? wayToOwnData(contact, say) : []),
       ...(email.kind === 'take-over-ended' ? worried(contact, say) : []),
+      ...(email.kind === 'take-over-checking' ? asking(contact, say) : []),
       ...(email.kind === 'child-took-over' && contact
         ? [{ text: m['email.email-changed.report']({}, say), link: contact }]
         : []),

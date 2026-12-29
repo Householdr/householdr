@@ -35,6 +35,8 @@ const matrix: Record<AccountAction, Record<Who, string>> = {
   'account.signIn': { guardian: 'Y...', pendingGuardian: 'Y...', stranger: 'Y...' },
   // Only the child takes over their managed account, never a guardian (ADR-0010 §7).
   'account.takeOver': { guardian: '....', pendingGuardian: '....', stranger: '....' },
+  // Every guardian, also without two factors, as it only has something checked (ADR-0043 §3).
+  'account.reportTakeOver': { guardian: '..Y.', pendingGuardian: '..Y.', stranger: '....' },
   // Only the person corrects their own name and culture, a child too (ADR-0012 §6).
   'account.details': { guardian: 'Y...', pendingGuardian: 'Y...', stranger: 'Y...' },
   // ADR-0014 §3, ADR-0010 §7.

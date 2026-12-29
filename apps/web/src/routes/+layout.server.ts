@@ -2,7 +2,7 @@ import { formattingLocale } from '#lib/intl.js';
 import { getLocale } from '#lib/paraglide/runtime.js';
 import { childrenStay, mayChangeChild } from '#lib/server/children-on-device.js';
 import { openRoutes } from '#lib/server/open-routes.js';
-import { becomesOwnNoMore, becomesOwnOn } from '#lib/server/take-over.js';
+import { becomesOwn, becomesOwnNoMore } from '#lib/server/take-over.js';
 import type { LayoutServerLoad } from './$types';
 
 // Pages get the request's flags with their data, their language, and the locale to write values in:
@@ -31,6 +31,6 @@ export const load: LayoutServerLoad = async ({ cookies, locals, route }) => ({
   childrenStay: childrenStay({ cookies, locals }),
   // Said to a child on every page while they take their account over, and that it ended until they
   // have seen it (ADR-0043 §4), but on the security page, which has more about it.
-  becomesOwnOn: route.id === '/security' ? null : await becomesOwnOn(locals),
+  becomesOwn: route.id === '/security' ? null : await becomesOwn(locals),
   becomesOwnNoMore: route.id !== '/security' && (await becomesOwnNoMore(locals)),
 });
