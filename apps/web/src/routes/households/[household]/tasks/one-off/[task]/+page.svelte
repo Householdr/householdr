@@ -37,6 +37,13 @@
     form?.values ?? { ...data.oneOff, duration: String(data.oneOff.duration) },
   );
 
+  /** What became of what was saved, or that the one-off can't be changed any more. */
+  const status = $derived.by(() => {
+    if (closed) return form?.saved ? m['task.saved-closed']() : m['task.closed']();
+    if (form?.moved)
+      return oneOffMoved(form.moved, { you: data.you, alone: data.alone, locale: data.locale });
+    return form?.saved ? m['task.saved']() : '';
+  });
   /**
    * Saves without emptying the form, which shows the one-off as saved, and loads it again after a
    * refusal too, as the page does without JavaScript.
@@ -52,7 +59,7 @@
 </svelte:head>
 
 <main class="page">
-  <PageHeader title={data.oneOff.name} trail={[sectionLink('tasks', params.household)]} />
+  <PageHeader title={data.oneOff.name} trail={[sectionLink('tasks', params.household)]} {status} />
 
   <Card>
     <!-- A new summary for every attempt, so it takes the focus again. -->
@@ -68,16 +75,6 @@
         <ErrorSummary heading={m['task.failed']()} message={m['tasks.check']()} fields={refused} />
       {/if}
     {/key}
-
-    <p role="status" class="wrap-break-word empty:hidden">
-      {#if closed}
-        {form?.saved ? m['task.saved-closed']() : m['task.closed']()}
-      {:else if form?.moved}
-        {oneOffMoved(form.moved, { you: data.you, alone: data.alone, locale: data.locale })}
-      {:else if form?.saved}
-        {m['task.saved']()}
-      {/if}
-    </p>
 
     {#if !closed}
       <form method="POST" action="?/save" use:enhance={save} class="flex max-w-md flex-col gap-4">

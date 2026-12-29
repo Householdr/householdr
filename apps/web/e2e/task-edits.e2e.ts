@@ -93,6 +93,7 @@ for (const javaScriptEnabled of [true, false]) {
       await page.getByRole('button', { name: 'Save the task' }).click();
 
       await expect(page.getByRole('status')).toHaveText('The task is saved.');
+      if (javaScriptEnabled) await expect(page.getByRole('status')).toBeFocused();
       await expect(page).toHaveTitle('Hoover the living room · Ash Lane · Householdr');
       await expect(page.getByLabel('What needs doing')).toHaveValue('Hoover the living room');
       await expect(page.getByLabel('How long it takes, in minutes')).toHaveValue('45');
