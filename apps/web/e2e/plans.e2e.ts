@@ -385,6 +385,49 @@ test('a task from an earlier week can be done any day of the week it is in (ADR-
   await expectAccessible(page, 'any day');
 });
 
+test('a task whose time is over keeps its time in sight, at 320 px too (ADR-0049 §8)', async ({
+  page,
+  context,
+  accounts,
+  account,
+}) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  // Someone to divide with, so that the task opens for its reason.
+  await accounts.addProfile(id, 'Kim', { share: 0 });
+  const window = { from: '00:00', to: '23:59' };
+  await accounts.addTask(id, { name: 'Bins', duration: 5, frequency: 'weekly', window });
+  await accounts.publishThisWeek(id);
+  await accounts.letTimesPass(id, 'Bins');
+  await signIn(page, account, `/households/${id}`);
+  const stream = page.waitForResponse((response) => response.url().endsWith('/live'));
+  await openPlan(page, id);
+  await stream;
+  const own = page.getByRole('region', { name: 'Robin (you)' });
+  const bins = own.getByRole('listitem').filter({ hasText: 'Bins' });
+  // On the line in sight, not only in the opened row.
+  const time = bins.locator('summary').getByText(/^From .+ until .+/);
+  const over = bins.getByText('Its time is over.');
+  await expect(time).toBeVisible();
+  await expect(over).toBeVisible();
+  for (const part of [time, over]) {
+    const place = await part.boundingBox();
+    expect((place?.x ?? 0) + (place?.width ?? 321)).toBeLessThanOrEqual(320);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  await expectAccessible(page, 'a task whose time is over, at 320 px');
+
+  // Marked done elsewhere, it stays as high as it was (UI-12).
+  const height = () => bins.evaluate((row) => row.getBoundingClientRect().height);
+  const before = await height();
+  const elsewhere = await context.newPage();
+  await elsewhere.goto(`/households/${id}/plan`);
+  await elsewhere.getByRole('checkbox', { name: /^Done: Bins, / }).click();
+  await expect(bins).toContainText('Done today');
+  await expect(over).toHaveCount(0);
+  expect(await height()).toBe(before);
+});
+
 test.describe('when each task is for', () => {
   const eachWay = [
     { how: 'with JavaScript', javaScriptEnabled: true },
