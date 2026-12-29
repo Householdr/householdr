@@ -371,8 +371,9 @@ async function emailToAccount(
   }
   // To the previous address, which the account no longer has (ADR-0014 §2).
   if (kind === 'email-changed') return address ? { kind, to: address, account: accountId } : null;
-  if (kind === 'data-export-ready' || kind === 'calendar-address-made')
-    return { kind, to, link: `${origin(context.auth)}/account` };
+  if (kind === 'data-export-ready') return { kind, to, link: `${origin(context.auth)}/account` };
+  if (kind === 'calendar-address-made')
+    return { kind, to, link: `${origin(context.auth)}/account/calendar` };
   if (kind === 'access-key-made') return { kind, to, link: `${origin(context.auth)}/security` };
   if (kind === 'password-reset' || kind === 'took-over')
     return resetEmail(context, accountId, kind);

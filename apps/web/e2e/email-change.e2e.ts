@@ -251,7 +251,7 @@ test('the account page links to the e-mail address', async ({
   await forceFlags(context, baseURL, flags);
   await signInWithForm(page, account);
   await page.goto('/account');
-  const change = page.getByRole('link', { name: 'Change your e-mail address' });
+  const change = page.getByRole('link', { name: `E-mail address ${account.email}` });
   await expect(change).toHaveAttribute('href', '/security#email');
   await change.click();
   await expect(page).toHaveURL('/security#email');

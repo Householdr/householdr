@@ -1771,7 +1771,6 @@
   "change-email.other-account": "This link is for another account than the one you’re signed in to, so nothing changed. Sign in to that account, then open the link again.",
   "change-email.continue": "Continue to Householdr",
   "change-email.settings": "E-mail address settings",
-  "account.change-email": "Change your e-mail address",
   "profile.page-title": "Correct {name} · {household} · Householdr",
   "profile.own-page-title": "Your name in {household} · Householdr",
   "profile.title": "Correct {name}’s profile",
@@ -2170,6 +2169,7 @@
   "security.confirmed-device": "Confirmed. For the next 10 minutes, you can approve a device without confirming again.",
   "security.back-to-device": "Back to the new device",
   "security.back-to-account": "Back to your account",
+  "security.back-to-calendar": "Back to your calendar",
   "household.propose-head": "Propose {name} as head",
   "household.head-proposed": "Asked to become head. Waiting for their answer.",
   "household.head-proposed-steps-down": "The head who asked them steps down as head once they accept.",
@@ -2676,14 +2676,14 @@
   "own-calendar.ended": "The address has ended. You can remove the calendar from your calendar app too.",
   "own-calendar.failed": "No address was made",
   "own-calendar.later": "You made several addresses in a short time. Try again later.",
-  "security.confirm-intro-calendar": "Making an address for your calendar asks for a sign-in in the last 10 minutes. Confirm it’s you here, then go back to your account.",
-  "security.confirmed-calendar": "Confirmed. For the next 10 minutes, you can make an address for your calendar without confirming again. Go back to your account to do that.",
-  "leave.calendar": "Your calendar has a private address. This household’s tasks go from it, but whoever has the address keeps seeing your tasks in your other households, and in ones you join later. You can end it on your account page.",
-  "leave.calendar-link": "Go to your account",
+  "security.confirm-intro-calendar": "Making an address for your calendar asks for a sign-in in the last 10 minutes. Confirm it’s you here, then go back to your calendar.",
+  "security.confirmed-calendar": "Confirmed. For the next 10 minutes, you can make an address for your calendar without confirming again. Go back to your calendar to do that.",
+  "leave.calendar": "Your calendar has a private address. This household’s tasks go from it, but whoever has the address keeps seeing your tasks in your other households, and in ones you join later. You can end it on the page “Your calendar” in your account.",
+  "leave.calendar-link": "Go to your calendar",
   "email.calendar-address-made.subject": "An address was made for your Householdr calendar",
   "email.calendar-address-made.done": "A private address for a calendar was just made in your Householdr account. Whoever has it can read your tasks of this week and the next.",
-  "email.calendar-address-made.not-you": "Wasn’t it you? Then choose “End the address” on your account page. From then on, nobody can read your tasks with it.",
-  "email.calendar-address-made.action": "Go to your account",
+  "email.calendar-address-made.not-you": "Wasn’t it you? Then choose “End the address” on the page “Your calendar” in your account. From then on, nobody can read your tasks with it.",
+  "email.calendar-address-made.action": "Go to your calendar",
   "email.calendar-address-made.account": "Someone else may be signed in to your account too. On the security page, change your password if you have one, remove any passkeys you don’t recognise, and sign out all other devices.",
   "email.access-key-made.subject": "An access key was made in your Householdr account",
   "email.access-key-made.done": "An access key was just made in your Householdr account. A tool that has it can read your tasks of this week and the next. If the key allows it, the tool can also mark them as done.",
@@ -3100,5 +3100,30 @@
   "way-in.later": "You tried this many times in a short time. Try again later.",
   "sign-in.continue": "Continue",
   "sign-in.change": "Change",
-  "sign-in.change-email": "Change the e-mail address"
+  "sign-in.change-email": "Change the e-mail address",
+  "account.culture-title": "Language and country",
+  "account.culture-page-title": "Language and country · Householdr",
+  "account.culture-now": "{language}, {country}",
+  "account.security-detail": "How you sign in, and your devices",
+  "account.data-detail": "Get a copy of everything we keep about you",
+  "account.data-detail-preparing": "Your copy is being made",
+  "account.data-detail-ready": "Your copy is ready to download",
+  "account.former-page-title": "Households you were in before · Householdr",
+  "account.former-none": "No household that you left shows you in its history any more.",
+  "own-calendar.page-title": "Your calendar · Householdr",
+  "own-calendar.none": "No address yet",
+  "own-calendar.made": "Address made on {day}",
+  "privacy.row": "Read the privacy policy",
+  "accessibility.row": "Read the accessibility statement",
+  "link.new-tab": "Opens in a new tab",
+  "account.former-count": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} household",
+        "countPlural=other": "{count} households"
+      }
+    }
+  ]
 }
