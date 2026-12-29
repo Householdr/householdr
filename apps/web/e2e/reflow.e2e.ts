@@ -21,7 +21,6 @@ const flags = {
   'access-keys': false,
   'daily-overview': true,
   'choose-language': true,
-  'do-ahead': true,
   'choose-theme': true,
 };
 

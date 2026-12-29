@@ -4,7 +4,7 @@ import {
   membership,
   type HouseholdClosedEmail,
 } from '@householdr/application';
-import { settableFlags } from '@householdr/application/testing';
+import { recordingMailer, releasedFor, settableFlags } from '@householdr/application/testing';
 import {
   addTestChildOfTheirOwn,
   createTestAccount,
@@ -153,4 +153,29 @@ describe('the job that tells a member (ADR-0035, ADR-0014 §7)', () => {
       await queue.stop({ graceful: false });
     }
   }, 30_000);
+
+  it.each([
+    { on: 'another', subject: 'A household in Householdr has closed' },
+    { on: 'theirs', subject: 'Een huishouden in Householdr is gesloten' },
+  ])(
+    'follows the household’s own flags, on for $on (ADR-0015 §3)',
+    async ({ on, subject }) => {
+      const { householdId, robin, mia } = await closedHousehold();
+      const { db, clock } = test.context;
+      await db.$client.query(`update auth.accounts set culture = 'nl-BE' where email = $1`, [mia]);
+      const mailer = recordingMailer();
+      const flags = releasedFor(on === 'theirs' ? householdId : on, 'choose-language');
+      const queue = await workQueues({ ...test.context, mailer, flags, push: null, origin });
+      try {
+        const closing = { db, clock, queue, householdId, member: robin, recentSignIn: true };
+        expect((await agreeToDeletion(closing, { step: 'start-closes' })).ok).toBe(true);
+        await queue.drain('household-closed-email');
+        const sent = mailer.sent.filter(({ to }) => to === mia);
+        expect(sent.map((one) => one.subject)).toEqual([subject]);
+      } finally {
+        await queue.stop({ graceful: false });
+      }
+    },
+    30_000,
+  );
 });

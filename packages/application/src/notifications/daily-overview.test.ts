@@ -18,10 +18,12 @@ import { startTestQueue, testDatabase } from '@householdr/db/testing';
 import { and, eq, isNotNull } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { endUnavailable, reportUnavailable } from '../availability/unavailability';
+import { flagsFor } from '../flags/values';
 import { leaveHousehold } from '../households/leave';
 import { draftPlan } from '../plans/draft-plan';
 import { publishPlan } from '../plans/publish-plan';
 import { closeHouseholds, plannedHousehold, type PlannedHousehold } from '../plans/testing';
+import type { Flags } from '../ports';
 import { addTask } from '../tasks/add-task';
 import { managedTestAccount, recordingLogger, settableFlags } from '../testing';
 import { writeDueOverviews } from './daily-overview';
@@ -86,6 +88,14 @@ const household = async (on = true) => {
   return { h, context };
 };
 type Context = Awaited<ReturnType<typeof household>>['context'];
+
+/** The daily overview released for `household` alone, and no reminders. */
+const onlyFor = (household: string): Flags => ({
+  isOn: (flag, asked) =>
+    flag === 'daily-overview'
+      ? asked === household
+      : settableFlags({ reminders: false }).isOn(flag),
+});
 
 /** The overviews in `h`, oldest first: whose, and how many tasks each counts. */
 const overviews = async (h: PlannedHousehold) => {
@@ -201,6 +211,15 @@ describe('the daily overview (ADR-0014 §2, clarification)', () => {
 
     const off = await household(false);
     expect(await tickedAt(off.h, off.context, '2026-10-12T07:30')).toEqual([]);
+  });
+
+  it('comes only in the households it is on for (ADR-0015 §3)', async () => {
+    for (const on of [true, false]) {
+      const { h, context } = await household();
+      const flags = onlyFor(on ? h.householdId : 'another');
+      const written = await tickedAt(h, { ...context, flags }, '2026-10-12T07:30');
+      expect(written).toEqual(on ? [[h.robin, 2]] : []);
+    }
   });
 
   it('comes to nobody for someone without an account (§2)', async () => {
@@ -370,7 +389,9 @@ describe('in the morning e-mail (ADR-0014 §5, clarification)', () => {
     for (const { id, data } of jobs) {
       await queue.complete('morning-email', id);
       if (data.household === h.householdId && data.member === h.robin) {
-        made = await prepareMorningEmail(context, data);
+        // As the worker's job for one household has the flags (ADR-0015 §3).
+        const flags = flagsFor(context.flags, data.household);
+        made = await prepareMorningEmail({ ...context, flags }, data);
       }
     }
     return made;
@@ -425,6 +446,16 @@ describe('in the morning e-mail (ADR-0014 §5, clarification)', () => {
       const email = await emailNow(h, { ...context, flags });
       expect(email?.notifications ?? []).toHaveLength(on ? 1 : 0);
       expect(email?.reminders ?? []).toEqual([]);
+    }
+  });
+
+  it('is planned only in the households it is on for (ADR-0015 §3)', async () => {
+    for (const on of [true, false]) {
+      const { h, context } = await household();
+      await choose(h, 'email');
+      const theirs = { ...context, flags: onlyFor(on ? h.householdId : 'another') };
+      await toMorning(h, theirs, '2026-10-12');
+      expect((await emailNow(h, theirs))?.notifications ?? []).toHaveLength(on ? 1 : 0);
     }
   });
 
