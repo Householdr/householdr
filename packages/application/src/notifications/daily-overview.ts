@@ -7,6 +7,7 @@ import {
   notifications,
   occurrences,
   plans,
+  scheduleDate,
   startedHouseholds,
   tasks,
   type Transaction,
@@ -49,7 +50,7 @@ async function tasksToday(
       id: occurrences.id,
       member: assignments.memberId,
       timing: tasks.timing,
-      date: occurrences.date,
+      date: scheduleDate,
       start: occurrences.windowStart,
       end: occurrences.windowEnd,
     })

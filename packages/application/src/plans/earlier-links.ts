@@ -1,4 +1,4 @@
-import { assignments, occurrences, plans, type Transaction } from '@householdr/db';
+import { assignments, occurrences, plans, type Transaction, scheduleDate } from '@householdr/db';
 import {
   linkedPairs,
   occurrenceId,
@@ -59,7 +59,7 @@ export async function earlierLinks(
       weekStart: plans.weekStart,
       weekEnd: plans.weekEnd,
       taskId: occurrences.taskId,
-      date: occurrences.date,
+      date: scheduleDate,
       windowStart: occurrences.windowStart,
       windowEnd: occurrences.windowEnd,
       memberId: assignments.memberId,

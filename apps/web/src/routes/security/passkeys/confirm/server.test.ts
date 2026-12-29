@@ -53,6 +53,7 @@ const on = {
   'calendar-address': false,
   'access-keys': false,
   'choose-language': false,
+  'extra-work': false,
   'choose-theme': false,
   'plan-settings': false,
 };

@@ -20,6 +20,7 @@ const flags = {
   'calendar-address': true,
   'access-keys': true,
   'choose-language': true,
+  'extra-work': true,
   'choose-theme': true,
   'plan-settings': true,
 };
@@ -114,6 +115,7 @@ for (const [language, locale] of [
     expect([...inStarted]).toContain('/households/…/members/…/comparisons/play');
     expect([...inStarted]).toContain('/households/…/approvals');
     expect([...inStarted]).toContain('/households/…/plan/ahead');
+    expect([...inStarted]).toContain('/households/…/plan/extra');
     expect([...inStarted]).toContain('/children/…/notifications');
     expect([...inStarted]).toContain('/children/…/delete');
     expect([...inStarted]).toContain('/children/…/birth-date');

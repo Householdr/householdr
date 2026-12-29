@@ -5,6 +5,7 @@ import {
   occurrences,
   plans,
   type Transaction,
+  scheduleDate,
 } from '@householdr/db';
 import { householdDate, nextTime, occurrenceId } from '@householdr/domain';
 import { and, asc, eq, gt, inArray } from 'drizzle-orm';
@@ -144,7 +145,7 @@ async function heldOf(tx: Transaction, taskId: string, planIds: string[]) {
       reason: assignments.reason,
       cause: assignments.unassignedCause,
       id: occurrences.id,
-      date: occurrences.date,
+      date: scheduleDate,
       status: occurrences.status,
     })
     .from(assignments)

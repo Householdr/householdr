@@ -1,0 +1,2 @@
+ALTER TABLE "occurrences" ALTER COLUMN "date" DROP NOT NULL;--> statement-breakpoint
+ALTER TABLE "occurrences" ADD CONSTRAINT "occurrences_extra" CHECK ("occurrences"."date" is not null or "occurrences"."status" = 'done');

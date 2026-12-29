@@ -1,4 +1,4 @@
-import { completions, occurrences, tasks, type Transaction } from '@householdr/db';
+import { completions, occurrences, tasks, type Transaction, scheduleDate } from '@householdr/db';
 import { householdDate } from '@householdr/domain';
 import { and, eq, inArray, isNotNull, max } from 'drizzle-orm';
 
@@ -30,7 +30,7 @@ export async function lastDoneOf(tx: Transaction, timeZone: string) {
  */
 export async function closedDatesOf(tx: Transaction) {
   const rows = await tx
-    .select({ taskId: occurrences.taskId, date: occurrences.date })
+    .select({ taskId: occurrences.taskId, date: scheduleDate })
     .from(occurrences)
     .innerJoin(tasks, eq(tasks.id, occurrences.taskId))
     .where(and(isNotNull(tasks.everyCount), inArray(occurrences.status, ['done', 'missed'])));

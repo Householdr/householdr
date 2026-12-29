@@ -8,6 +8,8 @@ export const dividingRoutes = new Set([
   '/households/[household]/shares',
   '/households/[household]/comparisons',
   '/households/[household]/comparisons/first',
+  // It only counts towards a balance (ADR-0002 §4, clarification).
+  '/households/[household]/plan/extra',
   // A weekly pattern, which counts only beside someone else.
   '/households/[household]/availability/[member]',
 ]);

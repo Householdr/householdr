@@ -36,12 +36,12 @@ export const actions = {
   default: async ({ locals, request }) => {
     const context = await aheadContext(locals);
     const form = await request.formData();
-    const time = form.get('time');
+    const choice = form.get('choice');
     const doers = form.getAll('doer').filter((doer) => typeof doer === 'string');
-    if (typeof time !== 'string') error(400);
+    if (typeof choice !== 'string') error(400);
     // Nobody ticked is what needs changing; what they chose stays.
-    if (doers.length === 0) return fail(400, { problem: 'no-doers' as const, time });
-    const [task, date] = time.split('@');
+    if (doers.length === 0) return fail(400, { problem: 'no-doers' as const, chosen: choice });
+    const [task, date] = choice.split('@');
     const result = await completeAhead(context, { task, date, doers });
     if (result.ok) return { done: true };
     if (result.error === 'not-allowed') error(403);
@@ -52,7 +52,7 @@ export const actions = {
     }
     if (result.error === 'not-for-them') {
       const { members } = result;
-      return fail(409, { problem: result.error, members, time, ticked: doers });
+      return fail(409, { problem: result.error, members, chosen: choice, ticked: doers });
     }
     // Its next time is another now, or this week has no published plan: the page shows what there is.
     return fail(409, { problem: result.error });

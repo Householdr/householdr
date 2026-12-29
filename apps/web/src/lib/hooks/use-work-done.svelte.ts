@@ -1,37 +1,46 @@
 import type { SubmitFunction } from '$app/forms';
-import { fullDay, listOf } from '#lib/intl.js';
+import { listOf } from '#lib/intl.js';
 import { memberNames, type Named } from '#lib/member-names.js';
 import { m } from '#lib/paraglide/messages.js';
 
 /** What the last form came to. */
 interface Outcome {
   done?: boolean;
-  problem?: 'no-doers' | 'already-done' | 'not-for-them' | 'not-next';
+  problem?: 'no-doers' | 'already-done' | 'not-for-them' | 'not-next' | 'not-offered';
   /** Who did it already. */
   doers?: Named[];
   /** Whom the task's rules keep it from. */
   members?: string[];
   /** What was chosen, to change it from there. */
-  time?: string;
+  chosen?: string;
   ticked?: string[];
 }
 
 /** The id of the group of boxes that says who did it. */
 const who = 'who';
 
+/** The words of a page's own. */
+interface Words {
+  /** That it is done. */
+  done: () => string;
+  /** That what was chosen can't be marked done any more. */
+  gone: () => string;
+}
+
 /**
- * What the page where a task of a later week is marked done needs besides its data (CODE-9): the
- * tasks with their days in words in `locale` (ADR-0008 §6), who can have done it, and what the last
- * form came to.
+ * What the pages where work beside this week's plan is marked done, ahead or extra, need besides
+ * their data (CODE-9): what to choose from, who can have done it, and what the last form came to.
  */
-export function useAhead(
+export function useWorkDone(
   data: () => {
     locale: string;
     you: string;
-    tasks: { id: string; name: string; date: string }[];
     members: { id: string; name: string }[];
   },
+  /** What to choose from, in words. */
+  choices: () => { value: string; label: string }[],
   outcome: () => Outcome | null | undefined,
+  words: Words,
 ) {
   const nameOf = ({ id, name }: { id: string; name: string }) =>
     id === data().you ? m['household.you']({ name }) : name;
@@ -48,33 +57,29 @@ export function useAhead(
       case undefined:
         return null;
       case 'no-doers':
-        return said(m['ahead.no-doers'](), [{ id: who, problem: m['plan.no-doers']() }]);
+        return said(m['work.no-doers'](), [{ id: who, problem: m['plan.no-doers']() }]);
       case 'already-done':
         return said(
-          m['ahead.already-done']({ doers: memberNames(last.doers ?? [], { you, locale }) }),
+          m['work.already-done']({ doers: memberNames(last.doers ?? [], { you, locale }) }),
         );
       case 'not-for-them': {
         const names = members.filter(({ id }) => last.members?.includes(id)).map(nameOf);
-        return said(m['ahead.not-for']({ names: listOf(names, locale) }));
+        return said(m['work.not-for']({ names: listOf(names, locale) }));
       }
       case 'not-next':
-        return said(m['ahead.not-next']());
+      case 'not-offered':
+        return said(words.gone());
     }
   });
 
   return {
     who,
-    /** The tasks to choose from, each with the day of its next time. */
-    get times() {
-      const { tasks, locale } = data();
-      return tasks.map(({ id, name, date }) => {
-        const value = `${id}@${date}`;
-        return {
-          value,
-          label: m['ahead.time']({ task: name, day: fullDay(date, locale) }),
-          selected: value === outcome()?.time,
-        };
-      });
+    /** The tasks to choose from. */
+    get choices() {
+      return choices().map((choice) => ({
+        ...choice,
+        selected: choice.value === outcome()?.chosen,
+      }));
     },
     /** Who can have done it: the reader, unless they said otherwise. */
     get people() {
@@ -92,7 +97,7 @@ export function useAhead(
     },
     /** What the last form did (UI-12). */
     get status() {
-      return outcome()?.done ? m['ahead.done']() : '';
+      return outcome()?.done ? words.done() : '';
     },
     /** Sends the form. The list then shows what can be done now, also when it didn't go through. */
     send: (() =>
@@ -101,3 +106,5 @@ export function useAhead(
         update({ refreshAll: true, reset: result.type === 'success' })) satisfies SubmitFunction,
   };
 }
+
+export type WorkDone = ReturnType<typeof useWorkDone>;

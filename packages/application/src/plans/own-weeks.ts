@@ -2,6 +2,7 @@ import {
   accountHouseholds,
   inHousehold,
   occurrences,
+  scheduleDate,
   type Database,
   type OccurrenceStatus,
 } from '@householdr/db';
@@ -80,7 +81,7 @@ async function withDays(
       .select({
         id: occurrences.id,
         task: occurrences.taskId,
-        date: occurrences.date,
+        date: scheduleDate,
         status: occurrences.status,
       })
       .from(occurrences)
