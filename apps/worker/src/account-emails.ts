@@ -365,6 +365,22 @@ function calendarMade(link: string, say: { locale: Locale }): Content {
   };
 }
 
+/**
+ * That an access key was made (ADR-0025 §2). Ending it always works, whichever devices are signed in, so
+ * that comes first.
+ */
+function keyMade(link: string, say: { locale: Locale }): Content {
+  return {
+    subject: m['email.access-key-made.subject']({}, say),
+    paragraphs: [
+      m['email.access-key-made.done']({}, say),
+      m['email.access-key-made.not-you']({}, say),
+      { text: m['email.access-key-made.action']({}, say), link },
+      m['email.access-key-made.account']({}, say),
+    ],
+  };
+}
+
 /** Whom a child writes to if it worries them (ADR-0043 §1), at the same `contact`. */
 const worried = (contact: string | null, say: { locale: Locale }) => [
   m['email.take-over.worried']({}, say),
@@ -426,6 +442,7 @@ function content(
     };
   }
   if (email.kind === 'calendar-address-made') return calendarMade(email.link, say);
+  if (email.kind === 'access-key-made') return keyMade(email.link, say);
   if ('link' in email) {
     const [subject, request, action, expiry, notYou] = links[email.kind];
     return {

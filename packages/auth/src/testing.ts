@@ -26,6 +26,7 @@ import {
   settableFlags,
 } from '@householdr/application/testing';
 import {
+  accessKeys,
   accountGuardians,
   absences,
   accountEmails,
@@ -816,12 +817,21 @@ export const addTestPush = (
     .insert(pushSubscriptions)
     .values({ accountId, sessionId: id, endpoint, p256dh: 'key', auth: 'secret' });
 
-/** Gives the account an address for its calendar, and returns whether it still has it (ADR-0041 §2). */
+/**
+ * Gives the account an address for its calendar and an access key, and returns whether either still
+ * works (ADR-0041 §2, ADR-0025 §2).
+ */
 export async function giveTestCalendar(db: Database, accountId: string) {
-  const tokenHash = randomBytes(32).toString('base64url');
+  const [tokenHash, secretHash] = [randomBytes(32), randomBytes(32)].map((of) =>
+    of.toString('base64url'),
+  ) as [string, string];
   await db.insert(calendarAddresses).values({ accountId, tokenHash, madeOn: '2026-10-08' });
+  const madeOn = Temporal.Now.plainDateISO('UTC').toString();
+  const key = { name: 'Kitchen screen', mayMark: false, madeOn };
+  await db.insert(accessKeys).values({ accountId, secretHash, ...key });
   return async () =>
-    (await db.$count(calendarAddresses, eq(calendarAddresses.tokenHash, tokenHash))) > 0;
+    (await db.$count(calendarAddresses, eq(calendarAddresses.tokenHash, tokenHash))) > 0 ||
+    (await db.$count(accessKeys, eq(accessKeys.secretHash, secretHash))) > 0;
 }
 
 /** The browsers that get a push for the account of `session`, each with the session it is for. */
