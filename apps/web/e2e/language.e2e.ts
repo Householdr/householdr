@@ -181,6 +181,37 @@ for (const javaScriptEnabled of [true, false]) {
   });
 }
 
+for (const [locale, language, own, other] of [
+  ['nl-BE', 'nl', 'E-mailadres', 'E-mail address'],
+  ['en-GB', 'en', 'E-mail address', 'E-mailadres'],
+] as const) {
+  test.describe(`the scripts of a browser in ${language}`, () => {
+    test.use({ locale });
+
+    test('are those of its language alone, also on the next page (ADR-0054)', async ({ page }) => {
+      const scripts = new Map<string, Promise<string>>();
+      page.on('response', (response) => {
+        const { pathname } = new URL(response.url());
+        // The service worker has no texts.
+        if (pathname.endsWith('.js') && pathname !== '/service-worker.js') {
+          scripts.set(pathname, response.text());
+        }
+      });
+      await page.goto('/sign-in');
+      const first = scripts.size;
+      await page.getByRole('main').locator('a[href^="/forgot-password"]').click();
+      await expect(page).toHaveURL(/\/forgot-password/);
+      expect(scripts.size).toBeGreaterThan(first);
+      expect(
+        [...scripts.keys()].filter((at) => !at.startsWith(`/_app/immutable/${language}/`)),
+      ).toEqual([]);
+      const texts = (await Promise.all(scripts.values())).join('\n');
+      expect(texts).toContain(own);
+      expect(texts).not.toContain(other);
+    });
+  });
+}
+
 test.describe('a browser in Dutch', () => {
   test.use({ locale: 'nl-BE' });
 

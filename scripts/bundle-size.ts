@@ -55,6 +55,12 @@ export function parseManifest(value: unknown): BuildManifest {
   return { client: { imports: value.client.imports }, routes };
 }
 
+interface Size {
+  route: string;
+  bytes: number;
+}
+const heaviestFirst = (a: Size, b: Size) => b.bytes - a.bytes || a.route.localeCompare(b.route);
+
 /**
  * The JavaScript each page loads first: the client entry and the scripts its layouts and page
  * preload, as `nodeImports` lists them, each file counted once at its compressed `size`. Heaviest
@@ -65,7 +71,7 @@ export function routeSizes(
   nodeImports: (node: number) => readonly string[],
   size: (file: string) => number,
 ) {
-  const sizes: { route: string; bytes: number }[] = [];
+  const sizes: Size[] = [];
   for (const { id, page } of manifest.routes) {
     if (!page) continue;
     const files = new Set(manifest.client.imports);
@@ -76,7 +82,31 @@ export function routeSizes(
     for (const file of files) bytes += size(file);
     sizes.push({ route: id, bytes });
   }
-  return sizes.sort((a, b) => b.bytes - a.bytes || a.route.localeCompare(b.route));
+  return sizes.sort(heaviestFirst);
+}
+
+/** What a route loads first in the language that has the most of it. */
+export interface RouteSize extends Size {
+  language: string;
+}
+
+/**
+ * For each route, its size in the language with the heaviest scripts, as each reader downloads only
+ * their own (ADR-0054 §4). Heaviest route first.
+ */
+export function heaviest(
+  languages: readonly string[],
+  sizesIn: (language: string) => readonly Size[],
+): RouteSize[] {
+  const most = new Map<string, RouteSize>();
+  for (const language of languages) {
+    for (const size of sizesIn(language)) {
+      if (size.bytes > (most.get(size.route)?.bytes ?? -1)) {
+        most.set(size.route, { ...size, language });
+      }
+    }
+  }
+  return [...most.values()].sort(heaviestFirst);
 }
 
 const bytes = (count: number) =>
@@ -86,21 +116,21 @@ const bytes = (count: number) =>
  * The table for the run summary, and an error for each route over the budget. A route at the budget
  * is within it.
  */
-export function budgetReport(sizes: readonly { route: string; bytes: number }[]) {
+export function budgetReport(sizes: readonly RouteSize[]) {
   const over = sizes.filter((size) => size.bytes > budget);
   const summary = [
-    `### JavaScript on first load, per route (brotli; budget ${bytes(budget)})`,
+    `### JavaScript on first load, per route (brotli, in the heaviest language; budget ${bytes(budget)})`,
     '',
-    '| Route | Size | Of budget |',
-    '|---|--:|--:|',
+    '| Route | Heaviest in | Size | Of budget |',
+    '|---|---|--:|--:|',
     ...sizes.map(
       (size) =>
-        `| \`${size.route}\` | ${bytes(size.bytes)} | ${String(Math.round((size.bytes / budget) * 100))}%${over.includes(size) ? ' ❌' : ''} |`,
+        `| \`${size.route}\` | ${size.language} | ${bytes(size.bytes)} | ${String(Math.round((size.bytes / budget) * 100))}%${over.includes(size) ? ' ❌' : ''} |`,
     ),
   ].join('\n');
   const errors = over.map(
     (size) =>
-      `${size.route} loads ${bytes(size.bytes)} of JavaScript first, ${bytes(size.bytes - budget)} over the budget of ${bytes(budget)} (UI-18).`,
+      `${size.route} in ${size.language} loads ${bytes(size.bytes)} of JavaScript first, ${bytes(size.bytes - budget)} over the budget of ${bytes(budget)} (UI-18).`,
   );
   return { summary, errors };
 }
