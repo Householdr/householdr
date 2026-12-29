@@ -62,7 +62,14 @@ test.describe('with JavaScript and passkeys', () => {
     const downloading = page.waitForEvent('download');
     await page.getByRole('link', { name: 'Download the codes' }).click();
     const file = await (await downloading).createReadStream();
-    expect(await text(file)).toBe((await codes.allTextContents()).join('\n'));
+    expect(await text(file)).toBe(
+      [
+        'If you lose your device, your password or your authenticator app, one of these codes gets you back into your Householdr account. Each works once.',
+        '',
+        ...(await codes.allTextContents()),
+        '',
+      ].join('\n'),
+    );
     await expectAccessible(page, 'recovery codes');
     await expect(page.getByText('make ten new ones on the security page')).toBeVisible();
     // Loading the page again leaves them behind, and leads on to the household.

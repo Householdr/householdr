@@ -76,6 +76,7 @@ describe('listTasks (ADR-0001 §1)', () => {
           name: 'Clean the fridge',
           duration: 20,
           frequency: 'monthly',
+          start: Temporal.PlainDate.from('2026-10-08'),
           onMiss: 'roll over',
         },
         {
@@ -83,6 +84,7 @@ describe('listTasks (ADR-0001 §1)', () => {
           name: 'Water the plants',
           duration: 20,
           frequency: 'biweekly',
+          start: Temporal.PlainDate.from('2026-10-08'),
           onMiss: 'lapse',
         },
       ],

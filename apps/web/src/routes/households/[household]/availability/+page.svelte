@@ -30,6 +30,19 @@
     return '';
   };
 
+  /** Whether the last form changed days away, whose status then says what that leaves as it is. */
+  const changed = $derived(form?.done === 'added' || form?.done === 'removed');
+
+  /** What `form` says of the plan already made, whose days they were (ADR-0005 §2). */
+  const stays = $derived.by(() => {
+    if (!form || !('stays' in form) || !form.stays || form.stays.length === 0) return '';
+    const tasks = listOf(form.stays, data.locale);
+    const name = data.members.find(({ id }) => id === form.member)?.name;
+    return form.member === data.you || name === undefined
+      ? m['availability.stays-yours']({ tasks })
+      : m['availability.stays-theirs']({ name, tasks });
+  });
+
   /**
    * What someone alone has planned, by first day: their own dates, and those of the household from
    * when there were others, which count the same (ADR-0036 §2).
@@ -52,12 +65,54 @@
   </title>
 </svelte:head>
 
+{#snippet toPlan()}
+  <a
+    href={resolve('/households/[household]/plan', params)}
+    class="flex min-h-11 items-center self-start underline underline-offset-4"
+  >
+    {m['availability.see-plan']()}
+  </a>
+{/snippet}
+
+<!-- For heads, whose draft they can make again (ADR-0006 §2). -->
+{#snippet draftsBefore()}
+  {#each data.draftsBefore as week (week.from)}
+    {@const days = calendarDays(week.from, week.to, data.locale)}
+    <p>
+      {data.alone
+        ? m['availability.draft-before-alone']({ days })
+        : m['availability.draft-before']({ days })}
+    </p>
+  {/each}
+{/snippet}
+
+<!-- What a change leaves as it is: the plan already made, and a draft until it is made again. -->
+{#snippet aftermath()}
+  {#if changed}
+    {@const planned = form && 'planned' in form && form.planned}
+    {#if planned}
+      <p>{m['availability.plan-stays']()}</p>
+      {#if stays}
+        <p>{stays}</p>
+      {/if}
+    {/if}
+    {@render draftsBefore()}
+    {#if planned || data.draftsBefore.length > 0}
+      {@render toPlan()}
+    {/if}
+  {/if}
+{/snippet}
+
 <main class="mx-auto flex w-full max-w-lg flex-col gap-8 px-4 py-12">
   <div class="flex flex-col gap-2">
     <h1 class="text-2xl font-semibold">
       {data.alone ? m['availability.title-alone']() : m['availability.title']()}
     </h1>
     <p>{data.alone ? m['availability.intro-alone']() : m['availability.intro']()}</p>
+    {#if data.draftsBefore.length > 0 && !changed}
+      {@render draftsBefore()}
+      {@render toPlan()}
+    {/if}
   </div>
 
   {#if data.alone}
@@ -77,6 +132,7 @@
         }}
         refused={refusedFor(data.you)}
         status={statusOf(data.you) || statusOf('household')}
+        {aftermath}
         values={valuesOf(data.you)}
         plannable={data.plannable}
         attempt={form}
@@ -101,6 +157,7 @@
         }}
         refused={refusedFor('household')}
         status={statusOf('household')}
+        {aftermath}
         values={valuesOf('household')}
         plannable={data.plannable}
         attempt={form}
@@ -124,6 +181,7 @@
           }}
           refused={refusedFor(member.id)}
           status={statusOf(member.id)}
+          {aftermath}
           values={valuesOf(member.id)}
           plannable={data.plannable}
           attempt={form}

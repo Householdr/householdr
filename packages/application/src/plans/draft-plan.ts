@@ -454,7 +454,12 @@ export async function draftWeek(tx: Transaction, draft: Draft): Promise<string |
 async function storePlan(tx: Transaction, draft: Draft) {
   const { week } = draft;
   const draftedAt = new Date(draft.now.epochMilliseconds);
-  const values = { weekStart: week.start.toString(), weekEnd: week.end.toString(), draftedAt };
+  const values = {
+    weekStart: week.start.toString(),
+    weekEnd: week.end.toString(),
+    draftedAt,
+    awayChanged: false,
+  };
   if (draft.replacing) {
     await tx
       .update(plans)

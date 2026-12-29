@@ -293,7 +293,7 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
   },
   'public.plans': {
     in: 'week_start status',
-    out: 'id household_id week_end drafted_at published_at version',
+    out: 'id household_id week_end drafted_at published_at away_changed version',
     why: 'the household’s plan, not the person’s',
   },
   'public.occurrences': {

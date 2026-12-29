@@ -12,6 +12,7 @@
   import { enhance } from '#lib/enhance.js';
   import { scheduleChanges } from '#lib/hooks/use-schedule-editor.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
+  import { oneOffAdded } from '#lib/one-off-added.js';
   import { groupByArea } from '#lib/task-areas.js';
   import { scheduleValues } from '#lib/task-schedule.js';
   import { oneOffFieldId, oneOffProblems, taskProblems } from '#lib/task-words.js';
@@ -201,7 +202,13 @@
       {/key}
 
       <p role="status" class="wrap-break-word empty:hidden">
-        {form?.addedOneOff ? m['tasks.added']({ name: form.addedOneOff }) : ''}
+        {form?.addedOneOff
+          ? oneOffAdded(form.addedOneOff, {
+              you: data.you,
+              alone: data.alone,
+              locale: data.locale,
+            })
+          : ''}
       </p>
 
       <form method="POST" action="?/addOneOff" use:enhance class="flex flex-col gap-4">

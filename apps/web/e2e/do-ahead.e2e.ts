@@ -36,6 +36,7 @@ for (const javaScriptEnabled of [true, false]) {
       const which = page.getByRole('combobox', { name: 'Which task?' });
       // The dishes are still to do this week, which goes first.
       await expect(which.getByRole('option')).toHaveText([/^\s*Windows: /]);
+      const firstChoice = await which.inputValue();
       await accessible('do ahead');
 
       // Nobody ticked: the summary leads to the boxes.
@@ -48,6 +49,9 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page.getByRole('status')).toHaveText(/^It’s marked done\./);
       await expect(page.getByRole('checkbox', { name: 'Kim' })).not.toBeChecked();
       await expect(page.getByRole('checkbox', { name: 'Robin (you)' })).toBeChecked();
+      // Its next time is a week later now, which is chosen: the list never shows nothing.
+      await expect(which).toHaveValue(/@\d{4}-\d{2}-\d{2}$/);
+      await expect(which).not.toHaveValue(firstChoice);
 
       await page.getByRole('link', { name: 'Back to the plan' }).click();
       const also = week.getByRole('region', { name: 'Also done' });
@@ -65,6 +69,11 @@ for (const javaScriptEnabled of [true, false]) {
       await page.getByRole('button', { name: 'Mark as done' }).click();
       await expect(page.getByRole('status')).toHaveText(/^It’s marked done\./);
       await expect(page.getByRole('checkbox', { name: 'Robin (you)' })).toBeChecked();
+      await expect(which).not.toHaveValue(firstChoice);
+      // And another, without loading the page again.
+      await page.getByRole('button', { name: 'Mark as done' }).click();
+      await page.getByRole('link', { name: 'Back to the plan' }).click();
+      await expect(also.getByRole('listitem')).toHaveCount(2);
     });
   });
 }

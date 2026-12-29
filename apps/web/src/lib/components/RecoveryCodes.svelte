@@ -23,6 +23,8 @@
   const id = $props.id();
   const clipboard = useCopy();
   const text = $derived(codes.join('\n'));
+  /** The file says what they are for, as it is found long after. */
+  const file = $derived(`${m['recovery-codes.file']()}\n\n${text}\n`);
   const focus: Attachment<HTMLElement> = (heading) => {
     heading.focus();
   };
@@ -50,7 +52,7 @@
     </Button>
   {/if}
   <a
-    href="data:text/plain;charset=utf-8,{encodeURIComponent(text)}"
+    href="data:text/plain;charset=utf-8,{encodeURIComponent(file)}"
     download="householdr-recovery-codes.txt"
     class="flex min-h-11 items-center px-2 underline underline-offset-4"
   >

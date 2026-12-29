@@ -72,14 +72,29 @@ export function useWorkDone(
     }
   });
 
+  let picked = $state<string | null>();
+  /**
+   * What is chosen: the reader's choice, or what the last form chose, while it can still be marked
+   * done, and otherwise the first. Once it is done it is no choice any more, and a list that kept
+   * hold of it would show nothing and refuse to be sent.
+   */
+  const chosen = $derived.by(() => {
+    const offered = choices().map(({ value }) => value);
+    const kept = [picked, outcome()?.chosen].find((value) => offered.includes(value ?? ''));
+    return kept ?? offered[0];
+  });
+
   return {
     who,
     /** The tasks to choose from. */
     get choices() {
-      return choices().map((choice) => ({
-        ...choice,
-        selected: choice.value === outcome()?.chosen,
-      }));
+      return choices();
+    },
+    get chosen() {
+      return chosen;
+    },
+    set chosen(value: string | null | undefined) {
+      picked = value;
     },
     /** Who can have done it: the reader, unless they said otherwise. */
     get people() {

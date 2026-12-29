@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { weekdayOn } from '../src/lib/intl';
 import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 
 // Steps 3 and 4 of setting up, and adding tasks later: a head says what the home has, which ticks
@@ -228,7 +229,13 @@ for (const javaScriptEnabled of [true, false]) {
       const bins = page.getByRole('list', { name: 'Set the collection days' });
       const recycling = bins.getByRole('listitem').filter({ hasText: 'Put out the recycling' });
       await expect(bins.getByRole('listitem')).toHaveCount(2);
-      await expect(recycling).toContainText(/How often\s*Every two weeks/);
+      // On the day of today, until its days are set, which is plain to see.
+      const weekday = weekdayOn(today().toString(), 'en-BE');
+      await expect(recycling).toContainText(
+        new RegExp(`How often\\s*Every two weeks on ${weekday}`),
+      );
+      await expect(recycling).toContainText('First time');
+      await expect(recycling.locator('time')).toHaveAttribute('datetime', today().toString());
       if (javaScriptEnabled) await expectAccessible(page, 'collection days');
 
       await page.getByRole('link', { name: 'Set the days Put out the recycling' }).click();
@@ -286,13 +293,16 @@ for (const javaScriptEnabled of [true, false]) {
         /How often\s*Every 2nd and 4th Tuesday of the month; also on \d/,
       );
       await expect(recycling).toContainText('From the day before at 18:00');
+      await expect(recycling).not.toContainText('First time');
 
       // The other can be skipped: it stays on its simple frequency (ADR-0007 §2).
       await page.getByRole('button', { name: 'Continue', exact: true }).click();
       await expect(page).toHaveURL(`/households/${id}/shares`);
       await page.goto(`/households/${id}/tasks`);
       const waste = page.getByRole('list', { name: 'Waste and recycling' });
-      await expect(waste).toContainText(/Put out the general waste\s*How often\s*Every week/);
+      await expect(waste).toContainText(
+        new RegExp(`Put out the general waste\\s*How often\\s*Every week on ${weekday}`),
+      );
       await expect(waste).toContainText('Every 2nd and 4th Tuesday of the month');
     });
 
