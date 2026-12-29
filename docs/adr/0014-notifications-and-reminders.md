@@ -581,6 +581,11 @@ home screen) at the moments it would have helped, at most once a week.
 > ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §6), turning two-factor on or
 > signing in again. It then goes on with the new session.
 
+> **Clarification (2026-12-29):** the service worker is registered by **every page**, no longer only by
+> turning push on, for the page without a connection ([ADR-0019](0019-live-updates-and-concurrent-edits.md)
+> §7, clarification). That asks for no permission and makes no push subscription: push stays off
+> until someone turns it on.
+
 > **Clarification (2026-12-25):** a browser has one push subscription. On a device that several
 > children use ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §7, clarification)
 > push therefore works for **one child at a time**: whoever turned it on last. Their pushes keep coming

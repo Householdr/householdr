@@ -111,7 +111,7 @@ test('a member turns push on for this device, and off again', async ({
         async () => (await navigator.serviceWorker.getRegistration())?.active?.scriptURL,
       ),
     )
-    .toBe(new URL('/service-worker.js', baseURL).href);
+    .toBe(new URL('/service-worker.js?language=en', baseURL).href);
 
   // The server holds it for this device: it is still on after a reload.
   await page.reload();
@@ -216,65 +216,84 @@ interface Kept {
   opened: string[];
 }
 
-test('a push shows on the device, and tapping it opens its page', async ({
-  page,
-  context,
-  baseURL,
-  accounts,
-  account,
-}, testInfo) => {
-  await withPushService(page, `https://fcm.googleapis.com/fcm/send/${testInfo.testId}`);
-  const id = await accounts.addHousehold(account.email, 'Ash Lane');
-  await signIn(page, account, `/households/${id}`);
-  await page.goto('/notification-settings');
-  await section(page)
-    .getByRole('button', { name: 'I agree, turn on push for this device' })
-    .click();
-  await expect(section(page).getByRole('status')).toHaveText('Push is on for this device.');
-  await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+for (const newer of [false, true]) {
+  test(`a push shows on the device, and tapping it opens its page${newer ? ', also while a newer worker waits' : ''}`, async ({
+    page,
+    context,
+    baseURL,
+    accounts,
+    account,
+  }, testInfo) => {
+    await withPushService(page, `https://fcm.googleapis.com/fcm/send/${testInfo.testId}`);
+    const id = await accounts.addHousehold(account.email, 'Ash Lane');
+    await signIn(page, account, `/households/${id}`);
+    await page.goto('/notification-settings');
+    await section(page)
+      .getByRole('button', { name: 'I agree, turn on push for this device' })
+      .click();
+    await expect(section(page).getByRole('status')).toHaveText('Push is on for this device.');
+    await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
 
-  // A headless browser shows no notifications, and opens no window that nobody tapped for, so the
-  // test keeps both, and taps each notification as soon as it is shown.
-  const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
-  await worker.evaluate(() => {
-    const scope = globalThis as unknown as {
-      kept: Kept;
-      registration: ServiceWorkerRegistration;
-      clients: { openWindow: (url: string) => Promise<null> };
-    };
-    const kept: Kept = { shown: [], opened: [] };
-    scope.kept = kept;
-    scope.clients.openWindow = (url) => {
-      kept.opened.push(url);
-      return Promise.resolve(null);
-    };
-    scope.registration.showNotification = (title, { body, data } = {}) => {
-      kept.shown.push({ title, ...(body !== undefined && { body }) });
-      const notification = { data: data as unknown, close: () => undefined };
-      const tap = new Event('notificationclick');
-      dispatchEvent(Object.assign(tap, { notification, waitUntil: () => undefined }));
-      return Promise.resolve();
-    };
-  });
-
-  // Chromium's own tools hand the service worker a push, as the push service would.
-  const cdp = await context.newCDPSession(page);
-  const registered = new Promise<string>((resolve) => {
-    cdp.on('ServiceWorker.workerRegistrationUpdated', ({ registrations: [registration] }) => {
-      if (registration) resolve(registration.registrationId);
+    // A headless browser shows no notifications, and opens no window that nobody tapped for, so the
+    // test keeps both, and taps each notification as soon as it is shown.
+    const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
+    await worker.evaluate(() => {
+      const scope = globalThis as unknown as {
+        kept: Kept;
+        registration: ServiceWorkerRegistration;
+        clients: { openWindow: (url: string) => Promise<null> };
+      };
+      const kept: Kept = { shown: [], opened: [] };
+      scope.kept = kept;
+      scope.clients.openWindow = (url) => {
+        kept.opened.push(url);
+        return Promise.resolve(null);
+      };
+      scope.registration.showNotification = (title, { body, data } = {}) => {
+        kept.shown.push({ title, ...(body !== undefined && { body }) });
+        const notification = { data: data as unknown, close: () => undefined };
+        const tap = new Event('notificationclick');
+        dispatchEvent(Object.assign(tap, { notification, waitUntil: () => undefined }));
+        return Promise.resolve();
+      };
     });
+
+    if (newer) {
+      // As after a release: the newer one waits until no page is open, and the one before it still runs.
+      const states = await page.evaluate(async () => {
+        const registration = await navigator.serviceWorker.register(
+          '/service-worker.js?language=nl',
+        );
+        const { installing, active } = registration;
+        if (installing?.state === 'installing') {
+          await new Promise((resolve) => {
+            installing.addEventListener('statechange', resolve);
+          });
+        }
+        return { waiting: registration.waiting !== null, same: registration.active === active };
+      });
+      expect(states).toEqual({ waiting: true, same: true });
+    }
+
+    // Chromium's own tools hand the service worker a push, as the push service would.
+    const cdp = await context.newCDPSession(page);
+    const registered = new Promise<string>((resolve) => {
+      cdp.on('ServiceWorker.workerRegistrationUpdated', ({ registrations: [registration] }) => {
+        if (registration) resolve(registration.registrationId);
+      });
+    });
+    await cdp.send('ServiceWorker.enable');
+    const push = { title: 'Ash Lane', body: 'This week’s plan is published.' };
+    await cdp.send('ServiceWorker.deliverPushMessage', {
+      origin: new URL(baseURL ?? '').origin,
+      registrationId: await registered,
+      data: JSON.stringify({ ...push, path: `/households/${id}/plan` }),
+    });
+    await expect
+      .poll(() => worker.evaluate(() => (globalThis as unknown as { kept: Kept }).kept))
+      .toEqual({ shown: [push], opened: [new URL(`/households/${id}/plan`, baseURL).href] });
   });
-  await cdp.send('ServiceWorker.enable');
-  const push = { title: 'Ash Lane', body: 'This week’s plan is published.' };
-  await cdp.send('ServiceWorker.deliverPushMessage', {
-    origin: new URL(baseURL ?? '').origin,
-    registrationId: await registered,
-    data: JSON.stringify({ ...push, path: `/households/${id}/plan` }),
-  });
-  await expect
-    .poll(() => worker.evaluate(() => (globalThis as unknown as { kept: Kept }).kept))
-    .toEqual({ shown: [push], opened: [new URL(`/households/${id}/plan`, baseURL).href] });
-});
+}
 
 test.describe('without JavaScript', () => {
   test.use({ javaScriptEnabled: false });

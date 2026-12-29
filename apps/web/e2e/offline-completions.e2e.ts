@@ -1069,10 +1069,7 @@ test.describe('over a bad connection', () => {
     await expect(page.getByText('Sent and marked done: Dishes.')).toBeVisible();
   });
 
-  test('a load that is cut doesn’t take away what waits without asking', async ({
-    page,
-    context,
-  }) => {
+  test('a load that is cut takes nothing away, and doesn’t ask', async ({ page, context }) => {
     const loading = page.waitForRequest('**/plan/__data.json?*');
     let cut = false;
     const held: Route[] = [];
@@ -1085,13 +1082,21 @@ test.describe('over a bad connection', () => {
     await context.setOffline(true);
     await box(page, 'Dishes').click();
     await expect(itemOf(page, 'Dishes')).toContainText(waits);
-    const asked = page.waitForEvent('dialog');
+    const asked: string[] = [];
+    page.on('dialog', (dialog) => {
+      asked.push(dialog.message());
+      void dialog.dismiss();
+    });
+    const failed = page.waitForEvent('requestfailed', (request) =>
+      request.url().includes('/plan/__data.json?'),
+    );
     cut = true;
     for (const route of held) await route.abort();
-    await (await asked).dismiss();
+    await failed;
     await expect(itemOf(page, 'Dishes')).toContainText(waits);
     await context.setOffline(false);
     await expect(page.getByText('Sent and marked done: Dishes.')).toBeVisible();
+    expect(asked).toEqual([]);
   });
 
   test('signed out meanwhile, the plan asks to sign in, and sends it after that', async ({

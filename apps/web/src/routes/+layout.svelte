@@ -13,6 +13,7 @@
   import { useLanguage } from '#lib/hooks/use-language.svelte.js';
   import { useLinkedSection } from '#lib/hooks/use-linked-section.svelte.js';
   import { useMenu } from '#lib/hooks/use-menu.svelte.js';
+  import { useNotConnected } from '#lib/hooks/use-not-connected.svelte.js';
   import { useOfflineForms } from '#lib/hooks/use-offline-forms.svelte.js';
   import { usePageTransitions } from '#lib/hooks/use-page-transitions.svelte.js';
   import { m } from '../lib/paraglide/messages.js';
@@ -23,6 +24,7 @@
   usePageTransitions();
   useHydrationMark();
   useLanguage();
+  useNotConnected();
   useLinkedSection();
   const forms = useOfflineForms();
   const menu = useMenu();
