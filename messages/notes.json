@@ -2346,6 +2346,14 @@
     "note": "Why the last day wasn't accepted, next to its field: usually one that passed while the page was open.",
     "needsReview": ["nl"]
   },
+  "bar.menu": {
+    "note": "Accessible name of the round button with someone's initials at the top right, which opens the menu with their account and signing out. {name}: their own name.",
+    "needsReview": ["nl"]
+  },
+  "bar.links": {
+    "note": "Accessible name of the links in that menu: account, security, how it works and language.",
+    "needsReview": ["nl"]
+  },
   "menu.title": {
     "note": "Accessible name of the menu on a household's pages: plan, tasks, balances and the household.",
     "needsReview": ["nl"]

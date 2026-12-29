@@ -9,19 +9,15 @@
     childrenStay: boolean;
   }
 
-  /** Signs out of this device, after the page itself (ADR-0010 §6, clarification). */
+  /** Signs out of this device (ADR-0010 §6, ADR-0048 §2). */
   let { childrenStay }: Props = $props();
 </script>
 
-<!-- In line with the page above it, whose column may be narrow, and with what is in it: a page that is
-     one card has the card's edge and padding too. -->
-<footer
-  class="mx-auto flex w-full max-w-lg flex-col gap-3 px-4 pb-12 [main.max-w-sm~&]:max-w-sm max-sm:[main:has(.card)~&]:px-2 [main:not(:has(.card))~&]:w-[calc(100%-1rem)] [main:not(:has(.card))~&]:px-[17px] sm:[main:not(:has(.card))~&]:px-[25px]"
->
+<div class="flex flex-col gap-3">
   {#if childrenStay}
     <p>{m['security.children-stay']()}</p>
   {/if}
   <form method="POST" action={resolve('/security?/signOut')} data-send-anyway use:enhance>
-    <Button type="submit" variant="outline">{m['security.sign-out']()}</Button>
+    <Button type="submit" variant="outline" class="w-full">{m['security.sign-out']()}</Button>
   </form>
-</footer>
+</div>

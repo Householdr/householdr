@@ -3,6 +3,8 @@ import {
   expect,
   expectAccessible,
   forceFlags,
+  openBarMenu,
+  signOut,
   test,
   typeSignIn,
   withAuthenticator,
@@ -98,7 +100,7 @@ test.describe('with JavaScript and passkeys', () => {
     expect(await subjectsTo(email)).toEqual(['Confirm your e-mail address for Householdr']);
 
     // Signed out, the passkey signs in again.
-    await page.getByRole('contentinfo').getByRole('button', { name: 'Sign out' }).click();
+    await signOut(page);
     await expect(page).toHaveURL('/sign-in');
     await page.getByRole('button', { name: 'Sign in with a passkey' }).click();
     await expect(page).toHaveURL(household);
@@ -279,7 +281,7 @@ test.describe('with a password and an authenticator app instead (ADR-0007 §2, A
       await expect(page.getByRole('region', { name: 'Add an adult' })).toBeVisible();
 
       // Signed out, the password asks for a code from the app.
-      await page.getByRole('contentinfo').getByRole('button', { name: 'Sign out' }).click();
+      await signOut(page);
       await expect(page).toHaveURL('/sign-in');
       await typeSignIn(page, { email, password });
       await page.getByRole('button', { name: 'Sign in', exact: true }).click();
@@ -291,7 +293,7 @@ test.describe('with a password and an authenticator app instead (ADR-0007 §2, A
       await openSignUpLink(page);
       await forceFlags(context, baseURL, { ...withTwoFactor, 'choose-language': true });
       await page.goto('/sign-in');
-      await page.getByRole('button', { name: 'Nederlands' }).click();
+      await (await openBarMenu(page)).getByRole('button', { name: 'Nederlands' }).click();
       await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
       await page.goto('/sign-up/household');
       await page.getByRole('button', { name: 'Liever een wachtwoord gebruiken' }).click();

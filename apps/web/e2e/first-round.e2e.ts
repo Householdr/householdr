@@ -120,6 +120,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page).toHaveTitle('Which is harder? · Householdr');
       // Nothing of the head's: no way to other pages, nor the household's name.
       await expect(page.getByRole('link')).toHaveCount(0);
+      await expect(page.getByRole('banner').locator('summary')).toHaveCount(0);
       await expect(main).not.toContainText('Ash Lane');
       if (javaScriptEnabled) await expectAccessible(page, 'the child’s question');
 

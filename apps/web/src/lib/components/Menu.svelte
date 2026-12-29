@@ -29,7 +29,7 @@
 <nav
   data-menu
   aria-label={m['menu.title']()}
-  class="mx-auto w-full max-w-lg px-4 pt-2 print:hidden docked:sticky docked:bottom-0 docked:z-10 docked:order-last docked:mt-auto docked:max-w-none docked:border-t docked:bg-card docked:px-2 docked:pt-0 docked:pb-[env(safe-area-inset-bottom)] docked:text-sm docked:shadow-[0_2px_var(--card)] beside:fixed beside:start-[calc(50%-28rem)] beside:top-12 beside:w-44 beside:p-0"
+  class="mx-auto w-full max-w-lg px-4 pt-2 print:hidden docked:sticky docked:bottom-0 docked:z-10 docked:order-last docked:mt-auto docked:max-w-none docked:border-t docked:bg-card docked:px-2 docked:pt-0 docked:pb-[env(safe-area-inset-bottom)] docked:text-sm docked:shadow-[0_2px_var(--card)] beside:sticky beside:top-0 beside:mx-0 beside:self-start beside:px-0 beside:pt-6"
 >
   <ul class="mx-auto flex max-w-lg flex-wrap justify-around py-1.5 beside:flex-col">
     {#each links as { href, text } (href)}

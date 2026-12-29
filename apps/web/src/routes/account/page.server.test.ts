@@ -142,6 +142,7 @@ describe('the language and country (ADR-0016 §2)', () => {
     expect(await opened(locals)).toMatchObject({
       culture: { language: 'en', country: 'BE' },
       cultureSaved: false,
+      nameSaved: false,
     });
     const { result, set } = await choose(locals, { language: 'nl', country: 'NL', version: '1' });
     expect(result).toBe('/account?language=saved');
@@ -190,6 +191,7 @@ describe('the account page (ADR-0012 §6)', () => {
       details: { name: 'Robin', email, version: 1 },
       culture: null,
       cultureSaved: false,
+      nameSaved: false,
       theme: 'system',
       themeSaved: false,
       dataExport: { state: 'none', confirm: false },
@@ -200,11 +202,15 @@ describe('the account page (ADR-0012 §6)', () => {
       privacy: null,
       accessibility: null,
     });
-    expect(await named(locals, { name: 'Robin Peeters', version: '1' })).toEqual({ saved: true });
+    expect(await named(locals, { name: 'Robin Peeters', version: '1' })).toBe(
+      '/account?name=saved',
+    );
+    expect(await opened(locals, '?name=saved')).toMatchObject({ nameSaved: true });
     expect(await opened(locals)).toEqual({
       details: { name: 'Robin Peeters', email, version: 2 },
       culture: null,
       cultureSaved: false,
+      nameSaved: false,
       theme: 'system',
       themeSaved: false,
       dataExport: { state: 'none', confirm: false },

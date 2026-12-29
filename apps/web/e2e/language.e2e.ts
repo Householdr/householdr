@@ -1,5 +1,5 @@
 import type { BrowserContext } from '@playwright/test';
-import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { expect, expectAccessible, forceFlags, openBarMenu, signIn, test } from './fixtures';
 
 // Reading the app in Dutch (ADR-0016 §1, §2): the account's language, and before signing in the one
 // chosen on this browser, or else the browser's own.
@@ -54,7 +54,7 @@ for (const javaScriptEnabled of [true, false]) {
       await page.getByRole('link', { name: 'Terug naar je huishoudens' }).click();
       await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
 
-      await page.getByRole('button', { name: 'Uitloggen' }).click();
+      await (await openBarMenu(page)).getByRole('button', { name: 'Uitloggen' }).click();
       await expect(page).toHaveURL('/sign-in');
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('Inloggen bij Householdr');
     });
@@ -69,11 +69,14 @@ for (const javaScriptEnabled of [true, false]) {
       await page.goto('/sign-in?next=/account');
       await expect(page.locator('html')).toHaveAttribute('lang', 'en');
       if (javaScriptEnabled) await expectAccessible(page, 'the sign-in page');
+      await openBarMenu(page);
+      if (javaScriptEnabled) await expectAccessible(page, 'the languages');
       await expect(page.getByText('We remember this in a cookie for 1 year.')).toBeVisible();
       expect(await languageCookies(context)).toEqual([]);
       await page.getByRole('button', { name: 'Nederlands' }).click();
       await expect(page).toHaveURL('/sign-in?next=/account');
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('Inloggen bij Householdr');
+      await openBarMenu(page);
       await expect(page.getByRole('button', { name: 'Nederlands' })).toHaveAttribute(
         'aria-current',
         'true',
@@ -92,6 +95,13 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page).toHaveURL('/account');
       await expect(page.locator('html')).toHaveAttribute('lang', 'en');
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your account');
+    });
+
+    test('comes back to the page it was chosen on', async ({ page }) => {
+      await page.goto('/sign-in/device');
+      await (await openBarMenu(page)).getByRole('button', { name: 'Nederlands' }).click();
+      await expect(page).toHaveURL('/sign-in/device');
+      await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
     });
 
     test('starts a household in the language of the account, not the browser’s', async ({
@@ -130,6 +140,6 @@ test.describe('a browser in Dutch', () => {
     await forceFlags(context, baseURL, { ...flags, 'choose-language': false });
     await page.goto('/sign-in');
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-    await expect(page.getByRole('button', { name: 'Nederlands' })).toHaveCount(0);
+    await expect(page.getByRole('banner').locator('summary')).toHaveCount(0);
   });
 });

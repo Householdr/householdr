@@ -35,8 +35,17 @@ describe('choosing a language before signing in', () => {
     });
   });
 
+  it('goes back to the page it was chosen on', async () => {
+    expect((await send('nl', '?from=/sign-up')).to).toBe('/sign-up');
+    expect((await send('nl', '?from=/sign-in/device&next=/account')).to).toBe(
+      '/sign-in/device?next=/account',
+    );
+  });
+
   it('goes nowhere else, whatever the address says', async () => {
     expect((await send('nl', '?next=//example.org')).to).toBe('/sign-in');
+    for (const from of ['//example.org', 'https://example.org', '/account', '/sign-up/[token]', ''])
+      expect((await send('nl', `?from=${encodeURIComponent(from)}`)).to, from).toBe('/sign-in');
   });
 
   it('refuses what isn’t a language of the app, and everything while the flag is off', async () => {

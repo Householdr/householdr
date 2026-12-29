@@ -156,6 +156,7 @@ describe('turning two-factor on (ADR-0010 §2)', () => {
     const session = {
       id,
       accountId: passkeysOnly.id,
+      name: 'Robin',
       culture: 'en-BE',
       managed: false,
       approved: false,

@@ -27,6 +27,8 @@ const cookieOptions = { path: '/', secure: true, httpOnly: true, sameSite: 'lax'
 export interface Session {
   id: string;
   accountId: string;
+  /** The account's name, for its avatar (ADR-0048 §2). */
+  name: string;
   /** The account's culture, such as `nl-BE`: how values are written for it (ADR-0008 §6). */
   culture: string;
   /** Whether its guardians manage the account, as a child's (ADR-0010 §7). */
@@ -60,8 +62,8 @@ function extendedTo(
 /**
  * The session the request's cookies belong to, if it is still valid, and the cookies to set with
  * the response: a session in use is extended once a day (`extendedTo`), with a cookie that lasts as
- * long, and one that ended is cleared (ADR-0010 §6). The account's culture comes with the account
- * the library looks up anyway.
+ * long, and one that ended is cleared (ADR-0010 §6). The account's name and culture come with the
+ * account the library looks up anyway.
  */
 export async function currentSession(
   auth: Auth,
@@ -90,6 +92,7 @@ export async function currentSession(
     session: {
       id: response.session.id,
       accountId: response.user.id,
+      name: response.user.name,
       culture: response.user.culture,
       managed,
       approved: response.session.approved === true,

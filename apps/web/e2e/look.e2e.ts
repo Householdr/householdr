@@ -31,10 +31,11 @@ const cardsOf = async (page: Page) => {
   return cards;
 };
 
-test('the logo greets whoever signs in, in a card', async ({ page }) => {
+test('the logo greets whoever signs in, once, above the card', async ({ page }) => {
   for (const path of ['/sign-in', '/sign-up']) {
     await page.goto(path);
-    await expect(page.getByRole('main').getByRole('img', { name: 'Householdr' })).toBeVisible();
+    await expect(page.getByRole('img', { name: 'Householdr' })).toHaveCount(1);
+    await expect(page.getByRole('banner').getByRole('img')).toBeVisible();
     expect(await cardsOf(page), path).toBe(1);
   }
 });

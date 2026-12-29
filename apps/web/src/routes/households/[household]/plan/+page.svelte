@@ -54,11 +54,10 @@
   <title>{m['plan.page-title']({ household: data.household })}</title>
 </svelte:head>
 
-<!-- In a wide window it starts where every page does, and takes the room after that too, for the
-     lists side by side (ADR-0011 §2). -->
+<!-- Wider in any wide window, for the lists side by side (ADR-0011 §2). -->
 <main
   data-unsent={plan.unsent ? '' : undefined}
-  class="mx-auto flex w-full max-w-lg flex-col gap-6 px-4 py-12 lg:ms-[calc(50%-16rem)] lg:me-0 lg:w-auto lg:max-w-300"
+  class="mx-auto flex w-full max-w-lg flex-col gap-6 px-4 py-12 lg:max-w-3xl"
 >
   <div class="flex flex-col gap-2">
     <h1 class="text-2xl font-semibold">{m['plan.title']()}</h1>

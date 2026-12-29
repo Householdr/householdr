@@ -6,6 +6,7 @@ import {
   expectAccessible,
   forceFlags,
   signInWithForm,
+  signOut,
   test,
   typeSignIn,
   withAuthenticator,
@@ -103,7 +104,7 @@ test('asks for a factor again once a passkey was refused, as its confirmation is
 /** Adds a passkey on the security page `page` shows, and signs out of this device. */
 async function addPasskeyAndSignOut(page: Page, password: string) {
   await addPasskeyOnPage(page, password);
-  await page.getByRole('contentinfo').getByRole('button', { name: 'Sign out' }).click();
+  await signOut(page);
   await expect(page).toHaveURL('/sign-in');
 }
 
@@ -162,7 +163,7 @@ test('says when a passkey doesn’t sign in, and keeps the password', async ({
   await expectAccessible(page, 'a factor to remove a passkey');
   await removing.getByRole('button', { name: 'Use a passkey instead' }).click();
   await expect(page.getByText('The passkey is removed.')).toBeVisible();
-  await page.getByRole('contentinfo').getByRole('button', { name: 'Sign out' }).click();
+  await signOut(page);
 
   await page.getByRole('button', { name: 'Sign in with a passkey' }).click();
   const summary = page.getByRole('region', { name: 'Signing in didn’t work' });

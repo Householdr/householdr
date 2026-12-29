@@ -708,6 +708,8 @@
   "availability.available-today": "Genoteerd: kan toch. Kan vandaag nog: {tasks}.",
   "availability.already-available": "Dat was al voorbij.",
   "availability.cant-invalid-day": "Kies vandaag of een latere dag van deze week.",
+  "bar.menu": "Menu van {name}",
+  "bar.links": "Je account en meer",
   "menu.title": "Hoofdmenu",
   "menu.household": "Huishouden",
   "plan.title": "Planning",
