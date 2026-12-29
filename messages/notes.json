@@ -7383,7 +7383,7 @@
     "needsReview": ["nl"]
   },
   "approvals.reopened": {
-    "note": "Shown after a head pressed Not done.",
+    "note": "Shown after a head pressed Not done. A task is then open again, and extra work, which no plan had, is gone.",
     "needsReview": ["nl"]
   },
   "approvals.children": {
