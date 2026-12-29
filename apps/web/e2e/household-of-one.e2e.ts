@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { expect, expectAccessible, forceFlags, openMember, signIn, test } from './fixtures';
 
 // A household of one (ADR-0036): its pages leave out what is only about dividing, until someone
 // joins.
@@ -13,6 +13,7 @@ test.beforeEach(async ({ context, baseURL }) => {
 /** Removes Kim, whose profile has nothing to keep, so that the head lives alone. */
 const removeKim = async (page: Page, household: string) => {
   await page.goto(`/households/${household}`);
+  await openMember(page, 'Kim');
   await page.getByRole('link', { name: 'Remove Kim' }).click();
   await page.getByRole('button', { name: 'Remove Kim' }).click();
   await expect(page).toHaveURL(new RegExp(`/households/${household}(\\?|$)`));
@@ -158,7 +159,7 @@ test('a task saved by someone alone keeps how hard it is and who it is for (§2)
   await accounts.addTask(id, { name: 'Vacuum', duration: 30, frequency: 'weekly' });
   const openTask = async (name: string) => {
     await page.goto(`/households/${id}/tasks`);
-    await page.getByRole('link', { name: `Edit ${name}` }).click();
+    await page.getByRole('link', { name, exact: true }).click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Edit the task');
   };
   const save = async () => {

@@ -1,11 +1,10 @@
 <script lang="ts">
-  import type { SubmitFunction } from '$app/forms';
   import { resolve } from '$app/paths';
   import Card from '#lib/components/Card.svelte';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
-  import InvitationLink from '#lib/components/InvitationLink.svelte';
   import PassItOn from '#lib/components/PassItOn.svelte';
+  import Row from '#lib/components/Row.svelte';
   import SetupContinue from '#lib/components/SetupContinue.svelte';
   import SetupStep from '#lib/components/SetupStep.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
@@ -14,10 +13,10 @@
   import { enhance } from '#lib/enhance.js';
   import { useHeadProposals } from '#lib/hooks/use-head-proposals.svelte.js';
   import { dayAndTime, weekDay } from '#lib/intl.js';
-  import { memberLink } from '#lib/invitation-words.js';
+  import { memberRow } from '#lib/member-detail.js';
   import { m } from '#lib/paraglide/messages.js';
   import { getLocale } from '#lib/paraglide/runtime.js';
-  import type { NewChildProblem, Role } from '@householdr/application';
+  import type { NewChildProblem } from '@householdr/application';
   import { setupStepCount } from '@householdr/domain';
   import type { PageProps } from './$types';
 
@@ -38,33 +37,15 @@
     });
   });
 
-  /** The name of the member `id`, for the messages about their invitation. */
-  const nameOf = (id: string) => data.members.find((member) => member.id === id)?.name ?? '';
-
-  /** That it was just restored, or what the last change to an invitation did, for the status (UI-12). */
-  const invitationStatus = $derived.by(() => {
-    if (data.restored && !form) return m['household.restored']();
-    if (data.removed && !form) return m['household.removed']();
-    if (data.deleted && !form) return m['delete-former.deleted']();
-    if (data.unlinked && !form) return m['household.unlinked']();
-    if (data.linked && !form) return m['household.linked']();
-    if (form?.revoked) return m['household.revoked']({ name: nameOf(form.revoked) });
-    if (form?.notInvited === 'later') return m['household.invite-later']();
-    if (form?.notInvited) return m['household.not-invitable']();
-    return '';
+  /** That it was just restored, or that someone was removed or deleted, for the status (UI-12). */
+  const membersStatus = $derived.by(() => {
+    if (form) return '';
+    if (data.restored) return m['household.restored']();
+    if (data.removed) return m['household.removed']();
+    return data.deleted ? m['delete-former.deleted']() : '';
   });
 
-  // After a refusal the page loads again, as without JavaScript (CODE-13): the member may have joined
-  // in the meantime.
-  const invite: SubmitFunction =
-    () =>
-    ({ update }) =>
-      update({ refreshAll: true });
-
-  const proposals = useHeadProposals(
-    () => ({ ...data, form }),
-    (id) => nameOf(id),
-  );
+  const proposals = useHeadProposals(() => ({ ...data, form }));
 
   /** What answering the last head's naming did, or why it didn't (ADR-0018 §2, clarification). */
   const headStatus = $derived.by(() => {
@@ -73,13 +54,6 @@
     if (form?.headProblem === 'only-adult') return m['household.named-head-only']();
     return '';
   });
-
-  /** A role in words. */
-  const roles: Record<Role, () => string> = {
-    head: m['household.head'],
-    adult: m['household.adult'],
-    child: m['household.child'],
-  };
 
   /** Why the server refused the child's profile, in words, next to the field it is about. */
   const childProblems: Record<NewChildProblem, { field: string; problem: () => string }> = {
@@ -301,138 +275,29 @@
     <h2 id="members" class="text-lg font-semibold">
       {m['household.members']()}
     </h2>
-    <p role="status" class="wrap-break-word empty:hidden">{invitationStatus}</p>
+    <p role="status" class="wrap-break-word empty:hidden">{membersStatus}</p>
     <ul aria-labelledby="members" class="rows">
       {#each data.members as member (member.id)}
-        <li class="flex flex-col gap-3 p-4">
-          <div class="flex flex-col gap-1">
-            <span class="font-medium wrap-break-word">
-              {member.id === data.you ? m['household.you']({ name: member.name }) : member.name}
-            </span>
-            <span class="text-sm text-muted-foreground">{roles[member.role]()}</span>
-            {#if member.account}
-              <!-- Who accepted the invitation, which heads see (ADR-0010 §5). -->
-              <span class="text-sm wrap-break-word text-muted-foreground">
-                {m['household.joined-as']({
-                  name: member.account.name,
-                  email: member.account.email,
-                })}
-              </span>
-            {/if}
-          </div>
-
-          {#if member.correctable}
-            <a
-              href={resolve('/households/[household]/members/[member]', {
-                household: params.household,
-                member: member.id,
-              })}
-              class="flex min-h-11 items-center self-start underline underline-offset-4"
-            >
-              {member.id === data.you
-                ? m['household.correct-own']()
-                : m['household.correct']({ name: member.name })}
-            </a>
-          {/if}
-
-          <!-- A child without an account plays on this device; heads see only that they did
-               (ADR-0007 §4). -->
-          {#if member.firstRound?.done}
-            <p class="text-sm">{m['first-round.child-done']()}</p>
-          {:else if member.firstRound}
-            <a
-              href={resolve('/households/[household]/members/[member]/comparisons', {
-                household: params.household,
-                member: member.id,
-              })}
-              class="flex min-h-11 items-center self-start underline underline-offset-4"
-            >
-              {m['first-round.child-start']({ name: member.name })}
-            </a>
-          {/if}
-
-          {#if member.proposable}
-            <a
-              href={resolve('/households/[household]/members/[member]/propose', {
-                household: params.household,
-                member: member.id,
-              })}
-              class="flex min-h-11 items-center self-start underline underline-offset-4"
-            >
-              {m['household.propose-head']({ name: member.name })}
-            </a>
-          {/if}
-
-          {#if member.headProposal}
-            <p class="text-sm">{m['household.head-proposed']()}</p>
-            {#if member.headProposal.stepsDown}
-              <p class="text-sm">{m['household.head-proposed-steps-down']()}</p>
-            {/if}
-            <form method="POST" action="?/withdrawHeadProposal" use:enhance>
-              <input type="hidden" name="proposal" value={member.headProposal.id} />
-              <input type="hidden" name="member" value={member.id} />
-              <Button type="submit" variant="outline">
-                {m['household.withdraw-head']({ name: member.name })}
-              </Button>
-            </form>
-          {/if}
-
-          {#if member.unlinkable}
-            <a
-              href={resolve('/households/[household]/members/[member]/account', {
-                household: params.household,
-                member: member.id,
-              })}
-              class="flex min-h-11 items-center self-start underline underline-offset-4"
-            >
-              {m['household.account']({ name: member.name })}
-            </a>
-          {/if}
-
-          {#if member.removable}
-            <a
-              href={resolve('/households/[household]/members/[member]/remove', {
-                household: params.household,
-                member: member.id,
-              })}
-              class="flex min-h-11 items-center self-start underline underline-offset-4"
-            >
-              {m['household.remove']({ name: member.name })}
-            </a>
-          {/if}
-
-          {#if member.invitable}
-            {#if form?.link && form.invited === member.id}
-              <InvitationLink
-                link={form.link}
-                qr={form.qr}
-                words={memberLink({ name: member.name, household: data.name })}
-              />
-            {:else if member.invitationDaysLeft !== null}
-              <p class="text-sm">
-                {m['household.link-out']({ count: member.invitationDaysLeft })}
-              </p>
-            {/if}
-            <div class="flex flex-wrap gap-2">
-              <form method="POST" action="?/invite" use:enhance={invite}>
-                <input type="hidden" name="member" value={member.id} />
-                <Button type="submit" variant="outline">
-                  {member.invitationDaysLeft === null
-                    ? m['household.invite']({ name: member.name })
-                    : m['household.new-link']({ name: member.name })}
-                </Button>
-              </form>
-              {#if member.invitationDaysLeft !== null}
-                <form method="POST" action="?/revokeInvitation" use:enhance>
-                  <input type="hidden" name="member" value={member.id} />
-                  <Button type="submit" variant="ghost">
-                    {m['household.revoke']({ name: member.name })}
-                  </Button>
-                </form>
-              {/if}
-            </div>
-          {/if}
-        </li>
+        {@const page = resolve('/households/[household]/members/[member]', {
+          household: params.household,
+          member: member.id,
+        })}
+        {@const { name } = member}
+        {#snippet invite()}
+          <!-- The link shows on the member's page, so the browser goes there by itself. -->
+          <form method="POST" action="{page}?/invite">
+            <Button type="submit" variant="outline" aria-label={m['household.invite']({ name })}>
+              {m['member.invite']()}
+            </Button>
+          </form>
+        {/snippet}
+        <Row
+          href={member.openable ? page : undefined}
+          text={member.id === data.you ? m['household.you']({ name }) : name}
+          detail={memberRow(member)}
+          person={{ name, own: member.id === data.you }}
+          beside={member.invitable && member.invitationDaysLeft === null ? invite : undefined}
+        />
       {/each}
     </ul>
   </Card>

@@ -347,7 +347,7 @@ test('a member sees which tasks are always or never theirs, and nobody else’s 
   await signIn(page, account, `/households/${id}`);
   const set = async (task: string, limits: Record<string, string>) => {
     await page.goto(`/households/${id}/tasks`);
-    await page.getByRole('link', { name: `Edit ${task}` }).click();
+    await page.getByRole('link', { name: task, exact: true }).click();
     const who = page.getByRole('group', { name: 'Who does it' });
     for (const [member, label] of Object.entries(limits)) {
       await who.getByLabel(member, { exact: true }).selectOption({ label });

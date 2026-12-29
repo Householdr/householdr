@@ -10,6 +10,11 @@
      * row, so never with a link, a button or a field in it.
      */
     detail?: string | Snippet;
+    /**
+     * What it comes to, such as a balance: at the end of the text's line, or under it where both don't
+     * fit. A screen reader reads it right after the text.
+     */
+    value?: string;
     /** One of `lib/icons`, or the person the row is about, whose initials it shows. */
     icon?: string;
     person?: Person;
@@ -25,7 +30,8 @@
   import Icon from '#lib/components/Icon.svelte';
 
   /** What a row shows, whether it is a link, opens in place, or neither (ADR-0049 §1). */
-  let { text, detail, icon, person, heading, destructive = false }: RowFaceProps = $props();
+  let { text, detail, value, icon, person, heading, destructive = false }: RowFaceProps = $props();
+  const part = $derived(heading ? 'div' : 'span');
 </script>
 
 <!-- Either only repeats the text, which needs the room with large text on a phone (UI-16). -->
@@ -37,12 +43,15 @@
   </span>
 {/if}
 <!-- A heading can't be in a `<span>`. -->
-<svelte:element this={heading ? 'div' : 'span'} class="flex min-w-0 grow flex-col wrap-anywhere">
-  <svelte:element
-    this={heading ? `h${String(heading)}` : 'span'}
-    class={['group-hover/row:underline', destructive && 'text-destructive']}
-  >
-    {text}
+<svelte:element this={part} class="flex min-w-0 grow flex-col wrap-anywhere">
+  <svelte:element this={part} class="flex flex-wrap justify-between gap-x-4">
+    <svelte:element
+      this={heading ? `h${String(heading)}` : 'span'}
+      class={['group-hover/row:underline', destructive && 'text-destructive']}
+    >
+      {text}
+    </svelte:element>
+    {#if value}<span class="font-semibold tabular-nums">{value}</span>{/if}
   </svelte:element>
   {#if detail}
     <span class="text-sm text-muted-foreground">

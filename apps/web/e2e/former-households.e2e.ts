@@ -68,9 +68,9 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(status).toHaveText('The history of Ash Lane shows you under your name.');
       await expect(asName(page)).toBeChecked();
       if (javaScriptEnabled) {
-        // The button stays, and the focus with it (UI-7).
+        // The focus goes to what became of it, in the page's header (UI-12).
+        await expect(status).toBeFocused();
         const button = sectionOf(page).getByRole('button', { name: 'Save for Ash Lane' });
-        await expect(button).toBeFocused();
         await expect(button).toHaveAccessibleDescription(/^You were in it until /);
         await expectAccessible(page, 'a choice saved');
       }

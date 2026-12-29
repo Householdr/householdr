@@ -1,5 +1,7 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
+  import Icon from '#lib/components/Icon.svelte';
+  import caretLeft from '#lib/icons/caret-left.js';
   import { m } from '#lib/paraglide/messages.js';
   import { setupRoutes } from '#lib/setup-routes.js';
   import { setupStepCount, stepBefore, type SetupStep, type SetupTasks } from '@householdr/domain';
@@ -20,8 +22,9 @@
   {#if before}
     <a
       href={resolve(setupRoutes[before], { household })}
-      class="flex min-h-11 items-center self-start underline underline-offset-4"
+      class="flex min-h-11 items-center self-start text-sm underline underline-offset-4"
     >
+      <Icon path={caretLeft} class="me-1 size-4 text-muted-foreground rtl:-scale-x-100" />
       {m['setup.back']()}
     </a>
   {/if}

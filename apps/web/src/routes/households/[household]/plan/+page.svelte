@@ -77,11 +77,11 @@
           },
         ]
       : []),
-    // To the tasks page's form, which starts on today, so on this week (ADR-0006 §3).
+    // To its own page, which starts on today, so on this week (ADR-0006 §3).
     ...(data.mayAddOneOffs
       ? [
           {
-            href: resolve('/households/[household]/tasks#add-one-off', params),
+            href: resolve('/households/[household]/tasks/one-off/new', params),
             text: m['plan.add-one-off'](),
             icon: pushPin,
           },

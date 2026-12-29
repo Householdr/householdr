@@ -138,6 +138,6 @@
     href={resolve('/households/[household]/members/[member]', params)}
     class="flex min-h-11 items-center self-start wrap-anywhere underline underline-offset-4"
   >
-    {m['profile.title']({ name })}
+    {name}
   </a>
 </main>

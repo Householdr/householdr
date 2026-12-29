@@ -110,7 +110,8 @@ for (const javaScriptEnabled of [true, false]) {
         'The address has ended. You can remove the calendar from your calendar app too.',
       );
       if (javaScriptEnabled) {
-        await expect(section.getByRole('heading', { name: 'Your calendar' })).toBeFocused();
+        // What became of it, in the page's header (UI-12).
+        await expect(section.getByRole('status')).toBeFocused();
       }
       const ended = await fetched(page, address);
       const never = await fetched(page, address.replace(/[\w-]{43}/, 'x'.repeat(43)));

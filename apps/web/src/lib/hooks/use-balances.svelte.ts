@@ -1,8 +1,10 @@
-import { balancePoints } from '#lib/balance-points.js';
+import { balancePoints, balanceWords } from '#lib/balance-points.js';
+import { fullBar } from '#lib/balance-scale.js';
 import { correctionReasonWords } from '#lib/correction-reasons.js';
-import { calendarDays } from '#lib/intl.js';
+import { nearDays } from '#lib/intl.js';
 import { m } from '#lib/paraglide/messages.js';
 import { pastDayWords, type PastDayWords } from '#lib/past-day.js';
+import type { Person } from '#lib/links.js';
 import type { CorrectionReason, PastDay, RebalancePreset } from '@householdr/application';
 
 /** What changed a balance, as page data: days as `YYYY-MM-DD`, whole points as numbers. */
@@ -40,10 +42,13 @@ export interface ShownBalance {
   id: string;
   /** Their name, which says "you" for the reader, or "Former member". */
   heading: string;
-  /** Their name alone, or "Former member". */
-  name: string;
+  /** Whose it is, unless they chose to have no name here. */
+  person: Person | undefined;
   /** The id of the profile the page links to for deleting it, or none. */
   deletes: string | null;
+  /** In whole points, for its bar. */
+  points: number;
+  /** In words: how far ahead or behind. */
   balance: string;
   /** Newest first: a week, by its first day, or a correction, with when, by whom and why. */
   history: (
@@ -60,9 +65,9 @@ const rates: Record<RebalancePreset, () => string> = {
 };
 
 /**
- * What the balances page needs besides its data (CODE-9): every member's balance and each week's
- * and correction's change in whole points with their sign, such as "-80 points" (ADR-0002 §6,
- * clarification), and weeks, in the page's language with the account's conventions (ADR-0008 §6,
+ * What the balances page needs besides its data (CODE-9): every member's balance, such as "-80
+ * behind" (ADR-0049 §5), what fills its bar, and each week's and correction's change in whole points
+ * with their sign, such as "-80 points" (ADR-0002 §6, clarification), and weeks, in the page's language with the account's conventions (ADR-0008 §6,
  * UI-22), and how fast this household evens balances out (§3); and the former members' frozen ones,
  * by name or as "Former member", as each chose (ADR-0005 §4, ADR-0018 §2, clarifications).
  */
@@ -87,18 +92,19 @@ export function useBalances(
     return list.map(({ id, name, deletes = null, balance, history }, place) => ({
       id: id ?? `former-${String(place)}`,
       deletes,
-      name: name ?? m['balances.former-member'](),
+      person: name === null ? undefined : { name, own: id === you },
       heading:
         name === null
           ? m['balances.former-member']()
           : id === you
             ? m['household.you']({ name })
             : name,
-      balance: balancePoints(balance, locale),
+      points: balance,
+      balance: balanceWords(balance, locale),
       history: history.map((entry) => {
         const change = balancePoints(entry.change, locale);
         if (entry.kind === 'settlement') {
-          const week = calendarDays(entry.start, entry.last, locale);
+          const week = nearDays({ first: entry.start, last: entry.last }, locale);
           return { id: entry.start, week, change };
         }
         const day = pastDayWords(entry.when, entry.day, locale);
@@ -110,6 +116,8 @@ export function useBalances(
   const members = $derived(shown(data().members));
   /** After the current members, the latest to leave first (ADR-0005 §4, clarifications). */
   const former = $derived(shown(data().former));
+  /** What fills a member's bar; a former member has none, and doesn't count for it (ADR-0049 §5). */
+  const full = $derived(fullBar(data().members.map(({ balance }) => balance)));
   const rate = $derived(rates[data().rebalance]());
 
   return {
@@ -118,6 +126,9 @@ export function useBalances(
     },
     get former() {
       return former;
+    },
+    get full() {
+      return full;
     },
     get rate() {
       return rate;

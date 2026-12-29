@@ -4,19 +4,16 @@
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
   import HomeQuestions from '#lib/components/HomeQuestions.svelte';
+  import PageHeader from '#lib/components/PageHeader.svelte';
   import SetupContinue from '#lib/components/SetupContinue.svelte';
   import SetupStep from '#lib/components/SetupStep.svelte';
+  import TaskSearch from '#lib/components/TaskSearch.svelte';
   import TemplateChoice from '#lib/components/TemplateChoice.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
-  import { Input } from '#lib/components/ui/input/index.js';
-  import { Label } from '#lib/components/ui/label/index.js';
   import { enhance } from '#lib/enhance.js';
-  import {
-    choicesProblemId,
-    foundId,
-    useTemplateChoices,
-  } from '#lib/hooks/use-template-choices.svelte.js';
+  import { choicesProblemId, useTemplateChoices } from '#lib/hooks/use-template-choices.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
+  import { sectionLink } from '#lib/sections.js';
   import type { PageProps } from './$types';
 
   let { data, form, params }: PageProps = $props();
@@ -65,11 +62,15 @@
   <title>{m['catalogue.page-title']({ household: data.household })}</title>
 </svelte:head>
 
-<main class="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-12">
+<main class="page">
   {#if data.setup}
     <SetupStep {step} tasks={data.setup.tasks} household={params.household} />
   {/if}
-  <h1 class="text-2xl font-semibold">{m['catalogue.title']()}</h1>
+  <!-- Setting up goes step by step, so without a breadcrumb (ADR-0049 §2). -->
+  <PageHeader
+    title={m['catalogue.title']()}
+    trail={data.setup ? [] : [sectionLink('tasks', params.household)]}
+  />
 
   <!-- A new summary for every attempt, so it takes the focus again. -->
   {#key form}
@@ -118,38 +119,18 @@
         >
           <!-- In the same form, and with the first button, which Enter presses in the search field: so a
            search never adds a task, and one without scripts keeps what is ticked. -->
-          <search class="flex flex-col gap-2">
-            <Label for="search">{m['catalogue.search']()}</Label>
-            <div class="flex flex-wrap gap-2">
-              <Input
-                id="search"
-                name="search"
-                type="search"
-                autocomplete="off"
-                enterkeyhint="search"
-                bind:value={choices.search}
-                class="flex-[1_1_10rem]"
-              />
-              <Button
-                type="submit"
-                variant="outline"
-                formaction={choices.searchAction}
-                formnovalidate
-              >
-                {m['catalogue.search-submit']()}
-              </Button>
-            </div>
-            <p id={foundId} role="status" tabindex="-1" class="scroll-mt-4 text-sm wrap-break-word">
-              {choices.found}
-            </p>
-          </search>
+          <TaskSearch
+            bind:search={choices.search}
+            found={choices.found}
+            action={choices.searchAction}
+          />
           {#if choices.nothingFound}
             <div>
               {#if choices.anyTicked}
                 <p>{m['catalogue.own-first']()}</p>
               {/if}
               <a
-                href="{tasks}#add-task"
+                href={resolve('/households/[household]/tasks/new', params)}
                 class="flex min-h-11 items-center self-start underline underline-offset-4"
               >
                 {m['catalogue.own']()}
@@ -252,8 +233,4 @@
   {#if data.setup && !data.choosing}
     <SetupContinue step={4} household={params.household} />
   {/if}
-
-  <a href={tasks} class="flex min-h-11 items-center self-start underline underline-offset-4">
-    {m['catalogue.back']()}
-  </a>
 </main>
