@@ -24,13 +24,15 @@ An instance is four containers, started with Docker Compose from [`compose.yaml`
 ever sent back to us: no telemetry, no update checks, no licence server.
 
 Whoever runs an instance is the **controller** of the data in it. For your own privacy notice, the
-cookies an instance sets are in [ADR-0012](adr/0012-privacy-and-data-protection.md) §1, what it stores
-and for how long in §2 and §5, and who receives data in §8. An instance connects out to three parties
-only: your SMTP provider, the browser push services your members' devices use, and Have I Been Pwned
-for the breached-password check (`BREACHED_PASSWORD_CHECK`), which gets the first five characters of a
-password's hash. Set `PRIVACY_URL` to your notice's address, and the app links to it. Heads are asked
-to pass that link on to people they add, who may have no account, so give your notice a section for
-them: "If someone added you".
+cookies that stay on a device are in [ADR-0012](adr/0012-privacy-and-data-protection.md) §1. Opening a
+link from the app, or a step of signing in or adding a passkey, sets one more for a short time, 7 days
+at most: §1 lists those too. What an instance stores and for how long is in §2 and §5, and who
+receives data in §8. An instance connects out to three parties only: your SMTP provider, the browser
+push services your members' devices use, and Have I Been Pwned for the breached-password check
+(`BREACHED_PASSWORD_CHECK`), which gets the first five characters of a password's hash. Set
+`PRIVACY_URL` to your notice's address, and the app links to it. Heads are asked to pass that link on
+to people they add, who may have no account, so give your notice a section for them: "If someone added
+you".
 
 If you publish an accessibility statement for your instance, set `ACCESSIBILITY_URL` to its address,
 and the sign-in page and the account page link to it.
