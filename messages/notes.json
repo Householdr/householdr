@@ -8793,5 +8793,9 @@
   "way-in.no-script": {
     "note": "Shown only with JavaScript off, when creating an account.",
     "needsReview": ["nl"]
+  },
+  "way-in.later": {
+    "note": "When creating an account with a password was tried too often from one link.",
+    "needsReview": ["nl"]
   }
 }

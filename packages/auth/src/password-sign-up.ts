@@ -1,7 +1,8 @@
 import type { Logger } from '@householdr/application';
 import type { BreachCheck } from '@householdr/adapters';
-import { credentials, type Transaction } from '@householdr/db';
+import { countAllowed, credentials, type Transaction } from '@householdr/db';
 import { authWithin } from './auth';
+import { isCommonPassword } from './common-passwords';
 import { cookiesFrom, type Cookie } from './cookies';
 import { rememberBrowser } from './known-browsers';
 import { signUpLinkId } from './links';
@@ -22,13 +23,18 @@ export interface PasswordSignUpContext extends PasskeySignUpContext {
   logger: Logger;
 }
 
+/** Accounts created with a password from one sign-up link: 10 an hour (ADR-0017 §5, clarification). */
+const perLink = { max: 10, window: Temporal.Duration.from({ hours: 1 }) };
+
 type CreateAccountResult =
   /** Created and signed in: the new session's cookie, and its recovery codes, shown this once. */
   | { ok: true; cookies: Cookie[]; recoveryCodes: string[] }
   /** As for a passkey (`createAccountWithPasskey`): one answer, whatever the reason. */
   | { ok: false; error: 'expired' }
   /** Among the most used passwords, or in a known breach (ADR-0010 §2). */
-  | { ok: false; error: 'breached' };
+  | { ok: false; error: 'breached' }
+  /** Too many tries with this link this hour (ADR-0017 §5, clarification). */
+  | { ok: false; error: 'wait' };
 
 /**
  * Creates an account from the sign-up link of `token` with a password, the alternative to a passkey
@@ -47,6 +53,13 @@ export async function createAccountWithPassword(
   joined: (tx: Transaction, accountId: string) => Promise<void>,
 ): Promise<CreateAccountResult> {
   if (!token || token.length > 256) return { ok: false, error: 'expired' };
+  if (isCommonPassword(password)) return { ok: false, error: 'breached' };
+  // Counted whether or not it succeeds, and before anything slow.
+  const tries = [{ key: context.counterKey('sign-ups:link', token), ...perLink }];
+  const now = context.clock.now();
+  if (!(await context.db.transaction((tx) => countAllowed(tx, tries, now)))) {
+    return { ok: false, error: 'wait' };
+  }
   if (await passwordBreached(context, password)) return { ok: false, error: 'breached' };
   const id = crypto.randomUUID();
   const hash = await (await context.auth.$context).password.hash(password);

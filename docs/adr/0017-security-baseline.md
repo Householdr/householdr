@@ -219,6 +219,15 @@ A CSP violation during end-to-end tests fails the test (§10).
   > |---|---|
   > | Invitation links for a co-guardian | 20 per account per day |
 
+  > **Clarification (2026-12-29):** creating an account with a password
+  > ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §1) gets its value:
+  >
+  > | What | Limit |
+  > |---|---|
+  > | Accounts created with a password | 10 per sign-up link per hour |
+  >
+  > Over it, the screen says to try again later.
+
 - **No user-written text goes into e-mails** to other people: an invitation e-mail says who invited
   you to which household and nothing more. That keeps our sending domain from carrying someone else's
   phishing message.

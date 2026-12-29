@@ -2970,5 +2970,6 @@
   "way-in.passkey-instead": "Use a passkey instead",
   "way-in.password-intro": "You’ll sign in with your e-mail address and a password.",
   "way-in.password": "Choose a password",
-  "way-in.no-script": "This browser has JavaScript turned off, and a passkey needs it. So choose a password. You can add a passkey later, on the security page."
+  "way-in.no-script": "This browser has JavaScript turned off, and a passkey needs it. So choose a password. You can add a passkey later, on the security page.",
+  "way-in.later": "You tried this many times in a short time. Try again later."
 }

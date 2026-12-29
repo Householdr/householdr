@@ -2970,5 +2970,6 @@
   "way-in.passkey-instead": "Liever een passkey gebruiken",
   "way-in.password-intro": "Je logt in met je e-mailadres en een wachtwoord.",
   "way-in.password": "Kies een wachtwoord",
-  "way-in.no-script": "JavaScript staat uit in deze browser, en een passkey werkt alleen met JavaScript. Kies daarom een wachtwoord. Je kunt later een passkey toevoegen op de beveiligingspagina."
+  "way-in.no-script": "JavaScript staat uit in deze browser, en een passkey werkt alleen met JavaScript. Kies daarom een wachtwoord. Je kunt later een passkey toevoegen op de beveiligingspagina.",
+  "way-in.later": "Je hebt dit in korte tijd vaak geprobeerd. Probeer het later opnieuw."
 }

@@ -90,7 +90,8 @@ export const actions = {
       const { fields, password } =
         result.error === 'invalid' ? result : { fields: [], password: undefined };
       const refused = { error: result.error, fields, password, values };
-      return fail(result.error === 'invalid' ? 400 : 410, { refused });
+      const status = { invalid: 400, wait: 429, expired: 410, invitation: 410 }[result.error];
+      return fail(status, { refused });
     }
     await startSession({ cookies, locals }, context, result.cookies, client);
     // Whoever this browser was signed in to is not who joined, as the page that follows would say.
