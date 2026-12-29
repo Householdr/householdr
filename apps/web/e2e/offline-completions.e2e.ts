@@ -929,6 +929,39 @@ test.describe('over a bad connection', () => {
     await expectAccessible(page, 'an undo without an answer');
   });
 
+  test('an undo without an answer stays said while the plan loads for something else', async ({
+    page,
+    context,
+  }) => {
+    await page.clock.install();
+    await open(page, plan());
+    await box(page, 'Dishes').click();
+    await expect(itemOf(page, 'Dishes')).toContainText('Done today');
+    await leaveLists(page);
+    const works = await hang(page, '**/plan?/undo');
+    const sent = page.waitForRequest('**/plan?/undo');
+    await box(page, 'Dishes').press('Enter');
+    await sent;
+
+    // Something else changes meanwhile, which the plan shows only once the undo is given up.
+    const other = await context.newPage();
+    await other.goto(plan());
+    await box(other, 'Vacuum').click();
+    await expect(itemOf(other, 'Vacuum')).toContainText('Done today');
+    await page.clock.runFor(16_000);
+    await expect(itemOf(page, 'Vacuum')).toContainText('Done today');
+    const said = page.getByRole('region', { name: 'That may not have gone through' });
+    await expect(said).toContainText('No answer came.');
+    await expect(said).toBeFocused();
+    await expect(box(page, 'Dishes')).toBeChecked();
+
+    // Once the plan shows that it is open again, there is nothing left to warn of.
+    works();
+    await box(other, 'Dishes').click();
+    await expect(box(page, 'Dishes')).not.toBeChecked();
+    await expect(said).toHaveCount(0);
+  });
+
   test('taking back what may have been sent doesn’t say that it is open again', async ({
     page,
   }) => {
