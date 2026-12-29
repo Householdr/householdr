@@ -29,8 +29,9 @@
 
   let row: HTMLDetailsElement;
   $effect(() => {
-    void page.form;
-    if (open) row.open = true;
+    // Every answer is another object, so this runs again for each.
+    const { form } = page;
+    if (open && form !== undefined) row.open = true;
   });
 </script>
 
