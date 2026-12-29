@@ -408,7 +408,7 @@ test('a page whose stream is gone stays as it is, and loads again once the strea
   await page.route('**/__data.json*', (route) => (isUp ? route.continue() : route.abort()));
   await page.goto(`/households/${id}/plan`);
   await mark(page);
-  const summary = page.getByText('Someone else?', { exact: true });
+  const summary = page.locator('summary[id$="-choices"]');
   await summary.click();
   await page.getByText('Done together, or by someone else?').click();
   open();
@@ -591,7 +591,7 @@ test('a page without a connection stays as it is, and loads again once it is bac
   await openLive(page, `/households/${id}/plan`);
   await first;
   await mark(page);
-  const summary = itemOf(page, 'Dishes').getByText('Someone else?', { exact: true });
+  const summary = itemOf(page, 'Dishes').locator('summary[id$="-choices"]');
   await summary.click();
   await itemOf(page, 'Dishes').getByText('Done together, or by someone else?').click();
 
@@ -920,7 +920,7 @@ test('a page whose stream is refused for good loads once more, after what is ope
   const again = page.waitForResponse('**/plan/__data.json*');
   await page.goto(`/households/${id}/plan`);
   await (await again).finished();
-  const summary = page.getByText('Someone else?', { exact: true });
+  const summary = page.locator('summary[id$="-choices"]');
   await summary.click();
   await page.getByText('Done together, or by someone else?').click();
 

@@ -2386,12 +2386,40 @@
     "note": "Browser tab title of the plan's page. {household} is the household's name.",
     "needsReview": ["nl"]
   },
-  "plan.intro": {
-    "note": "Introduces the plan's page (ADR-0007 §5: each assignment says why it went to them).",
+  "plan.group-today": {
+    "note": "Heading, in the reader's own tasks of this week's plan, of what is for today, still open from earlier days, or can wait (ADR-0049 §3).",
     "needsReview": ["nl"]
   },
-  "plan.intro-alone": {
-    "note": "As plan.intro, for someone who lives alone, with nobody to divide tasks with (ADR-0036 §2).",
+  "plan.group-later": {
+    "note": "Heading, in the reader's own tasks of this week's plan, of what is for a later day.",
+    "needsReview": ["nl"]
+  },
+  "plan.group-done": {
+    "note": "What opens, below the reader's own open tasks, those that are done, with how many (plan.list-tasks).",
+    "needsReview": ["nl"]
+  },
+  "plan.group-others": {
+    "note": "Heading, in the plan, of the lists of the other members.",
+    "needsReview": ["nl"]
+  },
+  "plan.by-day": {
+    "note": "Under a task that can wait: the last day to do it, such as “Sunday”, or “Sunday 3 January” in a longer week.",
+    "needsReview": ["nl"]
+  },
+  "plan.by-end-of-today": {
+    "note": "As plan.by-day, when that is today.",
+    "needsReview": ["nl"]
+  },
+  "plan.from-day": {
+    "note": "Under a task still open from an earlier day of this week, such as “Monday”: which day it was planned for. Not that it starts then.",
+    "needsReview": ["nl"]
+  },
+  "plan.all-done": {
+    "note": "Above the reader's own tasks once all of them are done, as a friendly word.",
+    "needsReview": ["nl"]
+  },
+  "plan.nothing-for-you": {
+    "note": "Instead of the reader's own tasks when this week's plan has none for them.",
     "needsReview": ["nl"]
   },
   "plan.none": {
@@ -2426,10 +2454,6 @@
     "note": "When a head publishes a draft that is gone, as for a week the household is now away all of.",
     "needsReview": ["nl"]
   },
-  "plan.day": {
-    "note": "Label, in a task of the plan, of the day it is planned for.",
-    "needsReview": ["nl"]
-  },
   "plan.next-draft": {
     "note": "Link at the top of the plan, for heads, to next week's draft further down, while it waits to be published (ADR-0006 §2).",
     "needsReview": ["nl"]
@@ -2440,10 +2464,6 @@
   },
   "plan.any-day-next-week": {
     "note": "In next week's plan, instead of a day, for a task from an earlier week that can be done any day of that one.",
-    "needsReview": ["nl"]
-  },
-  "plan.points-label": {
-    "note": "Label, in the reader's own tasks, of the points the task costs them (ADR-0001 §5).",
     "needsReview": ["nl"]
   },
   "plan.why": {
@@ -2746,24 +2766,12 @@
     "note": "What screen readers call the Undo button: it starts with plan.undo, then names the task and its day (weekday, day and month), so each button on the page has a name of its own.",
     "needsReview": ["nl"]
   },
-  "plan.done-button": {
-    "note": "Visible text next to the box at the end of the reader's own task in this week's plan, which ticks it done with one tap and unticks it to undo it (ADR-0006 §4). Short, as it says the reader did it.",
-    "needsReview": ["nl"]
-  },
   "plan.done-label": {
     "note": "What screen readers call the box on the reader's own task, ticked or not: it starts with plan.done-button, then names the task and its day (weekday, day and month).",
     "needsReview": ["nl"]
   },
   "plan.done-with-others": {
     "note": "Opens a choice of who did the reader's own task: with others, or someone else instead of them (ADR-0006 §4).",
-    "needsReview": ["nl"]
-  },
-  "plan.someone-else": {
-    "note": "Under a task of the reader's own in the plan: opens what involves someone else: who did it (plan.done-with-others, plan.mark-done), moving it to someone (plan.move) and offering it in a swap (plan.swap).",
-    "needsReview": ["nl"]
-  },
-  "plan.choose-who": {
-    "note": "As plan.someone-else, under a task of someone else's or that nobody has.",
     "needsReview": ["nl"]
   },
   "plan.mark-done": {
@@ -4380,10 +4388,6 @@
   },
   "task.remove-one-off-intro": {
     "note": "On the page that confirms removing a one-off task: removing it is logged for the whole household (ADR-0018 §5, clarification).",
-    "needsReview": ["nl"]
-  },
-  "plan.times-label": {
-    "note": "The plan page: label of a task's set times (ADR-0004 §4), which everyone sees (ADR-0018 §3).",
     "needsReview": ["nl"]
   },
   "plan.times": {

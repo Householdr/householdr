@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
-import { unfold } from './plan';
+import { toggleChoices, unfold } from './plan';
 
 // A head drags a task of a draft to another member with a mouse, which sends the form “Move to
 // someone else” (ADR-0006 §2, ADR-0011 §6, UI-11). `plans.e2e.ts` tests that form itself. A phone
@@ -232,6 +232,7 @@ test.describe('a draft with Robin, a head, and Alex', () => {
     await page.bringToFront();
     await holdOver(page, tasksOf(page, 'Robin (you)'), listOf(page, 'Alex'));
     const theirs = tasksOf(elsewhere, 'Robin (you)');
+    await toggleChoices(theirs);
     await theirs.getByText('Move to someone else').click();
     await theirs.getByRole('radio', { name: 'Alex' }).check();
     await theirs.getByRole('button', { name: /^Move/ }).click();

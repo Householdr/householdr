@@ -199,6 +199,7 @@ test('of two members marking a task done at once, the second is told who did it 
     await unfold(robins);
     const seen = robins.getByRole('listitem').first();
     // A disclosure's summary has no role of its own to find it by (TEST-3).
+    await toggleChoices(seen);
     await seen.getByText('Someone did it?', { exact: true }).click();
     const who = seen.getByRole('group', { name: 'Who did it?' });
     await who.getByRole('checkbox', { name: 'Robin' }).uncheck();
@@ -299,13 +300,13 @@ test('what next week’s draft takes over is still this week’s to do, and done
   await expect(tasks).not.toHaveCount(0);
   await expect(week.getByRole('checkbox', { name: /^Done: / })).toHaveCount(await tasks.count());
   const carried = next.getByRole('listitem').filter({ hasText: 'Windows' });
-  await expect(carried).toContainText('Points');
+  await expect(carried).toContainText(/\d+ points?/);
 
   await week.getByRole('checkbox', { name: /^Done: Windows, / }).click();
   await expect(week.getByRole('status')).toHaveText(markedDone('Windows'));
   // Next week shows it done, and as no work of its own there.
   await expect(carried).toContainText(new RegExp(`Done today at ${time} by you\\.`));
-  await expect(carried).not.toContainText('Points');
+  await expect(carried).not.toContainText(/\d+ points?/);
   await expect(carried.getByRole('checkbox', { name: /^Done: Windows, / })).toBeChecked();
   await expect(next.getByRole('listitem').filter({ hasText: 'Dishes' }).first()).toContainText(
     'Points',

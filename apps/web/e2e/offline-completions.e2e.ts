@@ -218,6 +218,7 @@ test('two tasks of the same name that someone else did are both said', async ({
     await unfold(week.getByRole('region', { name: 'Robin' }));
     for (const done of [1, 2]) {
       const open = itemOf(other, 'Dishes').filter({ hasText: 'Someone did it?' }).first();
+      await toggleChoices(open);
       await open.getByText('Someone did it?').click();
       await open.getByRole('checkbox', { name: 'Robin' }).uncheck();
       await open.getByRole('checkbox', { name: 'Alex (you)' }).check();
@@ -499,12 +500,14 @@ test('undoing what someone else had done keeps the focus at the task (UI-7)', as
     );
     const dishes = itemOf(other, 'Dishes');
     await device.setOffline(true);
+    await toggleChoices(dishes);
     await dishes.getByText('Someone did it?').click();
     await dishes.getByRole('checkbox', { name: 'Robin' }).uncheck();
     await dishes.getByRole('checkbox', { name: 'Alex (you)' }).check();
     await dishes.getByRole('button', { name: /^Mark as done: Dishes, / }).click();
     await expect(dishes).toContainText(waits);
     // An open choice keeps live updates from loading the plan (ADR-0019 §3).
+    await toggleChoices(itemOf(other, 'Vacuum'));
     await itemOf(other, 'Vacuum').getByText('Someone did it?').click();
 
     await signIn(page, account, `/households/${id}`);

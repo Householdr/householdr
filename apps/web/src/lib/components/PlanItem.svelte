@@ -1,22 +1,27 @@
 <script lang="ts">
   import type { SubmitFunction } from '$app/forms';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
+  import Icon from '#lib/components/Icon.svelte';
+  import RowFace from '#lib/components/RowFace.svelte';
   import { Label } from '#lib/components/ui/label/index.js';
   import { NativeSelect, NativeSelectOption } from '#lib/components/ui/native-select/index.js';
   import PastDay from '#lib/components/PastDay.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { enhance } from '#lib/enhance.js';
   import type { ShownItem } from '#lib/hooks/use-plan.svelte.js';
+  import caretDown from '#lib/icons/caret-down.js';
+  import caretRight from '#lib/icons/caret-right.js';
   import { m } from '#lib/paraglide/messages.js';
   import type { Attachment } from 'svelte/attachments';
 
   /**
-   * A task in a week's plan: its day, its points for the reader, and why (ADR-0007 §5); once done,
-   * by whom, on which day, whether it waits for approval, and undoing it. The reader's own task has a
-   * box at the end of its name that ticks it done with one tap, or unticks it to undo it. What else
-   * can be done with it is folded, in one part when there is more than one: choosing who did it
-   * (ADR-0006 §4), giving it to someone else, for a head (ADR-0006 §2–§3), and offering it in a swap
-   * (ADR-0002 §5). In a draft, a head can drag it by its dots too.
+   * A task in a week's plan, on two short lines: its name, and when it is and its points for the
+   * reader. The reader's own has a box in front that ticks it done with one tap, or unticks it to undo
+   * it. It opens in place for why it went to whoever has it (ADR-0007 §5) and for what else can be done
+   * with it, one form at a time (ADR-0049 §3): choosing who did it (ADR-0006 §4), giving it to someone
+   * else, for a head (ADR-0006 §2–§3), and offering it in a swap (ADR-0002 §5). What someone has to
+   * know stays in sight under it, such as who did it, or that it isn't sent yet. In a draft, a head can
+   * drag it by its dots too.
    */
   let {
     item,
@@ -24,6 +29,7 @@
     takeBack,
     skipFeedback,
     handle,
+    whyInSight = false,
   }: {
     item: ShownItem;
     /**
@@ -37,6 +43,8 @@
     skipFeedback?: (completion: string, ...targets: string[]) => void;
     /** What makes the dots drag it, while it can be dragged. */
     handle?: Attachment<HTMLElement> | undefined;
+    /** Whether its reason is something to act on, as of a task nobody has, and so never folded. */
+    whyInSight?: boolean;
   } = $props();
 
   const { key } = $derived(item);
@@ -47,17 +55,16 @@
   const moveWarning = $derived(Boolean(item.move?.warning));
   let moving = $derived(moveWarning);
   const { complete, move, swap } = $derived(item);
-  /** Whether there is more than one such choice, so that they are folded together. */
-  const several = $derived([complete, move, swap].filter(Boolean).length > 1);
-  // Once done it is gone, so it is closed again when that is undone.
-  let opened = $derived(several && (choiceProblem || moveWarning));
-  /** What opens them, whichever there are. */
-  const choices = $derived([
-    `${key}-choices`,
-    `${key}-summary`,
-    `${key}-move-summary`,
-    `${key}-swap-summary`,
-  ]);
+  /** Whether it has anything to open: alone, a task has neither a reason nor a choice. */
+  const opens = $derived(
+    Boolean((item.why && !whyInSight) || (submit && (complete ?? move ?? swap))),
+  );
+  // Once done its choices are gone, so it is closed again when that is undone.
+  let opened = $derived(choiceProblem || moveWarning);
+  /** What its choices share, so that opening one closes the others; not while one has a problem. */
+  const oneAtATime = $derived(choiceProblem || moveWarning ? undefined : `${key}-choice`);
+  /** What opens them. */
+  const choices = $derived([`${key}-choices`]);
   /** Once it is done: the box, Undo, or what says who did it. Once undone: the box, or the choices. */
   const afterDone = $derived([`${key}-check`, `${key}-undo`, `${key}-done`]);
   const afterUndo = $derived([`${key}-check`, ...choices]);
@@ -67,129 +74,146 @@
   const afterSwap = $derived([`${key}-offered`, ...choices]);
 </script>
 
-<li class="@container flex flex-col px-4 pt-2 pb-1">
-  <!-- Side by side only where there is room: with large text on a small screen, the button goes below
-       the name (UI-16). -->
-  <div
-    class="flex flex-col @min-[14rem]:flex-row @min-[14rem]:items-start @min-[14rem]:justify-between @min-[14rem]:gap-3"
-  >
-    <div class="flex min-w-0 flex-col">
-      <span class="font-medium wrap-break-word">{item.task}</span>
-      <!-- On one line where they fit; each says what it is without its label. -->
-      <dl class="flex flex-wrap gap-x-3 text-sm">
-        <div>
-          <dt class="sr-only">{m['plan.day']()}</dt>
-          <dd>
-            {#if item.anyDay}
-              {item.day}
-            {:else}
-              <time datetime={item.date}>{item.day}</time>
-              {#if !item.times}{@render today()}{/if}
-            {/if}
-          </dd>
-        </div>
-        {#if item.times}
-          <!-- Set times, which everyone sees (ADR-0004 §4, ADR-0018 §3). -->
-          <div>
-            <dt class="sr-only">{m['plan.times-label']()}</dt>
-            <dd>
-              {m['plan.times'](item.times)}
-              {@render today()}
-            </dd>
-          </div>
-        {/if}
-        {#if item.points !== null}
-          <div>
-            <dt class="sr-only">{m['plan.points-label']()}</dt>
-            <dd>{item.points}</dd>
-          </div>
-        {/if}
-      </dl>
-    </div>
-    {#if item.check && submit}
-      {@const check = item.check}
-      <form
-        method="POST"
-        action={check.action === 'undo' ? '?/undo' : check.doer ? '?/completeBy' : '?/complete'}
-        data-send-anyway={check.action === 'undo' ? undefined : ''}
-        use:enhance={submit(...(check.action === 'undo' ? afterUndo : afterDone))}
+<li data-row class="@container/row flex items-start gap-x-2">
+  {#if item.check && submit}
+    {@const check = item.check}
+    <form
+      method="POST"
+      action={check.action === 'undo' ? '?/undo' : check.doer ? '?/completeBy' : '?/complete'}
+      data-send-anyway={check.action === 'undo' ? undefined : ''}
+      use:enhance={submit(...(check.action === 'undo' ? afterUndo : afterDone))}
+      class="-ms-3"
+    >
+      <input type="hidden" name="occurrence" value={item.occurrence} />
+      {#if check.completion}
+        <input type="hidden" name="completion" value={check.completion} />
+      {:else if check.doer}
+        <input type="hidden" name="doer" value={check.doer} />
+      {/if}
+      <!--
+        A button announced as a checkbox, as a native one can't send its form without JavaScript
+        (CODE-13, UI-5). As high as the row's two lines, for a thumb (UI-8). Disabled when the reader
+        may not undo it.
+      -->
+      <button
+        id="{key}-check"
+        type="submit"
+        role="checkbox"
+        aria-checked={check.checked}
+        aria-label={check.label}
+        disabled={check.action === null}
+        class="flex h-14 w-12 cursor-pointer items-center justify-center rounded-md focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-hidden disabled:cursor-default disabled:opacity-70"
       >
-        <input type="hidden" name="occurrence" value={item.occurrence} />
-        {#if check.completion}
-          <input type="hidden" name="completion" value={check.completion} />
-        {:else if check.doer}
-          <input type="hidden" name="doer" value={check.doer} />
-        {/if}
-        <!--
-          A button announced as a checkbox, as a native one can't send its form without JavaScript
-          (CODE-13, UI-5); its visible "Done" starts its name (UI-10). At the end of the line, the
-          left in a right-to-left language (UI-17), and 44 px square at least (UI-8). Disabled when
-          the reader may not undo it.
-        -->
-        <button
-          id="{key}-check"
-          type="submit"
-          role="checkbox"
-          aria-checked={check.checked}
-          aria-label={check.label}
-          disabled={check.action === null}
-          class="-ms-2 flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center gap-2 rounded-md px-2 text-sm focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-hidden disabled:cursor-default disabled:opacity-70 @min-[14rem]:ms-0 @min-[14rem]:-me-2"
+        <span
+          aria-hidden="true"
+          class={[
+            'flex size-6 items-center justify-center rounded-md border-2',
+            check.checked ? 'border-primary bg-primary text-primary-foreground' : 'border-input',
+          ]}
         >
-          {m['plan.done-button']()}
-          <span
-            aria-hidden="true"
-            class={[
-              'flex size-5 items-center justify-center rounded border-2',
-              check.checked ? 'border-primary bg-primary text-primary-foreground' : 'border-input',
-            ]}
-          >
-            {#if check.checked}
-              <svg
-                viewBox="0 0 16 16"
-                class="size-3.5"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2.5"
-              >
-                <path d="M3 8.5l3.5 3.5L13 4.5" stroke-linecap="round" stroke-linejoin="round" />
-              </svg>
-            {/if}
-          </span>
-        </button>
-      </form>
+          {#if check.checked}
+            <svg
+              viewBox="0 0 16 16"
+              class="size-4"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.5"
+            >
+              <path d="M3 8.5l3.5 3.5L13 4.5" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          {/if}
+        </span>
+      </button>
+    </form>
+  {/if}
+
+  <div class="flex min-w-0 grow flex-col">
+    {#if opens}
+      <details bind:open={opened} data-list class="group/opening">
+        <summary
+          id="{key}-choices"
+          class="group/row flex min-h-14 cursor-pointer list-none items-center gap-3 rounded-md py-2 [&::-webkit-details-marker]:hidden"
+        >
+          {@render face()}
+          <Icon
+            path={caretDown}
+            class="size-4 text-muted-foreground group-open/opening:rotate-180"
+          />
+        </summary>
+        <div class="flex flex-col gap-1 pb-3">
+          {#if item.why && !whyInSight}
+            <p class="text-sm wrap-break-word">
+              <span class="sr-only">{m['plan.why']()}</span>
+              {item.why}
+            </p>
+          {/if}
+          {#if submit && (complete ?? move ?? swap)}
+            <div class="flex flex-col print:hidden">{@render folded(submit)}</div>
+          {/if}
+        </div>
+      </details>
+    {:else}
+      <div class="flex min-h-14 items-center py-2">{@render face()}</div>
     {/if}
-    {#if handle}
-      <!-- For a mouse only; every other way in is “Move to someone else” below (UI-7, UI-11). -->
-      <span
-        {@attach handle}
-        draggable="true"
-        aria-hidden="true"
-        data-drag
-        class="-ms-3 flex size-11 shrink-0 cursor-grab items-center justify-center text-muted-foreground @min-[14rem]:ms-0 @min-[14rem]:-me-2"
-      >
-        <svg viewBox="0 0 16 16" class="size-5" fill="currentColor">
-          {#each [4, 8, 12] as y (y)}
-            <circle cx="5.5" cy={y} r="1.25" />
-            <circle cx="10.5" cy={y} r="1.25" />
-          {/each}
-        </svg>
-      </span>
+
+    {#if (whyInSight && item.why) || item.over || item.done || item.waiting || item.feedback || item.offered}
+      <div class="flex flex-col gap-1 pb-3">{@render inSight()}</div>
     {/if}
   </div>
-  {#if item.why}
-    <p class="pb-1 text-sm wrap-break-word text-muted-foreground">
+
+  {#if handle}
+    <!-- For a mouse only; every other way in is “Move to someone else” in the row (UI-7, UI-11). -->
+    <span
+      {@attach handle}
+      draggable="true"
+      aria-hidden="true"
+      data-drag
+      class="-me-3 flex h-14 w-11 shrink-0 cursor-grab items-center justify-center text-muted-foreground"
+    >
+      <svg viewBox="0 0 16 16" class="size-5" fill="currentColor">
+        {#each [4, 8, 12] as y (y)}
+          <circle cx="5.5" cy={y} r="1.25" />
+          <circle cx="10.5" cy={y} r="1.25" />
+        {/each}
+      </svg>
+    </span>
+  {/if}
+</li>
+
+{#snippet face()}
+  <RowFace
+    text={item.task}
+    detail={item.by || item.when || item.today || item.points ? detail : undefined}
+  />
+{/snippet}
+
+{#snippet detail()}
+  <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
+    {#if item.by}
+      <span class="rounded-sm bg-accent px-1.5 text-accent-foreground">{item.by}</span>
+    {/if}
+    {#if item.when}<span>{item.when}</span>{/if}
+    {#if item.today}
+      <strong class="rounded-sm border px-1.5 text-foreground">{m['past.today']()}</strong>
+    {/if}
+    {#if item.points}<span>{item.points}</span>{/if}
+  </span>
+{/snippet}
+
+{#snippet inSight()}
+  {#if whyInSight && item.why}
+    <p class="text-sm wrap-break-word">
       <span class="sr-only">{m['plan.why']()}</span>
       {item.why}
     </p>
   {/if}
-
   {#if item.over}
-    <p class="pb-1 text-sm wrap-break-word">{item.over}</p>
+    <p class="text-sm wrap-break-word">{item.over}</p>
   {/if}
 
   {#if item.done}
     <!-- The day only for others, the time too for those it credits (ADR-0018 §3). -->
-    <p id="{key}-done" tabindex="-1" class="font-medium wrap-break-word">
+    <p id="{key}-done" tabindex="-1" class="text-sm wrap-break-word">
       {item.done.said.before}<PastDay {...item.done.said.day} />{item.done.said.after}
     </p>
     {#if item.done.loggedBy}
@@ -268,43 +292,19 @@
   {#if item.offered}
     <p id="{key}-offered" tabindex="-1" class="font-medium wrap-break-word">{item.offered}</p>
   {/if}
-
-  {#if submit && several}
-    <details bind:open={opened} class="print:hidden">
-      <summary id="{key}-choices" class="min-h-11 cursor-pointer py-3 text-sm wrap-break-word">
-        {item.choices}
-      </summary>
-      <div class="flex flex-col ps-3">
-        {@render folded(submit)}
-      </div>
-    </details>
-  {:else if submit}
-    <div class="print:hidden">
-      {@render folded(submit)}
-    </div>
-  {/if}
-</li>
-
-{#snippet today()}
-  {#if item.forToday}
-    <strong class="rounded border px-1.5">{m['past.today']()}</strong>
-  {/if}
 {/snippet}
 
 {#snippet folded(submit: (...targets: string[]) => SubmitFunction)}
   {#if complete}
     <!-- Open when the choice needs changing, so the problem shows next to it (UI-10). -->
-    <details bind:open={choosing}>
-      <!-- Its own marker shows it opens, not leaves, and the padding makes it 44 px high (UI-8). -->
-      <summary id="{key}-summary" class="min-h-11 cursor-pointer py-3 text-sm wrap-break-word">
-        {complete.summary}
-      </summary>
+    <details bind:open={choosing} name={oneAtATime} class="group/choice">
+      {@render opener(complete.summary)}
       <form
         method="POST"
         action="?/completeBy"
         data-send-anyway
         use:enhance={submit(...afterDone)}
-        class="flex flex-col gap-4 pt-2"
+        class="flex flex-col gap-4 pt-2 pb-4"
       >
         <input type="hidden" name="occurrence" value={item.occurrence} />
         <fieldset
@@ -329,7 +329,7 @@
             </label>
           {/each}
         </fieldset>
-        <Button type="submit" variant="outline" class="w-full" aria-label={complete.label}>
+        <Button type="submit" variant="outline" class="wide-on-phone" aria-label={complete.label}>
           {m['plan.mark-done-button']()}
         </Button>
       </form>
@@ -339,11 +339,8 @@
   {#if move}
     {@const { warning } = move}
     <!-- Open with the warning, so going ahead is next to it (UI-10). -->
-    <details bind:open={moving}>
-      <!-- Its own marker shows it opens, not leaves, and the padding makes it 44 px high (UI-8). -->
-      <summary id="{key}-move-summary" class="min-h-11 cursor-pointer py-3 text-sm wrap-break-word">
-        {m['plan.move']()}
-      </summary>
+    <details bind:open={moving} name={oneAtATime} class="group/choice">
+      {@render opener(m['plan.move']())}
       {#if warning}
         <!-- A form of its own, so another choice below is checked again (ADR-0001 §7). -->
         <form
@@ -362,7 +359,7 @@
             id="{key}-move-anyway"
             type="submit"
             variant="outline"
-            class="w-full"
+            class="wide-on-phone"
             aria-label={warning.label}
             aria-describedby="{key}-move-warning"
           >
@@ -376,7 +373,7 @@
         action="?/move"
         data-move
         use:enhance={submit(...afterMove)}
-        class="flex flex-col gap-4 pt-2"
+        class="flex flex-col gap-4 pt-2 pb-4"
       >
         <input type="hidden" name="occurrence" value={item.occurrence} />
         <input type="hidden" name="assignment" value={item.id} />
@@ -398,7 +395,7 @@
             </label>
           {/each}
         </fieldset>
-        <Button type="submit" variant="outline" class="w-full" aria-label={move.label}>
+        <Button type="submit" variant="outline" class="wide-on-phone" aria-label={move.label}>
           {m['plan.move-button']()}
         </Button>
       </form>
@@ -406,17 +403,14 @@
   {/if}
 
   {#if swap}
-    <details>
-      <!-- Its own marker shows it opens, not leaves, and the padding makes it 44 px high (UI-8). -->
-      <summary id="{key}-swap-summary" class="min-h-11 cursor-pointer py-3 text-sm wrap-break-word">
-        {m['plan.swap']()}
-      </summary>
+    <details name={oneAtATime} class="group/choice">
+      {@render opener(m['plan.swap']())}
       <!-- Without JavaScript, the page that answers opens at the task, once it is offered. -->
       <form
         method="POST"
         action="?/propose#{key}-offered"
         use:enhance={submit(...afterSwap)}
-        class="flex flex-col gap-4 pt-2"
+        class="flex flex-col gap-4 pt-2 pb-4"
       >
         <input type="hidden" name="occurrence" value={item.occurrence} />
         <input type="hidden" name="give" value={item.id} />
@@ -433,10 +427,22 @@
             {/each}
           </NativeSelect>
         </div>
-        <Button type="submit" variant="outline" class="w-full" aria-label={swap.label}>
+        <Button type="submit" variant="outline" class="wide-on-phone" aria-label={swap.label}>
           {m['plan.swap-button']()}
         </Button>
       </form>
     </details>
   {/if}
+{/snippet}
+
+{#snippet opener(text: string)}
+  <summary
+    class="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-medium wrap-break-word text-link [&::-webkit-details-marker]:hidden"
+  >
+    <Icon
+      path={caretRight}
+      class="size-4 group-open/choice:rotate-90 rtl:-scale-x-100 rtl:group-open/choice:-rotate-90"
+    />
+    <span class="min-w-0 hover:underline">{text}</span>
+  </summary>
 {/snippet}
