@@ -227,6 +227,11 @@ Children get a simpler version of the same story.
 > that it stays reachable from the household's page. Nothing is stored about who has seen it. The
 > point on iPhones and iPads shows only where the instance offers push notifications.
 
+> **Clarification (2026-12-29):** each point is a section that opens, so the page is short: the first is
+> open, and the others show their title. A link can lead into a section, and on paper all of them are
+> open. The link to the privacy policy is never folded away
+> ([ADR-0012](0012-privacy-and-data-protection.md) §9).
+
 ### 6. The template catalogue
 
 - Global, curated, and localised. Each template carries its name and description in every maintained
