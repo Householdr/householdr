@@ -15,8 +15,9 @@ function aboutData(about: NotificationAbout): NotificationAbout<string, string> 
     case 'deletion.started':
     case 'deletion.restored':
     case 'completion.waiting':
-    case 'daily.overview':
       return about;
+    case 'daily.overview':
+      return { ...about, later: about.later && { ...about.later, by: about.later.by.toString() } };
     case 'reminder.due':
       return {
         ...about,

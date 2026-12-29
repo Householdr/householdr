@@ -30,7 +30,7 @@ import { isSinceUnlinked } from '../households/account-link';
 import { byShownName, named, shownName, type Named } from '../households/former-members';
 import { onlyMemberOf } from '../households/household-of-one';
 import type { HouseholdContext } from '../households/membership';
-import { isForAnyDay, ownDaysIn } from './own-days';
+import { isForAnyDay, overviewTimes, ownDaysIn } from './own-days';
 import { planningOf } from './planning';
 import { pendingSwaps, type PendingSwap } from './swaps';
 import { byName, taskNameOf, type TaskName } from '../tasks/task-name';
@@ -302,6 +302,7 @@ export async function viewPlan(context: HouseholdContext): Promise<ViewPlanResul
               name: tasks.name,
               template: tasks.template,
               timing: tasks.timing,
+              onMiss: tasks.onMiss,
             })
             .from(assignments)
             .innerJoin(occurrences, eq(occurrences.id, assignments.occurrenceId))
@@ -398,7 +399,7 @@ export async function viewPlan(context: HouseholdContext): Promise<ViewPlanResul
         end: zoned(row.windowEnd).toInstant(),
       };
       const end = own({ task: row.task, date })?.end.toInstant() ?? window.end;
-      const counted = { id: row.id, date, setTimes: fixed ? window : null };
+      const counted = { id: row.id, ...overviewTimes(row, week, timeZone, own) };
       const member = row.memberId ?? only;
       const mayKnow =
         member === undefined ||
@@ -407,7 +408,7 @@ export async function viewPlan(context: HouseholdContext): Promise<ViewPlanResul
             can(context.member, { action: 'swaps.act', member: asMember(member) })));
       return {
         anyDay,
-        forToday: !anyDay && overviewOf([counted], today, { timeZone, away: [] }).length > 0,
+        forToday: overviewOf([counted], today, { timeZone, away: [] }).today.length > 0,
         over: row.status === 'open' && mayKnow && Temporal.Instant.compare(end, now) <= 0,
       };
     };

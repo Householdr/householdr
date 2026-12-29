@@ -6,7 +6,9 @@
   allocated (§1), that the effect a swap shows is exactly what the balance becomes (§5), and that
   balances don't sum to zero when work is skipped (Consequences), are superseded by
   [ADR-0040](0040-fair-over-many-weeks.md) §2; in §6, for a household of one, that balances are
-  visible is superseded by [ADR-0036](0036-a-household-of-one.md) §2
+  visible is superseded by [ADR-0036](0036-a-household-of-one.md) §2; in §5
+  (clarification of 2026-10-07), that only a head answers a swap for a child's profile without an
+  account is superseded by [ADR-0047](0047-a-guardian-answers-a-swap-for-their-child.md) §1
 - **Date:** 2026-10-03
 - **Deciders:** Jens
 - **Related:** [ADR-0001](0001-domain-model-and-weekly-allocation.md)

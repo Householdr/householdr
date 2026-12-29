@@ -3,7 +3,6 @@ import {
   dueReminders,
   earlyReminders,
   listedInMorning,
-  remindedInstead,
   reminderPush,
   reminderPushTimes,
   type HouseholdReminders,
@@ -415,30 +414,6 @@ describe('reminderPushTimes (ADR-0014 §4, clarification)', () => {
 
   it('gives none for someone without an account in the household', () => {
     expect(reminderPushTimes(household([bin], { members: [bob] }), 'ann', [], now)).toEqual([]);
-  });
-});
-
-describe('remindedInstead (ADR-0014 §2, clarification)', () => {
-  const head = { id: 'head', role: 'head', hasAccount: true } as const;
-  const parent = { id: 'parent', role: 'adult', hasAccount: true } as const;
-  const child = { id: 'child', role: 'child', hasAccount: false } as const;
-  const without = { hasAccount: false };
-
-  it('gives the guardians with an account, whether they are heads or not', () => {
-    const everyone = [head, parent, child];
-    expect(remindedInstead(everyone, new Set(['parent']))).toEqual(['parent']);
-    expect(remindedInstead(everyone, new Set(['parent', 'head']))).toEqual(['head', 'parent']);
-  });
-
-  it('gives the heads with an account if no guardian there has one', () => {
-    const other = { ...head, id: 'other', ...without };
-    const everyone = [head, other, parent, child];
-    expect(remindedInstead(everyone, new Set())).toEqual(['head']);
-    expect(remindedInstead(everyone, new Set(['elsewhere']))).toEqual(['head']);
-    expect(remindedInstead([head, { ...parent, ...without }, child], new Set(['parent']))).toEqual([
-      'head',
-    ]);
-    expect(remindedInstead([other, parent, child], new Set())).toEqual([]);
   });
 });
 

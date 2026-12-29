@@ -42,6 +42,7 @@ export async function householdNotifications(
     const rows = await tx
       .select({
         id: notifications.id,
+        memberId: notifications.memberId,
         kind: notifications.kind,
         at: notifications.at,
         weekStart: plans.weekStart,
@@ -49,6 +50,7 @@ export async function householdNotifications(
         swapId: notifications.swapId,
         changed: notifications.changed,
         reminded: notifications.reminded,
+        later: notifications.later,
         subjectId: notifications.subjectId,
       })
       .from(notifications)

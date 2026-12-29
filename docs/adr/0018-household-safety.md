@@ -11,7 +11,9 @@
   (clarification of 2026-12-23), that nothing is sent to a suspended account, for one suspended for
   misuse, is superseded by [ADR-0039](0039-what-our-policies-promise.md) §4; in §6, that guardians
   step back at once when a child takes their account over is superseded by
-  [ADR-0043](0043-taking-an-account-over-takes-7-days.md)
+  [ADR-0043](0043-taking-an-account-over-takes-7-days.md); in §6, that a guardian sees only what their
+  own role in the household allows is superseded, for a swap offered to their child, by
+  [ADR-0047](0047-a-guardian-answers-a-swap-for-their-child.md) §1
 - **Date:** 2026-10-04
 - **Deciders:** Jens
 - **Related:** [ADR-0001](0001-domain-model-and-weekly-allocation.md) §2 (roles),

@@ -1,11 +1,4 @@
-import {
-  assignments,
-  members,
-  notifications,
-  plans,
-  profileGuardians,
-  type Transaction,
-} from '@householdr/db';
+import { assignments, members, notifications, plans, type Transaction } from '@householdr/db';
 import {
   gatheredAt,
   joinsGathering,
@@ -16,6 +9,7 @@ import {
   type NotificationEvent,
 } from '@householdr/domain';
 import { and, desc, eq, inArray, min } from 'drizzle-orm';
+import { guardiansOf } from '../households/guardians';
 import { hasHeadPowers } from '../households/sign-in-methods';
 
 /** A notification about a plan: what happened, to the plan of which week, and in which swap. */
@@ -193,16 +187,6 @@ export async function notifyCameOfAge(
       emailAfter: heads.has(memberId) ? new Date(at.epochMilliseconds) : null,
     })),
   );
-}
-
-/** The members of the household who guard child profile `member`. */
-async function guardiansOf(tx: Transaction, member: string): Promise<Set<string>> {
-  const guardians = await tx
-    .select({ id: members.id })
-    .from(profileGuardians)
-    .innerJoin(members, eq(members.accountId, profileGuardians.accountId))
-    .where(eq(profileGuardians.memberId, member));
-  return new Set(guardians.map(({ id }) => id));
 }
 
 /**

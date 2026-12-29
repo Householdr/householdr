@@ -19,6 +19,7 @@ import { and, eq, isNotNull } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { endUnavailable, reportUnavailable } from '../availability/unavailability';
 import { leaveHousehold } from '../households/leave';
+import { closeDueOccurrences } from '../plans/closing';
 import { draftPlan } from '../plans/draft-plan';
 import { publishPlan } from '../plans/publish-plan';
 import { closeHouseholds, plannedHousehold, type PlannedHousehold } from '../plans/testing';
@@ -63,8 +64,9 @@ const goTo = (h: PlannedHousehold, time: string) => {
 /**
  * Ash Lane, whose week of 12 October is published on Thursday 8 October, 10:00: the dishes every day
  * and Paint from Monday 18:00 to Wednesday 12:00, all Robin's, its head, as Alex has a share of 0.
+ * `add` adds to it before the plan is made.
  */
-const household = async () => {
+const household = async (add?: (h: PlannedHousehold) => Promise<unknown>) => {
   const h = await plannedHousehold(db);
   opened.push(h);
   await h.task('Dishes', 20, 'daily', week);
@@ -73,6 +75,7 @@ const household = async () => {
     ...{ when: 'set', fromDay: 0, fromTime: '18:00', toDay: 2, toTime: '12:00' },
   });
   if (!paint.ok) throw new Error(`Not added: ${paint.error}`);
+  await add?.(h);
   await h.share(h.alex, 0);
   await draftPlan(h.scheduler, { week });
   await publishPlan(h.scheduler, { week });
@@ -163,6 +166,7 @@ describe('the daily overview (ADR-0014 §2, clarification)', () => {
     expect(listed.ok && listed.notifications[0]?.about).toEqual({
       kind: 'daily.overview',
       count: 1,
+      later: null,
     });
   });
 
@@ -268,10 +272,116 @@ describe('the daily overview (ADR-0014 §2, clarification)', () => {
   });
 });
 
+/** Adds the vacuuming, which any day of its week will do; its hidden date is `date`. */
+const vacuum =
+  (date = '2026-10-14') =>
+  (h: PlannedHousehold) =>
+    h.task('Vacuum', 30, 'weekly', date);
+/** What `later` says of `count` tasks, all to be done by `by`. */
+const allBy = <Day>(by: Day, count = 1, said = 'weekday') => ({ count, by, all: true, said });
+const sunday = Temporal.PlainDate.from('2026-10-18');
+
+describe('what can wait (ADR-0046)', () => {
+  /**
+   * What the newest overview in Robin's list says, once the tick has run at `time`: with its last day
+   * as text, as `toMatchObject` takes any two days for the same.
+   */
+  const toldAt = async (h: PlannedHousehold, context: Context, time: string) => {
+    await tickedAt(h, context, time);
+    const listed = await householdNotifications({ ...h.head, flags: context.flags });
+    if (!listed.ok) throw new Error(listed.error);
+    for (const { about } of listed.notifications) {
+      if (about.kind !== 'daily.overview') continue;
+      return { ...about, later: about.later && { ...about.later, by: about.later.by.toString() } };
+    }
+    return null;
+  };
+
+  it('is told apart every day until it is done, and not on its hidden date', async () => {
+    const { h, context } = await household(vacuum());
+    for (const [day, count, said] of [
+      ['2026-10-12', 2, 'weekday'],
+      ['2026-10-14', 2, 'weekday'],
+      ['2026-10-18', 1, 'today'],
+    ] as const) {
+      expect(await toldAt(h, context, `${day}T07:30`)).toEqual({
+        ...{ kind: 'daily.overview', count, later: allBy('2026-10-18', 1, said) },
+      });
+    }
+  });
+
+  it('comes on a day with only that, and stops once it is done', async () => {
+    const { h, context } = await household(vacuum());
+    await doDay(h, '2026-10-15');
+    expect(await toldAt(h, context, '2026-10-15T07:30')).toEqual({
+      ...{ kind: 'daily.overview', count: 0, later: allBy('2026-10-18') },
+    });
+    await doDay(h, '2026-10-14');
+    await doDay(h, '2026-10-16');
+    await tickedAt(h, context, '2026-10-16T07:30');
+    // Still Thursday's: there is none on Friday.
+    expect(await overviews(h)).toEqual([[h.robin, 0]]);
+  });
+
+  it('says the first last day when a deadline comes sooner, and keeps what rolls over after it', async () => {
+    for (const [onMiss, after] of [
+      ['roll over', 2],
+      ['lapse', 1],
+    ] as const) {
+      const { h, context } = await household(async (one) => {
+        await vacuum()(one);
+        await one.oneOff('Post the parcel', 10, '2026-10-12', { deadline: '2026-10-15', onMiss });
+      });
+      const later = { ...allBy('2026-10-15', 2), all: false };
+      // On Monday the parcel is for today, as the plan shows it.
+      expect(await toldAt(h, context, '2026-10-12T07:30')).toMatchObject({
+        ...{ count: 3, later: allBy('2026-10-18') },
+      });
+      expect(await toldAt(h, context, '2026-10-13T07:30')).toMatchObject({ count: 2, later });
+      // On Friday its deadline has passed: it is still to do, unless it lapses (ADR-0002 §2).
+      expect(await toldAt(h, context, '2026-10-16T07:30')).toMatchObject({
+        ...{ count: 1, later: allBy('2026-10-18', after) },
+      });
+    }
+  });
+
+  it('has what is carried over from an earlier week, also one at set times (ADR-0004 §4)', async () => {
+    const { h, context } = await household(async (one) => {
+      const added = await addTask(one.head, {
+        ...{ name: 'Mow', duration: 30, frequency: 'monthly', start: '2026-10-13' },
+        ...{ onMiss: 'roll over', when: 'set' },
+        ...{ fromDay: 0, fromTime: '10:00', toDay: 0, toTime: '12:00' },
+      });
+      if (!added.ok) throw new Error(added.error);
+    });
+    expect(await toldAt(h, context, '2026-10-13T07:30')).toMatchObject({ count: 3, later: null });
+    // Not done in time: it is over for the rest of its week.
+    expect(await toldAt(h, context, '2026-10-14T07:30')).toMatchObject({ count: 2, later: null });
+    goTo(h, '2026-10-15T10:00');
+    await draftPlan(h.scheduler, { week: '2026-10-19' });
+    await publishPlan(h.scheduler, { week: '2026-10-19' });
+    goTo(h, '2026-10-19T00:05');
+    await closeDueOccurrences(h.scheduler);
+    expect(await toldAt(h, context, '2026-10-20T07:30')).toMatchObject({
+      later: allBy('2026-10-25'),
+    });
+  });
+
+  it('isn’t told away', async () => {
+    const { h, context } = await household(vacuum());
+    await h.away(week, week);
+    expect(await tickedAt(h, context, '2026-10-12T07:30')).toEqual([]);
+  });
+});
+
 describe('its push (ADR-0014 §3, §4, clarifications)', () => {
   /** The household, with a phone of Robin's that has push on, and what the overview's push says. */
-  const pushed = async (channel: Channel, overviewAt = '07:30') => {
-    const { h, context } = await household();
+  const pushed = async (
+    channel: Channel,
+    overviewAt = '07:30',
+    add?: Parameters<typeof household>[0],
+  ) => {
+    const { h, context } = await household(add);
     const account = await accountOf(h, h.robin);
     await choose(h, channel, { overviewAt });
     const [session] = await db
@@ -307,7 +417,7 @@ describe('its push (ADR-0014 §3, §4, clarifications)', () => {
   it('goes to who chose push, and stays in the list for who didn’t', async () => {
     const chose = await pushed('push');
     await tickedAt(chose.h, chose.context, '2026-10-12T07:30');
-    expect(await chose.push()).toEqual({ kind: 'daily.overview', count: 2 });
+    expect(await chose.push()).toEqual({ kind: 'daily.overview', count: 2, later: null });
 
     const not = await pushed('app');
     expect(await tickedAt(not.h, not.context, '2026-10-12T07:30')).toHaveLength(1);
@@ -329,7 +439,7 @@ describe('its push (ADR-0014 §3, §4, clarifications)', () => {
       await tx.update(occurrences).set({ status: 'open' }).where(eq(occurrences.id, paint.id));
     });
     goTo(some.h, '2026-10-12T07:30');
-    expect(await some.push()).toEqual({ kind: 'daily.overview', count: 1 });
+    expect(await some.push()).toEqual({ kind: 'daily.overview', count: 1, later: null });
 
     const none = await pushed('push', '07:00');
     await tickedAt(none.h, none.context, '2026-10-12T07:00');
@@ -343,6 +453,22 @@ describe('its push (ADR-0014 §3, §4, clarifications)', () => {
     expect(
       await db.select().from(sentPushes).where(eq(sentPushes.accountId, none.account)),
     ).toEqual([]);
+  });
+
+  it('counts what can wait again too, and goes with only that (ADR-0046)', async () => {
+    const { h, context, push } = await pushed('push', '07:00', vacuum());
+    await tickedAt(h, context, '2026-10-15T07:00');
+    await doDay(h, '2026-10-15');
+    goTo(h, '2026-10-15T07:30');
+    expect(await push()).toEqual({
+      ...{ kind: 'daily.overview', count: 0, later: allBy(sunday) },
+    });
+
+    const none = await pushed('push', '07:00', vacuum());
+    await tickedAt(none.h, none.context, '2026-10-15T07:00');
+    for (const day of ['2026-10-14', '2026-10-15']) await doDay(none.h, day);
+    goTo(none.h, '2026-10-15T07:30');
+    expect(await none.push()).toBeNull();
   });
 
   it('doesn’t go while its member can’t, nor later that day (ADR-0005 §3)', async () => {
@@ -406,13 +532,23 @@ describe('in the morning e-mail (ADR-0014 §5, clarification)', () => {
     await choose(h, 'email', { overviewAt: '18:00' });
     await toMorning(h, context, '2026-10-12');
     const email = await emailNow(h, context);
-    expect(email?.notifications).toEqual([{ kind: 'daily.overview', count: 2 }]);
+    expect(email?.notifications).toEqual([{ kind: 'daily.overview', count: 2, later: null }]);
     expect(await emailNow(h, context)).toBeNull();
     // Its own in the list, that evening, isn't e-mailed the next morning.
     expect(await tickedAt(h, context, '2026-10-12T18:00')).toHaveLength(1);
     goTo(h, '2026-10-13T07:30');
     expect((await emailNow(h, context))?.notifications).toEqual([
-      { kind: 'daily.overview', count: 2 },
+      { kind: 'daily.overview', count: 2, later: null },
+    ]);
+  });
+
+  it('says what can wait too, also on a day with only that (ADR-0046)', async () => {
+    const { h, context } = await household(vacuum());
+    await choose(h, 'email');
+    await toMorning(h, context, '2026-10-15');
+    await doDay(h, '2026-10-15');
+    expect((await emailNow(h, context))?.notifications).toEqual([
+      { kind: 'daily.overview', count: 0, later: allBy(sunday) },
     ]);
   });
 
@@ -441,7 +577,7 @@ describe('in the morning e-mail (ADR-0014 §5, clarification)', () => {
     await choose(h, 'email');
     await toMorning(h, { ...context, flags }, '2026-10-12');
     expect(await emailNow(h, { ...context, flags })).toMatchObject({
-      notifications: [{ kind: 'daily.overview', count: 2 }],
+      notifications: [{ kind: 'daily.overview', count: 2, later: null }],
       reminders: [],
     });
   });
@@ -455,7 +591,7 @@ describe('in the morning e-mail (ADR-0014 §5, clarification)', () => {
     await morningEmailFailed(context, { ...email, household: h.householdId, member: h.robin });
     h.clock.advance({ minutes: 30 });
     expect((await emailNow(h, context))?.notifications).toEqual([
-      { kind: 'daily.overview', count: 2 },
+      { kind: 'daily.overview', count: 2, later: null },
     ]);
   });
 
@@ -470,7 +606,7 @@ describe('in the morning e-mail (ADR-0014 §5, clarification)', () => {
     expect(await emailNow(h, context)).toBeNull();
     goTo(h, '2026-10-13T07:30');
     expect((await emailNow(h, context))?.notifications).toEqual([
-      { kind: 'daily.overview', count: 2 },
+      { kind: 'daily.overview', count: 2, later: null },
     ]);
   });
 
@@ -484,7 +620,7 @@ describe('in the morning e-mail (ADR-0014 §5, clarification)', () => {
     });
     await h.inIt((tx) => tx.delete(members).where(eq(members.id, h.alex)));
     expect((await emailNow(h, context))?.notifications).toEqual([
-      { kind: 'daily.overview', count: 2 },
+      { kind: 'daily.overview', count: 2, later: null },
     ]);
   });
 

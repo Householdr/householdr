@@ -10,6 +10,7 @@ import {
   membership,
   publishPlan,
   queueDueReminders,
+  writeDueOverviews,
 } from '@householdr/application';
 import {
   recordingLogger,
@@ -165,6 +166,26 @@ describe('the notifications page (ADR-0014 §7, clarification)', () => {
       kind: 'reminder.due',
       tasks: [{ name: 'Cook', until: '2026-10-12T19:00' }],
     });
+  });
+
+  it('shows a daily overview, with the last day of what can wait (ADR-0046)', async () => {
+    const head = await household();
+    const { db } = test.context;
+    const clock = settableClock(Temporal.Instant.from('2026-10-08T08:00:00Z'));
+    const vacuum = { name: 'Vacuum', duration: 30, frequency: 'weekly', start: '2026-10-14' };
+    expect(await addTask({ db, clock, ...head }, { ...vacuum, onMiss: 'lapse' })).toMatchObject({
+      ok: true,
+    });
+    const scheduler = { db, clock, householdId: head.householdId, member: 'scheduler' as const };
+    await draftPlan(scheduler, { week: '2026-10-12' });
+    await publishPlan(scheduler, { week: '2026-10-12' });
+    // Friday 16 October 2026, 07:30 in Brussels.
+    clock.advance(clock.now().until(Temporal.Instant.from('2026-10-16T05:30:00Z')));
+    await writeDueOverviews({ db, clock, logger: recordingLogger() });
+    const loaded = await opened({ flags: {}, membership: head });
+    if (typeof loaded !== 'object') throw new Error('Not shown');
+    const about = loaded.notifications.find((one) => one.about.kind === 'daily.overview')?.about;
+    expect(about).toMatchObject({ later: { by: '2026-10-18', all: true, said: 'weekday' } });
   });
 
   it('shows a reminder of a task that follows its template by it, for the page to say (ADR-0016 §6)', async () => {

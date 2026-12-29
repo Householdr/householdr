@@ -126,7 +126,6 @@ export {
   earlyReminders,
   listedInMorning,
   reminderPush,
-  remindedInstead,
   remindedOccurrences,
   reminderPushTimes,
   type HouseholdReminders,
@@ -135,11 +134,17 @@ export {
   type ReminderKind,
   type ReminderPush,
 } from './notifications/reminders';
-export { isOverviewTime, overviewOf, type OverviewTask } from './notifications/daily-overview';
+export {
+  isOverviewTime,
+  overviewOf,
+  type OverviewLater,
+  type OverviewTask,
+} from './notifications/daily-overview';
 export { mayNeedSameDay, sameDayTasks } from './notifications/same-day';
 export { leadsTo, type NotificationPage } from './notifications/leads-to';
 export {
   recipients,
+  toldInstead,
   type Notifiable,
   type NotificationEvent,
   type NotificationKind,
