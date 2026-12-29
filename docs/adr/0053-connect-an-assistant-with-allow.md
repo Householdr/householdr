@@ -144,9 +144,11 @@ connection**, and those that belong to none separately, never per IP address. Th
 
 Two rules of ADR-0017 §4 get an exception, each for one address:
 
-- The address for tokens takes a form **without our origin**, since it comes from a server and not a
-  browser. SvelteKit can't make an exception for one address, so a small start file of ours takes this
-  request first. The check stays on for everything else.
+- The address for tokens takes a form **without an origin**, since it comes from a server and not a browser.
+  SvelteKit's own check stays on for every request and has no setting for one address. So where the app
+  already sees each request first, for its security headers, it gives this one another content type, which
+  SvelteKit doesn't take for a form. That happens only for a `POST` to exactly this address, a form, with no
+  `Origin` at all, and its cookies are taken off first. A form with an origin is checked as everywhere.
 - On the page of §3, `form-action` also allows the return address of the assistant that is asking.
 
 ### 6. Written by us, on top of the access keys
@@ -204,7 +206,7 @@ review of its own before the flag goes on. The 30 seconds of §4 are the one pla
   | | What | Size |
   |---|---|---|
   | 1 | Connections, codes and tokens, and everywhere they end (§1, §4) | Large |
-  | 2 | The four addresses, with the start file (§5) | Medium |
+  | 2 | The four addresses, with the exception for the form (§5) | Medium |
   | 3 | The page, and coming back to it after signing in (§3) | Large |
   | 4 | The security page, e-mail, notice, export and policy texts, in every language | Medium |
 
