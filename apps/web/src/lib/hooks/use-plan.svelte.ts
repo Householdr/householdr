@@ -298,6 +298,13 @@ export interface ShownOwn extends ShownMember {
 /** Every member's list in a week as the page shows it, the reader's own first. */
 const listsOf = ({ own, others }: ShownWeek) => (own ? [own, ...others] : others);
 
+/** All that a week as the page shows it has: everyone's tasks, those nobody has, and what else was done. */
+const shownIn = (week: ShownWeek) => [
+  ...listsOf(week).flatMap(({ items }) => items),
+  ...week.unassigned,
+  ...week.alsoDone,
+];
+
 /** The tasks of member `you` in `week`, as page data. */
 const ownIn = (week: WeekData | null, you: string) =>
   week?.members.find(({ id }) => id === you)?.assignments ?? [];
@@ -893,11 +900,7 @@ export function usePlan(
 
   /** Whether the plan shows `completion`, which the reader may undo. */
   const showsDone = (completion: string) =>
-    weeks.some((week) =>
-      [...week.members.flatMap(({ items }) => items), ...week.unassigned, ...week.alsoDone].some(
-        ({ done }) => done?.undo?.completion === completion,
-      ),
-    );
+    weeks.some((week) => shownIn(week).some(({ done }) => done?.undo?.completion === completion));
 
   /**
    * What the plan showed when it was last unsure whether a form went through, and the completion that
@@ -992,13 +995,7 @@ export function usePlan(
     },
     /** Whether something in them waits for a head's approval, as far as the reader may know. */
     get waits() {
-      return weeks.some((week) =>
-        [
-          ...listsOf(week).flatMap((member) => member.items),
-          ...week.unassigned,
-          ...week.alsoDone,
-        ].some((item) => item.done?.waits),
-      );
+      return weeks.some((week) => shownIn(week).some(({ done }) => done?.waits));
     },
     get weeks() {
       return weeks;
