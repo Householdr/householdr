@@ -969,6 +969,7 @@ test.describe('over a bad connection', () => {
 
     // Once the plan shows that it is open again, there is nothing left to warn of.
     works();
+    await openDone(ownList(other));
     await box(other, 'Dishes').click();
     await expect(box(page, 'Dishes')).not.toBeChecked();
     await expect(said).toHaveCount(0);
