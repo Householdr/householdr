@@ -71,6 +71,8 @@ const form = {
     'came-of-age': 'app',
     quietStart: '20:00',
     quietEnd: '08:00',
+    'daily-overview': 'push',
+    overviewAt: '07:15',
     version: '0',
   },
 };
@@ -86,7 +88,10 @@ describe('a child’s notifications, for their guardian', () => {
     });
     expect(await given(actions.save, robin, child, form)).toEqual({ saved: true });
     expect(await given(load, robin, child)).toMatchObject({
-      preferences: { 'plan.published': 'push', quietStart: '20:00', version: 1 },
+      preferences: {
+        ...{ 'plan.published': 'push', quietStart: '20:00', version: 1 },
+        ...{ 'daily-overview': 'push', overviewAt: '07:15' },
+      },
     });
     const byEmail = { ...form, swaps: 'email', weekSummary: 'on', version: '1' };
     expect(await given(actions.save, robin, child, byEmail)).toMatchObject({

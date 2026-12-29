@@ -21,6 +21,7 @@ const flags = {
   'unassign-in-draft': true,
   'calendar-address': true,
   'access-keys': true,
+  'daily-overview': true,
   'choose-language': true,
   'choose-theme': true,
 };

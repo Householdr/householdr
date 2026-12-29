@@ -55,6 +55,7 @@ const changedWith = (choices: readonly ChannelChoice[], byEmail: v.GenericSchema
     v.object({
       'plan.published': channel,
       reminders: channel,
+      'daily-overview': channel,
       'plan.changed': channel,
       swaps: channel,
       'plan.drafted': channel,
@@ -63,6 +64,7 @@ const changedWith = (choices: readonly ChannelChoice[], byEmail: v.GenericSchema
       'came-of-age': channel,
       quietStart: timeOfDay,
       quietEnd: timeOfDay,
+      overviewAt: timeOfDay,
       emailFallback: byEmail,
       weekSummary: byEmail,
       version: v.pipe(v.number(), v.integer(), v.minValue(0)),
@@ -111,6 +113,10 @@ export function quietHoursOf(row: {
   };
 }
 
+/** When the daily overview comes, of preferences as stored, or by default. */
+export const overviewTimeOf = ({ overviewAt }: { overviewAt: string | null }) =>
+  overviewAt ? Temporal.PlainTime.from(overviewAt) : defaultPreferences.overviewAt;
+
 /**
  * The preferences as stored, or the defaults with version 0 for an account that never saved: a
  * managed account has its own (ADR-0014 §3).
@@ -130,6 +136,7 @@ export async function savedOf(
   return {
     channels: channelsWith(row.channels, defaults),
     quietHours: quietHoursOf(row),
+    overviewAt: overviewTimeOf(row),
     emailFallback: row.emailFallback,
     weekSummarySince:
       row.weekSummarySince &&
@@ -144,7 +151,7 @@ export async function savedOf(
  * heads get, which a child never chose or got. Its caller holds the account.
  */
 export async function keepPreferences(tx: Transaction, account: string) {
-  const { channels: all, quietHours, emailFallback } = await savedOf(tx, account);
+  const { channels: all, quietHours, overviewAt, emailFallback } = await savedOf(tx, account);
   const channels = Object.fromEntries(
     managedCategories.map((category) => [category, all[category]]),
   );
@@ -155,6 +162,7 @@ export async function keepPreferences(tx: Transaction, account: string) {
       channels,
       quietStart: toTheMinute(quietHours.start),
       quietEnd: toTheMinute(quietHours.end),
+      overviewAt: toTheMinute(overviewAt),
       emailFallback,
       version: 1,
     })
@@ -166,7 +174,7 @@ type NotificationPreferencesResult =
 
 /**
  * The account's notification preferences, for its settings page (ADR-0014 §3, clarifications): a
- * channel for each category, quiet hours, the e-mail fallback and the weekly summary, the defaults
+ * channel for each category, quiet hours, the daily overview's time, the e-mail fallback and the weekly summary, the defaults
  * until it chooses. A child's managed account has them on its guardians' page.
  */
 export async function notificationPreferencesOf(
@@ -210,13 +218,14 @@ export async function changeNotificationPreferences(
       const keys = parsed.issues.map(({ path }) => path?.[0]?.key).filter(isField);
       return { ok: false, error: 'invalid', fields: [...new Set(keys)] };
     }
-    const { version, quietStart, quietEnd, emailFallback, weekSummary, ...channels } =
+    const { version, quietStart, quietEnd, overviewAt, emailFallback, weekSummary, ...channels } =
       parsed.output;
     const now = new Date(context.clock.now().epochMilliseconds);
     const values = {
       channels,
       quietStart: toTheMinute(quietStart),
       quietEnd: toTheMinute(quietEnd),
+      overviewAt: toTheMinute(overviewAt),
       emailFallback,
     };
     const table = {

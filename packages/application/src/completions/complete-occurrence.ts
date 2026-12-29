@@ -47,6 +47,8 @@ type CompleteOccurrenceResult =
   | { ok: false; error: 'not-allowed' }
   /** Closed as missed or away (ADR-0002 §2, ADR-0005 §5): there is nothing left to do. */
   | { ok: false; error: 'closed' }
+  /** Its week ended before it was done, and this week's plan doesn't have it (ADR-0006 §4). */
+  | { ok: false; error: 'week-over' }
   /**
    * It isn't in this plan week's published plan: only in a draft, or in another week's, such as
    * one it is carried over into, which hasn't begun.
@@ -102,7 +104,12 @@ export async function completeOccurrence(
     }
     // Locked, so of two taps at the same moment, the second finds it done.
     const [occurrence] = await tx
-      .select({ status: occurrences.status, duration: tasks.duration, taskId: tasks.id })
+      .select({
+        status: occurrences.status,
+        date: occurrences.date,
+        duration: tasks.duration,
+        taskId: tasks.id,
+      })
       .from(occurrences)
       .innerJoin(tasks, eq(tasks.id, occurrences.taskId))
       .where(eq(occurrences.id, parsed.output.occurrence))
@@ -111,10 +118,11 @@ export async function completeOccurrence(
     if (occurrence.status === 'done') {
       return alreadyDone(tx, parsed.output.occurrence, actor, doerIds);
     }
-    if (occurrence.status !== 'open') return { ok: false, error: 'closed' };
-
     const now = context.clock.now();
     const week = await thisPlanWeek(tx, now);
+    const over = occurrence.date < week.start.toString();
+    if (occurrence.status !== 'open') return { ok: false, error: over ? 'week-over' : 'closed' };
+
     const [planned] = await tx
       .select({ planId: plans.id, assignee: assignments.memberId, cost: assignments.cost })
       .from(assignments)
@@ -126,7 +134,7 @@ export async function completeOccurrence(
           eq(plans.status, 'published'),
         ),
       );
-    if (!planned) return { ok: false, error: 'not-this-week' };
+    if (!planned) return { ok: false, error: over ? 'week-over' : 'not-this-week' };
     // Done by others than its assignee, it is picked up: their work now (ADR-0006 §3).
     const { assignee, cost } = planned;
     // What nobody has in a household of one is its member's (ADR-0036 §2).

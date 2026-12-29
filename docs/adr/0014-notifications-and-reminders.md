@@ -259,6 +259,25 @@ messages, re-engagement nudges ("we miss you"), and promotional **push** notific
 > clarification above that has every task without set times say its day, unless it comes from an
 > earlier week.
 
+> **Clarification (2026-12-28):** the **daily overview** says only how many tasks there are, so a lock
+> screen shows no names. It comes at its time, or up to an hour later if the worker was interrupted;
+> after that there is none that day. So none comes hours later because a task was added or an earlier
+> time was chosen. There is none on a day the household is away, as with reminders (§4).
+>
+> - Its **push** counts again as it goes out, which can be after quiet hours, and doesn't go if nothing
+>   is left to do, or once its day is over. Someone who chose a time late in the evening, in their quiet
+>   hours, has it in the list only.
+> - In the **morning e-mail** it is one line, counted as that e-mail is made, whatever time was chosen.
+>   Fixed tasks are in that count and in the day's reminders (§5): the one says how many, the other when.
+>   It leaves out what no e-mail may tell that day (clarification of 2026-12-22: work that a leave moves).
+> - While its member **can't** ("I can't today", [ADR-0005](0005-membership-and-availability.md) §3) as
+>   the push or the e-mail would go out, neither has it, as with a reminder (§4, §5), and none makes up
+>   for it later that day. It is in their list.
+> - For someone who lives alone it also counts what nobody has, which their plan shows as theirs
+>   ([ADR-0036](0036-a-household-of-one.md) §2).
+> - Each household has its own, so a member of two gets two. It goes to members with an account only,
+>   and nobody gets someone else's.
+
 ### 3. Preferences
 
 - Each member chooses, for each category, **how they receive it**: by push, by e-mail, both, or only
