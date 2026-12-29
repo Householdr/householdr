@@ -46,6 +46,10 @@
     "note": "When signing in with a passkey was cancelled or refused. Calm: the password still works.",
     "needsReview": ["nl"]
   },
+  "sign-in.passkey-refused": {
+    "note": "When a passkey was used but not accepted, whatever the reason: it never says whether the passkey or its account exists.",
+    "needsReview": ["nl"]
+  },
   "sign-in.email": {
     "note": "Label of the e-mail address field on the sign-in page.",
     "needsReview": ["nl"]
@@ -6599,7 +6603,7 @@
     "needsReview": ["nl"]
   },
   "children.none": {
-    "note": "For someone who guards no child with an account.",
+    "note": "For someone who guards no child with an account: none yet, or none any more, as the last one runs their own account or turned 18. The page can’t tell which.",
     "needsReview": ["nl"]
   },
   "children.two-factors": {
@@ -8204,6 +8208,10 @@
   },
   "email.child-takes-over.next": {
     "note": "ADR-0043 §4: what the new address, the child or a guardian is told.",
+    "needsReview": ["nl"]
+  },
+  "email.child-takes-over.report": {
+    "note": "ADR-0043 §3. {button} is children.report and {page} is children.title, as that page shows them.",
     "needsReview": ["nl"]
   },
   "email.child-take-over-ended.subject": {

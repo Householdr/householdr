@@ -58,7 +58,7 @@ test('someone whose children have no account sees none, and no link to it', asyn
   await page.goto('/security');
   await expect(page.getByRole('link', { name: 'Your children' })).toHaveCount(0);
   await page.goto('/children');
-  await expect(page.getByText('None of your children has a device')).toBeVisible();
+  await expect(page.getByText('You don’t manage a child’s account here now')).toBeVisible();
   await expectAccessible(page, 'without children');
 });
 
@@ -202,7 +202,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page).toHaveURL('/children?changed=account-deleted');
       const status = page.getByRole('status').filter({ hasText: /./ });
       await expect(status).toHaveText('The account is deleted.');
-      await expect(page.getByText('None of your children has a device')).toBeVisible();
+      await expect(page.getByText('You don’t manage a child’s account here now')).toBeVisible();
       await page.goto(`/households/${ash}`);
       await expect(page.getByText('Mia').first()).toBeVisible();
     });
@@ -347,7 +347,7 @@ for (const javaScriptEnabled of [true, false]) {
       await agree.click();
       await expect(theirStatus).toHaveText('The account is deleted.');
       await page.goto('/children');
-      await expect(page.getByText('None of your children has a device')).toBeVisible();
+      await expect(page.getByText('You don’t manage a child’s account here now')).toBeVisible();
       await second.close();
     });
 
