@@ -1,10 +1,18 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
-  import BarMenu from '#lib/components/BarMenu.svelte';
+  import Avatar from '#lib/components/Avatar.svelte';
+  import DropDown from '#lib/components/DropDown.svelte';
+  import DropDownLinks from '#lib/components/DropDownLinks.svelte';
+  import Icon from '#lib/components/Icon.svelte';
   import LanguageChoice from '#lib/components/LanguageChoice.svelte';
   import Logo from '#lib/components/Logo.svelte';
   import SignOut from '#lib/components/SignOut.svelte';
-  import { initialsOf } from '#lib/initials.js';
+  import caretDown from '#lib/icons/caret-down.js';
+  import question from '#lib/icons/question.js';
+  import shieldCheck from '#lib/icons/shield-check.js';
+  import translate from '#lib/icons/translate.js';
+  import userCircle from '#lib/icons/user-circle.js';
+  import usersThree from '#lib/icons/users-three.js';
   import { languageName } from '#lib/intl.js';
   import { m } from '#lib/paraglide/messages.js';
 
@@ -22,7 +30,6 @@
     languageAction: string | undefined;
     /** Whether the app offers more than one language, and an explanation of how it works. */
     offers: { languages: boolean; walkthrough: boolean };
-    locale: string;
   }
   /** The bar at the top of every page (ADR-0048 §2). */
   let {
@@ -33,22 +40,22 @@
     language,
     languageAction,
     offers,
-    locale,
   }: Props = $props();
 
   const links = $derived([
     ...(mayChangeChild
-      ? [{ href: resolve('/change-child'), text: m['change-child.title']() }]
+      ? [{ href: resolve('/change-child'), text: m['change-child.title'](), icon: usersThree }]
       : []),
-    { href: resolve('/account'), text: m['account.title']() },
-    { href: resolve('/security'), text: m['security.title']() },
+    { href: resolve('/account'), text: m['account.title'](), icon: userCircle },
+    { href: resolve('/security'), text: m['security.title'](), icon: shieldCheck },
     ...(offers.walkthrough
-      ? [{ href: resolve('/how-it-works'), text: m['how-it-works.link']() }]
+      ? [{ href: resolve('/how-it-works'), text: m['how-it-works.link'](), icon: question }]
       : []),
     ...(offers.languages
-      ? [{ href: resolve('/account#culture-title'), text: m['language.title']() }]
+      ? [{ href: resolve('/account#culture-title'), text: m['language.title'](), icon: translate }]
       : []),
   ]);
+  const opens = 'flex min-h-11 min-w-11 items-center justify-center rounded-md';
 </script>
 
 <!-- Above the page, which its open menu covers. -->
@@ -62,54 +69,36 @@
       <Logo class="h-7 max-w-full" />
     </svelte:element>
     {#if person}
-      <BarMenu>
-        {#snippet opener()}
-          <span
-            aria-hidden="true"
-            class="flex size-10 items-center justify-center rounded-full border border-transparent bg-primary text-sm font-semibold text-primary-foreground"
-          >
-            {initialsOf(person.name, locale)}
-          </span>
-          <span class="sr-only">{m['bar.menu']({ name: person.name })}</span>
-        {/snippet}
-        <p class="px-3 py-2 font-semibold">{person.name}</p>
-        <nav aria-label={m['bar.links']()}>
-          <ul>
-            {#each links as { href, text } (href)}
-              <li>
-                <a
-                  {href}
-                  class="flex min-h-11 items-center rounded-md px-3 text-foreground hover:bg-muted"
-                >
-                  {text}
-                </a>
-              </li>
-            {/each}
-          </ul>
-        </nav>
-        {#if person.signsOut}
-          <div class="mt-2 border-t px-3 pt-3 pb-1">
-            <SignOut {childrenStay} />
-          </div>
-        {/if}
-      </BarMenu>
+      <div class="relative">
+        <DropDown class={opens}>
+          {#snippet opener()}
+            <Avatar name={person.name} own />
+            <span class="sr-only">{m['bar.menu']({ name: person.name })}</span>
+          {/snippet}
+          <p class="px-3 py-2 font-semibold">{person.name}</p>
+          <nav aria-label={m['bar.links']()}>
+            <DropDownLinks {links} />
+          </nav>
+          {#if person.signsOut}
+            <div class="mt-2 border-t px-3 pt-3 pb-1">
+              <SignOut {childrenStay} />
+            </div>
+          {/if}
+        </DropDown>
+      </div>
     {:else if languageAction}
-      <BarMenu>
-        {#snippet opener()}
-          <span class="sr-only">{m['language.title']()}:</span>
-          <span class="flex items-center gap-1.5 px-1">
-            {languageName(language)}
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 12 8"
-              class="w-3 fill-none stroke-current stroke-2"
-            >
-              <path d="M1 1.5 6 6.5 11 1.5" />
-            </svg>
-          </span>
-        {/snippet}
-        <LanguageChoice action={languageAction} current={language} />
-      </BarMenu>
+      <div class="relative">
+        <DropDown class={opens}>
+          {#snippet opener()}
+            <span class="sr-only">{m['language.title']()}:</span>
+            <span class="flex items-center gap-1.5 px-1">
+              {languageName(language)}
+              <Icon path={caretDown} class="size-4" />
+            </span>
+          {/snippet}
+          <LanguageChoice action={languageAction} current={language} />
+        </DropDown>
+      </div>
     {/if}
   </div>
 </header>

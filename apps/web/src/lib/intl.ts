@@ -84,6 +84,34 @@ export function calendarDays(first: string, last: string, locale: string) {
   return format.formatRange(utc(first), utc(last));
 }
 
+/**
+ * The day `first`, or the days from it to `last` (`YYYY-MM-DD`), in `locale`, with the year only when
+ * one of them is six months or more from `now` (ADR-0049 §9), such as “12–18 October”. A date of birth
+ * and a policy's dates always have their year: `dayText`.
+ */
+export function nearDays(
+  { first, last = first }: { first: string; last?: string },
+  locale: string,
+  now = Date.now(),
+) {
+  const away = (months: number) => {
+    const day = new Date(now);
+    day.setUTCMonth(day.getUTCMonth() + months);
+    return day.toISOString().slice(0, 10);
+  };
+  const near = first > away(-6) && last < away(6);
+  const format = new Intl.DateTimeFormat(locale, {
+    day: 'numeric',
+    month: 'long',
+    year: near ? undefined : 'numeric',
+    timeZone: 'UTC',
+  });
+  // Over New Year, a range would have both years all the same.
+  return near && first.slice(0, 4) !== last.slice(0, 4)
+    ? `${format.format(utc(first))} – ${format.format(utc(last))}`
+    : format.formatRange(utc(first), utc(last));
+}
+
 // A calendar day as the instant it starts in UTC, which formats as that day in UTC.
 const utc = (day: string) => {
   const [year = 0, month = 1, date = 1] = day.split('-').map(Number);

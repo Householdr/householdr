@@ -7,6 +7,7 @@ import {
   openBarMenu,
   signIn,
   signOut,
+  stepUp,
   test,
 } from './fixtures';
 import { toggleChoices, unfold } from './plan';
@@ -276,7 +277,9 @@ test('nothing takes the plan away silently while a task waits', async ({
     asked.push(dialog.message());
     void dialog.dismiss();
   });
-  const back = page.getByRole('link', { name: 'Back to Ash Lane' });
+  const back = page
+    .getByRole('navigation', { name: 'Main menu' })
+    .getByRole('link', { name: 'Household' });
   await back.click();
   await expect.poll(() => asked).toEqual([expect.stringContaining('isn’t all sent yet')]);
   await expect(itemOf(page, 'Dishes')).toContainText(waits);
@@ -802,7 +805,7 @@ test('signing out is never held back without a connection', async ({
   await page.goto(`/households/${id}/settings`);
   await page.getByLabel('Household name').press('Enter');
   await expect(said).toBeVisible();
-  await page.getByRole('link', { name: 'Back to the household' }).click();
+  await stepUp(page, 'Household');
   await expect(page).toHaveURL(new RegExp(`/households/${id}$`));
   await expect(said).toHaveCount(0);
 

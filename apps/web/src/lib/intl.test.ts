@@ -8,6 +8,7 @@ import {
   fullDay,
   timeZoneName,
   weekdayOn,
+  nearDays,
 } from './intl';
 
 // 8 October 2026, 10:00 in Brussels.
@@ -91,5 +92,21 @@ describe('the name of a time zone', () => {
     expect(timeZoneName('Europe/Kyiv', 'en', Date.UTC(1980, 0, 15))).toBe(
       'Kyiv (Moscow Standard Time)',
     );
+  });
+});
+
+describe('a day or days near today (ADR-0049 §9)', () => {
+  const now = Date.UTC(2026, 11, 29, 12);
+
+  it.each([
+    [{ first: '2027-01-05' }, '5 January'],
+    [{ first: '2026-12-28', last: '2027-01-03' }, '28 December – 3 January'],
+    [{ first: '2026-06-30' }, '30 June'],
+    [{ first: '2027-06-28' }, '28 June'],
+    [{ first: '2027-06-29' }, '29 June 2027'],
+    [{ first: '2026-06-29' }, '29 June 2026'],
+  ])('%j is %s', (days, text) => {
+    // Browsers write a range with thin spaces.
+    expect(nearDays(days, 'en-BE', now).replace(/\s/g, ' ')).toBe(text);
   });
 });

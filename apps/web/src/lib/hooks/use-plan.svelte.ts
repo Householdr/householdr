@@ -17,6 +17,7 @@ import type { ItemOutcome } from '#lib/item-outcome.js';
 import { memberName, memberNames, type Named } from '#lib/member-names.js';
 import { m } from '#lib/paraglide/messages.js';
 import type { OfflineCompletions } from '#lib/hooks/use-offline-completions.svelte.js';
+import { openAround } from '#lib/open-around.js';
 import type { PastDayWords } from '#lib/past-day.js';
 import type { PastDay, Reason, RuleAgainst, UnassignedCause } from '@householdr/application';
 
@@ -791,9 +792,7 @@ export function usePlan(
     const target = targets.map((id) => document.getElementById(id)).find((found) => found);
     // A summary shows while its own part is closed.
     const within = target?.matches('summary') ? target.parentElement : target;
-    for (let part = within?.parentElement; part; part = part.parentElement) {
-      if (part instanceof HTMLDetailsElement) part.open = true;
-    }
+    if (within) openAround(within);
     target?.focus();
   };
 

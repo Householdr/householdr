@@ -149,7 +149,11 @@ test('the plan leads to adding a one-off task for this week (ADR-0006 §3)', asy
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   await signIn(page, account, `/households/${id}`);
   await page.goto(`/households/${id}/plan`);
-  await page.getByRole('link', { name: 'Add a one-off task for this week' }).click();
+  // Without a plan it is all there is to add, so the button leads straight there (ADR-0049 §1).
+  await page
+    .getByRole('main')
+    .getByRole('link', { name: 'Add a one-off task for this week' })
+    .click();
   await expect(page).toHaveURL(`/households/${id}/tasks#add-one-off`);
   await expect(adding(page).getByLabel('When')).toHaveValue(/^\d{4}-\d{2}-\d{2}$/);
 });

@@ -307,6 +307,17 @@ export async function openBarMenu(page: Page) {
   return bar;
 }
 
+/** Follows the breadcrumb's link `name`, to a page above this one. */
+export const stepUp = (page: Page, name: string) =>
+  page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name }).click();
+
+/** Opens Add beside the page's title, and follows its link `name`. */
+export async function addOn(page: Page, name: string) {
+  const main = page.getByRole('main');
+  await main.locator('summary').filter({ hasText: 'Add' }).first().click();
+  await main.getByRole('link', { name }).click();
+}
+
 /** The sign-in page, also with a way back. */
 const signInPage = /^[^?]*\/sign-in/;
 
