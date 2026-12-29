@@ -111,10 +111,17 @@
           enterkeyhint="next"
           required
           autofocus={steps.moved}
-          bind:value={steps.email}
+          bind:value={steps.typed}
         />
       </div>
-      <Button type="submit" class="mt-2 w-full">{m['sign-in.continue']()}</Button>
+      <!-- The passkey's is the main button, where there is one. -->
+      <Button
+        type="submit"
+        variant={data.flags.passkeys && passkeys.supported ? 'outline' : 'default'}
+        class="mt-2 w-full"
+      >
+        {m['sign-in.continue']()}
+      </Button>
     </form>
   {:else}
     <form method="POST" use:enhance class="flex flex-col gap-4">
@@ -162,7 +169,7 @@
   {/if}
 
   <!-- Two next to each other, where they fit (ADR-0048). -->
-  <div class="flex flex-wrap gap-x-4 text-sm">
+  <div class="flex flex-wrap gap-x-4">
     {#if data.flags['password-reset']}
       <SmallLink
         href={onTheWayBack(resolve('/forgot-password'), page.url)}
@@ -182,9 +189,9 @@
     {#if data.flags.onboarding}
       <SmallLink href={resolve('/sign-up')} text={m['sign-in.create-household']()} />
     {/if}
-    <AccessibilityLink href={data.accessibility} />
   </div>
   {#if data.flags['choose-language']}
     <LanguageChoice action={onTheWayBack(resolve('/language'), page.url)} current={data.language} />
   {/if}
+  <AccessibilityLink href={data.accessibility} quiet />
 </main>

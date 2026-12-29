@@ -35,7 +35,7 @@ to people they add, who may have no account, so give your notice a section for t
 you".
 
 If you publish an accessibility statement for your instance, set `ACCESSIBILITY_URL` to its address,
-and the sign-in page and the account page link to it.
+and the account page and the pages for signing in and signing up link to it.
 
 ## What you need
 

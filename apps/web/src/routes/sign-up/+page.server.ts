@@ -1,5 +1,6 @@
 import { requestSignUp } from '@householdr/auth';
 import { error, fail } from '@sveltejs/kit';
+import { accessibilityStatement } from '#lib/server/accessibility-statement.js';
 import { getLocale } from '#lib/paraglide/runtime.js';
 import { authContext } from '#lib/server/auth.js';
 import { languageFrom } from '#lib/server/language.js';
@@ -13,7 +14,7 @@ function needsFlag(locals: App.Locals) {
 
 export const load: PageServerLoad = ({ locals }) => {
   needsFlag(locals);
-  return { privacy: privacyPolicy() };
+  return { privacy: privacyPolicy(), accessibility: accessibilityStatement() };
 };
 
 export const actions = {

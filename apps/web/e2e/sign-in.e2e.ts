@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { expect, expectAccessible, forceFlags, test, typeSignIn } from './fixtures';
 import { accessibilityUrl } from './global-setup';
 
@@ -10,6 +11,21 @@ test('the sign-in page isn’t there while its flag is off', async ({ page }) =>
 
 /** An address without an account, of this test's own, so failures elsewhere don't count. */
 const unknownAddress = () => `nobody-${test.info().testId}@example.org`;
+
+test('the pages around signing in link to the accessibility statement too (ADR-0011 §9)', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await forceFlags(context, baseURL, { 'sign-in': true, onboarding: true, 'password-reset': true });
+  for (const path of ['/forgot-password', '/sign-in/device', '/sign-up']) {
+    await page.goto(path);
+    await expect(
+      page.getByRole('link', { name: 'Read the accessibility statement (opens in a new tab)' }),
+    ).toHaveAttribute('href', accessibilityUrl);
+    await expectAccessible(page, path);
+  }
+});
 
 for (const javaScriptEnabled of [true, false]) {
   test.describe(javaScriptEnabled ? 'with JavaScript' : 'without JavaScript (CODE-13)', () => {
@@ -100,3 +116,56 @@ for (const javaScriptEnabled of [true, false]) {
     });
   });
 }
+
+/** The sign-in page's first field; its password step has a button that names the address too. */
+const addressOn = (page: Page) => page.getByRole('textbox', { name: 'E-mail address' });
+
+test('coming back from another page starts at the e-mail address, and stays there while typing', async ({
+  page,
+  context,
+  baseURL,
+  account,
+}) => {
+  await forceFlags(context, baseURL, { 'sign-in': true, 'password-reset': true });
+  await page.goto('/sign-in');
+  await addressOn(page).fill(account.email);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByRole('link', { name: 'Forgot your password?' }).click();
+  await expect(page).toHaveURL('/forgot-password');
+  await page.goBack();
+  await expect(page).toHaveURL('/sign-in');
+  await addressOn(page).pressSequentially(account.email);
+  await expect(addressOn(page)).toHaveValue(account.email);
+  await expect(page.getByLabel('Password')).toHaveCount(0);
+  await typeSignIn(page, account);
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL('/security');
+});
+
+test('going forward again is about the e-mail address that was tried', async ({
+  page,
+  context,
+  baseURL,
+  account,
+}) => {
+  await forceFlags(context, baseURL, { 'sign-in': true });
+  const tried = unknownAddress();
+  await page.goto('/sign-in');
+  await typeSignIn(page, { email: tried, password: 'not the password' });
+  await page.keyboard.press('Enter');
+  const summary = page.getByRole('region', { name: 'Signing in didn’t work' });
+  await expect(summary).toBeVisible();
+  await page.goBack();
+  await expect(summary).toHaveCount(0);
+  await addressOn(page).fill(account.email);
+  await page.goForward();
+  await expect(summary).toBeVisible();
+  await expect(addressOn(page)).toHaveValue(tried);
+  // Continuing with the other address is about that one, and nothing went wrong with it yet.
+  await page.goBack();
+  await expect(addressOn(page)).toHaveValue(account.email);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(addressOn(page)).toHaveValue(account.email);
+  await expect(page.getByLabel('Password')).toBeFocused();
+  await expect(summary).toHaveCount(0);
+});

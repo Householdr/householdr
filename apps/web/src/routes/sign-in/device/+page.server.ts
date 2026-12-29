@@ -1,5 +1,6 @@
 import { askedToSignIn, askToSignIn, deviceCookie } from '@householdr/auth';
 import { fail, redirect } from '@sveltejs/kit';
+import { accessibilityStatement } from '#lib/server/accessibility-statement.js';
 import { onTheWayBack } from '#lib/after-sign-in.js';
 import { authContext } from '#lib/server/auth.js';
 import { everyChildHere } from '#lib/server/children-on-device.js';
@@ -16,10 +17,11 @@ export const load = (async ({ locals, cookies, url }) => {
   needsDeviceSignIn(locals);
   const asked = await askedToSignIn(await authContext(), cookies.get(deviceCookie));
   const child = isChilds(locals, url);
+  const accessibility = accessibilityStatement();
   // The address alone says which: a code for a child isn't one for an adult, nor the other way.
-  if (asked?.forChild !== child) return { child, asked: null };
+  if (asked?.forChild !== child) return { child, accessibility, asked: null };
   const link = new URL(`/approve-device/${asked.code}`, url).href;
-  return { child, asked: { code: asked.code, qr: qrCode(link) } };
+  return { child, accessibility, asked: { code: asked.code, qr: qrCode(link) } };
 }) satisfies PageServerLoad;
 
 export const actions = {

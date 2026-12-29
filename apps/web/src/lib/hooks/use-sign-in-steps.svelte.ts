@@ -18,7 +18,10 @@ interface Answer {
  */
 export function useSignInSteps<Given extends Answer>(answer: () => Given | null | undefined) {
   const first = answer();
-  let email = $state(first?.email ?? '');
+  /** What is in the field of the first step. */
+  let typed = $state(first?.email ?? '');
+  /** The address continued with, which the second step is about, whatever is typed after it. */
+  let email = $state(first?.step === 'password' ? first.email : '');
   /** Whether the page came to another step, which then takes the focus (UI-7). */
   let moved = $state(Boolean(first));
   /** An answer from before the last step, which says nothing about this one. */
@@ -37,12 +40,13 @@ export function useSignInSteps<Given extends Answer>(answer: () => Given | null 
 
   const toPassword: SubmitFunction = async ({ cancel, formData }) => {
     cancel();
-    const typed = formData.get('email');
-    email = typeof typed === 'string' ? typed : '';
+    const given = formData.get('email');
+    email = typeof given === 'string' ? given : '';
     await go('password');
   };
   const toEmail: SubmitFunction = async ({ cancel }) => {
     cancel();
+    typed = email;
     await go('email');
   };
 
@@ -50,11 +54,14 @@ export function useSignInSteps<Given extends Answer>(answer: () => Given | null 
     get step() {
       return step;
     },
+    get typed() {
+      return typed;
+    },
+    set typed(address) {
+      typed = address;
+    },
     get email() {
       return email;
-    },
-    set email(typed) {
-      email = typed;
     },
     get moved() {
       return moved;
