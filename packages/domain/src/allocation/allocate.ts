@@ -93,8 +93,9 @@ export interface Allocation {
 /**
  * Who does what this week (ADR-0001 §7 with its clarifications): head pre-assignments, links from
  * last week and units that go to a linked part's partner first, then bound units, then the rest,
- * most constrained and longest first, spread over the days, each to the eligible member with the lowest relative load, not
- * to one who had it the last two times if someone else can do it (ADR-0040 §1).
+ * most constrained and longest first, spread over the days, each to the eligible member with the
+ * lowest relative load, not to one who had it the last two times if someone else can do it (ADR-0040
+ * §1).
  */
 export function allocate(input: AllocationInput): Allocation {
   const tasks = new Map(input.tasks.map((t) => [t.id, t]));
