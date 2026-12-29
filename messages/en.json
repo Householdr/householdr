@@ -3196,7 +3196,7 @@
   "task-list.page-title": "Bring in a list · {household} · Householdr",
   "task-list.title": "Bring in a list",
   "task-list.intro": "Do you have your tasks in another app, a spreadsheet or a note? Paste them here, one on each line, or choose a file. You check them before anything is added.",
-  "task-list.columns": "Only names is enough. With columns, put a word above each: task, how often, minutes, area. For example:",
+  "task-list.columns": "Names alone are enough. With columns, put a word above each: task, how often, minutes, area. For example:",
   "task-list.example": "Task; How often; Minutes; Area\nVacuum; weekly; 20; Living room\nClean the oven; every 10 weeks; 45; Kitchen",
   "task-list.list": "Your list",
   "task-list.file": "Or choose a file",
@@ -3207,10 +3207,11 @@
   "task-list.not-read": "The list wasn’t read",
   "task-list.empty": "Paste a list with at least one task, or choose a file.",
   "task-list.too-large": "This list is too large. It can be up to 100 KB.",
-  "task-list.too-many": "This list has more than 100 tasks. Bring it in in parts.",
+  "task-list.too-many": "This list has more than 100 tasks. Split it into parts.",
   "task-list.unreadable": "This isn’t a text file. In Excel or another spreadsheet, copy the cells and paste them here, or save the sheet as CSV.",
   "task-list.check-title": "Check the tasks",
-  "task-list.check-intro": "Nothing is added yet. Untick what you don’t want. A name or an area that isn’t right, you change in your list below.",
+  "task-list.nothing-yet": "Nothing is added yet.",
+  "task-list.check-intro": "Untick what you don’t want. A name or an area that isn’t right, you change in your list below.",
   "task-list.filled-in": "Your list doesn’t say everything about how often and how long. There we filled in every week and 15 minutes: change what doesn’t fit.",
   "task-list.unclear": [
     {
@@ -3242,14 +3243,14 @@
   "task-list.long-name": "This name is longer than 100 characters. Shorten it in your list below.",
   "task-list.long-area": "The name of its area is longer than 50 characters. Shorten it in your list below.",
   "task-list.more-cells": "This line has more columns than the first line, so what’s in it moved. In your list below, put text with a comma or semicolon in it between quotes.",
-  "task-list.choose": "Choose",
   "task-list.minutes": "Minutes",
   "task-list.add": "Add the ticked tasks",
   "task-list.add-failed": "Nothing is added yet",
   "task-list.fields": "Fill these in, or untick the task:",
   "task-list.repeat-missing": "{task}: choose how often",
   "task-list.minutes-missing": "{task}: fill in a whole number of minutes, from 1 to 1,440",
-  "task-list.known-since": "Tasks with some of these names were added in the meantime, so we unticked them. Add the rest, or tick them again if you want them twice.",
+  "task-list.known-title": "Some of these tasks are there already",
+  "task-list.known-since": "Tasks with some of these names are there now, so we unticked them. Add the rest, or tick them again if you want them twice.",
   "task-list.change": "Change your list",
   "task-list.change-hint": "What you changed in the rows above starts anew when you check the list again.",
   "task-list.added": [
@@ -3265,6 +3266,7 @@
   "task-list.added-next": "Not what you wanted? You can take it back here as long as this page is open. Later, you remove a task on its own page.",
   "task-list.see": "To the tasks",
   "task-list.undo": "Undo",
+  "task-list.undone-before": "These tasks are already removed.",
   "task-list.undone": [
     {
       "declarations": ["input count", "local countPlural = count: plural"],

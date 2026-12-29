@@ -150,7 +150,7 @@
           <td
             role="cell"
             class={[
-              'pt-2 align-top text-sm @min-[14rem]:col-start-2 @2xl:py-3 @2xl:pe-4',
+              'pt-2 align-top text-sm @min-[14rem]:col-start-2 @xs:col-span-2 @xs:col-start-1 @2xl:py-3 @2xl:pe-4',
               row.problem && 'hidden @2xl:table-cell',
             ]}
           >
@@ -160,7 +160,7 @@
                 id={repeat}
                 name={repeat}
                 value={row.repeat}
-                choose={m['task-list.choose']()}
+                choose={m['form.choose']()}
                 aria-labelledby="column-repeat {pick}-name"
                 aria-invalid={problemOf(repeat) ? true : undefined}
                 aria-describedby={describedBy(repeat, row.said.repeat)}

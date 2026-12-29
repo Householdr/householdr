@@ -1,6 +1,5 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
-  import type { SubmitFunction } from '$app/forms';
   import Card from '#lib/components/Card.svelte';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
@@ -11,6 +10,7 @@
   import { Input } from '#lib/components/ui/input/index.js';
   import { Label } from '#lib/components/ui/label/index.js';
   import { enhance } from '#lib/enhance.js';
+  import { useOneSubmit } from '#lib/hooks/use-one-submit.svelte.js';
   import { missingFields } from '#lib/hooks/use-listed-tasks.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
   import { sectionLink } from '#lib/sections.js';
@@ -34,14 +34,18 @@
     if (added) return m['task-list.added']({ count: added.taskIds.length });
     if (!form?.undone) return '';
     const { removed, kept } = form.undone;
+    if (removed === 0 && kept === 0) return m['task-list.undone-before']();
     const stays = kept > 0 ? m['task-list.undone-kept']({ count: kept }) : '';
     return `${m['task-list.undone']({ count: removed })} ${stays}`.trim();
   });
 
   /** What to know of the rows before looking at each. */
   const unclear = $derived(
-    shown?.rows.filter(({ said }) => said.repeat !== undefined || said.minutes !== undefined)
-      .length ?? 0,
+    shown?.rows.filter(
+      ({ said, repeat, minutes }) =>
+        (said.repeat !== undefined && repeat === '') ||
+        (said.minutes !== undefined && minutes === ''),
+    ).length ?? 0,
   );
   const filledIn = $derived(shown?.rows.some((row) => row.filledIn));
   /** The columns that aren't used: the named ones, then how many others. */
@@ -54,6 +58,8 @@
   });
 
   const missing = $derived(shown && form?.lines ? missingFields(shown.rows, form.lines) : []);
+  /** The household has some of them now: also when this very form was sent twice. */
+  const known = $derived(form?.problem === 'known');
   const none = $derived(form?.problem === 'none' ? m['catalogue.none']() : undefined);
   const firstPick = $derived(
     listedField.pick(shown?.rows.find(({ problem }) => !problem)?.line ?? 0),
@@ -61,18 +67,20 @@
 
   /** The heading of the rows, once they are shown. */
   let check = $state<HTMLElement>();
+  /** The list as it was sent, for an answer that couldn't read it. */
+  let sent = $state('');
+  // One at a time: a second answer would take the place of the first, with its undo.
+  const once = useOneSubmit();
   /** Shows the rows, and moves the focus there, as the form's address does (UI-7). */
-  const read: SubmitFunction =
-    () =>
-    async ({ update }) => {
-      await update({ reset: false });
-      check?.focus();
-    };
+  const read = once(async ({ update, formData }) => {
+    const list = formData.get('list');
+    sent = typeof list === 'string' ? list : '';
+    await update({ reset: false });
+    check?.focus();
+  });
   /** Keeps what is ticked and filled in. */
-  const add: SubmitFunction =
-    () =>
-    ({ update }) =>
-      update({ reset: false });
+  const add = once(({ update }) => update({ reset: false }));
+  const undo = once(({ update }) => update());
 </script>
 
 <svelte:head>
@@ -136,8 +144,15 @@
         <Button href={resolve('/households/[household]/tasks', params)} class="wide-on-phone">
           {m['task-list.see']()}
         </Button>
-        <form method="POST" action="?/undo" use:enhance class="contents">
+        <form
+          method="POST"
+          action="?/undo"
+          enctype="multipart/form-data"
+          use:enhance={undo}
+          class="contents"
+        >
           {#each added.taskIds as id (id)}<input type="hidden" name="task" value={id} />{/each}
+          <input type="hidden" name="list" value={added.list} />
           {#each added.areaIds as id (id)}<input type="hidden" name="area" value={id} />{/each}
           <Button type="submit" variant="outline" class="wide-on-phone">
             {m['task-list.undo']()}
@@ -161,17 +176,19 @@
             message={m['task-list.fields']()}
             fields={missing}
           />
-        {:else if form?.problem === 'known'}
+        {:else if known}
           <ErrorSummary
-            heading={m['task-list.add-failed']()}
+            heading={m['task-list.known-title']()}
             message={m['task-list.known-since']()}
           />
         {/if}
         <h2 bind:this={check} id="check" tabindex="-1" class="scroll-mt-4 text-lg font-semibold">
           {m['task-list.check-title']()}
         </h2>
-        <p>{m['task-list.check-intro']()}</p>
-        {#if unclear > 0}<p>{m['task-list.unclear']({ count: unclear })}</p>{/if}
+        <p>{known ? '' : m['task-list.nothing-yet']()} {m['task-list.check-intro']()}</p>
+        {#if unclear > 0 && missing.length === 0}<p>
+            {m['task-list.unclear']({ count: unclear })}
+          </p>{/if}
         {#if filledIn}<p>{m['task-list.filled-in']()}</p>{/if}
         {#each leftOut as text (text)}<p class="wrap-anywhere">{text}</p>{/each}
         <!-- The server says what is missing, as a field of a task that isn't ticked needn't be right. -->
@@ -218,7 +235,7 @@
       <pre class="overflow-x-auto rounded-md bg-muted p-3 text-sm whitespace-pre-wrap">{m[
           'task-list.example'
         ]()}</pre>
-      {@render listForm(form?.list ?? '')}
+      {@render listForm(form?.list ?? sent)}
     </Card>
   {/if}
 </main>

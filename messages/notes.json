@@ -9382,6 +9382,10 @@
     "note": "Heading above the rows with what was read in the list.",
     "needsReview": ["nl"]
   },
+  "task-list.nothing-yet": {
+    "note": "Before `task-list.check-intro`, when a list was just read.",
+    "needsReview": ["nl"]
+  },
   "task-list.check-intro": {
     "note": "Above the rows with what was read in the list.",
     "needsReview": ["nl"]
@@ -9438,10 +9442,6 @@
     "note": "Below a task’s name: it can’t be added like this. Such as “Windows,1,5 hours” under “task,time”, where the comma of 1,5 starts another column.",
     "needsReview": ["nl"]
   },
-  "task-list.choose": {
-    "note": "The empty first option of the field for how often, when the app couldn’t read what the list says.",
-    "needsReview": ["nl"]
-  },
   "task-list.minutes": {
     "note": "Heading of the column with the minutes a task takes, and label of its field.",
     "needsReview": ["nl"]
@@ -9464,6 +9464,10 @@
   },
   "task-list.minutes-missing": {
     "note": "A link to the field for the minutes of a task. 1,440 minutes is a day.",
+    "needsReview": ["nl"]
+  },
+  "task-list.known-title": {
+    "note": "Heading above `task-list.known-since`. Also true when the form was sent twice and the first one added them.",
     "needsReview": ["nl"]
   },
   "task-list.known-since": {
@@ -9492,6 +9496,10 @@
   },
   "task-list.undo": {
     "note": "Button that removes the tasks that were just added from a list.",
+    "needsReview": ["nl"]
+  },
+  "task-list.undone-before": {
+    "note": "After `task-list.undo`, when nothing was left to remove, such as when it was pressed twice.",
     "needsReview": ["nl"]
   },
   "task-list.undone": {

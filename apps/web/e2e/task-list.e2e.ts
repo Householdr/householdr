@@ -104,6 +104,8 @@ for (const javaScriptEnabled of [true, false]) {
 
       await page.getByRole('button', { name: 'Undo' }).click();
       await expect(status(page)).toHaveText('3 tasks are removed again.');
+      // To go on with, such as when a column was wrong.
+      await expect(listField(page)).toHaveValue(/^Task;How often;/);
       await page.goto(`/households/${id}/tasks`);
       await expect(page.getByRole('link', { name: 'Mop the hall' })).toHaveCount(0);
     });
@@ -119,14 +121,17 @@ for (const javaScriptEnabled of [true, false]) {
       await page.goto(`/households/${id}/tasks/from-list`);
       const file = page.getByLabel('Or choose a file');
       const csv = (buffer: Buffer) => ({ name: 'tasks.csv', mimeType: 'text/csv', buffer });
+      await listField(page).fill('Mop');
       await file.setInputFiles(csv(Buffer.from('PK\u0003\u0004\0\0')));
       await read(page).click();
       const notRead = page.getByRole('region', { name: 'The list wasn’t read' });
       await expect(notRead).toContainText('This isn’t a text file.');
+      await expect(listField(page)).toHaveValue('Mop');
       // Larger than the server takes of any form.
       await file.setInputFiles(csv(Buffer.alloc(3_000_000, 'x')));
       await read(page).click();
       await expect(notRead).toContainText('This list is too large.');
+      if (javaScriptEnabled) await expect(listField(page)).toHaveValue('Mop');
 
       // As Excel writes it here: semicolons, and its own encoding.
       const list = 'Taak;Hoe vaak;Minuten\r\nCafé opruimen;elke dag;10\r\nRamen;maandelijks;60\r\n';
@@ -175,6 +180,34 @@ test('works with the keyboard only (UI-7)', async ({ page, accounts, account }) 
   await add(page).press('Enter');
   await expect(status(page)).toHaveText('1 task is added.');
   await expect(status(page)).toBeFocused();
+});
+
+test('a list that is sent twice is added once, and can still be taken back (UI-12)', async ({
+  page,
+  accounts,
+  account,
+}) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await signIn(page, account, `/households/${id}`);
+  await page.goto(`/households/${id}/tasks/from-list`);
+  await listField(page).fill('Mop');
+  await read(page).click();
+  await expect(check(page)).toBeFocused();
+  let sent = 0;
+  page.on('request', (request) => {
+    if (request.method() === 'POST') sent++;
+  });
+  const twice = (button: Element) => {
+    if (!(button instanceof HTMLElement)) return;
+    button.click();
+    button.click();
+  };
+  await add(page).evaluate(twice);
+  await expect(status(page)).toHaveText('1 task is added.');
+  await page.getByRole('button', { name: 'Undo' }).evaluate(twice);
+  await expect(status(page)).toHaveText('1 task is removed again.');
+  expect(sent).toBe(2);
 });
 
 test('isn’t there before it is released (CODE-20)', async ({

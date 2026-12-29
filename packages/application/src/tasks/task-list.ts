@@ -136,7 +136,7 @@ const chosen = v.looseObject({
     v.maxLength(taskList.tasks),
     v.check((lines) => new Set(lines.map(({ line }) => line)).size === lines.length),
   ),
-  seen: v.array(v.number()),
+  seen: v.pipe(v.array(v.number()), v.maxLength(taskList.tasks)),
   areaNames: catalogueAreaNames,
   templateNames,
 });
@@ -285,8 +285,9 @@ type UndoListResult =
   | { ok: false; error: 'invalid' };
 
 /**
- * Takes back what `addList` added, by a head, as `removeTask` removes one (ADR-0051 §5): the tasks nobody
- * changed since, and of the areas those that have no task now. One already removed is left at that.
+ * Takes back the tasks and areas that `addList` gave the ids of, by a head, as `removeTask` removes one
+ * (ADR-0051 §5): the tasks nobody changed since, and of the areas those that have no task now. One already
+ * removed is left at that. It doesn't check that they came from a list: a head may remove each anyway.
  */
 export async function undoList(context: HouseholdContext, input: unknown): Promise<UndoListResult> {
   if (!can(context.member, { action: 'household.tasks' })) {

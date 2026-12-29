@@ -43,20 +43,20 @@ export const actions = {
   read: async ({ locals, request }) => {
     const context = await householdContext(locals);
     const form = await sentForm(request);
-    if (!form) return fail(400, { refused: 'too-large' as const, list: '' });
+    // Its text is gone too, but the page can still have it.
+    if (!form) return fail(400, { refused: 'too-large' as const, list: undefined });
     const file = form.get('file');
     const chosen = file instanceof File && file.size > 0;
-    const list = chosen ? taskListText(await file.bytes()) : listIn(form);
-    if (list === undefined) {
-      return fail(400, { refused: 'too-large' as const, list: listIn(form) });
-    }
+    const pasted = listIn(form);
+    const list = chosen ? taskListText(await file.bytes()) : pasted;
+    // A file that is refused leaves what was pasted as it was (UI-10).
+    if (list === undefined) return fail(400, { refused: 'too-large' as const, list: pasted });
     const result = await readList(context, { list, templateNames: templateNames() });
     if (result.ok) {
       return { shown: { list, rows: listedRows(result.tasks), leftOut: result.leftOut } };
     }
     if (result.error === 'not-allowed') error(403);
-    // What isn't text is of no use in the field.
-    return fail(400, { refused: result.error, list: result.error === 'unreadable' ? '' : list });
+    return fail(400, { refused: result.error, list: pasted });
   },
   // Adds the ticked tasks, all or none, as the list and the fields beside them have it (ADR-0051 §4).
   add: async ({ locals, request }) => {
@@ -75,7 +75,7 @@ export const actions = {
       areaNames: catalogueAreaNames(),
       templateNames: templateNames(),
     });
-    if (result.ok) return { added: { taskIds: result.taskIds, areaIds: result.areaIds } };
+    if (result.ok) return { added: { taskIds: result.taskIds, areaIds: result.areaIds, list } };
     if (result.error === 'not-allowed') error(403);
     if (result.error === 'invalid') error(400);
     const again = await readList(context, { list, templateNames: templateNames() });
@@ -97,7 +97,10 @@ export const actions = {
       taskIds: texts(form, 'task'),
       areaIds: texts(form, 'area'),
     });
-    if (result.ok) return { undone: { removed: result.removed, kept: result.kept } };
+    // The list is there to go on with, such as when a column was wrong.
+    if (result.ok) {
+      return { undone: { removed: result.removed, kept: result.kept }, list: listIn(form) };
+    }
     error(result.error === 'not-allowed' ? 403 : 400);
   },
 } satisfies Actions;

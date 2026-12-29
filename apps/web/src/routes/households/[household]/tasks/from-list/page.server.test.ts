@@ -169,10 +169,10 @@ describe('the page to bring in a list (ADR-0051 §1)', () => {
     expect(await read(file('PK\u0003\u0004\0\0'))).toEqual({
       status: 400,
       refused: 'unreadable',
-      list: '',
+      list: 'Mop',
     });
     // A form that broke off, as one over the server's limit does.
-    expect(await read('list=')).toEqual({ status: 400, refused: 'too-large', list: '' });
+    expect(await read('list=')).toEqual({ status: 400, refused: 'too-large', list: undefined });
   });
 
   it('adds what is ticked, and takes it back (§4, §5)', async () => {
@@ -182,8 +182,10 @@ describe('the page to bring in a list (ADR-0051 §1)', () => {
     expect(result.added.areaIds).toHaveLength(2);
     expect(await listed(membership)).toEqual(['Mop', 'Oven']);
     const { taskIds: task, areaIds: area } = result.added;
-    expect(await send('undo', { membership }, { task, area })).toEqual({
+    expect(result.added).toMatchObject({ list });
+    expect(await send('undo', { membership }, { task, area, list })).toEqual({
       undone: { removed: 2, kept: 0 },
+      list,
     });
     expect(await listed(membership)).toEqual([]);
   });
