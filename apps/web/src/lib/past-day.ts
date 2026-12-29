@@ -1,4 +1,4 @@
-import { dayText, fullDay } from '#lib/intl.js';
+import { fullDay, nearDays } from '#lib/intl.js';
 import { m } from '#lib/paraglide/messages.js';
 import type { PastDay } from '@householdr/application';
 
@@ -24,7 +24,7 @@ const vaguely: Record<Exclude<PastDay, 'older'>, () => string> = {
 export function pastDayWords(when: PastDay, day: string, locale: string): PastDayWords {
   const exact = fullDay(day, locale);
   return {
-    said: when === 'older' ? dayText(day, locale) : vaguely[when](),
+    said: when === 'older' ? nearDays({ first: day }, locale) : vaguely[when](),
     exact,
     datetime: day,
   };

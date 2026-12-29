@@ -25,7 +25,7 @@ const openPlan = async (page: Page, id: string) => {
 /** Sets the task `task` to never go to `name`, on its page. */
 const neverTheirs = async (page: Page, id: string, task: string, name: string) => {
   await page.goto(`/households/${id}/tasks`);
-  await page.getByRole('link', { name: `Edit ${task}` }).click();
+  await page.getByRole('link', { name: task, exact: true }).click();
   await page.getByLabel(name, { exact: true }).selectOption('Never theirs');
   await page.getByRole('button', { name: 'Save the task' }).click();
   await expect(page.getByRole('status')).toHaveText('The task is saved.');
