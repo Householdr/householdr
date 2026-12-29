@@ -460,34 +460,27 @@ test('what was entered while the page loaded again doesn’t come back once its 
   await expect(name).toHaveValue('Elm Lane');
 });
 
-test('someone who was added during a slow load doesn’t come back into the emptied form', async ({
+test('someone who was added doesn’t come back into the emptied form after a slow load', async ({
   page,
   accounts,
   account,
 }) => {
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
-  // Two loads, answered in turn: the one after opening the page, and the one after adding someone.
-  const answers: (() => void)[] = [];
   await signInAndSettle(page, account, id);
   await page.goto(`/households/${id}/members/new/adult`);
-  await page.route('**/__data.json*', async (route) => {
-    await new Promise<void>((resolve) => answers.push(resolve));
-    await route.continue();
-  });
-  await page.reload();
-  await expect.poll(() => answers.length).toBe(1);
+  const { loading, answer } = await holdLoad(page);
   const add = page.getByRole('main').locator('form');
   const name = add.getByLabel('Name');
   await name.fill('Sam');
   await add.getByRole('button').click();
-  await expect.poll(() => answers.length).toBe(2);
-  const first = page.waitForEvent('requestfinished', isLoad);
-  answers[0]?.();
-  await first;
-  await settled(page);
+  // The load after adding, which is still under way.
+  await loading;
   await expect(name).toHaveValue('');
-  answers[1]?.();
+  const loaded = page.waitForEvent('requestfinished', isLoad);
+  answer((route) => route.continue());
+  await loaded;
+  await settled(page);
   await expect(page.getByRole('status').filter({ hasText: 'Sam' })).toBeVisible();
   await expect(name).toHaveValue('');
 });

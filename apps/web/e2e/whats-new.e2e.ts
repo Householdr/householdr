@@ -96,7 +96,7 @@ test('a child has neither the link nor the page', async ({
   await accounts.add(sam);
   await accounts.addMember(sam.email, id, 'Sam', 'child');
   await signIn(page, sam, `/households/${id}`);
-  await expect(page.getByRole('link', { name: 'Your account' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Activity' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'What’s new' })).toHaveCount(0);
   expect((await page.goto('/whats-new'))?.status()).toBe(404);
 });
@@ -108,7 +108,7 @@ test('without entries there is neither the link nor the page', async ({
 }) => {
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   await signIn(page, account, `/households/${id}`);
-  await expect(page.getByRole('link', { name: 'Your account' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Activity' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'What’s new' })).toHaveCount(0);
   expect((await page.goto('/whats-new'))?.status()).toBe(404);
 });

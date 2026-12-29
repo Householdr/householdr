@@ -66,13 +66,13 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(form.getByRole('status')).toHaveText(
         'Sam is added. Let them know: once they join with an account of their own, they can see or download everything recorded about them.',
       );
+      await expect(form.getByLabel('Name')).toHaveValue('');
+      if (javaScriptEnabled) await expectAccessible(page, 'adult added');
       await stepUp(page, 'Household');
       await expect(page.getByRole('list', { name: 'Members' }).getByRole('listitem')).toHaveText([
         /Robin \(you\)\s*Head/,
         /Sam\s*Adult/,
       ]);
-      await expect(form.getByLabel('Name')).toHaveValue('');
-      if (javaScriptEnabled) await expectAccessible(page, 'adult added');
     });
 
     test('says when a name won’t do, and keeps it', async ({ page, accounts, account }) => {
@@ -122,11 +122,6 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(form.getByRole('status')).toHaveText(
         'Kim is added. Let them know, in words they understand: once they have an account of their own, they can see or download everything recorded about them.',
       );
-      await stepUp(page, 'Household');
-      await expect(page.getByRole('list', { name: 'Members' }).getByRole('listitem')).toHaveText([
-        /Robin \(you\)\s*Head/,
-        /Kim\s*Child/,
-      ]);
       await expect(form.getByLabel('Name')).toHaveValue('');
       await expect(form.getByLabel('Birth date')).toHaveValue('');
       await expect(consent).not.toBeChecked();
@@ -135,6 +130,11 @@ for (const javaScriptEnabled of [true, false]) {
         await expect(form.getByRole('button', { name: 'Add', exact: true })).toBeFocused();
         await expectAccessible(page, 'child added');
       }
+      await stepUp(page, 'Household');
+      await expect(page.getByRole('list', { name: 'Members' }).getByRole('listitem')).toHaveText([
+        /Robin \(you\)\s*Head/,
+        /Kim\s*Child/,
+      ]);
     });
 
     test('says what a child’s profile needs, and keeps what was entered', async ({

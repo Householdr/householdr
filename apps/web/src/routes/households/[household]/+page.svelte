@@ -350,8 +350,9 @@
   {/if}
 
   <Card as="nav" aria-label={m['household.more']()}>
-    <!-- Opening What's new is what makes its entries seen, so nothing here is loaded ahead (ADR-0032). -->
-    <ul class="rows" data-sveltekit-preload-data="off">
+    <!-- Opening What's new is what makes its entries seen, so while some aren't, nothing here is loaded
+         ahead (ADR-0032). -->
+    <ul class="rows" data-sveltekit-preload-data={data.whatsNew === 'unread' ? 'off' : undefined}>
       <!-- In the menu, on the pages that have one. -->
       {#if !data.menu}
         <Row
