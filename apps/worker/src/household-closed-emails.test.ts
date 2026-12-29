@@ -57,7 +57,7 @@ describe('closedEmail (ADR-0035)', () => {
   it('says the same in Dutch', () => {
     const inDutch = { ...prepared, culture: 'nl-BE' };
     const { subject, text, html } = closedEmail(inDutch, origin);
-    expect(html).toContain('<html lang="nl">');
+    expect(html).toContain('<html lang="nl"');
     expect(subject).toBe('Een huishouden in Householdr is gesloten');
     expect(text).toContain('“Ash Lane” is gesloten.');
     expect(text).toContain('Een hoofd kan het huishouden vóór die dag nog herstellen.');

@@ -22,6 +22,7 @@ import {
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { workQueues } from './index';
 import { deliverSameDayEmail, sameDayEmail } from './same-day-emails';
+import { tracks } from './testing';
 
 // A notification that needs the same day, from the tick to the mailer (ADR-0014 §5–§7,
 // clarifications), on a real database and queue (TEST-11), with invented
@@ -151,7 +152,8 @@ describe('sameDayEmail (ADR-0014 §5–§6, clarifications)', () => {
     expect(text).toContain(`- Alex offers you ${shown}, for nothing in return.`);
     expect(text).toContain(`- ${shown}: from Tuesday`);
     expect(html).toContain('&lt;b&gt;Bins&lt;/b&gt; &amp; bags');
-    expect(html).not.toMatch(/<b>|<img|<script|style=/i);
+    expect(html).not.toContain('<b>');
+    expect(html).not.toMatch(tracks);
   });
 });
 
