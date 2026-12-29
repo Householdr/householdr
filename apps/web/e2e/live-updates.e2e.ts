@@ -258,6 +258,88 @@ const holdLoad = async (page: Page) => {
   return { loading: page.waitForRequest('**/__data.json*'), answer };
 };
 
+test('an open plan loads once as the household’s day turns, for someone alone too', async ({
+  page,
+  accounts,
+  account,
+}) => {
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
+  await accounts.publishThisWeek(id);
+  await page.clock.install();
+  await signInAndSettle(page, account, id);
+  const first = page.waitForEvent('requestfinished', isLoad);
+  await openLive(page, `/households/${id}/plan`);
+  await first;
+  await settled(page);
+  await mark(page);
+  let loads = 0;
+  page.on('request', (request) => {
+    if (isLoad(request)) loads += 1;
+  });
+  await page.mouse.move(0, 0);
+  const turned = page.waitForEvent('requestfinished', isLoad);
+  // Past midnight in the household, wherever the day is now.
+  await page.clock.fastForward('25:00:00');
+  await turned;
+  await settled(page);
+  await expect(itemOf(page, 'Dishes')).toHaveCount(1);
+  await expect(said(page)).toBeEmpty();
+  await expectKept(page);
+  expect(loads).toBe(1);
+});
+
+test('the day turning takes neither an open choice away nor a task that waits to be sent', async ({
+  page,
+  context,
+  accounts,
+  account,
+}, testInfo) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  const alex = { email: `${testInfo.testId}-alex@example.org`, password: account.password };
+  await accounts.add(alex);
+  await accounts.addMember(alex.email, id, 'Alex');
+  await accounts.setShare(id, alex.email, 0);
+  await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
+  await accounts.publishThisWeek(id);
+  await page.clock.install();
+  await signInAndSettle(page, account, id);
+  const first = page.waitForEvent('requestfinished', isLoad);
+  await openLive(page, `/households/${id}/plan`);
+  await first;
+  await settled(page);
+  let loads = 0;
+  page.on('request', (request) => {
+    if (isLoad(request)) loads += 1;
+  });
+  const dishes = itemOf(page, 'Dishes');
+  await toggleChoices(dishes);
+  await dishes.getByText('Move to someone else').click();
+  await page.mouse.move(0, 0);
+  await page.clock.fastForward('25:00:00');
+  await expect(page.getByRole('button', { name: 'Load again' })).toBeVisible();
+  await expect(dishes.getByRole('group', { name: 'Who does it?' })).toBeVisible();
+  expect(loads).toBe(0);
+  let loaded = page.waitForEvent('requestfinished', isLoad);
+  await toggleChoices(dishes);
+  await page.mouse.move(0, 0);
+  await loaded;
+  await settled(page);
+  expect(loads).toBe(1);
+
+  await context.setOffline(true);
+  await page.getByRole('checkbox', { name: /^Done: Dishes, / }).click();
+  await page.mouse.move(0, 0);
+  await page.clock.fastForward('25:00:00');
+  await expect(dishes).toContainText('Not sent yet.');
+  expect(loads).toBe(1);
+  loaded = page.waitForEvent('requestfinished', isLoad);
+  await context.setOffline(false);
+  await loaded;
+  await expect(page.getByText('Sent and marked done: Dishes.')).toBeVisible();
+});
+
 test('a page whose stream is gone stays as it is, and loads again once the stream is back', async ({
   page,
   accounts,

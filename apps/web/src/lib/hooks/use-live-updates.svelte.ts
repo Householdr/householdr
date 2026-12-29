@@ -7,7 +7,10 @@ import { keepEntered } from '#lib/entered.js';
 import { m } from '#lib/paraglide/messages.js';
 import type { ChangeType } from '@householdr/application';
 
-/** How long a hidden page keeps its stream, and one that was refused waits, in milliseconds. */
+/**
+ * How long a hidden page keeps its stream, one that was refused waits, and the pages open at midnight
+ * take to load again between them, in milliseconds.
+ */
 const minute = 60_000;
 
 /** How soon to look again whether a page that is in use is free, in milliseconds. */
@@ -76,12 +79,12 @@ async function refusal(url: string): Promise<'gone' | 'off' | 'busy'> {
 
 /**
  * Keeps an open page of household `household` as it is now (ADR-0019 §1, §3, §4): it holds one
- * stream, which says only that something changed, and loads the page again when that is of a kind the
- * page shows, by its data's `live`. It waits while a form is being filled in, is on its way or didn't
- * go through, a choice is open, a task marked done still waits to be sent, a finger or button is
- * down, something is dragged, or the pointer is on a list that may get another order; `waiting` then
- * says so. It never moves the focus or the scroll position. `said` tells what others changed, for the
- * live region.
+ * stream, which says only that something changed, and loads the page again when that is of a kind
+ * the page shows, by its data's `live`, or the household's day turned, by its `nextDayIn`. It waits
+ * while a form is being filled in, is on its way or didn't go through, a choice is open, a task
+ * marked done still waits to be sent, a finger or button is down, something is dragged, or the
+ * pointer is on a list that may get another order; `waiting` then says so. It never moves the focus
+ * or the scroll position. `said` tells what others changed, for the live region.
  */
 export function useLiveUpdates(household: () => string) {
   let waiting = $state(false);
@@ -115,6 +118,9 @@ export function useLiveUpdates(household: () => string) {
     entered = keepEntered();
     sent = undefined;
   });
+
+  /** Has the open page load again, as another day began in the household. */
+  let dayTurned = () => {};
 
   $effect(() => {
     if (!url || !route) return;
@@ -210,6 +216,15 @@ export function useLiveUpdates(household: () => string) {
         },
       };
       settle();
+    };
+
+    dayTurned = () => {
+      changed({
+        reorders: true,
+        others: true,
+        own: false,
+        said: { completion: false, plan: false },
+      });
     };
 
     const hear = ({ type, data }: MessageEvent<string>) => {
@@ -319,8 +334,24 @@ export function useLiveUpdates(household: () => string) {
       clearTimeout(closing);
       clearTimeout(looking);
       disconnect();
+      dayTurned = () => {};
       waiting = false;
       said = '';
+    };
+  });
+
+  // Each load says anew how long it takes. A page hidden longer than a minute loads as it is seen again.
+  $effect(() => {
+    const { nextDayIn } = page.data;
+    if (nextDayIn === undefined) return;
+    const turning = setTimeout(
+      () => {
+        dayTurned();
+      },
+      nextDayIn + Math.random() * minute,
+    );
+    return () => {
+      clearTimeout(turning);
     };
   });
 

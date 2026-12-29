@@ -19,6 +19,8 @@ declare global {
       flags: Record<FlagKey, boolean>;
       /** What a household's page shows that others change, and it follows while open (ADR-0019 §1). */
       live?: ChangeType[];
+      /** In how many milliseconds the household's day turns, for a page that shows another then. */
+      nextDayIn?: number;
       /** Whether a household's pages have a menu (ADR-0011 §2, clarification). */
       menu?: boolean;
     }
