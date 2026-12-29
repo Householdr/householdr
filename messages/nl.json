@@ -1616,6 +1616,7 @@
     }
   ],
   "email.morning.unsubscribe": "Deze e-mails stopzetten",
+  "email.link-in-text": "{text}:",
   "unsubscribe.page-title": "E-mails stopzetten · Householdr",
   "unsubscribe.title": "E-mails stopzetten",
   "unsubscribe.intro": "Dit zet alle e-mails over je huishoudens uit: wat per e-mail kwam, komt alleen nog in de app, of als pushmelding als je die ook koos, en we mailen je ook niet meer als pushmeldingen je niet bereiken.",

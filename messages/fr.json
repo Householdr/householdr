@@ -1618,6 +1618,7 @@
     }
   ],
   "email.morning.unsubscribe": "Ne plus recevoir ces e-mails",
+  "email.link-in-text": "{text} :",
   "unsubscribe.page-title": "Arrêter les e-mails · Householdr",
   "unsubscribe.title": "Arrêter les e-mails",
   "unsubscribe.intro": "Ceci désactive tous les e-mails sur tes foyers : ce qui arrivait par e-mail arrive seulement dans l’application, ou par push si tu as aussi choisi le push. Et nous ne t’envoyons plus d’e-mail quand les notifications push ne t’arrivent pas.",

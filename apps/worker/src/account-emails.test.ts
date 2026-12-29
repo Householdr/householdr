@@ -520,13 +520,19 @@ describe('delivering an account e-mail (ADR-0014 §7, clarification)', () => {
   it.each([
     { on: true, language: 'nl', subject: 'Bevestig je e-mailadres voor Householdr' },
     { on: true, language: 'fr', subject: 'Confirm your e-mail address for Householdr' },
+    {
+      on: true,
+      french: true,
+      language: 'fr',
+      subject: 'Confirme ton adresse e-mail pour Householdr',
+    },
     { on: true, language: undefined, subject: 'Confirm your e-mail address for Householdr' },
     { on: false, language: 'nl', subject: 'Confirm your e-mail address for Householdr' },
   ])('to someone without an account is in the language they asked for it in: %o', async (is) => {
     const email = `new-${String(++next)}@example.org`;
     const queue = await workQueues({
       ...context,
-      flags: settableFlags({ 'choose-language': is.on }),
+      flags: settableFlags({ 'choose-language': is.on, french: is.french ?? false }),
     });
     try {
       const client = { address: '192.0.2.1', ...(is.language && { language: is.language }) };

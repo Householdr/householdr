@@ -4479,6 +4479,10 @@
     "note": "The morning e-mail's one-click unsubscribe link (ADR-0014 §6, clarification). It opens a page that asks before anything changes.",
     "needsReview": ["nl", "fr"]
   },
+  "email.link-in-text": {
+    "note": "In the plain-text part of every e-mail, for mail apps that show no HTML: a link's text, {text}, with the address on the next line. Only the punctuation differs by language.",
+    "needsReview": ["nl", "fr"]
+  },
   "unsubscribe.page-title": {
     "note": "Browser tab title of the unsubscribe page. Householdr is the product name.",
     "needsReview": ["nl", "fr"]

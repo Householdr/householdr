@@ -181,6 +181,25 @@ for (const javaScriptEnabled of [true, false]) {
   });
 }
 
+test('a browser in French gets French only while its own flag is on', async ({
+  browser,
+  baseURL,
+}) => {
+  for (const [french, language] of [
+    [true, 'fr'],
+    [false, 'en'],
+  ] as const) {
+    const context = await browser.newContext({ locale: 'fr-BE', baseURL });
+    await forceFlags(context, baseURL, { ...flags, french });
+    const page = await context.newPage();
+    await page.goto('/sign-in');
+    await expect(page.locator('html')).toHaveAttribute('lang', language);
+    await openBarMenu(page);
+    await expect(page.getByRole('button', { name: 'Français' })).toHaveCount(french ? 1 : 0);
+    await context.close();
+  }
+});
+
 test.describe('a browser in Dutch', () => {
   test.use({ locale: 'nl-BE' });
 

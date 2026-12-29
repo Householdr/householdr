@@ -1,5 +1,6 @@
 import {
   cultureFor,
+  offeredLanguages,
   type Flags,
   type JobQueue,
   type Mail,
@@ -17,7 +18,7 @@ import {
   type Warning,
 } from '@householdr/auth';
 import { m } from './lib/paraglide/messages.js';
-import { baseLocale, isLocale, type Locale } from './lib/paraglide/runtime.js';
+import { baseLocale, type Locale } from './lib/paraglide/runtime.js';
 import { mail } from './mail';
 import { longDay, sayIn } from './notification-text';
 
@@ -64,9 +65,8 @@ export async function deliverAccountEmail(
  */
 function inTheirs(flags: Flags, email: AccountEmail) {
   if (email.kind === 'sign-up') {
-    const { language } = email;
-    const theirs = flags.isOn('choose-language') && isLocale(language);
-    return { email, locale: theirs ? language : baseLocale };
+    const locale = offeredLanguages(flags).find((offered) => offered === email.language);
+    return { email, locale: locale ?? baseLocale };
   }
   const culture = cultureFor(email.culture, flags);
   return { email: { ...email, culture }, locale: sayIn(culture).locale };
