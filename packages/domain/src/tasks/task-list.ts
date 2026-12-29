@@ -471,7 +471,7 @@ function unused(rows: readonly string[][], places: Places, header: string[] = []
       if (!used.has(i) && !filled.has(i) && plain(cell) !== '') filled.add(i);
     });
   }
-  const headings = Array.from(filled)
+  const headings = [...filled]
     .filter((i) => i < mostColumns)
     .sort((a, b) => a - b)
     .flatMap((i) => short(plain(header[i] ?? '')) || []);
