@@ -225,7 +225,8 @@ for (const javaScriptEnabled of [true, false]) {
       await page.getByLabel('Code from your authenticator app').fill(wrongCode(key));
       await page.getByRole('button', { name: 'Sign in', exact: true }).click();
       const summary = page.getByRole('region', { name: 'Signing in didn’t work' });
-      await expect(summary).toContainText('The code is incorrect.');
+      // Once, as the link to the field (UI-10).
+      await expect(summary.getByText('The code is incorrect.')).toHaveCount(1);
       await expect(summary).toBeFocused();
       if (!javaScriptEnabled) {
         await expect(page.getByLabel('Code from your authenticator app')).toHaveValue('');
