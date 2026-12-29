@@ -11,8 +11,8 @@
   import { Input } from '#lib/components/ui/input/index.js';
   import { Label } from '#lib/components/ui/label/index.js';
   import { enhance } from '#lib/enhance.js';
-  import airplaneTilt from '#lib/icons/airplane-tilt.js';
   import barbell from '#lib/icons/barbell.js';
+  import calendarDots from '#lib/icons/calendar-dots.js';
   import deviceMobile from '#lib/icons/device-mobile.js';
   import linkIcon from '#lib/icons/link.js';
   import trash from '#lib/icons/trash.js';
@@ -254,6 +254,7 @@
     trail={[sectionLink('household', params.household)]}
     intro={memberDetail(data.member)}
     person={{ name, own: data.own }}
+    {status}
   >
     {#snippet actions()}
       {#if data.member.invitable && data.member.invitationDaysLeft === null}
@@ -261,8 +262,6 @@
       {/if}
     {/snippet}
   </PageHeader>
-
-  <p role="status" class="wrap-break-word empty:hidden">{status}</p>
 
   <!-- Its link, shown this once, or that one is out (ADR-0010 §5). -->
   {#if data.member.invitationDaysLeft !== null}
@@ -399,7 +398,7 @@
           <Row
             href={resolve('/households/[household]/availability/[member]', params)}
             text={data.own ? m['pattern.title-you']() : m['pattern.title']({ name })}
-            icon={airplaneTilt}
+            icon={calendarDots}
           />
         {/if}
         <!-- A child without an account plays on this device; heads see only that they did (ADR-0007
