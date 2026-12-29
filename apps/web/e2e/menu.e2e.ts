@@ -114,10 +114,14 @@ test('is at the bottom of a phone, beside a wide page, and scrolls with a low on
       expect((await boxOf(page)).height, `${where}: one line`).toBeLessThan(72);
       await toEnd();
       expect((await boxOf(page)).bottom, `${where}, at its end`).toBeCloseTo(size.height, 0);
-      // It covers nothing at the end of the page. The links in Add are hidden while it is closed.
-      const links = page.getByRole('main').getByRole('link').filter({ visible: true });
-      const last = await links.last().boundingBox();
-      if (!last) throw new Error('No link');
+      // It covers nothing at the end of the page, where something to follow or press may be.
+      const last = await page
+        .getByRole('main')
+        .locator('a, button, input, summary')
+        .filter({ visible: true })
+        .last()
+        .boundingBox();
+      if (!last) throw new Error('Nothing to press');
       expect(last.y + last.height, where).toBeLessThanOrEqual((await boxOf(page)).y);
       await expectAccessible(page, where);
     }
