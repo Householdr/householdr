@@ -335,6 +335,9 @@ test('someone alone tells the buttons to delete former members’ profiles apart
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   for (const name of ['Kim', 'Sam']) await accounts.addProfile(id, name);
+  // Started, so their records stay for the household's history.
+  await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'daily' });
+  await accounts.publishThisWeek(id);
   await signIn(page, account, `/households/${id}`);
   for (const name of ['Kim', 'Sam']) {
     await openMember(page, name);
