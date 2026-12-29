@@ -318,6 +318,35 @@ test('a head adds a task at set times, which its page shows (ADR-0004 §4)', asy
   await expect(times.getByLabel('Until')).toHaveValue('07:00');
 });
 
+test('on a phone, what became of a form is in view, also the next time (UI-12)', async ({
+  page,
+  accounts,
+  account,
+}) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await signIn(page, account, `/households/${id}`);
+  await page.setViewportSize({ width: 390, height: 600 });
+  await page.goto(`/households/${id}/tasks/new`);
+  const said = page.getByRole('status');
+  const add = page.getByRole('button', { name: 'Add task' });
+  for (const name of ['Dust', 'Vacuum']) {
+    await adding(page).getByLabel('What needs doing').fill(name);
+    await adding(page).getByLabel('How long it takes, in minutes').fill('20');
+    await add.scrollIntoViewIfNeeded();
+    await expect(said).not.toBeInViewport();
+    await add.click();
+    await expect(said).toHaveText(`${name} is added.`);
+    await expect(said).toBeFocused();
+    await expect(said).toBeInViewport({ ratio: 1 });
+  }
+
+  // A page that was just loaded says it without taking the focus.
+  await page.goto(`/households/${id}/tasks?task=removed`);
+  await expect(said).toHaveText('The task is removed.');
+  await expect(said).not.toBeFocused();
+});
+
 test('names every field the server refuses, in the form’s order', async ({
   page,
   accounts,
