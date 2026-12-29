@@ -51,6 +51,7 @@
 | [0047](0047-a-guardian-answers-a-swap-for-their-child.md) | A guardian answers a swap for their child | Accepted |
 | [0048](0048-the-look-of-the-app.md) | The look of the app | Accepted, superseded in part by 0049 |
 | [0049](0049-one-place-for-each-kind-of-link.md) | One place for each kind of link | Accepted |
+| [0051](0051-bringing-in-a-list-of-tasks.md) | Bringing in a list of tasks | Draft |
 
 ## Planned
 
