@@ -21,7 +21,7 @@
 </script>
 
 <!-- What is beside it goes below where there is no room, as at 200% on a phone (UI-16). -->
-<li class="flex flex-wrap items-center gap-x-3">
+<li data-row class="flex flex-wrap items-center gap-x-3">
   {#if href}
     <a {href} class={['group/row rounded-md', shape]}>
       <RowFace {...face} />
