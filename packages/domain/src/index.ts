@@ -126,7 +126,7 @@ export {
   earlyReminders,
   listedInMorning,
   reminderPush,
-  remindedInstead,
+  toldInstead,
   remindedOccurrences,
   reminderPushTimes,
   type HouseholdReminders,

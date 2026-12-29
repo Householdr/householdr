@@ -21,7 +21,7 @@ import {
   dueReminders,
   earlyReminders,
   householdDate,
-  remindedInstead,
+  toldInstead,
   reminderPushTimes,
   type HouseholdReminders,
 } from '@householdr/domain';
@@ -172,7 +172,7 @@ export async function remindersOf(
       })),
     through: without.map(({ id }) => ({
       id,
-      to: remindedInstead(reachable, guardiansOf.get(id) ?? new Set()),
+      to: toldInstead(reachable, guardiansOf.get(id) ?? new Set()),
       cannotUntil: untilOf.get(id) ?? null,
     })),
     occurrences: rows.map(

@@ -87,6 +87,15 @@ export function sentence(about: NotificationAbout, culture: string, most = Infin
       const member = about.member ?? m['activity.former-member']({}, say);
       const give = nameOf(about.give);
       const take = about.take && nameOf(about.take);
+      // To someone without an account, whom the reader answers for (ADR-0047 §2).
+      if (about.to !== undefined) {
+        const to = about.to ?? m['activity.former-member']({}, say);
+        if (!about.applies)
+          return m['notifications.swap-proposed-void-to']({ member, to, give }, say);
+        return take === null
+          ? m['notifications.swap-hand-off-to']({ member, to, give }, say)
+          : m['notifications.swap-trade-to']({ member, to, give, take }, say);
+      }
       // A closed one says so, never why (ADR-0019 §6).
       if (!about.applies) return m['notifications.swap-proposed-void']({ member, give }, say);
       return take === null
@@ -187,6 +196,7 @@ export function cutNames(about: NotificationAbout, culture: string): Notificatio
       const { member, give, take } = about;
       return {
         ...about,
+        ...('to' in about && about.to ? { to: cut(about.to, nameLength) } : {}),
         member: member === null ? null : cut(member, nameLength),
         give: cutTask(give, culture),
         take: take && cutTask(take, culture),

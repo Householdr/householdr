@@ -3054,6 +3054,18 @@
     "note": "A notification for the member a swap was offered to, once it no longer applies (ADR-0019 §6; ADR-0014 §2, clarification). {member} is the member who offered it, as the household sees them, or “A former member” (ADR-0012 §6). {give} is the task offered. It never says why. A link to the plan, where it no longer shows.",
     "needsReview": ["nl"]
   },
+  "notifications.swap-hand-off-to": {
+    "note": "As notifications.swap-hand-off, for a parent or guardian, or a head, when the swap is offered to a member without an account, whom they answer for (ADR-0047 §2). {to} is that member, as the household sees them, or “A former member”.",
+    "needsReview": ["nl"]
+  },
+  "notifications.swap-trade-to": {
+    "note": "As notifications.swap-trade, for a parent or guardian, or a head, when the swap is offered to a member without an account, whom they answer for (ADR-0047 §2). {to} is that member, as the household sees them, or “A former member”. {take} is a task of {to}.",
+    "needsReview": ["nl"]
+  },
+  "notifications.swap-proposed-void-to": {
+    "note": "As notifications.swap-proposed-void, for a parent or guardian, or a head, when the swap is offered to a member without an account, whom they answer for (ADR-0047 §2). {to} is that member, as the household sees them, or “A former member”.",
+    "needsReview": ["nl"]
+  },
   "notifications.swap-accepted": {
     "note": "A notification for the member who offered a swap: the other accepted it, so the tasks moved (ADR-0014 §2, clarification). {member} is the member who answered, as the household sees them, or “A former member”. {give} is the task offered. A link to the plan.",
     "needsReview": ["nl"]

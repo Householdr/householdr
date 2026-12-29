@@ -46,18 +46,19 @@ export interface RemindedMember {
 /** A member without an account, whose reminders go to others (ADR-0014 §2, clarification). */
 interface RemindedThrough {
   id: string;
-  /** Who gets them: `remindedInstead`. */
+  /** Who gets them: `toldInstead`. */
   to: readonly string[];
   /** When the member's own last "I can't today", said for them, ends or ended, if any. */
   cannotUntil: Temporal.Instant | null;
 }
 
 /**
- * Who gets the reminders of a member without an account (ADR-0014 §2, clarification): their
+ * Who gets the reminders of a member without an account, and what is offered to them, in their place
+ * (ADR-0014 §2, clarification; ADR-0047 §2): their
  * `guardians` in the household who have an account, or its heads who do if there are none. A
  * suspended account counts as one: nothing is sent to it, and nobody else notices.
  */
-export function remindedInstead(
+export function toldInstead(
   members: readonly { id: string; role: Role; hasAccount: boolean }[],
   guardians: ReadonlySet<string>,
 ): string[] {

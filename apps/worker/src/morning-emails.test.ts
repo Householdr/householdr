@@ -163,6 +163,10 @@ describe('morningEmail (ADR-0014 §5–§6, clarifications)', () => {
     );
     expect(html).toContain('&lt;i&gt;Dishes&lt;/i&gt; &amp; pans');
     expect(html).not.toContain('<i>');
+    const toSam = { ...swap, member: 'Alex', to: long('<b>Sam</b>') };
+    const theirs = morningEmail({ ...prepared, notifications: [toSam] }, 'h-1', origin);
+    expect(theirs.text).toContain(`- Alex offers ${shown('<b>Sam</b>')}: `);
+    expect(theirs.html).not.toContain('<b>');
   });
 
   it('says how many tasks the day has, in the reader’s language (§2, clarification)', () => {
