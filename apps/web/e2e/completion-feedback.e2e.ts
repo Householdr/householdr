@@ -1,5 +1,6 @@
 import type { Locator } from '@playwright/test';
 import { expect, expectAccessible, signIn, test } from './fixtures';
+import { openDone } from './plan';
 
 // How a task was, asked of whoever just did it (ADR-0003 §3b).
 
@@ -48,6 +49,10 @@ for (const javaScriptEnabled of [true, false]) {
         // Ticking it off is done, and the question doesn't take the focus.
         await expect(box).toBeFocused();
         await expectAccessible(page, 'asked');
+        // On paper there is nothing to answer it with (ADR-0049 §3).
+        await page.emulateMedia({ media: 'print' });
+        await expect(question).toBeHidden();
+        await page.emulateMedia({ media: null });
         // At 320 px with text at 200%, all of it stays on the screen (UI-16).
         const size = page.viewportSize();
         await page.setViewportSize({ width: 320, height: 800 });
@@ -93,8 +98,9 @@ for (const javaScriptEnabled of [true, false]) {
       // Opened again, the page asks nothing.
       await untilAsked(item, status);
       await page.goto(`/households/${id}/plan`);
-      await expect(box).toBeChecked();
-      await expect(question).toHaveCount(0);
+      const done = await openDone(week.getByRole('region', { name: 'Robin (you)' }));
+      await expect(done.getByRole('checkbox', { name: /^Done: Dishes, / })).toBeChecked();
+      await expect(page.getByRole('group', { name: /^How hard was/ })).toHaveCount(0);
     });
   });
 }

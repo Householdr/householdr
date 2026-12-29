@@ -152,6 +152,9 @@ for (const javaScriptEnabled of [true, false]) {
       );
       await expect(page.getByRole('button', { name: 'Start', exact: true })).toHaveCount(0);
       if (javaScriptEnabled) await expectAccessible(page, 'start refused');
+      // The only way on from here.
+      await page.getByRole('link', { name: 'Back to the household' }).click();
+      await expect(page).toHaveURL(`/households/${id}`);
     });
   });
 }

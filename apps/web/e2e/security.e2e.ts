@@ -18,6 +18,9 @@ const safariOnIphone =
 
 /** The section with the signed-in devices, whose status says what became of them. */
 const signedIn = (page: Page) => page.getByRole('region', { name: 'Signed-in devices' });
+/** The devices themselves, without the rows below them that lead elsewhere. */
+const devicesOn = (page: Page) =>
+  page.getByRole('list', { name: 'Signed-in devices' }).getByRole('listitem');
 
 test('without a session, the page sends to the sign-in page (ADR-0017 Â§2)', async ({ page }) => {
   await page.goto('/security');
@@ -114,21 +117,15 @@ test('signing in again leaves one session on this device, and the other devicesâ
   await signInToSecurity(page, account);
   const tab = await context.newPage();
   await tab.goto('/security');
-  await expect(signedIn(tab).getByRole('listitem')).toHaveCount(2);
+  await expect(devicesOn(tab)).toHaveCount(2);
 
   await signInToSecurity(page, account);
-  await expect(signedIn(page).getByRole('listitem')).toHaveCount(2);
-  await expect(signedIn(page).getByRole('listitem').filter({ hasText: 'This device' })).toHaveCount(
-    1,
-  );
-  await expect(
-    signedIn(page).getByRole('listitem').filter({ hasText: 'Firefox on Linux' }),
-  ).toHaveCount(1);
+  await expect(devicesOn(page)).toHaveCount(2);
+  await expect(devicesOn(page).filter({ hasText: 'This device' })).toHaveCount(1);
+  await expect(devicesOn(page).filter({ hasText: 'Firefox on Linux' })).toHaveCount(1);
   // Another tab goes on with the new session.
   await tab.reload();
-  await expect(signedIn(tab).getByRole('listitem').filter({ hasText: 'This device' })).toHaveCount(
-    1,
-  );
+  await expect(devicesOn(tab).filter({ hasText: 'This device' })).toHaveCount(1);
   await laptop.close();
 });
 
@@ -138,11 +135,11 @@ test('signs every other device out at once', async ({ page, browser, account }) 
   const others = [await laptop.newPage(), await phone.newPage()];
   for (const other of others) await signInToSecurity(other, account);
   await signInToSecurity(page, account);
-  await expect(signedIn(page).getByRole('listitem')).toHaveCount(3);
+  await expect(devicesOn(page)).toHaveCount(3);
 
   await page.getByRole('button', { name: 'Sign out all other devices' }).click();
   await expect(signedIn(page).getByRole('status')).toHaveText('All other devices are signed out.');
-  await expect(signedIn(page).getByRole('listitem')).toHaveCount(1);
+  await expect(devicesOn(page)).toHaveCount(1);
   await expect(page.getByRole('button', { name: 'Sign out all other devices' })).toHaveCount(0);
   for (const other of others) {
     await other.goto('/security');

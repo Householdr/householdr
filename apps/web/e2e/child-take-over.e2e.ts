@@ -224,6 +224,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(reader.getByRole('status')).toHaveText(
         'It’s stopped. The account stays as it was.',
       );
+      await checked(reader, 'the page after stopping it');
       await elsewhere.close();
       await theirs.goto('/account');
       await expect(notice).toHaveCount(0);

@@ -208,7 +208,7 @@
       <FieldProblem id="duration-problem" problem={problemOf('duration')} />
     </div>
   </div>
-  <!-- The task whose dates it shares (ADR-0004 §1, clarification). -->
+  <!-- The task whose dates it shares (ADR-0004 §1, clarification): the first, until another is chosen. -->
   <div class="flex flex-col gap-2" hidden={repeat.running && !repeat.sharing}>
     <Label for="sharedWith">{m['tasks.shared-with']()}</Label>
     <NativeSelect
@@ -216,7 +216,7 @@
       name="sharedWith"
       disabled={repeat.running && !repeat.sharing}
       required={repeat.running}
-      value={values.sharedWith}
+      value={values.sharedWith || shareable[0]?.id}
       {...described('sharedWith')}
     >
       {#each shareable as task (task.id)}

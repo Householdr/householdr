@@ -2,9 +2,12 @@
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import { afterSignIn } from '#lib/after-sign-in.js';
+  import Row from '#lib/components/Row.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { enhance } from '#lib/enhance.js';
   import { usePasskeys } from '#lib/hooks/use-passkeys.svelte.js';
+  import shieldCheck from '#lib/icons/shield-check.js';
+  import usersThree from '#lib/icons/users-three.js';
   import { m } from '#lib/paraglide/messages.js';
   import type { PageProps } from './$types';
 
@@ -23,18 +26,10 @@
 
   {#if data.mayChangeChild}
     <!-- For another child: signing out would take a guardian's approval again (ADR-0010 §7). -->
-    <a
-      href={resolve('/change-child')}
-      class="flex min-h-11 items-center self-start underline underline-offset-4"
-    >
-      {m['change-child.title']()}
-    </a>
-    <a
-      href={resolve('/security')}
-      class="flex min-h-11 items-center self-start underline underline-offset-4"
-    >
-      {m['security.title']()}
-    </a>
+    <ul class="rows">
+      <Row href={resolve('/change-child')} text={m['change-child.title']()} icon={usersThree} />
+      <Row href={resolve('/security')} text={m['security.title']()} icon={shieldCheck} />
+    </ul>
   {:else}
     <section aria-labelledby="not-you" class="flex flex-col gap-4">
       <h2 id="not-you" class="text-lg font-semibold">{m['signed-in.not-you']()}</h2>

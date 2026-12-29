@@ -1,6 +1,7 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
   import ReportContact from '#lib/components/ReportContact.svelte';
+  import { Button } from '#lib/components/ui/button/index.js';
   import { m } from '#lib/paraglide/messages.js';
   import type { PageProps } from './$types';
 
@@ -15,10 +16,5 @@
   <h1 class="text-2xl font-semibold">{m['suspended.title']()}</h1>
   <p>{m['suspended.intro']()}</p>
   <ReportContact contact={data.contact} />
-  <a
-    href={resolve('/sign-in')}
-    class="flex min-h-11 items-center self-start underline underline-offset-4"
-  >
-    {m['suspended.sign-in']()}
-  </a>
+  <Button href={resolve('/sign-in')} class="w-full">{m['suspended.sign-in']()}</Button>
 </main>

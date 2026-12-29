@@ -74,8 +74,8 @@ for (const javaScriptEnabled of [true, false]) {
       await undo.click();
       await expect(alexs).toContainText('0 of 2 done');
       await expect(alexs.getByRole('listitem')).toHaveCount(2);
-      // The choices are folded together again, which the focus is on.
-      await expect(task.getByText('Someone did it?', { exact: true })).toBeHidden();
+      // The form is folded again; the focus is on what opens the task.
+      await expect(task.getByRole('group', { name: 'Who did it?' })).toBeHidden();
       if (javaScriptEnabled) await expect(task.locator('summary').first()).toBeFocused();
     });
   });
@@ -106,7 +106,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(box).toBeChecked();
       await expect(kims).toContainText('1 of 1 done');
       await expect(kims.getByRole('listitem')).toContainText(
-        /Done today .*by Kim\..*Logged by you/s,
+        /Logged by you.*Done today .*by Kim\./s,
       );
       if (javaScriptEnabled) await expect(box).toBeFocused();
       await box.click();
@@ -138,13 +138,90 @@ for (const javaScriptEnabled of [true, false]) {
       const nobodys = thisWeek(page).getByRole('region', { name: 'Not given to anyone' });
       // Who gets the points is said before (ADR-0002 §1).
       await expect(nobodys).toContainText(
-        '“Done” gives the points to you. Did someone else do it? Choose them under the task.',
+        'Marking one done gives the points to you. Did someone else do it? Open the task and choose them.',
       );
       await nobodys.getByRole('checkbox', { name: /^Done: Dishes, / }).click();
       await expect(thisWeek(page).getByText(/Done today .*by you\./)).toBeVisible();
     });
   });
 }
+
+for (const javaScriptEnabled of [true, false]) {
+  test.describe(javaScriptEnabled ? 'with JavaScript' : 'without JavaScript (CODE-13)', () => {
+    test.use({ javaScriptEnabled });
+
+    test('a task just done stays where it is, and is under Done the next time (ADR-0049 §3)', async ({
+      page,
+      accounts,
+      account,
+    }) => {
+      const id = await accounts.addHousehold(account.email, 'Ash Lane');
+      for (const name of ['Dishes', 'Laundry', 'Vacuum']) {
+        await accounts.addTask(id, { name, duration: 20, frequency: 'weekly' });
+      }
+      await accounts.publishThisWeek(id);
+      await signIn(page, account, `/households/${id}`);
+      await page.goto(`/households/${id}/plan`);
+      const today = thisWeek(page).getByRole('list', { name: 'Today' }).getByRole('listitem');
+      const done = thisWeek(page).getByRole('list', { name: 'Done' }).getByRole('listitem');
+      const opener = thisWeek(page).getByText('1 task', { exact: true });
+      const box = page.getByRole('checkbox', { name: /^Done: Laundry, / });
+      await expect(today).toHaveText([/Dishes/, /Laundry/, /Vacuum/]);
+      const before = await today.nth(1).boundingBox();
+      await box.click();
+      await expect(box).toBeChecked();
+      await expect(today).toHaveText([/Dishes/, /Laundry/, /Vacuum/]);
+      if (javaScriptEnabled) expect((await today.nth(1).boundingBox())?.y).toBe(before?.y);
+      await expect(opener).toHaveCount(0);
+
+      await page.goto(`/households/${id}/plan`);
+      await expect(today).toHaveText([/Dishes/, /Vacuum/]);
+      await expect(done).toHaveCount(0);
+      await opener.click();
+      await expect(done).toHaveText([/Laundry[^]*Done today/]);
+      if (javaScriptEnabled) await expectAccessible(page, 'with what is done open');
+
+      // Undone, it is open among the others again.
+      await box.click();
+      await expect(box).not.toBeChecked();
+      await expect(today).toHaveText([/Dishes/, /Laundry/, /Vacuum/]);
+      await expect(opener).toHaveCount(0);
+      if (javaScriptEnabled) await expect(box).toBeFocused();
+
+      for (const name of ['Dishes', 'Laundry', 'Vacuum']) {
+        const each = page.getByRole('checkbox', { name: new RegExp(`^Done: ${name}, `) });
+        await each.click();
+        await expect(each).toBeChecked();
+      }
+      await expect(page.getByText('All done for this week.')).toBeVisible();
+    });
+  });
+}
+
+test('a task opens for why it is the reader’s and what else can be done, one form at a time (ADR-0049 §3)', async ({
+  page,
+  accounts,
+  account,
+}, testInfo) => {
+  const { id } = await household(accounts, account, testInfo);
+  await accounts.publishThisWeek(id);
+  await signIn(page, account, `/households/${id}`);
+  await page.goto(`/households/${id}/plan`);
+  const robins = thisWeek(page).getByRole('region', { name: 'Robin (you)' });
+  const task = robins.getByRole('listitem').first();
+  const why = task.getByText(/^Why/);
+  await expect(why).toBeHidden();
+  await toggleChoices(task);
+  await expect(why).toBeVisible();
+  const move = task.getByRole('group', { name: 'Who does it?' });
+  const swap = task.getByRole('combobox', { name: 'Offer it for' });
+  await task.getByText('Move to someone else').click();
+  await expect(move).toBeVisible();
+  await task.getByText('Swap or hand off').click();
+  await expect(swap).toBeVisible();
+  await expect(move).toBeHidden();
+  await expectAccessible(page, 'a task with a form open');
+});
 
 test('a list stays open or folded as its reader left it when the plan changes (ADR-0019 §4)', async ({
   page,
@@ -158,11 +235,7 @@ test('a list stays open or folded as its reader left it when the plan changes (A
   const stream = page.waitForResponse((response) => response.url().endsWith('/live'));
   await page.goto(`/households/${id}/plan`);
   await stream;
-  const robins = thisWeek(page).getByRole('region', { name: 'Robin (you)' });
   const alexs = thisWeek(page).getByRole('region', { name: 'Alex' });
-  // Robin folds their own list and opens Alex's.
-  await robins.getByRole('heading').click();
-  await expect(robins.getByRole('listitem')).toHaveCount(0);
   await unfold(alexs);
   await page.mouse.move(0, 0);
 
@@ -178,7 +251,6 @@ test('a list stays open or folded as its reader left it when the plan changes (A
     // A list open to be read holds nothing back.
     await expect(alexs).toContainText('1 of 2 done');
     await expect(alexs.getByRole('listitem')).toHaveCount(2);
-    await expect(robins.getByRole('listitem')).toHaveCount(0);
   } finally {
     await device.close();
   }
@@ -188,7 +260,6 @@ test('a list stays open or folded as its reader left it when the plan changes (A
   await expect(page).toHaveURL(`/households/${id}/tasks`);
   await page.goBack();
   await expect(alexs.getByRole('listitem')).toHaveCount(2);
-  await expect(robins.getByRole('listitem')).toHaveCount(0);
 });
 
 test('the focus stays near a task that goes to a folded list meanwhile (UI-7)', async ({
@@ -244,6 +315,14 @@ test('a head goes to next week’s draft from the top, and sees what nobody has 
   const nobody = nextWeek(page).getByRole('region', { name: 'Not given to anyone' });
   await expect(nobody.getByRole('listitem').first()).toBeVisible();
   await expectAccessible(page, 'a draft with tasks nobody has');
+  // “Publish now” is the page's one filled button, so Add is outlined (ADR-0049 §1).
+  const publish = nextWeek(page).getByRole('button', { name: 'Publish now' });
+  const filled = await publish.evaluate((button) => getComputedStyle(button).backgroundColor);
+  const add = page
+    .getByRole('main')
+    .locator('summary')
+    .filter({ hasText: /^\s*Add\s*$/ });
+  await expect(add).not.toHaveCSS('background-color', filled);
 
   const device = await deviceOf(browser, 'alex');
   try {
@@ -257,12 +336,13 @@ test('a head goes to next week’s draft from the top, and sees what nobody has 
   }
 
   // Once it is published, there is nothing to go there for.
-  await nextWeek(page).getByRole('button', { name: 'Publish now' }).click();
+  await publish.click();
   await expect(nextWeek(page).getByRole('status')).toContainText('The plan is published');
   await expect(link).toHaveCount(0);
+  await expect(add).toHaveCSS('background-color', filled);
 });
 
-test('the lists are below each other on a phone, and side by side in a wide window', async ({
+test('the lists are below each other on a phone, and side by side where there is room', async ({
   page,
   accounts,
   account,
@@ -287,13 +367,13 @@ test('the lists are below each other on a phone, and side by side in a wide wind
     [1920, 1080],
   ] as const) {
     await page.setViewportSize({ width, height });
-    const beside = width >= 1024;
+    const beside = width > 320;
     const [robins, alexs] = await places();
     if (!robins || !alexs) throw new Error('Not both lists');
     expect(alexs.x >= robins.x + robins.width, `beside at ${String(width)}`).toBe(beside);
     expect(alexs.y >= robins.y + robins.height, `below at ${String(width)}`).toBe(!beside);
     expect(await sideways(page)).toBe(0);
-    if (beside) {
+    if (width >= 1024) {
       const menu = await page.getByRole('navigation', { name: 'Main menu' }).boundingBox();
       expect((menu?.x ?? 0) + (menu?.width ?? Infinity)).toBeLessThanOrEqual(robins.x);
     }
@@ -317,8 +397,18 @@ test('printed, the plan shows everyone’s tasks', async ({ page, accounts, acco
   await expect(alexs).toHaveCount(2);
   await expect(alexs.first()).toBeHidden();
   await page.emulateMedia({ media: 'print' });
-  for (const task of await alexs.all()) await expect(task).toBeVisible();
-  await expect(alexs.first().getByText('Someone else?')).toBeHidden();
+  for (const task of await alexs.all()) {
+    await expect(task).toBeVisible();
+    // Why it is theirs, which takes a tap on the screen (ADR-0049 §3).
+    await expect(task.getByText(/^Why/)).toBeVisible();
+  }
+  await expect(alexs.first().getByText('Someone did it?')).toBeHidden();
+  await expect(
+    page
+      .getByRole('main')
+      .locator('summary')
+      .filter({ hasText: /^\s*Add\s*$/ }),
+  ).toBeHidden();
 });
 
 test('someone who joined during the week reads that the next plan is their first (ADR-0005 §4)', async ({

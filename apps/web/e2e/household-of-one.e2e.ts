@@ -63,7 +63,7 @@ for (const javaScriptEnabled of [true, false]) {
       const dishes = week.getByRole('listitem').first();
       await expect(dishes).toContainText('Dishes');
       // Neither points, nor why, nor giving it to anyone (§2).
-      await expect(page.getByRole('main')).not.toContainText(/draft|Who does what|Points|Why/);
+      await expect(page.getByRole('main')).not.toContainText(/draft|Who does what|\d points?|Why/);
       await expect(page.getByRole('button', { name: 'Publish now' })).toHaveCount(0);
       await expect(dishes.getByRole('group')).toHaveCount(0);
       await expect(dishes.getByText(/someone else/i)).toHaveCount(0);

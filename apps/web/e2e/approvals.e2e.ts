@@ -1,6 +1,6 @@
 import type { Page, TestInfo } from '@playwright/test';
 import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
-import { unfold } from './plan';
+import { openDone, unfold } from './plan';
 
 // A head has what a child does wait for approval (ADR-0006 §4): turned on per child, shown to the
 // child and to heads who can approve it, and approved or opened again on a page of its own. Two
@@ -114,7 +114,8 @@ for (const javaScriptEnabled of [true, false]) {
         if (javaScriptEnabled) await expect(heading).toBeFocused();
 
         await child.goto(`/households/${id}/plan`);
-        await expect(own(child, 'Dishes')).toContainText('Done today');
+        const done = await openDone(child.getByRole('region', { name: 'Kim (you)' }));
+        await expect(done.filter({ hasText: 'Dishes' })).toContainText('Done today');
         await expect(child.getByText('This counts once a head approves it.')).toHaveCount(0);
         await expect(
           own(child, 'Laundry').getByRole('checkbox', { name: /^Done: / }),
@@ -258,7 +259,8 @@ test('a child on their own device, which a parent approved, waits for a head’s
     await expect(page.getByRole('status')).toHaveText('Approved. It counts now.');
 
     await child.goto(`/households/${id}/plan`);
-    await expect(dishes).toContainText('Done today');
+    const done = await openDone(child.getByRole('region', { name: 'Mia (you)' }));
+    await expect(done.filter({ hasText: 'Dishes' })).toContainText('Done today');
     await expect(child.getByText('This counts once a head approves it.')).toHaveCount(0);
   } finally {
     await device.close();

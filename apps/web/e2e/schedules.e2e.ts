@@ -306,3 +306,34 @@ test('the schedule’s fields fit a screen of 320 px with text at 200% (UI-16)',
   await expect.poll(async () => (await first.boundingBox())?.height).toBeGreaterThan(2 * oneLine);
   await expectAccessible(page, 'text at 200%');
 });
+
+test('the task to share dates with starts on the first, also once one was added (ADR-0004 §1)', async ({
+  page,
+  accounts,
+  account,
+}) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await signIn(page, account, `/households/${id}`);
+  await page.goto(`/households/${id}/tasks/new`);
+  const form = adding(page);
+  const often = form.getByLabel('How often');
+  const chosen = form.getByLabel('Same dates as').locator('option:checked');
+  const add = async (name: string) => {
+    await form.getByLabel('What needs doing').fill(name);
+    await form.getByLabel('How long it takes, in minutes').fill('5');
+    await page.getByRole('button', { name: 'Add task' }).click();
+    await expect(form.getByRole('status')).toHaveText(`${name} is added.`);
+  };
+  await add('Put the bins out');
+  await often.selectOption({ label: 'Same dates as another task' });
+  await expect(chosen).toHaveText('Put the bins out');
+  await add('Bring the bins in');
+  await often.selectOption({ label: 'Same dates as another task' });
+  await expect(chosen).toHaveText('Bring the bins in');
+
+  // And on a page that was just loaded.
+  await page.reload();
+  await often.selectOption({ label: 'Same dates as another task' });
+  await expect(chosen).toHaveText('Bring the bins in');
+});

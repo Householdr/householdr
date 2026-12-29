@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { calendarDays } from '../src/lib/intl';
+import { nearDays } from '../src/lib/intl';
 import {
   deviceOf,
   expect,
@@ -9,7 +9,7 @@ import {
   test,
   openSetting,
 } from './fixtures';
-import { unfold } from './plan';
+import { toggleChoices, unfold } from './plan';
 
 // Each week's plan: heads see the draft and can publish it early, everyone sees the published plan,
 // and each task says why it went to whoever has it (ADR-0006 §2, ADR-0007 §5). The test helpers take
@@ -65,10 +65,9 @@ for (const javaScriptEnabled of [true, false]) {
         await openPlan(page, id);
         const week = page.getByRole('region', { name: /^Next week: / });
         await expect(week.getByText(/^This is a draft\. Only heads see it until/)).toBeVisible();
-        const members = week.getByRole('region');
-        await expect(members.getByRole('heading', { level: 3 })).toHaveText([
+        await expect(week.getByRole('heading', { level: 3 })).toHaveText([
           'Robin (you)',
-          'Alex',
+          'Everyone else',
         ]);
         await unfold(week.getByRole('region', { name: 'Alex' }));
         // Eight tasks between the two, each saying why it went where it did (ADR-0007 §5).
@@ -80,8 +79,8 @@ for (const javaScriptEnabled of [true, false]) {
         // Points for one's own tasks only (ADR-0003 §5).
         const robins = week.getByRole('region', { name: 'Robin (you)' }).getByRole('listitem');
         const alexs = week.getByRole('region', { name: 'Alex' }).getByRole('listitem');
-        await expect(robins.filter({ hasText: 'Points' })).toHaveCount(await robins.count());
-        await expect(alexs.filter({ hasText: 'Points' })).toHaveCount(0);
+        await expect(robins.filter({ hasText: /\d+ points?/ })).toHaveCount(await robins.count());
+        await expect(alexs.filter({ hasText: /\d+ points?/ })).toHaveCount(0);
         if (javaScriptEnabled) await expectAccessible(page, 'a head’s draft');
 
         await week.getByRole('button', { name: 'Publish now' }).click();
@@ -102,12 +101,12 @@ for (const javaScriptEnabled of [true, false]) {
         // Whoever looks at the plan comes first.
         await expect(published.getByRole('heading', { level: 3 })).toHaveText([
           'Alex (you)',
-          'Robin',
+          'Everyone else',
         ]);
         await expect(published.getByRole('button')).toHaveCount(0);
         await expect(
           published.getByRole('region', { name: 'Alex (you)' }).getByRole('listitem').first(),
-        ).toContainText(/Points\s*\d+ points?/);
+        ).toContainText(/\d+ points?/);
         if (javaScriptEnabled) await expectAccessible(other, 'a member’s plan');
       } finally {
         await theirs.close();
@@ -187,6 +186,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(robins).toHaveCount(1);
       await expect(alexs).toHaveCount(0);
 
+      await toggleChoices(robins);
       await robins.getByText('Move to someone else').click();
       const choice = robins.getByRole('group', { name: 'Who does it?' });
       await expect(choice.getByRole('radio', { name: 'Robin (you)' })).toBeChecked();
@@ -202,7 +202,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(week.getByText(/^This is a draft/)).toBeVisible();
       if (javaScriptEnabled) {
         // Under Alex, with the choice closed again (UI-7).
-        await expect(alexs.locator('summary')).toBeFocused();
+        await expect(alexs.locator('summary').first()).toBeFocused();
         await expect(alexs.getByRole('group', { name: 'Who does it?' })).toBeHidden();
         await expectAccessible(page, 'moved');
       }
@@ -225,6 +225,7 @@ for (const javaScriptEnabled of [true, false]) {
       await openPlan(page, id);
       const week = page.getByRole('region', { name: /^Next week: / });
       const robins = week.getByRole('region', { name: 'Robin (you)' }).getByRole('listitem');
+      await toggleChoices(robins);
       await robins.getByText('Move to someone else').click();
       await robins.getByRole('radio', { name: 'Nobody' }).check();
       await robins.getByRole('button', { name: /^Move: Vacuum, / }).click();
@@ -236,7 +237,7 @@ for (const javaScriptEnabled of [true, false]) {
         'A head took it away from everyone.',
       );
       if (javaScriptEnabled) {
-        await expect(nobodys.locator('summary')).toBeFocused();
+        await expect(nobodys.locator('summary').first()).toBeFocused();
         await expectAccessible(page, 'taken away from everyone');
       }
 
@@ -246,6 +247,7 @@ for (const javaScriptEnabled of [true, false]) {
         'The draft is made again, with everyone in the household.',
       );
       await expect(nobodys.getByRole('listitem')).toHaveCount(1);
+      await toggleChoices(nobodys);
       await nobodys.getByText('Move to someone else').click();
       await expect(nobodys.getByRole('radio', { name: 'Nobody' })).toHaveCount(0);
       await nobodys.getByRole('radio', { name: 'Alex' }).check();
@@ -271,6 +273,7 @@ for (const javaScriptEnabled of [true, false]) {
       await page.goto(`/households/${id}/plan`);
       const week = page.getByRole('region', { name: /^Next week: / });
       const robins = week.getByRole('region', { name: 'Robin (you)' }).getByRole('listitem');
+      await toggleChoices(robins);
       await robins.getByText('Move to someone else').click();
       await robins.getByRole('radio', { name: 'Alex' }).check();
       await robins.getByRole('button', { name: /^Move: Vacuum, / }).click();
@@ -309,6 +312,7 @@ for (const javaScriptEnabled of [true, false]) {
       );
       if (!thisWeek || !nextWeek) throw new Error('Not both weeks');
       const robins = nextWeek.getByRole('region', { name: 'Robin (you)' }).getByRole('listitem');
+      await toggleChoices(robins);
       await robins.getByText('Move to someone else').click();
       await robins.getByRole('radio', { name: 'Alex' }).check();
       await robins.getByRole('button', { name: /^Move: Windows, / }).click();
@@ -342,11 +346,14 @@ test('shows heads what nobody could take, and why', async ({ page, accounts, acc
   await signIn(page, account, `/households/${id}`);
   await openPlan(page, id);
   // Days in the page's language with the account's conventions: Robin's are Belgian (ADR-0008 §6).
-  const days = calendarDays(monday.toString(), monday.add({ days: 6 }).toString(), 'en-BE');
+  const days = nearDays(
+    { first: monday.toString(), last: monday.add({ days: 6 }).toString() },
+    'en-BE',
+  );
   await expect(page.getByRole('heading', { level: 2, name: `Next week: ${days}` })).toBeVisible();
   const nobody = page.getByRole('region', { name: 'Not given to anyone' });
   await expect(nobody.getByRole('listitem')).toHaveText([
-    /^\s*Vacuum\s*Day\s*.+\s*Why\s*Nobody can do it then: everyone is away, or not allowed to do it\.\s*Move to someone else\s*Who does it\?\s*Robin \(you\)\s*Kim\s*Move\s*$/,
+    /^\s*Vacuum\s*Any day next week\s*Move to someone else\s*Who does it\?\s*Robin \(you\)\s*Kim\s*Move\s*Why\s*Nobody can do it then: everyone is away, or not allowed to do it\.\s*$/,
   ]);
   await expect(page.getByRole('region', { name: 'Robin (you)' })).toContainText(
     'Nothing this week.',
@@ -368,8 +375,7 @@ test('a task from an earlier week can be done any day of the week it is in (ADR-
   await openPlan(page, id);
   const week = page.getByRole('region', { name: /^Next week: / });
   const task = week.getByRole('listitem').filter({ hasText: 'Clean the windows' });
-  await expect(task).toContainText(/Day\s*Any day next week/);
-  await expect(task.locator('time')).toHaveCount(0);
+  await expect(task).toContainText('Any day next week');
   await expectAccessible(page, 'any day');
 });
 
@@ -382,7 +388,7 @@ test.describe('when each task is for', () => {
     test.describe(how, () => {
       test.use({ javaScriptEnabled });
 
-      test('any day comes first, then each day, with today marked and times that are over', async ({
+      test('the reader’s own are in two groups, what is for today first and then what can wait (ADR-0049 §3)', async ({
         page,
         accounts,
         account,
@@ -397,22 +403,25 @@ test.describe('when each task is for', () => {
         await signIn(page, account, `/households/${id}`);
         await openPlan(page, id);
         const week = page.getByRole('region', { name: /^This week: / });
-        const tasks = week.getByRole('listitem');
-        await expect(tasks.nth(0)).toContainText(/Vacuum\s*Day\s*Any day this week/);
-        await expect(tasks.nth(0).getByText('Today', { exact: true })).toHaveCount(0);
-        await expect(tasks.nth(2)).toContainText(/Dishes\s*Day\s*.+\s*Today/);
-        await expect(tasks.nth(1)).toContainText(/Bins\s*Day\s*.+\s*Today/);
-        await expect(tasks.nth(1)).toContainText('Its time is over.');
+        const tasks = week.getByRole('list', { name: 'Today' }).getByRole('listitem');
+        await expect(tasks).toHaveText([/Bins/, /Dishes/, /Vacuum/]);
+        const bins = tasks.first();
+        await expect(bins).toContainText(/From .+ until .+/);
+        await expect(bins).toContainText('Its time is over.');
         await expect(week.getByText('Its time is over.')).toHaveCount(1);
-        await expect(week.getByText('Today', { exact: true })).toHaveCount(2);
+        // The group says which day it is, and what can wait has its last day.
+        await expect(tasks.nth(1)).not.toContainText(/day/);
+        const isSunday = Temporal.Now.plainDateISO('Europe/Brussels').dayOfWeek === 7;
+        await expect(tasks.nth(2)).toContainText(isSunday ? 'By the end of today' : 'By Sunday');
+        // One serving of dishes for each day that is left.
+        const later = week.getByRole('list', { name: 'Later this week' });
+        const left = 7 - Temporal.Now.plainDateISO('Europe/Brussels').dayOfWeek;
+        await expect(later.getByRole('listitem')).toHaveCount(left);
         if (javaScriptEnabled) await expectAccessible(page, 'when each task is for');
 
         // It still can be marked done, and then nothing of it is over.
-        await tasks
-          .nth(1)
-          .getByRole('checkbox', { name: /^Done: Bins, / })
-          .click();
-        await expect(tasks.nth(1)).toContainText('Done today');
+        await bins.getByRole('checkbox', { name: /^Done: Bins, / }).click();
+        await expect(bins).toContainText('Done today');
         await expect(week.getByText('Its time is over.')).toHaveCount(0);
       });
     });

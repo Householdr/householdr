@@ -121,7 +121,7 @@ test('a plan shows what another member does, as it happens', async ({
     const below = itemOf(other, 'Vacuum').locator('summary').first();
     await below.focus();
     await expect(below).toBeFocused();
-    // Where it is on the screen: the page above it gets shorter, as a done task has less to offer.
+    // Where it is on the screen: the task above it stays as high as it was.
     const place = () => below.evaluate((row) => Math.round(row.getBoundingClientRect().top));
     const before = await place();
     await unfoldThisWeek(page, 'Alex');
@@ -154,6 +154,259 @@ test('a plan shows what another member does, as it happens', async ({
     await expectAccessible(other, 'a plan that followed changes');
   } finally {
     await device.close();
+  }
+});
+
+test('a tap lands on the task it was meant for, whatever someone else does meanwhile (UI-12)', async ({
+  page,
+  browser,
+  accounts,
+  account,
+  isMobile,
+}, testInfo) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  const alex = { email: `${testInfo.testId}-alex@example.org`, password: account.password };
+  await accounts.add(alex);
+  await accounts.addMember(alex.email, id, 'Alex', 'head');
+  await accounts.addSecondFactor(alex.email);
+  await accounts.setShare(id, alex.email, 0);
+  for (const name of ['Bins', 'Dishes', 'Vacuum']) {
+    await accounts.addTask(id, { name, duration: 20, frequency: 'weekly' });
+  }
+  await accounts.publishThisWeek(id);
+  await signInAndSettle(page, account, id);
+  const first = page.waitForEvent('requestfinished', isLoad);
+  await openLive(page, `/households/${id}/plan`);
+  await first;
+  await settled(page);
+
+  const rows = itemsOf(page, 'Robin (you)');
+  await expect(rows).toHaveCount(3);
+  const names = await rows.locator('summary[id$="-choices"]').allInnerTexts();
+  const [top = '', , bottom = ''] = names.map((text) => text.split('\n')[0] ?? '');
+  // At the top of the page, with the reason of the first one open to be read.
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+  await toggleChoices(rows.first());
+  const reason = rows.first().getByText('You were the only one who could do it then.');
+  await expect(reason).toBeVisible();
+  const tops = () =>
+    rows.evaluateAll((all) => all.map((row) => Math.round(row.getBoundingClientRect().top)));
+  const before = await tops();
+  const box = await rows.last().getByRole('checkbox').boundingBox();
+  if (!box) throw new Error('No box to tick');
+
+  const device = await deviceOf(browser, 'alex');
+  try {
+    const other = await device.newPage();
+    await signIn(other, alex, `/households/${id}`);
+    await other.goto(`/households/${id}/plan`);
+    await unfoldThisWeek(other, 'Robin');
+    const task = itemOf(other, top);
+    await toggleChoices(task);
+    await task.getByText('Someone did it?').click();
+    await task.getByRole('button', { name: /^Mark as done: / }).click();
+    // That someone else says so is what the reader sees at once (ADR-0002).
+    await expect(rows.first().getByText('Logged by Alex.')).toBeVisible();
+  } finally {
+    await device.close();
+  }
+  await settled(page);
+  expect(await tops()).toEqual(before);
+  // Who reads the reason goes on reading it.
+  await expect(reason).toBeVisible();
+  await expect(rows.first().getByText('Done together, or by someone else?')).toBeHidden();
+
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  await (isMobile ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
+  await expect(itemOf(page, bottom).getByRole('checkbox')).toBeChecked();
+  await expect(page.getByRole('checkbox', { name: /^Done: /, checked: true })).toHaveCount(2);
+  // Closed and opened again, it says all of it.
+  await toggleChoices(rows.first());
+  await toggleChoices(rows.first());
+  await expect(rows.first().getByText(/^Done today at .* by you\.$/)).toBeVisible();
+});
+
+for (const [size, frequency] of [
+  ['longer than the window', 'daily'],
+  ['that fits the window', 'weekly'],
+] as const) {
+  test(`nothing comes or goes above the lists while a plan ${size} is open (UI-12)`, async ({
+    page,
+    browser,
+    baseURL,
+    context,
+    accounts,
+    account,
+    isMobile,
+  }, testInfo) => {
+    const approval = { 'child-approval': true };
+    await forceFlags(context, baseURL, approval);
+    await accounts.addSecondFactor(account.email);
+    const id = await accounts.addHousehold(account.email, 'Ash Lane');
+    const kim = { email: `${testInfo.testId}-kim@example.org`, password: account.password };
+    await accounts.add(kim);
+    await accounts.addMember(kim.email, id, 'Kim', 'child');
+    for (const name of ['Bins', 'Dishes', 'Vacuum', 'Windows']) {
+      await accounts.addTask(id, { name, duration: 20, frequency });
+    }
+    await accounts.publishThisWeek(id);
+    await signIn(page, account, `/households/${id}`);
+    await page.goto(`/households/${id}/approvals`);
+    await page.getByRole('button', { name: 'Turn on approval for Kim' }).click();
+    await expect(page.getByRole('status')).toHaveText('Approval is on for Kim.');
+
+    const open = async () => {
+      const first = page.waitForEvent('requestfinished', isLoad);
+      await openLive(page, `/households/${id}/plan`);
+      await first;
+      await settled(page);
+      // The browser goes back to where the page was scrolled to when it opens the same one.
+      await page.evaluate(() => {
+        scrollTo({ top: 0, behavior: 'instant' });
+      });
+    };
+    await open();
+    if (!isMobile) {
+      const fits = await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight);
+      expect(fits).toBe(frequency === 'weekly');
+    }
+    const row = page.getByRole('main').getByRole('link', { name: 'Approval of children’s tasks' });
+    await expect(row).toHaveCount(0);
+    const task = itemsOf(page, 'Robin (you)').first();
+    const top = () => task.evaluate((element) => Math.round(element.getBoundingClientRect().top));
+    const before = await top();
+    const kims = page.getByRole('region', { name: 'Kim' });
+
+    const device = await deviceOf(browser, 'kim', { flags: approval });
+    try {
+      const other = await device.newPage();
+      await signIn(other, kim, `/households/${id}`);
+      await other.goto(`/households/${id}/plan`);
+      const box = itemsOf(other, 'Kim (you)').first().getByRole('checkbox');
+      await box.click();
+      await expect(kims).toContainText(/\b1 of \d+ done/);
+      expect(await top()).toBe(before);
+      await expect(row).toHaveCount(0);
+
+      // Once the plan is opened again it is there, and stays when nothing waits any more.
+      await open();
+      await expect(row).toBeInViewport();
+      await expect(kims).toContainText('1 waits for approval');
+      const lower = await top();
+      await box.click();
+      await expect(kims).not.toContainText('waits for approval');
+      expect(await top()).toBe(lower);
+      await expect(row).toBeVisible();
+    } finally {
+      await device.close();
+    }
+  });
+}
+
+test('approving what a child did takes away only that it waits (UI-12)', async ({
+  page,
+  browser,
+  baseURL,
+  context,
+  accounts,
+  account,
+}, testInfo) => {
+  test.slow();
+  const approval = { 'child-approval': true };
+  await forceFlags(context, baseURL, approval);
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  const [kim, alex] = ['kim', 'alex'].map((name) => ({
+    email: `${testInfo.testId}-${name}@example.org`,
+    password: account.password,
+  }));
+  if (!kim || !alex) throw new Error('No one to sign in');
+  await accounts.add(kim);
+  await accounts.addMember(kim.email, id, 'Kim', 'child');
+  await accounts.add(alex);
+  await accounts.addMember(alex.email, id, 'Alex', 'head');
+  await accounts.addSecondFactor(alex.email);
+  await accounts.setShare(id, account.email, 0);
+  await accounts.setShare(id, alex.email, 0);
+  for (const name of ['Bins', 'Dishes', 'Vacuum']) {
+    await accounts.addTask(id, { name, duration: 20, frequency: 'weekly' });
+  }
+  await accounts.publishThisWeek(id);
+  await signIn(page, account, `/households/${id}`);
+  await page.goto(`/households/${id}/approvals`);
+  await page.getByRole('button', { name: 'Turn on approval for Kim' }).click();
+  await expect(page.getByRole('status')).toHaveText('Approval is on for Kim.');
+
+  const waits = 'This counts once a head approves it.';
+  const topOf = (on: Page) =>
+    itemOf(on, 'Vacuum').evaluate((row) => Math.round(row.getBoundingClientRect().top));
+  const [kims, alexs] = [
+    await deviceOf(browser, 'kim', { flags: approval }),
+    await deviceOf(browser, 'alex', { flags: approval }),
+  ];
+  try {
+    // Kim did one with Robin, and is asked how hard another was, which half of the times are.
+    const child = await kims.newPage();
+    await signIn(child, kim, `/households/${id}`);
+    await openLive(child, `/households/${id}/plan`);
+    const together = itemOf(child, 'Bins');
+    await toggleChoices(together);
+    await together.getByText('Done together, or by someone else?').click();
+    await together.getByRole('checkbox', { name: 'Robin' }).check();
+    await together.getByRole('button', { name: /^Mark as done: / }).click();
+    await expect(together).toContainText(waits);
+    const dishes = itemOf(child, 'Dishes');
+    const box = dishes.getByRole('checkbox', { name: /^Done: Dishes, / });
+    const question = child.getByRole('group', { name: 'How hard was “Dishes” this time?' });
+    await expect(async () => {
+      if (await box.isChecked()) await box.click();
+      await expect(box).not.toBeChecked();
+      await box.click();
+      await expect(box).toBeChecked();
+      await expect(question).toBeVisible({ timeout: 500 });
+    }).toPass({ timeout: 60_000, intervals: [0] });
+
+    const other = await alexs.newPage();
+    await signIn(other, alex, `/households/${id}`);
+    await openLive(other, `/households/${id}/plan`);
+    await unfoldThisWeek(other, 'Kim');
+    const seen = itemOf(other, 'Bins');
+    await toggleChoices(seen);
+    const undo = seen.getByRole('button', { name: /^Undo: / });
+    await expect(undo).toBeVisible();
+    await expect(seen.getByText(waits)).toBeVisible();
+    const tops = [await topOf(child), await topOf(other)];
+
+    // Robin approves both. Open plans show it once something else is done.
+    await page.goto(`/households/${id}/approvals`);
+    const list = page.getByRole('list', { name: 'Waiting for approval' });
+    for (const left of [1, 0]) {
+      await list
+        .getByRole('button', { name: /^Approve: / })
+        .first()
+        .click();
+      await expect(list.getByRole('listitem')).toHaveCount(left);
+    }
+    await page.goto(`/households/${id}/plan`);
+    await unfoldThisWeek(page, 'Kim');
+    const last = itemOf(page, 'Vacuum');
+    await toggleChoices(last);
+    await last.getByText('Someone did it?').click();
+    await last.getByRole('button', { name: /^Mark as done: / }).click();
+
+    await expect(itemOf(child, 'Vacuum')).toContainText('Logged by Robin.');
+    await expect(child.getByText(waits)).toHaveCount(0);
+    await expect(question).toBeVisible();
+    await expect(itemOf(other, 'Vacuum')).toContainText('Done today by Kim.');
+    await expect(other.getByText(waits)).toHaveCount(0);
+    await expect(undo).toBeVisible();
+    await expect(seen.getByText('Logged by Kim.')).toBeVisible();
+    await expect(seen.getByText('Any day this week').filter({ visible: true })).toHaveCount(1);
+    expect([await topOf(child), await topOf(other)]).toEqual(tops);
+  } finally {
+    await kims.close();
+    await alexs.close();
   }
 });
 
@@ -411,7 +664,7 @@ test('a page whose stream is gone stays as it is, and loads again once the strea
   await page.route('**/__data.json*', (route) => (isUp ? route.continue() : route.abort()));
   await page.goto(`/households/${id}/plan`);
   await mark(page);
-  const summary = page.getByText('Someone else?', { exact: true });
+  const summary = page.locator('summary[id$="-choices"]');
   await summary.click();
   await page.getByText('Done together, or by someone else?').click();
   open();
@@ -588,7 +841,7 @@ test('a page without a connection stays as it is, and loads again once it is bac
   await openLive(page, `/households/${id}/plan`);
   await first;
   await mark(page);
-  const summary = itemOf(page, 'Dishes').getByText('Someone else?', { exact: true });
+  const summary = itemOf(page, 'Dishes').locator('summary[id$="-choices"]');
   await summary.click();
   await itemOf(page, 'Dishes').getByText('Done together, or by someone else?').click();
 
@@ -963,7 +1216,7 @@ test('a part that the address leads to stays closed once its reader closed it', 
   const dishes = itemOf(page, 'Dishes');
   const choice = dishes.getByText('Done together, or by someone else?');
   await expect(choice).toBeHidden();
-  const place = (await choice.getAttribute('id')) ?? '';
+  const place = (await dishes.locator('fieldset').first().getAttribute('id')) ?? '';
   await page.goto(`/households/${id}/plan#${place}`);
   await expect(choice).toBeVisible();
 
@@ -1117,7 +1370,7 @@ test('a page whose stream is refused for good loads once more, after what is ope
   const again = page.waitForResponse('**/plan/__data.json*');
   await page.goto(`/households/${id}/plan`);
   await (await again).finished();
-  const summary = page.getByText('Someone else?', { exact: true });
+  const summary = page.locator('summary[id$="-choices"]');
   await summary.click();
   await page.getByText('Done together, or by someone else?').click();
 
