@@ -81,7 +81,7 @@ describe('the password reset e-mail (ADR-0010 §8, ADR-0014 §6)', () => {
 
   it('has an HTML part with its language, its link escaped, and nothing that tracks', () => {
     const { html } = written(email);
-    expect(html).toContain('<html lang="en">');
+    expect(html).toContain('<html lang="en"');
     expect(linksIn(html)).toContainEqual({ text: 'Choose a new password', link: email.link });
     expect(html).toContain(
       '<a href="https://householdr.example.org/reset-password/a-token?x=1&amp;y=&lt;2&gt;"',
@@ -313,8 +313,8 @@ describe('the e-mails to a child’s guardians (ADR-0014 §2, ADR-0018 §6)', ()
     const [theirs, inEnglish] = [await mailTo(dutch), await mailTo(english)];
     expect(theirs.to).toBe(dutch.email);
     expect(theirs.subject).toContain(subject);
-    expect(theirs.html).toContain('<html lang="nl">');
-    expect(inEnglish.html).toContain('<html lang="en">');
+    expect(theirs.html).toContain('<html lang="nl"');
+    expect(inEnglish.html).toContain('<html lang="en"');
     // Every sentence, not only the subject.
     expect(theirs.said).toHaveLength(inEnglish.said.length);
     expect(theirs.said.filter((line) => inEnglish.said.includes(line))).toEqual([]);
@@ -514,7 +514,7 @@ describe('delivering an account e-mail (ADR-0014 §7, clarification)', () => {
     await deliverAccountEmail({ ...context, flags }, id);
     const [mail] = context.mailer.sent.splice(0);
     expect(mail?.subject).toBe(is.subject);
-    expect(mail?.html).toContain(`<html lang="${is.lang}">`);
+    expect(mail?.html).toContain(`<html lang="${is.lang}"`);
   });
 
   it.each([

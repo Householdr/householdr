@@ -16,17 +16,11 @@ const footer: Block[] = [
   { text: 'Stop these e-mails', link: 'https://householdr.example.org/unsubscribe/a-token' },
 ];
 
-/** What a mail app shows of the HTML part, a line for each paragraph, item, heading or button. */
+/** The texts of the HTML part's body, in order, the first of them hidden: `<` only opens a tag there. */
 const shown = (html: string) =>
-  unescaped(
-    html
-      .replace(/<(style|title)>.*?<\/\1>|<!--.*?-->|<div aria-hidden.*?<\/div>/gs, '')
-      .replace(/<(?!\/?a\b)[^>]*>/g, '\n')
-      .replace(/<[^>]*>/g, ''),
-  )
-    .split('\n')
-    .map((line) => line.trim())
-    .filter(Boolean);
+  Array.from(html.slice(html.indexOf('<body')).matchAll(/>([^<>]+)</g), ([, text = '']) =>
+    unescaped(text).trim(),
+  ).filter(Boolean);
 
 describe('every e-mail (ADR-0014 §6)', () => {
   const { text, html } = mail('robin@example.org', 'Confirm it', blocks, 'en', footer);
@@ -47,6 +41,7 @@ describe('every e-mail (ADR-0014 §6)', () => {
 
   it('says the same in HTML, under the app’s name and the subject', () => {
     expect(shown(html)).toEqual([
+      'Someone started an account.',
       'Householdr',
       'Confirm it',
       'Someone started an account.',
@@ -64,6 +59,7 @@ describe('every e-mail (ADR-0014 §6)', () => {
   it('writes the button’s address below it when nobody can turn the e-mail off', () => {
     const needed = mail('robin@example.org', 'Confirm it', blocks, 'en').html;
     expect(shown(needed)).toEqual([
+      'Someone started an account.',
       'Householdr',
       'Confirm it',
       'Someone started an account.',
@@ -88,12 +84,12 @@ describe('every e-mail (ADR-0014 §6)', () => {
       },
     ]);
     const plain = mail('robin@example.org', 'Done', ['It was done.'], 'en').html;
-    expect(shown(plain)).toEqual(['Householdr', 'Done', 'It was done.']);
+    expect(shown(plain)).toEqual(['It was done.', 'Householdr', 'Done', 'It was done.']);
   });
 
   it('names its language on what webmail keeps too, and writes the layout’s words in it', () => {
     const dutch = mail('robin@example.org', 'Bevestig', blocks, 'nl').html;
-    expect(dutch).toContain('<html lang="nl">');
+    expect(dutch).toContain('<html lang="nl"');
     expect(dutch).toMatch(/<table role="presentation" lang="nl"/);
     expect(dutch).toContain('Werkt de knop niet?');
   });
@@ -131,10 +127,31 @@ describe('every e-mail (ADR-0014 §6)', () => {
       ['x', { text: 'x', link }],
     ).html;
     const tags = (html: string) => (html.match(/<[^>]*>/g) ?? []).map((tag) => tag.slice(0, 8));
-    // Not one tag more, and the text comes back whole.
+    // Not one tag more, and the text comes back whole, the hidden one too.
     expect(tags(nasty)).toEqual(tags(plain));
-    expect(shown(nasty).filter((line) => line === typed)).toHaveLength(7);
+    expect(shown(nasty).filter((line) => line === typed)).toHaveLength(8);
     expect(linksIn(nasty)).toContainEqual({ text: typed, link: typed });
+  });
+
+  it.each([
+    ['Ash\r\nLane\tand\u0000more\u2028here', 'Ash Lane and more here'],
+    ['\u202eAsh\u2066 Lane\u200f\u061c', 'Ash Lane'],
+    ['שלום', 'שלום'],
+    ['نظافة', 'نظافة'],
+    // What joins letters and emoji stays.
+    ['می\u200cخواهم 👨\u200d👩\u200d👧', 'می\u200cخواهم 👨\u200d👩\u200d👧'],
+  ])('shows a name on one line and in its own direction, in both parts: %j', (typed, clean) => {
+    const { subject, text, html } = mail(
+      'robin@example.org',
+      typed,
+      [typed, { list: [typed] }, { text: typed, link }],
+      'en',
+      [typed],
+    );
+    expect(subject).toBe(clean);
+    expect(text).toBe([clean, `- ${clean}`, `${clean}:\n${link}`, clean].join('\n\n'));
+    expect(shown(html).filter((line) => line === clean)).toHaveLength(6);
+    expect(html).toContain(`<title>${clean}</title>`);
   });
 });
 

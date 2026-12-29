@@ -125,7 +125,7 @@ describe('morningEmail (ADR-0014 §5–§6, clarifications)', () => {
 
   it('has an accessible HTML part with a list, and nothing that tracks', () => {
     const { html } = morningEmail(prepared, 'h-1', origin);
-    expect(html).toContain('<html lang="en">');
+    expect(html).toContain('<html lang="en"');
     expect(html).toMatch(
       /<ul[^>]*><li[^>]*>The draft plan for 12–18 October 2026 is ready for you to check\.<\/li><li[^>]*>Your plan for 12–18 October 2026 is published\.<\/li><\/ul>/,
     );
@@ -337,7 +337,7 @@ describe('morningEmail (ADR-0014 §5–§6, clarifications)', () => {
       `- Je aanbod van “${name}” geldt niet meer.`,
       '- Het profiel van een voormalig lid is gewijzigd.',
     ]);
-    expect(html).toContain('<html lang="nl">');
+    expect(html).toContain('<html lang="nl"');
   });
 
   it('names the day of a window within one day once, and both of one over two days', () => {

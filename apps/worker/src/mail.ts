@@ -9,7 +9,7 @@ export type Block = string | { text: string; link: string } | { list: string[] }
 /**
  * An e-mail as plain text and as accessible HTML (ADR-0014 §6), both from the same `blocks` and
  * `footer`: why it came and how to stop it, where that can be chosen. Every e-mail is made here, so
- * all look the same, and every inserted value is escaped the same way (ADR-0017 §3). No images,
+ * all look the same, and every inserted value is tidied and escaped the same way (ADR-0017 §3). No images,
  * scripts, web fonts or tracking: the name on top is text, which shows in every mail app.
  */
 export function mail(
@@ -19,12 +19,26 @@ export function mail(
   locale: Locale,
   footer: Block[] = [],
 ): Mail {
+  const [title, body, foot] = [tidy(subject), blocks.map(tidied), footer.map(tidied)];
   return {
     to,
-    subject,
-    text: [...blocks, ...footer].map(asText).join('\n\n'),
-    html: page(subject, blocks, locale, footer),
+    subject: title,
+    text: [...body, ...foot].map(asText).join('\n\n'),
+    html: page(title, body, locale, foot),
   };
+}
+
+/**
+ * Text on one line, without the marks that set a direction: a name's own letters say which way it
+ * reads, and the sentence around it keeps its own.
+ */
+const tidy = (text: string) =>
+  text.replace(/\p{Bidi_Control}/gu, '').replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, ' ');
+
+function tidied(block: Block): Block {
+  if (typeof block === 'string') return tidy(block);
+  if ('list' in block) return { list: block.list.map(tidy) };
+  return { ...block, text: tidy(block.text) };
 }
 
 function asText(block: Block) {
@@ -67,7 +81,7 @@ const smallText = `margin:0 0 8px;font-size:14px;line-height:20px;${breaks}`;
 /**
  * The one layout: the app's name, a card with the subject as its heading and the `blocks`, and the
  * `footer` below the card. Tables, since Outlook on Windows reads no other width or padding. The
- * language is repeated inside, as webmail drops the `html` element.
+ * language and direction are repeated inside, as webmail drops the `html` element.
  */
 function page(subject: string, blocks: Block[], locale: Locale, footer: Block[]) {
   const lang = escape(locale);
@@ -78,7 +92,7 @@ function page(subject: string, blocks: Block[], locale: Locale, footer: Block[])
   const inWords = footer.length > 0 ? null : m['email.link-in-words']({}, { locale });
   return [
     '<!doctype html>',
-    `<html lang="${lang}">`,
+    `<html lang="${lang}" dir="ltr">`,
     '<head>',
     '<meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width">',
@@ -91,7 +105,7 @@ function page(subject: string, blocks: Block[], locale: Locale, footer: Block[])
     ...(typeof first === 'string'
       ? [`<div aria-hidden="true" style="display:none;mso-hide:all">${escape(first)}</div>`]
       : []),
-    `<table role="presentation" lang="${lang}" width="100%" cellpadding="0" cellspacing="0" border="0" ${painted(font, { colour: 'text', background: 'page' })}>`,
+    `<table role="presentation" lang="${lang}" dir="ltr" width="100%" cellpadding="0" cellspacing="0" border="0" ${painted(font, { colour: 'text', background: 'page' })}>`,
     '<tr><td align="center" style="padding:24px 12px">',
     '<!--[if mso]><table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->',
     '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px">',
