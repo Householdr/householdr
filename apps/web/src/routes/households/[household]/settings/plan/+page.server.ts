@@ -4,11 +4,11 @@ import { authContext } from '#lib/server/auth.js';
 import type { Actions, PageServerLoad } from './$types';
 
 /**
- * The household's context for the member opening the page, which exists only behind its release flag
- * (CODE-20); the guard has checked that they are a member (ADR-0017 §2).
+ * The household's context for the member opening the page; the guard has checked that they are one of
+ * its members (ADR-0017 §2).
  */
 async function planSettingsContext(locals: App.Locals) {
-  if (!locals.membership || !locals.flags['plan-settings']) error(404);
+  if (!locals.membership) error(404);
   const { db, clock } = await authContext();
   return { db, clock, ...locals.membership };
 }
