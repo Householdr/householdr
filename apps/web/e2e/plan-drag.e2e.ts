@@ -248,12 +248,10 @@ test.describe('a draft with Robin, a head, and Alex', () => {
   test('a drop without a connection isn’t sent, and says so (ADR-0019 §7)', async ({
     page,
     context,
-    baseURL,
     accounts,
     isMobile,
   }) => {
     test.skip(isMobile, 'Only a mouse drags.');
-    await forceFlags(context, baseURL, { ...flags, 'offline-completions': true });
     await accounts.draftNextWeek(id);
     // Live updates load the page once more as it opens; a connection lost then ends in an error.
     const loaded = page.waitForResponse((response) => response.url().includes('/plan/__data.json'));

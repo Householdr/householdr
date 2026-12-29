@@ -1,32 +1,12 @@
-import {
-  activityLog,
-  announceChange,
-  assignments,
-  completionCredits,
-  completions,
-  inHousehold,
-  occurrences,
-  plans,
-  tasks,
-  type Transaction,
-} from '@householdr/db';
-import {
-  can,
-  completionCredits as creditsOf,
-  householdDate,
-  type Member,
-} from '@householdr/domain';
+import { assignments, inHousehold, occurrences, plans, tasks } from '@householdr/db';
+import { can } from '@householdr/domain';
 import { and, eq } from 'drizzle-orm';
 import * as v from 'valibot';
 import type { HouseholdContext } from '../households/context';
-import { householdBurdens } from '../burdens/household-burdens';
-import { notifyWaiting } from '../notifications/notify';
-import { planNextTime } from '../plans/next-time';
+import type { Named } from '../households/former-members';
 import { planningOf } from '../plans/planning';
-import { rulesAgainst } from '../tasks/rules-against';
-import { named, type Named } from '../households/former-members';
-import { approveCredits } from './approval';
-import { creditedMembers, membersOf, thisPlanWeek } from './completion-week';
+import { membersOf, thisPlanWeek } from './completion-week';
+import { alreadyDone, recordCompletion } from './record-completion';
 
 const id = v.pipe(v.string(), v.uuid());
 
@@ -93,7 +73,6 @@ export async function completeOccurrence(
   return inHousehold(context.db, householdId, async (tx): Promise<CompleteOccurrenceResult> => {
     // As settling locks it, so that a week never settles without what is being done in it.
     const planning = await planningOf(tx, { lock: true });
-    const { calendar } = planning;
     const doers = await membersOf(tx, doerIds);
     if (doers.length !== doerIds.length) return { ok: false, error: 'not-found' };
     if (!doers.every((member) => can(actor, { action: 'completion.log', member }))) {
@@ -132,110 +111,17 @@ export async function completeOccurrence(
         ),
       );
     if (!planned) return { ok: false, error: over ? 'week-over' : 'not-this-week' };
-    // Done by others than its assignee, it is picked up: their work now (ADR-0006 §3).
-    const { assignee, cost } = planned;
-    const pickers = assignee === null || doerIds.includes(assignee) ? [] : doerIds;
-    const seesRules = can(actor, { action: 'household.tasks' });
-    const told = pickers.filter((picker) => seesRules || picker === actor.id);
-    if (told.length > 0) {
-      const againstRule = await rulesAgainst(tx);
-      const refused = told.filter((picker) =>
-        againstRule(occurrence.taskId, picker, week.start.toString()),
-      );
-      if (refused.length > 0) return { ok: false, error: 'not-for-them', members: refused };
-    }
-
-    const at = new Date(now.epochMilliseconds);
-    const [completion] = await tx
-      .insert(completions)
-      .values({
-        householdId,
-        occurrenceId: parsed.output.occurrence,
+    const { taskId, duration } = occurrence;
+    return recordCompletion(
+      tx,
+      context,
+      { planning, now, week },
+      {
+        occurrence: { id: parsed.output.occurrence, taskId, duration },
         planId: planned.planId,
-        loggedBy: actor.id,
-        at,
-      })
-      .returning({ id: completions.id });
-    if (!completion) throw new Error('No completion was written.');
-    // Its assignee at what the plan charges for it, which is always at their own burden, and anyone
-    // else at theirs now (ADR-0002 §1, §4, ADR-0003 §4).
-    const burdenOf = await householdBurdens(tx, householdDate(now, calendar.timeZone));
-    const task = {
-      duration: occurrence.duration,
-      burden: new Map(doerIds.map((doer) => [doer, burdenOf(occurrence.taskId, doer)])),
-    };
-    const assigned =
-      assignee === null || cost === null ? undefined : { member: assignee, points: cost };
-    const waits = new Set(
-      doers
-        .filter(
-          (member) => member.needsApproval && !can(actor, { action: 'completion.approve', member }),
-        )
-        .map((member) => member.id),
+        assigned: planned.assignee === null ? undefined : { ...planned, member: planned.assignee },
+        doers,
+      },
     );
-    await tx.insert(completionCredits).values(
-      creditsOf(task, doerIds, assigned).map(({ member, points }) => ({
-        householdId,
-        completionId: completion.id,
-        memberId: member,
-        points,
-        approval: waits.has(member) ? ('pending' as const) : null,
-      })),
-    );
-    await tx
-      .update(occurrences)
-      .set({ status: 'done' })
-      .where(eq(occurrences.id, parsed.output.occurrence));
-    const others = doerIds.filter((doer) => doer !== actor.id);
-    // The assignee sees a pick-up in the log, once per member credited (ADR-0018 §5, clarification).
-    const entries = [
-      ...others.map((subjectId) => ({
-        actorId: actor.id,
-        action: 'completion.logged' as const,
-        subjectId,
-      })),
-      ...pickers.map((picker) => ({
-        actorId: picker,
-        action: 'completion.picked-up' as const,
-        subjectId: assignee,
-      })),
-    ];
-    if (entries.length > 0) {
-      await tx.insert(activityLog).values(entries.map((entry) => ({ householdId, at, ...entry })));
-    }
-    if (waits.size > 0) {
-      await notifyWaiting(tx, { householdId, at: now, actor: actor.id });
-    }
-    await announceChange(tx, 'completion', actor.id);
-    await planNextTime(tx, { householdId, planning, now, actor: actor.id }, occurrence.taskId);
-    return { ok: true, completionId: completion.id };
   });
-}
-
-/**
- * For an occurrence done already: the same completion sent again, by whoever logged it for the
- * same members, changes nothing (ADR-0008 §7, ADR-0019 §6). A head logging what waits for their
- * approval, for the same members, approves it, as logging it first would have (ADR-0006 §4,
- * clarification). Any other is told who did it.
- */
-async function alreadyDone(
-  tx: Transaction,
-  occurrenceId: string,
-  actor: Member,
-  doerIds: readonly string[],
-): Promise<CompleteOccurrenceResult> {
-  const [completion] = await tx
-    .select({ id: completions.id, loggedBy: completions.loggedBy })
-    .from(completions)
-    .where(eq(completions.occurrenceId, occurrenceId));
-  if (!completion) throw new Error('A done occurrence without its completion.');
-  const doers = await creditedMembers(tx, completion.id);
-  const same = doers.length === doerIds.length && doers.every((doer) => doerIds.includes(doer.id));
-  if (same) {
-    const approved = await approveCredits(tx, actor, completion.id);
-    if (completion.loggedBy === actor.id || (approved.ok && approved.count > 0)) {
-      return { ok: true, completionId: completion.id };
-    }
-  }
-  return { ok: false, error: 'already-done', doers: doers.map(named) };
 }
