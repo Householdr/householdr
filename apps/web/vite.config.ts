@@ -41,8 +41,8 @@ export default defineConfig(({ mode }) => {
         paths: { relative: false },
         // A nonce per request for SvelteKit's own scripts (ADR-0017 §4).
         csp: { mode: 'nonce', directives: contentSecurityPolicy },
-        // Our service worker is registered only when someone turns push on for a device (ADR-0014
-        // §7, clarification), never on its own.
+        // The app registers our service worker itself (`registerServiceWorker`), as its address names
+        // the page's language.
         serviceWorker: { register: false },
       }),
     ],

@@ -3097,5 +3097,9 @@
   "way-in.later": "Je hebt dit in korte tijd vaak geprobeerd. Probeer het later opnieuw.",
   "sign-in.continue": "Verdergaan",
   "sign-in.change": "Wijzigen",
-  "sign-in.change-email": "Het e-mailadres wijzigen"
+  "sign-in.change-email": "Het e-mailadres wijzigen",
+  "not-connected.page-title": "Je hebt geen verbinding · Householdr",
+  "not-connected.title": "Je hebt geen verbinding",
+  "not-connected.text": "Householdr is niet bereikbaar. Controleer je verbinding en probeer het opnieuw.",
+  "not-connected.again": "Opnieuw proberen"
 }

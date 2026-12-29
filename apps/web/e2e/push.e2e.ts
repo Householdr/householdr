@@ -111,7 +111,7 @@ test('a member turns push on for this device, and off again', async ({
         async () => (await navigator.serviceWorker.getRegistration())?.active?.scriptURL,
       ),
     )
-    .toBe(new URL('/service-worker.js', baseURL).href);
+    .toBe(new URL('/service-worker.js?language=en', baseURL).href);
 
   // The server holds it for this device: it is still on after a reload.
   await page.reload();

@@ -109,6 +109,12 @@ touches it, and how people exercise their rights.
   > Of those that stay, the session's lasts as long as the session
   > ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §6), and the one with the
   > **language** chosen on a browser **a year** from choosing it.
+
+  > **Clarification (2026-12-29):** besides cookies, the browser keeps the **page for when there is no
+  > connection** ([ADR-0019](0019-live-updates-and-concurrent-edits.md) §7, clarification): that page in the
+  > language of the app, its style and the logo, with the service worker that shows it. It is the same
+  > for everyone and holds nothing about a person or a household. It stays until a release or another
+  > language replaces it, or the person clears the site's data.
 - **Data stays in the EU/EEA.** The hosting ADR picks a provider within that constraint.
 
 ### 2. What is stored, why, and on what basis

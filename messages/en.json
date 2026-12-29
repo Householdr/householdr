@@ -3097,5 +3097,9 @@
   "way-in.later": "You tried this many times in a short time. Try again later.",
   "sign-in.continue": "Continue",
   "sign-in.change": "Change",
-  "sign-in.change-email": "Change the e-mail address"
+  "sign-in.change-email": "Change the e-mail address",
+  "not-connected.page-title": "You’re not connected · Householdr",
+  "not-connected.title": "You’re not connected",
+  "not-connected.text": "Householdr couldn’t be reached. Check your connection, then try again.",
+  "not-connected.again": "Try again"
 }
