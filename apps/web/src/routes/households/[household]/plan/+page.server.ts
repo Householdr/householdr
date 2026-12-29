@@ -51,6 +51,12 @@ const completionData = (
   mayUndo,
 });
 
+/** Where a task stands today, as page data: a last day as `YYYY-MM-DD`. */
+const placeData = (place: WeekPlan['unassigned'][number]['place'], today: Temporal.PlainDate) =>
+  place.in === 'can wait'
+    ? { in: place.in, by: place.by.toString(), isToday: place.by.equals(today) }
+    : { in: place.in };
+
 /**
  * A week's tasks in the order the plan shows them: by when, as `viewPlan` has them, then by name in
  * the reader's language (ADR-0016 §6).
@@ -67,8 +73,14 @@ const inOrder = <T extends Omit<WeekPlan['unassigned'][number], 'cause'>>(
   );
 };
 
-/** A week's plan as page data: days as `YYYY-MM-DD`, a moment as epoch milliseconds. */
-const weekData = (plan: WeekPlan | null, approval: boolean) => {
+/**
+ * A week's plan as page data for its member `you` on the day `today`: days as `YYYY-MM-DD`, a moment
+ * as epoch milliseconds.
+ */
+const weekData = (
+  plan: WeekPlan | null,
+  { you, today, approval }: { you: string; today: Temporal.PlainDate; approval: boolean },
+) => {
   if (!plan) return null;
   const item = (i: Omit<WeekPlan['unassigned'][number], 'cause'>) => ({
     id: i.id,
@@ -103,6 +115,8 @@ const weekData = (plan: WeekPlan | null, approval: boolean) => {
       actsFor,
       assignments: inOrder(assignments).map((a) => ({
         ...item(a),
+        // Only of their own: of another's it would tell that they missed one (ADR-0006 §5).
+        place: id === you ? placeData(a.place, today) : null,
         cost: a.cost,
         reason: a.reason,
       })),
@@ -126,14 +140,19 @@ export const load = (async ({ locals }) => {
   const result = await viewPlan(context);
   if (!result.ok) error(403);
   const approval = locals.flags['child-approval'];
+  const reader = {
+    you: context.member.id,
+    today: result.nextDay.toPlainDate().subtract({ days: 1 }),
+    approval,
+  };
   const runOut = await datesRunOut(context);
   return {
     household: result.household,
     timeZone: result.timeZone,
     // How long, as the device's own clock may be wrong.
     nextDayIn: result.nextDay.epochMilliseconds - context.clock.now().epochMilliseconds,
-    thisWeek: weekData(result.thisWeek, approval),
-    nextWeek: weekData(result.nextWeek, approval),
+    thisWeek: weekData(result.thisWeek, reader),
+    nextWeek: weekData(result.nextWeek, reader),
     mayPublish: result.mayPublish,
     swaps: result.swaps,
     // For a head to give new dates to (ADR-0042 §3).
