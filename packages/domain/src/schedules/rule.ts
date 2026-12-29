@@ -26,6 +26,17 @@ export function spacing(rule: Rule): Temporal.DurationLike {
   return { [unit]: interval ?? 1 };
 }
 
+/**
+ * The date `length` after `date`: a day that doesn't exist moves to the first day of the next month,
+ * as for a rule's own dates (ADR-0004 §3 and §8, clarifications).
+ */
+export function addForward(date: Temporal.PlainDate, length: Temporal.DurationLike) {
+  const target = date.add(length);
+  const { months, years } = Temporal.Duration.from(length);
+  const isByMonth = months !== 0 || years !== 0;
+  return isByMonth && target.day < date.day ? target.with({ day: 1 }).add({ months: 1 }) : target;
+}
+
 /** Whether the rule produces any date after `date`, ignoring seasons. */
 export function continuesAfter(rule: Rule, date: Temporal.PlainDate) {
   return recurrence(rule).next(atMidnight(date), false) !== null;

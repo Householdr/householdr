@@ -169,6 +169,20 @@ describe('occurrence window invariants (ADR-0004 §4, §6)', () => {
             expect(Temporal.PlainDate.compare(window.end.toPlainDate(), from)).toBeGreaterThan(0);
         });
       }),
+      {
+        // February has no 29th in 2027, so the next one comes on 1 March (ADR-0004 §3).
+        examples: [
+          [
+            Temporal.PlainDate.from('2027-01-29'),
+            {
+              timeZone: 'Europe/Brussels',
+              weekStartDay: 4,
+              change: { from: Temporal.PlainDate.from('2027-03-01'), previous: 1 },
+            },
+            0,
+          ],
+        ],
+      },
     );
   });
 
