@@ -51,5 +51,7 @@ export const load = (async ({ locals, url }) => {
     areas: byName(result.areas.map((area) => ({ id: area.id, name: areaNameText(area) }))),
     removed: url.searchParams.get('task') === 'removed',
     added: addedCount(url),
+    // What to find, after a search was sent.
+    search: url.searchParams.get('search') ?? undefined,
   };
 }) satisfies PageServerLoad;

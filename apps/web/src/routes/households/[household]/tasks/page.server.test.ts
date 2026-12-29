@@ -183,6 +183,14 @@ describe('a household’s tasks page (ADR-0001 §1)', () => {
     });
   });
 
+  it('has what is searched for, when the address does (ADR-0049 §4)', async () => {
+    const membership = await founded();
+    expect(await opened({ membership })).toMatchObject({ search: undefined });
+    expect(
+      await opened({ membership }, new URL('https://householdr.example.org/?search=oven')),
+    ).toMatchObject({ search: 'oven' });
+  });
+
   it('is forbidden to a member who can’t view it', async () => {
     const { householdId, member } = await founded();
     const profile = { householdId, member: { ...member, hasAccount: false } };

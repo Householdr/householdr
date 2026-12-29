@@ -126,6 +126,61 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(name).toBeFocused();
     });
 
+    test('a list of 15 tasks can be searched, and a shorter one can’t (ADR-0049 §4)', async ({
+      page,
+      accounts,
+      account,
+    }) => {
+      await accounts.addSecondFactor(account.email);
+      const id = await accounts.addHousehold(account.email, 'Ash Lane');
+      const names = Array.from({ length: 12 }, (_, i) => `Chore ${String(i + 1)}`);
+      await accounts.addTasks(account.email, id, ...names, 'Clean the oven', 'Dust');
+      await signIn(page, account, `/households/${id}`);
+      await page.goto(`/households/${id}/tasks`);
+      const field = page.getByRole('searchbox', { name: 'Search the tasks' });
+      const found = page.getByRole('status');
+      await expect(rows(page)).toHaveCount(14);
+      await expect(field).toHaveCount(0);
+
+      // One-off tasks count too.
+      await page.goto(`/households/${id}/tasks/one-off/new`);
+      await adding(page).getByLabel('What needs doing').fill('Fix the oven door');
+      await adding(page).getByLabel('How long it takes, in minutes').fill('30');
+      await adding(page).getByRole('button', { name: 'Add' }).click();
+      await expect(found).toHaveText(/Fix the oven door/);
+      await page.goto(`/households/${id}/tasks`);
+      await expect(found).toHaveText('15 tasks.');
+
+      // Whatever the capitals and accents, in both lists.
+      await field.fill('ÓVEN');
+      if (javaScriptEnabled) {
+        // While typing already.
+        await expect(found).toHaveText('2 of the 15 tasks match “ÓVEN”.');
+        await expect(page).toHaveURL(`/households/${id}/tasks`);
+      }
+      await field.press('Enter');
+      await expect(page).toHaveURL(/\/tasks\?search=[^#]+#found$/);
+      await expect(found).toHaveText('2 of the 15 tasks match “ÓVEN”.');
+      await expect(found).toBeFocused();
+      await expect(field).toHaveValue('ÓVEN');
+      await expect(rows(page)).toHaveText([/Clean the oven/]);
+      await expect(page.getByRole('link', { name: 'Fix the oven door' })).toBeVisible();
+      if (javaScriptEnabled) await expectAccessible(page, 'searched');
+
+      // It is still there on the way back from a task.
+      await page.getByRole('link', { name: 'Clean the oven' }).click();
+      await expect(page).toHaveURL(/\/tasks\/[0-9a-f-]{36}$/);
+      await page.goBack();
+      await expect(field).toHaveValue('ÓVEN');
+      await expect(rows(page)).toHaveCount(1);
+
+      await field.fill('trombone');
+      await field.press('Enter');
+      await expect(found).toHaveText('No task in this list matches “trombone”.');
+      await expect(page.getByRole('table')).toHaveCount(0);
+      if (javaScriptEnabled) await expectAccessible(page, 'nothing found');
+    });
+
     test('who can’t change a task opens it in the list, with all its details (ADR-0049 §4)', async ({
       page,
       browser,

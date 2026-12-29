@@ -6,6 +6,7 @@ import notePencil from '#lib/icons/note-pencil.js';
 import pushPin from '#lib/icons/push-pin.js';
 import { minutesText } from '#lib/intl.js';
 import { m } from '#lib/paraglide/messages.js';
+import { matches } from '#lib/search.js';
 import { groupByArea } from '#lib/task-areas.js';
 import type { TaskGroup, TaskRow } from '#lib/task-rows.js';
 import type { ScheduleData } from '#lib/task-schedule.js';
@@ -39,12 +40,17 @@ interface TaskListData {
   mayChangeTasks: boolean;
   mayAddOneOffs: boolean;
   locale: string;
+  /** What to find, once a search was sent: the address has it. */
+  search?: string | undefined;
 }
+
+/** From how many tasks on, one-off tasks included, the list can be searched (ADR-0049 §4). */
+const searchedFrom = 15;
 
 /**
  * The household's tasks in words (CODE-9): each area's, then those without one, and its one-off
- * tasks, each leading to its page if the reader may change it; and what they may add (ADR-0049 §1,
- * §4).
+ * tasks, each leading to its page if the reader may change it; what they may add; and, in a long
+ * list, a search by a task's name or area (ADR-0049 §1, §4).
  */
 export function useTaskList(data: () => TaskListData, household: () => string) {
   const row = (task: TaskListData['tasks'][number]): TaskRow => ({
@@ -84,6 +90,16 @@ export function useTaskList(data: () => TaskListData, household: () => string) {
   });
   const oneOffs = $derived<TaskGroup[]>([{ id: 'one-offs', rows: data().oneOffs.map(oneOffRow) }]);
 
+  const total = $derived(data().tasks.length + data().oneOffs.length);
+  const sent = $derived(data().search);
+  // As typed, until another search is in the address.
+  let search = $derived(sent ?? '');
+  const found = $derived(
+    [...groups, ...oneOffs].flatMap(({ name = '', rows }) =>
+      rows.filter((task) => matches(search, [task.name, name])).map(({ id }) => id),
+    ),
+  );
+
   const choices = $derived.by(() => {
     const { mayChangeTasks, mayAddOneOffs } = data();
     const params = { household: household() };
@@ -118,6 +134,25 @@ export function useTaskList(data: () => TaskListData, household: () => string) {
     },
     get oneOffs() {
       return oneOffs;
+    },
+    /** Whether it can be searched: also a shorter list, once something is searched for. */
+    get searchable() {
+      return total >= searchedFrom || sent !== undefined || search !== '';
+    },
+    get search() {
+      return search;
+    },
+    set search(typed: string) {
+      search = typed;
+    },
+    /** Whether the search finds the task with an id: every task while nothing is typed. */
+    shown: (id: string) => found.includes(id),
+    /** How many tasks the search finds, of how many. */
+    get found() {
+      const typed = { search: search.trim() };
+      if (typed.search === '') return m['tasks.search-all']({ count: total });
+      if (found.length === 0) return m['catalogue.no-match'](typed);
+      return m['catalogue.matches']({ count: found.length, total, ...typed });
     },
     get choices() {
       return choices;

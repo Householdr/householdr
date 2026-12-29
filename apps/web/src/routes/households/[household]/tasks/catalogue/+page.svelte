@@ -7,17 +7,11 @@
   import PageHeader from '#lib/components/PageHeader.svelte';
   import SetupContinue from '#lib/components/SetupContinue.svelte';
   import SetupStep from '#lib/components/SetupStep.svelte';
+  import TaskSearch from '#lib/components/TaskSearch.svelte';
   import TemplateChoice from '#lib/components/TemplateChoice.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
-  import { Input } from '#lib/components/ui/input/index.js';
-  import { Label } from '#lib/components/ui/label/index.js';
   import { enhance } from '#lib/enhance.js';
-  import {
-    choicesProblemId,
-    foundId,
-    searchId,
-    useTemplateChoices,
-  } from '#lib/hooks/use-template-choices.svelte.js';
+  import { choicesProblemId, useTemplateChoices } from '#lib/hooks/use-template-choices.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
   import { sectionLink } from '#lib/sections.js';
   import type { PageProps } from './$types';
@@ -125,31 +119,11 @@
         >
           <!-- In the same form, and with the first button, which Enter presses in the search field: so a
            search never adds a task, and one without scripts keeps what is ticked. -->
-          <search class="flex flex-col gap-2">
-            <Label for={searchId}>{m['catalogue.search']()}</Label>
-            <div class="flex flex-wrap gap-2">
-              <Input
-                id={searchId}
-                name="search"
-                type="search"
-                autocomplete="off"
-                enterkeyhint="search"
-                bind:value={choices.search}
-                class="flex-[1_1_10rem]"
-              />
-              <Button
-                type="submit"
-                variant="outline"
-                formaction={choices.searchAction}
-                formnovalidate
-              >
-                {m['catalogue.search-submit']()}
-              </Button>
-            </div>
-            <p id={foundId} role="status" tabindex="-1" class="scroll-mt-4 text-sm wrap-break-word">
-              {choices.found}
-            </p>
-          </search>
+          <TaskSearch
+            bind:search={choices.search}
+            found={choices.found}
+            action={choices.searchAction}
+          />
           {#if choices.nothingFound}
             <div>
               {#if choices.anyTicked}

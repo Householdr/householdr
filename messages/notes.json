@@ -1686,6 +1686,10 @@
     "note": "Choice under the Add button of the task list: a page to describe a repeating task yourself. Reads on from 'Add'.",
     "needsReview": ["nl"]
   },
+  "tasks.search-all": {
+    "note": "Under the search field of the household's own tasks while nothing is typed: how many there are, one-off tasks included. The field and what it finds use catalogue.search, catalogue.matches and catalogue.no-match.",
+    "needsReview": ["nl"]
+  },
   "tasks.add-single": {
     "note": "Choice under the Add button of the task list: a page to add a task that is done once. Reads on from 'Add'.",
     "needsReview": ["nl"]
@@ -5755,7 +5759,7 @@
     "needsReview": ["nl"]
   },
   "catalogue.search": {
-    "note": "Label of the search field above the catalogue's tasks. It finds words in a task's name, description or area.",
+    "note": "Label of the search field above the catalogue's tasks, where it finds words in a task's name, description or area, and above the household's own tasks, where it finds them in a name or area.",
     "needsReview": ["nl"]
   },
   "catalogue.search-submit": {

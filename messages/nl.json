@@ -543,6 +543,16 @@
   "tasks.yearly": "Elk jaar",
   "tasks.add-catalogue": "Uit de catalogus",
   "tasks.add-own": "Een eigen taak",
+  "tasks.search-all": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "1 taak.",
+        "countPlural=other": "{count} taken."
+      }
+    }
+  ],
   "tasks.add-single": "Een eenmalige taak",
   "tasks.add-page-title": "Een taak toevoegen · {household} · Householdr",
   "tasks.add": "Een taak toevoegen",

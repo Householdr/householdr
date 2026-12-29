@@ -109,6 +109,11 @@ A link in a sentence stays a link. An action, or the only way on, is a button.
 - A task's page has its name as the title. What it is, its area, how often it comes and how long it takes
   are open. The other settings are folded, each with **what it is set to now**.
 
+> **Clarification (2026-12-29):** from 15 tasks on, one-off tasks included, the list has a search field,
+> which finds words in a task's name or area as the catalogue's does ([ADR-0007](0007-onboarding.md) §2)
+> and says how many it finds. A shorter list has none, unless something is searched for already, so that
+> nobody is left with a part of the list.
+
 ### 5. The balances
 
 - Each member has one line: a **bar** that goes left or right from the middle, the number with its sign,
