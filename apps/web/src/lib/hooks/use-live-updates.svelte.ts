@@ -158,8 +158,8 @@ export function useLiveUpdates(household: () => string) {
     /**
      * Whether the page just heard from the server. Without that it stays as it is, as `refreshAll`
      * puts an error in its place when it fails; the stream loads everything again once it is back.
-     * A server that keeps the stream open but can't load the page, or a connection lost during a load,
-     * still ends on an error page, as going to any page would.
+     * A connection lost during a load only makes it wait (`waitForConnection`). A server that keeps the
+     * stream open but can't load the page still ends on an error page, as going to any page would.
      */
     const inTouch = () => navigator.onLine && (gone || source?.readyState === EventSource.OPEN);
 

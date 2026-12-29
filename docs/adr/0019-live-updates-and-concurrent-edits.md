@@ -149,6 +149,8 @@ completions go through the rules of §6.
 > - **Who has it:** every browser that opened the app once and can, as every page registers our
 >   service worker now ([ADR-0014](0014-notifications-and-reminders.md) §7, clarification). Each
 >   release, and another language, replaces the worker and what it keeps.
+> - **An open page stays:** when it loads again (§3) and finds no connection, that load waits for one.
+>   It never makes way for this page by itself, with what waits on it.
 
 ## Alternatives considered
 

@@ -149,6 +149,48 @@ test('a task marked done on the open plan still waits there and is sent', async 
   await expect(page.getByText('Sent and marked done: Dishes.')).toBeVisible();
 });
 
+test('an open page stays when the connection goes while it loads again', async ({
+  page,
+  context,
+  accounts,
+  account,
+}) => {
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
+  await accounts.publishThisWeek(id);
+  await signIn(page, account, `/households/${id}`);
+  await ready(page);
+  // Live updates load the plan once more as it opens (ADR-0019 §3); that request is lost on its way.
+  const asked = Promise.withResolvers<undefined>();
+  const lost = Promise.withResolvers<undefined>();
+  await page.route(
+    '**/plan/__data.json*',
+    async (route) => {
+      asked.resolve(undefined);
+      await lost.promise;
+      await route.abort('internetdisconnected');
+    },
+    { times: 1 },
+  );
+  await page.goto(`/households/${id}/plan`);
+  await asked.promise;
+  await context.setOffline(true);
+  const failed = page.waitForEvent('requestfailed', (request) =>
+    request.url().includes('/plan/__data.json'),
+  );
+  lost.resolve(undefined);
+  await failed;
+  const dishes = page.getByRole('checkbox', { name: /^Done: Dishes, / }).first();
+  await dishes.click();
+  await expect(page.getByText('Not sent yet. Keep this page open until it’s sent.')).toBeVisible();
+
+  // Once there is a connection, the load goes on where it was, and what waited is sent.
+  const loaded = page.waitForResponse('**/plan/__data.json*');
+  await context.setOffline(false);
+  expect((await loaded).status()).toBe(200);
+  await expect(page.getByText('Sent and marked done: Dishes.')).toBeVisible();
+});
+
 test('a link with a token, a download and an error of the server stay as they were', async ({
   page,
   context,
