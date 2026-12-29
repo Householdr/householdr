@@ -100,7 +100,10 @@
 
 <main data-unsent={plan.unsent ? '' : undefined} class="page">
   <PageHeader title={m['plan.title']()}>
-    {#snippet actions()}<Add {choices} />{/snippet}
+    <!-- Outlined while “Publish now” is there, so the page has one main button. -->
+    {#snippet actions()}
+      <Add {choices} variant={plan.weeks.some(({ publish }) => publish) ? 'outline' : 'default'} />
+    {/snippet}
   </PageHeader>
 
   {#if data.mayChangeChild || (data.mayPublish && plan.waits) || plan.nextDraft}

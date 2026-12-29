@@ -10,7 +10,7 @@
   aria-hidden="true"
   class="block h-2 w-full overflow-hidden rounded-full border border-input bg-muted"
 >
-  <svg viewBox="0 0 1 1" preserveAspectRatio="none" class="block size-full text-secondary">
-    <rect width={part} height="1" fill="currentColor" class="forced-colors:fill-[Highlight]" />
+  <svg viewBox="0 0 1 1" preserveAspectRatio="none" class="block size-full">
+    <rect width={part} height="1" class="fill-ring forced-colors:fill-[CanvasText]" />
   </svg>
 </span>

@@ -321,6 +321,11 @@ test('a head goes to next week’s draft from the top, and sees what nobody has 
   const nobody = nextWeek(page).getByRole('region', { name: 'Not given to anyone' });
   await expect(nobody.getByRole('listitem').first()).toBeVisible();
   await expectAccessible(page, 'a draft with tasks nobody has');
+  // “Publish now” is the page's one filled button, so Add is outlined (ADR-0049 §1).
+  const publish = nextWeek(page).getByRole('button', { name: 'Publish now' });
+  const filled = await publish.evaluate((button) => getComputedStyle(button).backgroundColor);
+  const add = page.getByRole('main').locator('summary').filter({ hasText: /^\s*Add\s*$/ });
+  await expect(add).not.toHaveCSS('background-color', filled);
 
   const device = await deviceOf(browser, 'alex', flags);
   try {
@@ -334,9 +339,10 @@ test('a head goes to next week’s draft from the top, and sees what nobody has 
   }
 
   // Once it is published, there is nothing to go there for.
-  await nextWeek(page).getByRole('button', { name: 'Publish now' }).click();
+  await publish.click();
   await expect(nextWeek(page).getByRole('status')).toContainText('The plan is published');
   await expect(link).toHaveCount(0);
+  await expect(add).toHaveCSS('background-color', filled);
 });
 
 test('the lists are below each other on a phone, and side by side where there is room', async ({
@@ -348,7 +354,15 @@ test('the lists are below each other on a phone, and side by side where there is
   await accounts.publishThisWeek(id);
   await signIn(page, account, `/households/${id}`);
   await page.goto(`/households/${id}/plan`);
-  const list = (name: RegExp) => thisWeek(page).getByRole('region', { name }).boundingBox();
+  const lists = thisWeek(page).getByRole('region', { name: /^(Robin|Alex)/ });
+  // Both at one moment: the page still moves a little after the text size changed.
+  const places = () =>
+    lists.evaluateAll((sections) =>
+      sections.map((section) => {
+        const { x, y, width, height } = section.getBoundingClientRect();
+        return { x, y, width, height };
+      }),
+    );
   for (const [width, height] of [
     [320, 640],
     [844, 390],
@@ -357,7 +371,7 @@ test('the lists are below each other on a phone, and side by side where there is
   ] as const) {
     await page.setViewportSize({ width, height });
     const beside = width > 320;
-    const [robins, alexs] = [await list(/^Robin/), await list(/^Alex/)];
+    const [robins, alexs] = await places();
     if (!robins || !alexs) throw new Error('Not both lists');
     expect(alexs.x >= robins.x + robins.width, `beside at ${String(width)}`).toBe(beside);
     expect(alexs.y >= robins.y + robins.height, `below at ${String(width)}`).toBe(!beside);
