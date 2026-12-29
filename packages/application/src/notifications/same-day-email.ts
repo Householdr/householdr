@@ -220,6 +220,7 @@ export async function prepareSameDayEmail(
         swapId: notifications.swapId,
         changed: notifications.changed,
         reminded: notifications.reminded,
+        later: notifications.later,
         subjectId: notifications.subjectId,
         memberId: notifications.memberId,
         emailAfter: notifications.emailAfter,

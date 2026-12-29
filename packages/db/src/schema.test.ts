@@ -1507,6 +1507,10 @@ describe('notifications (ADR-0014 §7)', () => {
     const overview = { ...reminder, kind: 'daily.overview' as const };
     expect(await refusal(add(n, { ...overview, reminded }))).toBeUndefined();
     expect(await refusal(add(n, overview))).toBe('notifications_reminded');
+    // And what can wait, which nothing else has (ADR-0046).
+    const later = { count: 2, by: '2026-10-18', all: true, said: 'weekday' as const };
+    expect(await refusal(add(n, { ...overview, reminded: [], later }))).toBeUndefined();
+    expect(await refusal(add(n, { ...reminder, reminded, later }))).toBe('notifications_later');
     expect(await refusal(add(n, { reminded }))).toBe('notifications_reminded');
     expect(await refusal(add(n, { ...reminder, reminded, week: '2026-10-12' }))).toBe(
       'notifications_week',

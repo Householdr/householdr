@@ -15,7 +15,7 @@
 | [0011](0011-accessibility-and-responsive-baseline.md) | Accessibility and responsive-first baseline | Accepted |
 | [0012](0012-privacy-and-data-protection.md) | Privacy and data protection | Accepted, superseded in part by 0029, 0030, 0033, 0034, 0035 and 0039 |
 | [0013](0013-monetisation.md) | Monetisation (public copy; billing operations private) | Draft |
-| [0014](0014-notifications-and-reminders.md) | Notifications and reminders | Accepted, superseded in part by 0032, 0035, 0036 and 0043 |
+| [0014](0014-notifications-and-reminders.md) | Notifications and reminders | Accepted, superseded in part by 0032, 0035, 0036, 0043 and 0046 |
 | [0015](0015-feature-flags-and-experiments.md) | Feature flags, segments and experiments (public copy; how our Flipt runs is private) | Accepted, superseded in part by 0032 |
 | [0016](0016-localisation.md) | Localisation | Accepted, superseded in part by 0032 |
 | [0017](0017-security-baseline.md) | Security baseline | Accepted, superseded in part by 0025, 0031 and 0041 |
@@ -47,6 +47,7 @@
 | [0043](0043-taking-an-account-over-takes-7-days.md) | Taking a child's account over takes 7 days | Accepted, superseded in part by 0044 |
 | [0044](0044-taking-an-account-over-takes-7-days-from-18-too.md) | Taking an account over takes 7 days from 18 too | Accepted |
 | [0045](0045-no-number-on-the-apps-icon.md) | No number on the app's icon | Accepted |
+| [0046](0046-the-daily-overview-tells-what-can-wait.md) | The daily overview tells what can wait | Accepted |
 
 ## Planned
 
