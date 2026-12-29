@@ -160,15 +160,36 @@ describe('occurrence window invariants (ADR-0004 §4, §6)', () => {
         const until = from.add({ weeks });
         const then = occurrences(s, { kind: 'floating' }, start, until, before);
         const now = occurrences(s, { kind: 'floating' }, start, until, c);
-        now.forEach(({ window }, i) => {
+        now.forEach(({ date, window }, i) => {
           const next = now[i + 1];
-          if (next) expect(window.end.equals(next.window.start)).toBe(true);
+          if (next) {
+            const gap = Temporal.ZonedDateTime.compare(next.window.start, window.end);
+            // In a month without its day, the next comes after the month its window is limited to
+            // (ADR-0004 §4, clarification), as from 29 January to 1 March: a week can lie between.
+            const isWithinMonth =
+              Temporal.PlainDate.compare(next.date, date.add({ months: 1 })) <= 0;
+            if (isWithinMonth) expect(gap).toBe(0);
+            else expect(gap).toBeGreaterThanOrEqual(0);
+          }
           // One that could still wait for a week from the change on still has one.
           const endedOn = then[i]?.window.end.toPlainDate();
           if (endedOn && Temporal.PlainDate.compare(endedOn, from) > 0)
             expect(Temporal.PlainDate.compare(window.end.toPlainDate(), from)).toBeGreaterThan(0);
         });
       }),
+      {
+        examples: [
+          [
+            Temporal.PlainDate.from('2027-01-29'),
+            {
+              timeZone: 'Europe/Brussels',
+              weekStartDay: 4,
+              change: { from: Temporal.PlainDate.from('2027-03-01'), previous: 1 },
+            },
+            0,
+          ],
+        ],
+      },
     );
   });
 
