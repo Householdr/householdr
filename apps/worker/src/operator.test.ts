@@ -542,7 +542,7 @@ describe('the operator’s figures (ADR-0052)', () => {
     const { household } = await head();
     await inHousehold(
       household,
-      "update households set first_plan_week = '2026-10-12', time_zone = 'Nowhere/Land'",
+      "update households set first_plan_week = '2026-08-17', time_zone = 'Nowhere/Land'",
       [],
     );
     await expect(made('figures')).resolves.toEqual({
