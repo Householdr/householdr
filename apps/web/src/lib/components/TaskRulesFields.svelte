@@ -57,7 +57,7 @@
         min={1}
         max={17}
         step={1}
-        class="w-24"
+        class="w-24!"
         value={values.minimumAge}
         aria-invalid={invalid.includes('minimumAge') || undefined}
         aria-describedby={['minimumAge-hint', problemOf('minimumAge') ? 'minimumAge-problem' : '']
@@ -78,7 +78,6 @@
         <NativeSelect
           id={i === 0 ? 'constraints' : constraintField(member.id)}
           name={constraintField(member.id)}
-          class="w-full"
           value={values.constraints[member.id] ?? ''}
           aria-invalid={invalid.includes('constraints') || undefined}
         >
@@ -102,7 +101,6 @@
         <NativeSelect
           id="linkedTo"
           name="linkedTo"
-          class="w-full"
           value={values.linkedTo}
           aria-invalid={invalid.includes('linkedTo') || undefined}
           aria-describedby={['linkedTo-hint', problemOf('linkedTo') ? 'linkedTo-problem' : '']

@@ -20,6 +20,7 @@ import { pageLanguage } from './lib/server/language';
 import { openRoutes } from './lib/server/open-routes';
 import { reportContact } from './lib/server/report-contact';
 import { themeOf } from './lib/server/theme';
+import { barMedia } from './lib/theme.js';
 import { securityHeaders } from './security';
 
 /**
@@ -88,12 +89,15 @@ export const keepReferrer: Handle = async ({ event, resolve }) => {
  */
 export const localise: Handle = ({ event, resolve }) => {
   const headers = { cookie: `${cookieName}=${pageLanguage(event)}` };
+  const theme = themeOf(event.cookies);
   return paraglideMiddleware(new Request(event.url, { headers }), ({ locale }) =>
     resolve(event, {
       transformPageChunk: ({ html }) =>
         html
           .replace('%paraglide.lang%', locale)
-          .replace('%householdr.theme%', themeOf(event.cookies)),
+          .replace('%householdr.theme%', theme)
+          .replace('%householdr.light%', barMedia[theme].light)
+          .replace('%householdr.dark%', barMedia[theme].dark),
     }),
   );
 };

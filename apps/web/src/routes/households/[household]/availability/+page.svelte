@@ -1,6 +1,7 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
   import CantToday from '#lib/components/CantToday.svelte';
+  import Card from '#lib/components/Card.svelte';
   import DaysAway from '#lib/components/DaysAway.svelte';
   import { calendarDays, listOf } from '#lib/intl.js';
   import { m } from '#lib/paraglide/messages.js';
@@ -117,7 +118,7 @@
 
   {#if data.alone}
     <!-- New dates are their own, so that they are only theirs once someone joins (ADR-0036 §2). -->
-    <section aria-labelledby="away-{data.you}" class="flex flex-col gap-4">
+    <Card as="section" aria-labelledby="away-{data.you}">
       <DaysAway
         owner={data.you}
         heading={m['availability.planned-alone']()}
@@ -138,10 +139,10 @@
         attempt={form}
         locale={data.locale}
       />
-    </section>
+    </Card>
   {:else}
     <!-- When everyone is away together (ADR-0005 §5), which only heads mark. -->
-    <section aria-labelledby="away-household" class="flex flex-col gap-4">
+    <Card as="section" aria-labelledby="away-household">
       <DaysAway
         owner="household"
         heading={m['availability.household']()}
@@ -163,10 +164,10 @@
         attempt={form}
         locale={data.locale}
       />
-    </section>
+    </Card>
 
     {#each data.members as member (member.id)}
-      <section aria-labelledby="away-{member.id}" class="flex flex-col gap-4">
+      <Card as="section" aria-labelledby="away-{member.id}">
         <DaysAway
           owner={member.id}
           heading={member.id === data.you ? m['household.you']({ name: member.name }) : member.name}
@@ -221,7 +222,7 @@
             locale={data.locale}
           />
         </DaysAway>
-      </section>
+      </Card>
     {/each}
   {/if}
 

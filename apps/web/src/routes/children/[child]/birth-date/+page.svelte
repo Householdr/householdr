@@ -39,7 +39,7 @@
       />
       <FieldProblem id="birth-date-problem" {problem} />
     </div>
-    <Button type="submit" class="h-auto min-h-11 w-full">
+    <Button type="submit" class="w-full">
       <span class="min-w-0 whitespace-normal">{label}</span>
     </Button>
   </form>

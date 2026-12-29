@@ -13,8 +13,11 @@
   let { childrenStay }: Props = $props();
 </script>
 
-<!-- In line with the page above it, whose column may be narrow. -->
-<footer class="mx-auto flex w-full max-w-lg flex-col gap-3 px-4 pb-12 [main.max-w-sm~&]:max-w-sm">
+<!-- In line with the page above it, whose column may be narrow, and with what is in it: a page that is
+     one card has the card's edge and padding too. -->
+<footer
+  class="mx-auto flex w-full max-w-lg flex-col gap-3 px-4 pb-12 [main.max-w-sm~&]:max-w-sm max-sm:[main:has(.card)~&]:px-2 [main:not(:has(.card))~&]:w-[calc(100%-1rem)] [main:not(:has(.card))~&]:px-[17px] sm:[main:not(:has(.card))~&]:px-[25px]"
+>
   {#if childrenStay}
     <p>{m['security.children-stay']()}</p>
   {/if}

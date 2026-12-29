@@ -10,7 +10,7 @@
 
 <aside
   aria-label={m['take-over.title']()}
-  class="mx-auto mt-4 flex w-[calc(100%-2rem)] max-w-lg flex-col gap-3 rounded-lg border p-4"
+  class="mx-auto mt-4 flex w-[calc(100%-2rem)] max-w-lg flex-col gap-3 rounded-lg border bg-card p-4"
 >
   <p>{m['take-over.ended']()}</p>
   <form method="POST" action={resolve('/security?/sawTakeOverEnd')} use:enhance>

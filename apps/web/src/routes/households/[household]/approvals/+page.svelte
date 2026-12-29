@@ -41,7 +41,7 @@
       {#if approvals.waiting.some(({ notDone }) => notDone)}
         <p>{m['approvals.not-done-hint']()}</p>
       {/if}
-      <ul aria-labelledby="waiting" class="flex flex-col divide-y rounded-lg border">
+      <ul aria-labelledby="waiting" class="rows">
         {#each approvals.waiting as item (item.id)}
           <li class="flex flex-col gap-3 p-4">
             <div class="flex flex-col gap-1">
@@ -76,7 +76,7 @@
     <h2 id="children" class="text-lg font-semibold">{m['approvals.children']()}</h2>
     {#if data.children.length > 0}
       <p>{m['approvals.turn-off-hint']()}</p>
-      <ul aria-labelledby="children" class="flex flex-col divide-y rounded-lg border">
+      <ul aria-labelledby="children" class="rows">
         {#each data.children as child (child.id)}
           <li class="flex flex-wrap items-center justify-between gap-3 p-4">
             <div class="flex min-w-0 flex-col gap-1">

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
+  import Card from '#lib/components/Card.svelte';
   import NotificationSettingsForm from '#lib/components/NotificationSettingsForm.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { keepingFocus } from '#lib/enhance.js';
@@ -32,13 +33,15 @@
   <h1 class="text-2xl font-semibold">{m['notification-settings.title']()}</h1>
   {#if data.preferences}
     <p>{m['notification-settings.intro']()}</p>
-    <NotificationSettingsForm
-      preferences={data.preferences}
-      offered={data.offered}
-      {form}
-      locale={data.locale}
-      children={data.flags['children-accounts']}
-    />
+    <Card>
+      <NotificationSettingsForm
+        preferences={data.preferences}
+        offered={data.offered}
+        {form}
+        locale={data.locale}
+        children={data.flags['children-accounts']}
+      />
+    </Card>
   {:else}
     <p>
       {data.needsAddress
@@ -49,7 +52,7 @@
 
   <!-- Turned on and off for the device in hand, apart from the form: it needs JavaScript and the
        browser's permission (ADR-0014 §7, clarification). -->
-  <section aria-labelledby="push" class="flex flex-col gap-3 rounded-lg border p-4">
+  <Card as="section" aria-labelledby="push">
     <h2 id="push" class="text-lg font-semibold">{m['notification-settings.push-title']()}</h2>
     <p>{m['notification-settings.push-intro']()}</p>
     {#if data.push}
@@ -94,7 +97,7 @@
           : m['notification-settings.push-unavailable-child']()}
       </p>
     {/if}
-  </section>
+  </Card>
 
   <a href={resolve('/')} class="flex min-h-11 items-center self-start underline underline-offset-4">
     {m['notification-settings.back']()}

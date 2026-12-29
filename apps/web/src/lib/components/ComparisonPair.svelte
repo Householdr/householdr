@@ -68,7 +68,7 @@
             name="harder"
             value={task.id}
             variant="outline"
-            class="min-h-20 px-4 py-4 text-lg wrap-break-word"
+            class="min-h-20! py-4! text-lg! wrap-break-word!"
           >
             {task.name}
           </Button>

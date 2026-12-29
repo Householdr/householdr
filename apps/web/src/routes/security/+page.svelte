@@ -6,6 +6,7 @@
   import AccessKeys from '#lib/components/AccessKeys.svelte';
   import AppCode from '#lib/components/AppCode.svelte';
   import AppSetup from '#lib/components/AppSetup.svelte';
+  import Card from '#lib/components/Card.svelte';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FactorFields from '#lib/components/FactorFields.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
@@ -280,14 +281,14 @@
 
   {#if data.waitDays}
     <!-- What waits after a recovery with a code, before anyone tries (ADR-0030 §2). -->
-    <p class="rounded-lg border p-4">{m['recovery-wait.security']({ count: data.waitDays })}</p>
+    <Card><p>{m['recovery-wait.security']({ count: data.waitDays })}</p></Card>
   {/if}
 
-  <section aria-labelledby="devices" class="flex flex-col gap-4">
+  <Card as="section" aria-labelledby="devices">
     <h2 id="devices" class="text-lg font-semibold">
       {m['security.devices']()}
     </h2>
-    <ul aria-labelledby="devices" class="flex flex-col divide-y rounded-lg border">
+    <ul aria-labelledby="devices" class="rows">
       {#each data.devices as device (device.id)}
         <li class="flex flex-wrap items-center justify-between gap-3 p-4">
           <div id="device-{device.id}">
@@ -352,7 +353,7 @@
         {m['children.title']()}
       </a>
     {/if}
-  </section>
+  </Card>
 
   <!-- Where confirming it's you can be asked: takes no room while empty, but stays in place to be
        announced (UI-12). -->
@@ -368,7 +369,7 @@
   {#if data.confirming}
     <!-- For the page that sent someone here: it asks for a sign-in in the last 10 minutes (ADR-0010
          §6). -->
-    <section aria-labelledby="confirm" class="flex flex-col gap-4">
+    <Card as="section" aria-labelledby="confirm">
       <h2 id="confirm" tabindex="-1" class="text-lg font-semibold">{m['security.confirm']()}</h2>
       <p id="confirm-intro">
         {#if data.confirmFor === 'delete-profile'}
@@ -449,12 +450,12 @@
         {/if}
         <noscript><p>{m['security.factor-passkey-unsupported']()}</p></noscript>
       {/if}
-    </section>
+    </Card>
   {/if}
 
   {#if data.becomesOwn || data.takeOver}
     <!-- A child of the consent age makes a managed account their own (ADR-0010 §7). -->
-    <section aria-labelledby="take-over" class="flex flex-col gap-4">
+    <Card as="section" aria-labelledby="take-over">
       <h2 id="take-over" tabindex="-1" bind:this={takeOverHeading} class="text-lg font-semibold">
         {m['take-over.title']()}
       </h2>
@@ -579,12 +580,12 @@
       <p role="status" class="wrap-break-word">
         {takeOverStatus}
       </p>
-    </section>
+    </Card>
   {/if}
 
   <!-- A managed account has no address, password or recovery codes (ADR-0010 §7, ADR-0030 §1). -->
   {#if data.password.address !== null}
-    <section aria-labelledby="email" class="flex flex-col gap-4">
+    <Card as="section" aria-labelledby="email">
       <h2 id="email" tabindex="-1" bind:this={emailHeading} class="text-lg font-semibold">
         {m['security.email']()}
       </h2>
@@ -646,9 +647,9 @@
       <p role="status" class="wrap-break-word">
         {form?.email === 'sent' ? m['security.email-sent']({ email: form.to }) : ''}
       </p>
-    </section>
+    </Card>
 
-    <section aria-labelledby="password" class="flex flex-col gap-4">
+    <Card as="section" aria-labelledby="password">
       <h2 id="password" tabindex="-1" bind:this={passwordHeading} class="text-lg font-semibold">
         {m['security.password']()}
       </h2>
@@ -702,11 +703,11 @@
         />
       </form>
       <p role="status">{form?.password === 'saved' ? m['security.password-saved']() : ''}</p>
-    </section>
+    </Card>
   {/if}
 
   {#if data.passkeys}
-    <section aria-labelledby="passkeys" class="flex flex-col gap-4">
+    <Card as="section" aria-labelledby="passkeys">
       <h2 id="passkeys" tabindex="-1" bind:this={passkeysHeading} class="text-lg font-semibold">
         {m['security.passkeys']()}
       </h2>
@@ -720,7 +721,7 @@
         {/if}
       {/key}
       {#if data.passkeys.length > 0}
-        <ul aria-labelledby="passkeys" class="flex flex-col divide-y rounded-lg border">
+        <ul aria-labelledby="passkeys" class="rows">
           {#each data.passkeys as passkey (passkey.id)}
             <li class="flex flex-wrap items-center justify-between gap-3 p-4">
               <div id="passkey-{passkey.id}">
@@ -854,11 +855,11 @@
         {/if}
       {/if}
       <p role="status">{passkeysStatus}</p>
-    </section>
+    </Card>
   {/if}
 
   {#if data.twoFactor}
-    <section aria-labelledby="two-factor" class="flex flex-col gap-4">
+    <Card as="section" aria-labelledby="two-factor">
       <h2 id="two-factor" tabindex="-1" bind:this={twoFactorHeading} class="text-lg font-semibold">
         {m['security.two-factor']()}
       </h2>
@@ -965,11 +966,11 @@
           <Button type="submit">{m['security.turn-on']()}</Button>
         </form>
       {/if}
-    </section>
+    </Card>
   {/if}
 
   {#if data.password.address !== null}
-    <section aria-labelledby="recovery-codes" class="flex flex-col gap-4">
+    <Card as="section" aria-labelledby="recovery-codes">
       <h2 id="recovery-codes" class="text-lg font-semibold">{m['security.recovery-codes']()}</h2>
       <p>{m['security.recovery-codes-intro']()}</p>
       <p role="status">
@@ -1031,7 +1032,7 @@
           </form>
         {/if}
       {/if}
-    </section>
+    </Card>
   {/if}
 
   {#if data.keys}

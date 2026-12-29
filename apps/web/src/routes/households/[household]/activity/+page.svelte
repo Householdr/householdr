@@ -18,7 +18,7 @@
   <p>{data.alone ? m['activity.intro-alone']() : m['activity.intro']()}</p>
 
   {#if activity.entries.length > 0}
-    <ul aria-labelledby="activity" class="flex flex-col divide-y rounded-lg border">
+    <ul aria-labelledby="activity" class="rows">
       {#each activity.entries as entry (entry.id)}
         <li class="flex flex-col gap-1 p-4">
           <span class="wrap-break-word">{entry.said}</span>

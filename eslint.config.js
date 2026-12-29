@@ -219,6 +219,33 @@ export const boundaries = defineConfig(
 );
 
 /** The files ESLint lints as code; `package.json` files are linted as JSON. */
+/**
+ * A class given to a component stands beside its own, and which of the two wins is up to the style
+ * sheet's order: one that replaces its own has to be important (UI-3). A button and a label have no
+ * width of their own.
+ */
+export const replacedClasses = [
+  { component: '/^(Button|Label)$/', sizes: '(m(in|ax)-)?h|m(in|ax)-w' },
+  { component: '/^(Input|NativeSelect)$/', sizes: '(m(in|ax)-)?[hw]' },
+].flatMap(({ component, sizes }) => {
+  const given = `SvelteElement[name.name=${component}] > SvelteStartTag > SvelteAttribute[key.name='class']`;
+  const own = `/(^|[\\s:])(${sizes}|size|p[belrstxy]?|gap|text|font|leading|wrap|bg|border|rounded)-[^\\s!]+(\\s|$)/`;
+  return [
+    ...[
+      `SvelteLiteral[value=${own}]`,
+      `Literal[value=${own}]`,
+      `TemplateElement[value.raw=${own}]`,
+    ].map((value) => ({
+      selector: `${given} ${value}`,
+      message: 'End a class that replaces one of the component’s own with `!` (UI-3).',
+    })),
+    {
+      selector: `${given} > SvelteMustacheTag > Identifier`,
+      message: 'Write the classes here, where the check for replaced ones sees them (UI-3).',
+    },
+  ];
+});
+
 const code = ['**/*.{js,mjs,cjs,ts,mts,cts,tsx,svelte}'];
 
 export default defineConfig(
@@ -268,6 +295,7 @@ export default defineConfig(
               'Use `focus-visible:outline-hidden`: a contrast theme then shows the focus (ADR-0011 §4).',
           }),
         ),
+        ...replacedClasses,
       ],
     },
   },

@@ -1,7 +1,8 @@
 import { ESLint } from 'eslint';
+import svelte from 'eslint-plugin-svelte';
 import tseslint from 'typescript-eslint';
 import { describe, expect, it } from 'vitest';
-import { boundaries } from './eslint.config.js';
+import { boundaries, replacedClasses } from './eslint.config.js';
 
 const eslint = new ESLint({
   cwd: import.meta.dirname,
@@ -9,6 +10,8 @@ const eslint = new ESLint({
   overrideConfig: [
     { files: ['**/*.ts'], languageOptions: { parser: tseslint.parser } },
     ...boundaries,
+    ...svelte.configs.base,
+    { files: ['**/*.svelte'], rules: { 'no-restricted-syntax': ['error', ...replacedClasses] } },
   ],
 });
 
@@ -95,5 +98,28 @@ describe('layer boundaries (CODE-4, CODE-5, CODE-26)', () => {
     expect(await ruleIds('packages/application/src/x.ts', 'process.env.X;')).toEqual([
       'no-restricted-globals',
     ]);
+  });
+});
+
+describe('classes that replace a component’s own (UI-3)', () => {
+  it.each([
+    '<Input class="w-24" />',
+    '<Input class="mt-2 sm:w-24" />',
+    '<NativeSelect class="w-fit" />',
+    '<Button class="px-0 underline">Go</Button>',
+    `<Button class={[big && 'text-lg']}>Go</Button>`,
+    '<Button class={classes}>Go</Button>',
+    '<Label class="font-normal">Name</Label>',
+  ])('%s is rejected', async (code) => {
+    expect(await ruleIds('apps/web/src/x.svelte', code)).toEqual(['no-restricted-syntax']);
+  });
+
+  it.each([
+    '<Input class="w-24!" />',
+    '<Button class="mt-2 w-full self-start">Go</Button>',
+    '<NativeSelect class="w-fit!" />',
+    '<input class="w-24" />',
+  ])('%s is accepted', async (code) => {
+    expect(await ruleIds('apps/web/src/x.svelte', code)).toEqual([]);
   });
 });

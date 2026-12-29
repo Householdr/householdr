@@ -30,7 +30,7 @@
     <p>{m['calendar.none']()}</p>
   {:else}
     <p>{m['calendar.intro']()}</p>
-    <ul aria-labelledby="calendar" class="flex flex-col divide-y rounded-lg border">
+    <ul aria-labelledby="calendar" class="rows">
       {#each data.tasks as task (task.id)}
         <li class="flex flex-col gap-2 p-4">
           <span id="task-{task.id}" class="font-medium wrap-break-word">{task.name}</span>

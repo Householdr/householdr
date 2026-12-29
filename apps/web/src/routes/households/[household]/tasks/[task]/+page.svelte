@@ -51,7 +51,7 @@
     {#if form?.conflict}
       <ErrorSummary heading={m['task.failed']()} message={m['task.conflict']()} />
       <!-- The task as it is now, to compare with what is still in the form (ADR-0019 §5). -->
-      <section aria-labelledby="current" class="flex flex-col gap-2 rounded-lg border p-4">
+      <section aria-labelledby="current" class="flex flex-col gap-2 rounded-lg bg-muted p-4">
         <h2 id="current" class="font-semibold">{m['task.current']()}</h2>
         <TaskDetails task={form.conflict.current} full alone={data.alone} locale={data.locale} />
       </section>
