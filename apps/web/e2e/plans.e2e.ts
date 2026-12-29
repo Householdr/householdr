@@ -422,9 +422,18 @@ test('a task whose time is over keeps its time in sight, at 320 px too (ADR-0049
   const before = await height();
   const elsewhere = await context.newPage();
   await elsewhere.goto(`/households/${id}/plan`);
-  await elsewhere.getByRole('checkbox', { name: /^Done: Bins, / }).click();
+  const box = elsewhere.getByRole('checkbox', { name: /^Done: Bins, / });
+  await box.click();
   await expect(bins).toContainText('Done today');
   await expect(over).toHaveCount(0);
+  expect(await height()).toBe(before);
+
+  // Nor does it say so once it is open again with more time, which keeps its room too.
+  await accounts.letTimesPass(id, 'Bins', 24 * 60 - 1);
+  await box.click();
+  await expect(bins).not.toContainText('Done today');
+  await expect(time).toBeVisible();
+  await expect(bins.locator('[data-text="Its time is over."]')).toBeHidden();
   expect(await height()).toBe(before);
 });
 

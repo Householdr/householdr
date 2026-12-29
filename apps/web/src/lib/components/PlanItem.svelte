@@ -321,7 +321,8 @@
       {#if item.over}
         <span class="text-foreground">{item.over}</span>
       {:else}
-        <span class="before:content-[attr(data-text)]" data-text={startsOver}></span>
+        <!-- Only its room, also when the task got more time. -->
+        <span class="invisible before:content-[attr(data-text)]" data-text={startsOver}></span>
       {/if}
     {/if}
   </span>
