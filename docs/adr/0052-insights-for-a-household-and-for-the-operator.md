@@ -47,12 +47,12 @@ It adds up the minutes set for each task that the published plans gave to someon
 as they are set now, so changing a task's minutes changes earlier weeks too. The page says so. One-off
 tasks count, and so does a task that was removed since, by its name, as its work was planned.
 
-Work that is carried over to later weeks **counts once**, in the first week it was given to someone. Counted
-in each week, it would tell that it was left undone.
+Work that is carried over to later weeks **counts once**, in the first week it was given to someone.
+Counted in each week, it would tell that it was left undone.
 
 **Everyone in the household sees it**, children included, as they see the plan and the tasks. It is the
-same for everyone, but starts for each with the week they joined in (§2). It is there
-in a household of one too. Bars always come with their value as text
+same for everyone, but starts for each with the week they joined in (§2). It is there in a household of
+one too. Bars always come with their value as text
 ([ADR-0011](0011-accessibility-and-responsive-baseline.md)).
 
 ### 2. What the household page leaves out
@@ -87,19 +87,22 @@ month, in UTC, or whole plan weeks that ended in it:
 |---|---|
 | Active households | In how many households two or more adults completed something |
 | Staying power | Of the households whose 8th week after their first plan week ended in the month, the share where an adult completed something in that week |
-| Plans followed | The share of planned tasks that were done |
+| Plans followed | The share of planned tasks that were done in the week they were first planned for |
 | Changed by hand | The share of planned tasks that were swapped, or that a head gave to someone |
 | **Per country** | Active households, plans followed, and minutes planned per week |
-| **Per ready-made task** | The share of households that have it, the minutes they set, how often it is planned, and the share done |
+| **Per ready-made task** | The share of households that have it, the minutes they set, how often it was planned where it was, and the share done |
 | **Per area of the catalogue** | Minutes planned per week, and the share done |
 
+- **Planned work counts once**, in the first week it was given to someone, as in §1. Work done in a later
+  week doesn't count as done, so a report doesn't change with the day it is made.
 - **Each household counts once.** Its own figure is worked out first, and the command prints the middle
   one (the median), so a large household doesn't outweigh the others.
 - **Only ready-made tasks** are named, by their name in the catalogue, also where a household renamed its
-  copy. A household's own tasks and areas are never named. Their minutes count only in the totals, as do
-  those of one-off tasks.
+  copy, and an area by its name there too. A household's own tasks and areas are never named. Their
+  minutes count only in the totals, as do those of one-off tasks.
 - **A task that was removed** counts for the weeks it was planned in.
-- **What is given to a child, or done by one, counts nowhere**, also when an adult did it with them.
+- **What is given to a child, or done by one, counts nowhere**, also when an adult did it with them. The
+  app doesn't keep when someone turned 18, so their household then counts from the next full month.
 - **Closed and paused households** aren't counted, nor those in setup.
 
 Two limits are printed with the figures:
@@ -123,8 +126,9 @@ there is a question that these figures can't answer.
 - For a **ready-made task**, at least 10 households must have it, also to print the share that has it.
 - A **country** with fewer than 10 households isn't named, not even as having too few. Those countries
   are put together as "other countries", which needs 10 households as well.
-- Numbers of households are rounded down to a multiple of 5, shares to 5%, and minutes to 5. A share
-  under 10% or over 90% is printed as just that, so none says "nobody" or "everybody".
+- Numbers of households are rounded down to a multiple of 5, shares to 5%, and minutes to 5. How often a
+  task is planned is a whole number of times in 4 weeks. A share under 10% or over 90% is printed as just
+  that, so none says "nobody" or "everybody".
 - A report splits by **one** thing at a time: never one task in one country.
 - It is always the last finished month. The command takes no dates, no country and no household, so
   nobody can ask for two reports that differ by one household.
@@ -156,12 +160,14 @@ logs nothing about it, also when it fails halfway. No report is stored.
   figures over at least 10 households, and an opt-out. For everything else, their basis stays as it is.
 - **Reading for a report isn't opening data.** ADR-0012 §3 keeps opening production data for a reported
   problem or a security incident. This command reads every household that counts, for another purpose,
-  and shows nobody a household. It logs that a report was made and for which month, and nothing else.
+  and shows nobody a household. The worker's log says that a report was made and for which month, and
+  nothing else.
 - The day a household was last opened is **not** used: it is kept only for deleting inactive ones
   (ADR-0012 §2).
 - The **privacy policy** says all this, and members are told in *What's new*
   ([ADR-0032](0032-whats-new-ships-with-the-app.md)). A report covers only a month that **began after**
-  both said it. The operator sets that day for their instance, and without it there is no report.
+  both said it, and only plan weeks that did. The operator sets that day for their instance, and without
+  it there is no report.
 
 ### 6. A command, not an admin account
 
@@ -210,8 +216,9 @@ under Plus; those aren't built.
    With two people at home, "80% done" tells you what your partner didn't do.
    *Advice: yes, only the time.*
 2. **May we count over all households, without a head first having to say yes?** You see only shares and
-   middle figures, and only when at least 10 households are behind a number. What children do isn't counted, nor how hard
-   people find a task. A head can switch it off. During the private beta you would see few or no numbers.
+   middle figures, and only when at least 10 households are behind a number. What children do isn't
+   counted, nor how hard people find a task. A head can switch it off. During the private beta you would
+   see few or no numbers.
    *Advice: yes.*
 3. **You asked for administrators who see this in the app. Is a command on the server enough instead?** It
    prints the same figures. A page in the app needs an account that can look across all households. That
