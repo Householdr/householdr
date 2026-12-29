@@ -79,7 +79,6 @@ const named = (locals: object, fields: Record<string, string>) => {
 };
 
 describe('light or dark (ADR-0011 §3)', () => {
-  const offered = { ...on, 'choose-theme': true };
   const name = '__Host-householdr.theme';
   const options = { path: '/', httpOnly: true, secure: true, sameSite: 'lax', maxAge: 31_536_000 };
   const choose = async (locals: object, theme: string) => {
@@ -96,7 +95,7 @@ describe('light or dark (ADR-0011 §3)', () => {
 
   it('is kept for this browser, and shown on the page that comes anew', async () => {
     const { session } = await signedIn();
-    const locals = { flags: offered, session };
+    const locals = { flags: on, session };
     expect(await opened(locals)).toMatchObject({ theme: 'system', themeSaved: false });
     const dark = await choose(locals, 'dark');
     expect(dark.result).toBe('/account?theme=saved');
@@ -112,14 +111,13 @@ describe('light or dark (ADR-0011 §3)', () => {
     expect(system.cookies.delete).toHaveBeenCalledExactlyOnceWith(name, options);
   });
 
-  it('is one of the three, for someone signed in, while the flag is on (CODE-20)', async () => {
+  it('is one of the three, for someone signed in', async () => {
     const { session } = await signedIn();
     const refused = [
-      await choose({ flags: offered, session }, 'pink'),
-      await choose({ flags: on, session }, 'dark'),
-      await choose({ flags: offered, session: null }, 'dark'),
+      await choose({ flags: on, session }, 'pink'),
+      await choose({ flags: on, session: null }, 'dark'),
     ];
-    expect(refused.map(({ result }) => result)).toEqual([400, 404, '/sign-in']);
+    expect(refused.map(({ result }) => result)).toEqual([400, '/sign-in']);
     for (const { cookies } of refused) expect(cookies.set).not.toHaveBeenCalled();
   });
 });
@@ -192,7 +190,7 @@ describe('the account page (ADR-0012 §6)', () => {
       details: { name: 'Robin', email, version: 1 },
       culture: null,
       cultureSaved: false,
-      theme: null,
+      theme: 'system',
       themeSaved: false,
       dataExport: { state: 'none', confirm: false },
       calendar: null,
@@ -207,7 +205,7 @@ describe('the account page (ADR-0012 §6)', () => {
       details: { name: 'Robin Peeters', email, version: 2 },
       culture: null,
       cultureSaved: false,
-      theme: null,
+      theme: 'system',
       themeSaved: false,
       dataExport: { state: 'none', confirm: false },
       calendar: null,
