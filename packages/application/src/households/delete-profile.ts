@@ -17,10 +17,11 @@ import {
   type Asker,
   type NotAsked,
 } from '../accounts/guardian-requests';
+import { asMember } from '../availability/whose';
 import { notifyMembershipEnded } from '../notifications/notify';
 import { planningOf, type Planning } from '../plans/planning';
 import type { Clock } from '../ports';
-import { seen, shareColumns, type ShareRow } from '../shares/member-share';
+import { shareColumns, type ShareRow } from '../shares/member-share';
 import { changeLog } from './change-log';
 import { closeHousehold, isClosed } from './closing';
 import { emptyProfile } from './empty-profile';
@@ -33,8 +34,10 @@ import { whom, type RemovingContext } from './remove-member';
  * Whether `actor` may delete the profile in `row`: a head, one that never had an account. Once it
  * had one, it can be removed, not deleted, also for a current member (ADR-0012 §6, clarification).
  */
-export const mayDelete = (actor: Member, row: ShareRow & { hadAccount: boolean }) =>
-  !row.hadAccount && can(actor, { action: 'profile.delete', member: seen(row) });
+export const mayDelete = (
+  actor: Member,
+  row: Pick<ShareRow, 'id' | 'role' | 'accountId'> & { hadAccount: boolean },
+) => !row.hadAccount && can(actor, { action: 'profile.delete', member: asMember(row) });
 
 /** Member `id` of the household, now or before, if `which` holds, locked until the transaction ends. */
 async function lockedProfile(tx: Transaction, id: string, which: SQL | undefined) {

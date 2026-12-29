@@ -59,10 +59,40 @@ function sayDay(by: Temporal.PlainDate, day: Temporal.PlainDate) {
 }
 
 /**
- * What the overview of `day` counts of a member's open `tasks`, read in `timeZone`, the household's
- * (ADR-0014 §2, clarification; ADR-0046). For `today`: those at set times whose window has a part in
- * that day, and those planned for it. `later`: the others that can be done that day and wait until
- * their window closes, or their week ends if they roll over. Nothing on a day the household is away (ADR-0005 §5).
+ * Where an open task stands on a day: for that day, still to do from an earlier one, one that can wait
+ * with the last day to do it `by`, or for later.
+ */
+export type DayPlace =
+  { in: 'today' | 'earlier' | 'later' } | { in: 'can wait'; by: Temporal.PlainDate };
+
+/**
+ * Where `task` stands on `day`, read in `timeZone`, the household's (ADR-0014 §2, clarification;
+ * ADR-0046). For that day are those at set times whose window has a part in it, and those planned for
+ * it. The others can wait if they can be done that day and until their window closes, or their week
+ * ends if they roll over.
+ */
+export function placeOn(task: OverviewTask, day: Temporal.PlainDate, timeZone: string): DayPlace {
+  const { window, setTimes, date, waits, rollsUntil } = task;
+  const begins = day.toZonedDateTime(timeZone).toInstant();
+  const ends = day.add({ days: 1 }).toZonedDateTime(timeZone).toInstant();
+  const isPast = (end: Temporal.Instant) => Temporal.Instant.compare(end, begins) <= 0;
+  const isAhead = Temporal.Instant.compare(window.start, ends) >= 0;
+  if (setTimes ? !isAhead && !isPast(window.end) : date?.equals(day)) return { in: 'today' };
+  // Until when it waits, as of that day.
+  const until = rollsUntil && isPast(window.end) ? rollsUntil : window.end;
+  if (waits && !isAhead && !isPast(until)) {
+    const by = until.subtract({ nanoseconds: 1 }).toZonedDateTimeISO(timeZone).toPlainDate();
+    return { in: 'can wait', by };
+  }
+  // One that is for its day alone goes by that day, as its window can be the whole week.
+  const isLater = setTimes || waits || !date ? isAhead : Temporal.PlainDate.compare(date, day) > 0;
+  return { in: isLater ? 'later' : 'earlier' };
+}
+
+/**
+ * What the overview of `day` counts of a member's open `tasks`, by where each stands that day
+ * (`placeOn`): those for `today`, and `later` those that can wait. Nothing on a day the household is
+ * away (ADR-0005 §5).
  */
 export function overviewOf<Task extends OverviewTask>(
   tasks: readonly Task[],
@@ -70,24 +100,13 @@ export function overviewOf<Task extends OverviewTask>(
   { timeZone, away }: { timeZone: string; away: readonly AwayPeriod[] },
 ): { today: Task[]; later: OverviewLater | null } {
   if (isAway(day, away)) return { today: [], later: null };
-  const begins = day.toZonedDateTime(timeZone).toInstant();
-  const ends = day.add({ days: 1 }).toZonedDateTime(timeZone).toInstant();
-  const isIn = (start: Temporal.Instant, end: Temporal.Instant) =>
-    Temporal.Instant.compare(start, ends) < 0 && Temporal.Instant.compare(end, begins) > 0;
-  /** Until when it waits, as of that day. */
-  const until = ({ window: { end }, rollsUntil }: Task) =>
-    rollsUntil && Temporal.Instant.compare(end, begins) <= 0 ? rollsUntil : end;
-  const isForToday = (task: Task) =>
-    task.setTimes ? isIn(task.window.start, task.window.end) : task.date?.equals(day) === true;
-  const lastDays = tasks
-    .filter((task) => task.waits && isIn(task.window.start, until(task)) && !isForToday(task))
-    .map((task) =>
-      until(task).subtract({ nanoseconds: 1 }).toZonedDateTimeISO(timeZone).toPlainDate(),
-    )
+  const placed = tasks.map((task) => ({ task, place: placeOn(task, day, timeZone) }));
+  const lastDays = placed
+    .flatMap(({ place }) => (place.in === 'can wait' ? [place.by] : []))
     .sort((a, b) => Temporal.PlainDate.compare(a, b));
   const [by] = lastDays;
   return {
-    today: tasks.filter(isForToday),
+    today: placed.filter(({ place }) => place.in === 'today').map(({ task }) => task),
     later: by
       ? {
           count: lastDays.length,
