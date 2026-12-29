@@ -69,7 +69,7 @@ it('shows finished weeks, with names in the reader’s language (ADR-0052 §1, A
   await draftPlan(scheduler, { week: '2026-10-12' });
   await publishPlan(scheduler, { week: '2026-10-12' });
   const locals = { flags: { insights: true }, membership: head };
-  expect(await opened(locals)).toEqual({ weeks: [], areas: [], tasks: [] });
+  expect(await opened(locals)).toEqual({ weeks: [], sinceJoined: false, areas: [], tasks: [] });
   test.context.clock.advance({ hours: 11 * 24 });
   const page = await opened(locals);
   if (typeof page === 'number') throw new Error(`Refused: ${String(page)}`);

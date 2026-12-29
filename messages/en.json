@@ -3195,8 +3195,8 @@
   ],
   "insights.page-title": "Insights · Householdr",
   "insights.title": "Insights",
-  "insights.intro": "How much time your household’s work takes, whoever does it.",
-  "insights.intro-alone": "How much time your tasks take.",
+  "insights.intro": "How much time your household’s planned work takes, whoever does it.",
+  "insights.intro-alone": "How much time the planned tasks take.",
   "insights.per-week": "Per week",
   "insights.per-area": "Per area",
   "insights.per-task": "Tasks that take the most time",
@@ -3211,6 +3211,7 @@
     }
   ],
   "insights.how": "This adds up the minutes set for each task that a plan gave to someone. If you change a task’s minutes, the earlier weeks change too.",
-  "insights.how-alone": "This adds up the minutes set for each task in your plans. If you change a task’s minutes, the earlier weeks change too.",
+  "insights.how-alone": "This adds up the minutes set for each task in the plans. If you change a task’s minutes, the earlier weeks change too.",
+  "insights.since-joined": "You see the weeks since you joined.",
   "insights.none": "Nothing yet: a week shows here once it’s over."
 }

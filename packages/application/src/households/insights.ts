@@ -9,7 +9,7 @@ import {
   type Transaction,
 } from '@householdr/db';
 import { can, householdDate } from '@householdr/domain';
-import { and, desc, eq, gt, inArray, isNotNull, lte, min } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, lte, min } from 'drizzle-orm';
 import { planningOf } from '../plans/planning';
 import type { Area } from '../tasks/areas';
 import { areaNameOf, byName, taskNameOf, type NamedTask } from '../tasks/task-name';
@@ -31,6 +31,8 @@ type HouseholdInsightsResult =
       ok: true;
       /** The last finished weeks that had a published plan since they joined, newest first. */
       weeks: PlannedWeek[];
+      /** Whether earlier ones are left out, as they joined after them. */
+      sinceJoined: boolean;
       /** What those weeks planned in each area, the most first; null for tasks without one. */
       areas: { area: Area | null; minutes: number }[];
       /** The tasks they planned the most time for, the most first. */
@@ -61,14 +63,13 @@ export async function householdInsights(
     if (!self) throw new Error('The member is gone.');
     const joined = Temporal.Instant.fromEpochMilliseconds(self.joinedAt.getTime());
     const joinedOn = householdDate(joined, calendar.timeZone).toString();
-    const weeks = await tx
+    const finished = await tx
       .select({ start: plans.weekStart, end: plans.weekEnd })
       .from(plans)
-      .where(
-        and(eq(plans.status, 'published'), lte(plans.weekEnd, today), gt(plans.weekEnd, joinedOn)),
-      )
+      .where(and(eq(plans.status, 'published'), lte(plans.weekEnd, today)))
       .orderBy(desc(plans.weekStart))
       .limit(weeksShown);
+    const weeks = finished.filter(({ end }) => end > joinedOn);
     const planned = await plannedIn(
       tx,
       weeks.map(({ start }) => start),
@@ -88,6 +89,7 @@ export async function householdInsights(
         end: Temporal.PlainDate.from(end),
         minutes: byWeek.get(start) ?? 0,
       })),
+      sinceJoined: weeks.length < finished.length,
       areas: Array.from(byArea, ([id, minutes]) => ({
         area: (id && areaOf.get(id)) || null,
         minutes,
