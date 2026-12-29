@@ -4,15 +4,17 @@ import {
   completions,
   households,
   members,
+  occurrences,
   type Database,
 } from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
-import { eq } from 'drizzle-orm';
+import { eq, gte } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { draftPlan } from '../plans/draft-plan';
 import { ownTasks } from '../plans/own-tasks';
 import { publishPlan } from '../plans/publish-plan';
 import { plannedHousehold } from '../plans/testing';
+import { completeAhead } from './complete-ahead';
 import { completeOccurrence } from './complete-occurrence';
 import { markOwnTask, unmarkOwnTask } from './mark-own-task';
 
@@ -142,6 +144,23 @@ describe('markOwnTask and unmarkOwnTask (ADR-0025 §1)', () => {
     const own = (await ownTasks(h.context, h.alexs)).tasks.find(({ id }) => id !== h.id);
     expect(await h.mark(h.alexs, own?.id)).toEqual({ ok: false, error: 'not-this-week' });
     expect(await h.stored()).toEqual([]);
+  });
+
+  it('undo one that its holder did ahead in the app, as this week has it (ADR-0002 §4)', async () => {
+    const h = await household();
+    await h.mark();
+    h.clock.advance({ hours: 4 * 24 });
+    await h.plan(nextWeek);
+    const [next] = await h.inIt((tx) =>
+      tx.select().from(occurrences).where(gte(occurrences.date, nextWeek)),
+    );
+    const id = (await ownTasks(h.context, h.alexs)).tasks.find((task) => task.id !== h.id)?.id;
+    const done = async () =>
+      (await ownTasks(h.context, h.alexs)).tasks.find((task) => task.id === id)?.done;
+    const ahead = { task: next?.taskId, date: next?.date };
+    expect(await completeAhead(h.adult, ahead)).toMatchObject({ ok: true });
+    expect([await done(), await h.mark(h.alexs, id)]).toEqual([true, { ok: true }]);
+    expect([await h.unmark(h.alexs, id), await done()]).toEqual([{ ok: true }, false]);
   });
 
   it('find nothing in a household that closed', async () => {

@@ -53,6 +53,8 @@ export interface WeekInput {
   open: readonly PlannedOccurrence[];
   /** Floating occurrences an earlier plan already placed, or that are closed, by id. */
   placedEarlier: ReadonlySet<string>;
+  /** Occurrences done already, ahead of the week, by id: they are no work of it (ADR-0002 §4). */
+  done?: ReadonlySet<string>;
   /** The day after the last week before this one that has a plan, if any has. */
   plannedUntil?: Temporal.PlainDate;
   away: readonly AwayPeriod[];
@@ -121,17 +123,13 @@ export function weekOccurrences(input: WeekInput): WeekOccurrences {
   // Nobody can do what closed before the plan is made (ADR-0007 §3, clarification).
   const closed = (w: Window) =>
     now !== undefined && Temporal.Instant.compare(w.end.toInstant(), now) <= 0;
-  const windowAway = (w: Window) =>
-    awayThrough(
-      w.start.toPlainDate(),
-      w.end.subtract({ nanoseconds: 1 }).toPlainDate().add({ days: 1 }),
-    );
+  const windowAway = (w: Window) => awayThroughout(windowDays(w), away);
 
   const due: PlannedOccurrence[] = [];
   const floating: PlannedOccurrence[] = [];
   const skipped: PlannedOccurrence[] = [];
   const consider = (o: PlannedOccurrence) => {
-    if (closed(o.window)) return;
+    if (closed(o.window) || input.done?.has(o.id)) return;
     if (windowAway(o.days ?? o.window)) skipped.push(o);
     else due.push(o);
   };
@@ -144,7 +142,7 @@ export function weekOccurrences(input: WeekInput): WeekOccurrences {
     Temporal.PlainDate.compare(w.start.toPlainDate(), plannedUntil) < 0 &&
     Temporal.PlainDate.compare(plannedUntil, w.end.toPlainDate()) < 0;
   const float = (o: PlannedOccurrence) => {
-    if (input.placedEarlier.has(o.id)) return;
+    if (input.placedEarlier.has(o.id) || input.done?.has(o.id)) return;
     if (covers(o.window, week)) floating.push(o);
     else if (hasWaited(o.window)) waited.push(o);
   };
@@ -302,6 +300,12 @@ export function awayThroughout(days: PlanWeek, away: readonly AwayPeriod[]): boo
   }
   return true;
 }
+
+/** The days `window` touches, from its first up to and without the day after its last. */
+export const windowDays = ({ start, end }: Window): PlanWeek => ({
+  start: start.toPlainDate(),
+  end: end.subtract({ nanoseconds: 1 }).toPlainDate().add({ days: 1 }),
+});
 
 /**
  * The days of `week` already gone on `today`, when its plan is made once it has begun, as when a
