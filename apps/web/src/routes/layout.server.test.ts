@@ -25,6 +25,7 @@ const flags = { 'sign-in': true, 'children-accounts': false };
 const session = {
   id: 'session',
   accountId: crypto.randomUUID(),
+  name: 'Robin Peeters',
   culture: 'nl-BE',
   managed: false,
   approved: false,
@@ -36,7 +37,8 @@ describe('the layout data', () => {
       flags,
       language: 'en',
       locale: 'en',
-      signOut: false,
+      person: null,
+      languageFrom: null,
       mayChangeChild: false,
       childrenStay: false,
       newKeys: [],
@@ -50,12 +52,13 @@ describe('the layout data', () => {
     expect(inDutch).toMatchObject({ language: 'nl', locale: 'nl-BE' });
   });
 
-  it('has it only on the security page for a managed account, which says what it takes (§7)', async () => {
+  it('has a managed account sign out on the security page itself, which says what it takes (§7)', async () => {
     const at = async (route: string) =>
       loaded({ flags, session: { ...session, managed: true } }, route);
-    expect(await at('/security')).toMatchObject({ signOut: true });
-    for (const route of ['/', '/change-child', '/households/[household]/plan', '/paused'])
-      expect(await at(route), route).toMatchObject({ signOut: false });
+    for (const route of ['/', '/security', '/households/[household]/plan', '/paused'])
+      expect(await at(route), route).toMatchObject({
+        person: { name: 'Robin Peeters', signsOut: false },
+      });
   });
 
   it('lets a child a guardian approved change with another, and nobody else (§7)', async () => {
@@ -124,12 +127,12 @@ describe('the layout data', () => {
     expect(await ended('/', { ...taking, managed: false })).toBe(false);
   });
 
-  it('has a page that needs a session end with a button to sign out (ADR-0010 §6)', async () => {
-    const signsOut = async (route: string | null, as: object | null = session) =>
-      ((await loaded({ flags, session: as }, route)) as { signOut: boolean }).signOut;
+  it('says who is signed in, and signs them out, on every page that needs a session (ADR-0048 §2)', async () => {
+    const personOn = async (route: string | null, as: object | null = session) =>
+      ((await loaded({ flags, session: as }, route)) as { person: object | null }).person;
     for (const route of ['/', '/account', '/households/[household]/plan', '/paused']) {
-      expect(await signsOut(route), route).toBe(true);
-      expect(await signsOut(route, null), route).toBe(false);
+      expect(await personOn(route), route).toEqual({ name: 'Robin Peeters', signsOut: true });
+      expect(await personOn(route, null), route).toBeNull();
     }
     // Pages that anyone may open, one that has its own button, and an address that is no page.
     for (const route of [
@@ -139,6 +142,18 @@ describe('the layout data', () => {
       '/signed-in',
       null,
     ])
-      expect(await signsOut(route), String(route)).toBe(false);
+      expect(await personOn(route), String(route)).toBeNull();
+  });
+
+  it('offers another language on the pages anyone may open, once it is released (ADR-0016 §2)', async () => {
+    const from = async (route: string | null, on: object = { ...flags, 'choose-language': true }) =>
+      ((await loaded({ flags: on, session: null }, route)) as { languageFrom: string | null })
+        .languageFrom;
+    expect(await from('/sign-in')).toBe('/sign-in');
+    expect(await from('/sign-up/household')).toBe('/sign-up/household');
+    // One with a token in its address isn't somewhere to come back to.
+    expect(await from('/sign-up/[token]')).toBe('/sign-in');
+    for (const route of ['/account', null]) expect(await from(route), String(route)).toBeNull();
+    expect(await from('/sign-in', flags)).toBeNull();
   });
 });

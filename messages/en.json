@@ -708,6 +708,8 @@
   "availability.available-today": "Noted: can after all. Can still be done today: {tasks}.",
   "availability.already-available": "That had already ended.",
   "availability.cant-invalid-day": "Choose today or a later day of this week.",
+  "bar.menu": "Menu of {name}",
+  "bar.links": "Your account and more",
   "menu.title": "Main menu",
   "menu.household": "Household",
   "plan.title": "Plan",

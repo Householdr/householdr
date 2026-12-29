@@ -48,3 +48,10 @@ export const openRoutes = new Set([
   // How to report a vulnerability, for anyone (ADR-0017 §11).
   '/.well-known/security.txt',
 ]);
+
+/**
+ * The open page at `path`, to come back to in another language (ADR-0016 §2): the sign-in page for
+ * anything else, such as a link with a token, so an address never leads anywhere else.
+ */
+export const openPage = (path: string | null) =>
+  path !== null && openRoutes.has(path) && !path.includes('[') ? path : '/sign-in';

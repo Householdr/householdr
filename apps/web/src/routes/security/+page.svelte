@@ -13,6 +13,7 @@
   import NewPassword from '#lib/components/NewPassword.svelte';
   import ReportContact from '#lib/components/ReportContact.svelte';
   import RecoveryCodes from '#lib/components/RecoveryCodes.svelte';
+  import SignOut from '#lib/components/SignOut.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { Input } from '#lib/components/ui/input/index.js';
   import { Label } from '#lib/components/ui/label/index.js';
@@ -297,7 +298,7 @@
               {device.current ? m['security.this-device']() : lastUsed(device.daysSinceUse)}
             </p>
           </div>
-          <!-- This device signs out below, as on every page (ADR-0010 §6, clarification). -->
+          <!-- This device signs out in the top bar (ADR-0048 §2). -->
           {#if !device.current}
             <form method="POST" action="?/signOutDevice" data-send-anyway use:enhance={endSession}>
               <input type="hidden" name="session" value={device.id} />
@@ -1052,12 +1053,15 @@
   </a>
 
   {#if data.signingOut}
-    <!-- Right before the button to sign out, which a managed account has only here: nobody comes back
-         by themselves with a password (ADR-0010 §7, clarification). -->
-    <p>
-      {data.signingOut === 'adult'
-        ? m['security.sign-out-adult']()
-        : m['security.sign-out-child']()}
-    </p>
+    <!-- A managed account signs out only here, as nobody comes back by themselves with a password
+         (ADR-0010 §7, clarification). -->
+    <Card>
+      <p>
+        {data.signingOut === 'adult'
+          ? m['security.sign-out-adult']()
+          : m['security.sign-out-child']()}
+      </p>
+      <SignOut childrenStay={data.childrenStay} />
+    </Card>
   {/if}
 </main>

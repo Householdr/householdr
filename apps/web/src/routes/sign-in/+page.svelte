@@ -7,7 +7,6 @@
   import { afterSignIn, onTheWayBack } from '#lib/after-sign-in.js';
   import ChildrenHere from '#lib/components/ChildrenHere.svelte';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
-  import LanguageChoice from '#lib/components/LanguageChoice.svelte';
   import Logo from '#lib/components/Logo.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { Input } from '#lib/components/ui/input/index.js';
@@ -151,7 +150,4 @@
     </a>
   {/if}
   <AccessibilityLink href={data.accessibility} />
-  {#if data.flags['choose-language']}
-    <LanguageChoice action={onTheWayBack(resolve('/language'), page.url)} current={data.language} />
-  {/if}
 </main>
