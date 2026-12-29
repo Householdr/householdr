@@ -114,8 +114,9 @@ test('a plan shows what another member does, as it happens', async ({
     // A head marks a task of Alex's done: Alex's page shows it, their focus and what they look at as they were.
     await signIn(page, account, `/households/${id}`);
     await openLive(page, `/households/${id}/plan`);
-    // What opens the list of the member below, Robin.
-    const below = other.getByRole('main').locator('summary').last();
+    // What Alex may do with their other task, which is below this one.
+    await expect(alexs).toContainText(['Dishes', 'Vacuum']);
+    const below = itemOf(other, 'Vacuum').locator('summary').last();
     await below.focus();
     // Where it is on the screen: the page above it gets shorter, as a done task has less to offer.
     const place = () => below.evaluate((row) => Math.round(row.getBoundingClientRect().top));
@@ -136,6 +137,8 @@ test('a plan shows what another member does, as it happens', async ({
     await expect(said(page)).toBeEmpty();
 
     // The head gives Alex's other task to themselves: only that the plan changed is said.
+    const stays = itemOf(other, 'Dishes').getByRole('checkbox');
+    await stays.focus();
     const vacuum = itemOf(page, 'Vacuum');
     await toggleChoices(vacuum);
     await vacuum.getByText('Move to someone else').click();
@@ -143,7 +146,7 @@ test('a plan shows what another member does, as it happens', async ({
     await vacuum.getByRole('button', { name: /^Move: Vacuum/ }).click();
     await expect(alexs).toHaveCount(1);
     await expect(said(other)).toHaveText('The plan changed.');
-    await expect(below).toBeFocused();
+    await expect(stays).toBeFocused();
     await expectKept(other);
     await expectAccessible(other, 'a plan that followed changes');
   } finally {
@@ -655,9 +658,7 @@ test('a page follows what changes again once something dragged on it is let go',
   await signInAndSettle(page, account, id);
   await openLive(page, `/households/${id}/plan`);
   // Sent by the test, as Safari's engine sends no `pointercancel` or `pointerup` around a drag.
-  const link = page
-    .getByRole('navigation', { name: 'Main menu' })
-    .getByRole('link', { name: 'Household' });
+  const link = page.getByRole('banner').getByRole('link', { name: 'Householdr' });
   await link.dispatchEvent('pointerdown');
   await link.dispatchEvent('dragstart');
   await accounts.publishThisWeek(id);
