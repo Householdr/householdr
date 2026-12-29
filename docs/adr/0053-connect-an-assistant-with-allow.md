@@ -66,14 +66,20 @@ Each assistant has at most one connection to an account: allowing it again repla
 - Both addresses have to match exactly. For anything else our page says that this app can't connect, and
   leads nowhere else.
 - **No app can register itself, and our server fetches nothing.** We read an assistant's public document
-  when we add it to the list, not when someone connects.
-- Every other tool, Mistral's assistant included, keeps using a key.
+  when we add it to the list, not when someone connects. The specification suggests fetching it and allows
+  rules of our own about whom to trust, so this difference is deliberate.
+- Every other tool keeps using a key, Mistral's assistant and **Claude Code** included. Claude Code has an
+  address of its own, and a return address on the person's own computer.
 
 ### 3. The page
 
 The assistant opens our page. Whoever isn't signed in signs in first, and comes back to it.
 
 > **Allow ChatGPT to see your tasks?**
+>
+> Only allow this if you just started it yourself in ChatGPT.
+>
+> You are signed in as robin@example.org. *Use another account*
 >
 > ChatGPT, of OpenAI in the United States, gets:
 > - the names of your own tasks and when they can be done
@@ -95,18 +101,29 @@ The assistant opens our page. Whoever isn't signed in signs in first, and comes 
   changing how you sign in (ADR-0028 §3). It waits during the 7 days after a recovery.
 - For a child's account the page says that this is for adults, without the button.
 - **Cancel** goes back to the assistant, which gets nothing.
+- Only a sign-in that was started from this page comes back to it. A cookie keeps for that what the assistant
+  asked, for 10 minutes at most, and goes once it was used.
+- **Allow approves what the page shows.** The form carries the whole request, and the server checks all of it
+  again, also when two requests are open at once.
 - Disconnecting inside the assistant may not tell us. The security page says to end it there too.
 
 ### 4. Codes and tokens
 
-- After "Allow" the assistant gets a **code** that works once, for a minute, with PKCE (`S256` only). A
-  code that is used again ends the connection it made.
-- It exchanges the code for a **token** that works for an hour, and a **renewal token** that changes at
-  each use.
-- A renewal that comes twice within 30 seconds gets the same answer, since an answer can get lost and an
-  assistant can ask twice at once. An old renewal token used after that ends the connection.
-- All are random and stored only as a **hash** (SEC-7). Each belongs to one connection, one assistant and
-  `/mcp`. What ends the connection ends them all, a code that wasn't used yet included.
+- **"Allow" makes the connection**, with a **code** for the assistant that works once, for a minute, with PKCE
+  (`S256` only). The e-mail, the notice and the year start then too. A code that wasn't used in time ends the
+  connection, and so does one that is used again.
+- The assistant exchanges the code for a **token** that works for an hour, and a **renewal token** that changes
+  at each use. Exchanging and renewing change the connection that is there and never make one. Each time we
+  look again whether the account is an adult's, isn't suspended and doesn't wait after a recovery, and whether
+  the flags are on.
+- A renewal that comes twice within 30 seconds gets the same answer, as long as the new renewal token wasn't
+  used. Any other use of an old renewal token ends the connection. A repeat makes nothing last longer.
+- **Every answer to the assistant names us** (`iss`), "Cancel" and errors included, and the documents of §5 say
+  that it does. ChatGPT then always uses the same return address, which the list of §2 needs.
+- All are random and stored only as a **hash** (SEC-7), but for the 30 seconds above (Consequences). Each
+  belongs to one connection, one assistant and `/mcp`. What ends the connection ends them all, a code that
+  wasn't used yet included.
+- Assistants on the list have no secret with us, and the documents of §5 say so.
 - There is nothing else: no other kinds of grant, no sign-in with Householdr, no profile or e-mail address
   for the assistant.
 
@@ -119,7 +136,11 @@ is off, they are off too.
 |---|---|
 | Two documents under `/.well-known/` | Where to connect, as the specification asks. The `401` of `/mcp` names the first |
 | The page of §3 | A signed-in person |
-| The address that gives tokens | The assistant's server. Looks at no cookies, has a limit of its own, is never cached |
+| The address that gives tokens | The assistant's server. Looks at no cookies, is never cached, and has limits of its own |
+
+Requests for tokens come from the companies' own servers, so many people share an address. We count them **per
+connection**, and those that belong to none separately, never per IP address. The general limit of the proxy
+(ADR-0031) has to leave room for them, on `/mcp` too. The self-hosting guide says so.
 
 Two rules of ADR-0017 §4 get an exception, each for one address:
 
@@ -143,8 +164,8 @@ signing in is written by hand, and OpenAI advises against it too. Why we do it h
 What it costs: mistakes here are ours to find, and no one else tests this code. So it is held to every
 requirement of the checklist's chapter on OAuth (ASVS 5.0, V10, level 2), with a test for each and a security
 review of its own before the flag goes on. The 30 seconds of §4 are the one place where we knowingly differ
-(10.4.5). If we ever need more than this ADR has, such as other apps or signing in with Householdr, we take the
-library.
+(10.4.5). **If we ever need more than this ADR has**, such as other apps or signing in with Householdr,
+**we take the library.**
 
 ## Alternatives considered
 
@@ -169,8 +190,9 @@ library.
 - No new dependency, one migration. Self-hosted instances get it too, if the assistant can reach them.
 - **New personal data** (ADR-0012 §2): which assistant, your choice, the day, and the hashes with until when
   they work. That shows when the assistant last renewed. It is used for nothing else, shown to nobody, and
-  replaced at each renewal. *Download my data* lists the connections. While someone signs in on the way to
-  the page, a cookie keeps what the assistant asked, for 10 minutes.
+  replaced at each renewal. For 30 seconds the last answer is kept too, encrypted, so that only who has the old
+  renewal token can read it. *Download my data* lists the connections. The cookie of §3 joins the short-lived
+  ones.
 - ADR-0012 §8 and the privacy policy name OpenAI and Anthropic, as companies that someone chooses. The policy
   has to say so before the flag goes on.
 - If an assistant changes its addresses, connecting it stops until we release a new list.
