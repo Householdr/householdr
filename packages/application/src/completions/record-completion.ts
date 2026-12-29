@@ -19,6 +19,7 @@ import type { HouseholdContext } from '../households/context';
 import { named, type Named } from '../households/former-members';
 import { onlyMemberOf } from '../households/household-of-one';
 import { notifyWaiting } from '../notifications/notify';
+import { closeOffersOfDone } from '../plans/close-offers';
 import { planNextTime } from '../plans/next-time';
 import type { Planning } from '../plans/planning';
 import { rulesAgainst } from '../tasks/rules-against';
@@ -41,6 +42,7 @@ type RecordCompletionResult =
  * §1). It is `assigned` to a member in the plan of its week, at the cost stored there; done by
  * others, they pick it up. One of a later week, done `ahead`, is beyond anyone's assignment this
  * week, so its task's rules count for whoever does it, but for its own assignee (§4, clarification).
+ * An offer to swap it that waits for an answer closes (§5, clarification).
  * Its caller holds the household's planning lock and the occurrence.
  */
 export async function recordCompletion(
@@ -120,6 +122,7 @@ export async function recordCompletion(
     })),
   );
   await tx.update(occurrences).set({ status: 'done' }).where(eq(occurrences.id, occurrence.id));
+  await closeOffersOfDone(tx, now, occurrence.id);
   const others = doerIds.filter((doer) => doer !== actor.id);
   // The assignee sees a pick-up in the log, once per member credited (ADR-0018 §5, clarification).
   const entries = [

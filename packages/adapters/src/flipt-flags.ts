@@ -1,4 +1,4 @@
-import { defaultFlags, type Flags, type Logger } from '@householdr/application';
+import { defaultFlags, flags as registry, type Flags, type Logger } from '@householdr/application';
 import { ErrorStrategy, FetchMode, FliptClient } from '@flipt-io/flipt-client-js';
 
 export interface FliptSettings {
@@ -20,14 +20,16 @@ export interface Evaluator {
   close: () => void;
 }
 
-/** Until households exist in the app, every evaluation is for everyone (ADR-0015 §3, clarification). */
-const everyone = { entityId: 'everyone', context: {} };
+/** The entity where there is no household, which is in no segment (ADR-0015 §3, clarifications). */
+const everyone = 'everyone';
 
 /** How long to wait before trying Flipt again after a failed start. */
 const retryAfterMs = 30_000;
 
 /**
  * Flags from Flipt, evaluated locally against the rules Flipt streams to the client (ADR-0015 §3).
+ * The household's ID is the entity, and all that an evaluation is given. A kill switch is for everyone,
+ * whatever the household (§3, clarification).
  * Whenever Flipt has no answer (before the first connection, or for a flag not created in Flipt)
  * a flag takes its registry default (§4); once connected, the client keeps its last rules if
  * Flipt becomes unreachable.
@@ -52,10 +54,11 @@ export function fliptFlags(
   };
   void start();
   return {
-    isOn: (flag) => {
+    isOn: (flag, household) => {
       if (!client) return defaultFlags.isOn(flag);
       try {
-        return client.evaluateBoolean({ flagKey: flag, ...everyone }).enabled;
+        const entityId = registry[flag].kind === 'kill-switch' ? everyone : (household ?? everyone);
+        return client.evaluateBoolean({ flagKey: flag, entityId, context: {} }).enabled;
       } catch {
         return defaultFlags.isOn(flag);
       }

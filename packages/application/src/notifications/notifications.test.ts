@@ -5,6 +5,7 @@ import {
   members,
   notifications,
   occurrences,
+  taskConstraints,
   tasks,
   type Database,
   plans,
@@ -201,7 +202,12 @@ describe('a swap proposed or answered (ADR-0014 §2, ADR-0006 §5, clarification
     h.clock.advance({ hours: 6 * 24 });
     const rows = await h.inIt((tx) =>
       tx
-        .select({ id: assignments.id, member: assignments.memberId, task: tasks.name })
+        .select({
+          id: assignments.id,
+          version: assignments.version,
+          member: assignments.memberId,
+          task: tasks.name,
+        })
         .from(assignments)
         .innerJoin(occurrences, eq(occurrences.id, assignments.occurrenceId))
         .innerJoin(tasks, eq(tasks.id, occurrences.taskId))
@@ -295,12 +301,25 @@ describe('a swap proposed or answered (ADR-0014 §2, ADR-0006 §5, clarification
   });
 
   it('tells its proposer, never why, when it no longer applies as it is accepted (ADR-0019 §6)', async () => {
-    const { h, give } = await swapping();
-    const proposed = await proposeSwap(h.adult, { from: h.alex, give: give.id, to: h.robin });
+    const { h, give, take } = await swapping();
+    const proposed = await proposeSwap(h.adult, {
+      from: h.alex,
+      give: give.id,
+      to: h.robin,
+      take: take.id,
+    });
     if (!proposed.ok) throw new Error(proposed.error);
-    await h.inIt((tx) =>
-      tx.update(assignments).set({ memberId: h.robin }).where(eq(assignments.id, give.id)),
-    );
+    // Alex may no longer have what they asked for (ADR-0002 §5, clarification).
+    await h.inIt(async (tx) => {
+      const task = await tx.query.tasks.findFirst({ where: eq(tasks.name, take.task ?? '') });
+      if (!task) throw new Error('No task');
+      await tx.insert(taskConstraints).values({
+        householdId: h.householdId,
+        taskId: task.id,
+        memberId: h.alex,
+        constraint: 'excluded',
+      });
+    });
     h.clock.advance({ minutes: 1 });
     expect(await answerSwap(h.head, { swap: proposed.swapId, accept: true })).toEqual({
       ok: false,
@@ -332,7 +351,7 @@ describe('a swap proposed or answered (ADR-0014 §2, ADR-0006 §5, clarification
     });
   });
 
-  it('closes a swap that lapsed with its week silently, but tells of one that changed too', async () => {
+  it('closes a swap that lapsed with its week silently', async () => {
     const lapsed = await swapping();
     const untouched = await proposeSwap(lapsed.h.adult, {
       from: lapsed.h.alex,
@@ -354,30 +373,26 @@ describe('a swap proposed or answered (ADR-0014 §2, ADR-0006 §5, clarification
     expect((await swaps(lapsed.h)).map(({ to, kind }) => `${to} ${kind}`)).toEqual([
       'Robin swap.proposed',
     ]);
+  });
 
-    const changed = await swapping();
-    const moved = await proposeSwap(changed.h.adult, {
-      from: changed.h.alex,
-      give: changed.give.id,
-      to: changed.h.robin,
+  it('says that an offer whose task was moved no longer applies, telling only of the move (ADR-0002 §5)', async () => {
+    const { h, give } = await swapping();
+    expect(await proposeSwap(h.adult, { from: h.alex, give: give.id, to: h.robin })).toMatchObject({
+      ok: true,
     });
-    if (!moved.ok) throw new Error(moved.error);
-    // Its occurrence moved to Robin, and then the week ended as well.
-    await changed.h.inIt((tx) =>
-      tx
-        .update(assignments)
-        .set({ memberId: changed.h.robin })
-        .where(eq(assignments.id, changed.give.id)),
-    );
-    changed.h.clock.advance(changed.h.clock.now().until(after));
-    expect(await answerSwap(changed.h.head, { swap: moved.swapId, accept: true })).toEqual({
-      ok: false,
-      error: 'gone',
+    const moved = await moveAssignment(h.head, {
+      assignment: give.id,
+      version: give.version,
+      member: h.robin,
     });
-    expect((await swaps(changed.h)).map(({ to, kind }) => `${to} ${kind}`)).toEqual([
+    expect(moved).toEqual({ ok: true });
+    expect((await swaps(h)).map(({ to, kind }) => `${to} ${kind}`)).toEqual([
       'Robin swap.proposed',
-      'Alex swap.closed',
     ]);
+    const list = await listed(h.head);
+    expect(list.ok && list.notifications.map(({ about }) => about)).toContainEqual(
+      expect.objectContaining({ kind: 'swap.proposed', applies: false }),
+    );
   });
 
   it('tells the proposer of a swap that accepting another one closes, but who accepted', async () => {
