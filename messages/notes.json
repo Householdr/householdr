@@ -2354,6 +2354,22 @@
     "note": "Accessible name of the links in that menu: account, security, how it works and language.",
     "needsReview": ["nl"]
   },
+  "breadcrumb.title": {
+    "note": "Accessible name of the links above a page's title to the pages above it.",
+    "needsReview": ["nl"]
+  },
+  "add.title": {
+    "note": "Button beside the title of the plan, the tasks and the household, which opens a list of what can be added.",
+    "needsReview": ["nl"]
+  },
+  "plan.add-ahead-detail": {
+    "note": "Under \"Do a task ahead\" in the list that the plan's Add button opens.",
+    "needsReview": ["nl"]
+  },
+  "plan.add-extra-detail": {
+    "note": "Under \"Log extra work\" in that list.",
+    "needsReview": ["nl"]
+  },
   "menu.title": {
     "note": "Accessible name of the menu on a household's pages: plan, tasks, balances and the household.",
     "needsReview": ["nl"]

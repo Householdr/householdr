@@ -10,13 +10,13 @@
   const variants = {
     default: 'border-transparent bg-primary text-primary-foreground hover:bg-primary/80',
     outline:
-      'border-border bg-card text-foreground hover:bg-muted hover:text-foreground dark:bg-input/30 dark:border-input dark:hover:bg-input/50 aria-expanded:bg-muted aria-expanded:text-foreground shadow-xs',
+      'border-input bg-card text-foreground hover:bg-muted hover:text-foreground dark:bg-input/30 dark:hover:bg-input/50 aria-expanded:bg-muted aria-expanded:text-foreground shadow-xs',
     secondary:
       'border-transparent bg-secondary text-secondary-foreground hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)] aria-expanded:bg-secondary aria-expanded:text-secondary-foreground',
     ghost:
       'border-transparent text-foreground hover:bg-muted hover:text-foreground dark:hover:bg-muted/50 aria-expanded:bg-muted aria-expanded:text-foreground',
     destructive:
-      'border-transparent bg-destructive/10 hover:bg-destructive/20 dark:bg-destructive/20 text-destructive dark:hover:bg-destructive/25',
+      'border-transparent bg-destructive text-destructive-foreground hover:bg-destructive/85',
     link: 'border-transparent text-link underline-offset-4 hover:underline',
   };
   // Every target is at least 44 × 44 px (UI-8), so shadcn's smaller sizes are left out. Text wraps
@@ -27,6 +27,12 @@
       'min-h-11 max-w-full min-w-11 gap-1.5 px-4 py-2 in-data-[slot=button-group]:rounded-md has-data-[icon=inline-end]:pr-3 has-data-[icon=inline-start]:pl-3',
     icon: 'size-11',
   };
+
+  /** A button's classes, for what can't be a `Button`, such as a `<summary>`. */
+  export const buttonClasses = (
+    variant: keyof typeof variants,
+    size: keyof typeof sizes = 'default',
+  ) => [base, variants[variant], sizes[size]];
 
   export type ButtonProps = WithElementRef<HTMLButtonAttributes> &
     WithElementRef<Omit<HTMLAnchorAttributes, 'href'>> & {
@@ -55,7 +61,7 @@
   <a
     bind:this={ref}
     data-slot="button"
-    class={[base, variants[variant], sizes[size], className]}
+    class={[buttonClasses(variant, size), className]}
     href={disabled ? undefined : href}
     aria-disabled={disabled}
     role={disabled ? 'link' : undefined}
@@ -68,7 +74,7 @@
   <button
     bind:this={ref}
     data-slot="button"
-    class={[base, variants[variant], sizes[size], className]}
+    class={[buttonClasses(variant, size), className]}
     {type}
     {disabled}
     {...restProps}

@@ -42,8 +42,8 @@
   --accent-foreground: oklch(0.3405 0.0785 250);
   /* Links, in the logo's teal: darker than `--secondary`, which has too little contrast for text. */
   --link: oklch(0.5 0.09 226);
-  /* Dark enough for its button's tint too, and within sRGB (ADR-0011 §4). */
   --destructive: oklch(0.475 0.19 27.325);
+  --destructive-foreground: oklch(1 0 0);
   /* Decorative lines; the borders of controls use `--input`. */
   --border: oklch(0.895 0.013 225);
   --input: oklch(0.58 0.025 235);
@@ -78,6 +78,7 @@
     --accent-foreground: oklch(0.96 0.008 220);
     --link: oklch(0.8 0.09 205);
     --destructive: oklch(0.76 0.13 22.2);
+    --destructive-foreground: oklch(0.23 0.04 230);
     --border: oklch(0.36 0.025 235);
     --input: oklch(0.57 0.03 230);
     --ring: oklch(0.7 0.1 203);
@@ -112,7 +113,7 @@ html {
 }
 html:has([data-menu]) {
   @variant docked {
-    --menu-height: calc(3.5rem + 1px + env(safe-area-inset-bottom, 0px));
+    --menu-height: calc(4rem + 1px + env(safe-area-inset-bottom, 0px));
   }
 }
 
@@ -188,6 +189,7 @@ main:has(.card) {
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -214,6 +216,16 @@ main:has(.card) {
 /* The card itself; `Card.svelte` gives it its padding. */
 @utility card {
   @apply rounded-xl border bg-card text-card-foreground shadow-sm;
+}
+
+/* A page with a `PageHeader` and cards: every one has the same width (ADR-0049 §9). */
+@utility page {
+  @apply mx-auto flex w-full max-w-3xl flex-col gap-4;
+}
+
+/* The full width on a phone, and its own in a wider window, at the start (ADR-0049 §9). */
+@utility wide-on-phone {
+  @apply w-full sm:w-auto sm:self-start;
 }
 
 /* A list in a card: lines between its items, which reach as far as the rest of the card. */

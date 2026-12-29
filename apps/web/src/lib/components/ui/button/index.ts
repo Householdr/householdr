@@ -1,3 +1,3 @@
-import Root from './button.svelte';
+import Root, { buttonClasses } from './button.svelte';
 
-export { Root as Button };
+export { Root as Button, buttonClasses };

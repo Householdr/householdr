@@ -1,0 +1,37 @@
+<script lang="ts" module>
+  import type { Snippet } from 'svelte';
+
+  export interface RowFaceProps {
+    /** What the row is: a name, a setting, a page. */
+    text: string;
+    /** At most a line about it, such as what it is set to now. */
+    detail?: string | Snippet;
+    /** One of `lib/icons`, or the person the row is about, whose initials it shows. */
+    icon?: string;
+    person?: { name: string; own?: boolean };
+    /** Red, for removing and deleting only (ADR-0049 §9). */
+    destructive?: boolean;
+  }
+</script>
+
+<script lang="ts">
+  import Avatar from '#lib/components/Avatar.svelte';
+  import Icon from '#lib/components/Icon.svelte';
+
+  /** What a row shows, whether it is a link, opens in place, or neither (ADR-0049 §1). */
+  let { text, detail, icon, person, destructive = false }: RowFaceProps = $props();
+</script>
+
+{#if person}
+  <Avatar {...person} />
+{:else if icon}
+  <Icon path={icon} class={destructive ? 'size-5 text-destructive' : 'size-5 text-link'} />
+{/if}
+<span class="flex min-w-0 grow flex-col wrap-anywhere">
+  <span class={['group-hover/row:underline', destructive && 'text-destructive']}>{text}</span>
+  {#if detail}
+    <span class="text-sm text-muted-foreground">
+      {#if typeof detail === 'string'}{detail}{:else}{@render detail()}{/if}
+    </span>
+  {/if}
+</span>

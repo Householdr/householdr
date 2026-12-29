@@ -2,12 +2,12 @@ import type { Attachment } from 'svelte/attachments';
 import { afterNavigate } from '$app/navigation';
 
 /**
- * Closes a menu of the top bar, a `<details>`, once someone is done with it: with Escape, which leads
+ * Closes a list that hangs from its button, a `<details>`, once someone is done with it: with Escape, which leads
  * back to what opened it, by pressing or tabbing elsewhere, and on the next page (UI-7). The element
  * itself says whether it is open, as its event comes a moment later, when a quick key may have been
  * pressed already. Without JavaScript it opens and closes by itself.
  */
-export function useBarMenu(): Attachment<HTMLDetailsElement> {
+export function useDropDown(): Attachment<HTMLDetailsElement> {
   let shown: HTMLDetailsElement | null = null;
   afterNavigate(() => {
     if (shown) shown.open = false;
