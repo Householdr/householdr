@@ -346,6 +346,30 @@ describe('the weekly summary (ADR-0014 §2, clarification)', () => {
     expect(summaries).toEqual([{ week: days, tasks: [binsOn(week)] }]);
   });
 
+  it('lists what nobody has for someone who lives alone, from the day after (ADR-0036 §2)', async () => {
+    /** What Robin's summary of Friday lists, when nobody has the tasks and Alex left at `left`. */
+    const listed = async (left: string | null) => {
+      const { h, context } = await household({ published: false });
+      await choose(h, await accountOf(h, h.robin));
+      await plan(h);
+      const nobody = { memberId: null, cost: null, reason: null };
+      await h.inIt((tx) =>
+        tx.update(assignments).set({ ...nobody, unassignedCause: 'nobody eligible' }),
+      );
+      if (left) {
+        goTo(h, left);
+        expect(await leaveHousehold(h.adult, { shownAs: 'name' })).toEqual({ ok: true });
+      }
+      goTo(h, '2026-10-09T07:30');
+      return (await morning(context, h.robin))?.summaries ?? [];
+    };
+    expect(await listed('2026-10-08T12:00')).toEqual([
+      { week: days, tasks: [windows, binsOn(week)] },
+    ]);
+    expect(await listed('2026-10-09T07:00')).toEqual([]);
+    expect(await listed(null)).toEqual([]);
+  });
+
   it('goes to no child, and to no suspended account', async () => {
     const child = await household();
     await child.h.inIt((tx) =>
