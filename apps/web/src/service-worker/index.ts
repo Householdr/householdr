@@ -16,7 +16,10 @@ const kept = `not-connected-${version}-${language}`;
 const keptFileFor = keptFor(routes, language);
 
 worker.addEventListener('install', (event) => {
-  const files = keptFiles(language).map((file) => new Request(file, { cache: 'reload' }));
+  // The files themselves, from the server: not an older copy, nor a page they would redirect to.
+  const files = keptFiles(language).map(
+    (file) => new Request(file, { cache: 'reload', redirect: 'error' }),
+  );
   event.waitUntil(caches.open(kept).then((cache) => cache.addAll(files)));
   // It holds nothing an open page depends on, so it needn't wait until the one before it is unused.
   void worker.skipWaiting();
