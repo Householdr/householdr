@@ -11,7 +11,7 @@
   interface Props {
     /** Whoever is signed in, on a page about their account. */
     person: { name: string; signsOut: boolean } | null;
-    /** Whether a child may let another go on here, which is no more than a tap away (ADR-0049 §8). */
+    /** Whether a child is on a device that a guardian approved, where another can go on (ADR-0049 §8). */
     mayChangeChild: boolean;
     /** Whether children use this device too, whom signing out leaves on it (ADR-0010 §7). */
     childrenStay: boolean;
