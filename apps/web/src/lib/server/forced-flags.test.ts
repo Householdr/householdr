@@ -16,6 +16,7 @@ describe('withForcedFlags (ADR-0015 §10)', () => {
     'access-keys': false,
     'choose-language': false,
     'choose-theme': false,
+    'plan-settings': false,
     'push-notifications': true,
     'morning-email': true,
     reminders: true,

@@ -66,6 +66,12 @@ A head can publish early.
 > like any occurrence nobody has: it follows its on-miss policy, and nobody's ledger is charged for it
 > ([ADR-0001](0001-domain-model-and-weekly-allocation.md) §7).
 
+> **Clarification (2026-12-28):** a head chooses the **draft time** from 2, 3 or 4 days before the
+> week starts, and the **publish time** from the day before at 00:00, 12:00 or 18:00, so the draft
+> always comes first. A plan that exists stays as it is: a draft that waits is published at the new
+> time, or at once if that has passed. In a household of one, only the draft time is offered, as when
+> next week's plan can be seen ([ADR-0036](0036-a-household-of-one.md) §3).
+
 ### 3. After publishing
 
 The published plan is **frozen**: re-running the allocator never reshuffles assignments already made.

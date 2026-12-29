@@ -8485,5 +8485,85 @@
   "email.take-over-started.guardians": {
     "note": "Follows email.take-over-started.done, when someone guards the account.",
     "needsReview": ["nl"]
+  },
+  "activity.household-plan-times": {
+    "note": "Log entry. {actor} is a member's name, or 'A former member'. {who} picks the wording: 'you' when the reader did it, '*' otherwise (ADR-0018 §5, clarification). A head changed when the weekly plan is drafted or published.",
+    "needsReview": ["nl"]
+  },
+  "activity.household-rebalance": {
+    "note": "Log entry. {actor} is a member's name, or 'A former member'. {who} picks the wording: 'you' when the reader did it, '*' otherwise (ADR-0018 §5, clarification). See balances.evening-out.",
+    "needsReview": ["nl"]
+  },
+  "plan-settings.page-title": {
+    "note": "Browser tab title of the page where heads set when plans are made.",
+    "needsReview": ["nl"]
+  },
+  "plan-settings.title": {
+    "note": "Heading of that page, and the link to it on the household's settings.",
+    "needsReview": ["nl"]
+  },
+  "plan-settings.draft": {
+    "note": "Label of a choice. Its options are plan-settings.days-before. The draft is next week's plan before it is published.",
+    "needsReview": ["nl"]
+  },
+  "plan-settings.draft-alone": {
+    "note": "As plan-settings.draft, for someone who lives alone, who has no draft to check (ADR-0036 §3).",
+    "needsReview": ["nl"]
+  },
+  "plan-settings.days-before": {
+    "note": "Option of plan-settings.draft. {days} is 2, 3 or 4.",
+    "needsReview": ["nl"]
+  },
+  "plan-settings.publish": {
+    "note": "Label of a choice. Its options are plan-settings.day-before.",
+    "needsReview": ["nl"]
+  },
+  "plan-settings.day-before": {
+    "note": "Option of plan-settings.publish. {time} is a time of day, such as 12:00.",
+    "needsReview": ["nl"]
+  },
+  "plan-settings.times-hint": {
+    "note": "Under those two choices: what a change does to plans that exist.",
+    "needsReview": ["nl"]
+  },
+  "plan-settings.rebalance": {
+    "note": "Label of a choice. A balance is how much someone did more or less than their share; see balances.evening-out.",
+    "needsReview": ["nl"]
+  },
+  "plan-settings.rate-fast": {
+    "note": "Option of plan-settings.rebalance.",
+    "needsReview": ["nl"]
+  },
+  "plan-settings.rate-normal": {
+    "note": "Option of plan-settings.rebalance, the default.",
+    "needsReview": ["nl"]
+  },
+  "plan-settings.rate-slow": {
+    "note": "Option of plan-settings.rebalance.",
+    "needsReview": ["nl"]
+  },
+  "plan-settings.rebalance-hint": {
+    "note": "Under plan-settings.rebalance: the choice counts for the next draft, and at once for a one-off task that is added or a task that goes to someone else this week.",
+    "needsReview": ["nl"]
+  },
+  "plan-settings.invalid-draft": {
+    "note": "Problem with plan-settings.draft.",
+    "needsReview": ["nl"]
+  },
+  "plan-settings.invalid-draft-alone": {
+    "note": "Problem with plan-settings.draft-alone.",
+    "needsReview": ["nl"]
+  },
+  "plan-settings.invalid-publish": {
+    "note": "Problem with plan-settings.publish.",
+    "needsReview": ["nl"]
+  },
+  "plan-settings.invalid-rebalance": {
+    "note": "Problem with plan-settings.rebalance.",
+    "needsReview": ["nl"]
+  },
+  "plan-settings.back": {
+    "note": "Link back to the household's settings page.",
+    "needsReview": ["nl"]
   }
 }

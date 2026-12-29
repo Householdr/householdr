@@ -21,6 +21,7 @@ const flags = {
   'access-keys': false,
   'choose-language': true,
   'choose-theme': true,
+  'plan-settings': true,
 };
 
 /** The pages of no household, and those that need no account's own state to show. */
