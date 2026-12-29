@@ -62,6 +62,6 @@ test('a page with several parts has a card for each, on the narrowest screen too
     expect(await cardsOf(page), path).toBeGreaterThan(0);
     await expectAccessible(page, path);
   }
-  await page.goto('/');
-  expect(await cardsOf(page), 'the start page').toBe(1);
+  await page.goto(`/households/${id}/settings`);
+  expect(await cardsOf(page), 'a page about one thing').toBe(1);
 });

@@ -25,7 +25,7 @@
 </svelte:head>
 
 <main class="mx-auto flex w-full max-w-sm flex-col gap-6 px-4 py-12">
-  <Logo shape="under" class="h-28 self-center" />
+  <Logo shape="under" class="h-28 max-w-full self-center" />
   <h1 class="text-2xl font-semibold">{m['sign-up.title']()}</h1>
   <p>{m['sign-up.intro']()}</p>
 
