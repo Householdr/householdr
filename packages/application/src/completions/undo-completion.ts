@@ -63,7 +63,6 @@ export async function undoCompletion(
       .select({
         taskId: occurrences.taskId,
         date: occurrences.date,
-        windowEnd: occurrences.windowEnd,
       })
       .from(occurrences)
       .where(eq(occurrences.id, found.occurrenceId))

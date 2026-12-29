@@ -136,7 +136,7 @@ test('a one-off task that was never planned says that it needs a new day (ADR-00
   await expect(page).toHaveTitle('Edit Fix the shelf · Ash Lane · Householdr');
   await page.getByLabel('When').fill(today);
   await page.getByRole('button', { name: 'Save the task' }).click();
-  await expect(page.getByRole('status')).toHaveText('The task is saved.');
+  await expect(page.getByRole('status')).toHaveText(/^\s*The task is saved for \d.*\d{4}\.\s*$/);
   await page.goto(`/households/${id}/tasks`);
   await expect(list.getByRole('listitem')).toContainText(['In the week of']);
 });

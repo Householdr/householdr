@@ -2,6 +2,7 @@ import {
   announceChange,
   assignments,
   members,
+  nextVersion,
   occurrences,
   plans,
   scheduleDate,
@@ -24,7 +25,8 @@ import { and, asc, eq, inArray } from 'drizzle-orm';
 import { onlyMemberOf } from '../households/household-of-one';
 import { notifyPlanChanged } from '../notifications/notify';
 import { allocateInto } from '../plans/allocate-into';
-import type { Change } from '../plans/next-time';
+import { closeDue } from '../plans/closing';
+import { plansFrom, type Change } from '../plans/next-time';
 import { awayIn, type Planning } from '../plans/planning';
 import { takeOut } from './removal';
 
@@ -52,6 +54,7 @@ interface OneOff {
   duration: number;
   date: Temporal.PlainDate;
   deadline?: Temporal.PlainDate | undefined;
+  onMiss: PlanTask['onMiss'];
 }
 
 type Placing = Change & { planning: Planning };
@@ -60,7 +63,7 @@ type Placing = Change & { planning: Planning };
  * Places a one-off that is in no plan (ADR-0006 §3). When the last week it can be in has a plan
  * already, a draft or published, it is allocated into that plan on its own, without touching what is
  * assigned there; otherwise the drafts still to come place it, in a quiet week or the last one
- * (ADR-0004 §4, clarification).
+ * (ADR-0004 §4, clarification). The plans made for the weeks after it go by it too (`carryOn`).
  */
 export async function placeOneOff(
   tx: Transaction,
@@ -76,12 +79,14 @@ export async function placeOneOff(
   if (plan === 'to come' || plan === undefined) {
     return { days, place: { in: plan ? 'later' : 'none' } };
   }
-  const member = await enter(tx, placing, plan, oneOff);
+  const told = new Set<string>();
+  const member = await enter(tx, placing, plan, oneOff, told);
+  await carryOn(tx, placing, oneOff, { after: plan.weekStart, holds: new Set([plan.id]), told });
   return { days, place: await placeIn(tx, plan.status, member) };
 }
 
 /**
- * Brings the plans in line with the date and deadline of a one-off, once those changed or its
+ * Brings the plans in line with a one-off, once its date, deadline or on-miss policy changed or its
  * completion was taken back (ADR-0006 §3, clarification). It stays in a plan whose week still fits,
  * with whoever has it. It leaves the others, and if none fits it is placed as a new one; whoever had
  * it in a published plan is told. One that is done, or closed as missed, isn't placed again, as it is
@@ -91,7 +96,7 @@ export async function placeOneOff(
 export async function replanOneOff(
   tx: Transaction,
   placing: Placing,
-  oneOff: OneOff & Pick<PlanTask, 'onMiss'>,
+  oneOff: OneOff,
 ): Promise<PlacedOneOff | undefined> {
   const { householdId, planning, now, actor } = placing;
   const { calendar } = planning;
@@ -120,11 +125,14 @@ export async function replanOneOff(
   const current = held.filter(
     ({ plan, week }) => plan.status === 'draft' || Temporal.PlainDate.compare(week.end, today) > 0,
   );
-  const fits = ({ week }: Held) => over || overlap(week, span);
-  // The plans after the first that fits carry it over, unless it lapses before their week.
+  const before = held.filter((one) => !current.includes(one));
+  // Weeks gone by had it on this day, so a plan of a later week only carries it over.
+  const past = before.filter(({ date }) => date === oneOff.date.toString()).at(-1);
+  const fits = ({ week }: Held) =>
+    overlap(week, span) || (over && (oneOff.onMiss === 'roll over' || !past));
   const first = current.findIndex(fits);
   const stays = current.filter(
-    (one, i) => fits(one) || (first >= 0 && i > first && oneOff.onMiss === 'roll over'),
+    ({ week }, i) => i === first || (first >= 0 && i > first && carriesInto(oneOff, span, week)),
   );
   const leaves = current.filter((one) => !stays.includes(one));
 
@@ -141,40 +149,114 @@ export async function replanOneOff(
     leaves.map(({ plan }) => plan.id),
     actor,
   );
+  const holds = new Set(stays.map(({ plan }) => plan.id));
   const [stay] = stays;
   if (!stay) {
-    // One only the plans of weeks gone by hold is carried over with its new deadline.
-    await tx
-      .update(occurrences)
-      .set({ ...columnsOf(window), closedByPlan: null })
-      .where(
-        and(
-          eq(occurrences.taskId, oneOff.id),
-          eq(occurrences.date, oneOff.date.toString()),
-          eq(occurrences.status, 'open'),
-        ),
-      );
+    if (past) {
+      await tx
+        .update(occurrences)
+        .set({ ...columnsOf(window), closedByPlan: null })
+        .where(eq(occurrences.id, past.occurrence));
+      const into = await carryOn(tx, placing, oneOff, { after: past.week.start.toString(), holds });
+      if (into) {
+        const place = await placeIn(tx, into.status, into.member);
+        return over ? undefined : { days: daysLeft(span, today), place };
+      }
+    }
     return over ? undefined : placeOneOff(tx, placing, oneOff);
   }
 
   await giveDays(tx, placing, oneOff, window, {
     stays: [stay, ...stays.slice(1)],
-    past: held.filter((one) => !current.includes(one)),
+    past: before,
   });
-  for (const status of new Set(stays.map(({ plan }) => plan.status))) {
-    await announceChange(tx, status === 'draft' ? 'draft' : 'plan', actor);
-  }
+  await carryOn(tx, placing, oneOff, { after: stay.week.start.toString(), holds });
   if (over) return undefined;
-  // It can wait until a later week whose plan was made without it, which would have carried it over.
-  const last = await lastPlan(tx, planning, span, today);
-  if (last && last !== 'to come' && !stays.some(({ plan }) => plan.id === last.id)) {
-    await enter(tx, placing, last, oneOff);
-  }
   return {
     days: daysLeft(span, today),
     place: await placeIn(tx, stay.plan.status, stay.member),
   };
 }
+
+/** Whether the plan of a later `week` carries over a one-off still open that can be done on `span`. */
+const carriesInto = ({ onMiss }: OneOff, span: PlanWeek, week: PlanWeek) =>
+  onMiss === 'roll over' || Temporal.PlainDate.compare(span.end, week.start) > 0;
+
+/**
+ * Brings the plans made already for the weeks after the one that starts on `after`, whose plan has
+ * the one-off, in line with it, as if it had been there when they were made (ADR-0002 §2,
+ * clarifications): each carries it over, on its own, unless it lapses before that week. Then the first
+ * of them closes it. `holds` are the plans that have it already, and `told` who heard of it: carried
+ * over to the same member, it is still one change. Gives the first plan it enters, with who has it.
+ */
+async function carryOn(
+  tx: Transaction,
+  placing: Placing,
+  oneOff: OneOff,
+  {
+    after,
+    holds,
+    told = new Set(),
+  }: { after: string; holds: ReadonlySet<string>; told?: Set<string> },
+) {
+  const { planning, now } = placing;
+  const { calendar } = planning;
+  const { window } = oneOffOccurrence(oneOff.date, oneOff.deadline, calendar);
+  const span = windowDays(window);
+  const only = await onlyMemberOf(tx);
+  let entered: { status: MadePlan['status']; member: string | null } | undefined;
+  for (const { plan, week } of await plansFrom(tx, householdDate(now, calendar.timeZone))) {
+    if (plan.weekStart <= after || holds.has(plan.id)) continue;
+    if (await isGoing(tx, plan, week, only)) continue;
+    if (!carriesInto(oneOff, span, week)) {
+      await tx
+        .update(occurrences)
+        .set({ closedByPlan: plan.id })
+        .where(
+          and(
+            eq(occurrences.taskId, oneOff.id),
+            eq(occurrences.date, oneOff.date.toString()),
+            eq(occurrences.status, 'open'),
+          ),
+        );
+      // That week can have begun, so it is due now.
+      await closeDue(tx, now, calendar.timeZone);
+      break;
+    }
+    const member = await enter(
+      tx,
+      placing,
+      plan,
+      oneOff,
+      told,
+      windowIn(week, window, oneOff.onMiss === 'roll over', calendar),
+    );
+    entered ??= { status: plan.status, member };
+  }
+  return entered;
+}
+
+/**
+ * When a one-off that can be done in `window` can be done in `week`, whose plan has it: on its own days
+ * there, or at any time if the plan carries it over (ADR-0002 §2, clarification), as it does one whose
+ * own days don't reach that week.
+ */
+function windowIn(
+  week: PlanWeek,
+  window: Window,
+  carried: boolean,
+  calendar: Planning['calendar'],
+) {
+  const inWeek = {
+    start: week.start.toZonedDateTime(calendar.timeZone),
+    end: week.end.toZonedDateTime(calendar.timeZone),
+  };
+  return carried || !overlap(week, windowDays(window)) ? inWeek : clip(window, inWeek);
+}
+
+/** Whether `plan` is a draft that goes once it is drafted again: the household is away all `week`. */
+const isGoing = async (tx: Transaction, plan: MadePlan, week: PlanWeek, only?: string) =>
+  plan.status === 'draft' && awayThroughout(week, await awayIn(tx, week, only));
 
 type Held = Awaited<ReturnType<typeof heldOf>>[number];
 
@@ -188,6 +270,7 @@ async function heldOf(tx: Transaction, taskId: string) {
       windowEnd: occurrences.windowEnd,
       assignment: assignments.id,
       member: assignments.memberId,
+      until: assignments.windowEnd,
       plan: { id: plans.id, status: plans.status },
       weekStart: plans.weekStart,
       weekEnd: plans.weekEnd,
@@ -205,11 +288,12 @@ async function heldOf(tx: Transaction, taskId: string) {
 
 /**
  * Gives the occurrence that the plans `stays` hold the days of `oneOff`, `window`. The plans `past`,
- * of weeks that are over, keep it on the day it had then, as an occurrence of their own.
+ * of weeks that are over, keep it on the day it had then, as an occurrence of their own. A draft that
+ * has it on other days moves on to a new version, so a head publishes it as it is now (ADR-0019 §5).
  */
 async function giveDays(
   tx: Transaction,
-  { householdId, planning: { calendar } }: Placing,
+  { householdId, planning: { calendar }, actor }: Placing,
   oneOff: OneOff,
   window: Window,
   { stays, past }: { stays: readonly [Held, ...Held[]]; past: readonly Held[] },
@@ -220,12 +304,7 @@ async function giveDays(
   const same = date === day && windowEnd.getTime() === window.end.epochMilliseconds;
   await tx
     .update(occurrences)
-    .set({
-      date: day,
-      ...columnsOf(window),
-      // With the same days, back from done, it still closes as the next week begins.
-      ...(!same && { closedByPlan: null }),
-    })
+    .set({ date: day, ...columnsOf(window), closedByPlan: null })
     .where(eq(occurrences.id, occurrence));
   const before = past.filter((one) => one.occurrence === occurrence);
   if (before.length > 0 && date !== day) {
@@ -244,17 +323,24 @@ async function giveDays(
         ),
       );
   }
-  for (const { assignment, week } of stays) {
-    if (!overlap(week, windowDays(window))) continue;
-    const inWeek = {
-      start: week.start.toZonedDateTime(calendar.timeZone),
-      end: week.end.toZonedDateTime(calendar.timeZone),
-    };
-    await tx
-      .update(assignments)
-      .set(columnsOf(clip(window, inWeek)))
-      .where(eq(assignments.id, assignment));
+  const rolled = before.length > 0 && date === day;
+  const changed: Held['plan'][] = [];
+  for (const [i, { assignment, week, plan, until }] of stays.entries()) {
+    // The first week it is in has it on its own days.
+    const carried = oneOff.onMiss === 'roll over' && (i > 0 || rolled);
+    const columns = columnsOf(windowIn(week, window, carried, calendar));
+    await tx.update(assignments).set(columns).where(eq(assignments.id, assignment));
+    if (!same || columns.windowEnd.getTime() !== until.getTime()) changed.push(plan);
   }
+  const drafts = changed.filter(({ status }) => status === 'draft').map(({ id }) => id);
+  if (drafts.length > 0) {
+    await tx
+      .update(plans)
+      .set({ version: nextVersion(plans) })
+      .where(inArray(plans.id, drafts));
+    await announceChange(tx, 'draft', actor);
+  }
+  if (drafts.length < changed.length) await announceChange(tx, 'plan', actor);
 }
 
 const columnsOf = ({ start, end }: Window) => ({
@@ -272,23 +358,25 @@ const daysLeft = (span: PlanWeek, today: Temporal.PlainDate): Absence => ({
 });
 
 /**
- * Allocates a one-off into `plan` on its own, and tells whoever gets it, if that is published. Gives
- * who that is, if anyone.
+ * Allocates a one-off into `plan` on its own, and tells whoever gets it, if that is published and they
+ * weren't `told` yet. Gives who that is, if anyone.
  */
 async function enter(
   tx: Transaction,
   { householdId, planning, now, actor }: Placing,
   plan: MadePlan,
   { id, duration, date, deadline }: OneOff,
+  told: Set<string>,
+  window = oneOffOccurrence(date, deadline, planning.calendar).window,
 ) {
-  const { window } = oneOffOccurrence(date, deadline, planning.calendar);
   const change = await allocateInto(
     tx,
     { householdId, planning, plan, now, actor },
     { id: occurrenceId(id, date), task: id, date, window },
     { id, duration },
   );
-  if (plan.status === 'published' && change) {
+  if (plan.status === 'published' && change && !told.has(change.member)) {
+    told.add(change.member);
     await notifyPlanChanged(tx, householdId, now, actor, {
       week: Temporal.PlainDate.from(plan.weekStart),
       changes: [change],
@@ -341,11 +429,12 @@ async function lastPlan(
       })
       .from(plans)
       .where(eq(plans.weekStart, week.start.toString()));
-    const away = awayThroughout(week, await awayIn(tx, week, only));
-    // A draft goes once it is drafted again, if the household is away for all of its week by now.
-    if (made && !(away && made.status === 'draft')) return made;
+    if (made && !(await isGoing(tx, made, week, only))) return made;
     if (!firstWeek || Temporal.PlainDate.compare(week.start, firstWeek) < 0) return undefined;
-    if (!away && Temporal.PlainDate.compare(week.start, today) > 0) {
+    if (
+      Temporal.PlainDate.compare(week.start, today) > 0 &&
+      !awayThroughout(week, await awayIn(tx, week, only))
+    ) {
       return awayThroughout(span, await awayIn(tx, span, only)) ? undefined : 'to come';
     }
     end = week.start;

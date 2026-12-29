@@ -119,17 +119,20 @@ current loads of the week as its starting point.
 > **Clarification (2026-12-29):** giving a one-off task another **date or deadline** is removing it and
 > adding it again in one step, and it stays one task:
 >
-> - If the week it is planned in still fits, it stays there, with whoever has it. If it can now wait
->   until a later week that has a plan already, that plan has it too, as one carried over.
+> - If the week it is planned in still fits, it stays there, with whoever has it.
 > - If not, it leaves that plan and is placed as a one-off just added: on its own into a plan already
 >   made, or by the drafts still to come. So it is if no plan had it. Nothing else in either plan moves,
 >   and whoever had it or gets it in a published plan is told their plan changed.
 > - One that is done, also while it waits for approval, or that closed as missed isn't planned again
 >   ([ADR-0002](0002-balance-ledger.md) §4). If its completion is taken back, it goes where its date and
 >   deadline then are.
-> - A swap waiting on it closes if it leaves the plan ([ADR-0002](0002-balance-ledger.md) §5). A
->   completion made offline that arrives after it left is refused, as for a task that was removed. The
->   plans of weeks gone by keep it as it was.
+> - If the plan of a later week is made already, it goes by the one-off as if it had been there then,
+>   also for one just added, and for another choice of what happens if it isn't done in time. Rolling
+>   over, or with a deadline in that week, it is carried over into that plan, on its own. Otherwise it
+>   closes as missed when that week begins ([ADR-0002](0002-balance-ledger.md) §2).
+> - A swap offer waiting on it goes if it leaves the plan, with its notification, as when a task is
+>   removed, and nobody is told. A completion made offline that arrives after it left is refused, as
+>   for a task that was removed. The plans of weeks gone by keep it as it was.
 
 ### 4. Completion
 

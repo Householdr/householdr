@@ -28,10 +28,10 @@ type EditOneOffResult =
  * Changes a one-off task's name, duration, date, deadline or on-miss policy (ADR-0004 §4), by the
  * member who added it while it isn't done, or by a head (ADR-0006 §3, clarification), from the
  * version they saw (ADR-0019 §5). It keeps a date or deadline that has passed, or moves to one from
- * today on, as a task's first time does (`isStartDay`). Changing it isn't logged. Saved unchanged, it keeps
- * its version. With another date or deadline, it leaves a plan whose week no longer fits, and goes
- * where a new one would (`replanOneOff`; ADR-0006 §3, clarification). Any other change counts from the
- * next draft.
+ * today on, as a task's first time does (`isStartDay`). Changing it isn't logged. Saved unchanged, it
+ * keeps its version. With another date, deadline or on-miss policy, the plans made already go by it
+ * (`replanOneOff`; ADR-0006 §3, clarification). Another name shows at once, and another duration
+ * counts from the next draft.
  */
 export async function editOneOff(
   context: HouseholdContext,
@@ -94,9 +94,9 @@ export async function editOneOff(
       .where(and(atVersion(tasks, taskId, seen.output.version), eq(tasks.removed, false)))
       .returning({ id: tasks.id });
     if (!saved) return conflict();
-    if (sameDays) return { ok: true };
+    if (sameDays && next.onMiss === current.onMiss) return { ok: true };
     const placing = { householdId: context.householdId, planning, now, actor: context.member.id };
     const placed = await replanOneOff(tx, placing, { id: taskId, ...next });
-    return { ok: true, ...(placed && { placed }) };
+    return { ok: true, ...(placed && !sameDays && { placed }) };
   });
 }

@@ -58,7 +58,13 @@ export async function addOneOff(
     if (!task) throw new Error('No task was written.');
     await logOneOff(tx, context, 'one-off.added', name);
     const placing = { householdId, planning, now, actor: context.member.id };
-    const placed = await placeOneOff(tx, placing, { id: task.id, duration, date, deadline });
+    const placed = await placeOneOff(tx, placing, {
+      id: task.id,
+      duration,
+      date,
+      deadline,
+      onMiss,
+    });
     return { ok: true, taskId: task.id, name, ...placed };
   });
 }

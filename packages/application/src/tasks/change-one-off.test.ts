@@ -11,6 +11,7 @@ import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { completeOccurrence } from '../completions/complete-occurrence';
 import { undoCompletion } from '../completions/undo-completion';
+import { closeDueOccurrences } from '../plans/closing';
 import { draftPlan } from '../plans/draft-plan';
 import { publishPlan } from '../plans/publish-plan';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
@@ -125,7 +126,9 @@ describe('a one-off in a plan', () => {
     // Alex isn't here next week.
     await h.absent(h.alex, week2, '2026-10-25');
     await plan(h, week2);
-    const taskId = await added(h);
+    // It lapses, so next week’s plan doesn’t carry it over.
+    const lapses = { ...shelf, onMiss: 'lapse' };
+    const taskId = await added(h, lapses);
     await h.inIt((tx) => tx.delete(notifications));
     const [before] = await shelfIn(h, week1);
     const rest = (await h.plan(week1))?.rows.filter((row) => row.task !== shelf.name);
@@ -136,7 +139,7 @@ describe('a one-off in a plan', () => {
         .set({ memberId: h.alex })
         .where(eq(assignments.occurrenceId, before?.occurrence ?? '')),
     );
-    const result = await editOneOff(h.adult, { ...shelf, date: '2026-10-21', taskId, version: 1 });
+    const result = await editOneOff(h.adult, { ...lapses, date: '2026-10-21', taskId, version: 1 });
     expect(result).toMatchObject({ placed: { place: { member: { name: 'Robin' } } } });
     expect(await where(h)).toEqual(['', '2026-10-21 open', '']);
     expect((await h.plan(week1))?.rows).toEqual(rest);
@@ -148,7 +151,7 @@ describe('a one-off in a plan', () => {
       error: 'not-found',
     });
     // Back again, by Robin: Alex, or Robin, has it this week.
-    await changed(h, taskId, 2, {});
+    await changed(h, taskId, 2, lapses);
     expect(await where(h)).toEqual(['2026-10-14 open', '', '']);
   });
 
@@ -263,6 +266,127 @@ describe('a one-off in a plan', () => {
     expect(await waiting()).toEqual([{ status: 'pending' }]);
     await changed(h, taskId, 2, { date: '2026-10-28' });
     expect(await waiting()).toEqual([]);
+  });
+});
+
+describe('once next week’s plan is made (ADR-0002 §2)', () => {
+  const lapses = { ...shelf, onMiss: 'lapse' };
+  /** The status the shelf has once next week began, and what closes as a week begins did. */
+  const nextWeek = async (h: PlannedHousehold, taskId: string) => {
+    h.clock.advance({ hours: 7 * 24 });
+    await closeDueOccurrences(h.scheduler);
+    const rows = await h.inIt((tx) =>
+      tx.select().from(occurrences).where(eq(occurrences.taskId, taskId)),
+    );
+    return rows.map(({ status }) => status);
+  };
+
+  it('a lapsing one with another day this week still closes as next week begins', async () => {
+    const h = await household();
+    const taskId = await added(h, lapses);
+    await plan(h, week2);
+    await changed(h, taskId, 1, { ...lapses, date: '2026-10-16' });
+    expect(await nextWeek(h, taskId)).toEqual(['missed']);
+  });
+
+  it('so does one that could wait until next week, and no longer can', async () => {
+    const h = await household();
+    const taskId = await added(h, lapses);
+    await plan(h, week2);
+    await changed(h, taskId, 1, { ...lapses, deadline: '2026-10-20' });
+    await changed(h, taskId, 2, lapses);
+    expect(await where(h)).toEqual(['2026-10-14 open', '', '']);
+    expect(await nextWeek(h, taskId)).toEqual(['missed']);
+  });
+
+  it('so does a lapsing one added to this week', async () => {
+    const h = await household();
+    await plan(h, week2);
+    const taskId = await added(h, lapses);
+    expect(await where(h)).toEqual(['2026-10-14 open', '', '']);
+    expect(await nextWeek(h, taskId)).toEqual(['missed']);
+  });
+
+  it('one added to this week that rolls over is carried into it, on its own', async () => {
+    for (const status of ['draft', 'published']) {
+      const h = await household();
+      await draftPlan(h.scheduler, { week: week2 });
+      if (status === 'published') await publishPlan(h.scheduler, { week: week2 });
+      const before = (await h.plan(week2))?.rows;
+      const news = (await told(h)).length;
+      const taskId = await added(h);
+      expect(await where(h)).toEqual(['2026-10-14 open', '2026-10-14 open', '']);
+      const after = (await h.plan(week2))?.rows.filter((row) => row.task !== shelf.name);
+      expect(after).toEqual(before);
+      // Whoever has it both weeks hears of it once.
+      const holders = [...(await shelfIn(h, week1)), ...(await shelfIn(h, week2))];
+      const members = new Set(
+        holders.slice(0, status === 'draft' ? 1 : 2).map(({ member }) => member),
+      );
+      members.delete('Alex');
+      expect((await told(h)).length - news).toBe(members.size);
+      expect(await nextWeek(h, taskId)).toEqual(['open']);
+    }
+  });
+
+  it('goes by what happens now if it isn’t done in time', async () => {
+    const h = await household();
+    const taskId = await added(h, lapses);
+    await plan(h, week2);
+    await changed(h, taskId, 1, {});
+    expect(await where(h)).toEqual(['2026-10-14 open', '2026-10-14 open', '']);
+    await changed(h, taskId, 2, lapses);
+    expect(await where(h)).toEqual(['2026-10-14 open', '', '']);
+    expect(await nextWeek(h, taskId)).toEqual(['missed']);
+  });
+
+  it('one that no longer rolls over closes at once if its days are over', async () => {
+    const h = await household();
+    const taskId = await added(h);
+    await plan(h, week2);
+    h.clock.advance({ hours: 5 * 24 });
+    await changed(h, taskId, 1, lapses);
+    expect(await where(h)).toEqual(['2026-10-14 missed', '', '']);
+  });
+
+  it('back from done after its last day, it is there all week, or closes if it lapses', async () => {
+    for (const onMiss of ['roll over', 'lapse']) {
+      const h = await household();
+      const taskId = await added(h);
+      await plan(h, week2);
+      // Monday 19 October: its own days are over, and next week's plan carries it over.
+      h.clock.advance({ hours: 5 * 24 });
+      const [row] = await shelfIn(h, week2);
+      const done = await completeOccurrence(h.adult, { occurrence: row?.occurrence });
+      await changed(h, taskId, 1, { onMiss });
+      await undoCompletion(h.adult, { completion: done.ok && done.completionId });
+      expect(await where(h)).toEqual(
+        onMiss === 'lapse'
+          ? ['2026-10-14 missed', '', '']
+          : ['2026-10-14 open', '2026-10-14 open', ''],
+      );
+    }
+  });
+
+  it('a draft that has it on another day moves on to a new version (ADR-0019 §5)', async () => {
+    const h = await household();
+    const taskId = await added(h, { ...shelf, date: '2026-10-21' });
+    await draftPlan(h.scheduler, { week: week2 });
+    const { version = 0 } = (await h.plan(week2)) ?? {};
+    await changed(h, taskId, 1, { date: '2026-10-23' });
+    expect(await h.plan(week2)).toMatchObject({ version: version + 1 });
+  });
+
+  it('so does one that carries it over, once it lapses on its deadline there', async () => {
+    const h = await household();
+    const taskId = await added(h);
+    await changed(h, taskId, 1, { deadline: '2026-10-20' });
+    await draftPlan(h.scheduler, { week: week2 });
+    // Carried over it has all week, and lapsing only until its deadline.
+    const { version = 0 } = (await h.plan(week2)) ?? {};
+    await changed(h, taskId, 2, { ...lapses, deadline: '2026-10-20' });
+    expect(await where(h)).toEqual(['2026-10-14 open', '2026-10-14 open', '']);
+    expect(await h.plan(week2)).toMatchObject({ version: version + 1 });
   });
 });
 
