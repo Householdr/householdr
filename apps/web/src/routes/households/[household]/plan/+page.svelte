@@ -105,6 +105,16 @@
     {/if}
   {/key}
 
+  <!-- Of something done that the plan doesn't have, so no week says it. -->
+  <p role="status" class="empty:hidden">
+    {plan.undoneBeside === 'undone' ? m['plan.also-undone']() : ''}
+  </p>
+  {#key form}
+    {#if plan.undoneBeside === 'failed'}
+      <ErrorSummary heading={m['plan.undo-failed']()} message={m['plan.also-not-undone']()} />
+    {/if}
+  {/key}
+
   <!-- For a head who can approve what children did, while some of it waits (ADR-0006 §4). -->
   {#if data.mayPublish && plan.waits}
     <a
@@ -209,6 +219,16 @@
       />
     </section>
   {/each}
+
+  <!-- A task of a later week, done now (ADR-0002 §4, clarification). -->
+  {#if data.flags['do-ahead'] && plan.weeks.length > 0}
+    <a
+      href={resolve('/households/[household]/plan/ahead', params)}
+      class="flex min-h-11 items-center self-start underline underline-offset-4"
+    >
+      {m['ahead.title']()}
+    </a>
+  {/if}
 
   <!-- To the tasks page's form, which starts on today, so on this week (ADR-0006 §3). -->
   {#if data.mayAddOneOffs}

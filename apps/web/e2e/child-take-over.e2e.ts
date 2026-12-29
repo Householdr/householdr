@@ -187,7 +187,7 @@ for (const javaScriptEnabled of [true, false]) {
       const done = await mailTo(account.email, 'Your child now runs their own Householdr account');
       expect(done).not.toContain(own);
       await page.goto('/children');
-      await expect(page.getByText('None of your children has a device')).toBeVisible();
+      await expect(page.getByText('You don’t manage a child’s account here now')).toBeVisible();
       await phone.close();
     });
 
@@ -322,7 +322,7 @@ test('someone who turned 18 with a managed account gives it an address of their 
 
   // The parent no longer runs the account, which stays signed in.
   await page.goto('/children');
-  await expect(page.getByText('None of your children has a device')).toBeVisible();
+  await expect(page.getByText('You don’t manage a child’s account here now')).toBeVisible();
   await theirs.goto('/notification-settings');
   await expect(theirs.getByRole('main')).toContainText('your own e-mail address first');
   await expectAccessible(theirs, 'the notification settings at 18');

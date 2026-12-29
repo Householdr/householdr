@@ -404,6 +404,10 @@ function takeOverNews(
       paragraphs: [
         m['email.child-takes-over.done']({ day }, say),
         m['email.child-takes-over.next']({}, say),
+        m['email.child-takes-over.report'](
+          { button: m['children.report']({}, say), page: m['children.title']({}, say) },
+          say,
+        ),
         { text: m['children.title']({}, say), link: email.link },
       ],
     };
