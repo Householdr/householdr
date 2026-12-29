@@ -1427,7 +1427,7 @@
     "needsReview": ["nl"]
   },
   "settings.back": {
-    "note": "Link back to the household's page.",
+    "note": "Link or button back to the household's page.",
     "needsReview": ["nl"]
   },
   "activity.page-title": {
@@ -6908,10 +6908,6 @@
   },
   "paused.intro": {
     "note": "The one fixed sentence of ADR-0030 §4: how long a paused household is kept, without a reason.",
-    "needsReview": ["nl"]
-  },
-  "paused.account": {
-    "note": "Link to the child's own account page.",
     "needsReview": ["nl"]
   },
   "how-it-works.link": {

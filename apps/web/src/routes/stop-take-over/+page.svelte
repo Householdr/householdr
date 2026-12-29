@@ -7,6 +7,8 @@
   import type { PageProps } from './$types';
 
   let { data, form }: PageProps = $props();
+  /** Whether there is still something to stop. */
+  const stoppable = $derived(data.works && !form?.done && !form?.gone);
 </script>
 
 <svelte:head>
@@ -18,7 +20,7 @@
   <h1 class="text-2xl font-semibold">{m['stop-take-over.title']()}</h1>
   {#if form?.done}
     <p role="status">{m['stop-take-over.done']()}</p>
-  {:else if form?.gone || !data.works}
+  {:else if !stoppable}
     <p role="status">{m['stop-take-over.gone']()}</p>
   {:else}
     <p>{m['stop-take-over.intro']()}</p>
@@ -28,7 +30,8 @@
   {/if}
   <p>{m['take-over.worried']()}</p>
   <ReportContact contact={data.contact} />
-  <a href={resolve('/')} class="flex min-h-11 items-center self-start underline underline-offset-4">
+  <!-- Beside the button that stops it, going on is the other choice. -->
+  <Button href={resolve('/')} variant={stoppable ? 'outline' : 'default'} class="w-full">
     {m['change-email.continue']()}
-  </a>
+  </Button>
 </main>

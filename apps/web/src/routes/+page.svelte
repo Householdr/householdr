@@ -1,11 +1,24 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
+  import Add from '#lib/components/Add.svelte';
+  import Card from '#lib/components/Card.svelte';
+  import PageHeader from '#lib/components/PageHeader.svelte';
+  import Row from '#lib/components/Row.svelte';
+  import house from '#lib/icons/house.js';
+  import usersThree from '#lib/icons/users-three.js';
   import { calendarDay } from '#lib/intl.js';
   import { m } from '#lib/paraglide/messages.js';
   import type { Role } from '@householdr/application';
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
+
+  /** Starting a household, for whoever may. */
+  const add = $derived(
+    data.mayStart
+      ? [{ href: resolve('/households/new'), text: m['new-household.title'](), icon: house }]
+      : [],
+  );
 
   /** A role in words. */
   const roles: Record<Role, () => string> = {
@@ -19,86 +32,63 @@
   <title>{m['home.page-title']()}</title>
 </svelte:head>
 
-<main class="mx-auto flex w-full max-w-lg flex-col gap-6 px-4 py-12">
-  <h1 class="text-2xl font-semibold">{m['home.title']()}</h1>
+<main class="page">
+  <PageHeader
+    title={m['home.title']()}
+    status={data.left ? m['home.left']() : data.closed ? m['home.closed']() : ''}
+  >
+    {#snippet actions()}<Add choices={add} />{/snippet}
+  </PageHeader>
 
-  <p role="status" class="empty:hidden">
-    {data.left ? m['home.left']() : data.closed ? m['home.closed']() : ''}
-  </p>
-
-  {#if data.households.length > 0}
-    <ul class="rows">
-      {#each data.households as household (household.id)}
-        <li class="flex flex-col gap-1 p-4">
-          <a
+  <Card>
+    {#if data.households.length > 0}
+      <!-- Where setting up resumes is an address that leads on, so it isn't loaded in place. -->
+      <ul
+        class="rows"
+        data-sveltekit-reload={data.households.some(({ settingUp }) => settingUp) || undefined}
+      >
+        {#each data.households as household (household.id)}
+          <Row
             href={resolve(
               household.settingUp ? '/households/[household]/setup' : '/households/[household]',
               { household: household.id },
             )}
-            data-sveltekit-reload={household.settingUp || undefined}
-            class="flex min-h-11 items-center self-start font-medium wrap-anywhere underline underline-offset-4"
-          >
-            {household.name}
-          </a>
-          <span class="text-sm text-muted-foreground">{roles[household.role]()}</span>
-        </li>
-      {/each}
-    </ul>
-  {:else}
-    <p>{m['home.none']()}</p>
-    <p>{m['home.invitation']()}</p>
-    {#if data.mayStart}<p>{m['home.start']()}</p>{/if}
-  {/if}
+            text={household.name}
+            detail={roles[household.role]()}
+            icon={house}
+          />
+        {/each}
+      </ul>
+    {:else}
+      <p>{m['home.none']()}</p>
+      <p>{m['home.invitation']()}</p>
+      {#if data.mayStart}<p>{m['home.start']()}</p>{/if}
+    {/if}
+  </Card>
 
   {#if data.restorable.length > 0}
     <!-- Its heads can restore a household for 14 days after it closed (ADR-0012 §6). -->
-    <section aria-labelledby="closed-households" class="flex flex-col gap-2">
+    <Card as="section" aria-labelledby="closed-households">
       <h2 id="closed-households" class="text-lg font-semibold">{m['home.closed-title']()}</h2>
-      <ul class="rows">
+      <ul aria-labelledby="closed-households" class="rows">
         {#each data.restorable as household (household.id)}
-          <li class="flex flex-col gap-1 p-4">
-            <a
-              href={resolve('/closed-households/[id]', { id: household.id })}
-              class="flex min-h-11 items-center self-start font-medium wrap-anywhere underline underline-offset-4"
-            >
-              {household.name}
-            </a>
-            <span class="text-sm text-muted-foreground">
-              {m['home.deleted-on']({ day: calendarDay(household.deletedOn, data.locale) })}
-            </span>
-          </li>
+          <Row
+            href={resolve('/closed-households/[id]', { id: household.id })}
+            text={household.name}
+            detail={m['home.deleted-on']({ day: calendarDay(household.deletedOn, data.locale) })}
+            icon={house}
+          />
         {/each}
       </ul>
-    </section>
+    </Card>
   {/if}
 
-  {#if data.mayStart}
-    <a
-      href={resolve('/households/new')}
-      class="flex min-h-11 items-center self-start underline underline-offset-4"
-    >
-      {m['new-household.title']()}
-    </a>
-  {/if}
-
-  <a
-    href={resolve('/account')}
-    class="flex min-h-11 items-center self-start underline underline-offset-4"
-  >
-    {m['account.title']()}
-  </a>
-  <a
-    href={resolve('/security')}
-    class="flex min-h-11 items-center self-start underline underline-offset-4"
-  >
-    {m['security.title']()}
-  </a>
   {#if data.mayChangeChild}
-    <a
-      href={resolve('/change-child')}
-      class="flex min-h-11 items-center self-start underline underline-offset-4"
-    >
-      {m['change-child.title']()}
-    </a>
+    <!-- Never only in the menu (ADR-0049 §8). -->
+    <Card>
+      <ul class="rows">
+        <Row href={resolve('/change-child')} text={m['change-child.title']()} icon={usersThree} />
+      </ul>
+    </Card>
   {/if}
 </main>
