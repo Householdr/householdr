@@ -7,6 +7,7 @@ import {
   openBarMenu,
   signIn,
   signOut,
+  stepUp,
   test,
 } from './fixtures';
 import { toggleChoices, unfold } from './plan';
@@ -276,7 +277,9 @@ test('nothing takes the plan away silently while a task waits', async ({
     asked.push(dialog.message());
     void dialog.dismiss();
   });
-  const back = page.getByRole('link', { name: 'Back to Ash Lane' });
+  const back = page
+    .getByRole('navigation', { name: 'Main menu' })
+    .getByRole('link', { name: 'Household' });
   await back.click();
   await expect.poll(() => asked).toEqual([expect.stringContaining('isn’t all sent yet')]);
   await expect(itemOf(page, 'Dishes')).toContainText(waits);
@@ -802,7 +805,7 @@ test('signing out is never held back without a connection', async ({
   await page.goto(`/households/${id}/settings`);
   await page.getByLabel('Household name').press('Enter');
   await expect(said).toBeVisible();
-  await page.getByRole('link', { name: 'Back to the household' }).click();
+  await stepUp(page, 'Household');
   await expect(page).toHaveURL(new RegExp(`/households/${id}$`));
   await expect(said).toHaveCount(0);
 
@@ -927,6 +930,65 @@ test.describe('over a bad connection', () => {
     await expect(said).toBeFocused();
     await expect(box(page, 'Dishes')).toBeChecked();
     await expectAccessible(page, 'an undo without an answer');
+  });
+
+  test('an undo without an answer stays said while the plan loads for something else', async ({
+    page,
+    context,
+  }) => {
+    await page.clock.install();
+    await open(page, plan());
+    await box(page, 'Dishes').click();
+    await expect(itemOf(page, 'Dishes')).toContainText('Done today');
+    await leaveLists(page);
+    const works = await hang(page, '**/plan?/undo');
+    const sent = page.waitForRequest('**/plan?/undo');
+    await box(page, 'Dishes').press('Enter');
+    await sent;
+
+    // Something else changes meanwhile, which the plan shows only once the undo is given up.
+    const other = await context.newPage();
+    await other.goto(plan());
+    await box(other, 'Vacuum').click();
+    await expect(itemOf(other, 'Vacuum')).toContainText('Done today');
+    await page.clock.runFor(16_000);
+    await expect(itemOf(page, 'Vacuum')).toContainText('Done today');
+    const said = page.getByRole('region', { name: 'That may not have gone through' });
+    await expect(said).toContainText('No answer came.');
+    await expect(said).toBeFocused();
+    await expect(box(page, 'Dishes')).toBeChecked();
+
+    // Once the plan shows that it is open again, there is nothing left to warn of.
+    works();
+    await box(other, 'Dishes').click();
+    await expect(box(page, 'Dishes')).not.toBeChecked();
+    await expect(said).toHaveCount(0);
+  });
+
+  test('an undo without an answer says that tasks wait only while they do', async ({ page }) => {
+    await page.clock.install();
+    await open(page, plan());
+    await box(page, 'Dishes').click();
+    await expect(itemOf(page, 'Dishes')).toContainText('Done today');
+    const works = await hang(page, '**/plan?/complete');
+    await box(page, 'Vacuum').click();
+    await page.clock.runFor(16_000);
+    await expect(itemOf(page, 'Vacuum')).toContainText(waits);
+    await hang(page, '**/plan?/undo');
+    const sent = page.waitForRequest('**/plan?/undo');
+    await box(page, 'Dishes').click();
+    await sent;
+    await page.clock.runFor(16_000);
+    const said = page.getByRole('region', { name: 'That may not have gone through' });
+    await expect(said).toContainText('tasks you marked done still have to be sent');
+
+    works();
+    await leaveLists(page);
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await expect(page.getByText('Sent and marked done: Vacuum.')).toBeVisible();
+    await expect(said).toContainText('No answer came.');
+    await expect(said).not.toContainText('still have to be sent');
+    await expect(box(page, 'Dishes')).toBeChecked();
   });
 
   test('taking back what may have been sent doesn’t say that it is open again', async ({

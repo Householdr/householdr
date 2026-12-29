@@ -710,6 +710,10 @@
   "availability.cant-invalid-day": "Kies vandaag of een latere dag van deze week.",
   "bar.menu": "Menu van {name}",
   "bar.links": "Je account en meer",
+  "breadcrumb.title": "Kruimelpad",
+  "add.title": "Toevoegen",
+  "plan.add-ahead-detail": "Uit een latere week",
+  "plan.add-extra-detail": "Een taak die je een keer extra deed",
   "menu.title": "Hoofdmenu",
   "menu.household": "Huishouden",
   "plan.title": "Planning",
@@ -776,7 +780,6 @@
   "plan.cause.bound-member-not-eligible": "Wie het altijd krijgt, kan het dan niet doen.",
   "plan.cause.linked-member-not-eligible": "Wie de taak had waar het bij hoort, kan het dan niet doen.",
   "plan.cause.unassigned-by-head": "Een hoofd haalde het bij iedereen weg.",
-  "plan.back": "Terug naar {household}",
   "plan.points": [
     {
       "declarations": ["input count", "local countPlural = count: plural"],

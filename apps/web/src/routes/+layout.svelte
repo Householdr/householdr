@@ -11,6 +11,7 @@
   import TopBar from '#lib/components/TopBar.svelte';
   import { useHydrationMark } from '#lib/hooks/use-hydration-mark.svelte.js';
   import { useLanguage } from '#lib/hooks/use-language.svelte.js';
+  import { useLinkedSection } from '#lib/hooks/use-linked-section.svelte.js';
   import { useMenu } from '#lib/hooks/use-menu.svelte.js';
   import { useNotConnected } from '#lib/hooks/use-not-connected.svelte.js';
   import { useOfflineForms } from '#lib/hooks/use-offline-forms.svelte.js';
@@ -24,6 +25,7 @@
   useHydrationMark();
   useLanguage();
   useNotConnected();
+  useLinkedSection();
   const forms = useOfflineForms();
   const menu = useMenu();
   // Signed out, a language is chosen on the page itself, which then comes back in it (ADR-0016 §2).
@@ -54,7 +56,6 @@
     language={data.language}
     {languageAction}
     offers={{ languages: data.flags['choose-language'], walkthrough: data.flags.walkthrough }}
-    locale={data.locale}
   />
 
   <!-- In a wide window the menu and the page stand in the middle together, as wide as the bar (ADR-0048

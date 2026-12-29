@@ -202,7 +202,21 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(form.getByLabel('First day')).toHaveValue(backwards.firstDay);
       await expect(form.getByLabel('Last day')).toHaveValue(backwards.lastDay);
       await expect(form.getByLabel('Last day')).toHaveAttribute('aria-invalid', 'true');
-      if (javaScriptEnabled) await expectAccessible(page, 'temporary-invalid');
+      if (javaScriptEnabled) {
+        await expectAccessible(page, 'temporary-invalid');
+        // Closed by the reader, its problem's link opens it, and so does the same answer again.
+        const opener = form.locator('summary');
+        await opener.click();
+        await expect(form.getByLabel('Last day')).toBeHidden();
+        await summary.getByRole('link').click();
+        await expect(form.getByLabel('Last day')).toBeFocused();
+        await opener.click();
+        await form.locator('form').evaluate((element) => {
+          if (element instanceof HTMLFormElement) element.requestSubmit();
+        });
+        await expect(summary).toBeFocused();
+        await expect(form.getByLabel('Last day')).toBeVisible();
+      }
 
       const nextWeek = daysAhead(7, 13);
       await addTemporary(page, nextWeek, '50');

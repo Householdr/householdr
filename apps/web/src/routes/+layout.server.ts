@@ -4,6 +4,7 @@ import { newAccessKeys } from '#lib/server/access-keys.js';
 import { childrenStay, mayChangeChild } from '#lib/server/children-on-device.js';
 import { openPage, openRoutes } from '#lib/server/open-routes.js';
 import { becomesOwn, becomesOwnNoMore } from '#lib/server/take-over.js';
+import { trailFrom } from '#lib/server/trail-from.js';
 import type { LayoutServerLoad } from './$types';
 
 // A child without an account answers their first round on a head's device: nothing there leads to
@@ -34,6 +35,7 @@ export const load: LayoutServerLoad = async ({ cookies, locals, route }) => ({
       ? { name: locals.session.name, signsOut: !locals.session.managed }
       : null,
   handedOver: route.id === handedOver,
+  trailFrom: await trailFrom(locals, route.id),
   // The page to come back to in another language, where one can be chosen.
   languageFrom:
     locals.flags['choose-language'] &&
