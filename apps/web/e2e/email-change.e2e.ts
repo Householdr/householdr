@@ -63,9 +63,9 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page.getByRole('status')).toHaveText(
         `Your e-mail address is now ${newAddress}.`,
       );
-      // The button leaves, so the focus stays on the page, at its heading (UI-7).
+      // The button leaves, so the focus goes to what it did, in the page's header (UI-7, UI-12).
       if (javaScriptEnabled) {
-        await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+        await expect(page.getByRole('status')).toBeFocused();
         await expectAccessible(page, 'the new address in use');
       }
 

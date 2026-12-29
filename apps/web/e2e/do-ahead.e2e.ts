@@ -1,4 +1,4 @@
-import { addOn, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { addOn, expect, expectAccessible, forceFlags, signIn, stepUp, test } from './fixtures';
 
 // A task of a later week done now (ADR-0002 §4, clarification): from the plan, on a page of its own,
 // and taken back from this week's plan.
@@ -54,7 +54,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(which.getByRole('option')).toHaveText([/^\s*Choose\s*$/, /^\s*Windows: /]);
       await accessible('do ahead, nothing chosen');
 
-      await page.getByRole('link', { name: 'Back to the plan' }).click();
+      await stepUp(page, 'Plan');
       const also = week.getByRole('region', { name: 'Also done' });
       await expect(also.getByRole('listitem')).toHaveText(/Windows\s+Done today by Kim\./);
       await accessible('the plan, with something done ahead');
@@ -81,7 +81,7 @@ for (const javaScriptEnabled of [true, false]) {
       await page.getByRole('button', { name: 'Mark as done' }).click();
       await expect(which).toHaveValue('');
       await expect(which.locator(`option[value="${second}"]`)).toHaveCount(0);
-      await page.getByRole('link', { name: 'Back to the plan' }).click();
+      await stepUp(page, 'Plan');
       await expect(also.getByRole('listitem')).toHaveCount(2);
     });
   });

@@ -6,6 +6,7 @@ import {
   forceFlags,
   openMember,
   signIn,
+  stepUp,
   test,
 } from './fixtures';
 
@@ -48,7 +49,7 @@ for (const javaScriptEnabled of [true, false]) {
       await page.getByRole('link', { name: 'Propose Alex as head' }).click();
       await expect(page).toHaveTitle('Propose Alex as head · Ash Lane · Householdr');
       if (javaScriptEnabled) await expectAccessible(page, 'proposing');
-      await page.getByRole('link', { name: 'Back to Alex' }).click();
+      await stepUp(page, 'Alex');
       await expect(page).toHaveURL(new RegExp(`/households/${id}/members/[^/]+$`));
       await page.getByRole('link', { name: 'Propose Alex as head' }).click();
       await page.getByRole('button', { name: 'Ask Alex' }).click();

@@ -121,15 +121,21 @@ test('signing in again leaves one session on this device, and the other devicesâ
   await signInWithForm(page, account);
   const tab = await context.newPage();
   await tab.goto('/security');
-  await expect(tab.getByRole('listitem')).toHaveCount(2);
+  await expect(signedIn(tab).getByRole('listitem')).toHaveCount(2);
 
   await signInWithForm(page, account);
-  await expect(page.getByRole('listitem')).toHaveCount(2);
-  await expect(page.getByRole('listitem').filter({ hasText: 'This device' })).toHaveCount(1);
-  await expect(page.getByRole('listitem').filter({ hasText: 'Firefox on Linux' })).toHaveCount(1);
+  await expect(signedIn(page).getByRole('listitem')).toHaveCount(2);
+  await expect(signedIn(page).getByRole('listitem').filter({ hasText: 'This device' })).toHaveCount(
+    1,
+  );
+  await expect(
+    signedIn(page).getByRole('listitem').filter({ hasText: 'Firefox on Linux' }),
+  ).toHaveCount(1);
   // Another tab goes on with the new session.
   await tab.reload();
-  await expect(tab.getByRole('listitem').filter({ hasText: 'This device' })).toHaveCount(1);
+  await expect(signedIn(tab).getByRole('listitem').filter({ hasText: 'This device' })).toHaveCount(
+    1,
+  );
   await laptop.close();
 });
 
@@ -139,11 +145,11 @@ test('signs every other device out at once', async ({ page, browser, account }) 
   const others = [await laptop.newPage(), await phone.newPage()];
   for (const other of others) await signInWithForm(other, account);
   await signInWithForm(page, account);
-  await expect(page.getByRole('listitem')).toHaveCount(3);
+  await expect(signedIn(page).getByRole('listitem')).toHaveCount(3);
 
   await page.getByRole('button', { name: 'Sign out all other devices' }).click();
   await expect(signedIn(page).getByRole('status')).toHaveText('All other devices are signed out.');
-  await expect(page.getByRole('listitem')).toHaveCount(1);
+  await expect(signedIn(page).getByRole('listitem')).toHaveCount(1);
   await expect(page.getByRole('button', { name: 'Sign out all other devices' })).toHaveCount(0);
   for (const other of others) {
     await other.goto('/security');

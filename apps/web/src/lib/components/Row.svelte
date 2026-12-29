@@ -11,11 +11,13 @@
     href?: ResolvedPathname;
     /** Another site it leads to, in a new tab, which `text` says. */
     site?: string;
+    /** The id of what says whom or what it is about, where rows like it are on the page. */
+    describedby?: string;
     /** At most one button, for something that waits, such as inviting someone. */
     beside?: Snippet;
   }
   /** A row of a `<ul class="rows">` in a card, which is a link as a whole (ADR-0049 §1). */
-  let { href, site, beside, ...face }: Props = $props();
+  let { href, site, describedby, beside, ...face }: Props = $props();
   const shape =
     'flex min-h-14 min-w-0 flex-1 basis-48 items-center gap-3 py-2 text-card-foreground';
 </script>
@@ -28,7 +30,11 @@
 <li data-row class="@container/row relative flex flex-wrap items-center gap-x-3">
   {#if href}
     <!-- The link reaches over the whole row, with what is beside it on top, so the arrow is last. -->
-    <a {href} class={['group/row rounded-md', shape, beside && 'after:absolute after:inset-0']}>
+    <a
+      {href}
+      aria-describedby={describedby}
+      class={['group/row rounded-md', shape, beside && 'after:absolute after:inset-0']}
+    >
       <RowFace {...face} />
       {#if !beside}{@render arrow()}{/if}
     </a>

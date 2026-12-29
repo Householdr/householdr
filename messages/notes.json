@@ -2274,10 +2274,6 @@
     "note": "Error message at pattern.to: no time was given, or with it the member would be at home all the time, which needs no pattern.",
     "needsReview": ["nl"]
   },
-  "pattern.back": {
-    "note": "Link back to the page of who is away; as its title, availability.title.",
-    "needsReview": ["nl"]
-  },
   "pattern.days": {
     "note": "When someone is usually at home, in words. {days} is a list of weekdays, {from} and {to} times of day.",
     "needsReview": ["nl"]
@@ -2372,6 +2368,10 @@
   },
   "breadcrumb.title": {
     "note": "Accessible name of the links above a page's title to the pages above it.",
+    "needsReview": ["nl"]
+  },
+  "cancel": {
+    "note": "Button beside a red one that removes, deletes or leaves: back to the page before, with nothing changed.",
     "needsReview": ["nl"]
   },
   "add.title": {
@@ -4678,10 +4678,6 @@
     "note": "When the plan or the task changed since the page was opened.",
     "needsReview": ["nl"]
   },
-  "work.back": {
-    "note": "Link at the bottom of the page, to the household's plan.",
-    "needsReview": ["nl"]
-  },
   "extra.page-title": {
     "note": "Browser tab title of the page where someone logs work that no plan had (ADR-0002 §4). Householdr is the product name, not translated.",
     "needsReview": ["nl"]
@@ -5914,10 +5910,6 @@
     "note": "Heading of the summary of what is wrong with a task’s collection days.",
     "needsReview": ["nl"]
   },
-  "calendar.back": {
-    "note": "Link from one task’s collection days to the list of tasks that follow an outside calendar.",
-    "needsReview": ["nl"]
-  },
   "account-deletion.page-title": {
     "note": "Page title of the page where someone deletes their own account (ADR-0010 §10).",
     "needsReview": ["nl"]
@@ -6286,10 +6278,6 @@
     "note": "After a guardian approved a child's device. To check that it is signed in as the right child.",
     "needsReview": ["nl"]
   },
-  "approve-device.devices": {
-    "note": "Link to the security page, where any device can be signed out.",
-    "needsReview": ["nl"]
-  },
   "signed-in.page-title": {
     "note": "Page title on a device right after another one approved it.",
     "needsReview": ["nl"]
@@ -6650,10 +6638,6 @@
     "note": "Like profile.guarded, for a former member, who isn't named. Shown instead of the button.",
     "needsReview": ["nl"]
   },
-  "delete-former.back": {
-    "note": "Link back from the page to delete a former member's profile, without deleting it.",
-    "needsReview": ["nl"]
-  },
   "delete-former.deleted": {
     "note": "On the balances page, right after a head deleted a former member's profile.",
     "needsReview": ["nl"]
@@ -6740,10 +6724,6 @@
   },
   "unlink.submit": {
     "note": "Button that unlinks the account at once.",
-    "needsReview": ["nl"]
-  },
-  "unlink.back": {
-    "note": "Link back to the page of the member {name}, without changing anything: from asking them to become head, or from their account.",
     "needsReview": ["nl"]
   },
   "security.confirm-intro-unlink": {
@@ -9044,10 +9024,6 @@
   },
   "plan-settings.invalid-rebalance": {
     "note": "Problem with plan-settings.rebalance.",
-    "needsReview": ["nl"]
-  },
-  "plan-settings.back": {
-    "note": "Link back to the household's settings page.",
     "needsReview": ["nl"]
   },
   "access-keys.title": {

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageHeader from '#lib/components/PageHeader.svelte';
   import { resolve } from '$app/paths';
   import Card from '#lib/components/Card.svelte';
   import NotificationSettingsForm from '#lib/components/NotificationSettingsForm.svelte';
@@ -6,6 +7,7 @@
   import { keepingFocus } from '#lib/enhance.js';
   import { usePush, type PushState } from '#lib/hooks/use-push.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
+  import { trailStart } from '#lib/sections.js';
   import type { PageProps } from './$types';
 
   let { data, form }: PageProps = $props();
@@ -29,10 +31,13 @@
   <title>{m['notification-settings.page-title']()}</title>
 </svelte:head>
 
-<main class="mx-auto flex w-full max-w-sm flex-col gap-6 px-4 py-12">
-  <h1 class="text-2xl font-semibold">{m['notification-settings.title']()}</h1>
+<main class="page">
+  <PageHeader
+    title={m['notification-settings.title']()}
+    trail={[trailStart(data.trailFrom), { href: resolve('/account'), text: m['account.title']() }]}
+    intro={data.preferences ? m['notification-settings.intro']() : undefined}
+  />
   {#if data.preferences}
-    <p>{m['notification-settings.intro']()}</p>
     <Card>
       <NotificationSettingsForm
         preferences={data.preferences}
@@ -43,11 +48,13 @@
       />
     </Card>
   {:else}
-    <p>
-      {data.needsAddress
-        ? m['notification-settings.needs-address']()
-        : m['notification-settings.by-guardian']()}
-    </p>
+    <Card>
+      <p>
+        {data.needsAddress
+          ? m['notification-settings.needs-address']()
+          : m['notification-settings.by-guardian']()}
+      </p>
+    </Card>
   {/if}
 
   <!-- Turned on and off for the device in hand, apart from the form: it needs JavaScript and the
@@ -98,8 +105,4 @@
       </p>
     {/if}
   </Card>
-
-  <a href={resolve('/')} class="flex min-h-11 items-center self-start underline underline-offset-4">
-    {m['notification-settings.back']()}
-  </a>
 </main>

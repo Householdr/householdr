@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Card from '#lib/components/Card.svelte';
+  import PageHeader from '#lib/components/PageHeader.svelte';
   import { resolve } from '$app/paths';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
@@ -13,6 +15,7 @@
   import { m } from '#lib/paraglide/messages.js';
   import type { MemberShare, Role, TemporaryShareField } from '@householdr/application';
   import type { Constraint } from '@householdr/domain';
+  import { sectionLink } from '#lib/sections.js';
   import type { PageProps } from './$types';
 
   let { data, form, params }: PageProps = $props();
@@ -95,246 +98,251 @@
   <title>{m['shares.page-title']()}</title>
 </svelte:head>
 
-<main class="mx-auto flex w-full max-w-lg flex-col gap-6 px-4 py-12">
+<main class="page">
   {#if data.setup}
     <SetupStep step={6} tasks={data.setup.tasks} household={params.household} />
   {/if}
-  <h1 class="text-2xl font-semibold">{m['shares.title']()}</h1>
-  <p>{m['shares.intro']()}</p>
-  <!-- Shares can reveal illness or disability, so nobody else sees them (ADR-0018 §4). -->
-  <p class="text-sm text-muted-foreground">
-    {#if role === 'head'}
-      <!-- Also while a head's powers wait for two factors (ADR-0037 §1). -->
-      {m['shares.private-heads']()}
-    {:else if role === 'child'}
-      <!-- Their guardians see it too (ADR-0012 §3). -->
-      {m['shares.private-child']()}
-    {:else}
-      {m['shares.private']()}
-    {/if}
-  </p>
-
-  <!-- A new summary for every attempt, so it takes the focus again. -->
-  {#key form}
-    {#if form?.conflict}
-      <ErrorSummary
-        heading={m['shares.failed']()}
-        message={m['shares.conflict']({
-          name: form.conflict.name,
-          share: percentage(form.conflict.percent, data.locale),
-        })}
-      />
-    {:else if refused}
-      <ErrorSummary
-        heading={m['shares.failed']()}
-        message={m['shares.check']()}
-        fields={[{ id: `share-${refused}`, problem: m['shares.invalid'](data.range) }]}
-      />
-    {:else if temporary?.overlapping}
-      <ErrorSummary
-        heading={m['shares.failed']()}
-        message={m['shares.overlap']({
-          name: nameOf(temporary.member),
-          ...temporaryWords(temporary.overlapping),
-        })}
-        fields={[
-          {
-            id: `temporary-${temporary.member}-firstDay`,
-            problem: m['shares.overlap-days']({
-              days: temporaryWords(temporary.overlapping).days,
-            }),
-          },
-        ]}
-      />
-    {:else if temporary && temporary.invalid.length > 0}
-      {@const member = temporary.member}
-      <ErrorSummary
-        heading={m['shares.failed']()}
-        message={m['shares.check-temporary']()}
-        fields={temporary.invalid.map((field) => ({
-          id: `temporary-${member}-${field}`,
-          problem: temporaryProblems[field](),
-        }))}
-      />
-    {/if}
-  {/key}
-
-  <p role="status" class="wrap-break-word empty:hidden">{status}</p>
-
-  {#if data.mayChange}
-    <p id="share-hint" class="text-sm text-muted-foreground">
-      {m['shares.hint']({ min: data.range.min, max: data.range.max })}
+  <PageHeader
+    title={m['shares.title']()}
+    trail={data.setup ? [] : [sectionLink('household', params.household)]}
+  />
+  <Card>
+    <p>{m['shares.intro']()}</p>
+    <!-- Shares can reveal illness or disability, so nobody else sees them (ADR-0018 §4). -->
+    <p class="text-sm text-muted-foreground">
+      {#if role === 'head'}
+        <!-- Also while a head's powers wait for two factors (ADR-0037 §1). -->
+        {m['shares.private-heads']()}
+      {:else if role === 'child'}
+        <!-- Their guardians see it too (ADR-0012 §3). -->
+        {m['shares.private-child']()}
+      {:else}
+        {m['shares.private']()}
+      {/if}
     </p>
-  {/if}
 
-  <ul aria-label={m['shares.title']()} class="rows">
-    {#each data.shares as loaded (loaded.id)}
-      <!-- After a conflict, the share as it is now, which the form saves from (ADR-0019 §5). -->
-      {@const share = form?.conflict?.id === loaded.id ? form.conflict : loaded}
-      {@const here = answered === share.id}
-      {@const invalid = refused === share.id}
-      <li class="flex flex-col gap-3 p-4">
-        <div class="flex flex-col gap-1">
-          <span class="font-medium wrap-break-word">
-            {share.id === data.you ? m['household.you']({ name: share.name }) : share.name}
-          </span>
-          <span class="text-sm text-muted-foreground">{roles[share.role]()}</span>
-          <span>{said(share)}</span>
-        </div>
+    <!-- A new summary for every attempt, so it takes the focus again. -->
+    {#key form}
+      {#if form?.conflict}
+        <ErrorSummary
+          heading={m['shares.failed']()}
+          message={m['shares.conflict']({
+            name: form.conflict.name,
+            share: percentage(form.conflict.percent, data.locale),
+          })}
+        />
+      {:else if refused}
+        <ErrorSummary
+          heading={m['shares.failed']()}
+          message={m['shares.check']()}
+          fields={[{ id: `share-${refused}`, problem: m['shares.invalid'](data.range) }]}
+        />
+      {:else if temporary?.overlapping}
+        <ErrorSummary
+          heading={m['shares.failed']()}
+          message={m['shares.overlap']({
+            name: nameOf(temporary.member),
+            ...temporaryWords(temporary.overlapping),
+          })}
+          fields={[
+            {
+              id: `temporary-${temporary.member}-firstDay`,
+              problem: m['shares.overlap-days']({
+                days: temporaryWords(temporary.overlapping).days,
+              }),
+            },
+          ]}
+        />
+      {:else if temporary && temporary.invalid.length > 0}
+        {@const member = temporary.member}
+        <ErrorSummary
+          heading={m['shares.failed']()}
+          message={m['shares.check-temporary']()}
+          fields={temporary.invalid.map((field) => ({
+            id: `temporary-${member}-${field}`,
+            problem: temporaryProblems[field](),
+          }))}
+        />
+      {/if}
+    {/key}
 
-        {#if data.mayChange}
-          <form method="POST" action="?/change" use:enhance class="flex flex-col gap-3">
-            <input type="hidden" name="member" value={share.id} />
-            <input type="hidden" name="version" value={share.version} />
-            <div class="flex flex-col gap-2">
-              <Label for="share-{share.id}">{m['shares.field']({ name: share.name })}</Label>
-              <Input
-                id="share-{share.id}"
-                name="percent"
-                type="number"
-                inputmode="numeric"
-                min={data.range.min}
-                max={data.range.max}
-                step={1}
-                required
-                class="w-28!"
-                value={here && form ? form.entered : (share.set ?? '')}
-                aria-invalid={invalid || undefined}
-                aria-describedby={invalid ? `share-hint share-${share.id}-problem` : 'share-hint'}
-              />
-              <FieldProblem
-                id="share-{share.id}-problem"
-                problem={invalid ? m['shares.invalid'](data.range) : undefined}
-              />
-            </div>
-            <div class="flex flex-wrap gap-2">
-              <Button type="submit">{m['shares.save']({ name: share.name })}</Button>
-              {#if share.set !== null}
-                <Button type="submit" name="use" value="default" variant="outline" formnovalidate>
-                  {m['shares.use-default']({ name: share.name })}
-                </Button>
-              {/if}
-            </div>
-          </form>
-        {/if}
+    <p role="status" class="wrap-break-word empty:hidden">{status}</p>
 
-        {#if share.temporary.length > 0}
-          <ul
-            aria-label={m['shares.temporary-list']({ name: share.name })}
-            class="flex flex-col gap-2"
-          >
-            {#each share.temporary as planned (planned.id)}
-              {@const words = temporaryWords(planned)}
-              <li class="flex flex-wrap items-center justify-between gap-2">
-                <span>{m['shares.temporary']({ ...words })}</span>
-                {#if data.mayChange}
-                  <form method="POST" action="?/removeTemporary" use:enhance>
-                    <input type="hidden" name="id" value={planned.id} />
-                    <Button type="submit" variant="outline">
-                      {m['shares.remove-temporary']({ name: share.name, ...words })}
-                    </Button>
-                  </form>
-                {/if}
-              </li>
-            {/each}
-          </ul>
-        {/if}
+    {#if data.mayChange}
+      <p id="share-hint" class="text-sm text-muted-foreground">
+        {m['shares.hint']({ min: data.range.min, max: data.range.max })}
+      </p>
+    {/if}
 
-        <!-- The reader's own and their children's only (ADR-0039 §1). -->
-        {#if loaded.limits.length > 0}
+    <ul aria-label={m['shares.title']()} class="rows">
+      {#each data.shares as loaded (loaded.id)}
+        <!-- After a conflict, the share as it is now, which the form saves from (ADR-0019 §5). -->
+        {@const share = form?.conflict?.id === loaded.id ? form.conflict : loaded}
+        {@const here = answered === share.id}
+        {@const invalid = refused === share.id}
+        <li class="flex flex-col gap-3 p-4">
           <div class="flex flex-col gap-1">
-            <p id="limits-{share.id}" class="text-sm text-muted-foreground">
-              {m['shares.limits']({ name: share.name })}
-            </p>
-            <ul aria-labelledby="limits-{share.id}" class="flex flex-col gap-1">
-              {#each loaded.limits as { constraint, tasks } (constraint)}
-                <li class="wrap-break-word">
-                  {limitWords[constraint]({ tasks: listOf(tasks, data.locale) })}
+            <span class="font-medium wrap-break-word">
+              {share.id === data.you ? m['household.you']({ name: share.name }) : share.name}
+            </span>
+            <span class="text-sm text-muted-foreground">{roles[share.role]()}</span>
+            <span>{said(share)}</span>
+          </div>
+
+          {#if data.mayChange}
+            <form method="POST" action="?/change" use:enhance class="flex flex-col gap-3">
+              <input type="hidden" name="member" value={share.id} />
+              <input type="hidden" name="version" value={share.version} />
+              <div class="flex flex-col gap-2">
+                <Label for="share-{share.id}">{m['shares.field']({ name: share.name })}</Label>
+                <Input
+                  id="share-{share.id}"
+                  name="percent"
+                  type="number"
+                  inputmode="numeric"
+                  min={data.range.min}
+                  max={data.range.max}
+                  step={1}
+                  required
+                  class="w-28!"
+                  value={here && form ? form.entered : (share.set ?? '')}
+                  aria-invalid={invalid || undefined}
+                  aria-describedby={invalid ? `share-hint share-${share.id}-problem` : 'share-hint'}
+                />
+                <FieldProblem
+                  id="share-{share.id}-problem"
+                  problem={invalid ? m['shares.invalid'](data.range) : undefined}
+                />
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <Button type="submit">{m['shares.save']({ name: share.name })}</Button>
+                {#if share.set !== null}
+                  <Button type="submit" name="use" value="default" variant="outline" formnovalidate>
+                    {m['shares.use-default']({ name: share.name })}
+                  </Button>
+                {/if}
+              </div>
+            </form>
+          {/if}
+
+          {#if share.temporary.length > 0}
+            <ul
+              aria-label={m['shares.temporary-list']({ name: share.name })}
+              class="flex flex-col gap-2"
+            >
+              {#each share.temporary as planned (planned.id)}
+                {@const words = temporaryWords(planned)}
+                <li class="flex flex-wrap items-center justify-between gap-2">
+                  <span>{m['shares.temporary']({ ...words })}</span>
+                  {#if data.mayChange}
+                    <form method="POST" action="?/removeTemporary" use:enhance>
+                      <input type="hidden" name="id" value={planned.id} />
+                      <Button type="submit" variant="outline">
+                        {m['shares.remove-temporary']({ name: share.name, ...words })}
+                      </Button>
+                    </form>
+                  {/if}
                 </li>
               {/each}
             </ul>
-          </div>
-        {/if}
+          {/if}
 
-        {#if data.mayChange}
-          {@const kept = temporary?.member === share.id ? temporary.values : undefined}
-          {@const prefix = `temporary-${share.id}`}
-          <ul class="rows border-t">
-            <OpeningRow
-              text={m['shares.add-temporary']({ name: share.name })}
-              open={kept !== undefined}
-            >
-              <form method="POST" action="?/addTemporary" use:enhance class="flex flex-col gap-3">
-                <input type="hidden" name="member" value={share.id} />
-                <p id="{prefix}-hint" class="text-sm text-muted-foreground">
-                  {m['shares.temporary-hint']()}
-                </p>
-                <div class="flex flex-wrap gap-3">
-                  <div class="flex min-w-0 flex-col gap-2">
-                    <Label for="{prefix}-firstDay">{m['shares.first-day']()}</Label>
+          <!-- The reader's own and their children's only (ADR-0039 §1). -->
+          {#if loaded.limits.length > 0}
+            <div class="flex flex-col gap-1">
+              <p id="limits-{share.id}" class="text-sm text-muted-foreground">
+                {m['shares.limits']({ name: share.name })}
+              </p>
+              <ul aria-labelledby="limits-{share.id}" class="flex flex-col gap-1">
+                {#each loaded.limits as { constraint, tasks } (constraint)}
+                  <li class="wrap-break-word">
+                    {limitWords[constraint]({ tasks: listOf(tasks, data.locale) })}
+                  </li>
+                {/each}
+              </ul>
+            </div>
+          {/if}
+
+          {#if data.mayChange}
+            {@const kept = temporary?.member === share.id ? temporary.values : undefined}
+            {@const prefix = `temporary-${share.id}`}
+            <ul class="rows border-t">
+              <OpeningRow
+                text={m['shares.add-temporary']({ name: share.name })}
+                open={kept !== undefined}
+              >
+                <form method="POST" action="?/addTemporary" use:enhance class="flex flex-col gap-3">
+                  <input type="hidden" name="member" value={share.id} />
+                  <p id="{prefix}-hint" class="text-sm text-muted-foreground">
+                    {m['shares.temporary-hint']()}
+                  </p>
+                  <div class="flex flex-wrap gap-3">
+                    <div class="flex min-w-0 flex-col gap-2">
+                      <Label for="{prefix}-firstDay">{m['shares.first-day']()}</Label>
+                      <Input
+                        id="{prefix}-firstDay"
+                        name="firstDay"
+                        type="date"
+                        required
+                        min={data.temporaryDays.earliest}
+                        max={data.temporaryDays.latest}
+                        value={kept?.firstDay ?? ''}
+                        {...temporaryAttributes(share.id, 'firstDay', `${prefix}-hint`)}
+                      />
+                      <FieldProblem
+                        id="{prefix}-firstDay-problem"
+                        problem={temporaryProblemOf(share.id, 'firstDay')}
+                      />
+                    </div>
+                    <div class="flex min-w-0 flex-col gap-2">
+                      <Label for="{prefix}-lastDay">{m['shares.last-day']()}</Label>
+                      <Input
+                        id="{prefix}-lastDay"
+                        name="lastDay"
+                        type="date"
+                        required
+                        min={data.temporaryDays.earliest}
+                        max={data.temporaryDays.latest}
+                        value={kept?.lastDay ?? ''}
+                        {...temporaryAttributes(share.id, 'lastDay', `${prefix}-hint`)}
+                      />
+                      <FieldProblem
+                        id="{prefix}-lastDay-problem"
+                        problem={temporaryProblemOf(share.id, 'lastDay')}
+                      />
+                    </div>
+                  </div>
+                  <div class="flex flex-col gap-2">
+                    <Label for="{prefix}-percent">{m['shares.temporary-field']()}</Label>
                     <Input
-                      id="{prefix}-firstDay"
-                      name="firstDay"
-                      type="date"
+                      id="{prefix}-percent"
+                      name="percent"
+                      type="number"
+                      inputmode="numeric"
+                      min={data.range.min}
+                      max={data.range.max}
+                      step={1}
                       required
-                      min={data.temporaryDays.earliest}
-                      max={data.temporaryDays.latest}
-                      value={kept?.firstDay ?? ''}
-                      {...temporaryAttributes(share.id, 'firstDay', `${prefix}-hint`)}
+                      class="w-28!"
+                      value={kept?.percent ?? ''}
+                      {...temporaryAttributes(share.id, 'percent', 'share-hint')}
                     />
                     <FieldProblem
-                      id="{prefix}-firstDay-problem"
-                      problem={temporaryProblemOf(share.id, 'firstDay')}
+                      id="{prefix}-percent-problem"
+                      problem={temporaryProblemOf(share.id, 'percent')}
                     />
                   </div>
-                  <div class="flex min-w-0 flex-col gap-2">
-                    <Label for="{prefix}-lastDay">{m['shares.last-day']()}</Label>
-                    <Input
-                      id="{prefix}-lastDay"
-                      name="lastDay"
-                      type="date"
-                      required
-                      min={data.temporaryDays.earliest}
-                      max={data.temporaryDays.latest}
-                      value={kept?.lastDay ?? ''}
-                      {...temporaryAttributes(share.id, 'lastDay', `${prefix}-hint`)}
-                    />
-                    <FieldProblem
-                      id="{prefix}-lastDay-problem"
-                      problem={temporaryProblemOf(share.id, 'lastDay')}
-                    />
-                  </div>
-                </div>
-                <div class="flex flex-col gap-2">
-                  <Label for="{prefix}-percent">{m['shares.temporary-field']()}</Label>
-                  <Input
-                    id="{prefix}-percent"
-                    name="percent"
-                    type="number"
-                    inputmode="numeric"
-                    min={data.range.min}
-                    max={data.range.max}
-                    step={1}
-                    required
-                    class="w-28!"
-                    value={kept?.percent ?? ''}
-                    {...temporaryAttributes(share.id, 'percent', 'share-hint')}
-                  />
-                  <FieldProblem
-                    id="{prefix}-percent-problem"
-                    problem={temporaryProblemOf(share.id, 'percent')}
-                  />
-                </div>
-                <Button type="submit" class="self-start">
-                  {m['shares.add-temporary-button']({ name: share.name })}
-                </Button>
-              </form>
-            </OpeningRow>
-          </ul>
-        {/if}
-      </li>
-    {/each}
-  </ul>
+                  <Button type="submit" class="self-start">
+                    {m['shares.add-temporary-button']({ name: share.name })}
+                  </Button>
+                </form>
+              </OpeningRow>
+            </ul>
+          {/if}
+        </li>
+      {/each}
+    </ul>
+  </Card>
 
   <!-- Step 6 is about who does which task too, which each task's page sets (ADR-0007 §2). -->
   {#if data.setup}
@@ -349,10 +357,12 @@
     <SetupContinue step={6} household={params.household} />
   {/if}
 
-  <a
-    href={resolve('/households/[household]', params)}
-    class="flex min-h-11 items-center self-start underline underline-offset-4"
-  >
-    {m['settings.back']()}
-  </a>
+  {#if data.setup}
+    <a
+      href={resolve('/households/[household]', params)}
+      class="flex min-h-11 items-center self-start underline underline-offset-4"
+    >
+      {m['settings.back']()}
+    </a>
+  {/if}
 </main>

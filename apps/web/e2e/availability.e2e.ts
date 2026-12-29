@@ -227,7 +227,8 @@ for (const javaScriptEnabled of [true, false]) {
       await sam.getByLabel('Last day').fill(last);
       await sam.getByRole('button', { name: 'Add' }).click();
       await expect(sam.getByRole('status')).toHaveText('The days away are added.');
-      await expect(sam.getByRole('listitem')).toHaveText([shown(first, last)]);
+      const dates = sam.getByRole('list', { name: 'Sam' }).getByRole('listitem');
+      await expect(dates).toHaveText([shown(first, last)]);
       // And the whole household is away for a weekend (ADR-0005 §5).
       const household = page.getByRole('region', { name: 'The whole household' });
       const [together, back] = [fromToday(20), fromToday(22)];
