@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sectionLink, sectionOf } from './sections.js';
+import { sectionOf } from './section-of.js';
 
 describe('the sections of a household (ADR-0049 §2)', () => {
   it.each([
@@ -10,11 +10,8 @@ describe('the sections of a household (ADR-0049 §2)', () => {
     ['/households/a/plan/ahead', 'plan'],
     ['/households/a/tasks/one-off/c', 'tasks'],
     ['/households/a/balances/b', 'balances'],
+    ['/households/plan', 'household'],
   ])('%s belongs to %s', (path, section) => {
-    expect(sectionOf(path, 'a')).toBe(section);
-  });
-
-  it('start a breadcrumb', () => {
-    expect(sectionLink('household', 'a')).toEqual({ href: '/households/a', text: 'Household' });
+    expect(sectionOf(path)).toBe(section);
   });
 });

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
-  import { dayText } from '#lib/intl.js';
+  import { nearDays } from '#lib/intl.js';
   import { m } from '#lib/paraglide/messages.js';
   import type { OpenTakeOver } from '@householdr/application';
 
@@ -15,7 +15,7 @@
   <p>
     {state === 'checking'
       ? m['take-over.notice-checking']()
-      : m['take-over.notice']({ day: dayText(day, locale) })}
+      : m['take-over.notice']({ day: nearDays({ first: day }, locale) })}
   </p>
   <a
     href={resolve('/security#take-over')}

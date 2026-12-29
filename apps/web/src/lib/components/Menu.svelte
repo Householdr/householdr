@@ -9,7 +9,8 @@
   import scales from '#lib/icons/scales.js';
   import scalesFill from '#lib/icons/scales-fill.js';
   import { m } from '#lib/paraglide/messages.js';
-  import { sectionLink, sectionOf } from '#lib/sections.js';
+  import { sectionOf } from '#lib/section-of.js';
+  import { sectionLink } from '#lib/sections.js';
 
   /**
    * The menu of a household's pages (ADR-0011 §2, clarification), with only places that every member
@@ -25,7 +26,7 @@
     balances: [scales, scalesFill],
     household: [house, houseFill],
   } as const;
-  const current = $derived(sectionOf(path, household));
+  const current = $derived(sectionOf(path));
   const links = $derived(
     (['plan', 'tasks', 'balances', 'household'] as const)
       // Alone, there is nobody to compare it with (ADR-0036 §2).

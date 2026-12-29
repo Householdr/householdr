@@ -9,6 +9,8 @@
     /** One of `lib/icons`, or the person the row is about, whose initials it shows. */
     icon?: string;
     person?: { name: string; own?: boolean };
+    /** Whether the row opens a part of the page, so that its text is that part's heading. */
+    heading?: boolean;
     /** Red, for removing and deleting only (ADR-0049 §9). */
     destructive?: boolean;
   }
@@ -19,7 +21,7 @@
   import Icon from '#lib/components/Icon.svelte';
 
   /** What a row shows, whether it is a link, opens in place, or neither (ADR-0049 §1). */
-  let { text, detail, icon, person, destructive = false }: RowFaceProps = $props();
+  let { text, detail, icon, person, heading = false, destructive = false }: RowFaceProps = $props();
 </script>
 
 {#if person}
@@ -28,7 +30,12 @@
   <Icon path={icon} class={destructive ? 'size-5 text-destructive' : 'size-5 text-link'} />
 {/if}
 <span class="flex min-w-0 grow flex-col wrap-anywhere">
-  <span class={['group-hover/row:underline', destructive && 'text-destructive']}>{text}</span>
+  <svelte:element
+    this={heading ? 'h2' : 'span'}
+    class={['group-hover/row:underline', destructive && 'text-destructive']}
+  >
+    {text}
+  </svelte:element>
   {#if detail}
     <span class="text-sm text-muted-foreground">
       {#if typeof detail === 'string'}{detail}{:else}{@render detail()}{/if}
