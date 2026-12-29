@@ -39,6 +39,7 @@ describe('the layout data', () => {
       locale: 'en',
       person: null,
       handedOver: false,
+      trailFrom: null,
       languageFrom: null,
       mayChangeChild: false,
       childrenStay: false,
@@ -144,13 +145,21 @@ describe('the layout data', () => {
   it('says who is signed in, and signs them out, on every page that needs a session (ADR-0048 §2)', async () => {
     const personOn = async (route: string | null, as: object | null = session) =>
       ((await loaded({ flags, session: as }, route)) as { person: object | null }).person;
-    for (const route of ['/', '/account', '/households/[household]/plan', '/paused']) {
+    for (const route of [
+      '/',
+      '/account',
+      '/households/[household]/plan',
+      '/paused',
+      '/change-child',
+    ]) {
       expect(await personOn(route), route).toEqual({ name: 'Robin Peeters', signsOut: true });
       expect(await personOn(route, null), route).toBeNull();
     }
     // Pages that anyone may open, one that has its own button, and an address that is no page.
     for (const route of [
+      '/sign-in',
       '/sign-in/two-factor',
+      '/stop-take-over',
       '/sign-up/household',
       '/invitation',
       '/signed-in',
@@ -160,8 +169,9 @@ describe('the layout data', () => {
   });
 
   it('offers another language on the pages anyone may open, once it is released (ADR-0016 §2)', async () => {
-    const from = async (route: string | null, on: object = { ...flags, 'choose-language': true }) =>
-      ((await loaded({ flags: on, session: null }, route)) as { languageFrom: string | null })
+    const released = { ...flags, 'choose-language': true };
+    const from = async (route: string | null, on: object = released, as: object | null = null) =>
+      ((await loaded({ flags: on, session: as }, route)) as { languageFrom: string | null })
         .languageFrom;
     expect(await from('/sign-in')).toBe('/sign-in');
     expect(await from('/sign-up/household')).toBe('/sign-up/household');
@@ -169,5 +179,8 @@ describe('the layout data', () => {
     expect(await from('/sign-up/[token]')).toBe('/sign-in');
     for (const route of ['/account', null]) expect(await from(route), String(route)).toBeNull();
     expect(await from('/sign-in', flags)).toBeNull();
+    // Signed in, the account's language goes first, so a choice here would do nothing.
+    for (const route of ['/sign-in', '/change-child', '/stop-take-over', '/unsubscribe'])
+      expect(await from(route, released, session), route).toBeNull();
   });
 });

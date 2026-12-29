@@ -1,7 +1,7 @@
 // Only what every variant and size shares: no class here or in a button's `class` takes the place of another,
 // as nothing sorts them out in the browser (UI-18). What has to win over these is important.
 const base =
-  "focus-visible:border-ring focus-visible:ring-ring aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive dark:aria-invalid:border-destructive/50 rounded-md border bg-clip-padding text-sm font-medium focus-visible:ring-3 aria-invalid:ring-3 active:not-aria-[haspopup]:translate-y-px [&_svg:not([class*='size-'])]:size-4 group/button inline-flex shrink-0 items-center justify-center text-center wrap-anywhere transition-all focus-visible:outline-hidden select-none disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0";
+  "focus-visible:border-ring focus-visible:ring-ring aria-invalid:border-destructive rounded-md border bg-clip-padding text-sm font-medium focus-visible:ring-3 active:not-aria-[haspopup]:translate-y-px [&_svg:not([class*='size-'])]:size-4 group/button inline-flex shrink-0 items-center justify-center text-center wrap-anywhere transition-all focus-visible:outline-hidden select-none disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0";
 export const variants = {
   default: 'border-transparent bg-primary text-primary-foreground hover:bg-primary/80',
   outline:

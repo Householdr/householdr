@@ -6,18 +6,18 @@
   import caretDown from '#lib/icons/caret-down.js';
   import plus from '#lib/icons/plus.js';
   import { m } from '#lib/paraglide/messages.js';
-  import type { DropDownLink } from '#lib/links.js';
+  import type { AddChoice } from '#lib/links.js';
 
   /**
    * The button to add something, in a page's header (ADR-0049 §1). `choices` has only what the reader
    * may do: one leads straight there, and without any there is no button.
    */
-  let { choices }: { choices: readonly DropDownLink[] } = $props();
+  let { choices }: { choices: readonly AddChoice[] } = $props();
   const only = $derived(choices.length === 1 ? choices[0] : undefined);
 </script>
 
 {#if only}
-  <Button href={only.href}><Icon path={plus} class="size-4" />{only.text}</Button>
+  <Button href={only.href}><Icon path={plus} class="size-4" />{only.alone ?? only.text}</Button>
 {:else if choices.length > 1}
   <DropDown class={buttonClasses('default')}>
     {#snippet opener()}

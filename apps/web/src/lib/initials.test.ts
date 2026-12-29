@@ -9,6 +9,9 @@ describe('the initials on an avatar (ADR-0048 §2)', () => {
     ['  Mia   Claes ', 'MC'],
     ['élodie Østby', 'ÉØ'],
     ['👩‍👧 Thuis', '👩‍👧T'],
+    ['(Bob) Peeters', 'BP'],
+    ['“Mia” - Claes', 'MC'],
+    ['🇧🇪 2de', '🇧🇪2'],
     ['', ''],
   ])('are those of the first and last word of “%s”', (name, initials) => {
     expect(initialsOf(name, 'nl-BE')).toBe(initials);

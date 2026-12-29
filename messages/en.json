@@ -10,7 +10,7 @@
   "error.start": "Go to the start page",
   "sign-in.title": "Sign in to Householdr",
   "sign-in.passkey": "Sign in with a passkey",
-  "sign-in.or-password": "Or with your e-mail address and password:",
+  "sign-in.or-email": "Or with your e-mail address:",
   "sign-in.passkey-failed": "Signing in with a passkey didn’t work. Try again, or use your password.",
   "sign-in.passkey-refused": "This passkey didn’t sign you in. An older passkey on your device may no longer work. Try again and choose another one, or use your password.",
   "sign-in.email": "E-mail address",
@@ -3098,5 +3098,8 @@
   "way-in.password-intro": "You’ll sign in with your e-mail address and a password.",
   "way-in.password": "Choose a password",
   "way-in.no-script": "This browser has JavaScript turned off, and a passkey needs it. So choose a password. You can add a passkey later, on the security page.",
-  "way-in.later": "You tried this many times in a short time. Try again later."
+  "way-in.later": "You tried this many times in a short time. Try again later.",
+  "sign-in.continue": "Continue",
+  "sign-in.change": "Change",
+  "sign-in.change-email": "Change the e-mail address"
 }

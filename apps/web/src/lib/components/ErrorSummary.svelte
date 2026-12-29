@@ -6,8 +6,9 @@
   /**
    * Why a form didn't go through, at its top (UI-10, ADR-0011 §6). It takes the focus when it
    * appears, so a screen reader reads it out and the next Tab carries on from there. Each of the
-   * `fields` that need changing links to its control, by the control's id; `link`, if any, leads to
-   * the page of the app where what the message is about can be seen, as `resolve()` gives it.
+   * `fields` that need changing links to its control, by the control's id; a `message` that a field's
+   * problem says too shows only there. `link`, if any, leads to the page of the app where what the
+   * message is about can be seen, as `resolve()` gives it.
    */
   let {
     heading,
@@ -21,6 +22,7 @@
     link?: { href: ResolvedPathname; text: string } | undefined;
   } = $props();
   const id = $props.id();
+  const saidByField = $derived(fields.some(({ problem }) => problem === message));
   const focus: Attachment<HTMLElement> = (summary) => {
     summary.focus();
   };
@@ -37,7 +39,9 @@
   class="rounded-lg border-2 border-destructive p-4 wrap-break-word"
 >
   <h2 {id} class="font-semibold text-destructive">{heading}</h2>
-  <p class="mt-1">{message}</p>
+  {#if !saidByField}
+    <p class="mt-1">{message}</p>
+  {/if}
   {#if fields.length > 0}
     <ul class="mt-2 flex list-disc flex-col gap-1 ps-5">
       {#each fields as field (field.id)}

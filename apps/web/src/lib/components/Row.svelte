@@ -16,10 +16,12 @@
   }
   /** A row of a `<ul class="rows">` in a card, which is a link as a whole (ADR-0049 §1). */
   let { href, site, beside, ...face }: Props = $props();
-  const shape = 'flex min-h-14 min-w-0 grow items-center gap-3 py-2 text-card-foreground';
+  const shape =
+    'flex min-h-14 min-w-0 flex-1 basis-48 items-center gap-3 py-2 text-card-foreground';
 </script>
 
-<li class="flex items-center gap-3">
+<!-- What is beside it goes below where there is no room, as at 200% on a phone (UI-16). -->
+<li class="flex flex-wrap items-center gap-x-3">
   {#if href}
     <a {href} class={['group/row rounded-md', shape]}>
       <RowFace {...face} />
@@ -34,5 +36,5 @@
   {:else}
     <div class={shape}><RowFace {...face} /></div>
   {/if}
-  {@render beside?.()}
+  {#if beside}<div class="flex min-h-14 items-center">{@render beside()}</div>{/if}
 </li>

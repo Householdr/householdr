@@ -7,6 +7,7 @@ import {
   openBarMenu,
   signIn,
   test,
+  typeSignIn,
   withAuthenticator,
 } from './fixtures';
 import { privacyUrl, termsUrl } from './global-setup';
@@ -86,8 +87,7 @@ for (const javaScriptEnabled of [true, false]) {
       ).toBeVisible();
       if (javaScriptEnabled) await expectAccessible(invitee, 'invitation, signed out');
       await invitee.getByRole('link', { name: 'Sign in' }).click();
-      await invitee.getByLabel('E-mail address').fill(sam.email);
-      await invitee.getByLabel('Password').fill(sam.password);
+      await typeSignIn(invitee, sam);
       await invitee.getByRole('button', { name: 'Sign in', exact: true }).click();
       await expect(invitee).toHaveURL('/invitation');
       if (javaScriptEnabled) await expectAccessible(invitee, 'invitation, signed in');

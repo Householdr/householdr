@@ -6,6 +6,7 @@ import {
   forceFlags,
   signIn,
   test,
+  typeSignIn,
   withAuthenticator,
 } from './fixtures';
 
@@ -81,8 +82,7 @@ test('the link of the QR code asks to sign in, and leads back to the device', as
   await page.goto(`/approve-device/${code}`);
   // The code has left the address bar (ADR-0017 §4).
   await expect(page).toHaveURL('/sign-in?next=approve-device');
-  await page.getByLabel('E-mail address').fill(account.email);
-  await page.getByLabel('Password').fill(account.password);
+  await typeSignIn(page, account);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL('/approve-device');
   await expect(page.getByRole('code')).toHaveText(code);

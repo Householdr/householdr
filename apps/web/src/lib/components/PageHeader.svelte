@@ -2,7 +2,7 @@
   import type { Snippet } from 'svelte';
   import Avatar from '#lib/components/Avatar.svelte';
   import Breadcrumb from '#lib/components/Breadcrumb.svelte';
-  import type { Crumb } from '#lib/links.js';
+  import type { Crumb, Person } from '#lib/links.js';
 
   interface Props {
     title: string;
@@ -11,7 +11,7 @@
     /** What introduces the page, in one sentence at most. */
     intro?: string;
     /** Whoever the page is about. */
-    person?: { name: string; own?: boolean };
+    person?: Person;
     /** At most one main button, and at most one other. */
     actions?: Snippet;
   }

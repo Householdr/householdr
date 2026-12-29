@@ -169,7 +169,10 @@ describe('the design tokens (ADR-0011 §4)', () => {
       [light, ofLight],
       [dark, ofDark],
     ] as const) {
-      for (const token of ['--background', '--foreground', '--card', '--border', '--link']) {
+      for (const token of [
+        ...['--background', '--foreground', '--card', '--border'],
+        ...['--primary', '--primary-foreground', '--ring'],
+      ]) {
         expect(rules).toContain(`${token}: ${theme[token] ?? ''};`);
       }
     }

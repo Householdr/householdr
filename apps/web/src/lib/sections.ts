@@ -21,3 +21,12 @@ export function sectionLink(section: Section, household: string) {
   };
   return links[section];
 }
+
+/**
+ * Where a breadcrumb outside a household starts, from the layout's `trailFrom`: the reader's household,
+ * or their households, unless they have one.
+ */
+export const trailStart = (household: string | null) =>
+  household === null
+    ? { href: resolve('/'), text: m['home.title']() }
+    : sectionLink('household', household);
