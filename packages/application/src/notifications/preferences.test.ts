@@ -35,6 +35,7 @@ const time = (text: string) => Temporal.PlainTime.from(text);
 const form = {
   'plan.published': 'push-and-email',
   reminders: 'push',
+  'daily-overview': 'push',
   'plan.changed': 'push',
   swaps: 'email',
   'plan.drafted': 'app',
@@ -43,6 +44,7 @@ const form = {
   'came-of-age': 'push',
   quietStart: '22:15',
   quietEnd: '06:45',
+  overviewAt: '07:15',
   emailFallback: false,
   weekSummary: false,
   version: 0,
@@ -56,6 +58,7 @@ describe('notificationPreferencesOf (ADR-0014 §3)', () => {
         channels: {
           'plan.published': 'push',
           reminders: 'push',
+          'daily-overview': 'app',
           'plan.changed': 'push',
           swaps: 'push',
           'plan.drafted': 'push',
@@ -64,6 +67,7 @@ describe('notificationPreferencesOf (ADR-0014 §3)', () => {
           'came-of-age': 'push',
         },
         quietHours: { start: time('21:30'), end: time('07:30') },
+        overviewAt: time('07:30'),
         emailFallback: true,
         weekSummarySince: null,
         version: 0,
@@ -73,7 +77,7 @@ describe('notificationPreferencesOf (ADR-0014 §3)', () => {
 });
 
 describe('changeNotificationPreferences (ADR-0014 §3, ADR-0019 §5)', () => {
-  it('saves a channel for each category, the quiet hours and the fallback', async () => {
+  it('saves a channel for each category, the quiet hours, the overview’s time and the fallback', async () => {
     const context = await signedIn();
     expect(await changeNotificationPreferences(context, form)).toEqual({ ok: true });
     expect(await notificationPreferencesOf(context)).toEqual({
@@ -82,6 +86,7 @@ describe('changeNotificationPreferences (ADR-0014 §3, ADR-0019 §5)', () => {
         channels: {
           'plan.published': 'push-and-email',
           reminders: 'push',
+          'daily-overview': 'push',
           'plan.changed': 'push',
           swaps: 'email',
           'plan.drafted': 'app',
@@ -90,6 +95,7 @@ describe('changeNotificationPreferences (ADR-0014 §3, ADR-0019 §5)', () => {
           'came-of-age': 'push',
         },
         quietHours: { start: time('22:15'), end: time('06:45') },
+        overviewAt: time('07:15'),
         emailFallback: false,
         weekSummarySince: null,
         version: 1,
@@ -150,12 +156,13 @@ describe('changeNotificationPreferences (ADR-0014 §3, ADR-0019 §5)', () => {
       ...form,
       'plan.published': 'sms',
       quietStart: '25:00',
+      overviewAt: '7:30',
       emailFallback: 'on',
     };
     expect(await changeNotificationPreferences(context, wrong)).toEqual({
       ok: false,
       error: 'invalid',
-      fields: ['plan.published', 'quietStart', 'emailFallback'],
+      fields: ['plan.published', 'quietStart', 'overviewAt', 'emailFallback'],
     });
     expect(await changeNotificationPreferences(context, { ...form, quietEnd: '7:30' })).toEqual({
       ok: false,
@@ -189,6 +196,7 @@ describe('changeNotificationPreferences (ADR-0014 §3, ADR-0019 §5)', () => {
         channels: {
           'plan.published': 'push-and-email',
           reminders: 'push',
+          'daily-overview': 'push',
           'plan.changed': 'push',
           swaps: 'email',
           'plan.drafted': 'app',
@@ -197,6 +205,7 @@ describe('changeNotificationPreferences (ADR-0014 §3, ADR-0019 §5)', () => {
           'came-of-age': 'push',
         },
         quietHours: { start: time('22:15'), end: time('06:45') },
+        overviewAt: time('07:15'),
         emailFallback: false,
         weekSummarySince: null,
         version: 1,
@@ -235,6 +244,8 @@ describe('a child’s managed account, by its guardians (ADR-0014 §3, ADR-0010 
       'came-of-age': 'app',
       quietStart: '20:00',
       quietEnd: '08:00',
+      'daily-overview': 'push',
+      overviewAt: '07:00',
     },
     ...{ emailFallback: false, weekSummary: false, version: 0 },
   };

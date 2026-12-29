@@ -93,7 +93,7 @@ const choose = async (h: PlannedHousehold, account: string, weekSummary = true, 
   const saved = await notificationPreferencesOf(context);
   if (!saved.ok) throw new Error(saved.error);
   const { channels, version } = saved.preferences;
-  const quiet = { quietStart: '21:30', quietEnd: '07:30' };
+  const quiet = { quietStart: '21:30', quietEnd: '07:30', overviewAt: '07:30' };
   const form = { ...channels, ...quiet, emailFallback: true, weekSummary, version, ...more };
   expect(await changeNotificationPreferences(context, form)).toEqual({ ok: true });
 };

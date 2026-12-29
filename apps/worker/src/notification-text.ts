@@ -118,6 +118,8 @@ export function sentence(about: NotificationAbout, culture: string, most = Infin
       return m['notifications.deletion-started']({}, say);
     case 'completion.waiting':
       return m['notifications.completion-waiting']({}, say);
+    case 'daily.overview':
+      return m['notifications.daily-overview-today']({ count: about.count }, say);
     case 'reminder.due': {
       if (about.tasks.length === 0) return m['notifications.reminder-gone']({}, say);
       const tasks = about.tasks
@@ -173,6 +175,7 @@ export function cutNames(about: NotificationAbout, culture: string): Notificatio
     case 'deletion.started':
     case 'deletion.restored':
     case 'completion.waiting':
+    case 'daily.overview':
       return about;
     case 'swap.closed':
       return { ...about, give: cutTask(about.give, culture) };

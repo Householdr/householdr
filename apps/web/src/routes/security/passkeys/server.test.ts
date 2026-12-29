@@ -55,6 +55,7 @@ const on = {
   'access-keys': false,
   'unassign-in-draft': false,
   'choose-language': false,
+  'daily-overview': false,
   'choose-theme': false,
   'push-notifications': true,
   'morning-email': true,
