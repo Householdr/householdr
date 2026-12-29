@@ -53,21 +53,32 @@
     locale={data.locale}
   />
 
-  {#if menu.household}
-    <Menu household={menu.household} alone={menu.alone} path={menu.path} />
-  {/if}
+  <!-- In a wide window the menu and the page stand in the middle together, as wide as the bar (ADR-0048
+       §2). -->
+  <div
+    class={[
+      menu.household &&
+        'flex grow flex-col beside:grid beside:grid-cols-[11rem_minmax(0,48rem)] beside:justify-center beside:gap-x-4 beside:px-4',
+    ]}
+  >
+    {#if menu.household}
+      <Menu household={menu.household} alone={menu.alone} path={menu.path} />
+    {/if}
 
-  {#if data.becomesOwn}
-    <TakingOver {...data.becomesOwn} locale={data.locale} />
-  {:else if data.becomesOwnNoMore}
-    <TakeOverEnded />
-  {/if}
+    <div data-beside-menu={menu.household ? '' : undefined} class="min-w-0">
+      {#if data.becomesOwn}
+        <TakingOver {...data.becomesOwn} locale={data.locale} />
+      {:else if data.becomesOwnNoMore}
+        <TakeOverEnded />
+      {/if}
 
-  {#if !page.error && !madeKey && data.newKeys.length > 0}
-    <NewAccessKeys keys={data.newKeys} />
-  {/if}
+      {#if !page.error && !madeKey && data.newKeys.length > 0}
+        <NewAccessKeys keys={data.newKeys} />
+      {/if}
 
-  {@render children()}
+      {@render children()}
 
-  <OfflineForms stopped={forms.stopped} />
+      <OfflineForms stopped={forms.stopped} />
+    </div>
+  </div>
 </div>

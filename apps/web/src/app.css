@@ -146,11 +146,31 @@ main:has(.card) {
 }
 @media (width >= 40rem) {
   main:not(:has(.card)) {
+    inline-size: calc(100% - 2rem);
     margin-block: 2rem;
     padding: 2rem 1.5rem;
   }
   main:has(.card) {
     padding: 2rem 1rem;
+  }
+}
+
+/*
+ * Beside the menu every page has the same width (ADR-0048 §3), and what someone fills in or presses
+ * stays as wide as reads well.
+ */
+[data-beside-menu] {
+  @variant beside {
+    & > *,
+    & main > * {
+      max-inline-size: none;
+    }
+    & main p {
+      max-inline-size: 40rem;
+    }
+    & main :is([data-slot='button'], [data-slot='input'], [data-slot='native-select-wrapper']) {
+      max-inline-size: 28rem;
+    }
   }
 }
 

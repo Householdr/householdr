@@ -48,6 +48,8 @@ found it bare and missed where they were.
 - Pages have a tinted background, and what is on them stands in **cards**, at most as wide as reads
   well. A page about one thing is one card; a page with several parts has a card for each. A card is
   never inside another card.
+- In a wide window a household's menu and page stand in the middle together, and every page there is
+  equally wide.
 
 ### 4. Signing in in two steps
 
