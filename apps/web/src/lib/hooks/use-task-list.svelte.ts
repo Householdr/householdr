@@ -89,8 +89,8 @@ export function useTaskList(data: () => TaskListData, household: () => string) {
     const params = { household: household() };
     const oneOff = {
       href: resolve('/households/[household]/tasks/one-off/new', params),
-      // By itself it is the button, which has no "Add" above it.
-      text: mayChangeTasks ? m['tasks.add-single']() : m['tasks.add-one-off'](),
+      text: m['tasks.add-single'](),
+      alone: m['tasks.add-one-off'](),
       icon: pushPin,
     };
     return [
