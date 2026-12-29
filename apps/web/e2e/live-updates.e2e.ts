@@ -461,33 +461,27 @@ test('what was entered while the page loaded again doesn’t come back once its 
   await expect(name).toHaveValue('Elm Lane');
 });
 
-test('someone who was added during a slow load doesn’t come back into the emptied form', async ({
+test('someone who was added doesn’t come back into the emptied form after a slow load', async ({
   page,
   accounts,
   account,
 }) => {
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
-  // Two loads, answered in turn: the one after opening the page, and the one after adding someone.
-  const answers: (() => void)[] = [];
   await signInAndSettle(page, account, id);
-  await page.route('**/__data.json*', async (route) => {
-    await new Promise<void>((resolve) => answers.push(resolve));
-    await route.continue();
-  });
-  await page.reload();
-  await expect.poll(() => answers.length).toBe(1);
-  const add = page.locator('form[action="?/addAdult"]');
+  await page.goto(`/households/${id}/members/new/adult`);
+  const { loading, answer } = await holdLoad(page);
+  const add = page.getByRole('main').locator('form');
   const name = add.getByLabel('Name');
   await name.fill('Sam');
   await add.getByRole('button').click();
-  await expect.poll(() => answers.length).toBe(2);
-  const first = page.waitForEvent('requestfinished', isLoad);
-  answers[0]?.();
-  await first;
-  await settled(page);
+  // The load after adding, which is still under way.
+  await loading;
   await expect(name).toHaveValue('');
-  answers[1]?.();
+  const loaded = page.waitForEvent('requestfinished', isLoad);
+  answer((route) => route.continue());
+  await loaded;
+  await settled(page);
   await expect(page.getByRole('status').filter({ hasText: 'Sam' })).toBeVisible();
   await expect(name).toHaveValue('');
 });
@@ -910,7 +904,7 @@ test('what didn’t change on a page stays as it is, focus and all, when the res
   await accounts.addMember(alex.email, id, 'Alex', 'head');
   await accounts.addSecondFactor(alex.email);
   await signIn(page, account, `/households/${id}`);
-  const link = page.getByRole('link', { name: 'What’s new (not read yet)' });
+  const link = page.getByRole('link', { name: 'What’s new New since you last looked' });
   await link.focus();
   await link.evaluate((element) => {
     // Anything taken out of the link or put in it, even for a moment, is counted.

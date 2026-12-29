@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { weekdayName } from '../src/lib/intl';
-import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { addAdult, deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 
 // When members are usually here (ADR-0005 §2, clarification): they set it themselves, heads for
 // profiles without an account, and everyone else sees only the whole days away (ADR-0018 §3–§4).
@@ -165,10 +165,7 @@ for (const javaScriptEnabled of [true, false]) {
       await accounts.add(alex);
       await accounts.addMember(alex.email, id, 'Alex');
       await signIn(page, account, `/households/${id}`);
-      const form = page.getByRole('region', { name: 'Add an adult' });
-      await form.getByLabel('Name').fill('Sam');
-      await form.getByRole('button', { name: 'Add', exact: true }).click();
-      await expect(page.getByRole('status')).toContainText('Sam is added.');
+      await addAdult(page, 'Sam');
       await page.goto(`/households/${id}/availability`);
       // Never for another adult with an account.
       await expect(page.getByRole('link', { name: 'When Alex is usually here' })).toHaveCount(0);
