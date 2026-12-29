@@ -1,6 +1,14 @@
 import type { testAccounts, TestAccount } from '@householdr/auth/testing';
 import type { Page } from '@playwright/test';
-import { expect, expectAccessible, forceFlags, lowLinks, signIn, test } from './fixtures';
+import {
+  expect,
+  expectAccessible,
+  forceFlags,
+  lowLinks,
+  openMember,
+  signIn,
+  test,
+} from './fixtures';
 
 // The menu of a household's pages (ADR-0011 §2, clarification).
 
@@ -249,6 +257,7 @@ test('isn’t on a page that asks something step by step, nor outside a househol
   await signIn(page, account, '/');
   await page.goto(`/households/${id}`);
   await expect(menuOn(page)).toBeVisible();
+  await openMember(page, 'Mia');
   const handOver = await page
     .getByRole('link', { name: 'Ask Mia which tasks are hard' })
     .getAttribute('href');

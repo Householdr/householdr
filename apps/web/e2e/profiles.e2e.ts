@@ -50,7 +50,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page.getByRole('radio')).toHaveCount(0);
       if (javaScriptEnabled) await expectAccessible(page, 'your own name');
 
-      await page.getByLabel('Your name').fill('Rob');
+      await page.getByRole('textbox', { name: 'Your name' }).fill('Rob');
       await page.getByRole('button', { name: 'Save' }).click();
       await saved(page);
       await page.goto(`/households/${id}`);
