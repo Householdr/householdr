@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { settableFlags } from '../testing';
 import { safeDefault } from './flag';
 import { flags, type FlagKey } from './registry';
-import { defaultFlags, flagValues } from './values';
+import { defaultFlags, flagsFor, flagValues } from './values';
 
 // Flags at their defaults and as evaluated per request (ADR-0015 §3, §4).
 
@@ -15,6 +15,15 @@ describe('defaultFlags', () => {
 
   it('keeps the sign-in page hidden until it is switched on', () => {
     expect(defaultFlags.isOn('sign-in')).toBe(false);
+  });
+});
+
+describe('flagsFor', () => {
+  it('asks every flag for the household', () => {
+    const flags = flagsFor({ isOn: (_flag, household) => household === 'ash-lane' }, 'ash-lane');
+    expect(Object.values(flagValues(flags)).every(Boolean)).toBe(true);
+    const others = flagsFor({ isOn: (_flag, household) => household === 'ash-lane' }, 'elm-street');
+    expect(Object.values(flagValues(others)).some(Boolean)).toBe(false);
   });
 });
 
