@@ -5,12 +5,14 @@ import {
   guardianRequests,
   households,
   inHousehold,
+  members,
   takeOvers,
   type Database,
   type Transaction,
 } from '@householdr/db';
-import { hasConsentAgeOn, householdDate } from '@householdr/domain';
-import { and, eq } from 'drizzle-orm';
+import { consentAgeIn, hasConsentAgeOn, householdDate } from '@householdr/domain';
+import { and, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
+import { hasConsentAge } from '../households/consent-age';
 import { keepPreferences } from '../notifications/preferences';
 import { planningOf } from '../plans/planning';
 import type { Clock } from '../ports';
@@ -40,19 +42,56 @@ export async function mayTakeOver(
   if (!child) return null;
   if (child.birthDate === null) return 'adult';
   const born = Temporal.PlainDate.from(child.birthDate);
-  const ids = await accountHouseholds(db, account);
-  if (ids.length === 0) {
+  const asked = await agesAsked({ db, clock }, account, born);
+  if (asked.length === 0) {
     return hasConsentAgeOn(born, householdDate(clock.now(), 'UTC'), '') ? 'child' : null;
   }
-  for (const id of ids) {
+  return asked.every(({ reached }) => reached) ? 'child' : null;
+}
+
+/** The consent age that the country of a child's household asks, and whether they have it there. */
+export interface AgeAsked {
+  household: string;
+  age: number;
+  reached: boolean;
+}
+
+/** What each household of `account` asks of a child born on `born` now, each on its own date. */
+async function agesAsked(
+  { db, clock }: { db: Database | Transaction; clock: Clock },
+  account: string,
+  born: Temporal.PlainDate,
+): Promise<AgeAsked[]> {
+  const asked: AgeAsked[] = [];
+  for (const id of (await accountHouseholds(db, account)).toSorted()) {
     const [household] = await inHousehold(db, id, (tx) =>
       tx.select({ country: households.country, timeZone: households.timeZone }).from(households),
     );
     if (!household) throw new Error('The household of a member is gone.');
     const today = householdDate(clock.now(), household.timeZone);
-    if (!hasConsentAgeOn(born, today, household.country)) return null;
+    asked.push({
+      ...{ household: id, age: consentAgeIn(household.country) },
+      reached: hasConsentAgeOn(born, today, household.country),
+    });
   }
-  return 'child';
+  return asked;
+}
+
+/**
+ * What each household of the child of `account` asks, for the operator who checks with them, or none
+ * while no household asks a higher age than they have (ADR-0043 §5), as for someone who turned 18.
+ */
+export async function agesTooHigh(
+  context: { db: Database | Transaction; clock: Clock },
+  account: string,
+): Promise<AgeAsked[]> {
+  const [child] = await context.db
+    .select({ birthDate: accounts.birthDate })
+    .from(accounts)
+    .where(eq(accounts.id, account));
+  if (!child?.birthDate) return [];
+  const asked = await agesAsked(context, account, Temporal.PlainDate.from(child.birthDate));
+  return asked.every(({ reached }) => reached) ? [] : asked;
 }
 
 /** How long taking a child's account over takes, from the moment they confirm their address (ADR-0043). */
@@ -74,13 +113,68 @@ export async function takeOverStarted(
 export const takeOverDay = (started: Temporal.Instant): string =>
   householdDate(started.add(takeOverTime), 'UTC').toString();
 
+/** A child who takes their account over, as they and their guardians see it (ADR-0043 §2, §3). */
+export interface OpenTakeOver {
+  /** The day the 7 days are over, as `YYYY-MM-DD`: it doesn't happen before. */
+  day: string;
+  /**
+   * Whether it was reported, so that the operator checks it with the child first, or they did and it
+   * goes ahead.
+   */
+  state: 'open' | 'checking' | 'approved';
+}
+
 /**
- * The day on which `account` becomes the child's own, as `YYYY-MM-DD`, or null while they don't take
- * it over (ADR-0043 §1). Nobody is ever told the new address by this.
+ * The open taking over of `account`, or null while its child doesn't (ADR-0043). It never says the
+ * new address, nor who reported it.
  */
-export async function takesOverOn(db: Database, account: string): Promise<string | null> {
-  const started = await takeOverStarted(db, account);
-  return started && takeOverDay(started);
+export async function openTakeOver(db: Database, account: string): Promise<OpenTakeOver | null> {
+  const [open] = await db
+    .select({
+      startedAt: takeOvers.startedAt,
+      reported: isNotNull(takeOvers.reportedAt).mapWith(Boolean),
+      approved: isNotNull(takeOvers.approvedAt).mapWith(Boolean),
+    })
+    .from(takeOvers)
+    .where(eq(takeOvers.accountId, account));
+  if (!open) return null;
+  const started = Temporal.Instant.fromEpochMilliseconds(open.startedAt.getTime());
+  const checking = open.reported ? 'checking' : 'open';
+  return { day: takeOverDay(started), state: open.approved ? 'approved' : checking };
+}
+
+/**
+ * Has the operator check each child who takes their account over and wouldn't have the consent age in
+ * the household of `tx`, as when its country changed or the child, `account`, joined it: that counts as
+ * a report (ADR-0043 §5), unless it was reported before. The worker tells everyone. Its caller holds
+ * the household.
+ */
+export async function reportTooYoung(tx: Transaction, clock: Clock, account?: string) {
+  const open = await tx
+    .select({
+      account: takeOvers.accountId,
+      birthDate: accounts.birthDate,
+      country: households.country,
+      timeZone: households.timeZone,
+    })
+    .from(takeOvers)
+    .innerJoin(accounts, eq(accounts.id, takeOvers.accountId))
+    .innerJoin(members, and(eq(members.accountId, accounts.id), isNull(members.leftAt)))
+    .innerJoin(households, eq(households.id, members.householdId))
+    .where(
+      and(
+        isNull(takeOvers.reportedAt),
+        // Someone who turned 18 meanwhile needs no consent age.
+        isNotNull(accounts.birthDate),
+        account === undefined ? undefined : eq(accounts.id, account),
+      ),
+    );
+  const young = open.filter((child) => !hasConsentAge(clock, child)).map((child) => child.account);
+  if (young.length === 0) return;
+  await tx
+    .update(takeOvers)
+    .set({ reportedAt: new Date(clock.now().epochMilliseconds) })
+    .where(and(inArray(takeOvers.accountId, young), isNull(takeOvers.reportedAt)));
 }
 
 /** Whether the app still has to tell the child of `account` that it ended (ADR-0043 §4). */

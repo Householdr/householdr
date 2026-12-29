@@ -1,5 +1,6 @@
 import {
   accounts,
+  accessKeys,
   calendarAddresses,
   deviceRequests,
   sessions,
@@ -17,6 +18,8 @@ export interface EveryoneSignedOut {
   deviceRequests: number;
   /** The addresses of people's own calendars that worked (ADR-0041 §2). */
   calendarAddresses: number;
+  /** The keys people made for their own tools (ADR-0025 §2). */
+  accessKeys: number;
 }
 
 /**
@@ -41,6 +44,7 @@ export async function signOutEveryone(
       and(waiting, gt(deviceRequests.expiresAt, now)),
     ),
     calendarAddresses: await tx.$count(calendarAddresses),
+    accessKeys: await tx.$count(accessKeys),
   });
   return db.transaction(async (tx) => {
     if (preview) return count(tx);
@@ -51,6 +55,7 @@ export async function signOutEveryone(
     await tx.delete(deviceRequests).where(waiting);
     await tx.delete(sessions);
     await tx.delete(calendarAddresses);
+    await tx.delete(accessKeys);
     return ended;
   });
 }

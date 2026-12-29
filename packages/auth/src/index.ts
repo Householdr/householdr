@@ -15,6 +15,18 @@ export {
 export { holdForDeletion } from './account-deletion';
 export { createAuth, type Auth, type AuthSettings } from './auth';
 export {
+  accessKeyHolder,
+  accessKeysOf,
+  deleteExpiredAccessKeys,
+  endAccessKey,
+  makeAccessKey,
+  maxAccessKeys,
+  seeAccessKeys,
+  unseenAccessKeys,
+  type AccessKey,
+  type KeyHolder,
+} from './access-keys';
+export {
   calendarAddressOf,
   endCalendarAddress,
   makeCalendarAddress,
@@ -82,6 +94,15 @@ export {
   stopTakeOverByLink,
   takeOver,
 } from './take-over';
+export {
+  decideTakeOver,
+  deleteOldTakeOverChecks,
+  logOpenChecks,
+  openChecks,
+  reportTakeOver,
+  tellOfChecks,
+  type TakeOverDecided,
+} from './take-over-check';
 export { changePassword } from './password-change';
 export {
   passwordResetRequest,

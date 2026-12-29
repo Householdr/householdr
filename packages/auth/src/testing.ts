@@ -26,6 +26,7 @@ import {
   settableFlags,
 } from '@householdr/application/testing';
 import {
+  accessKeys,
   accountGuardians,
   absences,
   accountEmails,
@@ -74,6 +75,7 @@ import { currentSession, sessionCookie, type Session } from './sessions';
 import { signInWithPassword, type Client, type SignInContext } from './sign-in';
 import { suspendAccount } from './suspension';
 import { finishTakeOvers } from './take-over';
+import { decideTakeOver } from './take-over-check';
 import type { TotpKeys } from './totp-keys';
 import { finishTwoFactor, startTwoFactor, type TwoFactorContext } from './two-factor';
 import { usedCodeKey } from './two-factor-sign-in';
@@ -624,6 +626,19 @@ export async function testAccounts(url: string, totpKey?: string) {
         await queue.stop({ graceful: false });
       }
     },
+    /** Has the operator find that the child of `email`'s take-over asked for it (ADR-0043 §3). */
+    foundToBeTheChild: async (email: string) => {
+      const [open] = await db.select().from(takeOvers).where(eq(takeOvers.email, email));
+      const queue = await startTestQueue(db);
+      try {
+        const context = { db, queue, clock: { now: () => Temporal.Now.instant() } };
+        const yes = { account: open?.accountId, decision: 'yes', address: email, caseNumber: '1' };
+        const decided = await decideTakeOver(context, yes, { preview: false });
+        if (!decided.ok) throw new Error(`Not decided: ${decided.error}`);
+      } finally {
+        await queue.stop({ graceful: false });
+      }
+    },
     /** Writes the reminders due now, as the worker's tick does (ADR-0014 §4, §7), without push. */
     remind: async () => {
       const queue = await startTestQueue(db);
@@ -802,12 +817,21 @@ export const addTestPush = (
     .insert(pushSubscriptions)
     .values({ accountId, sessionId: id, endpoint, p256dh: 'key', auth: 'secret' });
 
-/** Gives the account an address for its calendar, and returns whether it still has it (ADR-0041 §2). */
+/**
+ * Gives the account an address for its calendar and an access key, and returns whether either still
+ * works (ADR-0041 §2, ADR-0025 §2).
+ */
 export async function giveTestCalendar(db: Database, accountId: string) {
-  const tokenHash = randomBytes(32).toString('base64url');
+  const [tokenHash, secretHash] = [randomBytes(32), randomBytes(32)].map((of) =>
+    of.toString('base64url'),
+  ) as [string, string];
   await db.insert(calendarAddresses).values({ accountId, tokenHash, madeOn: '2026-10-08' });
+  const madeOn = Temporal.Now.plainDateISO('UTC').toString();
+  const key = { name: 'Kitchen screen', mayMark: false, madeOn };
+  await db.insert(accessKeys).values({ accountId, secretHash, ...key });
   return async () =>
-    (await db.$count(calendarAddresses, eq(calendarAddresses.tokenHash, tokenHash))) > 0;
+    (await db.$count(calendarAddresses, eq(calendarAddresses.tokenHash, tokenHash))) > 0 ||
+    (await db.$count(accessKeys, eq(accessKeys.secretHash, secretHash))) > 0;
 }
 
 /** The browsers that get a push for the account of `session`, each with the session it is for. */

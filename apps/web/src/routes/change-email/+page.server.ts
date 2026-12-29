@@ -1,9 +1,8 @@
 import { accountAddress, confirmEmailChange, emailChangeAddress, takeOver } from '@householdr/auth';
-import { error, fail, redirect } from '@sveltejs/kit';
+import { error, fail } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
 import { emailChangeCookie } from '#lib/server/email-change-link.js';
 import { reportContact } from '#lib/server/report-contact.js';
-import { resetCookie } from '#lib/server/reset-link.js';
 import { takesOver } from '#lib/server/take-over.js';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -41,9 +40,8 @@ export const load: PageServerLoad = async ({ locals, cookies }) => {
 };
 
 export const actions = {
-  // Makes the link's address the account's, once (ADR-0010 §1, §2). For a child who takes the account
-  // over, that starts the 7 days (ADR-0043 §1). Someone who turned 18 is signed out everywhere, and
-  // goes on to choose how they sign in (ADR-0010 §7, §8).
+  // Makes the link's address the account's, once (ADR-0010 §1, §2). For a managed account, that
+  // starts the 7 days until it is their own (ADR-0043 §1, ADR-0044).
   default: async ({ locals, request, cookies }) => {
     const session = confirmingSession(locals);
     const context = await authContext();
@@ -55,9 +53,7 @@ export const actions = {
       if (!taken.ok && taken.error === 'terms') return fail(400, { error: taken.error });
       cookies.delete(emailChangeCookie.name, emailChangeCookie.options);
       if (!taken.ok) return fail(400, { error: taken.error });
-      if ('day' in taken) return { started: taken.day };
-      cookies.set(resetCookie.name, taken.token, resetCookie.options);
-      redirect(303, '/reset-password');
+      return { started: taken.day };
     }
     const result = await confirmEmailChange(context, session, token);
     cookies.delete(emailChangeCookie.name, emailChangeCookie.options);

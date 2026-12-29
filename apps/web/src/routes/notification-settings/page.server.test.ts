@@ -57,6 +57,7 @@ const saved = (locals: object, fields: Record<string, string>) => {
 const form = (version: string) => ({
   'plan.published': 'email',
   reminders: 'app',
+  'daily-overview': 'push',
   'plan.changed': 'app',
   swaps: 'push-and-email',
   'plan.drafted': 'app',
@@ -65,6 +66,7 @@ const form = (version: string) => ({
   'came-of-age': 'app',
   quietStart: '22:00',
   quietEnd: '06:30',
+  overviewAt: '07:15',
   emailFallback: 'on',
   version,
 });
@@ -76,6 +78,7 @@ describe('the notification settings page (ADR-0014 §3)', () => {
       preferences: {
         'plan.published': 'push',
         reminders: 'push',
+        'daily-overview': 'app',
         'plan.changed': 'push',
         swaps: 'push',
         'plan.drafted': 'push',
@@ -84,6 +87,7 @@ describe('the notification settings page (ADR-0014 §3)', () => {
         'came-of-age': 'push',
         quietStart: '21:30',
         quietEnd: '07:30',
+        overviewAt: '07:30',
         emailFallback: true,
         weekSummary: false,
         version: 0,
@@ -103,6 +107,7 @@ describe('the notification settings page (ADR-0014 §3)', () => {
       preferences: {
         'plan.published': 'email',
         reminders: 'app',
+        'daily-overview': 'push',
         'plan.changed': 'app',
         swaps: 'push-and-email',
         'plan.drafted': 'app',
@@ -111,6 +116,7 @@ describe('the notification settings page (ADR-0014 §3)', () => {
         'came-of-age': 'app',
         quietStart: '22:00',
         quietEnd: '06:30',
+        overviewAt: '07:15',
         emailFallback: false,
         weekSummary: false,
         version: 2,
@@ -140,6 +146,21 @@ describe('the notification settings page (ADR-0014 §3)', () => {
       offered: [
         'plan.published',
         'reminders',
+        'plan.changed',
+        'swaps',
+        'plan.drafted',
+        'head',
+        'came-of-age',
+      ],
+    });
+  });
+
+  it('offers the daily overview once it is released (CODE-20)', async () => {
+    const locals = { flags: { ...on, 'daily-overview': true }, session: await signedIn() };
+    expect(await opened(locals)).toMatchObject({
+      offered: [
+        'plan.published',
+        'daily-overview',
         'plan.changed',
         'swaps',
         'plan.drafted',

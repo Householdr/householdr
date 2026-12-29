@@ -207,8 +207,12 @@ describe('the e-mails to a child’s guardians (ADR-0014 §2, ADR-0018 §6)', ()
   it('take-over-started: tells the new address when, how to stop it, and whom to write to (ADR-0043 §1, §2)', () => {
     const contact = 'https://example.org/report';
     const day = '2026-10-15';
-    const news = { kind: 'take-over-started', to, link, day, culture: 'en-BE' } as const;
+    const taking = { kind: 'take-over-started', to, link, day, culture: 'en-BE' } as const;
+    const news = { ...taking, guarded: true };
     const { subject, text, html } = written(news, contact);
+    const guardians = 'Your parents or guardians get a message about it';
+    expect(text).toContain(guardians);
+    expect(written({ ...news, guarded: false }).text).not.toContain(guardians);
     expect(subject).toBe('Your Householdr account becomes your own on 15 October 2026');
     expect(text).toContain(`Stop it:\n${link}`);
     expect(html).toContain(`<a href="${contact}">`);
@@ -220,6 +224,20 @@ describe('the e-mails to a child’s guardians (ADR-0014 §2, ADR-0018 §6)', ()
     const { text, html } = written({ kind: 'take-over-ended', to }, contact);
     expect(text).toContain('it stays as it was');
     expect(html).toContain(`<a href="${contact}">`);
+  });
+
+  it('take-over-checking: tells the new address how it goes on, and whom to write to (ADR-0043 §3)', () => {
+    const contact = 'https://example.org/report';
+    const { text } = written({ kind: 'take-over-checking', to }, contact);
+    expect(text).toContain('That is being checked with you first.');
+    expect(text).toContain('Without an answer within 14 days it stops');
+    expect(text).toContain(contact);
+  });
+
+  it('take-over-goes-ahead: says how to stop it still (ADR-0043 §2)', () => {
+    const { text } = written({ kind: 'take-over-goes-ahead', to });
+    expect(text).toContain('goes ahead');
+    expect(text).toContain('You can stop it with the link in that first e-mail.');
   });
 
   it('took-over: has a link to make a way to sign in', () => {
@@ -257,6 +275,8 @@ describe('the e-mails to a child’s guardians (ADR-0014 §2, ADR-0018 §6)', ()
     ['child-inactive', 'Het Householdr-account van je kind wordt verwijderd op'],
     ['child-takes-over', 'Je kind neemt het eigen Householdr-account over'],
     ['child-take-over-ended', 'Het Householdr-account van je kind blijft zoals het was'],
+    ['child-take-over-checking', 'de wijziging wordt eerst nagekeken'],
+    ['child-take-over-goes-ahead', 'de wijziging gaat door'],
     ['guardians-asked', 'Je antwoord is nodig over je kind in Householdr'],
     ['guardian-joined', 'Je kind heeft er een ouder of voogd bij in Householdr'],
     ['guardian-left', 'Iemand beheert het Householdr-account van je kind niet meer'],
@@ -800,7 +820,7 @@ describe('deleting old security records (ADR-0012 §5)', () => {
     expect(rows).toEqual([{ at: new Date(newer.epochMilliseconds) }]);
   });
 
-  it('is, with the same job, for browsers unused and suspensions over for a year', async () => {
+  it('is, with the same job, for browsers unused, suspensions over and take-overs checked for a year', async () => {
     const { db, clock } = test.context;
     const { id } = await newAccount();
     const newer = clock.now().subtract({ hours: 365 * 24 - 1 });
@@ -817,6 +837,11 @@ describe('deleting old security records (ADR-0012 §5)', () => {
         values ($1, 'taken-over', $2, $3, $3)`,
         [id, name, at.toString()],
       );
+      await db.$client.query(
+        `insert into auth.take_over_checks (account_id, decision, case_number, decided_at)
+        values ($1, 'yes', $2, $3)`,
+        [id, name, at.toString()],
+      );
     }
     const queue = await workQueues(context);
     try {
@@ -827,10 +852,11 @@ describe('deleting old security records (ADR-0012 §5)', () => {
     }
     const { rows } = await db.$client.query(
       `select browser_hash as kept from auth.known_browsers where account_id = $1
-      union all select case_number from auth.suspensions where account_id = $1`,
+      union all select case_number from auth.suspensions where account_id = $1
+      union all select case_number from auth.take_over_checks where account_id = $1`,
       [id],
     );
-    expect(rows).toEqual([{ kept: 'newer' }, { kept: 'newer' }]);
+    expect(rows).toEqual([{ kept: 'newer' }, { kept: 'newer' }, { kept: 'newer' }]);
   });
 });
 
@@ -985,6 +1011,22 @@ describe('the account-unlinked e-mail (ADR-0010 §5, ADR-0030 §3)', () => {
     const contact = 'mailto:abuse@example.org';
     const { text } = written({ kind: 'account-unlinked', to: 'sam@example.org' }, contact);
     expect(text).toContain(`Ask for your data:\n${contact}`);
+  });
+});
+
+describe('the e-mail that an access key was made (ADR-0025 §2, ADR-0014 §2)', () => {
+  it('leads to ending it, without the key', () => {
+    const link = 'https://householdr.example.org/security';
+    const mail = written({ kind: 'access-key-made', to: 'robin@example.org', link });
+    expect(mail.subject).toBe('An access key was made in your Householdr account');
+    expect(mail.text).toBe(
+      [
+        'An access key was just made in your Householdr account. A tool that has it can read your tasks of this week and the next. If the key allows it, the tool can also mark them as done.',
+        'Wasn’t it you? Then choose “End this key” on the security page. From then on, nobody can use it.',
+        `Go to the security page:\n${link}`,
+        'Someone else may be signed in to your account too. On the same page, change your password if you have one, remove any passkeys you don’t recognise, and sign out all other devices.',
+      ].join('\n\n'),
+    );
   });
 });
 

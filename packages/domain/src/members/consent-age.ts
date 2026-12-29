@@ -55,6 +55,10 @@ const lowerAges: Partial<Record<Country, number>> = {
   SI: 15,
 };
 
+/** The consent age in `country`, by its code (ADR-0010 §9). */
+export const consentAgeIn = (country: string): number =>
+  (isCountry(country) ? lowerAges[country] : undefined) ?? highest;
+
 /**
  * Whether a child born on `birthDate` has reached the consent age on `date`, from which their account
  * is their own (ADR-0010 §7, §9): that of `country`, the one their household is in, by its code. Ages
@@ -65,6 +69,5 @@ export function hasConsentAgeOn(
   date: Temporal.PlainDate,
   country: string,
 ): boolean {
-  const age = (isCountry(country) ? lowerAges[country] : undefined) ?? highest;
-  return birthDate.until(date, { largestUnit: 'years' }).years >= age;
+  return birthDate.until(date, { largestUnit: 'years' }).years >= consentAgeIn(country);
 }

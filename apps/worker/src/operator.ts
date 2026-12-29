@@ -10,15 +10,18 @@ import {
   deleteProfileByOperator,
   inviteHeadAgain,
   jobQueue,
+  type AgeAsked,
   type Clock,
   type Database,
   type JobQueue,
 } from '@householdr/application';
 import {
+  decideTakeOver,
   deleteByOperator,
   exportByOperator,
   leaveForSuspended,
   liftSuspension,
+  openChecks,
   signOutEveryone,
   suspendAccount,
 } from '@householdr/auth';
@@ -34,10 +37,13 @@ const usage = `Usage:
   data <suspended account>
   data <child's managed account> --guardian <id of the account of the guardian who asks>
   delete-profile --household <id> --member <id> [--confirm]
+  take-over
+  take-over <account> --decision yes --address <the one the child named> --case <number> [--confirm]
+  take-over <account> --decision no --case <number> [--confirm]
   sign-out-everyone [--confirm]
 <account> is --account <id> or --email <address>, one of the two.
-Without --confirm, suspend, close, leave, delete, delete-profile and sign-out-everyone only show what
-they would do.`;
+Without --confirm, suspend, close, leave, delete, delete-profile, take-over and sign-out-everyone only
+show what they would do. take-over alone shows what waits for you to check with a child.`;
 
 /** What a command prints, and whether it did what was asked. */
 interface Answer {
@@ -73,6 +79,8 @@ export async function operate(context: OperatorContext, args: string[]): Promise
         household: { type: 'string' },
         guardian: { type: 'string' },
         member: { type: 'string' },
+        decision: { type: 'string' },
+        address: { type: 'string' },
         'show-name': { type: 'boolean', default: false },
         confirm: { type: 'boolean', default: false },
       },
@@ -83,6 +91,8 @@ export async function operate(context: OperatorContext, args: string[]): Promise
   const { positionals, values } = parsed;
   const [command, ...more] = positionals;
   if (more.length > 0) return refused(usage);
+  if (command === 'take-over') return takeOver(context, values);
+  if (values.decision !== undefined || values.address !== undefined) return refused(usage);
   if (values.account !== undefined && values.email !== undefined) return refused(usage);
   if (command === 'suspend') return suspend(context, values);
   if (command === 'lift') {
@@ -136,6 +146,73 @@ async function close(
   };
 }
 
+/**
+ * What waits for a check with a child who takes their account over, in ids and dates, or the decision
+ * on one (ADR-0043 §3). It never prints the new address.
+ */
+async function takeOver(
+  context: OperatorContext,
+  values: Record<string, string | boolean | undefined> & { confirm: boolean },
+): Promise<Answer> {
+  const { account, email, decision, address, case: caseNumber, confirm, ...unused } = values;
+  if (Object.values(unused).some(Boolean)) return refused(usage);
+  if (decision === undefined) {
+    if (confirm || [account, email, address, caseNumber].some((value) => value !== undefined)) {
+      return refused(usage);
+    }
+    const open = await openChecks(context);
+    return {
+      ok: true,
+      lines: [
+        `Reported, and not done yet: ${String(open.length)}`,
+        ...open.flatMap(({ account: child, reported, day, until, ages }) => {
+          const now = until ? `decide before ${minute(until)}` : 'yes was given';
+          return [
+            `- account ${child}: reported ${minute(reported)}, 7 days over on ${day}, ${now}`,
+            ...tooYoung(ages),
+          ];
+        }),
+      ],
+    };
+  }
+  const result = await decideTakeOver(
+    context,
+    { account, email, decision, address, caseNumber },
+    { preview: !confirm },
+  );
+  if (!result.ok) {
+    return refused(`Refused: ${result.error}`, ...(result.error === 'invalid' ? [usage] : []));
+  }
+  const outcomes = {
+    'goes-ahead': `it becomes the child's own on ${result.day}`,
+    done: "it is the child's own now",
+    ended: 'it ended, and the account stays as it was',
+    deleted: 'which was deleted just now, so there is nothing left to do',
+  };
+  return {
+    ok: true,
+    lines: [
+      `${confirm ? 'Decided' : 'Would decide'}: account ${result.accountId}, ${outcomes[result.outcome]}`,
+      ...tooYoung(result.ages),
+      ...(confirm ? [] : ['Nothing has changed. Add --confirm to do it.']),
+    ],
+  };
+}
+
+/** Why it waits, or also waits, when a household's country asks a higher age (ADR-0043 §5). */
+const tooYoung = (ages: AgeAsked[]) =>
+  ages.length === 0
+    ? []
+    : [
+        '  Younger than the consent age in the country of a household of theirs:',
+        ...ages.map(
+          ({ household, age, reached }) =>
+            `  - household ${household}: from ${String(age)}, ${reached ? 'old enough' : 'the child is younger'}`,
+        ),
+      ];
+
+const minute = (instant: Temporal.Instant) => instant.toString({ smallestUnit: 'minute' });
+
 /** Deletes the profile of someone who has no account and objects to it (ADR-0012 §6). */
 async function deleteProfile(
   context: OperatorContext,
@@ -166,15 +243,18 @@ async function signOutAll(
   { confirm, 'show-name': showName, ...named }: { confirm: boolean; 'show-name': boolean },
 ): Promise<Answer> {
   if (showName || Object.values(named).some((value) => value !== undefined)) return refused(usage);
-  const { sessions, deviceRequests, calendarAddresses } = await signOutEveryone(context, {
-    preview: !confirm,
-  });
+  const { sessions, deviceRequests, calendarAddresses, accessKeys } = await signOutEveryone(
+    context,
+    {
+      preview: !confirm,
+    },
+  );
   return {
     ok: true,
     lines: [
       `${confirm ? 'Signed out' : 'Would sign out'}: everyone`,
       `Sessions: ${String(sessions)}, requests to sign in a new device: ${String(deviceRequests)}`,
-      `Calendar addresses: ${String(calendarAddresses)}`,
+      `Calendar addresses: ${String(calendarAddresses)}, access keys: ${String(accessKeys)}`,
       ...(confirm ? [] : ['Nothing has changed. Add --confirm to do it.']),
     ],
   };

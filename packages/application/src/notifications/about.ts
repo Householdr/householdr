@@ -49,7 +49,8 @@ export type ReminderWindow = TaskWindow & { member?: string };
  * was, and neither does the household's deletion, which its page tells more of, nor what waits for
  * approval, which the page it leads to shows. A reminder names the reader's tasks to do, soonest
  * due first, and by when: none if they were removed since; and, if they aren't the reader's own, the
- * member without an account whose they are, as the household shows them (§2, clarification).
+ * member without an account whose they are, as the household shows them (§2, clarification). The
+ * daily overview says how many tasks they have that day.
  */
 export type NotificationAbout<Day = Temporal.PlainDate, Time = Temporal.PlainDateTime> =
   | { kind: 'plan.drafted' | 'plan.published'; week: PlanDays<Day> }
@@ -69,6 +70,7 @@ export type NotificationAbout<Day = Temporal.PlainDate, Time = Temporal.PlainDat
         | 'deletion.restored'
         | 'completion.waiting';
     }
+  | { kind: 'daily.overview'; count: number }
   | { kind: 'reminder.due'; member?: string | null; tasks: RemindedTask<Time>[] };
 
 /** What a swap's notification is about. */
@@ -311,7 +313,10 @@ export async function aboutEach<Row extends Stored>(
   const swapOf = await swapsOf(tx, [...new Set(swapIds)], now);
   const subjects = rows.flatMap(({ subjectId }) => (subjectId === null ? [] : [subjectId]));
   const nameOf = await namesOf(tx, [...new Set(subjects)]);
-  const taskOf = await remindedTasks(tx, [...new Set(rows.flatMap((row) => row.reminded ?? []))]);
+  const named = rows.flatMap(({ kind, reminded }) =>
+    kind === 'reminder.due' ? (reminded ?? []) : [],
+  );
+  const taskOf = await remindedTasks(tx, [...new Set(named)]);
   return rows.map((row) => {
     const { kind } = row;
     switch (kind) {
@@ -333,6 +338,8 @@ export async function aboutEach<Row extends Stored>(
       case 'deletion.restored':
       case 'completion.waiting':
         return { ...row, about: { kind } };
+      case 'daily.overview':
+        return { ...row, about: { kind, count: row.reminded?.length ?? 0 } };
       case 'reminder.due': {
         const named = (row.reminded ?? []).flatMap((id) => taskOf.get(id) ?? []);
         if (row.subjectId === null) return { ...row, about: { kind, tasks: named } };

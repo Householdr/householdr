@@ -232,9 +232,9 @@ export const members = pgTable(
      */
     agreedToDelete: boolean().notNull().default(false),
     /**
-     * From when their next morning e-mail may list the day's reminders (ADR-0014 §5,
-     * clarification): the start of the day after the last was decided, or a few minutes on if it
-     * failed; none until the first is planned, nor while reminders aren't released. Never when one
+     * From when their next morning e-mail may list the day's reminders and have the daily overview
+     * (ADR-0014 §5, clarification): the start of the day after the last was decided, or a few minutes
+     * on if it failed; none until the first is planned, nor while neither is released. Never when one
      * was sent (ADR-0012 §2).
      */
     remindersEmailAfter: timestamp({ withTimezone: true }),
@@ -1409,7 +1409,8 @@ export const assignments = pgTable(
     unassignedCause: text().$type<UnassignedCause>(),
     /**
      * The day it went to its member without notice, in the household's time zone, whose morning
-     * e-mail leaves it out (ADR-0014 §2, clarification); forgotten once that day is over.
+     * e-mail leaves it out (ADR-0014 §2, clarification), also as nobody's that is the only member's
+     * from then on (ADR-0036 §2); forgotten once that day is over.
      */
     unlistedOn: date(),
     /** For versioned updates (CODE-14, ADR-0019 §5). */
@@ -1767,7 +1768,8 @@ export const notifications = pgTable(
     changed: uuid().array(),
     /**
      * For a reminder, the occurrences of fixed tasks it names, each once (ADR-0014 §4,
-     * clarification). One that is gone since, as its task was removed, isn't named any more.
+     * clarification). One that is gone since, as its task was removed, isn't named any more. For a
+     * daily overview, the occurrences it counts (§2, clarification): only how many is ever shown.
      */
     reminded: uuid().array(),
     /**
@@ -1845,7 +1847,7 @@ export const notifications = pgTable(
       .where(sql`${t.sameDayAfter} is not null`),
     check(
       'notifications_kind',
-      sql`${t.kind} in ('plan.drafted', 'plan.published', 'plan.changed', 'swap.proposed', 'swap.accepted', 'swap.declined', 'swap.closed', 'membership.ended', 'head.named', 'head.proposed', 'guardianship.ended', 'member.came-of-age', 'deletion.started', 'deletion.restored', 'completion.waiting', 'reminder.due')`,
+      sql`${t.kind} in ('plan.drafted', 'plan.published', 'plan.changed', 'swap.proposed', 'swap.accepted', 'swap.declined', 'swap.closed', 'membership.ended', 'head.named', 'head.proposed', 'guardianship.ended', 'member.came-of-age', 'deletion.started', 'deletion.restored', 'completion.waiting', 'reminder.due', 'daily.overview')`,
     ),
     // The notifications about a plan, and only they, name its week; a swap's, and only they, name
     // the swap; a changed plan's, and only they, the assignments. Both sides are true or false,
@@ -1861,7 +1863,7 @@ export const notifications = pgTable(
     check('notifications_changed', sql`(${t.kind} = 'plan.changed') = (${t.changed} is not null)`),
     check(
       'notifications_reminded',
-      sql`(${t.kind} = 'reminder.due') = (${t.reminded} is not null)`,
+      sql`(${t.kind} in ('reminder.due', 'daily.overview')) = (${t.reminded} is not null)`,
     ),
     // Only a notification of a change that may give a task names what it gave.
     check(

@@ -84,7 +84,7 @@ export { inactivityDays } from './households/inactivity';
 export { householdDate } from './households/date';
 export { supportServiceIn, type SupportService } from './households/support-services';
 export { isAdultOn } from './members/age';
-export { hasConsentAgeOn } from './members/consent-age';
+export { consentAgeIn, hasConsentAgeOn } from './members/consent-age';
 export { headCandidates, type HeadCandidate } from './members/succession';
 export {
   areQuietHours,
@@ -135,6 +135,7 @@ export {
   type ReminderKind,
   type ReminderPush,
 } from './notifications/reminders';
+export { isOverviewTime, overviewOf, type OverviewTask } from './notifications/daily-overview';
 export { mayNeedSameDay, sameDayTasks } from './notifications/same-day';
 export { leadsTo, type NotificationPage } from './notifications/leads-to';
 export {
