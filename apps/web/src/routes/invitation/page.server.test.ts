@@ -23,10 +23,18 @@ import { actions, load } from './+page.server';
 
 let test: Awaited<ReturnType<typeof testSignInContext>>;
 let queue: Awaited<ReturnType<typeof startTestQueue>>;
+let breached = false;
 let terms: InvitationSignUpContext['terms'] = null;
 vi.mock('#lib/server/auth.js', () => ({
   authContext: () =>
-    Promise.resolve({ ...test.context, terms, queue, whatsNew: 0, logger: recordingLogger() }),
+    Promise.resolve({
+      ...test.context,
+      terms,
+      queue,
+      whatsNew: 0,
+      logger: recordingLogger(),
+      checkBreach: () => Promise.resolve(breached ? 'breached' : 'not-breached'),
+    }),
 }));
 beforeAll(async () => {
   test = await testSignInContext();
@@ -354,6 +362,20 @@ describe('creating the account with a password there (ADR-0010 §1, §5)', () =>
     expect(isActionFailure(gone.result) && gone.result).toMatchObject({
       status: 410,
       data: { refused: { error: 'invitation' } },
+    });
+  });
+
+  it('says to try again later after too many tries (ADR-0017 §5)', async () => {
+    const { token } = await invited();
+    const signUpToken = await signUpLinkTo(test.context, 'tries@example.org');
+    breached = true;
+    const again = () => send(request(token, undefined, true, signUpToken));
+    for (let tries = 0; tries < 10; tries++) await again();
+    breached = false;
+    const { result } = await again();
+    expect(isActionFailure(result) && result).toMatchObject({
+      status: 429,
+      data: { refused: { error: 'wait', values: { name: 'Sam' } } },
     });
   });
 });

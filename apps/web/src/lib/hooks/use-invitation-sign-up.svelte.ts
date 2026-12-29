@@ -14,7 +14,7 @@ export interface Joined {
 
 /** Why the account wasn't created with a password, and what was entered, which never is the password. */
 export interface JoinRefusal {
-  error: 'invalid' | 'expired' | 'invitation';
+  error: 'invalid' | 'expired' | 'invitation' | 'wait';
   fields: JoinField[];
   password: PasswordRefusal | undefined;
   values: { name: string; language: string; terms: boolean };
@@ -38,9 +38,7 @@ export function useInvitationSignUp(
   const fields = $state(sent?.values ?? { name: profile, language, terms: false });
   const wayIn = useWayIn(sent ? 'password' : 'passkey');
   let busy = $state(false);
-  let outcome = $state<'invalid' | 'expired' | 'invitation' | 'not-created' | null>(
-    sent?.error ?? null,
-  );
+  let outcome = $state<JoinRefusal['error'] | 'not-created' | null>(sent?.error ?? null);
   let invalid = $state<JoinField[]>(order.filter((field) => sent?.fields.includes(field)));
   let password = $state(sent?.password);
   // Every refused attempt counts, so its error summary appears, and takes the focus, anew.

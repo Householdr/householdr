@@ -8,6 +8,7 @@ type CounterKind =
   | 'sign-in:account'
   | 'two-factor:code'
   | 'sign-ups:address'
+  | 'sign-ups:link'
   | 'emails:hour'
   | 'emails:day'
   | 'email-changes:hour'

@@ -152,6 +152,8 @@ async function joining<Refused extends { ok: false }>(
 
 type JoinWithPasswordResult =
   | Exclude<JoinWithPasskeyResult, { error: 'invalid' | 'failed' }>
+  /** Too many tries with this sign-up link this hour (ADR-0017 §5, clarification). */
+  | { ok: false; error: 'wait' }
   /** The fields that aren't valid, and why the password isn't, if it isn't (ADR-0010 §2). */
   | {
       ok: false;

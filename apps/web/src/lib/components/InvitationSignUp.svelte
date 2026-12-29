@@ -97,6 +97,8 @@
         message={m['invitation.check']()}
         fields={refused}
       />
+    {:else if join.outcome === 'wait'}
+      <ErrorSummary heading={m['invitation.failed']()} message={m['way-in.later']()} />
     {:else if join.outcome === 'not-created'}
       <ErrorSummary heading={m['invitation.failed']()} message={m['invitation.not-created']()} />
     {/if}

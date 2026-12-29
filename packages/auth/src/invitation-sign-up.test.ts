@@ -19,7 +19,7 @@ import {
   sessions,
 } from '@householdr/db';
 import { eq } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Cookie } from './cookies';
 import {
   invitationPasskeyOptions,
@@ -29,6 +29,7 @@ import {
 } from './invitation-sign-up';
 import { currentSession, sessionCookie } from './sessions';
 import { signInWithPassword } from './sign-in';
+import { hashPassword, slowHash } from './slow-hash';
 import { signUpLinkAddress } from './sign-up';
 import {
   createTestAccount,
@@ -41,6 +42,16 @@ import {
 
 // Joining a household through an invitation with a new account and its passkey (ADR-0010 §1, §5,
 // clarifications), on a real database (TEST-11).
+
+// The real hashes, counted.
+vi.mock('./slow-hash', async (original) => {
+  const actual = await original<typeof import('./slow-hash')>();
+  return {
+    ...actual,
+    hashPassword: vi.fn(actual.hashPassword),
+    slowHash: vi.fn(actual.slowHash),
+  };
+});
 
 let test: Awaited<ReturnType<typeof testSignInContext>>;
 let queue: Awaited<ReturnType<typeof startTestQueue>>;
@@ -507,5 +518,45 @@ describe('joining with a password instead (ADR-0010 §1, §2)', () => {
     // Whoever came second can still use their own confirmed address.
     const unused = tokens[two.findIndex(({ ok }) => !ok)];
     expect(await signUpLinkAddress(context, unused)).not.toBeNull();
+  });
+
+  it('takes ten tries an hour from one link, and hashes nothing after that (ADR-0017 §5)', async () => {
+    const { invitation } = await household();
+    const token = await signUpLinkTo(context, newAddress());
+    const checkBreach = vi.fn(() => Promise.resolve('breached' as const));
+    const breached = { ok: false, error: 'invalid', fields: [], password: 'breached' };
+    // What isn't valid at first sight isn't a try.
+    for (const typed of ['short', 'password1234']) {
+      await joinWith(token, invitation, { password: typed });
+    }
+    // Two at the same moment are two.
+    const two = [joinWith(token, invitation, {}, { checkBreach })];
+    two.push(joinWith(token, invitation, {}, { checkBreach }));
+    expect(await Promise.all(two)).toEqual([breached, breached]);
+    for (let tries = 2; tries < 10; tries++) {
+      expect(await joinWith(token, invitation, {}, { checkBreach })).toEqual(breached);
+    }
+    expect(checkBreach).toHaveBeenCalledTimes(10);
+    vi.mocked(hashPassword).mockClear();
+    vi.mocked(slowHash).mockClear();
+    const wait = { ok: false, error: 'wait' };
+    expect(await joinWith(token, invitation, {}, { checkBreach })).toEqual(wait);
+    expect(await joinWith(token, invitation)).toEqual(wait);
+    expect(checkBreach).toHaveBeenCalledTimes(10);
+    expect(hashPassword).not.toHaveBeenCalled();
+    expect(slowHash).not.toHaveBeenCalled();
+    // Another link has its own.
+    const other = await signUpLinkTo(context, newAddress());
+    expect(await joinWith(other, invitation)).toMatchObject({ ok: true });
+    expect(hashPassword).toHaveBeenCalledTimes(1);
+    expect(slowHash).toHaveBeenCalledTimes(10);
+  });
+
+  it('still takes a good password after a refused one', async () => {
+    const { invitation } = await household();
+    const token = await signUpLinkTo(context, newAddress());
+    const checkBreach = () => Promise.resolve('breached' as const);
+    expect(await joinWith(token, invitation, {}, { checkBreach })).toMatchObject({ ok: false });
+    expect(await joinWith(token, invitation)).toMatchObject({ ok: true });
   });
 });
