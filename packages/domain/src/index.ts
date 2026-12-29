@@ -137,6 +137,8 @@ export {
 export {
   isOverviewTime,
   overviewOf,
+  placeOn,
+  type DayPlace,
   type OverviewLater,
   type OverviewTask,
 } from './notifications/daily-overview';
