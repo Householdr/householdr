@@ -12,6 +12,7 @@ import {
 import { can, countries, timeZonesOf } from '@householdr/domain';
 import { desc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import * as v from 'valibot';
+import { reportTooYoung } from '../accounts/take-over';
 import type { Flags } from '../ports';
 import { offeredLanguages } from './create-household';
 import { shownName } from './former-members';
@@ -177,6 +178,8 @@ export async function changeHouseholdSettings(
         .set({ remindersEmailAfter: sql`(${day}) at time zone ${timeZone}` })
         .where(isNotNull(members.remindersEmailAfter));
     }
+    // A child who takes their account over may not have the consent age there (ADR-0043 §5).
+    if (country !== current.country) await reportTooYoung(tx, context.clock);
     const at = new Date(context.clock.now().epochMilliseconds);
     await tx.insert(activityLog).values(
       changed.map((field) => ({

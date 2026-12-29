@@ -53,7 +53,7 @@ export async function pushToAccount(
 }
 
 /** What guardians are told by e-mail and by push. */
-type GuardianMessage = Exclude<AccountPushKind, 'take-over-started' | 'take-over-ended'>;
+type GuardianMessage = Exclude<AccountPushKind, `take-over-${string}`>;
 
 /**
  * Tells guardian `accountId` inside `tx` that a child was removed from a household, takes their

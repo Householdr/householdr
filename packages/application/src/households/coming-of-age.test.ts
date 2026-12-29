@@ -275,6 +275,7 @@ describe('a child who turns 18 (ADR-0010 §7)', () => {
       ...{
         quietStart: '20:00',
         quietEnd: '08:00',
+        overviewAt: '07:30',
         emailFallback: false,
         weekSummary: false,
         version: 0,

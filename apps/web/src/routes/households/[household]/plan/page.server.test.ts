@@ -413,7 +413,7 @@ describe('moving a task to someone else (ADR-0006 §2–§3)', () => {
     expect(await move({ membership: asAdult(membership) }, fields)).toBe(403);
   });
 
-  it('lets a head take a task of the draft away from everyone, while that is released', async () => {
+  it('lets a head take a task of the draft away from everyone', async () => {
     const membership = await drafted();
     const { db, clock } = test.context;
     const added = await addAdult({ db, clock, ...membership }, { name: 'Alex' });
@@ -432,9 +432,7 @@ describe('moving a task to someone else (ADR-0006 §2–§3)', () => {
     const { id: assignment, occurrence } = item;
     const version = String(item.move.version);
     const fields = { occurrence, assignment, version, member: 'nobody' };
-    expect(await move({ membership }, fields)).toBe(400);
-    const flags = { 'unassign-in-draft': true };
-    expect(await move({ membership, flags }, fields)).toEqual({
+    expect(await move({ membership }, fields)).toEqual({
       occurrence,
       assignment,
       unassigned: true,
@@ -572,13 +570,29 @@ describe('marking a task done, and undoing it (ADR-0006 §4)', () => {
     const doer = head.member.id;
     // Made by someone else, who was signed in on this device before.
     const by = '00000000-0000-4000-8000-000000000000';
-    expect(await send('complete', locals, { occurrence, by })).toBe(403);
-    expect(await send('completeBy', locals, { occurrence, doer, by })).toBe(403);
+    const refused = { status: 403, data: { problem: 'someone-elses' } };
+    expect(await send('complete', locals, { occurrence, by })).toMatchObject(refused);
+    expect(await send('completeBy', locals, { occurrence, doer, by })).toMatchObject(refused);
     expect((await itemsOf(locals, 'Robin'))[0]?.completion).toBeNull();
     const own = { occurrence, by: head.member.id };
     expect(await send('complete', locals, own)).toEqual({ occurrence, completed: true });
     // Sent again, as when the answer was lost, it changes nothing.
     expect(await send('complete', locals, own)).toEqual({ occurrence, completed: true });
+  });
+
+  it('says that the week is over, of one sent only after it (ADR-0019 §7)', async () => {
+    const { head } = await published();
+    const locals = { membership: head, flags: {} };
+    const [item] = await itemsOf(locals, 'Robin');
+    if (!item) throw new Error('Nothing for Robin');
+    const { occurrence } = item;
+    test.context.clock.advance({ hours: 7 * 24 });
+    const late = await send('complete', locals, { occurrence, by: head.member.id });
+    test.context.clock.advance({ hours: -7 * 24 });
+    expect(late).toMatchObject({
+      status: 409,
+      data: { occurrence, problem: 'week-over' },
+    });
   });
 
   it('says that a child’s waits for approval, once that is released (CODE-20)', async () => {

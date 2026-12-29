@@ -181,16 +181,19 @@ export { recoveryWait, recoveryWaitTime, type RecoveryWaits } from './accounts/r
 export { accountNamed, isAccountNamed } from './accounts/named-account';
 export { accountOf, canForGuarded, canForOwnAccount } from './accounts/account';
 export {
+  agesTooHigh,
   endGuardianship,
   guardiansOf,
   lockHouseholdsOf,
   mayTakeOver,
+  openTakeOver,
   sawTakeOverEnd,
   takeOverDay,
   takeOverEnded,
   takeOverStarted,
   takeOverTime,
-  takesOverOn,
+  type AgeAsked,
+  type OpenTakeOver,
   type TakingOver,
 } from './accounts/take-over';
 export {
@@ -276,6 +279,7 @@ export {
 export { pushToAccount, tellGuardian } from './accounts/account-email';
 export type { PushDeliveryContext } from './notifications/push-context';
 export { queueDueReminders } from './notifications/reminders';
+export { writeDueOverviews } from './notifications/daily-overview';
 export type { SummarisedTask, WeekSummary } from './notifications/week-summary';
 export {
   devicePushEndpoints,

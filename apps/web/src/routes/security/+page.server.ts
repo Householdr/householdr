@@ -3,6 +3,7 @@ import {
   guardianRequestsFor,
   managedChildrenOf,
   mayTakeOver,
+  openTakeOver,
   sawTakeOverEnd,
 } from '@householdr/application';
 import {
@@ -44,7 +45,7 @@ import { qrCode } from '#lib/server/qr-code.js';
 import { sharesDevice } from '#lib/server/children-on-device.js';
 import { recoveryWaitDays } from '#lib/server/recovery-wait.js';
 import { reportContact } from '#lib/server/report-contact.js';
-import { becomesOwnOn, takesOver } from '#lib/server/take-over.js';
+import { becomesOwn, takenOverOf, takesOver } from '#lib/server/take-over.js';
 import type { Actions, PageServerLoad } from './$types';
 
 /** The page exists while sign-in's flag is on (CODE-20), for whoever is signed in. */
@@ -116,7 +117,7 @@ export const load = (async ({ cookies, locals, url }) => {
   // The address the account signs in with and gets its e-mails at (ADR-0010 §1, §2).
   const address = await accountAddress(context, session);
   const takingOver = await takesOver(locals, context, session);
-  const ownOn = await becomesOwnOn(locals);
+  const own = await becomesOwn(locals);
   const mayApprove = await mayApproveDevices(context, session);
   // Whether there is something to decide with a child's other guardians (ADR-0029).
   const decides = async () => {
@@ -145,10 +146,10 @@ export const load = (async ({ cookies, locals, url }) => {
     // Whether other children can open the account on this device (§7, clarification).
     shares: await sharesDevice({ cookies, locals }),
     // Whether they guard children with an account, whose devices have a page of their own, which
-    // also shows what guardians decide together.
-    guards:
-      locals.flags['children-accounts'] &&
-      ((await managedChildrenOf(context, session.accountId)).length > 0 || (await decides())),
+    // also shows what guardians decide together, and whatever is released, who takes theirs over.
+    guards: locals.flags['children-accounts']
+      ? (await managedChildrenOf(context, session.accountId)).length > 0 || (await decides())
+      : (await takenOverOf(context, session.accountId)).length > 0,
     // Whether the account has a password to change, or can add one (ADR-0010 §2), and the address
     // it signs in with, for password managers to save it under (UI-14); no address of a managed
     // account, which has neither (§7).
@@ -156,9 +157,9 @@ export const load = (async ({ cookies, locals, url }) => {
     // A child of the consent age makes the account their own (§7), and says it's them with a passkey,
     // unless a guardian approved this device just now. So does someone who turned 18.
     // While they do, the day it happens and a way to stop it instead (ADR-0043 §2).
-    becomesOwnOn: ownOn,
+    becomesOwn: own,
     takeOver:
-      ownOn === null && takingOver
+      own === null && takingOver
         ? { by: takingOver, approved: await approvedByGuardian(context, session) }
         : null,
     // Whom a child writes to if that worries them (ADR-0043 §1).
@@ -276,11 +277,14 @@ export const actions = {
     }
     return fail(result.error === 'later' ? 429 : 400, { takeOver: result.error, typed: kept });
   },
-  // Stops it, which needs no more than being signed in (ADR-0043 §2).
+  // Stops it, which needs no more than being signed in (ADR-0043 §2). Once it was checked, only the
+  // link at the new address does, which the page says then.
   stopTakeOver: async ({ locals }) => {
     const session = formSession(locals);
-    const stopped = await stopTakeOver(await authContext(), session);
-    return { takeOver: stopped ? ('stopped' as const) : ('not-open' as const) };
+    const context = await authContext();
+    if (await stopTakeOver(context, session)) return { takeOver: 'stopped' as const };
+    const open = await openTakeOver(context.db, session.accountId);
+    return { takeOver: open ? ('only-link' as const) : ('not-open' as const) };
   },
   // The child has seen, on whatever page, that it ended (ADR-0043 §4).
   sawTakeOverEnd: async ({ locals }) => {

@@ -40,6 +40,7 @@ const isGathering = (kind: NotificationKind): kind is GatheringKind =>
 const fallsBack: Readonly<Record<NotificationCategory, boolean>> = {
   'plan.published': true,
   reminders: true,
+  'daily-overview': true,
   'plan.changed': true,
   swaps: true,
   'plan.drafted': false,

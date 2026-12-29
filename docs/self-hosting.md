@@ -453,6 +453,47 @@ gives counts at once, for the week that runs too. Someone who is 18 or older bec
 themselves within about an hour, and then has no guardians any more. Note the date, the id, who asked
 and what you saw.
 
+### Checking with a child who takes their account over
+
+A child of the consent age can make their account their own, which takes 7 days
+([ADR-0043](adr/0043-taking-an-account-over-takes-7-days.md)), also once they are 18
+([ADR-0044](adr/0044-taking-an-account-over-takes-7-days-from-18-too.md)). From 18 nobody can report it, but
+you can end it with a **no** as below, if they ask you to. A guardian can report that they don't think
+their child asked for it, and it also counts as a report when the child wouldn't have the consent age in
+a household's new country, or in one they join. The change then waits until you have checked with the
+child. You have **14 days** from the report: without a decision, it ends, and the child can ask again.
+
+If `ABUSE_CONTACT` is an e-mail address, you get an e-mail when a report comes in, and once more after 7
+days. The worker also names each one in its log every day, as `take-over.to-check`. This shows them all,
+by the account's id:
+
+```sh
+docker compose exec worker /nodejs/bin/node build/operator.js take-over
+```
+
+If a household's country asks a higher age than the child has, the command says so, here and when you
+decide: the age that each of the child's households asks, by the household's id. It then waits for that
+reason, and a guardian may have reported it too. A **yes** still counts, and no later change of a country
+or household matters after it.
+
+The child reads whom to write to. Check with the child themself, and ask no more than you need. Decide
+**yes** only when both are clear:
+
+- **It is them**, shown in a way that is neither the app nor the new address.
+- **They name the new address** themselves. The command never shows it, and refuses another one. Don't
+  tell anyone whether an address was right.
+
+```sh
+docker compose exec worker /nodejs/bin/node build/operator.js take-over --account <id> --decision yes --address <the address they named> --case 2026-1
+docker compose exec worker /nodejs/bin/node build/operator.js take-over --account <id> --decision no --case 2026-1
+```
+
+Add `--confirm` to do it. After a yes, the account becomes the child's own when the 7 days are over, or
+at once if they are, and nobody can report it again. A no ends it, and the account stays as it was. You
+can still decide no after a yes until it is done, for instance when the child can't read the new mailbox
+any more. The app tells everyone involved what happens, not why. Don't tell anyone that a guardian
+reported it, or who: the app doesn't keep that. It keeps your decision and the case number for a year.
+
 ## Deleting the profile of someone without an account
 
 Someone in a household may have no account: a head added them without one, or their account was

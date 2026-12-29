@@ -1,6 +1,7 @@
 # ADR-0043: Taking a child's account over takes 7 days
 
-- **Status:** Accepted (2026-12-28, Jens)
+- **Status:** Accepted (2026-12-28, Jens); in §5, that a take-over asked from 18 takes effect at once is
+  superseded by [ADR-0044](0044-taking-an-account-over-takes-7-days-from-18-too.md) (2026-12-28)
 - **Date:** 2026-12-28
 - **Deciders:** Jens
 - **Related:** [ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §7, §9 (taking over,
@@ -127,6 +128,11 @@ account (ADR-0014 §2). They **never** hold the new address, a device or its pla
   ends.
 - **The operator's log** keeps the account, the decision, its date and the case number for **1 year**
   after the decision, as for a suspension. The account's id leaves it with the account (ADR-0012 §5).
+
+> **Clarification (2026-12-28):** The open take-over also keeps two dates, if it was reported: when
+> everyone was told that it is checked, and when the operator was last told. The account keeps a yes or
+> no: whether the app still has to tell the child that it ended (§4). It is kept until they press it away
+> or ask again, or the account is gone.
 
 ## Alternatives considered
 

@@ -973,7 +973,7 @@ describe('the two roles (ADR-0008 §9, clarification)', () => {
 });
 
 describe('tables outside a household (ADR-0008 §9, clarification)', () => {
-  it('are the account tables, guardians, what they decide together, rate-limit counts, account e-mails, two factors, recovery codes, notification preferences, push subscriptions, account pushes, security records, sent pushes, unsubscribe tokens, children taking their account over and data exports in auth, and no others', async () => {
+  it('are the account tables, access keys, guardians, what they decide together, rate-limit counts, account e-mails, two factors, recovery codes, notification preferences, push subscriptions, account pushes, security records, sent pushes, unsubscribe tokens, children taking their account over, the operator’s decisions on that and data exports in auth, and no others', async () => {
     // `drizzle` holds the list of migrations that have run, and `pgboss` the job queue, whose jobs
     // carry IDs only (ADR-0014 §7, clarification) and whose tables change with pg-boss itself.
     const { rows } = await db.execute<{ name: string }>(sql`
@@ -984,6 +984,8 @@ describe('tables outside a household (ADR-0008 §9, clarification)', () => {
         and n.nspname not like 'pg_toast%'
       order by name`);
     expect(rows.map((r) => r.name)).toEqual([
+      'auth.access_keys',
+      'auth.access_keys_seen',
       'auth.account_emails',
       'auth.account_guardians',
       'auth.account_pushes',
@@ -1005,6 +1007,7 @@ describe('tables outside a household (ADR-0008 §9, clarification)', () => {
       'auth.sent_pushes',
       'auth.sessions',
       'auth.suspensions',
+      'auth.take_over_checks',
       'auth.take_overs',
       'auth.two_factors',
       'auth.unsubscribe_tokens',

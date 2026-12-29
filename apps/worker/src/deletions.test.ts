@@ -18,6 +18,7 @@ vi.mock('@householdr/application', async (original) => ({
 }));
 vi.mock('@householdr/auth', async (original) => ({
   ...(await original<typeof import('@householdr/auth')>()),
+  deleteExpiredAccessKeys: vi.fn(() => Promise.resolve(8)),
   deleteExpiredLinks: vi.fn(() => Promise.reject(new Error('unexpected'))),
   deleteExpiredSessions: vi.fn(() => Promise.resolve(5)),
   deleteForgottenCounts: vi.fn(() => Promise.resolve(6)),
@@ -55,6 +56,7 @@ it('deletes what expired in the jobs of its schedule, and logs only how many', a
     await expect
       .poll(deleted, { timeout: 4_000 })
       .toEqual([
+        'expired-access-keys.deleted 8',
         'expired-guardian-links.deleted 7',
         'expired-guardian-requests.deleted 1',
         'expired-invitations.deleted 2',

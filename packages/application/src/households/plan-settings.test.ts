@@ -12,6 +12,7 @@ import { startTestQueue, testDatabase } from '@householdr/db/testing';
 import { eq, sum } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { settlePlanWeek } from '../ledger/settle-plan-week';
+import { closeDueOccurrences } from '../plans/closing';
 import { draftPlan } from '../plans/draft-plan';
 import { moveAssignment } from '../plans/move-assignment';
 import { queueDuePlanSteps } from '../plans/plan-schedule';
@@ -484,6 +485,69 @@ describe('another day for weeks to start on (ADR-0006 §1, clarifications)', () 
     at(h, '2026-12-01T08:00:00Z');
     await h.doEverything('2026-11-30');
     expect(await fridge('2026-12-10')).toEqual(['2026-12-08']);
+  });
+
+  describe('with a monthly task that waited for the odd week, and time away over it (ADR-0005 §5)', () => {
+    /** Monthly from 8 November, in none of the full weeks up to that of 30 November, the odd one. */
+    const waited = async (onMiss: string) => {
+      const h = await household({ started: '2026-11-02' });
+      await h.task('Fridge', 30, 'monthly', '2026-11-08', onMiss);
+      for (const week of ['2026-11-02', '2026-11-09', '2026-11-16', '2026-11-23']) {
+        await h.oneOff('Paint', 300, week);
+        await plan(h, week);
+      }
+      at(h, '2026-11-24T08:00:00Z');
+      return h;
+    };
+    const planned = async (h: PlannedHousehold, week: string) =>
+      (await h.plan(week))?.rows.filter(({ task }) => task === 'Fridge').map(({ date }) => date);
+    const statuses = async (h: PlannedHousehold) =>
+      (await h.occurrences())
+        .filter(({ task }) => task === 'Fridge')
+        .map(({ date, status }) => [date, status]);
+
+    it.each([
+      { odd: 'longer', day: 4, last: '2026-12-09', next: '2026-12-10' },
+      { odd: 'shorter', day: 5, last: '2026-12-03', next: '2026-12-04' },
+    ])(
+      'plans it after a $odd odd week without a plan, or closes it as missed',
+      async ({ day, last, next }) => {
+        for (const onMiss of ['roll over', 'lapse']) {
+          const h = await waited(onMiss);
+          await startOn(h, day);
+          await h.away('2026-11-30', last);
+          expect(await oddWeek(h)).toEqual(['2026-11-30', next, false]);
+          expect(await draftPlan(h.scheduler, { week: '2026-11-30' })).toEqual({
+            ok: true,
+            planned: false,
+          });
+          await h.oneOff('Paint', 300, next);
+          await plan(h, next);
+          const rolls = onMiss === 'roll over';
+          expect(await planned(h, next)).toEqual(rolls ? ['2026-11-08'] : []);
+          expect(await statuses(h)).toEqual([['2026-11-08', 'open']]);
+          at(h, `${next}T08:00:00Z`);
+          await closeDueOccurrences(h.scheduler);
+          expect(await statuses(h)).toEqual([['2026-11-08', rolls ? 'open' : 'missed']]);
+        }
+      },
+    );
+
+    it('plans it on the days at home of a longer one, also when a later draft closed it before the change', async () => {
+      const h = await waited('lapse');
+      await h.away('2026-11-30', '2026-12-06');
+      await h.oneOff('Paint', 300, '2026-12-07');
+      await draftPlan(h.scheduler, { week: '2026-12-07' });
+      expect(await planned(h, '2026-12-07')).toEqual([]);
+      expect(await statuses(h)).toEqual([['2026-11-08', 'open']]);
+      await startOn(h, 4);
+      expect(await h.plan('2026-12-07')).toBeUndefined();
+      await plan(h, '2026-11-30');
+      expect(await planned(h, '2026-11-30')).toEqual(['2026-11-08']);
+      at(h, '2026-12-07T08:00:00Z');
+      await closeDueOccurrences(h.scheduler);
+      expect(await statuses(h)).toEqual([['2026-11-08', 'open']]);
+    });
   });
 
   it('counts days away and “since last done” over the odd week’s own days', async () => {

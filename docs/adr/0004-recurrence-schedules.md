@@ -143,6 +143,10 @@ Each task turns a schedule date into an occurrence window:
 > ended, four plan weeks. It always covers at least its own week. A one-off task's deadline is a
 > date: its window ends with that day.
 
+> **Clarification (2026-12-29):** in a week longer than seven days, after a change of start day, a
+> floating occurrence whose date falls after the first seven starts floating in the week after it
+> ([ADR-0006](0006-plan-lifecycle-and-completion.md) §1).
+
 > **Clarification (2026-10-07):** a week's planned cost is the **minutes** of everything already in
 > its plan, and the household's average weekly cost is the minutes its schedules produce in a
 > typical week: each task's duration times how often it occurs in a year (§7), divided by 52.

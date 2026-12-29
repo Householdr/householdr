@@ -11,7 +11,6 @@ import {
   type Suspended,
 } from '@householdr/application';
 import {
-  accountEmails,
   accountPushes,
   accounts,
   accountSuspended,
@@ -25,7 +24,12 @@ import {
 } from '@householdr/db';
 import { and, eq, isNull, lt, lte } from 'drizzle-orm';
 import * as v from 'valibot';
-import { forgetEmailChanges, forgetStopLinks } from './account-emails';
+import {
+  forgetEmailChanges,
+  forgetHeldEmails,
+  forgetStopLinks,
+  forgetUnsentEmails,
+} from './account-emails';
 import { AccountGone, holdAccount } from './holds';
 import { endSessions } from './sessions';
 
@@ -39,10 +43,13 @@ export const unwarned = { warningQueuedOn: null, deletionDay: null };
 
 const asDate = (instant: Temporal.Instant) => new Date(instant.epochMilliseconds);
 
+/** The number the operator files a case under: never a name or an address (SEC-3). */
+export const caseNumber = v.pipe(v.string(), v.regex(/^[A-Za-z0-9-]{1,40}$/));
+
 /** What the operator's command to suspend an account takes (CODE-12). */
 const suspending = v.object({
   reason: v.picklist(suspensionReasons),
-  caseNumber: v.pipe(v.string(), v.regex(/^[A-Za-z0-9-]{1,40}$/)),
+  caseNumber,
 });
 
 interface SuspensionContext {
@@ -89,11 +96,12 @@ export async function suspendAccount(
       // The households first, then what an account's changes hold, in their order (`holds.ts`). Held,
       // the account joins no other household before it is suspended.
       const homes = await holdHomes(tx, accountId);
-      await tx.delete(accountEmails).where(eq(accountEmails.accountId, accountId));
+      await forgetUnsentEmails(tx, accountId);
       await forgetEmailChanges(tx, accountId);
       await forgetStopLinks(tx, accountId);
       await holdAccount(tx, accountId);
       await sameHomes(tx, accountId, homes);
+      await forgetHeldEmails(tx, accountId);
       const [suspended] = await tx
         .insert(suspensions)
         .values({ accountId, reason, caseNumber, suspendedAt: asDate(clock.now()) })
