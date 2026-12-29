@@ -3192,5 +3192,97 @@
         "countPlural=other": "{count} huishoudens"
       }
     }
+  ],
+  "task-list.page-title": "Een lijst overnemen · {household} · Householdr",
+  "task-list.title": "Een lijst overnemen",
+  "task-list.intro": "Staan je taken in een andere app, een rekenblad of een notitie? Plak ze hier, één per regel, of kies een bestand. Je kijkt ze na voordat er iets wordt toegevoegd.",
+  "task-list.columns": "Alleen namen volstaat. Met kolommen zet je boven elke kolom een woord: taak, hoe vaak, minuten, categorie. Bijvoorbeeld:",
+  "task-list.example": "Taak; Hoe vaak; Minuten; Categorie\nStofzuigen; elke week; 20; Woonkamer\nOven schoonmaken; om de 10 weken; 45; Keuken",
+  "task-list.list": "Je lijst",
+  "task-list.file": "Of kies een bestand",
+  "task-list.file-hint": "Een .csv- of .txt-bestand tot 100 KB. Uit Excel of een ander rekenblad kun je ook de cellen kopiëren en hierboven plakken.",
+  "task-list.file-instead": "Een bestand komt in de plaats van wat in het veld hierboven staat.",
+  "task-list.read": "Lijst nakijken",
+  "task-list.read-again": "Lijst opnieuw nakijken",
+  "task-list.not-read": "De lijst is niet gelezen",
+  "task-list.empty": "Plak een lijst met minstens één taak, of kies een bestand.",
+  "task-list.too-large": "Deze lijst is te groot. Ze mag hoogstens 100 KB zijn.",
+  "task-list.too-many": "Deze lijst telt meer dan 100 taken. Neem ze in delen over.",
+  "task-list.unreadable": "Dit is geen tekstbestand. Kopieer in Excel of een ander rekenblad de cellen en plak ze hier, of bewaar het blad als CSV.",
+  "task-list.check-title": "Kijk de taken na",
+  "task-list.check-intro": "Er is nog niets toegevoegd. Vink uit wat je niet wilt. Een naam of categorie die niet klopt, wijzig je onderaan in je lijst.",
+  "task-list.filled-in": "Je lijst zegt niet overal hoe vaak en hoe lang. Daar vulden we elke week en 15 minuten in: pas aan wat niet klopt.",
+  "task-list.unclear": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Bij 1 taak moet je iets invullen: we konden niet lezen hoe vaak of hoe lang.",
+        "countPlural=other": "Bij {count} taken moet je iets invullen: we konden niet lezen hoe vaak of hoe lang."
+      }
+    }
+  ],
+  "task-list.left-out": "Deze kolommen gebruiken we niet: {columns}.",
+  "task-list.left-out-count": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Eén kolom zonder een woord erboven dat we kennen, gebruiken we niet.",
+        "countPlural=other": "{count} kolommen zonder een woord erboven dat we kennen, gebruiken we niet."
+      }
+    }
+  ],
+  "task-list.said": "In je lijst staat: “{words}”.",
+  "task-list.area": "Categorie: {area}",
+  "task-list.known-household": "Je hebt al een taak met deze naam.",
+  "task-list.known-list": "Deze naam staat twee keer in je lijst.",
+  "task-list.no-name": "Een regel zonder naam",
+  "task-list.no-name-hint": "Dit kan niet worden toegevoegd. Zet onderaan in je lijst een naam.",
+  "task-list.long-name": "Deze naam is langer dan 100 tekens. Maak ze korter, onderaan in je lijst.",
+  "task-list.long-area": "De naam van de categorie is langer dan 50 tekens. Maak ze korter, onderaan in je lijst.",
+  "task-list.more-cells": "Deze regel heeft meer kolommen dan de eerste regel, dus de inhoud is verschoven. Zet onderaan in je lijst tekst met een komma of puntkomma tussen aanhalingstekens.",
+  "task-list.choose": "Kiezen",
+  "task-list.minutes": "Minuten",
+  "task-list.add": "Aangevinkte taken toevoegen",
+  "task-list.add-failed": "Er is nog niets toegevoegd",
+  "task-list.fields": "Vul dit in, of vink de taak uit:",
+  "task-list.repeat-missing": "{task}: kies hoe vaak",
+  "task-list.minutes-missing": "{task}: vul een geheel aantal minuten in, van 1 tot 1.440",
+  "task-list.known-since": "Intussen zijn er taken met een paar van deze namen toegevoegd, dus die hebben we uitgevinkt. Voeg de rest toe, of vink ze weer aan als je ze dubbel wilt.",
+  "task-list.change": "Je lijst wijzigen",
+  "task-list.change-hint": "Wat je in de rijen hierboven hebt gewijzigd, begint opnieuw als je de lijst opnieuw nakijkt.",
+  "task-list.added": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "1 taak is toegevoegd.",
+        "countPlural=other": "{count} taken zijn toegevoegd."
+      }
+    }
+  ],
+  "task-list.added-next": "Toch niet wat je wilde? Zolang deze pagina open is, kun je het hier ongedaan maken. Later verwijder je een taak op haar eigen pagina.",
+  "task-list.see": "Naar de taken",
+  "task-list.undo": "Ongedaan maken",
+  "task-list.undone": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "1 taak is weer verwijderd.",
+        "countPlural=other": "{count} taken zijn weer verwijderd."
+      }
+    }
+  ],
+  "task-list.undone-kept": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "1 taak blijft staan, want die is intussen gewijzigd.",
+        "countPlural=other": "{count} taken blijven staan, want die zijn intussen gewijzigd."
+      }
+    }
   ]
 }

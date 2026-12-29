@@ -55,7 +55,7 @@ export async function areasOf(tx: Transaction): Promise<Area[]> {
  * own name, or by its catalogue area's name in `catalogue`, the household's language, while it
  * follows the reader (ADR-0001 §1, clarification; ADR-0007 §6, clarification).
  */
-async function areaNamed(
+export async function areaNamed(
   tx: Transaction,
   name: string,
   catalogue: Record<CatalogueArea, string>,

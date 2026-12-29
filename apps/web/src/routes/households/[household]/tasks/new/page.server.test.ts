@@ -60,7 +60,10 @@ const opened = async (locals: object) => {
 /** The household's tasks, as its list has them. */
 const listed = async (membership: Membership) => {
   const url = new URL('https://householdr.example.org/');
-  return await list({ locals: { membership }, url } as unknown as Parameters<typeof list>[0]);
+  return await list({
+    locals: { membership, flags: { 'task-list-import': false } },
+    url,
+  } as unknown as Parameters<typeof list>[0]);
 };
 
 /** Sends the form that adds a task, with `fields`, those with several values once for each. */
