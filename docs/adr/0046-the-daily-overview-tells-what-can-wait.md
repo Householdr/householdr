@@ -1,6 +1,7 @@
 # ADR-0046: The daily overview tells what can wait
 
-- **Status:** Accepted (2026-12-29, Jens)
+- **Status:** Accepted (2026-12-29, Jens); that what is for today is exactly what the plan marks *Today*
+  is superseded by [ADR-0049](0049-one-place-for-each-kind-of-link.md) §3 (2026-12-29)
 - **Date:** 2026-12-29
 - **Deciders:** Jens
 - **Related:** [ADR-0002](0002-balance-ledger.md) §2 (carrying over),

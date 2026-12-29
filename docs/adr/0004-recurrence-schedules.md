@@ -3,7 +3,9 @@
 - **Status:** Accepted; that a flexible task that comes more than once in a plan week can be done any
   time in it (§4, and §3, clarification of 2026-10-13) is superseded by
   [ADR-0038](0038-tasks-that-come-several-times-a-week.md); that a schedule has at most 50 extra dates
-  (§3, clarification of 2026-10-13) is superseded by [ADR-0042](0042-dates-from-a-calendar-file.md)
+  (§3, clarification of 2026-10-13) is superseded by [ADR-0042](0042-dates-from-a-calendar-file.md);
+  that a bar shows how due a task is (§8) is superseded by
+  [ADR-0049](0049-one-place-for-each-kind-of-link.md) §4 (2026-12-29)
 - **Date:** 2026-10-03
 - **Deciders:** Jens
 - **Related:** [ADR-0001](0001-domain-model-and-weekly-allocation.md)
