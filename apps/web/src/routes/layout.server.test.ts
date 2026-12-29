@@ -38,6 +38,7 @@ describe('the layout data', () => {
       language: 'en',
       locale: 'en',
       person: null,
+      handedOver: false,
       languageFrom: null,
       mayChangeChild: false,
       childrenStay: false,
@@ -59,6 +60,18 @@ describe('the layout data', () => {
       expect(await at(route), route).toMatchObject({
         person: { name: 'Robin Peeters', signsOut: false },
       });
+  });
+
+  it('has nothing of the head’s while a child has their device (ADR-0007 §4)', async () => {
+    const route = '/households/[household]/members/[member]/comparisons';
+    expect(await loaded({ flags, session }, `${route}/play`)).toMatchObject({
+      person: null,
+      handedOver: true,
+    });
+    expect(await loaded({ flags, session }, route)).toMatchObject({
+      person: { name: 'Robin Peeters', signsOut: true },
+      handedOver: false,
+    });
   });
 
   it('lets a child a guardian approved change with another, and nobody else (§7)', async () => {

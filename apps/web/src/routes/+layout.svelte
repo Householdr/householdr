@@ -46,6 +46,7 @@
   <!-- An error page leads to the start page, with no more than the logo above it. -->
   <TopBar
     person={page.error ? null : data.person}
+    handedOver={data.handedOver && !page.error}
     mayChangeChild={data.mayChangeChild}
     childrenStay={data.childrenStay}
     language={data.language}

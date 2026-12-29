@@ -11,6 +11,8 @@
   interface Props {
     /** Whoever is signed in, on a page about their account. */
     person: { name: string; signsOut: boolean } | null;
+    /** Whether a child has a head's device in their hands, so that the bar leads nowhere. */
+    handedOver: boolean;
     /** Whether a child is on a device that a guardian approved, where another can go on (ADR-0049 §8). */
     mayChangeChild: boolean;
     /** Whether children use this device too, whom signing out leaves on it (ADR-0010 §7). */
@@ -23,8 +25,16 @@
     locale: string;
   }
   /** The bar at the top of every page (ADR-0048 §2). */
-  let { person, mayChangeChild, childrenStay, language, languageAction, offers, locale }: Props =
-    $props();
+  let {
+    person,
+    handedOver,
+    mayChangeChild,
+    childrenStay,
+    language,
+    languageAction,
+    offers,
+    locale,
+  }: Props = $props();
 
   const links = $derived([
     ...(mayChangeChild
@@ -44,9 +54,13 @@
 <!-- Above the page, which its open menu covers. -->
 <header data-bar class="relative z-20 border-b bg-card text-card-foreground print:hidden">
   <div class="mx-auto flex max-w-[62rem] items-center justify-between gap-4 px-4 py-1.5">
-    <a href={resolve('/')} class="flex min-h-11 min-w-0 items-center">
+    <svelte:element
+      this={handedOver ? 'div' : 'a'}
+      href={handedOver ? undefined : resolve('/')}
+      class="flex min-h-11 min-w-0 items-center"
+    >
       <Logo class="h-7 max-w-full" />
-    </a>
+    </svelte:element>
     {#if person}
       <BarMenu>
         {#snippet opener()}

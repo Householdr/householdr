@@ -6,6 +6,10 @@ import { openPage, openRoutes } from '#lib/server/open-routes.js';
 import { becomesOwn, becomesOwnNoMore } from '#lib/server/take-over.js';
 import type { LayoutServerLoad } from './$types';
 
+// A child without an account answers their first round on a head's device: nothing in the bar leads to
+// what is the head's (ADR-0007 §4).
+const handedOver = '/households/[household]/members/[member]/comparisons/play';
+
 // Pages get the request's flags with their data, their language, and the locale to write values in:
 // that language with the account's conventions (ADR-0008 §6). Components take what they need as
 // props (ADR-0015 §3, CODE-21).
@@ -24,9 +28,11 @@ export const load: LayoutServerLoad = async ({ cookies, locals, route }) => ({
     locals.session !== null &&
     route.id !== null &&
     route.id !== '/signed-in' &&
+    route.id !== handedOver &&
     !openRoutes.has(route.id)
       ? { name: locals.session.name, signsOut: !locals.session.managed }
       : null,
+  handedOver: route.id === handedOver,
   // The page to come back to in another language, where one can be chosen.
   languageFrom:
     locals.flags['choose-language'] && route.id !== null && openRoutes.has(route.id)

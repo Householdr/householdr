@@ -56,7 +56,7 @@ for (const javaScriptEnabled of [true, false]) {
 
       // By area, in the catalogue's order, after the questions about the home.
       const kitchen = page.getByRole('group', { name: 'Kitchen' });
-      await expect(page.getByRole('group')).toHaveText([
+      await expect(page.getByRole('main').getByRole('group')).toHaveText([
         /^What does your home have\?/,
         /^Kitchen/,
         /^Bathroom/,
