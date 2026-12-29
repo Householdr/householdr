@@ -7,7 +7,7 @@
   import { m } from '#lib/paraglide/messages.js';
 
   /**
-   * What was done in a week without being in its plan, such as a task of a later week done ahead:
+   * What was done in a week without being in its plan, a task of a later week done ahead or extra work:
    * who did it and on which day, never the time, and undoing it (ADR-0002 §4, clarification).
    */
   let {

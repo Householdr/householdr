@@ -15,7 +15,6 @@ const flags = {
   'access-keys': true,
   'choose-language': true,
   'choose-theme': true,
-  'plan-settings': true,
 };
 
 /** The pages of no household, and those that need no account's own state to show. */
@@ -108,6 +107,7 @@ for (const [language, locale] of [
     expect([...inStarted]).toContain('/households/…/members/…/comparisons/play');
     expect([...inStarted]).toContain('/households/…/approvals');
     expect([...inStarted]).toContain('/households/…/plan/ahead');
+    expect([...inStarted]).toContain('/households/…/plan/extra');
     expect([...inStarted]).toContain('/children/…/notifications');
     expect([...inStarted]).toContain('/children/…/delete');
     expect([...inStarted]).toContain('/children/…/birth-date');

@@ -531,11 +531,13 @@ export type ActivityAction =
   | 'household.language'
   | 'household.country'
   /**
-   * A head changed when plans are drafted and published (ADR-0006 §2) or how fast balances even out
-   * (ADR-0002 §3), never to what (ADR-0018 §5, clarification).
+   * A head changed when plans are drafted and published (ADR-0006 §2), how fast balances even out
+   * (ADR-0002 §3) or the day weeks start on (ADR-0006 §1), never to what (ADR-0018 §5,
+   * clarification).
    */
   | 'household.planTimes'
   | 'household.rebalance'
+  | 'household.weekStart'
   /** A head started the household, which ends setting it up (ADR-0007 §2 step 7, §3). */
   | 'household.started'
   /**
@@ -768,7 +770,7 @@ export const activityLog = pgTable(
       'activity_log_action',
       sql`${t.action} in ('household.name', 'household.timeZone', 'household.language',
         'household.country', 'household.planTimes', 'household.rebalance',
-        'household.started', 'completion.logged', 'completion.undone',
+        'household.weekStart', 'household.started', 'completion.logged', 'completion.undone',
         'completion.picked-up', 'share.changed', 'temporary-share.added',
         'temporary-share.removed', 'absence.added', 'absence.removed', 'unavailable.reported',
         'unavailable.ended', 'away.added', 'away.removed', 'member.removed', 'one-off.added',
@@ -1316,8 +1318,11 @@ export const occurrences = pgTable(
       .notNull()
       .references(() => households.id, { onDelete: 'cascade' }),
     taskId: uuid().notNull(),
-    /** Its schedule date, in the household's time zone. */
-    date: date().notNull(),
+    /**
+     * Its schedule date, in the household's time zone. None for extra work, which no schedule or plan
+     * has and is stored as it is done (ADR-0002 §4): so it never counts among a task's dates.
+     */
+    date: date(),
     windowStart: timestamp({ withTimezone: true }).notNull(),
     windowEnd: timestamp({ withTimezone: true }).notNull(),
     status: text().$type<OccurrenceStatus>().notNull().default('open'),
@@ -1377,6 +1382,7 @@ export const occurrences = pgTable(
     check('occurrences_window', sql`${t.windowStart} < ${t.windowEnd}`),
     check('occurrences_settled_reminders', sql`${t.settledReminders} <@ array['start', 'nudge']`),
     check('occurrences_status', sql`${t.status} in ('open', 'done', 'missed', 'away')`),
+    check('occurrences_extra', sql`${t.date} is not null or ${t.status} = 'done'`),
     // A closed one names the plan that closed it; an open or done one may name the plan that will.
     check(
       'occurrences_closed',
@@ -1384,6 +1390,9 @@ export const occurrences = pgTable(
     ),
   ],
 );
+
+/** The schedule date of an occurrence that can't be extra work, such as an open one or a plan's. */
+export const scheduleDate = sql<string>`${occurrences.date}`.mapWith(occurrences.date);
 
 /**
  * An occurrence in a plan (ADR-0001 §1, §7): given to a member, with the points it costs them and

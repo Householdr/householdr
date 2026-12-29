@@ -1,4 +1,4 @@
-import { assignments, occurrences, type Transaction } from '@householdr/db';
+import { assignments, occurrences, type Transaction, scheduleDate } from '@householdr/db';
 import { householdDate, occurrenceId, weekOccurrences } from '@householdr/domain';
 import { eq } from 'drizzle-orm';
 import { onlyMemberOf } from '../households/household-of-one';
@@ -24,7 +24,7 @@ export async function backInPlans(
   doneAt: Date,
 ) {
   const [row] = await tx
-    .select({ taskId: occurrences.taskId, date: occurrences.date, planned: assignments.id })
+    .select({ taskId: occurrences.taskId, date: scheduleDate, planned: assignments.id })
     .from(occurrences)
     .leftJoin(assignments, eq(assignments.occurrenceId, occurrences.id))
     .where(eq(occurrences.id, occurrence))

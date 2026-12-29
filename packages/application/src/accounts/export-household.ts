@@ -24,6 +24,7 @@ import {
   unavailabilities,
   type ActivityAction,
   type Transaction,
+  scheduleDate,
 } from '@householdr/db';
 import { can, householdDate, wholePoints, type TemplateKey } from '@householdr/domain';
 import { and, asc, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
@@ -80,6 +81,7 @@ const toNobody: ReadonlySet<ActivityAction> = new Set<ActivityAction>([
   'household.country',
   'household.planTimes',
   'household.rebalance',
+  'household.weekStart',
   'household.started',
   'away.added',
   'away.removed',
@@ -421,7 +423,7 @@ async function assignmentsOf(
       plan: plans.status,
       draftedAt: plans.draftedAt,
       task: namedBy(tasks),
-      date: occurrences.date,
+      date: scheduleDate,
       from: assignments.windowStart,
       until: assignments.windowEnd,
       points: assignments.cost,

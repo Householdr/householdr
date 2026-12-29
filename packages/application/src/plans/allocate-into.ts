@@ -6,6 +6,7 @@ import {
   occurrences,
   plans,
   type Transaction,
+  scheduleDate,
 } from '@householdr/db';
 import {
   allocate,
@@ -168,7 +169,7 @@ async function plannedIn(tx: Transaction, planId: string, timeZone: string) {
     .select({
       stored: occurrences.id,
       task: occurrences.taskId,
-      date: occurrences.date,
+      date: scheduleDate,
       windowStart: assignments.windowStart,
       windowEnd: assignments.windowEnd,
       memberId: assignments.memberId,

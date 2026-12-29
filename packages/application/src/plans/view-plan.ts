@@ -9,6 +9,7 @@ import {
   plans,
   tasks,
   type Transaction,
+  scheduleDate,
 } from '@householdr/db';
 import {
   can,
@@ -147,8 +148,8 @@ export interface WeekPlan {
    */
   joinedSince: { id: string; name: string }[];
   /**
-   * What was done in this week without being in its plan, such as a task of a later week done ahead,
-   * the latest day first (ADR-0002 §4, clarification).
+   * What was done in this week without being in its plan, a task of a later week done ahead or
+   * extra work, the latest day first (ADR-0002 §4, clarification).
    */
   alsoDone: AlsoDone[];
 }
@@ -157,8 +158,8 @@ export interface WeekPlan {
 interface AlsoDone {
   occurrence: string;
   task: TaskName;
-  /** The day of the time that was done. */
-  date: Temporal.PlainDate;
+  /** The day it was planned for; none for extra work. */
+  date: Temporal.PlainDate | null;
   completion: PlanCompletion;
 }
 
@@ -256,7 +257,7 @@ export async function viewPlan(context: HouseholdContext): Promise<ViewPlanResul
               windowEnd: assignments.windowEnd,
               occurrence: occurrences.id,
               status: occurrences.status,
-              date: occurrences.date,
+              date: scheduleDate,
               name: tasks.name,
               template: tasks.template,
               timing: tasks.timing,
@@ -436,7 +437,7 @@ export async function viewPlan(context: HouseholdContext): Promise<ViewPlanResul
                   {
                     occurrence,
                     task: taskNameOf(row),
-                    date: Temporal.PlainDate.from(date),
+                    date: date === null ? null : Temporal.PlainDate.from(date),
                     // The day is all that is told of it, whatever the task.
                     completion: { ...completion, at: null },
                   },

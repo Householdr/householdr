@@ -35,8 +35,9 @@ type UndoCompletionResult =
  * Undoing a completion that credits others is written to the activity log, once per member it
  * credited besides whoever undoes it (ADR-0018 §5). For a task counted from when it was last done,
  * the next one it brought gives way to it (ADR-0004 §8, clarification). One done ahead enters a plan
- * of its week that was made without it (ADR-0002 §4, clarification). With `onlyOwn`, for someone's own
- * tools, only one the actor did alone and logged themselves (ADR-0025 §1).
+ * of its week that was made without it, and extra work is gone (ADR-0002 §4, clarification). With
+ * `onlyOwn`, for someone's own tools, only one the actor did alone and logged themselves (ADR-0025
+ * §1).
  */
 export async function undoCompletion(
   context: HouseholdContext,
@@ -57,7 +58,7 @@ export async function undoCompletion(
     if (!found) return { ok: false, error: 'not-found' };
     // The occurrence first, as completing locks it, so an undo and a tap wait for each other.
     const [occurrence] = await tx
-      .select({ taskId: occurrences.taskId })
+      .select({ taskId: occurrences.taskId, date: occurrences.date })
       .from(occurrences)
       .where(eq(occurrences.id, found.occurrenceId))
       .for('update');
@@ -83,10 +84,11 @@ export async function undoCompletion(
     if (!may(inPlanWeek(completion, today))) return { ok: false, error: 'week-over' };
 
     await tx.delete(completions).where(eq(completions.id, parsed.output.completion));
-    await tx
-      .update(occurrences)
-      .set({ status: 'open' })
-      .where(eq(occurrences.id, found.occurrenceId));
+    // Extra work was never there to do, so nothing of it is left open.
+    const extra = occurrence.date === null;
+    const its = eq(occurrences.id, found.occurrenceId);
+    if (extra) await tx.delete(occurrences).where(its);
+    else await tx.update(occurrences).set({ status: 'open' }).where(its);
     const others = credited.filter((member) => member !== actor.id);
     if (others.length > 0) {
       const at = new Date(now.epochMilliseconds);
@@ -101,6 +103,7 @@ export async function undoCompletion(
       );
     }
     await announceChange(tx, 'completion', actor.id);
+    if (extra) return { ok: true };
     await planNextTime(
       tx,
       { householdId, planning, now, actor: actor.id },

@@ -109,7 +109,7 @@ for (const javaScriptEnabled of [true, false]) {
         await expect(list.getByRole('listitem')).toHaveCount(1);
         if (javaScriptEnabled) await expect(heading).toBeFocused();
         await list.getByRole('button', { name: /^Not done: Laundry, / }).click();
-        await expect(page.getByRole('status')).toHaveText('The task is open again.');
+        await expect(page.getByRole('status')).toHaveText('It no longer counts as done.');
         await expect(main).toContainText('Nothing is waiting for approval.');
         if (javaScriptEnabled) await expect(heading).toBeFocused();
 

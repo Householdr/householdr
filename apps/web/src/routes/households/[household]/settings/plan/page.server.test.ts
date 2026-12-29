@@ -1,4 +1,5 @@
 import { createHousehold, membership } from '@householdr/application';
+import { startWithTask } from '@householdr/application/testing';
 import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
 import { isActionFailure, isHttpError } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -40,7 +41,6 @@ const headOf = async () => {
   const member = await membership(test.context, accountId, created.householdId);
   if (!member) throw new Error('Not a member');
   return {
-    flags: { 'plan-settings': true },
     membership: { householdId: created.householdId, member: { ...member, twoFactor: true } },
   };
 };
@@ -70,13 +70,14 @@ describe('the page on how weeks are planned (ADR-0006 §2, ADR-0002 §3)', () =>
   it('shows a head the settings, and saves a change', async () => {
     const head = await headOf();
     expect(await opened(head)).toEqual({
-      settings: { draft: 48, publish: 12, rebalance: 'normal', version: 1 },
-      live: ['household'],
+      settings: { weekStart: 1, draft: 48, publish: 12, rebalance: 'normal', version: 1 },
+      oddWeek: null,
+      live: ['household', 'plan'],
     });
-    const wanted = { draft: '96', publish: '24', rebalance: 'slow', version: '1' };
+    const wanted = { weekStart: '7', draft: '96', publish: '24', rebalance: 'slow', version: '1' };
     expect(await saved(head, wanted)).toEqual({ saved: true });
     expect(await opened(head)).toMatchObject({
-      settings: { draft: 96, publish: 24, rebalance: 'slow', version: 2 },
+      settings: { weekStart: 7, draft: 96, publish: 24, rebalance: 'slow', version: 2 },
     });
   });
 
@@ -88,6 +89,13 @@ describe('the page on how weeks are planned (ADR-0006 §2, ADR-0002 §3)', () =>
     });
   });
 
+  it('says which week another start day lengthens or shortens (ADR-0006 §1)', async () => {
+    const head = await headOf();
+    await startWithTask({ ...test.context, ...head.membership }, 'week start');
+    expect(await saved(head, { ...form, weekStart: '4' })).toEqual({ saved: true });
+    expect(await opened(head)).toMatchObject({ oddWeek: { days: 10, fixed: false } });
+  });
+
   it('is forbidden to anyone but a head', async () => {
     const head = await headOf();
     const member = { ...head.membership.member, role: 'adult' };
@@ -96,15 +104,10 @@ describe('the page on how weeks are planned (ADR-0006 §2, ADR-0002 §3)', () =>
     expect(await saved(adult, form)).toBe(403);
   });
 
-  it('is not found while its flag is off, nor outside a household (CODE-20)', async () => {
-    const head = await headOf();
-    for (const locals of [
-      { ...head, flags: { 'plan-settings': false } },
-      { ...head, membership: null },
-    ]) {
-      expect(await opened(locals)).toBe(404);
-      expect(await saved(locals, form)).toBe(404);
-    }
+  it('is not found outside a household', async () => {
+    const outside = { membership: null };
+    expect(await opened(outside)).toBe(404);
+    expect(await saved(outside, form)).toBe(404);
   });
 
   it('keeps what was entered, and says which fields aren’t valid (UI-10)', async () => {

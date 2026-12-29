@@ -1558,15 +1558,23 @@
   "ahead.counts": "It counts this week, for whoever did it.",
   "ahead.no-plan": "There is no plan for this week, so no task can be marked done ahead now.",
   "ahead.none": "There is no task to do ahead now.",
-  "ahead.which": "Which task?",
+  "work.which": "Which task?",
   "ahead.time": "{task}: {day}",
   "ahead.which-hint": "Each with the day it is next planned for. A task that still has to be done this week isn’t in the list: mark it as done in the plan first.",
   "ahead.done": "It’s marked done. You find it under this week in the plan.",
-  "ahead.no-doers": "Tick who did the task.",
-  "ahead.already-done": "That task is done already, by {doers}.",
-  "ahead.not-for": "By the task’s settings, it isn’t for {names}.",
+  "work.no-doers": "Tick who did the task.",
+  "work.already-done": "That task is done already, by {doers}.",
+  "work.not-for": "By the task’s settings, it isn’t for {names}.",
   "ahead.not-next": "That task can’t be marked done ahead any more. The list shows what can be now.",
-  "ahead.back": "Back to the plan",
+  "work.back": "Back to the plan",
+  "extra.page-title": "Log extra work · Householdr",
+  "extra.title": "Log extra work",
+  "extra.intro": "Did you do a task once more than planned? Log it here. It counts this week, for whoever did it, and changes nothing in the plan.",
+  "extra.no-plan": "There is no plan for this week, so no extra work can be logged now.",
+  "extra.none": "There is no task to log extra work on.",
+  "extra.which-hint": "Is the task in this week’s plan and still to do? Mark it as done there.",
+  "extra.done": "It’s logged. You find it under this week in the plan.",
+  "extra.gone": "No extra work can be logged on that task any more. The list shows what is possible now.",
   "plan.also-done": "Also done",
   "plan.also-undone": "It’s undone.",
   "plan.also-not-undone": "It was undone already, or its week is over.",
@@ -2497,9 +2505,9 @@
   "approvals.approve-label": "Approve: {task}, {day}",
   "approvals.not-done": "Not done",
   "approvals.not-done-label": "Not done: {task}, {day}",
-  "approvals.not-done-hint": "“Not done” makes the task open again. It’s there until the end of the task’s week.",
+  "approvals.not-done-hint": "With “Not done”, it no longer counts as done. You can do that until the end of the week.",
   "approvals.approved": "Approved. It counts now.",
-  "approvals.reopened": "The task is open again.",
+  "approvals.reopened": "It no longer counts as done.",
   "approvals.children": "Which children",
   "approvals.no-children": "There are no children in the household.",
   "approvals.turn-off-hint": "Turning approval off for a child also approves what’s waiting for them.",
@@ -2943,5 +2951,19 @@
   "security.sign-out-others-keys": "This also ends your access keys.",
   "security.confirm-intro-key": "Making an access key asks for a sign-in in the last 10 minutes. Confirm it’s you here, then go back to your access keys.",
   "security.confirmed-key": "Confirmed. For the next 10 minutes, you can make an access key without confirming again.",
-  "leave.keys": "You have an access key for your own tools. This household’s tasks go from it, but whoever has the key keeps seeing your tasks in your other households, and in ones you join later. You can end it on the security page."
+  "leave.keys": "You have an access key for your own tools. This household’s tasks go from it, but whoever has the key keeps seeing your tasks in your other households, and in ones you join later. You can end it on the security page.",
+  "activity.household-week-start": [
+    {
+      "declarations": ["input who", "input actor"],
+      "selectors": ["who"],
+      "match": {
+        "who=you": "You changed the day the household’s weeks start on.",
+        "who=*": "{actor} changed the day the household’s weeks start on."
+      }
+    }
+  ],
+  "plan-settings.week-start-hint": "Another day makes one of the coming weeks 4 to 10 days long. This week stays as it is.",
+  "plan-settings.odd-week": "The week of {week} has {days} days, so that weeks can start on this day from then on.",
+  "plan-settings.week-start-fixed": "Weeks start on {day}. The week of {week} has {days} days to get there. You can change this day again from {from}, once that week is over.",
+  "plan-settings.invalid-week-start": "The day weeks start on can’t change until the week with another length is over."
 }

@@ -6,6 +6,7 @@ import {
   plans,
   tasks,
   type Transaction,
+  scheduleDate,
 } from '@householdr/db';
 import {
   can,
@@ -14,7 +15,7 @@ import {
   type PlannedOccurrence,
   type PlanTask,
 } from '@householdr/domain';
-import { and, eq, gt, gte, inArray, or } from 'drizzle-orm';
+import { and, eq, gt, gte, inArray, isNotNull, or } from 'drizzle-orm';
 import * as v from 'valibot';
 import type { HouseholdContext } from '../households/context';
 import { byShownName, isCurrentMember, type Named } from '../households/former-members';
@@ -59,7 +60,7 @@ async function timesAhead(tx: Transaction, planning: Planning, now: Temporal.Ins
       member: assignments.memberId,
       cost: assignments.cost,
       taskId: occurrences.taskId,
-      date: occurrences.date,
+      date: scheduleDate,
       windowStart: occurrences.windowStart,
       windowEnd: occurrences.windowEnd,
     })
@@ -81,12 +82,22 @@ async function timesAhead(tx: Transaction, planning: Planning, now: Temporal.Ins
   // What a plan has or had, or was done, of the weeks still to come.
   const weekEnd = week.end.toZonedDateTime({ timeZone: calendar.timeZone });
   const stored = await tx
-    .select({ taskId: occurrences.taskId, date: occurrences.date })
+    .select({ taskId: occurrences.taskId, date: scheduleDate })
     .from(occurrences)
     .where(
-      or(
-        gte(occurrences.date, week.end.toString()),
-        gt(occurrences.windowEnd, new Date(weekEnd.epochMilliseconds)),
+      and(
+        // Extra work has none, and is no occurrence of any week.
+        isNotNull(occurrences.date),
+        or(
+          gte(occurrences.date, week.end.toString()),
+          gt(occurrences.windowEnd, new Date(weekEnd.epochMilliseconds)),
+          // One that floated, done before a change of start day moved the end of its window
+          // (ADR-0006 §1): as far back as `nextAhead` looks.
+          and(
+            eq(occurrences.status, 'done'),
+            gte(occurrences.date, week.start.subtract({ years: 1 }).toString()),
+          ),
+        ),
       ),
     );
   const taken = Map.groupBy(stored, (row) => row.taskId);
@@ -239,7 +250,7 @@ export async function completeAhead(
         planId,
         assigned: time.assigned,
         doers,
-        ahead: true,
+        beside: true,
       },
     );
     // Nothing keeps one that nobody did and no plan has.

@@ -93,6 +93,7 @@ export { name as nameField } from './households/name';
 export {
   changePlanSettings,
   planSettings,
+  type OddWeek,
   type PlanSettings,
   type PlanSettingsField,
 } from './households/plan-settings';
@@ -148,6 +149,7 @@ export {
 export { approveCompletion, setApproval } from './completions/approval';
 export { viewApprovals } from './completions/view-approvals';
 export { completeAhead, viewAhead } from './completions/complete-ahead';
+export { logExtra, viewExtra } from './completions/log-extra';
 export { completeOccurrence } from './completions/complete-occurrence';
 export { undoCompletion } from './completions/undo-completion';
 export { livesAlone } from './households/household-of-one';
