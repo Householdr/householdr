@@ -2969,9 +2969,9 @@
   "plan-settings.odd-week": "De week van {week} heeft {days} dagen, zodat de weken daarna op deze dag kunnen beginnen.",
   "plan-settings.week-start-fixed": "Weken beginnen op {day}. De week van {week} heeft daarvoor {days} dagen. Je kunt deze dag opnieuw wijzigen vanaf {from}, als die week voorbij is.",
   "plan-settings.invalid-week-start": "De dag waarop weken beginnen kan pas opnieuw wijzigen als de week met een andere lengte voorbij is.",
-  "way-in.password-instead": "Liever een wachtwoord",
-  "way-in.passkey-instead": "Liever een passkey",
+  "way-in.password-instead": "Liever een wachtwoord gebruiken",
+  "way-in.passkey-instead": "Liever een passkey gebruiken",
   "way-in.password-intro": "Je logt in met je e-mailadres en een wachtwoord.",
   "way-in.password": "Kies een wachtwoord",
-  "way-in.no-script": "In deze browser staat JavaScript uit, en een passkey heeft dat nodig. Kies daarom een wachtwoord. Een passkey kun je later toevoegen, op de beveiligingspagina."
+  "way-in.no-script": "JavaScript staat uit in deze browser, en een passkey werkt alleen met JavaScript. Kies daarom een wachtwoord. Je kunt later een passkey toevoegen op de beveiligingspagina."
 }

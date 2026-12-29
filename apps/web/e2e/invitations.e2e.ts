@@ -586,7 +586,7 @@ test('the password fits in Dutch too', async ({ page, browser, accounts, account
   await invitee.getByRole('button', { name: 'Nederlands' }).click();
   await expect(invitee.locator('html')).toHaveAttribute('lang', 'nl');
   await invitee.goto('/invitation');
-  await invitee.getByRole('button', { name: 'Liever een wachtwoord' }).click();
+  await invitee.getByRole('button', { name: 'Liever een wachtwoord gebruiken' }).click();
   await expect(invitee.getByLabel('Kies een wachtwoord')).toBeFocused();
   await expectAccessible(invitee, 'a password instead, in Dutch');
   await expectFits(invitee);
