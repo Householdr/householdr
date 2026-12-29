@@ -11,7 +11,7 @@ import { can } from '@householdr/domain';
 import { and, asc, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
 import * as v from 'valibot';
 import { canForGuarded } from '../accounts/account';
-import { guardiansOf } from '../accounts/take-over';
+import { guardiansOf, reportTooYoung } from '../accounts/take-over';
 import { planningOf } from '../plans/planning';
 import {
   giveAccount,
@@ -170,6 +170,8 @@ export async function linkManagedAccount(
       .insert(profileGuardians)
       .values(guardians.map((accountId) => ({ householdId, memberId: member, accountId })))
       .onConflictDoNothing();
+    // They may be taking it over, and not have the consent age here (ADR-0043 §5).
+    await reportTooYoung(tx, clock, child);
     return { ok: true };
   });
 }
