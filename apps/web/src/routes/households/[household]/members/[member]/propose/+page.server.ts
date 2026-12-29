@@ -19,8 +19,7 @@ export const actions = {
     const result = await proposeHead(await signInContext(locals), {
       member: params.member,
     });
-    if (result.ok)
-      redirect(303, `/households/${params.household}/members/${params.member}?proposed`);
+    if (result.ok) redirect(303, `/households/${params.household}/members/${params.member}`);
     if (result.error === 'not-found') error(404);
     if (result.error === 'not-allowed') error(403);
     // An old sign-in: the page asks to confirm it is them first (ADR-0010 §6).

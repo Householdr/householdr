@@ -49,7 +49,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page).toHaveTitle('Propose Alex as head · Ash Lane · Householdr');
       if (javaScriptEnabled) await expectAccessible(page, 'proposing');
       await page.getByRole('button', { name: 'Ask Alex' }).click();
-      await expect(page).toHaveURL(new RegExp(`/households/${id}/members/[^/]+\\?proposed$`));
+      await expect(page).toHaveURL(new RegExp(`/households/${id}/members/[^/]+$`));
       await expect(page.getByText('Asked to become head. Waiting for their answer.')).toBeVisible();
       if (javaScriptEnabled) await expectAccessible(page, 'asked');
 

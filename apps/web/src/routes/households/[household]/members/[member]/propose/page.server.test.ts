@@ -168,7 +168,7 @@ describe('asking a member to become head (ADR-0010 §3)', () => {
     expect(await page(locals, sam)).toEqual({ household: 'Ash Lane', name: 'Sam', confirm: false });
     expect(await ask(locals, householdId, sam)).toEqual({
       status: 303,
-      location: `/households/${householdId}/members/${sam}?proposed`,
+      location: `/households/${householdId}/members/${sam}`,
     });
     const { askedAsHead } = await householdPage(samsLocals);
     if (!askedAsHead) throw new Error('Not asked');

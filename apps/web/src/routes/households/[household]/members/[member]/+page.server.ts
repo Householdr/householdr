@@ -47,9 +47,7 @@ export const load = (async ({ locals, params, url }) => {
     removable: member.removable,
     // What the page about their account offers (ADR-0010 §5, §8).
     account: member.unlinkable ? { invitable: invitableAgain } : null,
-    // Right after a head asked them to become head (ADR-0010 §3), unlinked their account (§5), or
-    // linked one (§9).
-    proposed: url.searchParams.has('proposed'),
+    // Right after a head unlinked their account (ADR-0010 §5), or linked one (§9).
     unlinked: url.searchParams.has('unlinked'),
     linked: url.searchParams.has('linked'),
   };
