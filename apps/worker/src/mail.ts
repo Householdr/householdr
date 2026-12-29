@@ -73,6 +73,9 @@ function page(subject: string, blocks: Block[], locale: Locale, footer: Block[])
   const lang = escape(locale);
   const [first] = blocks;
   const action = blocks.find((block) => typeof block === 'object' && 'link' in block);
+  // An e-mail someone can turn off has a footer, and its button only opens a page of the app. The
+  // others' links can hold a token, or lead out of the app: their address stands below in words.
+  const inWords = footer.length > 0 ? null : m['email.link-in-words']({}, { locale });
   return [
     '<!doctype html>',
     `<html lang="${lang}">`,
@@ -97,7 +100,7 @@ function page(subject: string, blocks: Block[], locale: Locale, footer: Block[])
     '</td></tr>',
     `<tr><td align="left" ${painted(`padding:24px 24px 8px;border-radius:12px;${font}`, { colour: 'text', background: 'card' })}>`,
     `<h1 ${painted(`margin:0 0 16px;font-size:20px;line-height:28px;font-weight:700;${breaks}`, { colour: 'text' })}>${escape(subject)}</h1>`,
-    ...blocks.map((block) => (block === action ? button(block, locale) : asHtml(block, bodyText))),
+    ...blocks.map((block) => (block === action ? button(block, inWords) : asHtml(block, bodyText))),
     '</td></tr>',
     ...(footer.length > 0
       ? [
@@ -129,14 +132,21 @@ function asHtml(block: Block, style: string) {
 const anchor = ({ text, link }: { text: string; link: string }) =>
   `<a href="${escape(link)}" ${painted('text-decoration:underline', { colour: 'link' })}>${escape(text)}</a>`;
 
-/** What the e-mail asks to do: a button, with its address in words below for whoever can't use it. */
-function button({ text, link }: { text: string; link: string }, locale: Locale) {
+/**
+ * What the e-mail asks to do: a button. With `inWords`, its address is below, after those words, for
+ * whoever can't use it.
+ */
+function button({ text, link }: { text: string; link: string }, inWords: string | null) {
   return [
     '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px"><tr>',
     `<td align="center" ${painted('border-radius:8px;mso-padding-alt:12px 24px', { background: 'button' })}>`,
     `<a href="${escape(link)}" ${painted('display:inline-block;padding:12px 24px;font-size:16px;line-height:24px;font-weight:700;text-decoration:none', { colour: 'button-text' })}>${escape(text)}</a>`,
     '</td></tr></table>',
-    `<p ${painted(`${smallText};margin-bottom:16px`, { colour: 'muted' })}>${escape(m['email.link-in-words']({}, { locale }))}<br>${anchor({ text: link, link })}</p>`,
+    ...(inWords === null
+      ? []
+      : [
+          `<p ${painted(`${smallText};margin-bottom:16px`, { colour: 'muted' })}>${escape(inWords)}<br>${anchor({ text: link, link })}</p>`,
+        ]),
   ].join('\n');
 }
 

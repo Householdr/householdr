@@ -53,8 +53,6 @@ describe('every e-mail (ADR-0014 §6)', () => {
       'Dishes',
       'Bins',
       'Confirm',
-      'If the button doesn’t work, use this link:',
-      link,
       'See more',
       'It works for 24 hours.',
       'You chose e-mail.',
@@ -63,10 +61,26 @@ describe('every e-mail (ADR-0014 §6)', () => {
     expect(html.match(/<h1/g)).toHaveLength(1);
   });
 
-  it('makes a button of the first link only, with its address in words below', () => {
+  it('writes the button’s address below it when nobody can turn the e-mail off', () => {
+    const needed = mail('robin@example.org', 'Confirm it', blocks, 'en').html;
+    expect(shown(needed)).toEqual([
+      'Householdr',
+      'Confirm it',
+      'Someone started an account.',
+      'Dishes',
+      'Bins',
+      'Confirm',
+      'If the button doesn’t work, use this link:',
+      link,
+      'See more',
+      'It works for 24 hours.',
+    ]);
+    expect(linksIn(needed)).toContainEqual({ text: link, link });
+  });
+
+  it('has each link once in one with a footer, and no button without a link', () => {
     expect(linksIn(html)).toEqual([
       { text: 'Confirm', link },
-      { text: link, link },
       { text: 'See more', link: 'https://householdr.example.org/more' },
       {
         text: 'Stop these e-mails',

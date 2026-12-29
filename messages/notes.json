@@ -3227,7 +3227,7 @@
     "needsReview": ["nl"]
   },
   "email.link-in-words": {
-    "note": "In every e-mail with a button: under it, above the button's address written out, for whoever can't use the button (ADR-0014 §6).",
+    "note": "In an e-mail with a button that nobody can turn off: under the button, above its address written out, for whoever can't use it (ADR-0014 §6).",
     "needsReview": ["nl"]
   },
   "email.summary.intro": {
