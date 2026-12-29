@@ -18,7 +18,7 @@ const flags = {
   'child-approval': true,
   'children-accounts': true,
   'calendar-address': true,
-  'access-keys': false,
+  'access-keys': true,
   'choose-language': true,
   'choose-theme': true,
   'plan-settings': true,

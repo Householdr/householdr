@@ -2887,16 +2887,6 @@
       }
     }
   ],
-  "activity.household-week-start": [
-    {
-      "declarations": ["input who", "input actor"],
-      "selectors": ["who"],
-      "match": {
-        "who=you": "You changed the day the household’s weeks start on.",
-        "who=*": "{actor} changed the day the household’s weeks start on."
-      }
-    }
-  ],
   "plan-settings.page-title": "Planning the week · Householdr",
   "plan-settings.title": "Planning the week",
   "plan-settings.draft": "When heads can see the draft",
@@ -2915,6 +2905,55 @@
   "plan-settings.invalid-publish": "Choose when everyone sees the plan.",
   "plan-settings.invalid-rebalance": "Choose how fast balances even out.",
   "plan-settings.back": "Back to the settings",
+  "access-keys.title": "Access keys",
+  "access-keys.intro": "Let another tool read your own tasks, such as a screen in your kitchen or an AI assistant. You make a key here and paste it in that tool. It then gets your tasks of this week and the next, from every household you’re in.",
+  "access-keys.addresses": "Paste one of these addresses in your tool, with the key:",
+  "access-keys.assistant": "For an AI assistant that can connect to an MCP server you add yourself, with a key (a “bearer token”)",
+  "access-keys.other-tool": "For another tool",
+  "access-keys.docs": "How to connect a tool (in English, opens in a new tab)",
+  "access-keys.ends": "A key works for a year at most. It ends sooner if you change your password, turn on two-factor authentication, get back into your account without your password, or sign out all other devices at once, and if your account is suspended. Signing out one device doesn’t end it. A new password doesn’t sign out your other devices: to stop someone who is still signed in on one, sign out all other devices.",
+  "access-keys.reads": "It can read your tasks.",
+  "access-keys.marks": "It can read your tasks, mark them as done and undo that.",
+  "access-keys.works": "Made on {day}. Works until {until}.",
+  "access-keys.end": "End this key",
+  "access-keys.ended": "The key has ended. You can remove it from your tool too.",
+  "access-keys.new": "Your new key",
+  "access-keys.new-help": "Copy it now: it’s shown only this once. Paste it in your tool, and give it to nobody else.",
+  "access-keys.copy": "Copy the key",
+  "access-keys.copied": "The key is copied.",
+  "access-keys.make": "Make a key",
+  "access-keys.agree-tools": "Whoever has this key can read your tasks. If you choose so below, they can also mark them as done and undo that. The tool you put it in, and the company behind it, can read your tasks and may store them. That can be an AI company. It may be outside Europe, such as in the United States, where your data may be less well protected. We have no contract with it.",
+  "access-keys.agree-assistants": "An AI assistant acts on what it reads, also on task names that others in your household typed. It can get things wrong, so check what it did. Use a key only in a tool of your own. In a work account, everyone there may be able to use it.",
+  "access-keys.agree": "If you press the button, you agree to this. You can end the key here at any time.",
+  "access-keys.name": "Name of the tool",
+  "access-keys.name-help": "Such as “Kitchen screen”, so you know later which key is which.",
+  "access-keys.may-mark": "The tool may also mark my tasks as done and undo that",
+  "access-keys.may-mark-help": "Without this, it can only read them.",
+  "access-keys.submit": "I agree, make a key",
+  "access-keys.failed": "No key was made",
+  "access-keys.invalid": "Type a name of at most 50 characters.",
+  "access-keys.later": "You made several keys in a short time. Try again later.",
+  "access-keys.full": "You have {count} keys, as many as you can have. End one to make another.",
+  "access-keys.notice": "A new access key",
+  "access-keys.notice-reads": "There’s a new access key in your account: “{name}”. It can read your tasks.",
+  "access-keys.notice-marks": "There’s a new access key in your account: “{name}”. It can read your tasks, mark them as done and undo that.",
+  "access-keys.notice-not-you": "Wasn’t it you? Then end it on the security page.",
+  "access-keys.notice-link": "Go to your access keys",
+  "access-keys.notice-seen": "OK, I’ve seen it",
+  "security.sign-out-others-keys": "This also ends your access keys.",
+  "security.confirm-intro-key": "Making an access key asks for a sign-in in the last 10 minutes. Confirm it’s you here, then go back to your access keys.",
+  "security.confirmed-key": "Confirmed. For the next 10 minutes, you can make an access key without confirming again.",
+  "leave.keys": "You have an access key for your own tools. This household’s tasks go from it, but whoever has the key keeps seeing your tasks in your other households, and in ones you join later. You can end it on the security page.",
+  "activity.household-week-start": [
+    {
+      "declarations": ["input who", "input actor"],
+      "selectors": ["who"],
+      "match": {
+        "who=you": "You changed the day the household’s weeks start on.",
+        "who=*": "{actor} changed the day the household’s weeks start on."
+      }
+    }
+  ],
   "plan-settings.week-start-hint": "Another day makes one of the coming weeks 4 to 10 days long. This week stays as it is.",
   "plan-settings.odd-week": "The week of {week} has {days} days, so that weeks can start on this day from then on.",
   "plan-settings.week-start-fixed": "Weeks start on {day}. The week of {week} has {days} days to get there. You can change this day again from {from}, once that week is over.",

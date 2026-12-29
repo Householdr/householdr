@@ -32,6 +32,7 @@
     "@householdr/auth": "workspace:*",
     "@householdr/domain": "workspace:*",
     "@inlang/paraglide-js": "catalog:",
+    "@modelcontextprotocol/server": "catalog:",
     "@playwright/test": "catalog:",
     "@sveltejs/adapter-node": "catalog:",
     "@sveltejs/kit": "catalog:",
