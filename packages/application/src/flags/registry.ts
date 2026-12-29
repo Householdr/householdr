@@ -105,13 +105,6 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
-  'unassign-in-draft': {
-    kind: 'release',
-    description:
-      'A head takes a task of a draft plan away from everyone, with the form that moves it (ADR-0006 §2).',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
   'choose-language': {
     kind: 'release',
     description:
