@@ -206,7 +206,7 @@ const menuAtEnd = (page: Page, atEnd: boolean) =>
 
 /**
  * The links on `page` that are lower than 44 px (UI-8). One within a sentence is left out, as it is
- * as high as its line (WCAG 2.5.8).
+ * as high as its line (WCAG 2.5.8). One that covers a row with its `::after` is as high as that.
  */
 export const lowLinks = (page: Page) =>
   page.locator('a').evaluateAll((all) =>
@@ -214,7 +214,12 @@ export const lowLinks = (page: Page) =>
       .filter((link) => {
         const beside = [...(link.parentNode?.childNodes ?? [])];
         const inSentence = beside.some((node) => node instanceof Text && node.data.trim() !== '');
-        return !inSentence && link.checkVisibility() && link.getBoundingClientRect().height < 44;
+        const cover = getComputedStyle(link, '::after');
+        const height = Math.max(
+          link.getBoundingClientRect().height,
+          cover.position === 'absolute' ? parseFloat(cover.height) || 0 : 0,
+        );
+        return !inSentence && link.checkVisibility() && height < 44;
       })
       .map((link) => link.textContent.trim()),
   );
