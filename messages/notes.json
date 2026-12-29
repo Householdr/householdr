@@ -5002,10 +5002,6 @@
     "note": "Link to the e-mail address section of the security page, when the link no longer works or the address got an account: where to ask for a new link. Like the unsubscribe page's link to its settings.",
     "needsReview": ["nl"]
   },
-  "account.change-email": {
-    "note": "Link on the account page, next to the address, to the security page's e-mail address section.",
-    "needsReview": ["nl"]
-  },
   "profile.page-title": {
     "note": "Browser tab title of the page where a head corrects the profile of {name}, a member of the household {household} (ADR-0012 §6).",
     "needsReview": ["nl"]
@@ -9068,6 +9064,70 @@
   },
   "way-in.later": {
     "note": "When creating an account with a password was tried too often from one link.",
+    "needsReview": ["nl"]
+  },
+  "account.culture-title": {
+    "note": "Heading of the page where the account's language and country are chosen, and the row on the account page that leads there.",
+    "needsReview": ["nl"]
+  },
+  "account.culture-page-title": {
+    "note": "Browser title of that page.",
+    "needsReview": ["nl"]
+  },
+  "account.culture-now": {
+    "note": "Second line of that row: what they are now, such as “English, Belgium”.",
+    "needsReview": ["nl"]
+  },
+  "account.security-detail": {
+    "note": "Second line of the row on the account page that leads to the security page.",
+    "needsReview": ["nl"]
+  },
+  "account.data-detail": {
+    "note": "Second line of the row “Your data” on the account page, which opens.",
+    "needsReview": ["nl"]
+  },
+  "account.data-detail-preparing": {
+    "note": "The same line while the copy is being made.",
+    "needsReview": ["nl"]
+  },
+  "account.data-detail-ready": {
+    "note": "The same line once the copy can be downloaded.",
+    "needsReview": ["nl"]
+  },
+  "account.former-page-title": {
+    "note": "Browser title of the page with the households the account has left.",
+    "needsReview": ["nl"]
+  },
+  "account.former-none": {
+    "note": "On that page, when there is nothing to choose, such as once those households were deleted.",
+    "needsReview": ["nl"]
+  },
+  "own-calendar.page-title": {
+    "note": "Browser title of the page about the private address of someone’s own calendar.",
+    "needsReview": ["nl"]
+  },
+  "own-calendar.none": {
+    "note": "Second line of the row “Your calendar” on the account page.",
+    "needsReview": ["nl"]
+  },
+  "own-calendar.made": {
+    "note": "The same line when there is an address. {day} is a date, such as 9 October.",
+    "needsReview": ["nl"]
+  },
+  "privacy.row": {
+    "note": "Row on the account page; its second line says that it opens in a new tab.",
+    "needsReview": ["nl"]
+  },
+  "accessibility.row": {
+    "note": "Row on the account page; its second line says that it opens in a new tab.",
+    "needsReview": ["nl"]
+  },
+  "link.new-tab": {
+    "note": "Second line of a row that leads to another site.",
+    "needsReview": ["nl"]
+  },
+  "account.former-count": {
+    "note": "Second line of the row “Households you were in before” on the account page.",
     "needsReview": ["nl"]
   }
 }

@@ -34,6 +34,8 @@ for (const javaScriptEnabled of [true, false]) {
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
       await signIn(page, account, `/households/${id}`);
       await page.goto('/account');
+      await page.getByRole('link', { name: 'Language and country English, Belgium' }).click();
+      await expect(page).toHaveURL('/account/language');
       await expect(page.locator('html')).toHaveAttribute('lang', 'en');
       await expect(page.getByLabel('Country')).toHaveValue('BE');
       if (javaScriptEnabled) await expectAccessible(page, 'choosing a language');
@@ -46,12 +48,15 @@ for (const javaScriptEnabled of [true, false]) {
       await page.getByRole('button', { name: 'Save your language and country' }).click();
 
       await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
-      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Je account');
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Taal en land');
       await expect(page.getByRole('status')).toHaveText('Je taal en land zijn bewaard.');
       await expect(page.getByLabel('Land', { exact: true })).toHaveValue('NL');
-      if (javaScriptEnabled) await expectAccessible(page, 'the account page in Dutch');
+      if (javaScriptEnabled) await expectAccessible(page, 'the page in Dutch');
       // What the page's own scripts write is in Dutch too.
-      await page.getByRole('link', { name: 'Terug naar je huishoudens' }).click();
+      await page.getByRole('link', { name: 'Je account' }).click();
+      await expect(
+        page.getByRole('link', { name: 'Taal en land Nederlands, Nederland' }),
+      ).toBeVisible();
       await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
 
       await (await openBarMenu(page)).getByRole('button', { name: 'Uitloggen' }).click();
@@ -112,7 +117,7 @@ for (const javaScriptEnabled of [true, false]) {
       await signIn(page, account, '/');
       await page.goto('/households/new');
       await expect(page.getByLabel('Household language')).toHaveValue('en');
-      await page.goto('/account');
+      await page.goto('/account/language');
       await page.getByLabel('Your language').selectOption({ label: 'Nederlands' });
       await page.getByRole('button', { name: 'Save your language and country' }).click();
       await expect(page.locator('html')).toHaveAttribute('lang', 'nl');

@@ -52,7 +52,7 @@
       ? [{ href: resolve('/how-it-works'), text: m['how-it-works.link'](), icon: question }]
       : []),
     ...(offers.languages
-      ? [{ href: resolve('/account#culture-title'), text: m['language.title'](), icon: translate }]
+      ? [{ href: resolve('/account/language'), text: m['language.title'](), icon: translate }]
       : []),
   ]);
   const opens = 'flex min-h-11 min-w-11 items-center justify-center rounded-md';

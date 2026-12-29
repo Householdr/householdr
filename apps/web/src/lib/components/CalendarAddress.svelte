@@ -7,11 +7,11 @@
   import { Label } from '#lib/components/ui/label/index.js';
   import { enhance } from '#lib/enhance.js';
   import { useCopy } from '#lib/hooks/use-copy.svelte.js';
-  import { dayText } from '#lib/intl.js';
+  import { nearDays } from '#lib/intl.js';
   import { m } from '#lib/paraglide/messages.js';
 
   /**
-   * The private address of the member's own calendar, on the account page (ADR-0041): what it does
+   * The private address of the member's own calendar (ADR-0041): what it does
    * before there is one, the address itself just this once, and ending it.
    */
   let {
@@ -24,15 +24,14 @@
     /** While making one waits after a recovery with a code (ADR-0030 §2). */
     waitDays: number | null;
     locale: string;
-    /** What the last form of this part came to. */
+    /** What the last form came to. */
     sent: { address?: string; ended?: boolean; later?: boolean } | undefined;
   } = $props();
 
   const clipboard = useCopy();
 </script>
 
-<Card as="section" aria-labelledby="calendar-title">
-  <h2 id="calendar-title" class="text-lg font-semibold">{m['own-calendar.title']()}</h2>
+<Card>
   <!-- A new summary for every attempt, so it takes the focus again. -->
   {#key sent}
     {#if sent?.later}
@@ -60,7 +59,11 @@
         {m['own-calendar.address-help']()}
       </p>
       {#if clipboard.supported}
-        <Button type="button" onclick={() => clipboard.copy(sent.address ?? '')}>
+        <Button
+          type="button"
+          class="wide-on-phone"
+          onclick={() => clipboard.copy(sent.address ?? '')}
+        >
           {m['own-calendar.copy']()}
         </Button>
       {/if}
@@ -71,9 +74,11 @@
   {/if}
 
   {#if calendar.madeOn}
-    <p>{m['own-calendar.since']({ day: dayText(calendar.madeOn, locale) })}</p>
-    <form method="POST" action="?/endCalendar" use:enhance class="flex flex-col">
-      <Button type="submit" variant="outline">{m['own-calendar.end']()}</Button>
+    <p>{m['own-calendar.since']({ day: nearDays({ first: calendar.madeOn }, locale) })}</p>
+    <form method="POST" action="?/end" use:enhance class="flex flex-col">
+      <Button type="submit" variant="outline" class="wide-on-phone">
+        {m['own-calendar.end']()}
+      </Button>
     </form>
   {/if}
 
@@ -89,7 +94,7 @@
       {m['remove.confirm-link']()}
     </a>
   {:else}
-    <form method="POST" action="?/makeCalendar" use:enhance class="flex flex-col gap-2">
+    <form method="POST" action="?/make" use:enhance class="flex flex-col gap-2">
       <!-- Before the button, whole, as whoever presses it agrees to it (ADR-0041 §3). -->
       <p id="calendar-agree">{m['own-calendar.agree']()}</p>
       {#if calendar.madeOn}
@@ -100,6 +105,7 @@
       <Button
         type="submit"
         variant="outline"
+        class="wide-on-phone"
         aria-describedby={calendar.madeOn ? 'calendar-agree calendar-again' : 'calendar-agree'}
       >
         {calendar.madeOn ? m['own-calendar.again']() : m['own-calendar.make']()}

@@ -1772,7 +1772,6 @@
   "change-email.other-account": "This link is for another account than the one you’re signed in to, so nothing changed. Sign in to that account, then open the link again.",
   "change-email.continue": "Continue to Householdr",
   "change-email.settings": "E-mail address settings",
-  "account.change-email": "Change your e-mail address",
   "profile.page-title": "Correct {name} · {household} · Householdr",
   "profile.own-page-title": "Your name in {household} · Householdr",
   "profile.title": "Correct {name}’s profile",
@@ -3098,5 +3097,30 @@
   "way-in.password-intro": "You’ll sign in with your e-mail address and a password.",
   "way-in.password": "Choose a password",
   "way-in.no-script": "This browser has JavaScript turned off, and a passkey needs it. So choose a password. You can add a passkey later, on the security page.",
-  "way-in.later": "You tried this many times in a short time. Try again later."
+  "way-in.later": "You tried this many times in a short time. Try again later.",
+  "account.culture-title": "Language and country",
+  "account.culture-page-title": "Language and country · Householdr",
+  "account.culture-now": "{language}, {country}",
+  "account.security-detail": "How you sign in, and your devices",
+  "account.data-detail": "Get a copy of everything we keep about you",
+  "account.data-detail-preparing": "Your copy is being made",
+  "account.data-detail-ready": "Your copy is ready to download",
+  "account.former-page-title": "Households you were in before · Householdr",
+  "account.former-none": "No household that you left shows you in its history any more.",
+  "own-calendar.page-title": "Your calendar · Householdr",
+  "own-calendar.none": "No address yet",
+  "own-calendar.made": "Address made on {day}",
+  "privacy.row": "Read the privacy policy",
+  "accessibility.row": "Read the accessibility statement",
+  "link.new-tab": "Opens in a new tab",
+  "account.former-count": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} household",
+        "countPlural=other": "{count} households"
+      }
+    }
+  ]
 }

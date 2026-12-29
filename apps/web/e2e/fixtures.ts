@@ -232,6 +232,17 @@ async function withColorScheme(page: Page, colorScheme: 'light' | 'dark') {
   });
 }
 
+/** The row of a list on `page` that opens in place, by its heading, opened if it wasn't. */
+export async function openRow(page: Page, name: string) {
+  const row = page
+    .getByRole('listitem')
+    .filter({ has: page.getByRole('heading', { name, exact: true }) });
+  const details = row.locator('details');
+  if ((await details.getAttribute('open')) === null) await row.locator('summary').click();
+  await expect(details).toHaveAttribute('open');
+  return row;
+}
+
 /** Forces flags on or off for the requests of `context`, as only the test build allows (ADR-0015 §10). */
 export async function forceFlags(
   context: BrowserContext,
