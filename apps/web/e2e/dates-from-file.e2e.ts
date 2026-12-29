@@ -41,7 +41,7 @@ async function openTask(page: Page, household: string) {
   await expect(page.getByRole('link', { name: 'calendar file' })).toHaveCount(0);
   await page.goto(`/households/${household}/tasks`);
   await page.getByRole('link', { name: 'Put the PMD bin out' }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Edit the task');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Put the PMD bin out');
   await page.getByLabel('How often').selectOption({ label: 'Advanced schedule' });
 }
 

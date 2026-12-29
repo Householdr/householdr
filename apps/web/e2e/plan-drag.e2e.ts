@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { deviceOf, expect, expectAccessible, forceFlags, signIn, test, unfold } from './fixtures';
 import { unfold } from './plan';
 
 // A head drags a task of a draft to another member with a mouse, which sends the form “Move to
@@ -172,6 +172,7 @@ test.describe('a draft with Robin, a head, and Alex', () => {
     test.skip(isMobile, 'Only a mouse drags.');
     await page.goto(`/households/${id}/tasks`);
     await page.getByRole('link', { name: 'Vacuum' }).click();
+    await unfold(page, 'Who does it');
     await page.getByLabel('Alex', { exact: true }).selectOption('Never theirs');
     await page.getByRole('button', { name: 'Save the task' }).click();
     await expect(page.getByRole('status')).toHaveText('The task is saved.');

@@ -1,6 +1,6 @@
 import type { testAccounts, TestAccount } from '@householdr/auth/testing';
 import type { Page } from '@playwright/test';
-import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { deviceOf, expect, expectAccessible, forceFlags, signIn, test, unfold } from './fixtures';
 
 // Heads change and remove a household's tasks (ADR-0001 §2, ADR-0004 §3–§4), from what they saw
 // (ADR-0019 §5).
@@ -48,7 +48,7 @@ const listed = (page: Page) =>
 async function openTask(page: Page, name: string) {
   await page.getByRole('link', { name, exact: true }).click();
   await expect(page).toHaveURL(/\/tasks\/[0-9a-f-]{36}$/);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Edit the task');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
   return page.url();
 }
 
@@ -64,11 +64,17 @@ for (const javaScriptEnabled of [true, false]) {
       const id = await headWithTasks(page, accounts, account, 'Vacuum the living room');
       const edit = await openTask(page, 'Vacuum the living room');
       expect(edit).toMatch(new RegExp(`/households/${id}/tasks/[0-9a-f-]{36}$`));
-      await expect(page).toHaveTitle('Edit Vacuum the living room · Ash Lane · Householdr');
+      await expect(page).toHaveTitle('Vacuum the living room · Ash Lane · Householdr');
       await expect(page.getByLabel('What needs doing')).toHaveValue('Vacuum the living room');
       await expect(page.getByLabel('How long it takes, in minutes')).toHaveValue('30');
       await expect(page.getByLabel('How often')).toHaveValue('weekly');
+      // The rest is folded, each setting with what it is set to now (ADR-0049 §4).
+      await expect(page.getByText(/^Any time that week, first on \d+ \w+$/)).toBeVisible();
+      await expect(page.getByText('Everyone', { exact: true })).toBeVisible();
+      await expect(page.getByLabel('First time')).toBeHidden();
+      await unfold(page, 'When it’s done');
       await expect(page.getByLabel('First time')).toHaveValue(/^\d{4}-\d{2}-\d{2}$/);
+      await unfold(page, 'If it isn’t done in time');
       await expect(page.getByRole('radio', rollOver)).toBeChecked();
       if (javaScriptEnabled) await expectAccessible(page);
 
@@ -79,14 +85,17 @@ for (const javaScriptEnabled of [true, false]) {
       await page.getByRole('button', { name: 'Save the task' }).click();
 
       await expect(page.getByRole('status')).toHaveText('The task is saved.');
-      await expect(page).toHaveTitle('Edit Hoover the living room · Ash Lane · Householdr');
+      await expect(page).toHaveTitle('Hoover the living room · Ash Lane · Householdr');
       await expect(page.getByLabel('What needs doing')).toHaveValue('Hoover the living room');
       await expect(page.getByLabel('How long it takes, in minutes')).toHaveValue('45');
       await expect(page.getByLabel('How often')).toHaveValue('monthly');
       await expect(page.getByRole('radio', lapse)).toBeChecked();
       if (javaScriptEnabled) await expectAccessible(page, 'saved');
 
-      await page.getByRole('link', { name: 'Back to the tasks' }).click();
+      await page
+        .getByRole('navigation', { name: 'Breadcrumb' })
+        .getByRole('link', { name: 'Tasks' })
+        .click();
       await expect(page).toHaveURL(`/households/${id}/tasks`);
       await expect(listed(page)).toHaveText([
         /^\s*Hoover the living room\s*Every month\s*·\s*45 minutes\s*$/,
@@ -119,6 +128,47 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(name).toBeFocused();
     });
 
+    test('a folded setting that won’t do is open, and says why (ADR-0049 §8)', async ({
+      page,
+      accounts,
+      account,
+    }) => {
+      await headWithTasks(page, accounts, account, 'Vacuum');
+      await openTask(page, 'Vacuum');
+      const age = page.getByLabel('Minimum age, in years');
+      const hard = page.getByLabel('How hard it is for your household');
+      const save = page.getByRole('button', { name: 'Save the task' });
+      await unfold(page, 'Who does it');
+      // Never read as no age at all.
+      await age.fill('twelve');
+      await unfold(page, 'How hard it is for your household');
+      await hard.fill('1,1');
+      await save.click();
+
+      const summary = page.getByRole('region', { name: 'Saving the task didn’t work' });
+      await expect(summary).toBeFocused();
+      await expect(summary.getByRole('link')).toHaveCount(1);
+      await expect(age).toBeVisible();
+      await expect(age).toHaveValue('twelve');
+      await expect(age).toHaveAttribute('aria-invalid', 'true');
+      await expect(hard).toHaveValue('1,1');
+      if (javaScriptEnabled) await expectAccessible(page, 'a folded setting refused');
+      await summary.getByRole('link').click();
+      await expect(age).toBeFocused();
+
+      // Closed before trying again, it opens again.
+      await page.locator('summary').filter({ hasText: 'Who does it' }).click();
+      await expect(age).toBeHidden();
+      await save.click();
+      await expect(summary).toBeFocused();
+      await expect(age).toBeVisible();
+      await age.fill('12');
+      await save.click();
+      await expect(page.getByRole('status')).toHaveText('The task is saved.');
+      await expect(page.getByText('Everyone, from 12 years old')).toBeVisible();
+      await expect(page.locator('summary').filter({ hasText: 'How hard' })).toContainText('1,1');
+    });
+
     test('a save from a task changed since keeps what was typed, beside the task now', async ({
       page,
       context,
@@ -148,7 +198,7 @@ for (const javaScriptEnabled of [true, false]) {
         '30 minutes',
         // How hard it is for the household (ADR-0003 §3c).
         '1',
-        /\d{4}/,
+        /^\d+ \w+$/,
         'It moves on to the next week',
       ]);
       // What this head typed is still there, to save again.
@@ -220,6 +270,7 @@ for (const javaScriptEnabled of [true, false]) {
     }) => {
       await headWithTasks(page, accounts, account, 'Clean the oven');
       await openTask(page, 'Clean the oven');
+      await unfold(page, 'Who does it');
       const who = page.getByRole('group', { name: 'Who does it' });
       await who.getByLabel('Minimum age, in years').fill('12');
       await expect(who.getByLabel('Robin')).toHaveValue('');
@@ -228,6 +279,8 @@ for (const javaScriptEnabled of [true, false]) {
       await page.getByRole('button', { name: 'Save the task' }).click();
       await expect(page.getByRole('status')).toHaveText('The task is saved.');
       await page.reload();
+      await expect(page.getByText('Always Robin, from 12 years old')).toBeVisible();
+      await unfold(page, 'Who does it');
       await expect(who.getByLabel('Minimum age, in years')).toHaveValue('12');
       await expect(who.getByLabel('Robin')).toHaveValue('bound');
     });
@@ -239,18 +292,49 @@ for (const javaScriptEnabled of [true, false]) {
     }) => {
       await headWithTasks(page, accounts, account, 'Put the bins out', 'Bring the bins in');
       await openTask(page, 'Put the bins out');
+      await unfold(page, 'Who does it');
       await page
         .getByLabel('Whoever does it also does the next')
         .selectOption({ label: 'Bring the bins in' });
       await page.getByRole('button', { name: 'Save the task' }).click();
       await expect(page.getByRole('status')).toHaveText('The task is saved.');
       await page.reload();
+      await expect(page.getByText('Everyone, then also Bring the bins in')).toBeVisible();
       await expect(
         page.getByLabel('Whoever does it also does the next').locator('option:checked'),
       ).toHaveText('Bring the bins in');
     });
   });
 }
+
+test('the folded settings say what they are set to as someone changes them (ADR-0049 §4)', async ({
+  page,
+  accounts,
+  account,
+}) => {
+  await headWithTasks(page, accounts, account, 'Vacuum');
+  await openTask(page, 'Vacuum');
+  const row = (name: string) => page.locator('summary').filter({ hasText: name });
+  await unfold(page, 'If it isn’t done in time');
+  await page.getByRole('radio', lapse).check();
+  await expect(row('If it isn’t done in time')).toContainText(lapse.name);
+  // Counted from the last time it always moves on, so there is nothing to choose; back, the choice is
+  // still there.
+  await page.getByLabel('How often').selectOption('Counted from when it was last done');
+  await expect(row('If it isn’t done in time')).toHaveCount(0);
+  await expect(row('When it’s done')).toContainText(/First on \d/);
+  await page.getByLabel('How often').selectOption('Every week');
+  await expect(row('If it isn’t done in time')).toContainText(lapse.name);
+  await unfold(page, 'When it’s done');
+  await page.getByRole('radio', { name: 'At set times' }).check();
+  await expect(row('When it’s done')).toContainText(
+    /From the day itself at 08:00 to the day itself at 20:00, first on \d/,
+  );
+  await unfold(page, 'Who does it');
+  await page.getByLabel('Kim').selectOption('Never theirs');
+  await expect(row('Who does it')).toContainText('Everyone, never Kim');
+  await expectAccessible(page, 'every setting open');
+});
 
 test('a task’s page is only for heads with two factors (ADR-0010 §3)', async ({
   page,
@@ -281,6 +365,7 @@ test('the activity log says for whom a head changed who a task goes to, never wh
   const set = async (member: string, label: string) => {
     await page.goto(`/households/${id}/tasks`);
     await openTask(page, 'Dishes');
+    await unfold(page, 'Who does it');
     const who = page.getByRole('group', { name: 'Who does it' });
     await expect(who).toHaveAccessibleDescription(
       /^Only the heads, each member themselves and a child’s parents /,

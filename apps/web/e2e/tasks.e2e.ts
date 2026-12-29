@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { deviceOf, expect, expectAccessible, forceFlags, signIn, test, unfold } from './fixtures';
 
 // A household's tasks: every member sees them, and heads add custom tasks on a simple frequency
 // (ADR-0001 §1, ADR-0004 §3, ADR-0007 §2).
@@ -77,6 +77,7 @@ for (const javaScriptEnabled of [true, false]) {
       // The whole row leads to its page, not the name alone.
       await rows(page).getByText('5 minutes').click();
       await expect(page).toHaveURL(/\/tasks\/[0-9a-f-]{36}$/);
+      await unfold(page, 'If it isn’t done in time');
       await expect(page.getByRole('radio', lapse)).toBeChecked();
     });
 
@@ -143,6 +144,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page.getByRole('status')).toHaveText('Bring the bins in is added.');
       await page.goto(`/households/${id}/tasks`);
       await page.getByRole('link', { name: 'Put the bins out' }).click();
+      await unfold(page, 'Who does it');
       await page
         .getByLabel('Whoever does it also does the next')
         .selectOption({ label: 'Bring the bins in' });
@@ -253,6 +255,7 @@ test('a head adds a task at set times, which its page shows (ADR-0004 §4)', asy
   await expect(times).toBeHidden();
   await page.goto(`/households/${id}/tasks`);
   await page.getByRole('link', { name: 'Put the bins out' }).click();
+  await unfold(page, 'When it’s done');
   await expect(times.getByLabel('Starts on')).toHaveValue('-1');
   await expect(times.getByLabel('From')).toHaveValue('18:00');
   await expect(times.getByLabel('Until')).toHaveValue('07:00');

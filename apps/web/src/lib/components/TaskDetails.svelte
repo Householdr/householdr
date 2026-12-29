@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { dayText, factorText, listOf, minutesText } from '#lib/intl.js';
+  import { factorText, listOf, minutesText, nearDays } from '#lib/intl.js';
   import { m } from '#lib/paraglide/messages.js';
   import { duenessWords, howOften, onMissWords, windowWords } from '#lib/task-words.js';
   import type { ScheduleData } from '#lib/task-schedule.js';
@@ -81,7 +81,7 @@
   {/if}
   {#if first && task.start}
     <dt class="text-muted-foreground">{m['tasks.start']()}</dt>
-    <dd><time datetime={task.start}>{dayText(task.start, locale)}</time></dd>
+    <dd><time datetime={task.start}>{nearDays({ first: task.start }, locale)}</time></dd>
   {/if}
   <dt class="text-muted-foreground">{m['tasks.if-not-done']()}</dt>
   <dd>{onMissWords[task.onMiss]()}</dd>

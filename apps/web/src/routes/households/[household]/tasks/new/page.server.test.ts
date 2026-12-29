@@ -259,7 +259,7 @@ describe('the page to add a task (ADR-0049 §1, ADR-0001 §1)', () => {
     const refused = await add({ membership }, typed);
     expect(isActionFailure(refused) && refused).toMatchObject({
       status: 400,
-      data: { invalid: ['name', 'duration', 'frequency', 'start', 'onMiss'], values: typed },
+      data: { invalid: ['name', 'frequency', 'duration', 'start', 'onMiss'], values: typed },
     });
     expect(await listed(membership)).toMatchObject({ tasks: [] });
   });

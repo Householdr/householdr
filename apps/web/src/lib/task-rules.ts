@@ -41,3 +41,6 @@ export const rulesInput = (values: ReturnType<typeof sentRules>) => ({
     constraint,
   })),
 });
+
+/** How hard a task is, as typed: with a point or, as the reader may write it, a comma. */
+export const burdenInput = (typed: string) => Number(typed.replace(',', '.'));
