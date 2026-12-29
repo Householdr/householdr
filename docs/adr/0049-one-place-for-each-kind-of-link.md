@@ -114,9 +114,11 @@ A link in a sentence stays a link. An action, or the only way on, is a button.
 - Each member has one line: a **bar** that goes left or right from the middle, the number with its sign,
   and the word "ahead" or "behind". The bar has one colour for everyone, never red: a balance isn't a
   mark ([PRIN-11](../standards/principles.md)).
-- A full bar, to either side, is the largest balance in the household, ahead or behind. Members stand in
-  their usual order, never sorted by balance, as there are no rankings
-  ([ADR-0018](0018-household-safety.md) §7). The bar is drawn as SVG, without inline styles.
+- A full bar, to either side, is the largest balance in the household, ahead or behind, but at least 60
+  points, which is an hour of average work. So a small difference looks small, and with every balance at
+  0 the bars are empty. The bar is drawn as SVG, without inline styles.
+- Members stand in their usual order, never sorted by balance, as there are no rankings
+  ([ADR-0018](0018-household-safety.md) §7).
 - It opens for the weeks that made it, as a table, and for a head to correct it. The bar adds nothing
   that the words don't say ([UI-15](../standards/ui.md)).
 - Former members stay where they are now, after the members.
@@ -171,7 +173,8 @@ coming back takes a guardian ([ADR-0048](0048-the-look-of-the-app.md) §2).
 - Checkboxes and radio buttons have the colours of the other fields, in every theme.
 - What people read is at least 16 px at the default text size. Only the second line of a row, headings of
   groups, labels, hints, tags, buttons and the menus may be smaller, never under 12 px.
-- A date has its year only when it is six months or more from today.
+- A date has its year only when it is six months or more from today. A date of birth and the dates in the
+  policies always have it.
 - A page **introduces** itself in one sentence at most. The rest is on the page on how the app works. What
   another ADR has people read before they decide something stays whole and in sight, such as in
   [ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §7,
