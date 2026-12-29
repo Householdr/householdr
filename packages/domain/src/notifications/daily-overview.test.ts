@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isOverviewTime, overviewOf, type OverviewTask } from './daily-overview';
+import { isOverviewTime, overviewOf, placeOn, type OverviewTask } from './daily-overview';
 
 // When a daily overview comes and what it counts (ADR-0014 §2, clarifications).
 
@@ -141,5 +141,37 @@ describe('overviewOf (ADR-0014 §2, clarification, ADR-0046)', () => {
     expect(counted(tasks, away)).toEqual([]);
     expect(later(tasks, away)).toBeNull();
     expect(counted(tasks, [{ first: '2026-10-14', last: '2026-10-20' }])).toEqual(['today']);
+  });
+
+  it('goes by where each task stands that day, which says what is from before and for later too', () => {
+    const tasks = [
+      on('day before', '2026-10-12'),
+      on('its day', '2026-10-13'),
+      on('day after', '2026-10-14'),
+      fixed('over', '2026-10-12T18:00', '2026-10-13T00:00'),
+      fixed('now', '2026-10-12T18:00', '2026-10-13T07:00'),
+      fixed('ahead', '2026-10-14T00:00', '2026-10-14T07:00'),
+      until('any day', '2026-10-19T00:00'),
+      until('own day', '2026-10-16T00:00', '2026-10-13'),
+      until('other day', '2026-10-16T00:00', '2026-10-14'),
+      until('lapsed', '2026-10-13T00:00', '2026-10-12'),
+      {
+        ...until('not yet', '2026-10-18T00:00', '2026-10-16'),
+        window: { start: at('2026-10-15T00:00'), end: at('2026-10-18T00:00') },
+      },
+    ];
+    const places = tasks.map((task) => {
+      const place = placeOn(task, day, timeZone);
+      return [task.id, place.in === 'can wait' ? `by ${place.by.toString()}` : place.in];
+    });
+    expect(Object.fromEntries(places)).toEqual({
+      ...{ 'day before': 'earlier', 'its day': 'today', 'day after': 'later' },
+      ...{ over: 'earlier', now: 'today', ahead: 'later' },
+      ...{ 'any day': 'by 2026-10-18', 'own day': 'today', 'other day': 'by 2026-10-15' },
+      ...{ lapsed: 'earlier', 'not yet': 'later' },
+    });
+    const is = (place: string) => places.filter(([, one]) => one?.startsWith(place));
+    expect(counted(tasks)).toEqual(is('today').map(([id]) => id));
+    expect(later(tasks)).toMatchObject({ count: is('by').length, by: '2026-10-15' });
   });
 });

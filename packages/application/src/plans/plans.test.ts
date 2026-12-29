@@ -6,6 +6,7 @@ import { completeOccurrence } from '../completions/complete-occurrence';
 import { addAdult } from '../households/add-adult';
 import { endMembership } from '../households/end-membership';
 import type { HouseholdContext } from '../households/membership';
+import { countToTell } from '../notifications/daily-overview';
 import { addTask } from '../tasks/add-task';
 import { closeDueOccurrences } from './closing';
 import { draftPlan } from './draft-plan';
@@ -711,7 +712,7 @@ describe('viewPlan (ADR-0006 §2, ADR-0007 §5)', () => {
     const today = async () =>
       (await thisWeek(h.adult)).members
         .flatMap(({ assignments }) => assignments)
-        .filter((a) => a.forToday)
+        .filter((a) => a.place.in === 'today')
         .map((a) => [a.task.name, a.date.toString()]);
     // Monday evening: the bins are out from 18:00 until Tuesday 07:00.
     at(h, '2026-10-12T17:00:00Z');
@@ -726,6 +727,44 @@ describe('viewPlan (ADR-0006 §2, ADR-0007 §5)', () => {
     ]);
     at(h, '2026-10-14T06:00:00Z');
     expect(await today()).toEqual([['Dishes', '2026-10-14']]);
+  });
+
+  it('has as many for today and that can wait as the daily overview counts, every day (ADR-0046)', async () => {
+    const h = await household();
+    await h.share(h.robin, 0);
+    await h.task('Dishes', 20, 'daily', '2026-10-12');
+    await h.task('Vacuum', 30, 'weekly', '2026-10-12');
+    await h.oneOff('Post the parcel', 10, '2026-10-13', { deadline: '2026-10-15' });
+    await h.oneOff('Fix the shelf', 10, '2026-10-13', { deadline: '2026-10-14', onMiss: 'lapse' });
+    await bins(h, '2026-10-14');
+    await drafted(h.scheduler);
+    await publishPlan(h.scheduler, { week: week1 });
+    const seen: unknown[] = [];
+    for (let day = 12; day <= 18; day++) {
+      at(h, `2026-10-${String(day)}T10:00:00Z`);
+      const mine = (await thisWeek(h.adult)).members.flatMap(({ assignments }) => assignments);
+      const today = mine
+        .filter(({ place }) => place.in === 'today')
+        .map(({ occurrence }) => occurrence);
+      const lastDays = mine.flatMap(({ place }) =>
+        place.in === 'can wait' ? [place.by.toString()] : [],
+      );
+      const told = await h.inIt((tx) => countToTell(tx, h.alex, h.clock.now()));
+      expect(told?.today.toSorted()).toEqual(today.toSorted());
+      expect(told?.later?.count).toBe(lastDays.length);
+      expect(told?.later?.by.toString()).toBe(lastDays.toSorted()[0]);
+      seen.push([today.length, lastDays.length]);
+    }
+    // The parcel and the shelf are for today on Tuesday, the bins from that evening until Wednesday.
+    expect(seen).toEqual([
+      [1, 3],
+      [4, 1],
+      [2, 3],
+      [1, 2],
+      [1, 2],
+      [1, 2],
+      [1, 2],
+    ]);
   });
 
   it('says that the time of a task at set times is over, to whoever does it only (ADR-0006 §5)', async () => {
