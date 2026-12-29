@@ -1,7 +1,7 @@
-import type { TestInfo } from '@playwright/test';
+import type { Locator, Page, TestInfo } from '@playwright/test';
 import type { TestAccount } from '@householdr/auth/testing';
-import { calendarDays } from '../src/lib/intl';
-import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { nearDays } from '../src/lib/intl';
+import { deviceOf, expect, expectAccessible, forceFlags, signIn, stepUp, test } from './fixtures';
 
 // Every member's balance and what each settled week changed it by, which every member sees
 // (ADR-0002 §6), once a week is over and settled (§1, §7). The test helper plans last week, has the
@@ -43,7 +43,20 @@ const household = async (
  * accounts' Belgian conventions (ADR-0008 §6).
  */
 const daysOf = (start: string) =>
-  calendarDays(start, Temporal.PlainDate.from(start).add({ days: 6 }).toString(), 'en-BE');
+  nearDays(
+    { first: start, last: Temporal.PlainDate.from(start).add({ days: 6 }).toString() },
+    'en-BE',
+  );
+
+/** A member's row, which opens for what changed their balance (ADR-0049 §5). */
+const rowOf = (page: Page, name: string) =>
+  page
+    .getByRole('listitem')
+    .filter({ has: page.getByRole('heading', { level: 2, name, exact: true }) });
+const face = (row: Locator) => row.locator('summary');
+/** What a screen reader hears for the row, on which everyone's bar adds nothing (UI-15). */
+const said = (name: string, balance: string) =>
+  `- listitem:\n  - group:\n    - heading "${name}" [level=2]\n    - text: ${balance}`;
 
 for (const javaScriptEnabled of [true, false]) {
   test.describe(javaScriptEnabled ? 'with JavaScript' : 'without JavaScript (CODE-13)', () => {
@@ -61,15 +74,19 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page).toHaveURL(`/households/${id}/balances`);
       await expect(page.getByRole('heading', { level: 1, name: 'Balances' })).toBeVisible();
       const main = page.getByRole('main');
-      await expect(main).toContainText('Positive means ahead of their fair portion');
-      await expect(main).toContainText(
-        'This household evens them out at a normal pace: over about a month.',
-      );
+      await expect(main).toContainText('Who did more than their fair portion of the work so far');
+      await expect(main).toContainText('over about a month in this household');
+      // It is in the menu, which says where the reader is (ADR-0049 §2).
+      await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toHaveCount(0);
 
-      const robin = page.getByRole('region', { name: 'Robin (you)' });
-      await expect(robin.getByRole('paragraph').first()).toHaveText('+40 points');
-      const theirs = page.getByRole('region', { name: 'Alex', exact: true });
-      await expect(theirs.getByRole('paragraph').first()).toHaveText('-40 points');
+      const robin = rowOf(page, 'Robin (you)');
+      await expect(robin).toMatchAriaSnapshot(said('Robin (you)', '+40 ahead'));
+      const theirs = rowOf(page, 'Alex');
+      await expect(theirs).toMatchAriaSnapshot(said('Alex', '-40 behind'));
+      await expect(theirs.getByRole('table')).toBeHidden();
+      if (javaScriptEnabled) await expectAccessible(page, 'balances, all folded');
+      await face(robin).click();
+      await face(theirs).click();
       // What the week changed it by, and nothing else: no share, no task, no points owed.
       const history = theirs.getByRole('table', { name: 'What changed it' });
       await expect(history.getByRole('columnheader')).toHaveText(['When', 'Change']);
@@ -90,11 +107,8 @@ for (const javaScriptEnabled of [true, false]) {
         const other = await device.newPage();
         await signIn(other, alex, `/households/${id}`);
         await other.goto(`/households/${id}/balances`);
-        const own = other.getByRole('region', { name: 'Alex (you)' });
-        await expect(own.getByRole('paragraph').first()).toHaveText('-40 points');
-        await expect(
-          other.getByRole('region', { name: 'Robin', exact: true }).getByRole('paragraph').first(),
-        ).toHaveText('+40 points');
+        await expect(face(rowOf(other, 'Alex (you)'))).toContainText('-40 behind');
+        await expect(face(rowOf(other, 'Robin'))).toContainText('+40 ahead');
         if (javaScriptEnabled)
           await expectAccessible(other, 'balances, as another member sees them');
       } finally {
@@ -120,7 +134,15 @@ for (const javaScriptEnabled of [true, false]) {
       };
       await signIn(page, account, `/households/${id}`);
       await page.goto(`/households/${id}/balances`);
-      await accessible(page, 'balances, with links to correct them');
+      // In the reader's own row, it says so.
+      await face(rowOf(page, 'Robin (you)')).click();
+      await page.getByRole('link', { name: 'Correct your balance' }).click();
+      await expect(page).toHaveTitle('Correct your balance · Householdr');
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Correct your balance');
+      await stepUp(page, 'Balances');
+      await expect(page).toHaveURL(`/households/${id}/balances`);
+      await face(rowOf(page, 'Alex')).click();
+      await accessible(page, 'balances, with a button to correct one');
       await page.getByRole('link', { name: 'Correct Alex’s balance' }).click();
       await expect(
         page.getByRole('heading', { level: 1, name: 'Correct Alex’s balance' }),
@@ -172,8 +194,9 @@ for (const javaScriptEnabled of [true, false]) {
       await page.getByRole('button', { name: 'Correct the balance' }).click();
       await expect(page).toHaveURL(`/households/${id}/balances?corrected`);
       await expect(page.getByRole('status')).toHaveText('The balance is corrected.');
-      const theirs = page.getByRole('region', { name: 'Alex', exact: true });
-      await expect(theirs.getByRole('paragraph').first()).toHaveText('+20 points');
+      const theirs = rowOf(page, 'Alex');
+      await expect(face(theirs)).toContainText('+20 ahead');
+      await face(theirs).click();
       const cells = theirs.getByRole('row').nth(1).getByRole('cell');
       await expect(cells.first()).toContainText('Corrected by you');
       await expect(cells.first()).toContainText('Work that wasn’t logged');
@@ -186,7 +209,8 @@ for (const javaScriptEnabled of [true, false]) {
         const other = await device.newPage();
         await signIn(other, alex, `/households/${id}`);
         await other.goto(`/households/${id}/balances`);
-        const own = other.getByRole('region', { name: 'Alex (you)' });
+        const own = rowOf(other, 'Alex (you)');
+        await face(own).click();
         await expect(own.getByRole('row').nth(1)).toContainText('Corrected by Robin');
         await expect(other.getByRole('link', { name: /^Correct/ })).toHaveCount(0);
         const correcting = await other.goto(page.url().replace(/\?.*/, `/${id}`));
@@ -219,8 +243,14 @@ test('correcting a balance fits 320 px, also with text at 200% (UI-16)', async (
   };
   await signIn(page, account, `/households/${id}`);
   await page.goto(`/households/${id}/balances`);
-  await page.getByRole('link', { name: 'Correct Alex’s balance' }).click();
   // With the keyboard alone (UI-7).
+  const theirs = rowOf(page, 'Alex');
+  await face(theirs).focus();
+  await page.keyboard.press('Enter');
+  await expectFit('opened');
+  await page.keyboard.press('Tab');
+  await expect(theirs.getByRole('link', { name: 'Correct Alex’s balance' })).toBeFocused();
+  await page.keyboard.press('Enter');
   await page.getByRole('radio', { name: 'Take points off' }).focus();
   await page.keyboard.press('Space');
   await page.keyboard.press('Tab');
@@ -260,9 +290,13 @@ test('a member who left keeps their frozen balance, after the members’, as the
   await page.goto(`/households/${id}/balances`);
   const former = page.getByRole('region', { name: 'Former members' });
   await expect(former).toContainText('The balances of those who left stay as they were');
-  const theirs = former.getByRole('region', { name: 'Alex', exact: true });
-  await expect(theirs.getByRole('heading', { level: 3 })).toHaveText('Alex');
-  await expect(theirs.getByRole('paragraph').first()).toHaveText('-40 points');
+  const theirs = former.getByRole('listitem');
+  await expect(theirs).toHaveCount(1);
+  await expect(face(theirs)).toContainText('Alex -40 behind');
+  // Only current members are measured against each other (ADR-0049 §5).
+  await expect(theirs.locator('rect')).toHaveCount(0);
+  await expect(rowOf(page, 'Kim').locator('rect')).toHaveCount(1);
+  await face(theirs).click();
   await expect(theirs.getByRole('row').nth(1).getByRole('cell')).toHaveText([
     daysOf(week),
     '-40 points',
@@ -295,6 +329,47 @@ test('says that together the balances come to zero (ADR-0040 §2)', async ({
   }
 });
 
+test('a balance is at the end of the name’s line, and under it where both don’t fit (UI-16)', async ({
+  page,
+  accounts,
+  account,
+}, testInfo) => {
+  const { id } = await household(accounts, account, testInfo);
+  await signIn(page, account, `/households/${id}`);
+  await page.goto(`/households/${id}/balances`);
+  const row = rowOf(page, 'Robin (you)');
+  /** How far the top of the balance is under the top of the name. */
+  const under = async () => {
+    const name = await row.getByRole('heading').boundingBox();
+    const balance = await row.getByText('+40 ahead').boundingBox();
+    return (balance?.y ?? Number.NaN) - (name?.y ?? Number.NaN);
+  };
+  await page.setViewportSize({ width: 390, height: 800 });
+  expect(await under()).toBe(0);
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '200%';
+  });
+  expect(await under()).toBeGreaterThan(24);
+});
+
+test('a bar follows a contrast theme, also with the app always light (ADR-0011 §4)', async ({
+  page,
+  accounts,
+  account,
+}, testInfo) => {
+  const { id } = await household(accounts, account, testInfo);
+  await signIn(page, account, `/households/${id}`);
+  await page.goto(`/households/${id}/balances`);
+  await page.evaluate(() => {
+    document.documentElement.dataset['theme'] = 'light';
+  });
+  await page.emulateMedia({ forcedColors: 'active', colorScheme: 'dark' });
+  const track = rowOf(page, 'Robin (you)').locator('span:has(> svg > rect)');
+  await expect(track).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+  await expect(track.locator('rect')).toHaveCSS('fill', 'rgb(255, 255, 255)');
+});
+
 test('a household with no week settled yet shows 0 for everyone, and says why', async ({
   page,
   accounts,
@@ -304,8 +379,9 @@ test('a household with no week settled yet shows 0 for everyone, and says why', 
   await accounts.addProfile(id, 'Kim');
   await signIn(page, account, `/households/${id}`);
   await page.goto(`/households/${id}/balances`);
-  const robin = page.getByRole('region', { name: 'Robin (you)' });
-  await expect(robin.getByRole('paragraph').first()).toHaveText('0 points');
+  const robin = rowOf(page, 'Robin (you)');
+  await expect(face(robin)).toContainText('0 points');
+  await face(robin).click();
   await expect(robin).toContainText('Nothing yet: a week counts once it’s over.');
   await expect(robin.getByRole('table')).toHaveCount(0);
   await expectAccessible(page, 'no week settled yet');
