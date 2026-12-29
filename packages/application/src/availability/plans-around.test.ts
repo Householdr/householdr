@@ -91,6 +91,24 @@ describe('days away in a published plan (ADR-0005 §2)', () => {
     });
   });
 
+  it('count when the member is usually away as well (ADR-0005 §2, clarification)', async () => {
+    const h = await alexHasAll();
+    await h.task('Vacuum', 30, 'weekly', '2026-10-13');
+    await published(h);
+    // Alex is only here on Mondays and Tuesdays, which are the days away.
+    const mondayAndTuesday = {
+      kind: 'days',
+      days: [1, 2],
+      from: Temporal.PlainTime.from('08:00'),
+      to: Temporal.PlainTime.from('20:00'),
+    } as const;
+    await h.usually(h.alex, mondayAndTuesday, '2026-10-08');
+    const days = { member: h.alex, firstDay: '2026-10-12', lastDay: '2026-10-13' };
+    expect(await addAbsence(h.adult, days)).toMatchObject({
+      published: { stays: [{ name: 'Vacuum' }] },
+    });
+  });
+
   it('say so once removed too, and for the whole household', async () => {
     const h = await plannedHousehold(db);
     await h.task('Vacuum', 30, 'weekly', '2026-10-13');
