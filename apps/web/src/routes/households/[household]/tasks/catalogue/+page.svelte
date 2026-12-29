@@ -231,6 +231,6 @@
 
   <!-- Skipping step 4 adds what is ticked, so that is its button above until a task was added. -->
   {#if data.setup && !data.choosing}
-    <SetupContinue step={4} household={params.household} beside />
+    <SetupContinue step={4} household={params.household} />
   {/if}
 </main>
