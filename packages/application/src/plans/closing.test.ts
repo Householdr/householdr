@@ -81,7 +81,7 @@ describe('closing when the week it rolls into begins (ADR-0002 §2, clarificatio
       status: 'missed',
       closedByPlan: week2Plan,
     });
-    expect(await done(h, 'Plants', '2026-10-18')).toEqual({ ok: false, error: 'closed' });
+    expect(await done(h, 'Plants', '2026-10-18')).toEqual({ ok: false, error: 'week-over' });
   });
 
   it('leaves Saturday’s dishes, which next week’s replace, to do until the week ends', async () => {
@@ -102,7 +102,7 @@ describe('closing when the week it rolls into begins (ADR-0002 §2, clarificatio
       ['2026-10-17', 'done'],
       ['2026-10-18', 'done'],
     ]);
-    expect(await done(h, 'Dishes', '2026-10-16')).toEqual({ ok: false, error: 'closed' });
+    expect(await done(h, 'Dishes', '2026-10-16')).toEqual({ ok: false, error: 'week-over' });
   });
 
   it('shows a roll-over done on Sunday in next week’s published plan as done, and no work there', async () => {

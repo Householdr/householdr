@@ -238,6 +238,51 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(ended).toHaveCount(0);
       await phone.close();
     });
+
+    test('a guardian has it checked with the child first, after which it goes ahead (ADR-0043 §3)', async ({
+      page,
+      context,
+      baseURL,
+      browser,
+      accounts,
+      account,
+    }) => {
+      const fixtures = { page, context, baseURL, browser, accounts, account };
+      const mia = await childOnTheirPhone(fixtures, javaScriptEnabled);
+      const { own, phone, theirs, section, checked, notice } = mia;
+      await mia.asks();
+      await mia.confirms();
+
+      await page.goto('/children');
+      await checked(page, 'the guardian’s page with the button');
+      const report = page.getByRole('button', { name: 'I don’t think my child asked for this' });
+      await report.press('Enter');
+      const thanks = 'Thank you. It will be checked with your child first.';
+      await expect(page.getByRole('status').filter({ hasText: thanks })).toBeVisible();
+      await expect(page.getByText('It’s being checked with Mia first.')).toBeVisible();
+      await expect(report).toHaveCount(0);
+      await checked(page, 'the guardian’s page while it is checked');
+
+      // The child reads that everywhere, and not who asked for it. Their address is told too.
+      await theirs.goto('/account');
+      await expect(theirs.getByText('once it has been checked with you')).toBeVisible();
+      await theirs.getByRole('link', { name: 'See more' }).click();
+      await expect(section).toContainText('Without an answer within 14 days it stops');
+      await checked(theirs, 'the child’s page while it is checked');
+
+      await accounts.foundToBeTheChild(own);
+      await mailTo(own, 'Your Householdr account: the change goes ahead');
+      await theirs.goto('/security');
+      await expect(section).toContainText('It has been checked.');
+      await expect(section.getByRole('button', { name: 'Stop it' })).toHaveCount(0);
+      await checked(theirs, 'the child’s page after the check');
+      await theirs.goto('/account');
+      await expect(notice).toBeVisible();
+      await page.goto('/children');
+      await expect(page.getByText('It has been checked with Mia.')).toBeVisible();
+      await expect(report).toHaveCount(0);
+      await phone.close();
+    });
   });
 }
 

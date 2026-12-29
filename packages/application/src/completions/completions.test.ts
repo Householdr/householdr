@@ -336,6 +336,24 @@ describe('completeOccurrence (ADR-0006 §4)', () => {
     expect(await completeOccurrence(h.adult, { occurrence: next })).toMatchObject({ ok: true });
   });
 
+  it('is refused once its week is over (ADR-0006 §4)', async () => {
+    const h = await household();
+    const occurrence = await occurrenceOf(h, 'Alex');
+    h.clock.advance({ hours: 7 * 24 });
+    const over = { ok: false, error: 'week-over' };
+    // Before the week is settled, and after it was closed as missed.
+    expect(await completeOccurrence(h.adult, { occurrence })).toEqual(over);
+    const plan = await h.plan(week1);
+    if (!plan) throw new Error('No plan');
+    await h.inIt((tx) =>
+      tx
+        .update(occurrences)
+        .set({ status: 'missed', closedByPlan: plan.id })
+        .where(eq(occurrences.id, occurrence)),
+    );
+    expect(await completeOccurrence(h.adult, { occurrence })).toEqual(over);
+  });
+
   it('is refused on an occurrence closed as missed or away (ADR-0002 §2, ADR-0005 §5)', async () => {
     const h = await household();
     const plan = await h.plan(week1);
