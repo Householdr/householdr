@@ -1,6 +1,6 @@
 import { recordingMailer, settableFlags } from '@householdr/application/testing';
 import { startTestQueue, testSignInContext } from '@householdr/auth/testing';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
 import { workQueues } from './index';
 
 // Which job deletes what, and that it logs only how many (SEC-3), on a real queue (TEST-11). What
@@ -30,6 +30,7 @@ afterEach(() => {
 
 it('deletes what expired in the jobs of its schedule, and logs only how many', async () => {
   const { context, close } = await testSignInContext();
+  onTestFinished(close);
   const lines: Record<string, unknown>[] = [];
   vi.spyOn(process.stdout, 'write').mockImplementation((line) => {
     lines.push(JSON.parse(String(line)) as Record<string, unknown>);
@@ -67,6 +68,5 @@ it('deletes what expired in the jobs of its schedule, and logs only how many', a
       ]);
   } finally {
     await queue.stop({ graceful: false });
-    await close();
   }
 });
