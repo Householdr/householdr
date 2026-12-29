@@ -120,6 +120,14 @@ describe('weekOccurrences, due this week (ADR-0001 §7 step 1)', () => {
   });
 });
 
+describe('weekOccurrences, done ahead (ADR-0002 §4, clarification)', () => {
+  it('leaves out what is done already, and nothing else', () => {
+    const done = new Set(['vacuum@2026-10-14', 'fridge@2026-10-01', 'shelf@2026-10-15']);
+    const tasks = [vacuum, bins, fridge, oneOff('shelf', '2026-10-15')];
+    expect(ids({ tasks, done })).toEqual(['bins@2026-10-13']);
+  });
+});
+
 describe('weekOccurrences, "since last done" (ADR-0004 §8)', () => {
   it('plans the one open occurrence in the week it is due, and while it is overdue', () => {
     expect(ids({ tasks: [oven('2026-09-03')] })).toEqual(['oven@2026-10-15']);

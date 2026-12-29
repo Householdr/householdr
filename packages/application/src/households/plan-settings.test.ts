@@ -11,6 +11,8 @@ import {
 import { startTestQueue, testDatabase } from '@householdr/db/testing';
 import { eq, sum } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { completeAhead, viewAhead } from '../completions/complete-ahead';
+import { undoCompletion } from '../completions/undo-completion';
 import { settlePlanWeek } from '../ledger/settle-plan-week';
 import { closeDueOccurrences } from '../plans/closing';
 import { draftPlan } from '../plans/draft-plan';
@@ -547,6 +549,58 @@ describe('another day for weeks to start on (ADR-0006 §1, clarifications)', () 
       at(h, '2026-12-07T08:00:00Z');
       await closeDueOccurrences(h.scheduler);
       expect(await statuses(h)).toEqual([['2026-11-08', 'open']]);
+    });
+  });
+
+  describe('with a task done ahead (ADR-0002 §4, clarification)', () => {
+    it.each([
+      { day: 4, left: ['2026-10-28'] },
+      { day: 5, left: [] },
+    ])(
+      'keeps it out of the odd week drafted again, and puts it back when undone, from day $day',
+      async ({ day, left }) => {
+        const h = await household();
+        const vacuum = await h.task('Vacuum', 30, 'weekly', '2026-10-14');
+        await plan(h, '2026-10-12');
+        at(h, '2026-10-14T08:00:00Z');
+        await h.doEverything('2026-10-12');
+        const vacuuming = async () =>
+          (await h.plan('2026-10-19'))?.rows.map(({ date }) => date).toSorted();
+        const done = await completeAhead(h.adult, { task: vacuum, date: '2026-10-21' });
+        if (!done.ok) throw new Error(`Not done: ${done.error}`);
+        await draftPlan(h.scheduler, { week: '2026-10-19' });
+        await startOn(h, day);
+        expect(await vacuuming()).toEqual(left);
+        h.clock.advance({ hours: 1 });
+        expect(await undoCompletion(h.adult, { completion: done.completionId })).toEqual({
+          ok: true,
+        });
+        expect(await vacuuming()).toEqual(['2026-10-21', ...left]);
+        await publishPlan(h.scheduler, { week: '2026-10-19' });
+        expect(await vacuuming()).toEqual(['2026-10-21', ...left]);
+      },
+    );
+
+    it('offers the next time, not one done already whose weeks a shorter odd week makes longer', async () => {
+      const h = await household({ started: '2026-11-02' });
+      // Its next date is a Saturday, in the week the odd one, of four days, takes over in part.
+      const fridge = await h.task('Fridge', 30, 'monthly', '2026-11-05');
+      await plan(h, '2026-11-02');
+      at(h, '2026-11-03T08:00:00Z');
+      await h.doEverything('2026-11-02');
+      for (const week of ['2026-11-09', '2026-11-16', '2026-11-23']) {
+        await h.oneOff('Paint', 300, week);
+        await plan(h, week);
+      }
+      at(h, '2026-11-24T08:00:00Z');
+      await startOn(h, 5);
+      expect(await oddWeek(h)).toEqual(['2026-11-30', '2026-12-04', false]);
+      const seen = await viewAhead(h.adult);
+      const offered = seen.ok ? seen.tasks.filter(({ id }) => id === fridge) : [];
+      expect(offered.map(({ date }) => date.toString())).toEqual(['2026-12-05']);
+      expect(await completeAhead(h.adult, { task: fridge, date: '2026-12-05' })).toMatchObject({
+        ok: true,
+      });
     });
   });
 
