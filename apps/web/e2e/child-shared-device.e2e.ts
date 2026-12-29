@@ -123,6 +123,9 @@ for (const javaScriptEnabled of [true, false]) {
       await theirs.getByRole('link', { name: 'Who’s using this device?' }).click();
       await expect(theirs).toHaveTitle('Who’s using this device? · Householdr');
       await expect(theirs.getByText('Nobody else uses this device.')).toBeVisible();
+      const above = theirs.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link');
+      await expect(above).toHaveText('Household');
+      await expect(above).toHaveAttribute('href', `/households/${id}`);
 
       // The menu in the bar has it on every page.
       await theirs.goto('/account');
