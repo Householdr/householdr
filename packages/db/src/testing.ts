@@ -114,7 +114,9 @@ export async function testDatabase({ migrated = true } = {}) {
       const cleanup = new pg.Client({ connectionString: url });
       await cleanup.connect();
       try {
-        await cleanup.query(`drop database ${name} with (force)`);
+        // Not by force: PostgreSQL then waits for the connections that a test closed just before,
+        // whose `end` only asks for it too, and says so of one that was left open.
+        await cleanup.query(`drop database ${name}`);
       } finally {
         await cleanup.end();
       }
