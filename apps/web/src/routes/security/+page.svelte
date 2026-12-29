@@ -3,6 +3,7 @@
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { tick } from 'svelte';
+  import AccessKeys from '#lib/components/AccessKeys.svelte';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FactorFields from '#lib/components/FactorFields.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
@@ -32,6 +33,13 @@
   let newCodesHeading = $state<HTMLElement>();
   let setupHeading = $state<HTMLElement>();
   const passkeys = usePasskeys();
+  /** Whether there is an access key, which signing out all other devices ends (ADR-0025 §2). */
+  const hasKeys = $derived(Boolean(data.keys?.list.length));
+  /** The ids of what the page says that ends besides. */
+  const othersAlsoEnd = $derived(
+    [data.hasCalendar && 'others-calendar', hasKeys && 'others-keys'].filter(Boolean).join(' ') ||
+      undefined,
+  );
 
   const lastUsed = (days: number) =>
     days < 1 ? m['security.used-today']() : m['security.used-days']({ count: days });
@@ -221,6 +229,7 @@
     if (data.confirmFor === 'delete-profile') return m['security.confirmed-profile']();
     if (data.confirmFor === 'data-export') return m['security.confirmed-export']();
     if (data.confirmFor === 'calendar-address') return m['security.confirmed-calendar']();
+    if (data.confirmFor === 'access-key') return m['security.confirmed-key']();
     if (data.confirmFor === 'approve-device') return m['security.confirmed-device']();
     if (data.confirmFor === 'head-role') return m['security.confirmed-head']();
     if (data.confirmFor === 'delete-account') return m['security.confirmed-deletion']();
@@ -235,6 +244,11 @@
   const back = $derived.by(() => {
     if (data.confirmFor === 'approve-device')
       return { href: resolve('/approve-device'), text: m['security.back-to-device']() };
+    if (data.confirmFor === 'access-key')
+      return {
+        href: resolve('/security#access-keys'),
+        text: m['access-keys.notice-link'](),
+      };
     if (
       data.confirmFor === 'data-export' ||
       data.confirmFor === 'calendar-address' ||
@@ -296,9 +310,9 @@
         </li>
       {/each}
     </ul>
-    <!-- Also without other devices: one signed out by itself can have left a calendar address, which
-         this ends (ADR-0041 §2). -->
-    {#if data.hasCalendar || data.devices.some((device) => !device.current)}
+    <!-- Also without other devices: one signed out by itself can have left a calendar address or an
+         access key, which this ends (ADR-0041 §2, ADR-0025 §2). -->
+    {#if data.hasCalendar || hasKeys || data.devices.some((device) => !device.current)}
       <form
         method="POST"
         action="?/signOutOthers"
@@ -306,16 +320,17 @@
         use:enhance={endSession}
         class="flex flex-col items-start gap-2"
       >
-        <Button
-          type="submit"
-          variant="outline"
-          aria-describedby={data.hasCalendar ? 'others-calendar' : undefined}
-        >
+        <Button type="submit" variant="outline" aria-describedby={othersAlsoEnd}>
           {m['security.sign-out-others']()}
         </Button>
         {#if data.hasCalendar}
           <p id="others-calendar" class="text-sm text-muted-foreground">
             {m['security.sign-out-others-calendar']()}
+          </p>
+        {/if}
+        {#if hasKeys}
+          <p id="others-keys" class="text-sm text-muted-foreground">
+            {m['security.sign-out-others-keys']()}
           </p>
         {/if}
       </form>
@@ -356,7 +371,7 @@
     <!-- For the page that sent someone here: it asks for a sign-in in the last 10 minutes (ADR-0010
          §6). -->
     <section aria-labelledby="confirm" class="flex flex-col gap-4">
-      <h2 id="confirm" class="text-lg font-semibold">{m['security.confirm']()}</h2>
+      <h2 id="confirm" tabindex="-1" class="text-lg font-semibold">{m['security.confirm']()}</h2>
       <p id="confirm-intro">
         {#if data.confirmFor === 'delete-profile'}
           {m['security.confirm-intro-profile']()}
@@ -364,6 +379,8 @@
           {m['security.confirm-intro-export']()}
         {:else if data.confirmFor === 'calendar-address'}
           {m['security.confirm-intro-calendar']()}
+        {:else if data.confirmFor === 'access-key'}
+          {m['security.confirm-intro-key']()}
         {:else if data.confirmFor === 'approve-device'}
           {m['security.confirm-intro-device']()}
         {:else if data.confirmFor === 'head-role'}
@@ -1067,6 +1084,17 @@
         {/if}
       {/if}
     </section>
+  {/if}
+
+  {#if data.keys}
+    <AccessKeys
+      keys={data.keys.list}
+      max={data.keys.max}
+      waitDays={data.waitDays}
+      confirm={!data.changeable}
+      locale={data.locale}
+      sent={form?.key}
+    />
   {/if}
 
   <a href={resolve('/')} class="flex min-h-11 items-center self-start underline underline-offset-4">
