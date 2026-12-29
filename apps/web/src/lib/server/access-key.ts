@@ -9,7 +9,7 @@ export const answer = (status: number, body: object, headers: Record<string, str
   Response.json(body, { status, headers: { 'cache-control': 'no-store', ...headers } });
 
 /** An error of the API, by its code. */
-const refusal = (status: number, error: string, headers?: Record<string, string>) =>
+export const refusal = (status: number, error: string, headers?: Record<string, string>) =>
   answer(status, { error }, headers);
 
 /**

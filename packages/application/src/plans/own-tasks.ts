@@ -53,5 +53,5 @@ export async function ownTasks(
 }
 
 /** Whether `member` is one of those who did it. */
-const didIt = ({ completion }: OwnAssignment, member: string) =>
+export const didIt = ({ completion }: OwnAssignment, member: string) =>
   completion?.doers.some(({ id }) => id === member) ?? false;
