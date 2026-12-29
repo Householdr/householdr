@@ -130,7 +130,7 @@ test('a child of two parents, from the first device to an account of their own',
     'Elm Street',
   ]);
   await expectAccessible(mia, 'the households of a child');
-  await mia.goto('/how-it-works');
+  await mia.goto('/how-it-works#privacy');
   await expect(mia.getByText('Do you have two homes in the app?')).toBeVisible();
   await expect(mia.getByText('Your parent or guardian looks after your account.')).toBeVisible();
   await expectAccessible(mia, 'how it works, for a child with two homes');

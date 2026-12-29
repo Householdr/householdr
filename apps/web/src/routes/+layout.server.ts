@@ -6,8 +6,8 @@ import { openPage, openRoutes } from '#lib/server/open-routes.js';
 import { becomesOwn, becomesOwnNoMore } from '#lib/server/take-over.js';
 import type { LayoutServerLoad } from './$types';
 
-// A child without an account answers their first round on a head's device: nothing in the bar leads to
-// what is the head's (ADR-0007 §4).
+// A child without an account answers their first round on a head's device: nothing there leads to
+// what is the head's, whose new access keys wait for the next page (ADR-0007 §4).
 const handedOver = '/households/[household]/members/[member]/comparisons/play';
 
 // Pages get the request's flags with their data, their language, and the locale to write values in:
@@ -43,7 +43,10 @@ export const load: LayoutServerLoad = async ({ cookies, locals, route }) => ({
   // Said beside that button to an adult who signed in on one, who should use it.
   childrenStay: childrenStay({ cookies, locals }),
   // The access keys this device hasn't shown yet, on every page that needs a session (ADR-0025 §2).
-  newKeys: route.id !== null && !openRoutes.has(route.id) ? await newAccessKeys(locals) : [],
+  newKeys:
+    route.id !== null && route.id !== handedOver && !openRoutes.has(route.id)
+      ? await newAccessKeys(locals)
+      : [],
   // Said to a child on every page while they take their account over, and that it ended until they
   // have seen it (ADR-0043 §4), but on the security page, which has more about it.
   becomesOwn: route.id === '/security' ? null : await becomesOwn(locals),

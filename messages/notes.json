@@ -5722,6 +5722,50 @@
     "note": "Shown instead of the list when the household can still add chores from the catalogue, but none that suit the answers about the home.",
     "needsReview": ["nl"]
   },
+  "catalogue.search": {
+    "note": "Label of the search field above the catalogue's tasks. It finds words in a task's name, description or area.",
+    "needsReview": ["nl"]
+  },
+  "catalogue.search-submit": {
+    "note": "Button next to that field.",
+    "needsReview": ["nl"]
+  },
+  "catalogue.all": {
+    "note": "Under the search field while nothing is typed: how many tasks the catalogue lists.",
+    "needsReview": ["nl"]
+  },
+  "catalogue.matches": {
+    "note": "There instead, and read out, while something is typed. {search} is what was typed.",
+    "needsReview": ["nl"]
+  },
+  "catalogue.no-match": {
+    "note": "There instead when nothing matches. {search} is what was typed.",
+    "needsReview": ["nl"]
+  },
+  "catalogue.own": {
+    "note": "Link under that, to the form for a new task on the page with the household's tasks.",
+    "needsReview": ["nl"]
+  },
+  "catalogue.own-first": {
+    "note": "Above that link, while tasks are ticked.",
+    "needsReview": ["nl"]
+  },
+  "catalogue.column-add": {
+    "note": "Heading of the column of the catalogue's table with the checkboxes: which tasks to add.",
+    "needsReview": ["nl"]
+  },
+  "catalogue.column-task": {
+    "note": "Heading of the column of the catalogue's table with each task's name and description.",
+    "needsReview": ["nl"]
+  },
+  "catalogue.ticked": {
+    "note": "Above the button that adds the ticked tasks.",
+    "needsReview": ["nl"]
+  },
+  "catalogue.ticked-hidden": {
+    "note": "After that, while the search hides tasks that are ticked.",
+    "needsReview": ["nl"]
+  },
   "calendar.page-title": {
     "note": "Title of the page of setup step 5, in the browser’s tab.",
     "needsReview": ["nl"]

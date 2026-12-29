@@ -67,6 +67,7 @@ describe('the layout data', () => {
     expect(await loaded({ flags, session }, `${route}/play`)).toMatchObject({
       person: null,
       handedOver: true,
+      newKeys: [],
     });
     expect(await loaded({ flags, session }, route)).toMatchObject({
       person: { name: 'Robin Peeters', signsOut: true },
