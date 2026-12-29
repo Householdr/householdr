@@ -87,7 +87,6 @@ const on = {
   'calendar-address': false,
   'access-keys': false,
   'choose-language': false,
-  'do-ahead': false,
   'choose-theme': false,
   'push-notifications': true,
   'morning-email': true,

@@ -7,7 +7,12 @@ import {
   publishPlan,
   type PreparedSameDayEmail,
 } from '@householdr/application';
-import { recordingMailer, settableClock, settableFlags } from '@householdr/application/testing';
+import {
+  recordingMailer,
+  releasedFor,
+  settableClock,
+  settableFlags,
+} from '@householdr/application/testing';
 import {
   createTestAccount,
   setTestTimeZone,
@@ -241,6 +246,34 @@ describe('the same-day e-mails’ jobs (ADR-0014 §5, §7)', () => {
       await queue.stop({ graceful: false });
     }
   }, 30_000);
+
+  it.each([
+    { on: 'another', subject: 'Ash Lane: a task in your plan is coming up' },
+    { on: 'theirs', subject: 'Ash Lane: binnenkort is er een taak uit je planning te doen' },
+  ])(
+    'follow the household’s own flags, on for $on (ADR-0015 §3)',
+    async ({ on, subject }) => {
+      const { householdId, email, context } = await household();
+      await context.db.$client.query(
+        `update auth.accounts set culture = 'nl-BE' where email = $1`,
+        [email],
+      );
+      const flags = releasedFor(on === 'theirs' ? householdId : on, 'choose-language');
+      const mailer = recordingMailer();
+      const queue = await workQueues({ ...context, flags, mailer });
+      try {
+        await queue.drain('email-tick');
+        await queue.send('email-tick', {});
+        await queue.drain('email-tick');
+        await queue.drain('same-day-email');
+        const sent = mailer.sent.filter(({ to }) => to === email);
+        expect(sent.map((one) => one.subject)).toEqual([subject]);
+      } finally {
+        await queue.stop({ graceful: false });
+      }
+    },
+    30_000,
+  );
 
   it('send one whatever comes of the morning e-mails, whose failure still fails the tick (CODE-3)', async () => {
     const { email, context } = await household();
