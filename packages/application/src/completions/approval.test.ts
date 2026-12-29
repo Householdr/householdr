@@ -383,7 +383,7 @@ describe('when approval ends otherwise (ADR-0006 §4, clarification)', () => {
       );
       const waiting = on ? { Kim: 'pending' } : { Kim: null };
       expect([await credits(h, first), await credits(h, second)]).toEqual([waiting, waiting]);
-      const log = () => h.inIt((tx) => tx.select().from(activityLog));
+      const log = () => h.inIt((tx) => tx.select().from(activityLog).orderBy(activityLog.id));
       const written = await log();
       const told = () =>
         h.inIt((tx) =>

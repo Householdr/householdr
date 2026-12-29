@@ -574,7 +574,8 @@ describe('leaveHousehold, as the last head (ADR-0018 §2, clarification)', () =>
     };
     const send = (h: PlannedHousehold, expected: string, successor = '') =>
       leaveHousehold(h.head, { shownAs: 'name', successor, expected });
-    const everyone = (h: PlannedHousehold) => h.inIt((tx) => tx.select().from(members));
+    const everyone = (h: PlannedHousehold) =>
+      h.inIt((tx) => tx.select().from(members).orderBy(members.id));
 
     it('when it closes the household by now', async () => {
       const h = await published();

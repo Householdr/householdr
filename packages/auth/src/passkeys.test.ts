@@ -551,7 +551,10 @@ describe('adding a passkey (ADR-0010 §2)', () => {
     const options = forSignUp.options as Parameters<
       ReturnType<typeof testAuthenticator>['register']
     >[0];
-    const before = await test.context.db.select({ id: passkeys.id }).from(passkeys);
+    const before = await test.context.db
+      .select({ id: passkeys.id })
+      .from(passkeys)
+      .orderBy(passkeys.id);
     await expect(
       context.auth.api.verifyPasskeyRegistration({
         headers: headersWith(...forSignUp.cookies),
@@ -576,7 +579,9 @@ describe('adding a passkey (ADR-0010 §2)', () => {
       ok: false,
       error: 'failed',
     });
-    expect(await test.context.db.select({ id: passkeys.id }).from(passkeys)).toEqual(before);
+    expect(
+      await test.context.db.select({ id: passkeys.id }).from(passkeys).orderBy(passkeys.id),
+    ).toEqual(before);
   });
 });
 

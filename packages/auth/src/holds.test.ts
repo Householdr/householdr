@@ -153,10 +153,10 @@ const changes: Record<string, () => Promise<Person & { change: () => Promise<{ o
 const held = async (accountId: string) => {
   const { rows } = await context.db.$client.query<Record<string, unknown>>(
     `select a.email, a.two_factor_enabled, c.password, t.secret, t.verified,
-      array(select p.id from auth.passkeys p where p.user_id = a.id) as passkeys,
-      array(select e.kind from auth.account_emails e where e.account_id = a.id) as emails,
+      array(select p.id from auth.passkeys p where p.user_id = a.id order by p.id) as passkeys,
+      array(select e.kind from auth.account_emails e where e.account_id = a.id order by e.id) as emails,
       array(select v.id from auth.verifications v where v.purpose = 'email-change'
-        and v.value like a.id || ' %') as links
+        and v.value like a.id || ' %' order by v.id) as links
     from auth.accounts a
     join auth.credentials c on c.user_id = a.id
     left join auth.two_factors t on t.user_id = a.id

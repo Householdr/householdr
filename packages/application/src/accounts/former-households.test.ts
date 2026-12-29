@@ -164,8 +164,8 @@ describe('changeShownAs (ADR-0018 §2, clarifications)', () => {
     const before = await memberOf(h, h.alex);
     const told = () =>
       h.inIt(async (tx) => [
-        await tx.select().from(activityLog),
-        await tx.select().from(notifications),
+        await tx.select().from(activityLog).orderBy(activityLog.id),
+        await tx.select().from(notifications).orderBy(notifications.id),
         await tx.select().from(members).where(eq(members.id, h.robin)),
       ]);
     const quiet = await told();

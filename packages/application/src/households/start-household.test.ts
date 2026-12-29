@@ -110,7 +110,8 @@ const entries = (h: PlannedHousehold) =>
         action: activityLog.action,
         setBeforeStart: activityLog.setBeforeStart,
       })
-      .from(activityLog),
+      .from(activityLog)
+      .orderBy(activityLog.id),
   );
 
 /** Adds a profile without an account, named `name`, and returns its id. */
