@@ -1,5 +1,14 @@
 import type { Page, Route } from '@playwright/test';
-import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import {
+  deviceOf,
+  expect,
+  expectAccessible,
+  forceFlags,
+  openBarMenu,
+  signIn,
+  signOut,
+  test,
+} from './fixtures';
 import { toggleChoices, unfold } from './plan';
 
 // Tasks marked done without a connection wait in the open page, and are sent later (ADR-0019 §7).
@@ -647,8 +656,9 @@ test('signing out from the plan asks first while a task still waits to be sent',
     asked.push(dialog.message());
     void (agrees ? dialog.accept() : dialog.dismiss());
   });
-  const signOut = page.getByRole('button', { name: 'Sign out' });
-  await signOut.click();
+  await openBarMenu(page);
+  const signingOut = page.getByRole('button', { name: 'Sign out' });
+  await signingOut.click();
   await expect.poll(() => asked).toEqual([expect.stringContaining('isn’t all sent yet')]);
   await expect(itemOf(page, 'Dishes')).toContainText(waits);
   // Nothing was sent: this device is still signed in.
@@ -658,7 +668,7 @@ test('signing out from the plan asks first while a task still waits to be sent',
 
   // Asked once more, and not again as the page is left.
   agrees = true;
-  await signOut.click();
+  await signingOut.click();
   await expect(page).toHaveURL('/sign-in');
   expect(asked).toHaveLength(2);
 });
@@ -792,7 +802,9 @@ test('signing out is never held back without a connection', async ({
 
   for (const from of ['/security', '/signed-in']) {
     await page.goto(from);
-    await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+    // The page a new device gets has a button of its own.
+    if (from === '/security') await signOut(page);
+    else await page.getByRole('button', { name: 'Sign out', exact: true }).click();
     await expect(page).toHaveURL(/\/sign-in/);
     if (from === '/security') await signIn(page, account, `/households/${id}`);
   }

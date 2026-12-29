@@ -3,8 +3,6 @@
   import { page } from '$app/state';
   import { onTheWayBack } from '#lib/after-sign-in.js';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
-  import LanguageChoice from '#lib/components/LanguageChoice.svelte';
-  import Logo from '#lib/components/Logo.svelte';
   import PrivacyLink from '#lib/components/PrivacyLink.svelte';
   import SmallLink from '#lib/components/SmallLink.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
@@ -31,7 +29,6 @@
 </svelte:head>
 
 <main class="mx-auto flex w-full max-w-sm flex-col gap-6 px-4 py-12">
-  <Logo shape="under" class="h-28 max-w-full self-center" />
   <h1 class="text-2xl font-semibold">{m['sign-up.title']()}</h1>
   <p>{m['sign-up.intro']()}</p>
 
@@ -63,10 +60,4 @@
   </form>
 
   <SmallLink href={signIn} text={m['sign-up.have-account']()} />
-  {#if data.flags['choose-language']}
-    <LanguageChoice
-      action={onTheWayBack(resolve('/language?from=sign-up'), page.url)}
-      current={data.language}
-    />
-  {/if}
 </main>

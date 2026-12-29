@@ -7,6 +7,7 @@ import {
   expectAccessible,
   signIn,
   signInToSecurity,
+  signOut,
   test,
   typeSignIn,
   withAuthenticator,
@@ -54,12 +55,6 @@ async function turnOn(page: Page, password: string, recoveryCode?: string) {
   await section(page).getByRole('button', { name: 'Turn on', exact: true }).click();
   await expect(section(page).getByRole('status')).toHaveText('Two-factor authentication is on.');
   return { key };
-}
-
-/** Signs this device out from the security page, back to the sign-in page. */
-async function signOut(page: Page) {
-  await page.getByRole('contentinfo').getByRole('button', { name: 'Sign out' }).click();
-  await expect(page).toHaveURL('/sign-in');
 }
 
 /** The sign-in page's password step, which goes on to the code step for two-factor. */

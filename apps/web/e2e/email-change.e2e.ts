@@ -4,6 +4,7 @@ import {
   expect,
   expectAccessible,
   signInToSecurity,
+  signOut,
   test,
   withAuthenticator,
 } from './fixtures';
@@ -80,7 +81,7 @@ for (const javaScriptEnabled of [true, false]) {
 
       // The new address signs in; this device stayed signed in until now.
       await page.goto('/security');
-      await page.getByRole('contentinfo').getByRole('button', { name: 'Sign out' }).click();
+      await signOut(page);
       await expect(page).toHaveURL('/sign-in');
       await signInToSecurity(page, { ...account, email: newAddress });
     });

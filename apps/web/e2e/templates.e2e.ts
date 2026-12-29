@@ -55,7 +55,9 @@ for (const javaScriptEnabled of [true, false]) {
       );
 
       // By area, in the catalogue's order, after the questions about the home.
-      await expect(page.getByRole('group')).toHaveText([/^\s*What does your home have\?/]);
+      await expect(page.getByRole('main').getByRole('group')).toHaveText([
+        /^\s*What does your home have\?/,
+      ]);
       const table = page.getByRole('table', { name: 'Tasks to add' });
       await expect(table.getByRole('columnheader')).toHaveText([
         'Add',

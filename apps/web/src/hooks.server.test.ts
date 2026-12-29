@@ -342,6 +342,7 @@ describe('who a request is signed in as (ADR-0010 §6)', () => {
     expect(locals.session).toEqual({
       id: expect.any(String) as string,
       accountId,
+      name: 'Robin',
       culture: 'en-BE',
       managed: false,
       approved: false,

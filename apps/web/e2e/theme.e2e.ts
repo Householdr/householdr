@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, expectAccessible, signIn, test } from './fixtures';
+import { expect, expectAccessible, signIn, signOut, test } from './fixtures';
 
 // Someone chooses light or dark themselves on the account page, whatever their device says (ADR-0011
 // §3). The page comes from the server in it, so it never shows the other one first.
@@ -82,7 +82,7 @@ for (const javaScriptEnabled of [true, false]) {
 
       // It stays on this browser after signing out.
       await page.emulateMedia({ colorScheme: 'dark' });
-      await page.getByRole('button', { name: 'Sign out' }).click();
+      await signOut(page);
       await expect(page).toHaveURL('/sign-in');
       await expectTheme(page, 'light');
       await signIn(page, account, '/');

@@ -103,9 +103,9 @@ test('is at the bottom of a phone, beside a wide page, and scrolls with a low on
       await toEnd();
       expect((await boxOf(page)).bottom, `${where}, at its end`).toBeCloseTo(size.height, 0);
       // It covers nothing at the end of the page.
-      const signOut = await page.getByRole('button', { name: 'Sign out' }).boundingBox();
-      if (!signOut) throw new Error('No button');
-      expect(signOut.y + signOut.height, where).toBeLessThanOrEqual((await boxOf(page)).y);
+      const last = await page.getByRole('main').getByRole('link').last().boundingBox();
+      if (!last) throw new Error('No link');
+      expect(last.y + last.height, where).toBeLessThanOrEqual((await boxOf(page)).y);
       await expectAccessible(page, where);
     }
     for (const size of low) {
@@ -160,6 +160,8 @@ test('never covers what has the focus, also with text at 200% (UI-7, UI-8)', asy
       }
       const covered = [];
       let reached = 0;
+      // The page comes after the menu.
+      await menuOn(page).getByRole('link').last().focus();
       for (;;) {
         await page.keyboard.press('Tab');
         const focus = await page.evaluate(() => {
@@ -214,6 +216,8 @@ test('shows where you are and what has the focus in a contrast theme, and isn’
   const link = (name: string) => menuOn(page).getByRole('link', { name });
   await expect(link('Household')).toHaveCSS('text-decoration-line', 'underline');
   await expect(link('Plan')).toHaveCSS('text-decoration-line', 'none');
+  // After the bar at the top.
+  await page.getByRole('banner').locator('summary').focus();
   await page.keyboard.press('Tab');
   await expect(link('Plan')).toBeFocused();
   await expect(link('Plan')).not.toHaveCSS('outline-style', 'none');

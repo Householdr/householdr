@@ -302,6 +302,23 @@ export async function signInToSecurity(page: Page, account: TestAccount) {
   await page.goto('/security');
 }
 
+/** Opens the menu at the end of the bar at the top (ADR-0048 §2): the account's, or the language's. */
+export async function openBarMenu(page: Page) {
+  const bar = page.getByRole('banner');
+  await bar.locator('summary').click();
+  return bar;
+}
+
+/** The sign-in page, also with a way back. */
+const signInPage = /^[^?]*\/sign-in/;
+
+/** Signs out in the bar at the top, which leads to the sign-in page. */
+export async function signOut(page: Page) {
+  const bar = await openBarMenu(page);
+  await bar.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await expect(page).toHaveURL(signInPage);
+}
+
 /**
  * `who`'s device, another person's or another of the account's own: a browser context of its own,
  * set up as the test sets devices up, from a network of its own (`ownNetwork`) and without what our

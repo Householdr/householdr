@@ -4,6 +4,7 @@ import {
   expect,
   expectAccessible,
   signInToSecurity,
+  signOut,
   test,
   withAuthenticator,
 } from './fixtures';
@@ -43,7 +44,7 @@ for (const javaScriptEnabled of [true, false]) {
       const devices = page.getByRole('list', { name: 'Signed-in devices' });
       const here = devices.getByRole('listitem').first();
       await expect(here).toContainText('This device');
-      // It signs out at the end of the page, as on every page (ADR-0010 §6, clarification).
+      // It signs out in the bar at the top (ADR-0048 §2).
       await expect(here.getByRole('button')).toHaveCount(0);
       const other = devices.getByRole('listitem').filter({ hasText: 'Firefox on Linux' });
       await expect(other).toContainText('Used in the last 24 hours');
@@ -78,7 +79,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(other).toHaveCount(1);
 
       // It signs itself out while this page is open.
-      await elsewhere.getByRole('contentinfo').getByRole('button', { name: 'Sign out' }).click();
+      await signOut(elsewhere);
       await expect(elsewhere).toHaveURL('/sign-in');
 
       await other.getByRole('button', { name: 'Sign out' }).click();
@@ -94,7 +95,7 @@ for (const javaScriptEnabled of [true, false]) {
 
     test('signs this device out', async ({ page, account }) => {
       await signInToSecurity(page, account);
-      await page.getByRole('contentinfo').getByRole('button', { name: 'Sign out' }).click();
+      await signOut(page);
       await expect(page).toHaveURL('/sign-in');
       await page.goto('/security');
       await expect(page).toHaveURL('/sign-in?next=/security');

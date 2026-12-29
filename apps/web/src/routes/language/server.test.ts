@@ -2,7 +2,7 @@ import { isHttpError, isRedirect } from '@sveltejs/kit';
 import { describe, expect, it, vi } from 'vitest';
 import { POST } from './+server';
 
-// Choosing a language on the sign-in or sign-up page (ADR-0016 §2).
+// Choosing a language signed out (ADR-0016 §2).
 
 const send = async (language: string, search = '', on = true) => {
   const body = new FormData();
@@ -35,31 +35,28 @@ describe('choosing a language before signing in', () => {
     });
   });
 
-  it('goes back to the sign-up page when it was chosen there, with its way back', async () => {
-    const { to, set } = await send('nl', '?from=sign-up&next=invitation');
-    expect(to).toBe('/sign-up?next=invitation');
-    expect(set).toHaveBeenCalledOnce();
-    expect((await send('nl', '?from=sign-up')).to).toBe('/sign-up');
+  it('goes back to the page it was chosen on, with its way back', async () => {
+    expect((await send('nl', '?from=/sign-up')).to).toBe('/sign-up');
+    expect((await send('nl', '?from=/sign-up&next=invitation')).to).toBe(
+      '/sign-up?next=invitation',
+    );
+    expect((await send('nl', '?from=/sign-in/device&next=/account')).to).toBe(
+      '/sign-in/device?next=/account',
+    );
   });
 
   it('goes nowhere else, whatever the address says', async () => {
     expect((await send('nl', '?next=//example.org')).to).toBe('/sign-in');
-    expect((await send('nl', '?from=sign-up&next=//example.org')).to).toBe('/sign-up');
-    for (const from of [
-      '/account',
-      '/sign-up',
-      '//example.org',
-      'https://example.org',
-      'constructor',
-    ])
-      expect((await send('nl', `?from=${encodeURIComponent(from)}`)).to).toBe('/sign-in');
+    expect((await send('nl', '?from=/sign-up&next=//example.org')).to).toBe('/sign-up');
+    for (const from of ['//example.org', 'https://example.org', '/account', '/sign-up/[token]', ''])
+      expect((await send('nl', `?from=${encodeURIComponent(from)}`)).to, from).toBe('/sign-in');
   });
 
   it('refuses what isn’t a language of the app, and everything while the flag is off', async () => {
     for (const [answer, status] of [
       [await send('fr'), 400],
       [await send('nl', '', false), 404],
-      [await send('nl', '?from=sign-up', false), 404],
+      [await send('nl', '?from=/sign-up', false), 404],
     ] as const) {
       expect(answer.to).toBe(status);
       expect(answer.set).not.toHaveBeenCalled();

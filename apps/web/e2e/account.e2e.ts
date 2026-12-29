@@ -42,6 +42,8 @@ for (const javaScriptEnabled of [true, false]) {
       await nameField(page).fill('Robin Peeters');
       await page.getByRole('button', { name: 'Save your name' }).click();
       await expect(page.getByRole('status')).toHaveText('Your name is saved.');
+      // The bar has the new name at once.
+      await expect(page.getByRole('banner').locator('summary')).toHaveText(/Menu of Robin Peeters/);
       // Opened again, not reloaded: without JavaScript a reload would send the form again.
       await page.goto('/account');
       await expect(nameField(page)).toHaveValue('Robin Peeters');

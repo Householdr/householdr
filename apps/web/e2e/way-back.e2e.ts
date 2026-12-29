@@ -5,6 +5,7 @@ import {
   expectAccessible,
   signIn,
   signInWithForm,
+  signOut,
   test,
   typeSignIn,
   withAuthenticator,
@@ -80,7 +81,7 @@ test('a passkey leads back to the page', async ({ page, account }) => {
   await signInWithForm(page, account, '/');
   await page.goto('/security');
   await addPasskeyOnPage(page, account.password);
-  await page.getByRole('contentinfo').getByRole('button', { name: 'Sign out' }).click();
+  await signOut(page);
   // Signing out itself leads nowhere.
   await expect(page).toHaveURL('/sign-in');
   await page.goto('/account');
@@ -98,7 +99,7 @@ test('a passkey leads back to where setting up a household resumes, which has no
   await signInWithForm(page, account, `/households/${id}`);
   await page.goto('/security');
   await addPasskeyOnPage(page, account.password);
-  await page.getByRole('contentinfo').getByRole('button', { name: 'Sign out' }).click();
+  await signOut(page);
   await expect(page).toHaveURL('/sign-in');
   // Where “Continue setting up” leads: it only sends on, to the step it is at.
   await page.goto(`/households/${id}/setup`);

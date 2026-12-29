@@ -1,5 +1,13 @@
 import type { BrowserContext } from '@playwright/test';
-import { expect, expectAccessible, forceFlags, signIn, test, withAuthenticator } from './fixtures';
+import {
+  expect,
+  expectAccessible,
+  forceFlags,
+  openBarMenu,
+  signIn,
+  test,
+  withAuthenticator,
+} from './fixtures';
 import { forgetMail, signUpLink } from './mail';
 
 // Reading the app in Dutch (ADR-0016 §1, §2): the account's language, and before signing in the one
@@ -50,7 +58,7 @@ for (const javaScriptEnabled of [true, false]) {
       await page.getByRole('link', { name: 'Terug naar je huishoudens' }).click();
       await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
 
-      await page.getByRole('button', { name: 'Uitloggen' }).click();
+      await (await openBarMenu(page)).getByRole('button', { name: 'Uitloggen' }).click();
       await expect(page).toHaveURL('/sign-in');
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('Inloggen bij Householdr');
     });
@@ -65,11 +73,14 @@ for (const javaScriptEnabled of [true, false]) {
       await page.goto('/sign-in?next=/account');
       await expect(page.locator('html')).toHaveAttribute('lang', 'en');
       if (javaScriptEnabled) await expectAccessible(page, 'the sign-in page');
+      await openBarMenu(page);
+      if (javaScriptEnabled) await expectAccessible(page, 'the languages');
       await expect(page.getByText('We remember this in a cookie for 1 year.')).toBeVisible();
       expect(await languageCookies(context)).toEqual([]);
       await page.getByRole('button', { name: 'Nederlands' }).click();
       await expect(page).toHaveURL('/sign-in?next=/account');
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('Inloggen bij Householdr');
+      await openBarMenu(page);
       await expect(page.getByRole('button', { name: 'Nederlands' })).toHaveAttribute(
         'aria-current',
         'true',
@@ -93,17 +104,26 @@ for (const javaScriptEnabled of [true, false]) {
     test('chooses a language on the sign-up page, and keeps the way back', async ({ page }) => {
       await page.goto('/sign-up?next=invitation');
       await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-      await expect(page.getByText('We remember this in a cookie for 1 year.')).toBeVisible();
       if (javaScriptEnabled) await expectAccessible(page, 'the sign-up page');
+      await openBarMenu(page);
+      await expect(page.getByText('We remember this in a cookie for 1 year.')).toBeVisible();
       await page.getByRole('button', { name: 'Nederlands' }).click();
       await expect(page).toHaveURL('/sign-up?next=invitation');
       await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
+      await openBarMenu(page);
       await expect(page.getByRole('button', { name: 'Nederlands' })).toHaveAttribute(
         'aria-current',
         'true',
       );
       // Every page before signing in is in it.
       await page.goto('/sign-in');
+      await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
+    });
+
+    test('comes back to the page it was chosen on', async ({ page }) => {
+      await page.goto('/sign-in/device');
+      await (await openBarMenu(page)).getByRole('button', { name: 'Nederlands' }).click();
+      await expect(page).toHaveURL('/sign-in/device');
       await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
     });
 
@@ -144,10 +164,10 @@ test.describe('a browser in Dutch', () => {
     await forceFlags(context, baseURL, { 'choose-language': false });
     await page.goto('/sign-in');
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-    await expect(page.getByRole('button', { name: 'Nederlands' })).toHaveCount(0);
+    await expect(page.getByRole('banner').locator('summary')).toHaveCount(0);
     await page.goto('/sign-up');
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-    await expect(page.getByRole('button', { name: 'Nederlands' })).toHaveCount(0);
+    await expect(page.getByRole('banner').locator('summary')).toHaveCount(0);
   });
 
   test('signs up in Dutch, for a household and an account in Dutch', async ({ page }, testInfo) => {
@@ -184,6 +204,7 @@ test('starts a household in the language chosen on the sign-up page, not the bro
   const email = `${testInfo.testId}-chose@example.org`;
   await forgetMail(email);
   await page.goto('/sign-up');
+  await openBarMenu(page);
   await page.getByRole('button', { name: 'Nederlands' }).click();
   await page.getByLabel('E-mailadres').fill(email);
   await page.getByRole('button', { name: 'De link sturen' }).click();

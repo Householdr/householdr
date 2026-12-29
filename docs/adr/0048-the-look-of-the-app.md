@@ -45,11 +45,17 @@ found it bare and missed where they were.
 - It works without JavaScript, with the keyboard and with a screen reader. The menu of a household's
   pages ([ADR-0011](0011-accessibility-and-responsive-baseline.md) §2) stays where it is.
 
+> **Clarification (2026-12-29):** while a child without an account answers their first round on a head's
+> device ([ADR-0007](0007-onboarding.md) §4), the bar has only the logo, which leads nowhere there.
+
 ### 3. Cards
 
 - Pages have a tinted background, and what is on them stands in **cards**, at most as wide as reads
   well. A page about one thing is one card; a page with several parts has a card for each. A card is
   never inside another card.
+
+> **Clarification (2026-12-29):** in a wide window a household's menu and page stand in the middle
+> together, and every page there is equally wide.
 
 ### 4. Signing in in two steps
 
