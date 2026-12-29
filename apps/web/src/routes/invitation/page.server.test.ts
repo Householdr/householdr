@@ -6,25 +6,45 @@ import {
   membership,
   viewHousehold,
 } from '@householdr/application';
-import { settableFlags } from '@householdr/application/testing';
-import type { InvitationSignUpContext } from '@householdr/auth';
-import { createTestAccount, signUpLinkTo, testSignInContext } from '@householdr/auth/testing';
+import { recordingLogger, settableFlags } from '@householdr/application/testing';
+import { sessionCookie, type InvitationSignUpContext } from '@householdr/auth';
+import {
+  createTestAccount,
+  signUpLinkTo,
+  startTestQueue,
+  testSignInContext,
+} from '@householdr/auth/testing';
 import { isActionFailure, isHttpError, isRedirect } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { withoutKeys } from '#lib/testing.js';
 import { actions, load } from './+page.server';
 
 // The page an invitation link leads to maps the invitation to the page, a redirect or a status
 // (TEST-4), against a real database (TEST-11).
 
 let test: Awaited<ReturnType<typeof testSignInContext>>;
+let queue: Awaited<ReturnType<typeof startTestQueue>>;
+let breached = false;
 let terms: InvitationSignUpContext['terms'] = null;
 vi.mock('#lib/server/auth.js', () => ({
-  authContext: () => Promise.resolve({ ...test.context, terms }),
+  authContext: () =>
+    Promise.resolve({
+      ...test.context,
+      terms,
+      queue,
+      whatsNew: 0,
+      logger: recordingLogger(),
+      checkBreach: () => Promise.resolve(breached ? 'breached' : 'not-breached'),
+    }),
 }));
 beforeAll(async () => {
   test = await testSignInContext();
+  queue = await startTestQueue(test.context.db);
 });
-afterAll(() => test.close());
+afterAll(async () => {
+  await queue.stop({ graceful: false });
+  await test.close();
+});
 
 const newAccount = () =>
   createTestAccount(test.context.auth, {
@@ -92,8 +112,8 @@ const request = (token: string | undefined, accountId?: string, signUpToken?: st
   const deleted = vi.fn();
   const event = {
     locals: {
-      session: accountId ? { id: 'session', accountId } : null,
       flags: {},
+      session: accountId ? { id: crypto.randomUUID(), accountId } : null,
     },
     cookies: {
       get: (name: string) =>
@@ -139,6 +159,12 @@ describe('the invitation page (ADR-0010 §5)', () => {
     const signUpToken = await signUpLinkTo(test.context, 'sam@example.org');
     expect(await opened(request(token, undefined, signUpToken).event)).toMatchObject({
       signUp: { email: 'sam@example.org', languages: ['en'], terms: null, privacy: null },
+    });
+    // A head with a password has to know when the server has no two-factor (ADR-0037 §1).
+    const offering = () => opened(request(token, undefined, signUpToken).event);
+    expect(await offering()).toMatchObject({ signUp: { twoFactorOffered: true } });
+    expect(await withoutKeys(test, offering)).toMatchObject({
+      signUp: { twoFactorOffered: false },
     });
     // Signed in, the account accepts as it is.
     const signedIn = request(token, await newAccount(), signUpToken);
@@ -243,6 +269,98 @@ describe('the invitation page (ADR-0010 §5)', () => {
     expect(isActionFailure(gone) && gone).toMatchObject({
       status: 410,
       data: { error: 'expired' },
+    });
+  });
+});
+
+describe('creating the account with a password there (ADR-0010 §1, §5)', () => {
+  const password = 'six wet geese cross slowly';
+  const send = async (
+    { event, deleted }: ReturnType<typeof request>,
+    entered: Record<string, string> = {},
+  ) => {
+    const body = new FormData();
+    const fields = { name: 'Sam', language: 'en', terms: 'on', password, ...entered };
+    for (const [name, value] of Object.entries(fields)) body.set(name, value);
+    const set = vi.fn();
+    const posted = {
+      ...event,
+      request: new Request('https://householdr.example.org/invitation', { method: 'POST', body }),
+      cookies: { ...event.cookies, set },
+      getClientAddress: () => '192.0.2.1',
+    };
+    const result = await run(() =>
+      actions.create(posted as unknown as Parameters<typeof actions.create>[0]),
+    );
+    return { result, set, deleted, locals: posted.locals };
+  };
+
+  it('joins, signed in, shows the codes and forgets both links', async () => {
+    const { token, householdId } = await invited();
+    const signUpToken = await signUpLinkTo(test.context, 'geese@example.org');
+    const other = await newAccount();
+    const joined = await send(request(token, other, signUpToken));
+    expect(joined.result).toMatchObject({ joined: { household: householdId } });
+    const { recoveryCodes } = (joined.result as { joined: { recoveryCodes: string[] } }).joined;
+    expect(recoveryCodes).toHaveLength(10);
+    expect(joined.set).toHaveBeenCalledWith(
+      sessionCookie,
+      expect.anything(),
+      expect.objectContaining({ httpOnly: true, secure: true }),
+    );
+    for (const cookie of ['__Host-householdr.sign-up', '__Host-householdr.invitation']) {
+      expect(joined.deleted).toHaveBeenCalledWith(cookie, expect.anything());
+    }
+    // Nor does the page lead on past the codes for whoever was signed in here until then.
+    expect(joined.locals.session).toBeNull();
+  });
+
+  it('keeps what was entered, except the password', async () => {
+    const { token } = await invited();
+    const signUpToken = await signUpLinkTo(test.context, 'kept@example.org');
+    const { result, set } = await send(request(token, undefined, signUpToken), {
+      name: ' ',
+      password: 'too short',
+    });
+    expect(isActionFailure(result) && result).toMatchObject({
+      status: 400,
+      data: {
+        refused: {
+          ...{ error: 'invalid', fields: ['name'], password: 'too-short' },
+          values: { name: ' ', language: 'en', terms: true },
+        },
+      },
+    });
+    expect(JSON.stringify(result)).not.toContain('too short');
+    expect(set).not.toHaveBeenCalled();
+  });
+
+  it('says which link no longer works', async () => {
+    const { token } = await invited();
+    const expired = await send(request(token));
+    expect(isActionFailure(expired.result) && expired.result).toMatchObject({
+      status: 410,
+      data: { refused: { error: 'expired' } },
+    });
+    const signUpToken = await signUpLinkTo(test.context, 'gone@example.org');
+    const gone = await send(request('x'.repeat(43), undefined, signUpToken));
+    expect(isActionFailure(gone.result) && gone.result).toMatchObject({
+      status: 410,
+      data: { refused: { error: 'invitation' } },
+    });
+  });
+
+  it('says to try again later after too many tries (ADR-0017 §5)', async () => {
+    const { token } = await invited();
+    const signUpToken = await signUpLinkTo(test.context, 'tries@example.org');
+    breached = true;
+    const again = () => send(request(token, undefined, signUpToken));
+    for (let tries = 0; tries < 10; tries++) await again();
+    breached = false;
+    const { result } = await again();
+    expect(isActionFailure(result) && result).toMatchObject({
+      status: 429,
+      data: { refused: { error: 'wait', values: { name: 'Sam' } } },
     });
   });
 });

@@ -32,13 +32,19 @@ export async function keepingFocus(from: Element | null, act: () => unknown) {
   }
 }
 
+/** What a form's action gives back. */
+type Data = Record<string, unknown> | undefined;
+
 /**
  * SvelteKit's `enhance`, for every form of the app (CODE-9). After a form went through, SvelteKit
  * moves the focus to the top of the page, as if it was another one; this keeps it where it was
  * (UI-7). A form whose focus belongs elsewhere moves it in its own `submit`, which goes first.
  */
-export function enhance(form: HTMLFormElement, submit?: SubmitFunction) {
-  return sendInPlace(form, async (input) => {
+export function enhance<Success extends Data, Failure extends Data>(
+  form: HTMLFormElement,
+  submit?: SubmitFunction<Success, Failure>,
+) {
+  return sendInPlace<Success, Failure>(form, async (input) => {
     const after = await submit?.(input);
     return async (answer) => {
       const focused = document.activeElement;

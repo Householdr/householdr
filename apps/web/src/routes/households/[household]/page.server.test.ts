@@ -7,7 +7,6 @@ import {
   membership,
 } from '@householdr/application';
 import { keptConsents, startWithTask } from '@householdr/application/testing';
-import { createAuth } from '@householdr/auth';
 import {
   createTestAccount,
   startTestHousehold,
@@ -17,7 +16,7 @@ import {
 import { isActionFailure, isHttpError } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { m } from '#lib/paraglide/messages.js';
-import { inLanguage } from '#lib/testing.js';
+import { inLanguage, withoutKeys } from '#lib/testing.js';
 import { actions, load } from './+page.server';
 
 // A household's page maps what its members see to the page, or to a status (TEST-4), against a
@@ -74,14 +73,6 @@ const opened = async (locals: object, address = 'https://householdr.example.org/
     throw thrown;
   }
 };
-
-/** The library of an instance whose operator set no TOTP keys (ADR-0017 §7). */
-const keylessAuth = () =>
-  createAuth({
-    db: test.context.db,
-    baseUrl: 'https://householdr.example.org',
-    secret: test.secret,
-  });
 
 /** A head signed in with two factors, as the guard finds them once their account has a passkey. */
 const withTwoFactor = ({ householdId, member }: Awaited<ReturnType<typeof founded>>) => ({
@@ -482,11 +473,7 @@ describe('a member the last head named head (ADR-0018 §2, clarification)', () =
 
   it('says so where two-factor isn’t offered, for want of keys (ADR-0010 §3)', async () => {
     const membership = await named();
-    const { auth } = test.context;
-    test.context.auth = keylessAuth();
-    const keyless = await opened({ membership }).finally(() => {
-      test.context.auth = auth;
-    });
+    const keyless = await withoutKeys(test, () => opened({ membership }));
     expect(await opened({ membership })).toMatchObject({ twoFactorOffered: true });
     expect(keyless).toMatchObject({ needsTwoFactors: true, twoFactorOffered: false });
   });

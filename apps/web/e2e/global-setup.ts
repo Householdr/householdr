@@ -15,6 +15,12 @@ export const privacyUrl = 'https://householdr.example.org/privacy';
 export const accessibilityUrl = 'https://householdr.example.org/accessibility';
 
 /**
+ * A second test server on the same database, which offers no two-factor, as its operator set no keys
+ * for it (ADR-0021 §5). A cookie of the first is its own too: cookies ignore the port.
+ */
+export const withoutTwoFactorUrl = 'http://localhost:4174';
+
+/**
  * Starts the test build (`pnpm build:test`) and the built worker on a fresh database, and returns
  * what stops them all after the run. Playwright's own web server would start before the database
  * exists. The tests add their own accounts to the database at `E2E_DATABASE_URL`, with the server's
@@ -29,38 +35,45 @@ export default async function startServer(config: FullConfig) {
   process.env.E2E_TOTP_KEY = totpKey;
   const settings = {
     ...process.env,
-    ORIGIN: origin.origin,
     DATABASE_URL: database.url,
     SESSION_SECRET: randomBytes(32).toString('base64'),
   };
-  const server = spawn(process.execPath, ['build-test'], {
-    cwd: new URL('..', import.meta.url),
-    env: {
-      ...settings,
-      PORT: origin.port,
-      PROTOCOL_HEADER: protocolHeader,
-      ADDRESS_HEADER: addressHeader,
-      XFF_DEPTH: '1',
-      // The tests never reach out to Have I Been Pwned; its answers are unit-tested (TEST-2).
-      BREACHED_PASSWORD_CHECK: 'false',
-      // Terms of its own, as our hosted service has, so the step that creates a household asks to
-      // accept them (ADR-0007 §2, clarification); an instance without is unit-tested.
-      TERMS_URL: termsUrl,
-      TERMS_VERSION: '2026-10-01',
-      PRIVACY_URL: privacyUrl,
-      ACCESSIBILITY_URL: accessibilityUrl,
-      // A key of its own for two-factor secrets, as every instance has (ADR-0017 §7).
-      TOTP_ENCRYPTION_KEYS: `1:${totpKey}`,
-      TOTP_ENCRYPTION_KEY_CURRENT: '1',
-      // A VAPID key of its own, so the settings page offers push (ADR-0014 §7, clarification).
-      VAPID_PUBLIC_KEY: vapidPublicKey(),
-    },
-    stdio: ['ignore', 'ignore', 'inherit'],
+  const serve = (at: URL, keys: Record<string, string>) =>
+    spawn(process.execPath, ['build-test'], {
+      cwd: new URL('..', import.meta.url),
+      env: {
+        ...settings,
+        ORIGIN: at.origin,
+        PORT: at.port,
+        PROTOCOL_HEADER: protocolHeader,
+        ADDRESS_HEADER: addressHeader,
+        XFF_DEPTH: '1',
+        // The tests never reach out to Have I Been Pwned; its answers are unit-tested (TEST-2).
+        BREACHED_PASSWORD_CHECK: 'false',
+        // Terms of its own, as our hosted service has, so the step that creates a household asks to
+        // accept them (ADR-0007 §2, clarification); an instance without is unit-tested.
+        TERMS_URL: termsUrl,
+        TERMS_VERSION: '2026-10-01',
+        PRIVACY_URL: privacyUrl,
+        ACCESSIBILITY_URL: accessibilityUrl,
+        // A VAPID key of its own, so the settings page offers push (ADR-0014 §7, clarification).
+        VAPID_PUBLIC_KEY: vapidPublicKey(),
+        ...keys,
+      },
+      stdio: ['ignore', 'ignore', 'inherit'],
+    });
+  // A key of its own for two-factor secrets, as every instance has (ADR-0017 §7).
+  const server = serve(origin, {
+    TOTP_ENCRYPTION_KEYS: `1:${totpKey}`,
+    TOTP_ENCRYPTION_KEY_CURRENT: '1',
   });
+  const keyless = new URL(withoutTwoFactorUrl);
+  const keylessServer = serve(keyless, {});
   const worker = spawn(process.execPath, ['build/index.js'], {
     cwd: new URL('../../worker/', import.meta.url),
     env: {
       ...settings,
+      ORIGIN: origin.origin,
       SMTP_HOST: mailServer.smtp.host,
       SMTP_PORT: String(mailServer.smtp.port),
       SMTP_USER: '',
@@ -71,14 +84,18 @@ export default async function startServer(config: FullConfig) {
     },
     stdio: ['ignore', 'pipe', 'inherit'],
   });
-  const stopped = [server, worker].map((child) => once(child, 'exit'));
+  const stopped = [server, keylessServer, worker].map((child) => once(child, 'exit'));
   const stop = async () => {
-    for (const child of [worker, server]) if (child.exitCode === null) child.kill();
+    for (const child of [worker, keylessServer, server]) if (child.exitCode === null) child.kill();
     await Promise.all(stopped);
     await database.close();
   };
   try {
-    await Promise.all([ready(new URL('/health', origin), server), started(worker)]);
+    await Promise.all([
+      ready(new URL('/health', origin), server),
+      ready(new URL('/health', keyless), keylessServer),
+      started(worker),
+    ]);
   } catch (error) {
     await stop();
     throw error;

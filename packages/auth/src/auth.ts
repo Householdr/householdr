@@ -89,24 +89,30 @@ function totpEncryption(keys: TotpKeys | undefined) {
   } satisfies BetterAuthPlugin;
 }
 
+/** Starts a session for an account, which says whether its device was `approved` (ADR-0010 §4). */
+const startSession = (approved: boolean) =>
+  createAuthEndpoint.serverOnly(
+    { method: 'POST', body: v.object({ accountId: v.string() }) },
+    async (ctx) => {
+      const { internalAdapter } = ctx.context;
+      const user = await internalAdapter.findUserById(ctx.body.accountId);
+      if (!user) throw new Error('No such account.');
+      const session = await internalAdapter.createSession(user.id, false, { approved });
+      await setSessionCookie(ctx, { session, user });
+    },
+  );
+
 /**
- * Starts a session for an account whose holder approved this device from another one (ADR-0010 §4),
- * with the library's own cookie. Only `collectSession` calls it, once it has checked the approval:
- * the library serves no route for it.
+ * Sessions the app starts itself, with the library's own cookie, once it has checked that it may:
+ * for an account whose holder approved this device from another one (ADR-0010 §4), and for one just
+ * created with a password (§1). Only `collectSession` and `createAccountWithPassword` call them: the
+ * library serves no route for either.
  */
-const approvedSessions = {
-  id: 'approved-sessions',
+const ownSessions = {
+  id: 'own-sessions',
   endpoints: {
-    startApprovedSession: createAuthEndpoint.serverOnly(
-      { method: 'POST', body: v.object({ accountId: v.string() }) },
-      async (ctx) => {
-        const { internalAdapter } = ctx.context;
-        const user = await internalAdapter.findUserById(ctx.body.accountId);
-        if (!user) throw new Error('No such account.');
-        const session = await internalAdapter.createSession(user.id, false, { approved: true });
-        await setSessionCookie(ctx, { session, user });
-      },
-    ),
+    startApprovedSession: startSession(true),
+    startFirstSession: startSession(false),
   },
 } satisfies BetterAuthPlugin;
 
@@ -295,7 +301,7 @@ export function createAuth({ db, baseUrl, secret, totpKeys, clearExpired = true 
         accountLockout: { enabled: false },
       }),
       totpEncryption(totpKeys),
-      approvedSessions,
+      ownSessions,
     ],
     // Nothing leaves the server, on our hosting or a self-hosted one (SEC-13).
     telemetry: { enabled: false },

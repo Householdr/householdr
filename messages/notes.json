@@ -962,12 +962,24 @@
     "note": "Link under the terms checkbox to the instance's terms, which open in a new tab so the form stays as it is. Also on the form where someone invited creates their account.",
     "needsReview": ["nl"]
   },
-  "household-setup.passkey": {
-    "note": "Above the button that creates the household: the account is secured with a passkey, which the device asks for next (ADR-0010 §3).",
-    "needsReview": ["nl"]
-  },
   "household-setup.create": {
     "note": "The step's button: the device makes a passkey, then the household and the account are created.",
+    "needsReview": ["nl"]
+  },
+  "household-setup.create-with-password": {
+    "note": "Button. Creates the household and the account with the password typed.",
+    "needsReview": ["nl"]
+  },
+  "household-setup.password-intro": {
+    "note": "Above the password field, for whoever starts a household with a password. The steps to set up the app follow.",
+    "needsReview": ["nl"]
+  },
+  "household-setup.app-gone": {
+    "note": "At the field for the app’s code, when the page was open too long or another link was opened since. A new QR code is shown.",
+    "needsReview": ["nl"]
+  },
+  "household-setup.no-password": {
+    "note": "Under the button that creates a household with a passkey, on a server without two-factor authentication.",
     "needsReview": ["nl"]
   },
   "household-setup.unsupported": {
@@ -1246,8 +1258,8 @@
     "note": "Button that creates the account with a passkey and joins the household.",
     "needsReview": ["nl"]
   },
-  "invitation.unsupported": {
-    "note": "Shown instead of the button where the browser can't make a passkey or JavaScript is off.",
+  "invitation.join-with-password": {
+    "note": "Button. Creates the account with the password typed and joins the household.",
     "needsReview": ["nl"]
   },
   "invitation.check": {
@@ -8772,6 +8784,30 @@
   },
   "plan-settings.invalid-week-start": {
     "note": "Problem with the day weeks start on: it was saved just after the plan of plan-settings.odd-week was published.",
+    "needsReview": ["nl"]
+  },
+  "way-in.password-instead": {
+    "note": "Quiet button under the button that creates an account with a passkey. Shows a password field in its place.",
+    "needsReview": ["nl"]
+  },
+  "way-in.passkey-instead": {
+    "note": "Quiet button that goes back from a password to a passkey.",
+    "needsReview": ["nl"]
+  },
+  "way-in.password-intro": {
+    "note": "Above the field for the password of a new account.",
+    "needsReview": ["nl"]
+  },
+  "way-in.password": {
+    "note": "Label of that field.",
+    "needsReview": ["nl"]
+  },
+  "way-in.no-script": {
+    "note": "Shown only with JavaScript off, when creating an account.",
+    "needsReview": ["nl"]
+  },
+  "way-in.later": {
+    "note": "When creating an account with a password was tried too often from one link.",
     "needsReview": ["nl"]
   }
 }

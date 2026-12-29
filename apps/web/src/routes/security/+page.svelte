@@ -4,11 +4,13 @@
   import { resolve } from '$app/paths';
   import { tick } from 'svelte';
   import AccessKeys from '#lib/components/AccessKeys.svelte';
+  import AppCode from '#lib/components/AppCode.svelte';
+  import AppSetup from '#lib/components/AppSetup.svelte';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FactorFields from '#lib/components/FactorFields.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
+  import NewPassword from '#lib/components/NewPassword.svelte';
   import ReportContact from '#lib/components/ReportContact.svelte';
-  import QrCode from '#lib/components/QrCode.svelte';
   import RecoveryCodes from '#lib/components/RecoveryCodes.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { Input } from '#lib/components/ui/input/index.js';
@@ -177,10 +179,6 @@
 
   /** The app's setup, while turning two-factor on: after starting, or after a wrong code. */
   const setup = $derived(form?.setup);
-
-  /** The setup key in groups of four, easier to read and type; apps ignore the spaces. */
-  const groupsOfFour = /.{1,4}/g;
-  const grouped = (key: string) => key.match(groupsOfFour)?.join(' ') ?? key;
 
   /** Why the last change to two-factor didn't work, in words (CODE-13). */
   const twoFactorProblem = $derived.by(() => {
@@ -684,28 +682,12 @@
         use:enhance={afterChange(() => passwordHeading)}
         class="flex flex-col gap-4"
       >
-        <!-- What password managers save the new password under; never shown or focused (UI-14). -->
-        <input hidden type="email" autocomplete="username" value={data.password.address} />
-        <div class="flex flex-col gap-2">
-          <Label for="new-password">{m['security.new-password']()}</Label>
-          <Input
-            id="new-password"
-            name="password"
-            type="password"
-            autocomplete="new-password"
-            required
-            minlength={12}
-            maxlength={128}
-            aria-invalid={passwordProblem ? true : undefined}
-            aria-describedby={passwordProblem
-              ? 'new-password-hint new-password-problem'
-              : 'new-password-hint'}
-          />
-          <p id="new-password-hint" class="text-sm text-muted-foreground">
-            {m['reset.hint']()}
-          </p>
-          <FieldProblem id="new-password-problem" problem={passwordProblem} />
-        </div>
+        <NewPassword
+          id="new-password"
+          label={m['security.new-password']()}
+          problem={passwordProblem}
+          email={data.password.address}
+        />
         <FactorFields
           id="password-factor"
           password={data.factor.password}
@@ -906,63 +888,29 @@
         <h3 id="setup" tabindex="-1" bind:this={setupHeading} class="font-semibold">
           {m['security.setup']()}
         </h3>
-        <ol class="flex list-decimal flex-col gap-4 ps-5">
-          <li>
-            <div class="flex flex-col gap-2">
-              <p>{m['security.setup-scan']()}</p>
-              <QrCode size={setup.qr.size} path={setup.qr.path} label={m['security.setup-qr']()} />
-            </div>
-          </li>
-          <li>
-            <div class="flex flex-col gap-2">
-              <p>{m['security.setup-key']()}</p>
-              <p><code class="font-mono">{grouped(setup.key)}</code></p>
-            </div>
-          </li>
-          <li>
-            <form
-              method="POST"
-              action="?/finishTwoFactor"
-              use:enhance={afterChange(() => twoFactorHeading)}
-              class="flex flex-col gap-4"
-            >
-              <!-- Says which setup this is, should another have been started elsewhere since. -->
-              <input type="hidden" name="key" value={setup.key} />
-              <div class="flex flex-col gap-2">
-                <Label for="setup-code">{m['security.setup-code']()}</Label>
-                <Input
-                  id="setup-code"
-                  name="code"
-                  autocomplete="one-time-code"
-                  inputmode="numeric"
-                  required
-                  aria-invalid={form?.twoFactor === 'incorrect' || undefined}
-                  aria-describedby={form?.twoFactor === 'incorrect'
-                    ? 'setup-code-hint setup-code-problem'
-                    : 'setup-code-hint'}
-                />
-                <p id="setup-code-hint" class="text-sm text-muted-foreground">
-                  {m['security.setup-code-hint']()}
-                </p>
-                <FieldProblem
-                  id="setup-code-problem"
-                  problem={form?.twoFactor === 'incorrect' ? twoFactorProblem : undefined}
-                />
-              </div>
-              <!-- Turning it on asks for one of the account's factors, with the code (ADR-0028 §3). -->
-              <FactorFields
-                id="finish-factor"
-                password={data.factor.password}
-                code={data.factor.code}
-                passkey={withPasskey}
-                submit={m['security.setup-submit']()}
-                onpasskey={confirmWith('two-factor-on')}
-                problem={finishFactor?.message}
-                field={finishFactor?.field}
-              />
-            </form>
-          </li>
-        </ol>
+        <AppSetup {setup}>
+          <form
+            method="POST"
+            action="?/finishTwoFactor"
+            use:enhance={afterChange(() => twoFactorHeading)}
+            class="flex flex-col gap-4"
+          >
+            <!-- Says which setup this is, should another have been started elsewhere since. -->
+            <input type="hidden" name="key" value={setup.key} />
+            <AppCode problem={form?.twoFactor === 'incorrect' ? twoFactorProblem : undefined} />
+            <!-- Turning it on asks for one of the account's factors, with the code (ADR-0028 §3). -->
+            <FactorFields
+              id="finish-factor"
+              password={data.factor.password}
+              code={data.factor.code}
+              passkey={withPasskey}
+              submit={m['security.setup-submit']()}
+              onpasskey={confirmWith('two-factor-on')}
+              problem={finishFactor?.message}
+              field={finishFactor?.field}
+            />
+          </form>
+        </AppSetup>
       {:else if data.twoFactor.on}
         {#if asking('two-factor-off')}
           <!-- Turning it off asks for a factor first (ADR-0028 §3). -->

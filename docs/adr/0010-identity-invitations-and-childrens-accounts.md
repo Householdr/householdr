@@ -102,9 +102,6 @@ set no lower age. Below that age, a person with parental responsibility has to c
 > ([ADR-0007](0007-onboarding.md) §2, clarification). An instance without a link to terms asks
 > nothing.
 
-> **Clarification (2026-12-23):** for now, an account is created **with a passkey**, and a password can
-> be added on the security page after that. The password as an alternative at sign-up comes later.
-
 > **Clarification (2026-12-23):** an account that keeps a **birth date** is a child's, so it can't
 > **start a household**, also once the child has taken it over and its address is verified (§7). The
 > birth date goes when they turn 18, and from then on they can.

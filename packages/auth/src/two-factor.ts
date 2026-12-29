@@ -56,7 +56,7 @@ function base32(bytes: Uint8Array) {
  * The app's setup for `secret`, as the library would make it: six digits every 30 seconds,
  * under the account's e-mail address.
  */
-function setupFor(secret: string, email: string): TwoFactorSetup {
+export function setupFor(secret: string, email: string): TwoFactorSetup {
   const key = base32(new TextEncoder().encode(secret));
   const query = new URLSearchParams({ secret: key, issuer, digits: '6', period: '30' });
   const label = `${encodeURIComponent(issuer)}:${encodeURIComponent(email)}`;
@@ -67,7 +67,7 @@ function setupFor(secret: string, email: string): TwoFactorSetup {
  * Encrypts `data` as the library's two-factor plugin does, with the current TOTP key (ADR-0017
  * §7), so the plugin can read it back.
  */
-async function encrypt(auth: Auth, data: string) {
+export async function encrypt(auth: Auth, data: string) {
   const { secretConfig } = await auth.$context;
   return symmetricEncrypt({ key: secretConfig, data });
 }

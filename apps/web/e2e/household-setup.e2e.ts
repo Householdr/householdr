@@ -1,12 +1,17 @@
 import { text } from 'node:stream/consumers';
-import { expect, expectAccessible, test, withAuthenticator } from './fixtures';
-import { privacyUrl, termsUrl } from './global-setup';
+import { expect, expectAccessible, forceFlags, test, withAuthenticator } from './fixtures';
+import { privacyUrl, termsUrl, withoutTwoFactorUrl } from './global-setup';
 import { subjectsTo } from './mail';
+import { totpCode } from '@householdr/auth/testing';
+import type { Page } from '@playwright/test';
 import { create, fillIn, goToNewHousehold, household, openSignUpLink } from './sign-up';
 
 // The first step of setting up a household: its settings, the head's name and language, and the
 // account secured with a passkey, all created at once (ADR-0007 §2; ADR-0010 §1, §3,
 // clarifications).
+
+/** The page on the server that offers no two-factor. The sign-up link's cookie is there too: cookies are the host's, whatever the port. */
+const withoutTwoFactor = new URL('/sign-up/household', withoutTwoFactorUrl).href;
 
 test.describe('with JavaScript and passkeys', () => {
   // A browser in Brussels: its time zone is all the page uses to fill in the country.
@@ -141,17 +146,22 @@ test.describe('with JavaScript and passkeys', () => {
   });
 });
 
-test('says so where the browser can’t make a passkey', async ({ page }) => {
+test('says so where the browser can’t make a passkey and there is no two-factor', async ({
+  page,
+}) => {
   // A browser without WebAuthn.
   await page.addInitScript(() => {
     Reflect.deleteProperty(globalThis, 'PublicKeyCredential');
   });
   await openSignUpLink(page);
+  await page.goto(withoutTwoFactor);
   await expect(
     page.getByText('Creating a household needs a passkey, which this browser can’t make.', {
       exact: false,
     }),
   ).toBeVisible();
+  // Nor is there a password without two-factor, which a head needs with it (ADR-0010 §3).
+  await expect(page.getByText('A password isn’t possible here.')).toBeVisible();
   await expect(create(page)).toHaveCount(0);
   await expectAccessible(page, 'no passkeys');
 });
@@ -159,8 +169,11 @@ test('says so where the browser can’t make a passkey', async ({ page }) => {
 test.describe('without JavaScript (PRIN-5)', () => {
   test.use({ javaScriptEnabled: false });
 
-  test('says the household needs JavaScript and a passkey, with no button', async ({ page }) => {
+  test('says the household needs JavaScript and a passkey without two-factor, with no button', async ({
+    page,
+  }) => {
     await openSignUpLink(page);
+    await page.goto(withoutTwoFactor);
     await expect(page.getByRole('group', { name: 'Your household' })).toBeVisible();
     // What `<noscript>` holds shows, but Playwright's text and role locators skip it, so this one
     // is found by its element.
@@ -170,5 +183,125 @@ test.describe('without JavaScript (PRIN-5)', () => {
       'Creating a household needs a passkey, which this browser can’t make. Open the link from the e-mail in an up-to-date browser, with JavaScript on.',
     );
     await expect(create(page)).toHaveCount(0);
+  });
+});
+
+test.describe('with a password and an authenticator app instead (ADR-0007 §2, ADR-0010 §3)', () => {
+  const password = 'correct horse battery staple';
+  const submit = (page: Page) =>
+    page.getByRole('button', { name: 'Create the household with a password' });
+  /** The key the page shows for the app, as someone types it over. */
+  const keyOf = async (page: Page) =>
+    ((await page.locator('ol code').textContent()) ?? '').replaceAll(' ', '');
+
+  /** Checks that nothing scrolls sideways at 320 px, also with text at 200% (UI-16). */
+  async function expectFits(page: Page) {
+    const before = page.viewportSize();
+    await page.setViewportSize({ width: 320, height: 800 });
+    for (const size of ['200%', '100%']) {
+      const [scroll, client] = await page.evaluate((fontSize) => {
+        const root = document.documentElement;
+        root.style.fontSize = fontSize;
+        return [root.scrollWidth, root.clientWidth];
+      }, size);
+      expect(scroll, `text at ${size}`).toBe(client);
+    }
+    if (before) await page.setViewportSize(before);
+  }
+
+  test.describe('with JavaScript', () => {
+    test.use({ timezoneId: 'Europe/Brussels' });
+
+    test('creates the household, whose head can do what heads do at once', async ({ page }) => {
+      const { email } = await openSignUpLink(page);
+      await page.getByRole('button', { name: 'Use a password instead' }).press('Enter');
+      const field = page.getByLabel('Choose a password');
+      await expect(field).toBeFocused();
+      await expect(
+        page.getByRole('img', { name: 'QR code to set up your authenticator app' }),
+      ).toBeVisible();
+      const key = await keyOf(page);
+      await expectAccessible(page, 'a password instead');
+      await expectFits(page);
+
+      // A wrong code keeps everything, the app's setup too.
+      await fillIn(page);
+      await field.fill(password);
+      const code = page.getByLabel('Code from the app');
+      await code.fill('12345');
+      await submit(page).click();
+      const summary = page.getByRole('region', { name: 'Creating the household didn’t work' });
+      await expect(summary).toBeFocused();
+      await expect(summary.getByRole('link')).toHaveText([/The code is incorrect\./]);
+      await summary.getByRole('link').click();
+      await expect(code).toBeFocused();
+      await expect(field).toHaveValue(password);
+      await expect(page.getByLabel('Household name')).toHaveValue('Ash Lane');
+      expect(await keyOf(page)).toBe(key);
+      await expectAccessible(page, 'code refused');
+      await expectFits(page);
+
+      await code.fill(totpCode(key));
+      await submit(page).click();
+      await expect(
+        page.getByRole('list', { name: 'Your recovery codes' }).getByRole('listitem'),
+      ).toHaveCount(10);
+      await goToNewHousehold(page);
+      // Nothing waits for a second factor: they can add someone right away.
+      await expect(page.getByRole('region', { name: 'Add an adult' })).toBeVisible();
+
+      // Signed out, the password asks for a code from the app.
+      await page.getByRole('contentinfo').getByRole('button', { name: 'Sign out' }).click();
+      await expect(page).toHaveURL('/sign-in');
+      await page.getByLabel('E-mail address').fill(email);
+      await page.getByLabel('Password').fill(password);
+      await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+      await expect(page).toHaveURL('/sign-in/two-factor');
+    });
+
+    test('fits in Dutch too', async ({ page, context, baseURL }) => {
+      await openSignUpLink(page);
+      await forceFlags(context, baseURL, { 'choose-language': true });
+      await page.goto('/sign-in');
+      await page.getByRole('button', { name: 'Nederlands' }).click();
+      await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
+      await page.goto('/sign-up/household');
+      await page.getByRole('button', { name: 'Liever een wachtwoord gebruiken' }).click();
+      await expect(page.getByLabel('Kies een wachtwoord')).toBeFocused();
+      await expectAccessible(page, 'a password instead, in Dutch');
+      await expectFits(page);
+    });
+  });
+
+  test.describe('without JavaScript (CODE-13)', () => {
+    test.use({ javaScriptEnabled: false });
+
+    test('creates the household all the same', async ({ page }) => {
+      await openSignUpLink(page);
+      // Playwright's text locators skip what is inside <noscript> (TEST-3 exception).
+      await expect(
+        page.locator('noscript p', { hasText: 'This browser has JavaScript turned off' }),
+      ).toBeVisible();
+      await expect(create(page)).toHaveCount(0);
+      await fillIn(page);
+      await page.getByLabel('Country').selectOption({ label: 'Belgium' });
+      const key = await keyOf(page);
+      await page.getByLabel('Choose a password').fill(password);
+      await page.getByLabel('Code from the app').fill(totpCode(key));
+      await submit(page).click();
+      // The country's time zones come with the page that comes back, which kept the rest.
+      const summary = page.getByRole('region', { name: 'Creating the household didn’t work' });
+      await expect(summary.getByRole('link')).toHaveCount(1);
+      await expect(page.getByLabel('Time zone')).toHaveValue('Europe/Brussels');
+      await expect(page.getByLabel('Household name')).toHaveValue('Ash Lane');
+      await expect(page.getByRole('checkbox', { name: 'I accept the terms' })).toBeChecked();
+      await expect(page.getByLabel('Choose a password')).toHaveValue('');
+      expect(await keyOf(page)).toBe(key);
+
+      await page.getByLabel('Choose a password').fill(password);
+      await page.getByLabel('Code from the app').fill(totpCode(key));
+      await submit(page).click();
+      await goToNewHousehold(page);
+    });
   });
 });

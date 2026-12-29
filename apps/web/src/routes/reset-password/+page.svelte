@@ -4,6 +4,7 @@
   import { onTheWayBack } from '#lib/after-sign-in.js';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
+  import NewPassword from '#lib/components/NewPassword.svelte';
   import RecoveryCodes from '#lib/components/RecoveryCodes.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { Input } from '#lib/components/ui/input/index.js';
@@ -143,24 +144,7 @@
       {/key}
 
       <form method="POST" use:enhance={savePassword} class="flex flex-col gap-4">
-        <div class="flex flex-col gap-2">
-          <Label for="password">{m['reset.password']()}</Label>
-          <Input
-            id="password"
-            name="password"
-            type="password"
-            autocomplete="new-password"
-            required
-            minlength={12}
-            maxlength={128}
-            aria-describedby={problem ? 'password-hint password-problem' : 'password-hint'}
-            aria-invalid={problem ? true : undefined}
-          />
-          <p id="password-hint" class="text-sm text-muted-foreground">{m['reset.hint']()}</p>
-          {#if problem}
-            <p id="password-problem" class="text-sm text-destructive">{problem}</p>
-          {/if}
-        </div>
+        <NewPassword id="password" label={m['reset.password']()} {problem} />
         {#if asksCode}
           <!-- One field for either code, told apart by its shape (ADR-0010 §2, §8). -->
           <div class="flex flex-col gap-2">

@@ -40,13 +40,16 @@ export { sessionSecret } from './session-secret';
 export { totpKeys, type TotpKeys } from './totp-keys';
 export {
   createHouseholdWithPasskey,
+  createHouseholdWithPassword,
   householdPasskeyOptions,
+  householdTwoFactorSetup,
   type HouseholdSignUpContext,
   type HouseholdSignUpField,
 } from './household-sign-up';
 export {
   invitationPasskeyOptions,
   joinWithPasskey,
+  joinWithPassword,
   type InvitationSignUpContext,
   type InvitationSignUpField,
 } from './invitation-sign-up';

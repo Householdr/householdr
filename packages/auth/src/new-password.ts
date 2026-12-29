@@ -2,6 +2,9 @@ import type { BreachCheck } from '@householdr/adapters';
 import type { Logger } from '@householdr/application';
 import { isCommonPassword } from './common-passwords';
 
+/** Why a new password isn't taken (ADR-0010 §2). */
+export type PasswordProblem = 'too-short' | 'too-long' | 'breached';
+
 /**
  * Why a new password is too short or too long, if it is: at least 12 characters and at most 128
  * (ADR-0010 §2). Counted in UTF-16 units, as the form's limits, sign-in and the library count, so

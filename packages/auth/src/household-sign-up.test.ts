@@ -1,21 +1,28 @@
-import { createHousehold } from '@householdr/application';
+import { createHousehold, membership } from '@householdr/application';
+import { recordingLogger } from '@householdr/application/testing';
 import {
   accountEmails,
   accounts,
+  credentials,
   households,
   inHousehold,
   members,
   passkeys,
   securityRecords,
   sessions,
+  twoFactors,
   verifications,
 } from '@householdr/db';
+import { symmetricEncrypt } from 'better-auth/crypto';
 import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { createAuth } from './auth';
 import type { Cookie } from './cookies';
 import {
   createHouseholdWithPasskey,
+  createHouseholdWithPassword,
   householdPasskeyOptions,
+  householdTwoFactorSetup,
   type HouseholdSignUpContext,
 } from './household-sign-up';
 import { passkeyChallenge, signInWithPasskey } from './passkey-sign-in';
@@ -23,11 +30,13 @@ import { signedInRecently } from './passkeys';
 import { currentSession, sessionCookie } from './sessions';
 import { signInWithPassword } from './sign-in';
 import { signUpLinkAddress } from './sign-up';
+import { signInWithCode } from './two-factor-sign-in';
 import {
   createTestAccount,
   signUpLinkTo,
   testAuthenticator,
   testSignInContext,
+  totpCode,
   type TestAuthenticator,
 } from './testing';
 
@@ -424,5 +433,174 @@ describe('creating a household with a passkey (ADR-0007 §2)', () => {
     expect(await signUp(token, fields, { signedIn: signedIn.cookies })).toMatchObject({ ok: true });
     expect((await storedFor(email))?.passkeys).toHaveLength(1);
     expect((await storedFor(other))?.passkeys).toEqual([]);
+  });
+});
+
+describe('creating a household with a password and two-factor (ADR-0007 §2, ADR-0010 §3)', () => {
+  const password = 'six wet geese cross slowly';
+  const logger = recordingLogger();
+  /** A link to `email`, and the app set up from the page it opens. */
+  const opened = async (email = newAddress()) => {
+    const token = await signUpLinkTo(context, email);
+    const setup = await householdTwoFactorSetup(context, token);
+    if (!setup) throw new Error('No setup');
+    return { email, token, setup };
+  };
+  const codeOf = ({ key }: { key: string }) => totpCode(key, context.clock.now());
+  const start = (
+    token: string | undefined,
+    input: Record<string, unknown>,
+    changed: Partial<Parameters<typeof createHouseholdWithPassword>[0]> = {},
+  ) =>
+    createHouseholdWithPassword(
+      { ...context, logger, ...changed },
+      token,
+      { ...fields, password, ...input },
+      { ...client, browser: 'robins-browser' },
+    );
+  const typed = (setup: { key: string; sealed: string }) => ({
+    ...{ sealed: setup.sealed, code: codeOf(setup) },
+  });
+
+  it('creates the account with both factors, its session, the household and its head together', async () => {
+    const { email, token, setup } = await opened();
+    const created = await start(token, typed(setup));
+    if (!created.ok) throw new Error(`Not created: ${created.error}`);
+    expect(new Set(created.recoveryCodes).size).toBe(10);
+    const stored = await storedFor(email);
+    expect(stored).toMatchObject({
+      account: {
+        ...{ name: 'Robin', culture: 'en-BE', emailVerified: true, twoFactorEnabled: true },
+        termsVersion: '2026-10-01',
+      },
+      ...{ passkeys: [], sessions: [{ browser: 'Firefox', system: 'Linux' }], emails: [] },
+    });
+    expect(stored?.signIns).toHaveLength(1);
+    const id = stored?.account.id ?? '';
+    const { db } = test.context;
+    // Neither the password nor the app's secret can be read from the database (ADR-0017 §7).
+    const kept = [
+      await db.select().from(credentials).where(eq(credentials.userId, id)),
+      await db.select().from(twoFactors).where(eq(twoFactors.userId, id)),
+    ];
+    expect(kept).toMatchObject([[{ providerId: 'credential' }], [{ verified: true }]]);
+    expect(JSON.stringify(kept)).not.toContain(password);
+    expect(JSON.stringify(kept)).not.toContain(setup.key);
+    const { households: made, members: joined } = await lastHousehold();
+    expect(made).toMatchObject([{ name: 'Ash Lane' }]);
+    expect(joined).toMatchObject([{ name: 'Robin', role: 'head', accountId: id }]);
+    // Which is all a head needs to do what heads do.
+    const head = await membership(test.context, id, made[0]?.id ?? '');
+    expect(head).toMatchObject({ role: 'head', twoFactor: true });
+    const cookie = created.cookies.find(({ name }) => name === sessionCookie);
+    if (!cookie) throw new Error('No session cookie');
+    const { session } = await currentSession(test.context.auth, headersWith(cookie));
+    expect(session).toMatchObject({ accountId: id, approved: false });
+
+    // From then on the password asks for a code, and the one typed here is used up.
+    const signedIn = await signInWithPassword(test.context, { email, password }, client);
+    if (signedIn.ok || signedIn.error !== 'needs-code') throw new Error('Asked no code');
+    const step = headersWith(...signedIn.cookies);
+    expect(await signInWithCode(test.context, step, { code: codeOf(setup) }, client)).toEqual({
+      ...{ ok: false, error: 'incorrect' },
+    });
+    const [recoveryCode] = created.recoveryCodes;
+    expect(await signInWithCode(test.context, step, { recoveryCode }, client)).toMatchObject({
+      ok: true,
+    });
+  });
+
+  it('says everything that isn’t right at once, keeps the app’s setup, and creates nothing', async () => {
+    const { email, token, setup } = await opened();
+    const invalid = { ok: false, error: 'invalid' };
+    const again = { uri: setup.uri, key: setup.key };
+    const wrong = codeOf(setup) === '000000' ? '000001' : '000000';
+    const sent = { name: ' ', password: 'short', sealed: setup.sealed, code: wrong };
+    const refused = await start(token, sent);
+    expect(refused).toMatchObject({
+      ...{ ...invalid, fields: ['name'], password: 'too-short', code: 'incorrect', setup: again },
+    });
+    // Before the password is looked up anywhere.
+    const checkBreach = vi.fn(() => Promise.resolve('breached' as const));
+    const wrongCode = { sealed: setup.sealed, code: 'not a code' };
+    expect(await start(token, wrongCode, { checkBreach })).toMatchObject({
+      ...{ ...invalid, fields: [], password: undefined, code: 'incorrect' },
+    });
+    expect(checkBreach).not.toHaveBeenCalled();
+    expect(await start(token, typed(setup), { checkBreach })).toMatchObject({
+      ...{ ...invalid, fields: [], password: 'breached', code: undefined, setup: again },
+    });
+    expect(await storedFor(email)).toBeNull();
+    // The code wasn't used up by that, nor was the link.
+    if (refused.ok || refused.error !== 'invalid') throw new Error('Not refused');
+    expect(await start(token, typed(refused.setup))).toMatchObject({ ok: true });
+  });
+
+  it('takes ten tries an hour from one link, a wrong code not counted (ADR-0017 §5)', async () => {
+    const { token, setup } = await opened();
+    const checkBreach = vi.fn(() => Promise.resolve('breached' as const));
+    await start(token, { sealed: setup.sealed, code: 'not a code' }, { checkBreach });
+    for (let tries = 0; tries < 10; tries++) {
+      expect(await start(token, typed(setup), { checkBreach })).toMatchObject({
+        ...{ error: 'invalid', password: 'breached' },
+      });
+    }
+    expect(await start(token, typed(setup), { checkBreach })).toMatchObject({
+      ...{ error: 'wait', setup: { key: setup.key } },
+    });
+    expect(checkBreach).toHaveBeenCalledTimes(10);
+    const other = await opened();
+    expect(await start(other.token, typed(other.setup))).toMatchObject({ ok: true });
+  });
+
+  it('takes no secret but one it made for this link', async () => {
+    const [mine, other] = [await opened(), await opened()];
+    const stored = await test.context.auth.$context.then(({ secretConfig }) =>
+      symmetricEncrypt({ key: secretConfig, data: 'a'.repeat(32) }),
+    );
+    const flipped = mine.setup.sealed.slice(0, -1) + (mine.setup.sealed.endsWith('0') ? '1' : '0');
+    for (const sealed of [undefined, '', 'made-up', other.setup.sealed, stored, flipped]) {
+      const refused = await start(mine.token, { sealed, code: codeOf(other.setup) });
+      expect(refused).toMatchObject({ error: 'invalid', code: 'setup-gone' });
+      // Another setup to go on with, not the one it wasn't made with.
+      const { setup } = refused as { setup: { key: string } };
+      expect([mine.setup.key, other.setup.key]).not.toContain(setup.key);
+    }
+    expect(await storedFor(mine.email)).toBeNull();
+    // What the page holds shows the secret to nobody who isn't shown it anyway.
+    expect(mine.setup.sealed).not.toContain(mine.setup.key);
+  });
+
+  it('works once, also in two tabs at the same moment', async () => {
+    const { email, token, setup } = await opened();
+    const both = await Promise.all([start(token, typed(setup)), start(token, typed(setup))]);
+    expect(both.filter(({ ok }) => ok)).toHaveLength(1);
+    expect(both.filter(({ ok }) => !ok)).toEqual([{ ok: false, error: 'expired' }]);
+    expect((await storedFor(email))?.sessions).toHaveLength(1);
+    expect(await start(token, typed(setup))).toEqual({ ok: false, error: 'expired' });
+    expect(await householdTwoFactorSetup(context, token)).toBeNull();
+  });
+
+  it('answers an address that got an account since as a link that no longer works', async () => {
+    const { email, token, setup } = await opened();
+    await createTestAccount(test.context.auth, { email, password });
+    expect(await start(token, typed(setup))).toEqual({ ok: false, error: 'expired' });
+  });
+
+  it('creates nothing when the household can’t be', async () => {
+    const { email, token, setup } = await opened();
+    vi.mocked(createHousehold).mockRejectedValueOnce(new Error('The database is gone.'));
+    await expect(start(token, typed(setup))).rejects.toThrow('The database is gone.');
+    expect(await storedFor(email)).toBeNull();
+    expect(await start(token, typed(setup))).toMatchObject({ ok: true });
+  });
+
+  it('offers no password where the instance has no keys for two-factor (ADR-0021 §5)', async () => {
+    const { secret } = test;
+    const auth = createAuth({ db: test.context.db, baseUrl: site, secret });
+    const token = await signUpLinkTo(context, newAddress());
+    const changed = { auth };
+    expect(await householdTwoFactorSetup({ ...context, ...changed }, token)).toBeNull();
+    expect(await start(token, {}, changed)).toEqual({ ok: false, error: 'not-offered' });
   });
 });
