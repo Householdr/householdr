@@ -117,6 +117,11 @@ which keeps its usual role for request handling and authentication.)
 - **Phosphor icons** (`phosphor-svelte`), imported per icon so only the icons used end up in the
   bundle. An icon next to text is decorative (`aria-hidden`); an icon-only button has an accessible
   name.
+
+  > **Clarification (2026-12-29):** the icons are Phosphor's, **copied** one by one into `lib/icons` with
+  > their licence, as shadcn-svelte's components are, rather than the `phosphor-svelte` package. Each is
+  > a module with one path, so a page still loads only its own.
+
 - **Native before custom**: where a native element does the job accessibly, it is used directly or
   underneath the shadcn-svelte component: `<dialog>`, the Popover API, `<details>`/`<summary>`, native
   form validation, `<input>` types. A custom widget is only built where the platform falls short.

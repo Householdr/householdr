@@ -94,8 +94,12 @@ export function nearDays(
   locale: string,
   now = Date.now(),
 ) {
-  const away = (months: number) => new Date(now).setUTCMonth(new Date(now).getUTCMonth() + months);
-  const near = utc(first) > away(-6) && utc(last) < away(6);
+  const away = (months: number) => {
+    const day = new Date(now);
+    day.setUTCMonth(day.getUTCMonth() + months);
+    return day.toISOString().slice(0, 10);
+  };
+  const near = first > away(-6) && last < away(6);
   const format = new Intl.DateTimeFormat(locale, {
     day: 'numeric',
     month: 'long',

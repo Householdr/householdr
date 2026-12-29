@@ -102,8 +102,8 @@ describe('a day or days near today (ADR-0049 §9)', () => {
     [{ first: '2027-01-05' }, '5 January'],
     [{ first: '2026-12-28', last: '2027-01-03' }, '28 December – 3 January'],
     [{ first: '2026-06-30' }, '30 June'],
-    [{ first: '2027-06-29' }, '29 June'],
-    [{ first: '2027-06-30' }, '30 June 2027'],
+    [{ first: '2027-06-28' }, '28 June'],
+    [{ first: '2027-06-29' }, '29 June 2027'],
     [{ first: '2026-06-29' }, '29 June 2026'],
   ])('%j is %s', (days, text) => {
     // Browsers write a range with thin spaces.

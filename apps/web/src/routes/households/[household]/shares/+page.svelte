@@ -3,6 +3,7 @@
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
   import SetupContinue from '#lib/components/SetupContinue.svelte';
+  import OpeningRow from '#lib/components/OpeningRow.svelte';
   import SetupStep from '#lib/components/SetupStep.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { Input } from '#lib/components/ui/input/index.js';
@@ -258,81 +259,78 @@
         {#if data.mayChange}
           {@const kept = temporary?.member === share.id ? temporary.values : undefined}
           {@const prefix = `temporary-${share.id}`}
-          <details open={kept !== undefined || undefined} class="flex flex-col gap-3">
-            <summary class="min-h-11 cursor-pointer content-center underline underline-offset-4">
-              {m['shares.add-temporary']({ name: share.name })}
-            </summary>
-            <form
-              method="POST"
-              action="?/addTemporary"
-              use:enhance
-              class="mt-3 flex flex-col gap-3"
+          <ul class="rows border-t">
+            <OpeningRow
+              text={m['shares.add-temporary']({ name: share.name })}
+              open={kept !== undefined}
             >
-              <input type="hidden" name="member" value={share.id} />
-              <p id="{prefix}-hint" class="text-sm text-muted-foreground">
-                {m['shares.temporary-hint']()}
-              </p>
-              <div class="flex flex-wrap gap-3">
-                <div class="flex min-w-0 flex-col gap-2">
-                  <Label for="{prefix}-firstDay">{m['shares.first-day']()}</Label>
+              <form method="POST" action="?/addTemporary" use:enhance class="flex flex-col gap-3">
+                <input type="hidden" name="member" value={share.id} />
+                <p id="{prefix}-hint" class="text-sm text-muted-foreground">
+                  {m['shares.temporary-hint']()}
+                </p>
+                <div class="flex flex-wrap gap-3">
+                  <div class="flex min-w-0 flex-col gap-2">
+                    <Label for="{prefix}-firstDay">{m['shares.first-day']()}</Label>
+                    <Input
+                      id="{prefix}-firstDay"
+                      name="firstDay"
+                      type="date"
+                      required
+                      min={data.temporaryDays.earliest}
+                      max={data.temporaryDays.latest}
+                      value={kept?.firstDay ?? ''}
+                      {...temporaryAttributes(share.id, 'firstDay', `${prefix}-hint`)}
+                    />
+                    <FieldProblem
+                      id="{prefix}-firstDay-problem"
+                      problem={temporaryProblemOf(share.id, 'firstDay')}
+                    />
+                  </div>
+                  <div class="flex min-w-0 flex-col gap-2">
+                    <Label for="{prefix}-lastDay">{m['shares.last-day']()}</Label>
+                    <Input
+                      id="{prefix}-lastDay"
+                      name="lastDay"
+                      type="date"
+                      required
+                      min={data.temporaryDays.earliest}
+                      max={data.temporaryDays.latest}
+                      value={kept?.lastDay ?? ''}
+                      {...temporaryAttributes(share.id, 'lastDay', `${prefix}-hint`)}
+                    />
+                    <FieldProblem
+                      id="{prefix}-lastDay-problem"
+                      problem={temporaryProblemOf(share.id, 'lastDay')}
+                    />
+                  </div>
+                </div>
+                <div class="flex flex-col gap-2">
+                  <Label for="{prefix}-percent">{m['shares.temporary-field']()}</Label>
                   <Input
-                    id="{prefix}-firstDay"
-                    name="firstDay"
-                    type="date"
+                    id="{prefix}-percent"
+                    name="percent"
+                    type="number"
+                    inputmode="numeric"
+                    min={data.range.min}
+                    max={data.range.max}
+                    step={1}
                     required
-                    min={data.temporaryDays.earliest}
-                    max={data.temporaryDays.latest}
-                    value={kept?.firstDay ?? ''}
-                    {...temporaryAttributes(share.id, 'firstDay', `${prefix}-hint`)}
+                    class="w-28!"
+                    value={kept?.percent ?? ''}
+                    {...temporaryAttributes(share.id, 'percent', 'share-hint')}
                   />
                   <FieldProblem
-                    id="{prefix}-firstDay-problem"
-                    problem={temporaryProblemOf(share.id, 'firstDay')}
+                    id="{prefix}-percent-problem"
+                    problem={temporaryProblemOf(share.id, 'percent')}
                   />
                 </div>
-                <div class="flex min-w-0 flex-col gap-2">
-                  <Label for="{prefix}-lastDay">{m['shares.last-day']()}</Label>
-                  <Input
-                    id="{prefix}-lastDay"
-                    name="lastDay"
-                    type="date"
-                    required
-                    min={data.temporaryDays.earliest}
-                    max={data.temporaryDays.latest}
-                    value={kept?.lastDay ?? ''}
-                    {...temporaryAttributes(share.id, 'lastDay', `${prefix}-hint`)}
-                  />
-                  <FieldProblem
-                    id="{prefix}-lastDay-problem"
-                    problem={temporaryProblemOf(share.id, 'lastDay')}
-                  />
-                </div>
-              </div>
-              <div class="flex flex-col gap-2">
-                <Label for="{prefix}-percent">{m['shares.temporary-field']()}</Label>
-                <Input
-                  id="{prefix}-percent"
-                  name="percent"
-                  type="number"
-                  inputmode="numeric"
-                  min={data.range.min}
-                  max={data.range.max}
-                  step={1}
-                  required
-                  class="w-28!"
-                  value={kept?.percent ?? ''}
-                  {...temporaryAttributes(share.id, 'percent', 'share-hint')}
-                />
-                <FieldProblem
-                  id="{prefix}-percent-problem"
-                  problem={temporaryProblemOf(share.id, 'percent')}
-                />
-              </div>
-              <Button type="submit" class="self-start">
-                {m['shares.add-temporary-button']({ name: share.name })}
-              </Button>
-            </form>
-          </details>
+                <Button type="submit" class="self-start">
+                  {m['shares.add-temporary-button']({ name: share.name })}
+                </Button>
+              </form>
+            </OpeningRow>
+          </ul>
         {/if}
       </li>
     {/each}

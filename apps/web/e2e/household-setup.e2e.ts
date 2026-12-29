@@ -6,6 +6,7 @@ import {
   openBarMenu,
   signOut,
   test,
+  typeSignIn,
   withAuthenticator,
 } from './fixtures';
 import { privacyUrl, termsUrl } from './global-setup';
@@ -282,8 +283,7 @@ test.describe('with a password and an authenticator app instead (ADR-0007 §2, A
       // Signed out, the password asks for a code from the app.
       await signOut(page);
       await expect(page).toHaveURL('/sign-in');
-      await page.getByLabel('E-mail address').fill(email);
-      await page.getByLabel('Password').fill(password);
+      await typeSignIn(page, { email, password });
       await page.getByRole('button', { name: 'Sign in', exact: true }).click();
       await expect(page).toHaveURL('/sign-in/two-factor');
     });

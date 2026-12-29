@@ -218,7 +218,6 @@ export const boundaries = defineConfig(
   },
 );
 
-/** The files ESLint lints as code; `package.json` files are linted as JSON. */
 /**
  * A class given to a component stands beside its own, and which of the two wins is up to the style
  * sheet's order: one that replaces its own has to be important (UI-3). A button and a label have no
@@ -246,6 +245,7 @@ export const replacedClasses = [
   ];
 });
 
+/** The files ESLint lints as code; `package.json` files are linted as JSON. */
 const code = ['**/*.{js,mjs,cjs,ts,mts,cts,tsx,svelte}'];
 
 export default defineConfig(
