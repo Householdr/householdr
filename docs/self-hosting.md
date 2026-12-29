@@ -473,6 +473,11 @@ by the account's id:
 docker compose exec worker /nodejs/bin/node build/operator.js take-over
 ```
 
+If a household's country asks a higher age than the child has, the command says so, here and when you
+decide: the age that each of the child's households asks, by the household's id. It then waits for that
+reason, and a guardian may have reported it too. A **yes** still counts, and no later change of a country
+or household matters after it.
+
 The child reads whom to write to. Check with the child themself, and ask no more than you need. Decide
 **yes** only when both are clear:
 

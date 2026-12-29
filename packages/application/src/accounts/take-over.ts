@@ -10,7 +10,7 @@ import {
   type Database,
   type Transaction,
 } from '@householdr/db';
-import { hasConsentAgeOn, householdDate } from '@householdr/domain';
+import { consentAgeIn, hasConsentAgeOn, householdDate } from '@householdr/domain';
 import { and, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
 import { hasConsentAge } from '../households/consent-age';
 import { keepPreferences } from '../notifications/preferences';
@@ -42,19 +42,56 @@ export async function mayTakeOver(
   if (!child) return null;
   if (child.birthDate === null) return 'adult';
   const born = Temporal.PlainDate.from(child.birthDate);
-  const ids = await accountHouseholds(db, account);
-  if (ids.length === 0) {
+  const asked = await agesAsked({ db, clock }, account, born);
+  if (asked.length === 0) {
     return hasConsentAgeOn(born, householdDate(clock.now(), 'UTC'), '') ? 'child' : null;
   }
-  for (const id of ids) {
+  return asked.every(({ reached }) => reached) ? 'child' : null;
+}
+
+/** The consent age that the country of a child's household asks, and whether they have it there. */
+export interface AgeAsked {
+  household: string;
+  age: number;
+  reached: boolean;
+}
+
+/** What each household of `account` asks of a child born on `born` now, each on its own date. */
+async function agesAsked(
+  { db, clock }: { db: Database | Transaction; clock: Clock },
+  account: string,
+  born: Temporal.PlainDate,
+): Promise<AgeAsked[]> {
+  const asked: AgeAsked[] = [];
+  for (const id of (await accountHouseholds(db, account)).toSorted()) {
     const [household] = await inHousehold(db, id, (tx) =>
       tx.select({ country: households.country, timeZone: households.timeZone }).from(households),
     );
     if (!household) throw new Error('The household of a member is gone.');
     const today = householdDate(clock.now(), household.timeZone);
-    if (!hasConsentAgeOn(born, today, household.country)) return null;
+    asked.push({
+      ...{ household: id, age: consentAgeIn(household.country) },
+      reached: hasConsentAgeOn(born, today, household.country),
+    });
   }
-  return 'child';
+  return asked;
+}
+
+/**
+ * What each household of the child of `account` asks, for the operator who checks with them, or none
+ * while no household asks a higher age than they have (ADR-0043 §5), as for someone who turned 18.
+ */
+export async function agesTooHigh(
+  context: { db: Database | Transaction; clock: Clock },
+  account: string,
+): Promise<AgeAsked[]> {
+  const [child] = await context.db
+    .select({ birthDate: accounts.birthDate })
+    .from(accounts)
+    .where(eq(accounts.id, account));
+  if (!child?.birthDate) return [];
+  const asked = await agesAsked(context, account, Temporal.PlainDate.from(child.birthDate));
+  return asked.every(({ reached }) => reached) ? [] : asked;
 }
 
 /** How long taking a child's account over takes, from the moment they confirm their address (ADR-0043). */
