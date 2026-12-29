@@ -84,6 +84,9 @@
               {item.day}
             {:else}
               <time datetime={item.date}>{item.day}</time>
+              {#if item.isToday}
+                <strong class="rounded border px-1.5">{m['past.today']()}</strong>
+              {/if}
             {/if}
           </dd>
         </div>
@@ -177,6 +180,10 @@
       <span class="sr-only">{m['plan.why']()}</span>
       {item.why}
     </p>
+  {/if}
+
+  {#if item.over}
+    <p class="pb-1 text-sm wrap-break-word">{item.over}</p>
   {/if}
 
   {#if item.done}

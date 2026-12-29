@@ -11,7 +11,7 @@ import {
 import { emailTime, householdDate, isSummarised, type QuietHours } from '@householdr/domain';
 import { and, asc, eq, gt, inArray, isNotNull, isNull, min, ne, or, sql } from 'drizzle-orm';
 import { onlyMemberOf } from '../households/household-of-one';
-import { ownDaysIn } from '../plans/own-days';
+import { isForAnyDay, ownDaysIn } from '../plans/own-days';
 import type { Flags } from '../ports';
 import { taskNameOf, type TaskName } from '../tasks/task-name';
 import type { PlanDays } from './about';
@@ -214,20 +214,15 @@ export async function takeSummaries(
       end: Temporal.PlainDate.from(weekEnd),
     };
     const daysOf = await ownDaysIn(tx, planned, times.timeZone);
-    const midnight = (day: Temporal.PlainDate) =>
-      day.toZonedDateTime({ timeZone: times.timeZone }).epochMilliseconds;
-    // From an earlier week, or open all of this one and not for days of its own (ADR-0038 §1).
-    const isForAnyDay = ({ id: task, date, start, end }: (typeof theirs)[number]) =>
-      date < weekStart ||
-      (start.getTime() <= midnight(planned.start) &&
-        end.getTime() >= midnight(planned.end) &&
-        !daysOf({ task, date: Temporal.PlainDate.from(date) }));
     const listed = theirs.map((row): SummarisedTask => {
       const task = taskNameOf(row);
       if (row.timing === 'fixed') {
         return { task, start: asInstant(row.start), end: asInstant(row.end) };
       }
-      return { task, day: isForAnyDay(row) ? null : Temporal.PlainDate.from(row.date) };
+      const { id, date, start: windowStart, end: windowEnd } = row;
+      const occurrence = { task: id, date, windowStart, windowEnd };
+      const anyDay = isForAnyDay(occurrence, planned, times.timeZone, daysOf);
+      return { task, day: anyDay ? null : Temporal.PlainDate.from(date) };
     });
     summaries.push({
       week: { first: planned.start, last: planned.end.subtract({ days: 1 }) },

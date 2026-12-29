@@ -41,6 +41,7 @@ import {
   members,
   parentalConsents,
   notificationPreferences,
+  occurrences,
   notifications,
   passkeys,
   plans,
@@ -436,6 +437,17 @@ export async function testAccounts(url: string, totpKey?: string) {
     letOneOffPass: async (householdId: string, name: string) => {
       await inHousehold(db, householdId, (tx) =>
         tx.update(tasks).set({ once: '2026-01-05', deadline: null }).where(eq(tasks.name, name)),
+      );
+    },
+    /** Has the set times of task `name` in the plans of household `householdId` end once they began. */
+    letTimesPass: async (householdId: string, name: string) => {
+      await inHousehold(db, householdId, (tx) =>
+        tx
+          .update(assignments)
+          .set({ windowEnd: sql`${assignments.windowStart} + interval '1 minute'` })
+          .from(occurrences)
+          .innerJoin(tasks, eq(tasks.id, occurrences.taskId))
+          .where(and(eq(occurrences.id, assignments.occurrenceId), eq(tasks.name, name))),
       );
     },
     /**

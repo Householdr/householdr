@@ -3,9 +3,12 @@ import { testDatabase } from '@householdr/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { completeOccurrence } from '../completions/complete-occurrence';
 import { addAdult } from '../households/add-adult';
+import { endMembership } from '../households/end-membership';
 import type { HouseholdContext } from '../households/membership';
+import { addTask } from '../tasks/add-task';
 import { closeDueOccurrences } from './closing';
 import { draftPlan } from './draft-plan';
+import { planningOf } from './planning';
 import { publishPlan } from './publish-plan';
 import { plannedHousehold, type PlannedHousehold } from './testing';
 import { viewPlan } from './view-plan';
@@ -653,6 +656,110 @@ describe('viewPlan (ADR-0006 §2, ADR-0007 §5)', () => {
       expect(a.window.end.toString()).toBe('2026-10-19T00:00:00+02:00[Europe/Brussels]');
       expect(a.reason).toBe('lowest relative load');
     }
+  });
+
+  /** Adds a task at set times: from `from` on the day before its date until `to` on the day itself. */
+  const bins = async (h: PlannedHousehold, start: string, from = '18:00', to = '07:00') => {
+    const added = await addTask(h.head, {
+      ...{ name: 'Bins', duration: 5, frequency: 'weekly', start, onMiss: 'lapse' },
+      ...{ when: 'set', fromDay: -1, fromTime: from, toDay: 0, toTime: to },
+    });
+    if (!added.ok) throw new Error(added.error);
+    return added.taskId;
+  };
+  /** This week's plan as `context`'s member sees it. */
+  const thisWeek = async (context: HouseholdContext) => {
+    const result = await viewPlan(context);
+    if (!result.ok || !result.thisWeek) throw new Error('Not shown');
+    return result.thisWeek;
+  };
+  const at = (h: PlannedHousehold, instant: string) => {
+    h.clock.advance(h.clock.now().until(Temporal.Instant.from(instant)));
+  };
+
+  it('puts what any day will do first, then each at its day and time (ADR-0004 §4, ADR-0038 §1)', async () => {
+    const h = await household();
+    await h.share(h.alex, 0);
+    await h.task('Dishes', 20, 'daily', '2026-10-12');
+    await h.task('Vacuum', 30, 'weekly', '2026-10-14');
+    await h.oneOff('Post the parcel', 10, '2026-10-12', { deadline: '2026-10-15' });
+    await bins(h, '2026-10-13');
+    await drafted(h.scheduler);
+    const result = await viewPlan(h.head);
+    if (!result.ok) throw new Error('Not shown');
+    const [robin] = result.nextWeek?.members ?? [];
+    expect(robin?.assignments.map((a) => [a.task.name, a.anyDay || a.date.toString()])).toEqual([
+      ['Vacuum', true],
+      ['Dishes', '2026-10-12'],
+      ['Post the parcel', '2026-10-12'],
+      // From Monday 18:00 until Tuesday 07:00.
+      ['Bins', '2026-10-13'],
+      ...['13', '14', '15', '16', '17', '18'].map((day) => ['Dishes', `2026-10-${day}`]),
+    ]);
+  });
+
+  it('says that the time of a task at set times is over, to whoever does it only (ADR-0006 §5)', async () => {
+    const h = await household();
+    await h.share(h.robin, 0);
+    await h.task('Dishes', 20, 'daily', '2026-10-12');
+    await bins(h, '2026-10-13');
+    await drafted(h.scheduler);
+    await publishPlan(h.scheduler, { week: week1 });
+    const over = async (context: HouseholdContext) => {
+      const { members: people } = await thisWeek(context);
+      return people
+        .flatMap(({ assignments }) => assignments)
+        .filter((a) => a.over)
+        .map((a) => [a.task.name, a.completable]);
+    };
+    at(h, '2026-10-13T04:59:00Z');
+    expect(await over(h.adult)).toEqual([]);
+    // Tuesday 07:00 in Brussels. Monday's dishes can be done all week, and so can the bins be ticked.
+    h.clock.advance({ minutes: 1 });
+    expect(await over(h.adult)).toEqual([['Bins', true]]);
+    // A miss is never told to anyone else.
+    expect(await over(h.head)).toEqual([]);
+    const [bin] = (await thisWeek(h.adult)).members
+      .flatMap(({ assignments }) => assignments)
+      .filter((a) => a.over);
+    expect(await completeOccurrence(h.adult, { occurrence: bin?.occurrence })).toMatchObject({
+      ok: true,
+    });
+    expect(await over(h.adult)).toEqual([]);
+  });
+
+  it('says that the days of what someone who left had to do are over (ADR-0038 §1)', async () => {
+    const h = await household();
+    await h.share(h.robin, 0);
+    await h.task('Dishes', 20, 'daily', '2026-10-12');
+    await h.task('Vacuum', 30, 'weekly', '2026-10-12');
+    await drafted(h.scheduler);
+    await publishPlan(h.scheduler, { week: week1 });
+    // Wednesday 14 October, 10:00 in Brussels. Robin is away, so nobody can do the rest.
+    at(h, '2026-10-14T08:00:00Z');
+    await h.absent(h.robin, '2026-10-12', '2026-10-18');
+    await h.inIt(async (tx) => {
+      const planning = await planningOf(tx, { lock: true });
+      const now = h.clock.now();
+      const { householdId } = h;
+      await endMembership(tx, { householdId, planning, now }, h.alex, { showsName: true });
+    });
+    // As a head of a household of more than one.
+    await h.inIt((tx) =>
+      tx.insert(members).values({
+        householdId: h.householdId,
+        name: 'Kim',
+        role: 'child',
+        birthDate: '2016-03-01',
+      }),
+    );
+    const { unassigned } = await thisWeek(h.head);
+    expect(unassigned.map((u) => [u.task.name, u.anyDay || u.date.toString(), u.over])).toEqual([
+      ['Vacuum', true, false],
+      ['Dishes', '2026-10-12', true],
+      ['Dishes', '2026-10-13', true],
+      ...['14', '15', '16', '17', '18'].map((day) => ['Dishes', `2026-10-${day}`, false]),
+    ]);
   });
 
   it('tells when the household’s next day begins, also as the clocks change', async () => {

@@ -27,6 +27,10 @@ interface ItemData {
   task: string;
   /** `YYYY-MM-DD`. */
   date: string;
+  /** Whether any day of its week will do, so that its date says nothing (ADR-0004 §4). */
+  anyDay: boolean;
+  /** Whether its time is over while it is open, as far as the reader may know (ADR-0006 §5). */
+  over: boolean;
   /** For a task at set times: its window, as epoch milliseconds, which everyone sees. */
   window: { start: number; end: number } | null;
   /** Whether the reader may mark it done now. */
@@ -134,6 +138,10 @@ export interface ShownItem {
   day: string;
   /** Whether `day` says "any day" of the week rather than naming one. */
   anyDay: boolean;
+  /** Whether that day is today, which it then says beside it. */
+  isToday: boolean;
+  /** That its time is over, while it is open and the reader may know it. */
+  over: string | null;
   /** For a task at set times: when its window opens and closes, as a weekday and a time. */
   times: { from: string; to: string } | null;
   points: string | null;
@@ -228,6 +236,8 @@ export interface ShownWeek {
   redraft: { said: string; week: string } | null;
   members: ShownMember[];
   unassigned: ShownItem[];
+  /** What becomes of what nobody has, before and after publishing. */
+  unassignedIntro: string;
   alsoDone: ShownExtra[];
 }
 
@@ -303,6 +313,8 @@ const causes: Record<UnassignedCause, () => string> = {
 export function usePlan(
   data: () => {
     timeZone: string;
+    /** The day it is in the household, `YYYY-MM-DD`. */
+    today: string;
     locale: string;
     you: string;
     /** Whether it is a household of one, with nobody to divide with (ADR-0036 §2). */
@@ -387,10 +399,8 @@ export function usePlan(
       name: member === you ? m['household.you']({ name }) : name,
     }));
     const item = (row: ItemData, assignee: string | null, actsFor: boolean) => {
-      // A task from an earlier week, carried over or floating on, can be done any day of this one:
-      // its own date, in a week gone by, would only confuse (ADR-0002 §2, ADR-0004 §4).
-      const earlier = row.date < week.start;
-      const day = earlier ? anyDay() : weekDay(row.date, locale);
+      // Its date shows only where it is for that day (ADR-0004 §4, ADR-0038 §1).
+      const day = row.anyDay ? anyDay() : weekDay(row.date, locale);
       const own = assignee === you;
       const last = outcome();
       const warned =
@@ -425,7 +435,9 @@ export function usePlan(
         task: row.task,
         date: row.date,
         day,
-        anyDay: earlier,
+        anyDay: row.anyDay,
+        isToday: !row.anyDay && row.date === data().today,
+        over: row.over && !kept ? m['plan.over']() : null,
         times: row.window && {
           from: dayTime(row.window.start, timeZone, locale),
           to: dayTime(row.window.end, timeZone, locale),
@@ -507,7 +519,7 @@ export function usePlan(
                           label: m['plan.swap-trade']({
                             name,
                             task: a.task,
-                            day: a.date < week.start ? anyDay() : weekDay(a.date, locale),
+                            day: a.anyDay ? anyDay() : weekDay(a.date, locale),
                           }),
                         })),
                     ];
@@ -587,10 +599,12 @@ export function usePlan(
           })),
         };
       }),
+      unassignedIntro: draft ? m['plan.unassigned-intro']() : m['plan.unassigned-published'](),
       unassigned: week.unassigned.map((u) => ({
         ...item(u, null, true),
         points: null,
-        why: alone ? null : causes[u.cause](),
+        // Over by now, why nobody could take it then says nothing any more.
+        why: alone || (u.over && u.cause === 'nobody eligible') ? null : causes[u.cause](),
       })),
       alsoDone: week.alsoDone.map(({ occurrence, task, date, completion }) => ({
         occurrence,

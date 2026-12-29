@@ -1,5 +1,6 @@
 import {
   answerSwap,
+  byWhen,
   completeOccurrence,
   datesRunOut,
   draftPlan,
@@ -51,9 +52,8 @@ const completionData = (
 });
 
 /**
- * A week's tasks in the order the plan shows them: by when, then by name in the reader's language
- * (ADR-0016 §6). It mirrors `viewPlan`'s order (window start, date, name, id), with the names
- * translated; keep the two the same.
+ * A week's tasks in the order the plan shows them: by when, as `viewPlan` has them, then by name in
+ * the reader's language (ADR-0016 §6).
  */
 const inOrder = <T extends Omit<WeekPlan['unassigned'][number], 'cause'>>(
   items: readonly T[],
@@ -61,8 +61,7 @@ const inOrder = <T extends Omit<WeekPlan['unassigned'][number], 'cause'>>(
   const locale = getLocale();
   return items.toSorted(
     (a, b) =>
-      Temporal.ZonedDateTime.compare(a.window.start, b.window.start) ||
-      Temporal.PlainDate.compare(a.date, b.date) ||
+      byWhen(a, b) ||
       nameOf(a.task).localeCompare(nameOf(b.task), locale) ||
       a.id.localeCompare(b.id),
   );
@@ -76,10 +75,13 @@ const weekData = (plan: WeekPlan | null, approval: boolean) => {
     occurrence: i.occurrence,
     task: nameOf(i.task),
     date: i.date.toString(),
+    anyDay: i.anyDay,
+    over: i.over,
     // A task at set times shows its window, as epoch milliseconds (ADR-0004 §4, ADR-0018 §3).
-    window: i.fixed
-      ? { start: i.window.start.epochMilliseconds, end: i.window.end.epochMilliseconds }
-      : null,
+    window:
+      i.fixed && !i.anyDay
+        ? { start: i.window.start.epochMilliseconds, end: i.window.end.epochMilliseconds }
+        : null,
     completable: i.completable,
     completion: i.completion ? completionData(i.completion, approval) : null,
     // What moving it sends, for a head who may (ADR-0006 §2–§3, ADR-0019 §5).
@@ -125,6 +127,7 @@ export const load = (async ({ locals }) => {
   return {
     household: result.household,
     timeZone: result.timeZone,
+    today: result.today.toString(),
     // How long, as the device's own clock may be wrong.
     nextDayIn: result.nextDay.epochMilliseconds - context.clock.now().epochMilliseconds,
     thisWeek: weekData(result.thisWeek, approval),

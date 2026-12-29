@@ -74,9 +74,7 @@
     </a>
   {/if}
 
-  {#if plan.weeks.length > 0}
-    <p>{m['plan.any-time']()}</p>
-  {:else}
+  {#if plan.weeks.length === 0}
     <p>{m['plan.none']()}</p>
   {/if}
 

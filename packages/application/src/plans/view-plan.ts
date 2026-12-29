@@ -29,6 +29,7 @@ import { isSinceUnlinked } from '../households/account-link';
 import { byShownName, named, shownName, type Named } from '../households/former-members';
 import { onlyMemberOf } from '../households/household-of-one';
 import type { HouseholdContext } from '../households/membership';
+import { isForAnyDay, ownDaysIn } from './own-days';
 import { planningOf } from './planning';
 import { pendingSwaps, type PendingSwap } from './swaps';
 import { byName, taskNameOf, type TaskName } from '../tasks/task-name';
@@ -59,7 +60,7 @@ export interface PlanCompletion {
 }
 
 /** An occurrence in a plan, as the plan's page shows it. */
-interface PlanItem {
+export interface PlanItem {
   /** Its assignment's id. */
   id: string;
   /** Its occurrence's id, which completing it names. */
@@ -75,6 +76,18 @@ interface PlanItem {
    * week (ADR-0004 §4, ADR-0018 §3).
    */
   fixed: boolean;
+  /**
+   * Whether it can be done any day of this plan's week, so that its date says nothing: without set
+   * times and for no days of its own (ADR-0004 §4, ADR-0038 §1), or carried over (ADR-0002 §2).
+   */
+  anyDay: boolean;
+  /**
+   * Whether it is still open though its time is over. Of a task someone has, only at set times, and
+   * only for them, or for a head who acts for them: a miss is told to nobody else (ADR-0006 §5). Of
+   * one nobody has, for the days it is for too (ADR-0038 §1). It can be done until its week ends all
+   * the same (§3).
+   */
+  over: boolean;
   /**
    * Whether the member viewing may complete it now: still open, in this plan week's published
    * plan (ADR-0006 §4).
@@ -171,6 +184,8 @@ type ViewPlanResult =
       timeZone: string;
       /** When the household's next day begins, and with it a week at times: this is older then. */
       nextDay: Temporal.ZonedDateTime;
+      /** The day it is in the household. */
+      today: Temporal.PlainDate;
       /** The plans of this plan week and the next that the member viewing may see. */
       thisWeek: WeekPlan | null;
       nextWeek: WeekPlan | null;
@@ -185,6 +200,15 @@ type ViewPlanResult =
       mayAddOneOffs: boolean;
     }
   | { ok: false; error: 'not-allowed' };
+
+/** From when it is for in its week: its time, or else its day. */
+const from = ({ fixed, window, date }: PlanItem) =>
+  fixed ? window.start : date.toZonedDateTime({ timeZone: window.start.timeZoneId });
+
+/** The order a plan's tasks come in: what any day will do first, then each at its day and time. */
+export const byWhen = (a: PlanItem, b: PlanItem) =>
+  Number(b.anyDay) - Number(a.anyDay) ||
+  (a.anyDay ? 0 : Temporal.ZonedDateTime.compare(from(a), from(b)));
 
 const roleOrder: Record<Role, number> = { head: 0, adult: 1, child: 2 };
 
@@ -256,6 +280,7 @@ export async function viewPlan(context: HouseholdContext): Promise<ViewPlanResul
               windowStart: assignments.windowStart,
               windowEnd: assignments.windowEnd,
               occurrence: occurrences.id,
+              task: occurrences.taskId,
               status: occurrences.status,
               date: scheduleDate,
               name: tasks.name,
@@ -336,7 +361,40 @@ export async function viewPlan(context: HouseholdContext): Promise<ViewPlanResul
       const done = completed.get(row.occurrence);
       return done !== undefined && done.weekStart < plan.weekStart;
     };
+    const daysOf = new Map<string, Awaited<ReturnType<typeof ownDaysIn>>>();
+    const weekOf = (plan: (typeof visible)[number]) => ({
+      start: Temporal.PlainDate.from(plan.weekStart),
+      end: Temporal.PlainDate.from(plan.weekEnd),
+    });
+    for (const plan of visible) {
+      daysOf.set(plan.id, await ownDaysIn(tx, weekOf(plan), timeZone));
+    }
+    const now = context.clock.now();
+    /** When `row` can be done in `plan`: any day of it, and whether that is over. */
+    const timeOf = (row: (typeof items)[number], plan: (typeof visible)[number]) => {
+      const week = weekOf(plan);
+      const own = daysOf.get(plan.id) ?? (() => undefined);
+      const fixed = row.timing === 'fixed';
+      // At set times but carried over, it has all of the week too (ADR-0002 §2, clarification).
+      const allWeek =
+        zoned(row.windowStart).equals(week.start.toZonedDateTime({ timeZone })) &&
+        zoned(row.windowEnd).equals(week.end.toZonedDateTime({ timeZone }));
+      const anyDay = fixed ? allWeek : isForAnyDay(row, week, timeZone, own);
+      const days = own({ task: row.task, date: Temporal.PlainDate.from(row.date) });
+      const end = (days?.end ?? zoned(row.windowEnd)).toInstant();
+      const member = row.memberId ?? only;
+      const mayKnow =
+        member === undefined ||
+        (fixed &&
+          (member === context.member.id ||
+            can(context.member, { action: 'swaps.act', member: asMember(member) })));
+      return {
+        anyDay,
+        over: row.status === 'open' && mayKnow && Temporal.Instant.compare(end, now) <= 0,
+      };
+    };
     const item = (row: (typeof items)[number], plan: (typeof visible)[number]): PlanItem => ({
+      ...timeOf(row, plan),
       id: row.id,
       occurrence: row.occurrence,
       task: taskNameOf(row),
@@ -367,9 +425,7 @@ export async function viewPlan(context: HouseholdContext): Promise<ViewPlanResul
         can(context.member, { action: 'swaps.act', member: asMember(row.memberId) }),
     });
     const inOrder = (a: PlanItem, b: PlanItem) =>
-      Temporal.ZonedDateTime.compare(a.window.start, b.window.start) ||
-      Temporal.PlainDate.compare(a.date, b.date) ||
-      byName({ ...a.task, id: a.id }, { ...b.task, id: b.id });
+      byWhen(a, b) || byName({ ...a.task, id: a.id }, { ...b.task, id: b.id });
 
     const weekPlan = (start: Temporal.PlainDate): WeekPlan | null => {
       const plan = visible.find((p) => p.weekStart === start.toString());
@@ -449,6 +505,7 @@ export async function viewPlan(context: HouseholdContext): Promise<ViewPlanResul
       ok: true as const,
       household: household.name,
       timeZone,
+      today,
       nextDay: today.add({ days: 1 }).toZonedDateTime({ timeZone }),
       thisWeek: weekPlan(current.start),
       nextWeek: weekPlan(next.start),
