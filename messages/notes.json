@@ -4358,6 +4358,78 @@
     "note": "In a task's place in the plan, once the reader offered it in a swap, until it is answered. {name} is whom it is offered to.",
     "needsReview": ["nl"]
   },
+  "ahead.page-title": {
+    "note": "Browser tab title of the page where someone marks a task of a later week done now (ADR-0002 §4). Householdr is the product name, not translated.",
+    "needsReview": ["nl"]
+  },
+  "ahead.title": {
+    "note": "Heading of that page, and the link to it from the plan: doing a task now that is only planned for a later week.",
+    "needsReview": ["nl"]
+  },
+  "ahead.intro": {
+    "note": "What the page is for, and what it does to the plan of the task’s own week.",
+    "needsReview": ["nl"]
+  },
+  "ahead.counts": {
+    "note": "Below the intro, not for someone who lives alone: the points go to this week, to whoever did the task.",
+    "needsReview": ["nl"]
+  },
+  "ahead.no-plan": {
+    "note": "Instead of the form, when this week has no published plan for the work to count in.",
+    "needsReview": ["nl"]
+  },
+  "ahead.none": {
+    "note": "Instead of the form, when no task has a next time in a later week, or all of them still have one to do this week.",
+    "needsReview": ["nl"]
+  },
+  "ahead.which": {
+    "note": "Label of the choice of the task that was done.",
+    "needsReview": ["nl"]
+  },
+  "ahead.time": {
+    "note": "A choice in that list. {task} is the task's name, {day} the full date of its next time, such as “Wednesday 21 October 2026”.",
+    "needsReview": ["nl"]
+  },
+  "ahead.which-hint": {
+    "note": "Below that choice: what the dates are, and why a task can be missing.",
+    "needsReview": ["nl"]
+  },
+  "ahead.done": {
+    "note": "Status once a task was marked done ahead.",
+    "needsReview": ["nl"]
+  },
+  "ahead.no-doers": {
+    "note": "Summary when nobody was ticked.",
+    "needsReview": ["nl"]
+  },
+  "ahead.already-done": {
+    "note": "When someone else marked it done just before. {doers} is a list of names, with “you” for the reader.",
+    "needsReview": ["nl"]
+  },
+  "ahead.not-for": {
+    "note": "When the task's rules keep it from someone ticked. {names} is a list of names, the reader as “Robin (you)”.",
+    "needsReview": ["nl"]
+  },
+  "ahead.not-next": {
+    "note": "When the plan or the task changed since the page was opened.",
+    "needsReview": ["nl"]
+  },
+  "ahead.back": {
+    "note": "Link at the bottom of the page, to the household's plan.",
+    "needsReview": ["nl"]
+  },
+  "plan.also-done": {
+    "note": "Heading below this week's plan, of what was done this week without being in it, such as a task of a later week done ahead. Only there when there is something.",
+    "needsReview": ["nl"]
+  },
+  "plan.also-undone": {
+    "note": "Status after undoing something from “Also done”.",
+    "needsReview": ["nl"]
+  },
+  "plan.also-not-undone": {
+    "note": "Why undoing something from “Also done” didn't go through.",
+    "needsReview": ["nl"]
+  },
   "plan.dates-run-out": {
     "note": "Heading on the plan page, for heads, above plan.no-dates-after (ADR-0042 §3).",
     "needsReview": ["nl"]
