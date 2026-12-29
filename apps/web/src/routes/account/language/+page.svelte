@@ -17,11 +17,11 @@
   <PageHeader
     title={m['account.culture-title']()}
     trail={[trailStart(data.trailFrom), { href: resolve('/account'), text: m['account.title']() }]}
+    status={data.saved && !form ? m['account.language-saved']() : ''}
   />
   <CultureChoice
     culture={data.culture}
     version={data.version}
-    saved={data.saved && !form}
     refused={form ?? undefined}
     locale={data.locale}
   />

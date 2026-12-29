@@ -25,6 +25,7 @@
   <PageHeader
     title={m['account.former-title']()}
     trail={[trailStart(data.trailFrom), { href: resolve('/account'), text: m['account.title']() }]}
+    status={former.saved}
   />
   <Card>
     {#key form}
@@ -36,7 +37,6 @@
         {/if}
       {/if}
     {/key}
-    <p role="status" class="wrap-break-word empty:hidden">{former.saved}</p>
     <p>
       {former.households.length > 0 ? m['account.former-intro']() : m['account.former-none']()}
     </p>

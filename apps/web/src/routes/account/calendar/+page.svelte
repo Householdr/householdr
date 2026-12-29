@@ -17,6 +17,7 @@
   <PageHeader
     title={m['own-calendar.title']()}
     trail={[trailStart(data.trailFrom), { href: resolve('/account'), text: m['account.title']() }]}
+    status={form?.ended ? m['own-calendar.ended']() : ''}
   />
   <CalendarAddress
     calendar={data.calendar}

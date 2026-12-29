@@ -25,7 +25,7 @@
     waitDays: number | null;
     locale: string;
     /** What the last form came to. */
-    sent: { address?: string; ended?: boolean; later?: boolean } | undefined;
+    sent: { address?: string; later?: boolean } | undefined;
   } = $props();
 
   const clipboard = useCopy();
@@ -38,7 +38,6 @@
       <ErrorSummary heading={m['own-calendar.failed']()} message={m['own-calendar.later']()} />
     {/if}
   {/key}
-  <p role="status" class="empty:hidden">{sent?.ended ? m['own-calendar.ended']() : ''}</p>
   <p>{m['own-calendar.intro']()}</p>
   <p>{m['own-calendar.who']()}</p>
   <p>{m['own-calendar.late']()}</p>

@@ -12,8 +12,6 @@
     culture: Culture;
     /** The version the choice is made from (ADR-0019 §5). */
     version: number;
-    /** Whether the page came anew after saving one. */
-    saved: boolean;
     /** What wasn't saved, and, when another device changed it first, what it is now. */
     refused:
       | { language: string | undefined; country: string | undefined; now: Culture | null }
@@ -22,7 +20,7 @@
     locale: string;
   }
   // The language and the country someone reads the app in (ADR-0016 §2).
-  let { culture, version, saved, refused, locale }: Props = $props();
+  let { culture, version, refused, locale }: Props = $props();
   const choice = useCultureChoice(() => locale);
   const shown = $derived({
     language: refused?.language ?? culture.language ?? 'en',
@@ -41,7 +39,6 @@
       <p class="rounded-lg bg-muted p-4 wrap-break-word">{choice.said(refused.now)}</p>
     {/if}
   {/if}
-  <p role="status" class="empty:hidden">{saved ? m['account.language-saved']() : ''}</p>
   <!-- Sent as a whole page, which comes back in the language chosen. -->
   <form method="POST" class="flex flex-col gap-4">
     <input type="hidden" name="version" value={version} />

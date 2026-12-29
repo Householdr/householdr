@@ -88,12 +88,7 @@
             {m['account.name-now']({ name })}
           </p>
         {/if}
-        <form
-          method="POST"
-          action="?/name"
-          use:enhance
-          class="flex flex-col gap-4 print:hidden"
-        >
+        <form method="POST" action="?/name" use:enhance class="flex flex-col gap-4 print:hidden">
           <input type="hidden" name="version" value={values.version} />
           <div class="flex flex-col gap-2">
             <Label for="name">{m['account.name']()}</Label>
