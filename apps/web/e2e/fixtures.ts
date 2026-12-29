@@ -206,7 +206,7 @@ const menuAtEnd = (page: Page, atEnd: boolean) =>
 
 /**
  * The links on `page` that are lower than 44 px (UI-8). One within a sentence is left out, as it is
- * as high as its line (WCAG 2.5.8).
+ * as high as its line (WCAG 2.5.8). One that covers a row with its `::after` is as high as that.
  */
 export const lowLinks = (page: Page) =>
   page.locator('a').evaluateAll((all) =>
@@ -214,7 +214,12 @@ export const lowLinks = (page: Page) =>
       .filter((link) => {
         const beside = [...(link.parentNode?.childNodes ?? [])];
         const inSentence = beside.some((node) => node instanceof Text && node.data.trim() !== '');
-        return !inSentence && link.checkVisibility() && link.getBoundingClientRect().height < 44;
+        const cover = getComputedStyle(link, '::after');
+        const height = Math.max(
+          link.getBoundingClientRect().height,
+          cover.position === 'absolute' ? parseFloat(cover.height) || 0 : 0,
+        );
+        return !inSentence && link.checkVisibility() && height < 44;
       })
       .map((link) => link.textContent.trim()),
   );
@@ -298,6 +303,13 @@ export async function signInWithForm(
     await page.getByRole('button', { name: 'Sign in with the recovery code' }).click();
   }
   await expect(page).toHaveURL(landing);
+}
+
+/** Opens the page of member `name` from the household's page, which `page` shows (ADR-0049 §6). */
+export async function openMember(page: Page, name: string) {
+  const members = page.getByRole('list', { name: 'Members', exact: true });
+  await members.getByRole('link', { name: new RegExp(`^${name}( |$)`) }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(new RegExp(`^${name}( |$)`));
 }
 
 /** Opens the menu at the end of the bar at the top (ADR-0048 §2): the account's, or the language's. */

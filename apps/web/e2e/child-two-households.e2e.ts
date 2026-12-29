@@ -1,5 +1,14 @@
 import type { Page } from '@playwright/test';
-import { deviceOf, expect, expectAccessible, forceFlags, lowLinks, signIn, test } from './fixtures';
+import {
+  deviceOf,
+  expect,
+  expectAccessible,
+  forceFlags,
+  lowLinks,
+  openMember,
+  signIn,
+  test,
+} from './fixtures';
 
 // A child's account in the households of both parents (ADR-0010 §9, ADR-0018 §6): each parent and the
 // child have a browser of their own.
@@ -77,7 +86,7 @@ for (const javaScriptEnabled of [true, false]) {
       const theirs = await second.newPage();
       await theirs.setViewportSize({ width: 320, height: 800 });
       await signIn(theirs, other, `/households/${elm}`);
-      await theirs.getByRole('link', { name: 'Correct Mia’s profile' }).click();
+      await openMember(theirs, 'Mia');
       await expect(theirs.getByRole('link', { name: 'Set up a device for Mia' })).toBeVisible();
       const toLink = theirs.getByRole('link', { name: 'Link an existing account to Mia' });
       await expect(toLink).toHaveCount(0);
@@ -103,7 +112,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(status(theirs)).toHaveText('The account is linked.');
       // Back on the page, there is nothing left to link.
       await theirs.goto(`${profile}/link-account`);
-      await expect(theirs).toHaveURL(`/households/${elm}`);
+      await expect(theirs).toHaveURL(profile);
 
       // Each parent reads the name of their own household only.
       for (const [parent, own, others] of [
@@ -125,7 +134,7 @@ for (const javaScriptEnabled of [true, false]) {
       // Unlinking takes one household away, and leaves the other.
       await theirs.goto(`${profile}/account`);
       await theirs.getByRole('button', { name: 'Unlink this account' }).click();
-      await expect(theirs).toHaveURL(`/households/${elm}?unlinked`);
+      await expect(theirs).toHaveURL(`${profile}?unlinked`);
       await childs.goto('/');
       await expect(childs).toHaveURL(`/households/${ash}`);
       await theirs.goto(profile);
@@ -148,7 +157,7 @@ for (const javaScriptEnabled of [true, false]) {
       await forceFlags(context, baseURL, flags);
       await page.setViewportSize({ width: 320, height: 800 });
       await signIn(page, account, `/households/${id}`);
-      await page.getByRole('link', { name: 'Correct Mia’s profile' }).click();
+      await openMember(page, 'Mia');
       await page.getByRole('link', { name: 'Link an existing account to Mia' }).click();
       const mia = page.getByRole('radio', { name: 'Mia' });
       await mia.check();
@@ -179,7 +188,7 @@ for (const javaScriptEnabled of [true, false]) {
       await forceFlags(context, baseURL, flags);
       await page.setViewportSize({ width: 320, height: 800 });
       await signIn(page, account, `/households/${id}`);
-      await page.getByRole('link', { name: 'Correct Mia’s profile' }).click();
+      await openMember(page, 'Mia');
       await page.getByRole('link', { name: 'Link an existing account to Mia' }).click();
       await page.getByRole('radio', { name: 'Mia' }).check();
       await page.getByRole('button', { name: 'Link this account' }).click();

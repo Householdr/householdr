@@ -529,7 +529,6 @@
   "shares.overlap-days": "Kies dagen buiten {days}.",
   "tasks.title": "Taken",
   "tasks.page-title": "Taken · {household} · Householdr",
-  "tasks.back": "Terug naar {household}",
   "tasks.none": "Er zijn nog geen taken.",
   "tasks.how-often": "Hoe vaak",
   "tasks.how-long": "Hoe lang",
@@ -542,6 +541,20 @@
   "tasks.monthly": "Elke maand",
   "tasks.tri-monthly": "Om de drie maanden",
   "tasks.yearly": "Elk jaar",
+  "tasks.add-catalogue": "Uit de catalogus",
+  "tasks.add-own": "Een eigen taak",
+  "tasks.search-all": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "1 taak.",
+        "countPlural=other": "{count} taken."
+      }
+    }
+  ],
+  "tasks.add-single": "Een eenmalige taak",
+  "tasks.add-page-title": "Een taak toevoegen · {household} · Householdr",
   "tasks.add": "Een taak toevoegen",
   "tasks.name": "Wat moet er gebeuren",
   "tasks.private-hint": "Laat gezondheid en andere privé-informatie weg.",
@@ -599,7 +612,6 @@
   "first-round.stop": "Stoppen",
   "first-round.give-back": "Geef het apparaat nu terug.",
   "first-round.have-back": "Ik heb het apparaat terug",
-  "tasks.edit": "Bewerken",
   "tasks.removed": "De taak is verwijderd.",
   "task.page-title": "{task} bewerken · {household} · Householdr",
   "task.title": "De taak bewerken",
@@ -909,12 +921,11 @@
   "household.balances": "Saldo’s",
   "balances.page-title": "Saldo’s · Householdr",
   "balances.title": "Saldo’s",
-  "balances.intro": "Een saldo vergelijkt wat iemand gedaan heeft met een eerlijk deel van het werk in het huishouden, in punten. Positief betekent: meer gedaan dan dat deel. Negatief betekent: minder.",
+  "balances.intro": "Wie tot nu toe meer deed dan een eerlijk deel van het werk, en wie minder, in punten.",
   "balances.together": "Samen komen de saldo’s op nul uit.",
-  "balances.evening-out": "De planningen van de volgende weken trekken de saldo’s gelijk: wie achter staat, krijgt wat meer te doen, wie voor staat wat minder.",
-  "balances.rate-fast": "Dit huishouden trekt ze snel gelijk: binnen twee à drie weken.",
-  "balances.rate-normal": "Dit huishouden trekt ze in een gewoon tempo gelijk: in ongeveer een maand.",
-  "balances.rate-slow": "Dit huishouden trekt ze langzaam gelijk: in een seizoen.",
+  "balances.rate-fast": "De planningen van de volgende weken trekken dit vanzelf gelijk: in dit huishouden binnen twee à drie weken.",
+  "balances.rate-normal": "De planningen van de volgende weken trekken dit vanzelf gelijk: in dit huishouden in ongeveer een maand.",
+  "balances.rate-slow": "De planningen van de volgende weken trekken dit vanzelf gelijk: in dit huishouden in een seizoen.",
   "balances.points": [
     {
       "declarations": ["input count", "input points", "local countPlural = count: plural"],
@@ -925,6 +936,8 @@
       }
     }
   ],
+  "balances.ahead": "{points} voor",
+  "balances.behind": "{points} achter",
   "balances.history": "Wat er veranderde",
   "balances.when": "Wanneer",
   "balances.change": "Verschil",
@@ -1358,6 +1371,36 @@
       }
     }
   ],
+  "tasks.about-days": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Ongeveer elke dag",
+        "countPlural=other": "Ongeveer om de {count} dagen"
+      }
+    }
+  ],
+  "tasks.about-weeks": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Ongeveer elke week",
+        "countPlural=other": "Ongeveer om de {count} weken"
+      }
+    }
+  ],
+  "tasks.about-months": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Ongeveer elke maand",
+        "countPlural=other": "Ongeveer om de {count} maanden"
+      }
+    }
+  ],
   "tasks.how-due": "Wanneer weer",
   "tasks.due-today": "Vandaag aan de beurt",
   "tasks.due-in": [
@@ -1502,7 +1545,7 @@
   "tasks.invalid-linked-to": "Kies een andere taak van het huishouden die geen eenmalige taak is, of geen.",
   "areas.page-title": "Categorieën · {household} · Householdr",
   "areas.title": "Categorieën",
-  "areas.intro": "Categorieën groeperen de taken, zoals de keuken of de tuin. Ze veranderen niet wie wat doet.",
+  "areas.intro": "Categorieën groeperen de taken, zoals de keuken of de tuin, en veranderen niet wie wat doet.",
   "areas.intro-alone": "Categorieën groeperen de taken, zoals de keuken of de tuin.",
   "areas.none": "Er zijn nog geen categorieën.",
   "areas.name": "Naam",
@@ -1516,7 +1559,6 @@
   "areas.taken": "Een andere categorie heeft die naam al.",
   "areas.taken-by": "Die naam is al in gebruik door {area}.",
   "areas.failed": "De categorie bewaren is niet gelukt",
-  "areas.back": "Terug naar de taken",
   "tasks.areas": "Categorieën",
   "tasks.area": "Categorie",
   "tasks.no-area": "Geen categorie",
@@ -1525,9 +1567,9 @@
   "tasks.one-off-done": "Gedaan",
   "tasks.one-off-week": "In de week van {day}",
   "tasks.one-off-not-planned": "Niet ingepland. Er is een nieuwe dag nodig.",
+  "tasks.add-one-off-page-title": "Een eenmalige taak toevoegen · {household} · Householdr",
   "tasks.add-one-off": "Een eenmalige taak toevoegen",
-  "tasks.add-one-off-intro": "Voor iets dat één keer moet gebeuren, zoals een plank repareren. Iedereen in het huishouden kan er een toevoegen.",
-  "tasks.add-one-off-intro-alone": "Voor iets dat één keer moet gebeuren, zoals een plank repareren.",
+  "tasks.add-one-off-intro": "Voor iets dat één keer moet gebeuren, zoals een plank repareren.",
   "tasks.one-off-name-hint": "Bijvoorbeeld “De plank repareren”.",
   "tasks.one-off-date": "Wanneer",
   "tasks.one-off-date-hint": "De taak wordt ingepland in de week van deze dag.",
@@ -1771,10 +1813,30 @@
   "change-email.continue": "Verder naar Householdr",
   "change-email.settings": "Instellingen van je e-mailadres",
   "account.change-email": "Je e-mailadres wijzigen",
-  "profile.page-title": "{name} corrigeren · {household} · Householdr",
-  "profile.own-page-title": "Je naam in {household} · Householdr",
-  "profile.title": "Het profiel van {name} corrigeren",
   "profile.own-title": "Je naam in {household}",
+  "member.page-title": "{name} · {household} · Householdr",
+  "member.detail": "{role} · {detail}",
+  "member.no-account": "nog geen account",
+  "member.asked-as-head": "gevraagd om hoofd te worden",
+  "member.link-out": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "uitnodiging werkt nog {count} dag",
+        "countPlural=other": "uitnodiging werkt nog {count} dagen"
+      }
+    }
+  ],
+  "member.invite": "Uitnodigen",
+  "member.invitation": "Uitnodiging",
+  "member.profile": "Profiel",
+  "member.account": "Account van {name}",
+  "member.account-invitable": "Loskoppelen of opnieuw uitnodigen",
+  "member.account-unlink": "Loskoppelen",
+  "member.remove-detail": "Wat die deed, blijft in de geschiedenis",
+  "member.delete-detail": "Ook wat in het profiel staat, wordt gewist",
+  "member.consent-age": "{name} is oud genoeg om zelf akkoord te gaan met een account, dus een ouder of voogd kan dat niet meer voor {name} doen. Nodig {name} uit: met die link maakt {name} een eigen account.",
   "profile.own-hint": "{household} toont je met deze naam. De naam van je account en je naam in andere huishoudens blijven zoals ze zijn.",
   "profile.role": "Rol",
   "profile.invalid-role": "Kies of het lid volwassen of een kind is.",
@@ -1790,8 +1852,6 @@
   "profile.logged": "Iedereen in het huishouden ziet in het activiteitenlogboek dat je dit profiel hebt gecorrigeerd, niet wat je hebt gewijzigd.",
   "profile.save": "Bewaren",
   "profile.saved": "De wijzigingen zijn bewaard.",
-  "household.correct": "Het profiel van {name} corrigeren",
-  "household.correct-own": "Je naam corrigeren",
   "activity.profile-corrected": [
     {
       "declarations": ["input who", "input actor", "input subject"],
@@ -1955,7 +2015,6 @@
   ],
   "catalogue.invalid": "Er klopt iets niet in het formulier. Laad de pagina opnieuw en probeer het nog eens.",
   "catalogue.back": "Terug naar de taken",
-  "tasks.from-catalogue": "Taken toevoegen uit de catalogus",
   "tasks.added-from-catalogue": [
     {
       "declarations": ["input count", "local countPlural = count: plural"],
@@ -2203,7 +2262,7 @@
   "step-down.submit": "Stoppen als hoofd",
   "step-down.ask": "Vragen om hoofd te worden",
   "security.confirm-intro-head": "Iemand vragen om hoofd te worden en zelf stoppen als hoofd kunnen alleen als je in de laatste 10 minuten bent ingelogd. Bevestig hier dat jij het bent en ga dan terug naar je huishouden.",
-  "security.confirmed-head": "Bevestigd. De komende 10 minuten kun je iemand vragen om hoofd te worden of stoppen als hoofd zonder opnieuw te bevestigen. Ga daarvoor terug naar je huishouden.",
+  "security.confirmed-head": "Bevestigd. De komende 10 minuten kun je iemand vragen om hoofd te worden of stoppen als hoofd zonder opnieuw te bevestigen. Ga daarvoor terug naar die pagina.",
   "notifications.head-proposed": "Je bent gevraagd om hoofd van het huishouden te worden.",
   "activity.member-promoted": [
     {
@@ -2249,7 +2308,6 @@
       }
     }
   ],
-  "household.account": "Account van {name}: loskoppelen of opnieuw uitnodigen",
   "household.unlinked": "Het account is losgekoppeld. Het profiel blijft in het huishouden.",
   "unlink.page-title": "Account van {name} · {household} · Householdr",
   "unlink.title": "Account van {name}",
@@ -2271,7 +2329,7 @@
   "unlink.child": "Koppel dit account meteen los. Daarna kan een ouder of voogd van {name} die hoofd is, bij het profiel van {name} het juiste account koppelen, of dit account opnieuw. Heeft {name} geen ander account, dan maakt een apparaat goedkeuren voor {name} een nieuw account. De ouders of voogden van {name} kunnen een account dat niet meer wordt gebruikt verwijderen op de pagina “Je kinderen”.",
   "unlink.submit": "Dit account loskoppelen",
   "security.confirm-intro-unlink": "Het account van een lid loskoppelen of het lid opnieuw uitnodigen kan alleen als je in de laatste 10 minuten bent ingelogd. Bevestig hier dat jij het bent en ga dan terug om dat te doen.",
-  "security.confirmed-unlink": "Bevestigd. De komende 10 minuten kun je het account van een lid loskoppelen of het lid opnieuw uitnodigen zonder opnieuw te bevestigen. Ga daarvoor terug naar je huishouden.",
+  "security.confirmed-unlink": "Bevestigd. De komende 10 minuten kun je het account van een lid loskoppelen of het lid opnieuw uitnodigen zonder opnieuw te bevestigen. Ga daarvoor terug naar die pagina.",
   "email.account-unlinked.subject": "Je Householdr-account is losgekoppeld van een huishouden",
   "email.account-unlinked.done": "Een hoofd van een huishouden heeft je account net losgekoppeld van je profiel daar, of iemand is er lid geworden met een ander account, via een nieuwe uitnodiging voor dat profiel. Je ziet dat huishouden niet meer. Je account, je andere huishoudens en de kinderen van wie je ouder of voogd bent, blijven zoals ze zijn.",
   "email.account-unlinked.not-you": "Had je dit niet verwacht? Vraag het aan een hoofd van dat huishouden. Die kan je opnieuw uitnodigen.",
@@ -2378,7 +2436,7 @@
   "how-it-works.child-managed": "Je ouder of voogd beheert je account. Die ziet welke apparaten je gebruikt en kiest welke meldingen je krijgt. Ben je oud genoeg, dan kun je het account van jezelf maken.",
   "how-it-works.child-install": "Wil je herinneringen? Vraag een volwassene om Householdr op je beginscherm te zetten.",
   "approve-device.no-consent": "Vink het vakje aan om akkoord te gaan met een apparaat en een eigen account voor het kind. Anders kan het apparaat niet worden goedgekeurd.",
-  "child.consent-age": "{name} is oud genoeg om zelf akkoord te gaan met een account, dus een ouder of voogd kan dat niet meer voor {name} doen. Nodig {name} uit op de pagina van je huishouden: met die link maakt {name} een eigen account.",
+  "child.consent-age": "{name} is oud genoeg om zelf akkoord te gaan met een account, dus een ouder of voogd kan dat niet meer voor {name} doen. Nodig {name} uit op de pagina van {name} in je huishouden: met die link maakt {name} een eigen account.",
   "approve-device.childs": "Dit apparaat vroeg om een ouder, om een kind te laten inloggen. Alleen een ouder of voogd van dat kind in Householdr kan het goedkeuren. Is het je eigen apparaat? Kies er dan “Inloggen met een ander apparaat” op.",
   "approve-device.shared": "Kinderen gebruiken dit apparaat al. Kinderen op hetzelfde apparaat kunnen daar elkaars account openen.",
   "approve-device.others": "Kinderen gebruiken dit apparaat al, en je kunt het niet voor nog een kind goedkeuren. Vraag het aan iemand die ouder of voogd is van al die kinderen. Of laat die kinderen eerst uitloggen op het apparaat dat ze gebruiken, elk op de eigen beveiligingspagina.",
@@ -2452,8 +2510,9 @@
   "live.waiting": "Deze pagina is misschien veranderd. Wat je eventueel hebt ingevuld, blijft staan tot je opnieuw laadt.",
   "offline.not-sent": "Er is geen verbinding, dus dit is niet verstuurd. Wat je eventueel hebt ingevuld, blijft staan: verstuur het opnieuw zodra er weer verbinding is.",
   "live.load": "Opnieuw laden",
-  "correct-balance.page-title": "Het saldo van {name} corrigeren · Householdr",
+  "correct-balance.page-title": "{title} · Householdr",
   "correct-balance.title": "Het saldo van {name} corrigeren",
+  "correct-balance.title-own": "Je saldo corrigeren",
   "correct-balance.now": "Het saldo is nu {points}.",
   "correct-balance.intro": "Een correctie verandert het saldo meteen, en de volgende planningen houden er rekening mee. Je kunt een correctie niet wijzigen of verwijderen: een vergissing zet je recht met een nieuwe.",
   "correct-balance.direction": "Wat moet er veranderen?",
@@ -2480,7 +2539,6 @@
   "correct-balance.seen": "Iedereen in het huishouden ziet dit in de geschiedenis van het saldo, met je naam en waarom.",
   "correct-balance.confirm": "Het saldo corrigeren",
   "correct-balance.change": "Iets aanpassen",
-  "correct-balance.back": "Terug naar de saldo’s",
   "correct-balance.done": "Het saldo is gecorrigeerd.",
   "balances.corrected-by": "Gecorrigeerd door {name}",
   "balances.corrected-by-you": "Gecorrigeerd door jou",

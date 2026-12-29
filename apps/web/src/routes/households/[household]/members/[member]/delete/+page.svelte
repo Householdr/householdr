@@ -7,13 +7,15 @@
   import { Button } from '#lib/components/ui/button/index.js';
   import { enhance } from '#lib/enhance.js';
   import { m } from '#lib/paraglide/messages.js';
-  import { sectionLink } from '#lib/sections.js';
+  import { memberTrail, sectionLink } from '#lib/sections.js';
   import type { PageProps } from './$types';
 
   let { data, form, params }: PageProps = $props();
-  /** Where the reader came from: a former member stands on the balances only. */
-  const above = $derived(
-    sectionLink(data.name === null && !data.alone ? 'balances' : 'household', params.household),
+  /** Where the reader came from: a former member has no page, and stands on the balances only. */
+  const trail = $derived(
+    data.name === null
+      ? [sectionLink(data.alone ? 'household' : 'balances', params.household)]
+      : memberTrail(params, data.name),
   );
   /** What the page says: a former member isn't named (ADR-0018 §2, clarification). */
   const words = $derived.by(() => {
@@ -48,7 +50,7 @@
 </svelte:head>
 
 <main class="page">
-  <PageHeader title={words.title} trail={[above]} />
+  <PageHeader title={words.title} {trail} />
 
   <!-- A new summary for every attempt, so it takes the focus again. -->
   {#key form}
@@ -100,7 +102,7 @@
           <Button type="submit" variant="destructive" class="wide-on-phone">
             {words.title}
           </Button>
-          <Button href={above.href} variant="outline" class="wide-on-phone">
+          <Button href={trail.at(-1)?.href} variant="outline" class="wide-on-phone">
             {m['cancel']()}
           </Button>
         </div>

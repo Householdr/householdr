@@ -1,5 +1,13 @@
 import type { Page } from '@playwright/test';
-import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import {
+  deviceOf,
+  expect,
+  expectAccessible,
+  forceFlags,
+  openMember,
+  signIn,
+  test,
+} from './fixtures';
 
 // A head unlinks a member's account from their profile, or invites a member again who lost their
 // account, after a recent sign-in (ADR-0010 §5, §6, §8; ADR-0030 §3).
@@ -25,8 +33,10 @@ const household = async (
   return { id, alex };
 };
 
-const alexsAccount = (page: Page) =>
-  page.getByRole('link', { name: 'Alex’s account: unlink or invite again' });
+const openAlexsAccount = async (page: Page) => {
+  await openMember(page, 'Alex');
+  await page.getByRole('link', { name: 'Alex’s account' }).click();
+};
 
 for (const javaScriptEnabled of [true, false]) {
   test.describe(javaScriptEnabled ? 'with JavaScript' : 'without JavaScript (CODE-13)', () => {
@@ -39,13 +49,13 @@ for (const javaScriptEnabled of [true, false]) {
     }, testInfo) => {
       const { id, alex } = await household({ accounts, account }, testInfo.testId);
       await signIn(page, account, `/households/${id}`);
-      await alexsAccount(page).click();
+      await openAlexsAccount(page);
       await expect(page).toHaveTitle('Alex’s account · Ash Lane · Householdr');
       await expect(page.getByRole('main')).toContainText(alex.email);
       if (javaScriptEnabled) await expectAccessible(page);
       await page.getByRole('button', { name: 'Unlink this account' }).click();
 
-      await expect(page).toHaveURL(`/households/${id}?unlinked`);
+      await expect(page).toHaveURL(new RegExp(`/households/${id}/members/[^/]+\\?unlinked$`));
       await expect(page.getByRole('status').filter({ hasText: 'unlinked' })).toHaveText(
         'The account is unlinked. The profile stays in the household.',
       );
@@ -63,7 +73,7 @@ for (const javaScriptEnabled of [true, false]) {
     }, testInfo) => {
       const { id, alex } = await household({ accounts, account }, testInfo.testId);
       await signIn(page, account, `/households/${id}`);
-      await alexsAccount(page).click();
+      await openAlexsAccount(page);
       await page.getByRole('button', { name: 'Invite Alex again' }).click();
       const link = page.getByLabel('Invitation link for Alex', { exact: true });
       await expect(link).toHaveAccessibleDescription(/It works once, for 7 days\./);
@@ -98,7 +108,7 @@ test('after an old sign-in, the head confirms it’s them first', async ({
   const { id } = await household({ accounts, account }, testInfo.testId);
   await signIn(page, account, `/households/${id}`);
   await accounts.signedInLongAgo(account.email);
-  await alexsAccount(page).click();
+  await openAlexsAccount(page);
   await expect(page.getByRole('button', { name: 'Unlink this account' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Invite Alex again' })).toHaveCount(0);
   await expectAccessible(page, 'to confirm');
@@ -130,7 +140,8 @@ test('a head unlinks a child’s managed account, and reads how the child gets o
   const birthDate = Temporal.Now.plainDateISO().subtract({ years: 9 }).toString();
   await accounts.addChildAccount(account.email, [], { household: id, birthDate });
   await signIn(page, account, `/households/${id}`);
-  await page.getByRole('link', { name: 'Mia’s account: unlink or invite again' }).click();
+  await openMember(page, 'Mia');
+  await page.getByRole('link', { name: 'Mia’s account' }).click();
   const main = page.getByRole('main');
   await expect(main).toContainText('The child’s parents or guardians get an e-mail about it');
   await expect(main).toContainText('link the right account on Mia’s profile, or this one again');
@@ -183,7 +194,8 @@ test('unlinking a managed account at 18 promises nobody an e-mail (ADR-0010 §7)
   await accounts.turnEighteen(id, 'Mia');
   await accounts.makeGrownAdults(id);
   await signIn(page, account, `/households/${id}`);
-  await page.getByRole('link', { name: 'Mia’s account: unlink or invite again' }).click();
+  await openMember(page, 'Mia');
+  await page.getByRole('link', { name: 'Mia’s account' }).click();
   const main = page.getByRole('main');
   await expect(main).toContainText('Unlink this account at once.');
   await expect(main).not.toContainText('e-mail');

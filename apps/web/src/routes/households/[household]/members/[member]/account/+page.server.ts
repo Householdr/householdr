@@ -36,13 +36,13 @@ function refused(
 }
 
 export const actions = {
-  // Unlinks the account at once, then shows the household (ADR-0010 §5).
+  // Unlinks the account at once, then shows the member's page (ADR-0010 §5).
   unlink: async ({ locals, params }) => {
     const context = await signInContext(locals);
     const { queue } = await authContext();
     const result = await unlinkAccount({ ...context, queue }, { member: params.member });
     if (!result.ok) refused(result.error, params);
-    redirect(303, `/households/${params.household}?unlinked`);
+    redirect(303, `/households/${params.household}/members/${params.member}?unlinked`);
   },
   // Makes a link to invite them again, shown this once (ADR-0010 §8, ADR-0030 §3).
   invite: async ({ locals, params, url }) => {

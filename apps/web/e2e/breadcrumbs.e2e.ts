@@ -23,7 +23,8 @@ test('each page below the menu has the pages above it, and fits 320 px at 200% (
   await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'daily' });
   await accounts.publishThisWeek(id);
   await signIn(page, account, `/households/${id}`);
-  const kim = await page.getByRole('link', { name: 'Correct Kim’s profile' }).getAttribute('href');
+  const members = page.getByRole('list', { name: 'Members', exact: true });
+  const kim = await members.getByRole('link', { name: /^Kim/ }).getAttribute('href');
   const member = kim?.split('/').at(-1) ?? '';
   const inside: [string, string[]][] = [
     ['activity', ['Household']],
@@ -39,7 +40,8 @@ test('each page below the menu has the pages above it, and fits 320 px at 200% (
     ['plan/ahead', ['Plan']],
     ['plan/extra', ['Plan']],
     ['tasks/calendar', ['Tasks']],
-    [`members/${member}/remove`, ['Household']],
+    [`members/${member}/remove`, ['Household', 'Kim']],
+    [`members/${member}/delete`, ['Household', 'Kim']],
   ];
   const pages: [string, string[]][] = [
     ...inside.map(([path, above]): [string, string[]] => [`/households/${id}/${path}`, above]),

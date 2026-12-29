@@ -5,7 +5,7 @@
   import { Button } from '#lib/components/ui/button/index.js';
   import { enhance } from '#lib/enhance.js';
   import { m } from '#lib/paraglide/messages.js';
-  import { sectionLink } from '#lib/sections.js';
+  import { memberTrail } from '#lib/sections.js';
   import type { PageProps } from './$types';
 
   let { data, params }: PageProps = $props();
@@ -18,7 +18,7 @@
 <main class="page">
   <PageHeader
     title={m['propose-head.title']({ name: data.name })}
-    trail={[sectionLink('household', params.household)]}
+    trail={memberTrail(params, data.name)}
   />
 
   <Card>

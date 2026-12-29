@@ -5,7 +5,7 @@
   import { Button } from '#lib/components/ui/button/index.js';
   import { enhance } from '#lib/enhance.js';
   import { m } from '#lib/paraglide/messages.js';
-  import { sectionLink } from '#lib/sections.js';
+  import { memberTrail } from '#lib/sections.js';
   import type { PageProps } from './$types';
 
   let { data, params }: PageProps = $props();
@@ -18,7 +18,7 @@
 <main class="page">
   <PageHeader
     title={m['remove.title']({ name: data.name })}
-    trail={[sectionLink('household', params.household)]}
+    trail={memberTrail(params, data.name)}
   />
 
   <Card>
@@ -45,7 +45,7 @@
             {m['remove.submit']({ name: data.name })}
           </Button>
           <Button
-            href={resolve('/households/[household]', { household: params.household })}
+            href={resolve('/households/[household]/members/[member]', params)}
             variant="outline"
             class="wide-on-phone"
           >

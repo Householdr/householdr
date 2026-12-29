@@ -3,6 +3,7 @@
   import Avatar from '#lib/components/Avatar.svelte';
   import Breadcrumb from '#lib/components/Breadcrumb.svelte';
   import type { Crumb, Person } from '#lib/links.js';
+  import { pageStatusId } from '#lib/page-status.js';
 
   interface Props {
     title: string;
@@ -37,9 +38,17 @@
       <div class="flex flex-wrap gap-2">{@render actions()}</div>
     {/if}
   </div>
-  <!-- In place while it is empty, so that it is announced (UI-12). -->
+  <!-- In place while it is empty, so that it is announced (UI-12). A form that went through moves
+       the focus here, as its button can be far below. -->
   {#if status !== undefined}
-    <p role="status" class="wrap-break-word empty:hidden">{status}</p>
+    <p
+      id={pageStatusId}
+      role="status"
+      tabindex="-1"
+      class="scroll-mt-4 wrap-break-word empty:hidden"
+    >
+      {status}
+    </p>
   {/if}
   {#if intro}<p>{intro}</p>{/if}
 </header>

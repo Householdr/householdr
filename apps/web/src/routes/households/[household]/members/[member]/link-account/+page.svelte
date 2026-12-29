@@ -9,7 +9,7 @@
   import { useOneSubmit } from '#lib/hooks/use-one-submit.svelte.js';
   import { listOf } from '#lib/intl.js';
   import { m } from '#lib/paraglide/messages.js';
-  import { sectionLink } from '#lib/sections.js';
+  import { memberTrail } from '#lib/sections.js';
   import type { PageProps } from './$types';
 
   let { data, form, params }: PageProps = $props();
@@ -62,16 +62,7 @@
 </svelte:head>
 
 <main class="page">
-  <PageHeader
-    title={m['link-account.title']({ name })}
-    trail={[
-      sectionLink('household', params.household),
-      {
-        href: resolve('/households/[household]/members/[member]', params),
-        text: m['profile.title']({ name }),
-      },
-    ]}
-  />
+  <PageHeader title={m['link-account.title']({ name })} trail={memberTrail(params, name)} />
 
   <!-- A new summary for every attempt, so it takes the focus again. -->
   {#key form}
