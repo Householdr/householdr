@@ -258,7 +258,7 @@ describe('the operator’s decision (ADR-0043 §3)', () => {
     const child = await taking();
     await report(child);
     const day = '2026-10-15';
-    const outcome = { ok: true, accountId: child.id, outcome: 'goes-ahead', day };
+    const outcome = { ok: true, accountId: child.id, outcome: 'goes-ahead', day, ages: [] };
     expect(await decide(child, 'yes')).toEqual(outcome);
     expect(await stateOf(child)).toMatchObject({ state: 'approved', managed: true, links: 1 });
     expect(await sentTo(child.id)).toEqual({
@@ -401,10 +401,12 @@ describe('what the operator sees is open (ADR-0043 §3)', () => {
       {
         ...{ account: first.id, reported: reported.subtract({ minutes: 5 }), day: '2026-10-13' },
         until: reported.subtract({ minutes: 5 }).add({ hours: 14 * 24 }),
+        ages: [],
       },
       {
         ...{ account: second.id, reported, day: '2026-10-15' },
         until: reported.add({ hours: 14 * 24 }),
+        ages: [],
       },
     ];
     expect(JSON.stringify(await mine())).toBe(JSON.stringify(open));
