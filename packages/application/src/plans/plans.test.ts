@@ -359,6 +359,48 @@ describe('the weeks after (ADR-0002 §2, ADR-0004 §4)', () => {
     );
   });
 
+  describe('when the household turns out to be away for the last week a floating one waited for (ADR-0005 §5)', () => {
+    const lastWeek = '2026-11-02';
+    const backWeek = '2026-11-09';
+    const waitedForAway = async (onMiss: string) => {
+      const h = await household();
+      // Monthly from 12 October: it floats over the weeks up to the one of 12 November.
+      await h.task('Fridge', 60, 'monthly', week1, onMiss);
+      for (const week of [week1, week2, '2026-10-26']) {
+        await h.oneOff('Paint', 300, week);
+        await drafted(h.scheduler, week);
+        await publishPlan(h.scheduler, { week });
+      }
+      h.clock.advance({ hours: 20 * 24 });
+      await h.away(lastWeek, '2026-11-08');
+      expect(await draftPlan(h.scheduler, { week: lastWeek })).toEqual({
+        ok: true,
+        planned: false,
+      });
+      return h;
+    };
+    const fridges = async (h: PlannedHousehold) =>
+      (await h.occurrences())
+        .filter(({ task }) => task === 'Fridge')
+        .map(({ date, status }) => [date, status]);
+
+    it('plans it in the first week with a plan, if it rolls over', async () => {
+      const h = await waitedForAway('roll over');
+      await h.oneOff('Paint', 300, backWeek);
+      await drafted(h.scheduler, backWeek);
+      expect(await fridges(h)).toEqual([['2026-10-12', 'open']]);
+    });
+
+    it('closes it as missed, if it lapses, also when that week is drafted again', async () => {
+      const h = await waitedForAway('lapse');
+      await h.oneOff('Paint', 300, backWeek);
+      await drafted(h.scheduler, backWeek);
+      expect(await fridges(h)).toEqual([['2026-10-12', 'missed']]);
+      await drafted(h.head, backWeek);
+      expect(await fridges(h)).toEqual([['2026-10-12', 'missed']]);
+    });
+  });
+
   it('places a floating occurrence once, and carries it on as the same occurrence', async () => {
     const h = await household();
     // Monthly from 8 October: it floats over the weeks up to the one of 8 November.
