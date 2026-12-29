@@ -15,7 +15,7 @@ import { removeUnplanned, tasksOf } from './draft-plan';
 import { awaySince, type Planning } from './planning';
 
 /** Who changed the plans of which household, and when. */
-interface Change {
+export interface Change {
   householdId: string;
   now: Temporal.Instant;
   actor: string;
@@ -113,13 +113,14 @@ type MadePlan = Awaited<ReturnType<typeof plansFrom>>[number];
 type Held = Awaited<ReturnType<typeof heldOf>>[number];
 
 /** The plans of the weeks not over on `today`, drafts and published, soonest first. */
-async function plansFrom(tx: Transaction, today: Temporal.PlainDate) {
+export async function plansFrom(tx: Transaction, today: Temporal.PlainDate) {
   const rows = await tx
     .select({
       id: plans.id,
       weekStart: plans.weekStart,
       weekEnd: plans.weekEnd,
       status: plans.status,
+      draftedAt: plans.draftedAt,
     })
     .from(plans)
     .where(gt(plans.weekEnd, today.toString()))

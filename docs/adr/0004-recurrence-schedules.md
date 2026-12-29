@@ -190,6 +190,8 @@ time it was done, not on the first Monday of the month. These tasks use a second
   interval. A task that has never been done is due from its start date.
 - **Any completion resets the clock**: the planned one, a pick-up, doing it ahead, or logging it as
   extra work ([ADR-0002](0002-balance-ledger.md) §4).
+  Since 2026-12-28 such a task has no extra work: doing it ahead resets the clock
+  ([ADR-0002](0002-balance-ledger.md) §4, clarification).
 - There is **one open occurrence at a time**. It enters the plan of the week its due date falls in,
   flexible within that week ([§4](#4-from-date-to-occurrence-offset-and-window)), and stays in the
   pool while overdue. The on-miss policy is always *roll over*: a chore that is due stays due.

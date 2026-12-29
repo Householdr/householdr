@@ -83,7 +83,7 @@ async function send(
 export function useOfflineCompletions(
   page: () => {
     you: string;
-    flags: Pick<App.Locals['flags'], 'offline-completions' | 'live-updates'>;
+    flags: Pick<App.Locals['flags'], 'live-updates'>;
   },
 ) {
   const queue = new SvelteMap<string, Waiting>();
@@ -270,8 +270,6 @@ export function useOfflineCompletions(
     get signedOut() {
       return signedOut && anyWaits();
     },
-    /** Whether tasks marked done are kept at all while they can't be sent. */
-    keeps: () => page().flags['offline-completions'],
     /**
      * Keeps what member `by` sent to mark `occurrence` done, unless someone else signed in since.
      * Returns whether it did.
