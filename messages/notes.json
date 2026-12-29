@@ -454,6 +454,10 @@
     "note": "Button that prints the page with the codes.",
     "needsReview": ["nl"]
   },
+  "recovery-codes.file": {
+    "note": "The first line of the text file with the recovery codes, above the codes: what they are for, as recovery-codes.intro says on the page.",
+    "needsReview": ["nl"]
+  },
   "recovery-codes.continue": {
     "note": "Link below the recovery codes that goes on, whether or not they are saved.",
     "needsReview": ["nl"]
@@ -1658,8 +1662,16 @@
     "note": "A task's frequency, in the list and as a choice when adding or changing a task (ADR-0004 §3).",
     "needsReview": ["nl"]
   },
+  "tasks.weekly-on": {
+    "note": "How often a task at set times is done: every week, on the weekday of its dates. {weekday} is a weekday, such as “Thursday”.",
+    "needsReview": ["nl"]
+  },
   "tasks.biweekly": {
     "note": "A task's frequency, in the list and as a choice when adding or changing a task (ADR-0004 §3).",
+    "needsReview": ["nl"]
+  },
+  "tasks.biweekly-on": {
+    "note": "How often a task at set times is done: every two weeks, on the weekday of its dates. {weekday} is a weekday, such as “Thursday”.",
     "needsReview": ["nl"]
   },
   "tasks.monthly": {
@@ -1720,6 +1732,26 @@
   },
   "tasks.added": {
     "note": "Shown once a task is added. {name} is the task's name, as typed.",
+    "needsReview": ["nl"]
+  },
+  "tasks.one-off-added": {
+    "note": "Shown once a one-off task is added. {name} is the task's name, as typed. {days} is when it can be done: one date, or a range such as “12 – 18 October 2026”. One of the tasks.one-off-has… sentences can follow.",
+    "needsReview": ["nl"]
+  },
+  "tasks.one-off-yours": {
+    "note": "After tasks.one-off-added: the reader has the task in the published plan.",
+    "needsReview": ["nl"]
+  },
+  "tasks.one-off-theirs": {
+    "note": "After tasks.one-off-added: who has the task in the published plan. {member} is their name.",
+    "needsReview": ["nl"]
+  },
+  "tasks.one-off-nobodys": {
+    "note": "After tasks.one-off-added: nobody has the task in the published plan, as nobody can do it then.",
+    "needsReview": ["nl"]
+  },
+  "tasks.one-off-later": {
+    "note": "After tasks.one-off-added: the plan it will be in isn't published yet.",
     "needsReview": ["nl"]
   },
   "tasks.add-failed": {
@@ -2020,6 +2052,30 @@
   },
   "availability.already-removed": {
     "note": "Status message when someone else removed the days away a moment earlier.",
+    "needsReview": ["nl"]
+  },
+  "availability.plan-stays": {
+    "note": "After availability.added or availability.removed, when a published plan has these days. A link to the plan follows.",
+    "needsReview": ["nl"]
+  },
+  "availability.stays-yours": {
+    "note": "After availability.plan-stays: the reader's tasks in that plan that can't be done on a day they are home. {tasks} is a list of task names.",
+    "needsReview": ["nl"]
+  },
+  "availability.stays-theirs": {
+    "note": "As availability.stays-yours, to a head who plans days away for someone. {name} is that member, {tasks} a list of task names.",
+    "needsReview": ["nl"]
+  },
+  "availability.see-plan": {
+    "note": "A link to the plan, after what days away leave as it is there, or that a draft can be made again.",
+    "needsReview": ["nl"]
+  },
+  "availability.draft-before": {
+    "note": "To heads, while someone's days away in the week of a draft changed after it was made. {days} is that week, such as “12 – 18 October 2026”. The plan's page has the button plan.redraft. A link to it follows.",
+    "needsReview": ["nl"]
+  },
+  "availability.draft-before-alone": {
+    "note": "As availability.draft-before, in a household of one. The plan's page has the button plan.replan.",
     "needsReview": ["nl"]
   },
   "availability.add-failed": {
@@ -2338,10 +2394,6 @@
     "note": "When a head publishes a draft that is gone, as for a week the household is now away all of.",
     "needsReview": ["nl"]
   },
-  "plan.any-time": {
-    "note": "Explains once, above the plan, that a task can be done any day of the week it is in (ADR-0004 §4).",
-    "needsReview": ["nl"]
-  },
   "plan.day": {
     "note": "Label, in a task of the plan, of the day it is planned for.",
     "needsReview": ["nl"]
@@ -2351,7 +2403,7 @@
     "needsReview": ["nl"]
   },
   "plan.any-day-this-week": {
-    "note": "In this week's plan, instead of a day, for a task from an earlier week that can be done any day of this one.",
+    "note": "In this week's plan, instead of a day, for a task that can be done any day of it (ADR-0004 §4). The weekly e-mail says the same in email.summary.any-day.",
     "needsReview": ["nl"]
   },
   "plan.any-day-next-week": {
@@ -2368,6 +2420,10 @@
   },
   "plan.nothing": {
     "note": "Under a member's name when they have no task in the week's plan.",
+    "needsReview": ["nl"]
+  },
+  "plan.nothing-yet": {
+    "note": "As plan.nothing, under the reader’s own name, when they joined the household after the week’s plan was drafted (ADR-0005 §4).",
     "needsReview": ["nl"]
   },
   "plan.list-waits": {
@@ -2391,7 +2447,15 @@
     "needsReview": ["nl"]
   },
   "plan.unassigned-intro": {
-    "note": "Explains to heads what happens to a task nobody could take (ADR-0001 §7, clarification). Calm, never blaming anyone.",
+    "note": "Explains to heads what happens to a task of a draft that nobody could take (ADR-0001 §7, clarification). Calm, never blaming anyone.",
+    "needsReview": ["nl"]
+  },
+  "plan.unassigned-published": {
+    "note": "The same in a published plan: what happens to a task nobody has, if nobody does it before that week ends. Calm, never blaming anyone.",
+    "needsReview": ["nl"]
+  },
+  "plan.over": {
+    "note": "Under a task that isn't done though its time or its day has passed, such as the bins after the collection. Seen only by whoever has the task, and by heads for a profile or for a task nobody has. It can still be marked done until the week ends. A plain fact, never blaming anyone (ADR-0006 §5).",
     "needsReview": ["nl"]
   },
   "plan.reason.lowest-relative-load": {
@@ -2431,7 +2495,7 @@
     "needsReview": ["nl"]
   },
   "plan.reason.assigned-by-head-you": {
-    "note": "Why a task went to the reader: a head of the household chose them (ADR-0001 §7).",
+    "note": "Why a task went to the reader: a head of the household chose them (ADR-0001 §7). The reader may be that head, so it doesn't say that someone gave it to them.",
     "needsReview": ["nl"]
   },
   "plan.reason.linked": {
@@ -2962,6 +3026,10 @@
     "note": "A notification for each member with tasks in a week's plan: it is published, so everyone sees it (ADR-0014 §2). {days} is the week's first and last day, such as “12–18 October 2026”. A link to the plan.",
     "needsReview": ["nl"]
   },
+  "notifications.plan-published-alone": {
+    "note": "As notifications.plan-published, for someone who lives alone: nobody else sees it (ADR-0036 §2). Also in an e-mail and in a push.",
+    "needsReview": ["nl"]
+  },
   "notifications.plan-changed": {
     "note": "A notification for a member whose published plan changed: a task was given to them when someone couldn't, a head removed a member, or a one-off task was added, or a head moved one of theirs to someone else or to them (ADR-0014 §2, §4, clarifications). Never says why. A member leaving sends nothing (ADR-0018 §8). Changes within 5 minutes make one notification, so {count} is how many of their tasks changed then, in this week's plan and the next one's together. So it names no week. A link to the plan of the first week with a change.",
     "needsReview": ["nl"]
@@ -3416,6 +3484,10 @@
   },
   "leave.last-adult": {
     "note": "Warning on the leave page for the last adult with an account: leaving closes the household at once, nobody can restore it, and it is deleted 14 days later, which isn't time to change your mind (ADR-0018 §2, clarification).",
+    "needsReview": ["nl"]
+  },
+  "leave.last-adult-alone": {
+    "note": "As leave.last-adult, for someone who lives alone, with nobody to tell (ADR-0036 §2).",
     "needsReview": ["nl"]
   },
   "leave.successor-gone": {
@@ -5398,6 +5470,10 @@
     "note": "Introduction on the catalogue page. The chores are added as the household's own tasks, which a head can then change one by one.",
     "needsReview": ["nl"]
   },
+  "catalogue.intro-alone": {
+    "note": "As catalogue.intro, for someone who lives alone (ADR-0036 §2).",
+    "needsReview": ["nl"]
+  },
   "catalogue.left-out": {
     "note": "On the catalogue page: a chore the household already has a copy of, even renamed, isn't offered again (ADR-0007 §2, clarification).",
     "needsReview": ["nl"]
@@ -5466,6 +5542,10 @@
     "note": "Introduction in the box that leads a head to the template catalogue while setting up.",
     "needsReview": ["nl"]
   },
+  "household.tasks-intro-alone": {
+    "note": "As household.tasks-intro, for someone who lives alone (ADR-0036 §2).",
+    "needsReview": ["nl"]
+  },
   "household.tasks-link": {
     "note": "Link in the setup box on the household's page to the template catalogue.",
     "needsReview": ["nl"]
@@ -5478,12 +5558,24 @@
     "note": "Under “About your home” while setting up the household. The answers only decide which chores start ticked and aren’t stored (ADR-0007 §2). “Showing them” is the button “Show the tasks”.",
     "needsReview": ["nl"]
   },
+  "home.intro-choosing-alone": {
+    "note": "As home.intro-choosing, for someone who lives alone (ADR-0036 §2).",
+    "needsReview": ["nl"]
+  },
   "home.intro": {
     "note": "Under “About your home” when adding chores later. Until they are given, every chore is listed; they aren’t stored (ADR-0007 §2). “Showing them” is the button “Show the tasks”.",
     "needsReview": ["nl"]
   },
+  "home.intro-alone": {
+    "note": "As home.intro, for someone who lives alone (ADR-0036 §2).",
+    "needsReview": ["nl"]
+  },
   "home.question": {
     "note": "Question above the checkboxes “A garden”, “Pets”, “A car”, “Children” and “A dishwasher”; one not ticked means no.",
+    "needsReview": ["nl"]
+  },
+  "home.question-alone": {
+    "note": "As home.question, for someone who lives alone (ADR-0036 §2).",
     "needsReview": ["nl"]
   },
   "home.garden": {
@@ -5516,6 +5608,10 @@
   },
   "catalogue.intro-choosing": {
     "note": "Introduction to the catalogue’s chores while setting up the household, when those that suit the answers about the home start ticked. Like catalogue.intro, which shows later, when none are.",
+    "needsReview": ["nl"]
+  },
+  "catalogue.intro-choosing-alone": {
+    "note": "As catalogue.intro-choosing, for someone who lives alone (ADR-0036 §2).",
     "needsReview": ["nl"]
   },
   "catalogue.none-fit": {
@@ -6178,6 +6274,10 @@
     "note": "Link on the page that sends a reset link, to getting back in with a recovery code.",
     "needsReview": ["nl"]
   },
+  "forgot.sign-in": {
+    "note": "A link on the page for a forgotten password, to the sign-in page.",
+    "needsReview": ["nl"]
+  },
   "recovery.title": {
     "note": "Heading of the page for getting back into an account with its e-mail address and a recovery code (ADR-0030 §1).",
     "needsReview": ["nl"]
@@ -6224,6 +6324,10 @@
   },
   "setup.members": {
     "note": "On a household's page while its heads set it up: the members and the forms to add them are further down. 'Continue' is setup.continue.",
+    "needsReview": ["nl"]
+  },
+  "setup.members-alone": {
+    "note": "As setup.members, while the household has one member (ADR-0036 §2).",
     "needsReview": ["nl"]
   },
   "setup.reached": {
@@ -7112,6 +7216,10 @@
   },
   "household-deletion.after": {
     "note": "What happens after the household closed. What is confirmed for a child is household.child-consent or approve-device.consent, kept until a year after the profile and the child's account, if they have one, are both deleted (ADR-0012 §5).",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.after-alone": {
+    "note": "As household-deletion.after, for someone who lives alone (ADR-0036 §2).",
     "needsReview": ["nl"]
   },
   "household-deletion.only-head": {

@@ -1285,6 +1285,11 @@ export const plans = pgTable(
     draftedAt: timestamp({ withTimezone: true }).notNull(),
     /** When it was published: by the scheduler at its time, or earlier by a head. */
     publishedAt: timestamp({ withTimezone: true }),
+    /**
+     * Whether days away in its week changed since it was drafted, never whose or when: heads can draft
+     * it again (ADR-0005 §2, ADR-0006 §2).
+     */
+    awayChanged: boolean().notNull().default(false),
     /** A head publishes the draft they saw (ADR-0019 §5); drafting it again moves it on. */
     version: integer().notNull().default(1),
   },

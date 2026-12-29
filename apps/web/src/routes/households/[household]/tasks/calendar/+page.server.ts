@@ -18,9 +18,9 @@ export const load = (async ({ locals, url }) => {
   if (!result.ok) error(403);
   const tasks = byName(
     result.tasks.map((task) => {
-      const { id, name, duration, frequency, every, schedule, sharedWith, onMiss, window } =
+      const { id, name, duration, frequency, every, schedule, start, sharedWith, onMiss, window } =
         shownTask(task);
-      return { id, name, duration, frequency, every, schedule, sharedWith, onMiss, window };
+      return { id, name, duration, frequency, every, schedule, start, sharedWith, onMiss, window };
     }),
   );
   return {

@@ -218,6 +218,18 @@ describe('the weekly summary (ADR-0014 §2, clarification)', () => {
     expect(summary?.tasks).toContainEqual({ task: { name: 'Attic' }, day: null });
   });
 
+  it('says so of one at set times that was carried over (ADR-0002 §2, clarification)', async () => {
+    const { h, context } = await household({ published: false });
+    const parcels = { ...bins, name: 'Parcels', frequency: 'monthly', onMiss: 'roll over' };
+    expect(await addTask(h.head, parcels)).toMatchObject({ ok: true });
+    await plan(h);
+    goTo(h, '2026-10-20T12:00');
+    await plan(h, '2026-10-19');
+    goTo(h, '2026-10-21T07:30');
+    const summary = (await morning(context, h.alex))?.summaries[0];
+    expect(summary?.tasks).toContainEqual({ task: { name: 'Parcels' }, day: null });
+  });
+
   it('says so of a task that comes once a week, not of one that comes more often (ADR-0038 §1)', async () => {
     const { h, context } = await household({ published: false });
     await h.task('Dishes', 10, 'daily', '2026-10-16');

@@ -364,6 +364,52 @@ test('a task from an earlier week can be done any day of the week it is in (ADR-
   await expectAccessible(page, 'any day');
 });
 
+test.describe('when each task is for', () => {
+  const eachWay = [
+    { how: 'with JavaScript', javaScriptEnabled: true },
+    { how: 'without JavaScript', javaScriptEnabled: false },
+  ];
+  for (const { how, javaScriptEnabled } of eachWay) {
+    test.describe(how, () => {
+      test.use({ javaScriptEnabled });
+
+      test('any day comes first, then each day, with today marked and times that are over', async ({
+        page,
+        accounts,
+        account,
+      }) => {
+        const id = await accounts.addHousehold(account.email, 'Ash Lane');
+        await accounts.addTask(id, { name: 'Vacuum', duration: 30, frequency: 'weekly' });
+        await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'daily' });
+        const window = { from: '00:00', to: '23:59' };
+        await accounts.addTask(id, { name: 'Bins', duration: 5, frequency: 'weekly', window });
+        await accounts.publishThisWeek(id);
+        await accounts.letTimesPass(id, 'Bins');
+        await signIn(page, account, `/households/${id}`);
+        await openPlan(page, id);
+        const week = page.getByRole('region', { name: /^This week: / });
+        const tasks = week.getByRole('listitem');
+        await expect(tasks.nth(0)).toContainText(/Vacuum\s*Day\s*Any day this week/);
+        await expect(tasks.nth(0).getByText('Today', { exact: true })).toHaveCount(0);
+        await expect(tasks.nth(2)).toContainText(/Dishes\s*Day\s*.+\s*Today/);
+        await expect(tasks.nth(1)).toContainText(/Bins\s*Day\s*.+\s*Today/);
+        await expect(tasks.nth(1)).toContainText('Its time is over.');
+        await expect(week.getByText('Its time is over.')).toHaveCount(1);
+        await expect(week.getByText('Today', { exact: true })).toHaveCount(2);
+        if (javaScriptEnabled) await expectAccessible(page, 'when each task is for');
+
+        // It still can be marked done, and then nothing of it is over.
+        await tasks
+          .nth(1)
+          .getByRole('checkbox', { name: /^Done: Bins, / })
+          .click();
+        await expect(tasks.nth(1)).toContainText('Done today');
+        await expect(week.getByText('Its time is over.')).toHaveCount(0);
+      });
+    });
+  }
+});
+
 test('a head publishes only the draft they saw (ADR-0019 §5)', async ({
   page,
   accounts,

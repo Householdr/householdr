@@ -6,6 +6,7 @@ import {
   removeAwayPeriod,
   reportUnavailable,
   viewAvailability,
+  type PublishedAround,
 } from '@householdr/application';
 import { error, fail } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
@@ -27,6 +28,15 @@ const household = 'household';
 
 /** A form field's text, or nothing. */
 const text = (value: FormDataEntryValue | null) => (typeof value === 'string' ? value : '');
+
+/**
+ * Whether a published plan has the days just changed, and the tasks there that stay with whose days
+ * they are (ADR-0005 §2).
+ */
+const published = (result: { published?: PublishedAround | undefined }) => ({
+  planned: result.published !== undefined,
+  stays: result.published?.stays.map((task) => nameOf(task)) ?? [],
+});
 
 /** Who is away when, with days as `YYYY-MM-DD`, and whose days the member opening it manages. */
 export const load = (async ({ locals }) => {
@@ -62,6 +72,11 @@ export const load = (async ({ locals }) => {
     })),
     plannable: { from: result.plannable.from.toString(), to: result.plannable.to.toString() },
     unavailableDays: result.unavailableDays.map((day) => day.toString()),
+    // The week of each, `YYYY-MM-DD`.
+    draftsBefore: result.draftsBefore.map(({ from, to }) => ({
+      from: from.toString(),
+      to: to.toString(),
+    })),
     you: context.member.id,
   };
 }) satisfies PageServerLoad;
@@ -78,7 +93,9 @@ export const actions = {
       lastDay: text(form.get('lastDay')),
     };
     const result = await addAbsence(context, input);
-    if (result.ok) return { done: 'added' as const, member: input.member };
+    if (result.ok) {
+      return { done: 'added' as const, member: input.member, ...published(result) };
+    }
     if (result.error === 'not-allowed') error(403);
     if (result.error === 'not-found') error(404);
     // The days stay in the form (UI-10).
@@ -89,7 +106,9 @@ export const actions = {
     const form = await request.formData();
     const result = await removeAbsence(context, { absence: form.get('absence') });
     const member = text(form.get('member'));
-    if (result.ok) return { done: 'removed' as const, member };
+    if (result.ok) {
+      return { done: 'removed' as const, member, ...published(result) };
+    }
     if (result.error === 'not-allowed') error(403);
     // Removed a moment ago by someone else: the page then shows what is left.
     return { done: 'already-removed' as const, member };
@@ -128,7 +147,9 @@ export const actions = {
     const form = await request.formData();
     const input = { firstDay: text(form.get('firstDay')), lastDay: text(form.get('lastDay')) };
     const result = await addAwayPeriod(context, input);
-    if (result.ok) return { done: 'added' as const, member: household };
+    if (result.ok) {
+      return { done: 'added' as const, member: household, ...published(result) };
+    }
     if (result.error === 'not-allowed') error(403);
     // The days stay in the form (UI-10).
     return fail(400, { ...input, member: household, invalid: result.fields });
@@ -138,7 +159,9 @@ export const actions = {
     const result = await removeAwayPeriod(context, {
       period: (await request.formData()).get('period'),
     });
-    if (result.ok) return { done: 'removed' as const, member: household };
+    if (result.ok) {
+      return { done: 'removed' as const, member: household, ...published(result) };
+    }
     if (result.error === 'not-allowed') error(403);
     return { done: 'already-removed' as const, member: household };
   },

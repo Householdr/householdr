@@ -135,6 +135,62 @@ describe('sorting (ADR-0001 §7, step 4)', () => {
   });
 });
 
+describe('units of the same length (ADR-0001 §7, clarification)', () => {
+  // Two adults cook, so Cas, a child, has the least to do when the short tasks are given out.
+  const shorts = ['table', 'toys', 'dishwasher', 'worktops'];
+  const family = (monday: string) => {
+    const daily = (id: string) =>
+      Array.from({ length: 7 }, (_, day) => {
+        const start = at(`${monday}T00:00`);
+        const window = { start, end: start.add({ weeks: 1 }) };
+        const on = date(monday).add({ days: day });
+        return { id: `${id}@${on.toString()}`, task: id, date: on, window };
+      });
+    return week({
+      week: date(monday),
+      members: [
+        member('ann', { fairFraction: 0.4 }),
+        member('bob', { fairFraction: 0.4 }),
+        member('cas', { fairFraction: 0.2 }),
+      ],
+      tasks: [
+        task('cook', 40, { constraints: { cas: 'excluded' } }),
+        ...shorts.map((id) => task(id, 10)),
+      ],
+      occurrences: ['cook', ...shorts].flatMap(daily),
+    });
+  };
+  /** How many tasks Cas has on each day of the week from `monday`. */
+  const perDay = (monday: string) => {
+    const had = allocate(family(monday)).assignments.filter(({ member: id }) => id === 'cas');
+    return Array.from({ length: 7 }, (_, day) => {
+      const on = date(monday).add({ days: day }).toString();
+      return had.filter(({ occurrence: id }) => id.endsWith(on)).length;
+    });
+  };
+  const mondays = Array.from({ length: 10 }, (_, i) =>
+    date('2026-10-12').add({ weeks: i }).toString(),
+  );
+
+  it('spread over the days of the week for whoever has the least to do', () => {
+    for (const monday of mondays) {
+      const counts = perDay(monday);
+      // Cas has a fifth of the work, 112 of 560 minutes: 11 tasks of 10 minutes.
+      expect(counts.reduce((sum, n) => sum + n, 0)).toBe(11);
+      // In order of time, Monday alone would have 4.
+      expect(Math.max(...counts)).toBeLessThanOrEqual(3);
+    }
+  });
+
+  it('go in another order from week to week, and in the same one every time for a week', () => {
+    expect(new Set(mondays.map((monday) => perDay(monday).join())).size).toBeGreaterThan(1);
+    const input = family('2026-10-12');
+    expect(allocate(input)).toEqual(
+      allocate({ ...input, occurrences: input.occurrences.toReversed() }),
+    );
+  });
+});
+
 describe('bound tasks (ADR-0001 §7, step 3)', () => {
   it('go to their member first, which shifts the rest to the others', () => {
     const input = week({

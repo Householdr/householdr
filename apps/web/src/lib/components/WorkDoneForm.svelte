@@ -34,11 +34,16 @@
   {/if}
   <div class="flex flex-col gap-2">
     <Label for="choice">{m['work.which']()}</Label>
-    <NativeSelect id="choice" name="choice" class="w-full" required aria-describedby="choice-hint">
+    <NativeSelect
+      id="choice"
+      name="choice"
+      class="w-full"
+      required
+      aria-describedby="choice-hint"
+      bind:value={() => work.chosen, (value) => (work.chosen = value)}
+    >
       {#each work.choices as choice (choice.value)}
-        <NativeSelectOption value={choice.value} selected={choice.selected}>
-          {choice.label}
-        </NativeSelectOption>
+        <NativeSelectOption value={choice.value}>{choice.label}</NativeSelectOption>
       {/each}
     </NativeSelect>
     <p id="choice-hint" class="text-sm text-muted-foreground">{hint}</p>

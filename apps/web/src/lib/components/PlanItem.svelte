@@ -84,6 +84,7 @@
               {item.day}
             {:else}
               <time datetime={item.date}>{item.day}</time>
+              {#if !item.times}{@render today()}{/if}
             {/if}
           </dd>
         </div>
@@ -91,7 +92,10 @@
           <!-- Set times, which everyone sees (ADR-0004 §4, ADR-0018 §3). -->
           <div>
             <dt class="sr-only">{m['plan.times-label']()}</dt>
-            <dd>{m['plan.times'](item.times)}</dd>
+            <dd>
+              {m['plan.times'](item.times)}
+              {@render today()}
+            </dd>
           </div>
         {/if}
         {#if item.points !== null}
@@ -177,6 +181,10 @@
       <span class="sr-only">{m['plan.why']()}</span>
       {item.why}
     </p>
+  {/if}
+
+  {#if item.over}
+    <p class="pb-1 text-sm wrap-break-word">{item.over}</p>
   {/if}
 
   {#if item.done}
@@ -276,6 +284,12 @@
     </div>
   {/if}
 </li>
+
+{#snippet today()}
+  {#if item.forToday}
+    <strong class="rounded border px-1.5">{m['past.today']()}</strong>
+  {/if}
+{/snippet}
 
 {#snippet folded(submit: (...targets: string[]) => SubmitFunction)}
   {#if complete}

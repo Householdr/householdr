@@ -264,6 +264,13 @@ Deterministic greedy allocation, run when the week's draft plan is generated, an
 > unless allowed or bound (§3), gets a **warning** that says which, and can go ahead. Being away or
 > having a share of 0 gives no warning.
 
+> **Clarification (2026-12-29):** units that are alike in step 4, with as many eligible members and the
+> same duration, go **one of each day in turn**, the days and each day's units in an order drawn for the
+> week, so that short tasks spread over its days. In order of time, whoever had the least to do, usually
+> a child, got nearly all the short tasks of the first days. The draw is a seeded hash, as in step 6, so
+> the same inputs still give the same plan. It changes which days someone's tasks are on, not how much
+> each member's part of the work is.
+
 ## Alternatives considered
 
 - **Round-robin / fixed rotation.** Simple and predictable, but ignores weights and personal burden;

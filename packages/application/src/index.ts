@@ -39,6 +39,7 @@ export {
   type HouseholdAway,
   type MemberAvailability,
 } from './availability/absences';
+export type { PublishedAround } from './availability/plans-around';
 export {
   previewPattern,
   removePattern,
@@ -300,6 +301,7 @@ export { moveAssignment } from './plans/move-assignment';
 export { publishPlan } from './plans/publish-plan';
 export { answerSwap, proposeSwap, withdrawSwap, type PendingSwap } from './plans/swaps';
 export {
+  byWhen,
   viewPlan,
   type MemberPlan,
   type PlanCompletion,
@@ -316,7 +318,7 @@ export {
   type TemporaryShareInput,
 } from './shares/temporary-shares';
 export { addArea, listAreas, removeArea, renameArea, type Area } from './tasks/areas';
-export { addOneOff } from './tasks/add-one-off';
+export { addOneOff, type OneOffPlace } from './tasks/add-one-off';
 export { addTask } from './tasks/add-task';
 export { addTemplates } from './tasks/add-templates';
 export { templateCatalogue, type CatalogueGroup } from './tasks/template-catalogue';

@@ -30,6 +30,7 @@
     actions,
     refused,
     status,
+    aftermath,
     values,
     plannable,
     attempt,
@@ -49,6 +50,8 @@
     refused: AbsenceField[];
     /** What the last change did to these days (UI-12). */
     status: string;
+    /** What it leaves as it is, after the status. */
+    aftermath?: Snippet | undefined;
     /** What was entered when it was refused, which stays in the form (UI-10). */
     values: Partial<Record<AbsenceField, string>> | undefined;
     /** The days that can be planned, `YYYY-MM-DD`. */
@@ -87,7 +90,12 @@
   <p>{intro}</p>
 {/if}
 {#if mayManage}
-  <p role="status" class="wrap-break-word empty:hidden">{status}</p>
+  <div role="status" class="flex flex-col gap-2 wrap-break-word empty:hidden">
+    {#if status}
+      <p>{status}</p>
+      {@render aftermath?.()}
+    {/if}
+  </div>
 {/if}
 {@render children?.()}
 

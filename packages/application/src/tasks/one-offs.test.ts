@@ -114,6 +114,62 @@ describe('addOneOff (ADR-0004 §4, ADR-0006 §3)', () => {
     expect((await h.plan(week1))?.rows.map((row) => row.task)).toEqual(['Fix the shelf']);
   });
 
+  /** What adding `fields` says: the days it can be done on, and where it is. */
+  const said = async (h: PlannedHousehold, fields: object = shelf) => {
+    const result = await addOneOff(h.adult, fields);
+    if (!result.ok) throw new Error(`Not added: ${result.error}`);
+    const { days, place } = result;
+    return { days: [days.from.toString(), days.to.toString()], place };
+  };
+  const itsWeek = ['2026-10-12', '2026-10-18'];
+
+  it('says who has it in a published plan, and on which days it can still be done', async () => {
+    const h = await plannedHousehold(db);
+    // Something to plan, as an empty week has no plan.
+    await h.task('Vacuum', 30, 'weekly', week1);
+    await h.absent(h.alex, '2026-10-12', '2026-10-18');
+    await draftPlan(h.scheduler, { week: week1 });
+    // A draft is for heads only: nothing of who has it there.
+    expect(await said(h)).toEqual({ days: itsWeek, place: { in: 'later' } });
+    await publishPlan(h.scheduler, { week: week1 });
+    const robin = { id: h.robin, name: 'Robin' };
+    expect(await said(h)).toEqual({ days: itsWeek, place: { in: 'published', member: robin } });
+    // From Wednesday, up to its deadline.
+    h.clock.advance({ hours: 6 * 24 });
+    expect(await said(h, { ...shelf, deadline: '2026-10-15' })).toEqual({
+      days: ['2026-10-14', '2026-10-15'],
+      place: { in: 'published', member: robin },
+    });
+    // It can wait until next week, whose draft plans it.
+    expect(await said(h, { ...shelf, deadline: '2026-10-20' })).toEqual({
+      days: ['2026-10-14', '2026-10-20'],
+      place: { in: 'later' },
+    });
+  });
+
+  it('says that nobody has it when nobody can', async () => {
+    const h = await plannedHousehold(db);
+    await h.task('Vacuum', 30, 'weekly', week1);
+    await draftPlan(h.scheduler, { week: week1 });
+    await publishPlan(h.scheduler, { week: week1 });
+    await h.absent(h.alex, '2026-10-12', '2026-10-18');
+    await h.absent(h.robin, '2026-10-12', '2026-10-18');
+    expect(await said(h)).toEqual({ days: itsWeek, place: { in: 'published', member: null } });
+  });
+
+  it('promises a plan only where one comes: not while away, nor before the first week', async () => {
+    const h = await plannedHousehold(db);
+    expect(await said(h)).toEqual({ days: itsWeek, place: { in: 'later' } });
+    expect(await said(h, { ...shelf, date: '2026-10-09' })).toEqual({
+      days: ['2026-10-08', '2026-10-11'],
+      place: { in: 'none' },
+    });
+    await h.away('2026-10-12', '2026-10-18');
+    expect(await said(h)).toEqual({ days: itsWeek, place: { in: 'none' } });
+    const setup = await plannedHousehold(db, { started: null });
+    expect(await said(setup)).toEqual({ days: itsWeek, place: { in: 'none' } });
+  });
+
   it('is for every member with an account, children included, and no profile without one', async () => {
     const h = await plannedHousehold(db);
     const child = { ...h.adult, member: { ...h.adult.member, role: 'child' as const } };

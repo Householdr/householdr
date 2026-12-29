@@ -1,0 +1,1 @@
+ALTER TABLE "plans" ADD COLUMN "away_changed" boolean DEFAULT false NOT NULL;

@@ -27,6 +27,12 @@ interface ItemData {
   task: string;
   /** `YYYY-MM-DD`. */
   date: string;
+  /** Whether any day of its week will do, so that its date says nothing (ADR-0004 §4). */
+  anyDay: boolean;
+  /** Whether it is for today: its date, or at set times a part of them (ADR-0014 §2). */
+  forToday: boolean;
+  /** Whether its time is over while it is open, as far as the reader may know (ADR-0006 §5). */
+  over: boolean;
   /** For a task at set times: its window, as epoch milliseconds, which everyone sees. */
   window: { start: number; end: number } | null;
   /** Whether the reader may mark it done now. */
@@ -110,6 +116,7 @@ export interface WeekData {
   unassigned: (ItemData & { cause: UnassignedCause })[];
   /** For heads, while it is a draft: who joined after it was made. */
   joinedSince: { id: string; name: string }[];
+  youJoinedSince: boolean;
   alsoDone: ExtraData[];
 }
 
@@ -134,6 +141,10 @@ export interface ShownItem {
   day: string;
   /** Whether `day` says "any day" of the week rather than naming one. */
   anyDay: boolean;
+  /** Whether it is for today, which it says beside its times, or else its day. */
+  forToday: boolean;
+  /** That its time is over, while it is open and the reader may know it. */
+  over: string | null;
   /** For a task at set times: when its window opens and closes, as a weekday and a time. */
   times: { from: string; to: string } | null;
   points: string | null;
@@ -228,6 +239,8 @@ export interface ShownWeek {
   redraft: { said: string; week: string } | null;
   members: ShownMember[];
   unassigned: ShownItem[];
+  /** What becomes of what nobody has, before and after publishing. */
+  unassignedIntro: string;
   alsoDone: ShownExtra[];
 }
 
@@ -243,6 +256,8 @@ export interface ShownMember {
   waits: string | null;
   /** Whether their list is open to begin with: the reader's, and one a form was just sent from. */
   startsOpen: boolean;
+  /** What it says instead of a list, when they have no task. */
+  nothing: string;
   items: ShownItem[];
 }
 
@@ -387,10 +402,8 @@ export function usePlan(
       name: member === you ? m['household.you']({ name }) : name,
     }));
     const item = (row: ItemData, assignee: string | null, actsFor: boolean) => {
-      // A task from an earlier week, carried over or floating on, can be done any day of this one:
-      // its own date, in a week gone by, would only confuse (ADR-0002 §2, ADR-0004 §4).
-      const earlier = row.date < week.start;
-      const day = earlier ? anyDay() : weekDay(row.date, locale);
+      // Its date shows only where it is for that day (ADR-0004 §4, ADR-0038 §1).
+      const day = row.anyDay ? anyDay() : weekDay(row.date, locale);
       const own = assignee === you;
       const last = outcome();
       const warned =
@@ -425,7 +438,9 @@ export function usePlan(
         task: row.task,
         date: row.date,
         day,
-        anyDay: earlier,
+        anyDay: row.anyDay,
+        forToday: row.forToday,
+        over: row.over && !kept ? m['plan.over']() : null,
         times: row.window && {
           from: dayTime(row.window.start, timeZone, locale),
           to: dayTime(row.window.end, timeZone, locale),
@@ -507,7 +522,7 @@ export function usePlan(
                           label: m['plan.swap-trade']({
                             name,
                             task: a.task,
-                            day: a.date < week.start ? anyDay() : weekDay(a.date, locale),
+                            day: a.anyDay ? anyDay() : weekDay(a.date, locale),
                           }),
                         })),
                     ];
@@ -575,6 +590,8 @@ export function usePlan(
             member.assignments.some((a) =>
               last?.assignment ? a.id === last.assignment : a.occurrence === last?.occurrence,
             ),
+          // Someone new has their first plan with the next one made (ADR-0005 §4).
+          nothing: yours && week.youJoinedSince ? m['plan.nothing-yet']() : m['plan.nothing'](),
           items: member.assignments.map((a) => ({
             ...item(a, member.id, member.actsFor),
             points:
@@ -587,10 +604,12 @@ export function usePlan(
           })),
         };
       }),
+      unassignedIntro: draft ? m['plan.unassigned-intro']() : m['plan.unassigned-published'](),
       unassigned: week.unassigned.map((u) => ({
         ...item(u, null, true),
         points: null,
-        why: alone ? null : causes[u.cause](),
+        // Over by now, why nobody could take it then says nothing any more.
+        why: alone || (u.over && u.cause === 'nobody eligible') ? null : causes[u.cause](),
       })),
       alsoDone: week.alsoDone.map(({ occurrence, task, date, completion }) => ({
         occurrence,

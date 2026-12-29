@@ -254,7 +254,7 @@
       <h2 id="setup" class="text-lg font-semibold">{m['setup.title']()}</h2>
       {#if data.setup.next === 2}
         <SetupStep step={2} tasks={data.setup.tasks} household={params.household} />
-        <p>{m['setup.members']()}</p>
+        <p>{data.alone ? m['setup.members-alone']() : m['setup.members']()}</p>
         <SetupContinue step={2} household={params.household} />
       {:else}
         <p>{m['setup.reached']({ step: data.setup.next, count: setupStepCount })}</p>
@@ -273,7 +273,7 @@
   {#if data.mayStart}
     <section aria-labelledby="choose-tasks" class="flex flex-col gap-4 rounded-lg border p-4">
       <h2 id="choose-tasks" class="text-lg font-semibold">{m['household.tasks-title']()}</h2>
-      <p>{m['household.tasks-intro']()}</p>
+      <p>{data.alone ? m['household.tasks-intro-alone']() : m['household.tasks-intro']()}</p>
       <Button
         href={resolve('/households/[household]/tasks/catalogue', params)}
         variant="outline"
@@ -693,7 +693,8 @@
         {/if}
       </a>
     {/if}
-    {#if data.mayStepDown}
+    <!-- Alone, there is nobody to take over (ADR-0036 §2). -->
+    {#if data.mayStepDown && !data.alone}
       <a
         href={resolve('/households/[household]/step-down', params)}
         class="flex min-h-11 items-center self-start underline underline-offset-4"
