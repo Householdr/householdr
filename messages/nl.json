@@ -529,7 +529,6 @@
   "shares.overlap-days": "Kies dagen buiten {days}.",
   "tasks.title": "Taken",
   "tasks.page-title": "Taken · {household} · Householdr",
-  "tasks.back": "Terug naar {household}",
   "tasks.none": "Er zijn nog geen taken.",
   "tasks.how-often": "Hoe vaak",
   "tasks.how-long": "Hoe lang",
@@ -542,6 +541,20 @@
   "tasks.monthly": "Elke maand",
   "tasks.tri-monthly": "Om de drie maanden",
   "tasks.yearly": "Elk jaar",
+  "tasks.add-catalogue": "Uit de catalogus",
+  "tasks.add-own": "Een eigen taak",
+  "tasks.search-all": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "1 taak.",
+        "countPlural=other": "{count} taken."
+      }
+    }
+  ],
+  "tasks.add-single": "Een eenmalige taak",
+  "tasks.add-page-title": "Een taak toevoegen · {household} · Householdr",
   "tasks.add": "Een taak toevoegen",
   "tasks.name": "Wat moet er gebeuren",
   "tasks.private-hint": "Laat gezondheid en andere privé-informatie weg.",
@@ -599,7 +612,6 @@
   "first-round.stop": "Stoppen",
   "first-round.give-back": "Geef het apparaat nu terug.",
   "first-round.have-back": "Ik heb het apparaat terug",
-  "tasks.edit": "Bewerken",
   "tasks.removed": "De taak is verwijderd.",
   "task.page-title": "{task} bewerken · {household} · Householdr",
   "task.title": "De taak bewerken",
@@ -1359,6 +1371,36 @@
       }
     }
   ],
+  "tasks.about-days": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Ongeveer elke dag",
+        "countPlural=other": "Ongeveer om de {count} dagen"
+      }
+    }
+  ],
+  "tasks.about-weeks": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Ongeveer elke week",
+        "countPlural=other": "Ongeveer om de {count} weken"
+      }
+    }
+  ],
+  "tasks.about-months": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Ongeveer elke maand",
+        "countPlural=other": "Ongeveer om de {count} maanden"
+      }
+    }
+  ],
   "tasks.how-due": "Wanneer weer",
   "tasks.due-today": "Vandaag aan de beurt",
   "tasks.due-in": [
@@ -1503,7 +1545,7 @@
   "tasks.invalid-linked-to": "Kies een andere taak van het huishouden die geen eenmalige taak is, of geen.",
   "areas.page-title": "Categorieën · {household} · Householdr",
   "areas.title": "Categorieën",
-  "areas.intro": "Categorieën groeperen de taken, zoals de keuken of de tuin. Ze veranderen niet wie wat doet.",
+  "areas.intro": "Categorieën groeperen de taken, zoals de keuken of de tuin, en veranderen niet wie wat doet.",
   "areas.intro-alone": "Categorieën groeperen de taken, zoals de keuken of de tuin.",
   "areas.none": "Er zijn nog geen categorieën.",
   "areas.name": "Naam",
@@ -1517,7 +1559,6 @@
   "areas.taken": "Een andere categorie heeft die naam al.",
   "areas.taken-by": "Die naam is al in gebruik door {area}.",
   "areas.failed": "De categorie bewaren is niet gelukt",
-  "areas.back": "Terug naar de taken",
   "tasks.areas": "Categorieën",
   "tasks.area": "Categorie",
   "tasks.no-area": "Geen categorie",
@@ -1526,9 +1567,9 @@
   "tasks.one-off-done": "Gedaan",
   "tasks.one-off-week": "In de week van {day}",
   "tasks.one-off-not-planned": "Niet ingepland. Er is een nieuwe dag nodig.",
+  "tasks.add-one-off-page-title": "Een eenmalige taak toevoegen · {household} · Householdr",
   "tasks.add-one-off": "Een eenmalige taak toevoegen",
-  "tasks.add-one-off-intro": "Voor iets dat één keer moet gebeuren, zoals een plank repareren. Iedereen in het huishouden kan er een toevoegen.",
-  "tasks.add-one-off-intro-alone": "Voor iets dat één keer moet gebeuren, zoals een plank repareren.",
+  "tasks.add-one-off-intro": "Voor iets dat één keer moet gebeuren, zoals een plank repareren.",
   "tasks.one-off-name-hint": "Bijvoorbeeld “De plank repareren”.",
   "tasks.one-off-date": "Wanneer",
   "tasks.one-off-date-hint": "De taak wordt ingepland in de week van deze dag.",
@@ -1957,7 +1998,6 @@
   ],
   "catalogue.invalid": "Er klopt iets niet in het formulier. Laad de pagina opnieuw en probeer het nog eens.",
   "catalogue.back": "Terug naar de taken",
-  "tasks.from-catalogue": "Taken toevoegen uit de catalogus",
   "tasks.added-from-catalogue": [
     {
       "declarations": ["input count", "local countPlural = count: plural"],

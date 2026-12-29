@@ -1630,10 +1630,6 @@
     "note": "Browser tab title of the task list. {household} is the household's name; Householdr is the product name, not translated.",
     "needsReview": ["nl"]
   },
-  "tasks.back": {
-    "note": "Link from the task list back to the household's page. {household} is the household's name.",
-    "needsReview": ["nl"]
-  },
   "tasks.none": {
     "note": "Shown instead of the task list while the household has no tasks.",
     "needsReview": ["nl"]
@@ -1682,8 +1678,28 @@
     "note": "A task's frequency, in the list and as a choice when adding or changing a task (ADR-0004 §3).",
     "needsReview": ["nl"]
   },
+  "tasks.add-catalogue": {
+    "note": "First choice under the Add button of the task list: a page with ready-made tasks to choose from. Reads on from 'Add'.",
+    "needsReview": ["nl"]
+  },
+  "tasks.add-own": {
+    "note": "Choice under the Add button of the task list: a page to describe a repeating task yourself. Reads on from 'Add'.",
+    "needsReview": ["nl"]
+  },
+  "tasks.search-all": {
+    "note": "Under the search field of the household's own tasks while nothing is typed: how many there are, one-off tasks included. The field and what it finds use catalogue.search, catalogue.matches and catalogue.no-match.",
+    "needsReview": ["nl"]
+  },
+  "tasks.add-single": {
+    "note": "Choice under the Add button of the task list: a page to add a task that is done once. Reads on from 'Add'.",
+    "needsReview": ["nl"]
+  },
+  "tasks.add-page-title": {
+    "note": "Browser tab title of the page where a head adds a task. {household} is the household's name; Householdr is the product name, not translated.",
+    "needsReview": ["nl"]
+  },
   "tasks.add": {
-    "note": "Heading of the form where a head adds a task of their own to the household.",
+    "note": "Title of the page where a head adds a task of their own to the household.",
     "needsReview": ["nl"]
   },
   "tasks.name": {
@@ -1776,10 +1792,6 @@
   },
   "tasks.invalid-on-miss": {
     "note": "Why adding or saving a task didn't work: neither choice for what happens to a time that isn't done was picked.",
-    "needsReview": ["nl"]
-  },
-  "tasks.edit": {
-    "note": "Link next to each task in the list, for heads, to the page that changes or removes it. Screen readers read it with the task's name after it.",
     "needsReview": ["nl"]
   },
   "tasks.removed": {
@@ -3846,6 +3858,18 @@
     "note": "As tasks.every-days, in months.",
     "needsReview": ["nl"]
   },
+  "tasks.about-days": {
+    "note": "As tasks.every-days, but in the narrow column of the list of tasks, so without that it's counted from the last time.",
+    "needsReview": ["nl"]
+  },
+  "tasks.about-weeks": {
+    "note": "As tasks.about-days, in weeks.",
+    "needsReview": ["nl"]
+  },
+  "tasks.about-months": {
+    "note": "As tasks.about-days, in months.",
+    "needsReview": ["nl"]
+  },
   "tasks.how-due": {
     "note": "Label in the list of tasks, next to a bar from 'just done' to 'due' and its state in words.",
     "needsReview": ["nl"]
@@ -4298,10 +4322,6 @@
     "note": "A household's areas (ADR-0001 §1). Heading of the summary when adding, renaming or removing an area didn't work.",
     "needsReview": ["nl"]
   },
-  "areas.back": {
-    "note": "A household's areas, rooms or parts of the home that group its tasks (ADR-0001 §1). Link from the areas page back to the tasks.",
-    "needsReview": ["nl"]
-  },
   "tasks.areas": {
     "note": "A household's areas, rooms or parts of the home that group its tasks (ADR-0001 §1). Link from the tasks page to the areas page.",
     "needsReview": ["nl"]
@@ -4334,16 +4354,16 @@
     "note": "Beside “When”, in place of the day, for a one-off task that is in no plan and won't be in one until it gets a new day: the household was away, or its last day passed before a plan was made. Whoever may change it has an Edit button below; others only read this.",
     "needsReview": ["nl"]
   },
+  "tasks.add-one-off-page-title": {
+    "note": "Browser tab title of the page where a member adds a one-off task. {household} is the household's name; Householdr is the product name, not translated.",
+    "needsReview": ["nl"]
+  },
   "tasks.add-one-off": {
-    "note": "Heading of the form that adds a one-off task, which every member with an account sees, children included (ADR-0006 §3).",
+    "note": "Title of the page to add a one-off task, which every member with an account sees, children included (ADR-0006 §3).",
     "needsReview": ["nl"]
   },
   "tasks.add-one-off-intro": {
-    "note": "Under the heading of the one-off form: what a one-off task is for, and that everyone may add one.",
-    "needsReview": ["nl"]
-  },
-  "tasks.add-one-off-intro-alone": {
-    "note": "As tasks.add-one-off-intro, for someone who lives alone (ADR-0036 §2).",
+    "note": "Introduction of the page to add a one-off task, in one sentence: what such a task is for.",
     "needsReview": ["nl"]
   },
   "tasks.one-off-name-hint": {
@@ -5630,10 +5650,6 @@
     "note": "Link from the catalogue page to the household's task list.",
     "needsReview": ["nl"]
   },
-  "tasks.from-catalogue": {
-    "note": "Link from the task list, for heads, to the page where they choose common chores from the template catalogue (ADR-0007 §2).",
-    "needsReview": ["nl"]
-  },
   "tasks.added-from-catalogue": {
     "note": "Status on the task list right after a head added chores from the catalogue. {count} is how many.",
     "needsReview": ["nl"]
@@ -5723,7 +5739,7 @@
     "needsReview": ["nl"]
   },
   "catalogue.search": {
-    "note": "Label of the search field above the catalogue's tasks. It finds words in a task's name, description or area.",
+    "note": "Label of the search field above the catalogue's tasks, where it finds words in a task's name, description or area, and above the household's own tasks, where it finds them in a name or area.",
     "needsReview": ["nl"]
   },
   "catalogue.search-submit": {
