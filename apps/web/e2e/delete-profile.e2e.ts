@@ -86,6 +86,7 @@ for (const javaScriptEnabled of [true, false]) {
         // Cancelling leads to where the breadcrumb does: the list they were on.
         await page.getByRole('link', { name: 'Cancel' }).click();
         await expect(page).toHaveURL(lists);
+        if (!alone) await former.locator('summary').click();
         await former.getByRole('link', { name: title }).click();
         await page.getByRole('button', { name: title }).click();
 

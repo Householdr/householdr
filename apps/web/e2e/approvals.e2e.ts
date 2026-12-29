@@ -68,7 +68,8 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page.getByRole('status')).toHaveText('Approval is on for Kim.');
       const off = page.getByRole('button', { name: 'Turn off approval for Kim' });
       await expect(off).toBeVisible();
-      if (javaScriptEnabled) await expect(off).toBeFocused();
+      // Forms that went through take the focus to what became of them, in the page's header (UI-12).
+      if (javaScriptEnabled) await expect(page.getByRole('status')).toBeFocused();
 
       const device = await deviceOf(browser, 'kim', flags, { javaScriptEnabled });
       try {
@@ -103,15 +104,14 @@ for (const javaScriptEnabled of [true, false]) {
         await expect(list.getByRole('listitem').first()).toContainText('Today');
         await accessible(page, 'approval, with tasks that wait');
 
-        const heading = page.getByRole('heading', { name: 'Waiting for approval' });
         await list.getByRole('button', { name: /^Approve: Dishes, / }).click();
         await expect(page.getByRole('status')).toHaveText('Approved. It counts now.');
         await expect(list.getByRole('listitem')).toHaveCount(1);
-        if (javaScriptEnabled) await expect(heading).toBeFocused();
+        if (javaScriptEnabled) await expect(page.getByRole('status')).toBeFocused();
         await list.getByRole('button', { name: /^Not done: Laundry, / }).click();
         await expect(page.getByRole('status')).toHaveText('It no longer counts as done.');
         await expect(main).toContainText('Nothing is waiting for approval.');
-        if (javaScriptEnabled) await expect(heading).toBeFocused();
+        if (javaScriptEnabled) await expect(page.getByRole('status')).toBeFocused();
 
         await child.goto(`/households/${id}/plan`);
         await expect(own(child, 'Dishes')).toContainText('Done today');

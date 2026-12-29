@@ -334,10 +334,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(theirs.getByText('counts in every household Mia is in')).toBeVisible();
       await agree.click();
       await expect(theirStatus).toHaveText('The birth date is changed.');
-      if (javaScriptEnabled) {
-        const heading = theirs.getByRole('heading', { name: 'Your children' });
-        await expect(heading).toBeFocused();
-      }
+      if (javaScriptEnabled) await expect(theirStatus).toBeFocused();
 
       // Withdrawn once, and then asked again.
       for (const withdrawn of [true, false]) {
