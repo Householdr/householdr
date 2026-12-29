@@ -93,6 +93,8 @@ export const load = (async ({ locals, url, cookies }) => {
     deleted: url.searchParams.has('deleted'),
     // Right after a head stepped down, or asked a member to take over first (ADR-0018 §4).
     proposed: url.searchParams.has('proposed'),
+    // Right after a head withdrew the question to become head to someone who had answered it already.
+    answered: url.searchParams.has('answered'),
     steppedDown: url.searchParams.has('stepped-down'),
     // Right after a head restored it (ADR-0012 §6).
     restored: url.searchParams.has('restored'),

@@ -6671,7 +6671,7 @@
     "needsReview": ["nl"]
   },
   "unlink.back": {
-    "note": "Link back without changing anything.",
+    "note": "Link back to the page of the member {name}, without changing anything: from asking them to become head, or from their account.",
     "needsReview": ["nl"]
   },
   "security.confirm-intro-unlink": {

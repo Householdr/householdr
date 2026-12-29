@@ -138,8 +138,8 @@ const stepDown = (locals: object, household: string, fields: Record<string, stri
       ...{ locals, params: { household }, request: form(fields) },
     } as unknown as Parameters<typeof stepping.default>[0]),
   );
-const householdPage = async (locals: object) => {
-  const url = new URL('https://householdr.example.org/households/x');
+const householdPage = async (locals: object, search = '') => {
+  const url = new URL(`https://householdr.example.org/households/x${search}`);
   return householdLoad({ locals, url, cookies: { get: () => undefined } } as unknown as Parameters<
     typeof householdLoad
   >[0]);
@@ -155,10 +155,10 @@ const memberPage = (locals: object, member: string) => {
   const event = { locals, params: { member }, url };
   return result(() => memberLoad(event as unknown as Parameters<typeof memberLoad>[0]));
 };
-const withdraw = (locals: object, member: string, proposal: string) =>
+const withdraw = (locals: object, household: string, member: string, proposal: string) =>
   result(() =>
     memberActions.withdrawHeadProposal({
-      ...{ locals, params: { member }, request: form({ proposal }) },
+      ...{ locals, params: { household, member }, request: form({ proposal }) },
     } as unknown as Parameters<typeof memberActions.withdrawHeadProposal>[0]),
   );
 
@@ -181,8 +181,8 @@ describe('asking a member to become head (ADR-0010 §3)', () => {
       data: { proposal: 'invalid' },
     });
     // Only heads withdraw it.
-    expect(await withdraw(samsLocals, sam, proposal)).toBe(403);
-    expect(await withdraw(locals, sam, proposal)).toEqual({ withdrawn: true });
+    expect(await withdraw(samsLocals, householdId, sam, proposal)).toBe(403);
+    expect(await withdraw(locals, householdId, sam, proposal)).toEqual({ withdrawn: true });
     const declining = await answer(samsLocals, { proposal, answer: 'decline' });
     expect(declining).toMatchObject({ status: 409, data: { proposal: 'gone' } });
   });
@@ -211,6 +211,45 @@ describe('asking a member to become head (ADR-0010 §3)', () => {
     expect(await stepDown(samsLocals, householdId, { expected: 'at once' })).toBe(403);
     expect((await householdPage(samsLocals)).mayStepDown).toBe(false);
     expect(await page(locals, sam)).toMatchObject({ name: 'Sam' });
+  });
+});
+
+/** Turns on two factors for `account`, then accepts the question as `locals`; returns its id. */
+const accept = async (locals: object, account: string) => {
+  await test.context.db.$client.query(
+    'update auth.accounts set two_factor_enabled = true where id = $1',
+    [account],
+  );
+  const proposal = (await householdPage(locals)).askedAsHead?.proposal ?? '';
+  expect(await answer(locals, { proposal, answer: 'accept' })).toEqual({ proposal: 'accepted' });
+  return proposal;
+};
+
+describe('a member’s account, for heads (ADR-0010 §5)', () => {
+  it('is shown by name and address, also while they are asked as head and once they are one', async () => {
+    const { locals, householdId, sam, samsAccount, samsLocals } = await founded();
+    const account = { name: 'Robin', email: expect.stringMatching(/^sam-/) as string };
+    expect(await memberPage(locals, sam)).toMatchObject({ member: { account } });
+    await ask(locals, householdId, sam);
+    expect(await memberPage(locals, sam)).toMatchObject({ member: { account, askedAsHead: true } });
+    await accept(samsLocals, samsAccount);
+    // Another head has no page for a head, so the household's page has it all.
+    expect(await memberPage(locals, sam)).toBe(403);
+    const { members } = await householdPage(locals);
+    expect(members.find(({ id }) => id === sam)).toMatchObject({ account, openable: false });
+  });
+});
+
+describe('withdrawing the question too late', () => {
+  it('leads to the household’s page, which says so, once they are a head', async () => {
+    const { locals, householdId, sam, samsAccount, samsLocals } = await founded();
+    await ask(locals, householdId, sam);
+    const proposal = await accept(samsLocals, samsAccount);
+    expect(await withdraw(locals, householdId, sam, proposal)).toEqual({
+      status: 303,
+      location: `/households/${householdId}?answered`,
+    });
+    expect(await householdPage(locals, '?answered')).toMatchObject({ answered: true });
   });
 });
 
@@ -248,14 +287,7 @@ describe('stepping down (ADR-0018 §4, clarification)', () => {
   it('is at once while another head remains', async () => {
     const { locals, householdId, sam, samsAccount, samsLocals } = await founded();
     await ask(locals, householdId, sam);
-    await test.context.db.$client.query(
-      'update auth.accounts set two_factor_enabled = true where id = $1',
-      [samsAccount],
-    );
-    const proposal = (await householdPage(samsLocals)).askedAsHead?.proposal ?? '';
-    expect(await answer(samsLocals, { proposal, answer: 'accept' })).toEqual({
-      proposal: 'accepted',
-    });
+    await accept(samsLocals, samsAccount);
     expect(await stepDownPage(locals)).toMatchObject({ expected: 'at once', successors: [] });
     expect(await stepDown(locals, householdId, { expected: 'at once' })).toEqual({
       status: 303,

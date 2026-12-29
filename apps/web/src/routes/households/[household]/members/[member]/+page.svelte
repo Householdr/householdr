@@ -21,7 +21,7 @@
   import userMinus from '#lib/icons/user-minus.js';
   import { dayText } from '#lib/intl.js';
   import { memberLink } from '#lib/invitation-words.js';
-  import { memberDetail } from '#lib/member-detail.js';
+  import { memberIntro } from '#lib/member-detail.js';
   import { m } from '#lib/paraglide/messages.js';
   import { getLocale } from '#lib/paraglide/runtime.js';
   import { sectionLink } from '#lib/sections.js';
@@ -35,12 +35,10 @@
   /** What the form shows: what was entered when saving didn't work, the profile otherwise. */
   const values = $derived(form?.values ?? (profile && { ...profile, consent: false }));
 
-  /** What was just done for the member, or why it wasn't (UI-12). Saving says so beside its form. */
+  /** What was just done for the member (UI-12). Saving says so beside its form. */
   const status = $derived.by(() => {
     if (form?.withdrawn) return m['household.head-withdrawn']({ name });
     if (form?.revoked) return m['household.revoked']({ name });
-    if (form?.notInvited === 'later') return m['household.invite-later']();
-    if (form?.notInvited) return m['household.not-invitable']();
     if (form) return '';
     if (data.unlinked) return m['household.unlinked']();
     return data.linked ? m['household.linked']() : '';
@@ -251,7 +249,7 @@
   <PageHeader
     title={data.own ? m['household.you']({ name }) : name}
     trail={[sectionLink('household', params.household)]}
-    intro={memberDetail(data.member)}
+    intro={memberIntro(data.member)}
     person={{ name, own: data.own }}
     {status}
   >
@@ -261,6 +259,19 @@
       {/if}
     {/snippet}
   </PageHeader>
+
+  <!-- A new summary for every attempt, so it takes the focus again, also after the button on the
+       household's page. -->
+  {#key form}
+    {#if form?.notInvited}
+      <ErrorSummary
+        heading={m['co-guardians.failed']()}
+        message={form.notInvited === 'later'
+          ? m['household.invite-later']()
+          : m['household.not-invitable']()}
+      />
+    {/if}
+  {/key}
 
   <!-- Its link, shown this once, or that one is out (ADR-0010 §5). -->
   {#if data.member.invitationDaysLeft !== null}

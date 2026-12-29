@@ -48,9 +48,13 @@ for (const javaScriptEnabled of [true, false]) {
       await page.getByRole('link', { name: 'Propose Alex as head' }).click();
       await expect(page).toHaveTitle('Propose Alex as head · Ash Lane · Householdr');
       if (javaScriptEnabled) await expectAccessible(page, 'proposing');
+      await page.getByRole('link', { name: 'Back to Alex' }).click();
+      await expect(page).toHaveURL(new RegExp(`/households/${id}/members/[^/]+$`));
+      await page.getByRole('link', { name: 'Propose Alex as head' }).click();
       await page.getByRole('button', { name: 'Ask Alex' }).click();
       await expect(page).toHaveURL(new RegExp(`/households/${id}/members/[^/]+$`));
       await expect(page.getByText('Asked to become head. Waiting for their answer.')).toBeVisible();
+      await expect(page.getByText(`Joined as Robin, ${alex.email}`)).toBeVisible();
       if (javaScriptEnabled) await expectAccessible(page, 'asked');
 
       const device = await deviceOf(browser, 'alex', flags, { javaScriptEnabled });
@@ -74,7 +78,13 @@ for (const javaScriptEnabled of [true, false]) {
       }
       await device.close();
 
-      await page.goto(`/households/${id}`);
+      // The page is from before the answer, so the question can no longer be withdrawn.
+      await page.getByRole('button', { name: 'Withdraw the question to Alex' }).click();
+      await expect(page).toHaveURL(`/households/${id}?answered`);
+      await expect(page.getByText('This isn’t waiting for an answer any more.')).toBeVisible();
+      await expect(page.getByRole('list', { name: 'Members', exact: true })).toContainText(
+        `Joined as Robin, ${alex.email}`,
+      );
       await page.getByRole('link', { name: 'Step down as head' }).click();
       await expect(page.getByText('You become an adult member at once.')).toBeVisible();
       await expect(page.getByText('a head can remove you from the household')).toBeVisible();

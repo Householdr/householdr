@@ -16,20 +16,22 @@ const answers: Record<Answered, () => string> = {
 /** What the household's page needs of its data for proposals as head. */
 interface HeadProposalsData {
   proposed: boolean;
+  answered: boolean;
   steppedDown: boolean;
   form: { proposal?: Answered } | null;
 }
 
 /**
  * What the household's page says after a proposal as head was answered, or a head stepped down
- * or asked who takes over (CODE-9; ADR-0010 §3, ADR-0018 §4, clarifications).
+ * or asked who takes over, or withdrew a question too late (CODE-9; ADR-0010 §3, ADR-0018 §4, clarifications).
  */
 export function useHeadProposals(data: () => HeadProposalsData) {
   const status = $derived.by(() => {
-    const { form, proposed, steppedDown } = data();
+    const { form, proposed, answered, steppedDown } = data();
     if (form?.proposal) return answers[form.proposal]();
     if (form) return '';
     if (proposed) return m['household.head-asked']();
+    if (answered) return m['guardian-requests.gone']();
     return steppedDown ? m['household.stepped-down']() : '';
   });
   return {
