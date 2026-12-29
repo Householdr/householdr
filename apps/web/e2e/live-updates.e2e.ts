@@ -1,4 +1,4 @@
-import type { TestAccount } from '@householdr/auth/testing';
+import type { TestAccount, testAccounts } from '@householdr/auth/testing';
 import type { Browser, Page, Request, Route } from '@playwright/test';
 import { testWhatsNewCookie } from '../src/lib/server/forced-whats-new';
 import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
@@ -610,6 +610,113 @@ test('a page without a connection stays as it is, and loads again once it is bac
   await context.setOffline(false);
   await expect(itemsOf(page, 'Robin (you)')).toHaveCount(1);
   await expectKept(page);
+});
+
+/** Has every load of an open page find no connection, though the browser thinks there is one, until it is ended. */
+const loseLoads = async (page: Page) => {
+  const lose = (route: Route) => route.abort('internetdisconnected');
+  await page.route('**/__data.json*', lose);
+  return () => page.unroute('**/__data.json*', lose);
+};
+const lostLoad = (page: Page) => page.waitForEvent('requestfailed', isLoad);
+
+type Accounts = Awaited<ReturnType<typeof testAccounts>>;
+
+/** Opens the empty plan of a household with two tasks, once it has loaded again on its stream. */
+const openEmptyPlan = async (page: Page, accounts: Accounts, account: TestAccount) => {
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
+  await accounts.addTask(id, { name: 'Vacuum', duration: 30, frequency: 'weekly' });
+  await signInAndSettle(page, account, id);
+  const first = page.waitForEvent('requestfinished', isLoad);
+  await openLive(page, `/households/${id}/plan`);
+  await first;
+  await settled(page);
+  await mark(page);
+  return id;
+};
+const noPlan = (page: Page) => page.getByText('There’s no plan to show yet.');
+
+test('a load that is lost is done again a minute later, and not before', async ({
+  page,
+  accounts,
+  account,
+}) => {
+  await page.clock.install();
+  const id = await openEmptyPlan(page, accounts, account);
+  let loads = 0;
+  page.on('request', (request) => (loads += isLoad(request) ? 1 : 0));
+  const found = await loseLoads(page);
+  const failed = lostLoad(page);
+  await accounts.publishThisWeek(id);
+  await failed;
+  await found();
+  await page.clock.runFor(50_000);
+  await settled(page);
+  expect(loads).toBe(1);
+  await expect(noPlan(page)).toBeVisible();
+  await page.clock.runFor(15_000);
+  await expect(itemOf(page, 'Dishes')).toBeVisible();
+  await expectKept(page);
+});
+
+test('a page follows changes after its load was lost and its reader went to another address of it', async ({
+  page,
+  accounts,
+  account,
+}) => {
+  const id = await openEmptyPlan(page, accounts, account);
+  const found = await loseLoads(page);
+  const failed = lostLoad(page);
+  await page.goto(`/households/${id}/plan?from=elsewhere`);
+  await mark(page);
+  await failed;
+  await found();
+  // The same page without the query, so its stream stays the same one.
+  await page.getByRole('link', { name: 'Plan', exact: true }).click();
+  await expect(page).toHaveURL(`/households/${id}/plan`);
+  await expect(noPlan(page)).toBeVisible();
+  await accounts.publishThisWeek(id);
+  await expect(itemOf(page, 'Dishes')).toBeVisible();
+  await expectKept(page);
+});
+
+test('a form whose page can’t load again doesn’t get stuck, and the page follows later', async ({
+  page,
+  accounts,
+  account,
+}) => {
+  const id = await openEmptyPlan(page, accounts, account);
+  await accounts.publishThisWeek(id);
+  await expect(itemOf(page, 'Dishes')).toBeVisible();
+  const box = (task: string) =>
+    page.getByRole('checkbox', { name: new RegExp(`: ${task}, `) }).first();
+  const found = await loseLoads(page);
+  const failed = lostLoad(page);
+  await box('Dishes').click();
+  await failed;
+  await settled(page);
+  await expectKept(page);
+  await found();
+  await box('Vacuum').click();
+  await expect(itemOf(page, 'Vacuum')).toContainText('Done today');
+  await expect(itemOf(page, 'Dishes')).toContainText('Done today');
+  await expectKept(page);
+});
+
+test('an error of the server while a page loads again is shown, as ever', async ({
+  page,
+  accounts,
+  account,
+}) => {
+  const id = await openEmptyPlan(page, accounts, account);
+  await page.route(
+    '**/__data.json*',
+    (route) => route.fulfill({ status: 500, json: { message: 'Internal Error' } }),
+    { times: 1 },
+  );
+  await accounts.publishThisWeek(id);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Something went wrong');
 });
 
 test('the bar stays under a mouse that goes from the list to it', async ({

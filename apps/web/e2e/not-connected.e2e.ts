@@ -184,7 +184,7 @@ test('an open page stays when the connection goes while it loads again', async (
   await dishes.click();
   await expect(page.getByText('Not sent yet. Keep this page open until it’s sent.')).toBeVisible();
 
-  // Once there is a connection, the load goes on where it was, and what waited is sent.
+  // Once there is a connection, what waited is sent, and the live updates load the page again.
   const loaded = page.waitForResponse('**/plan/__data.json*');
   await context.setOffline(false);
   expect((await loaded).status()).toBe(200);
