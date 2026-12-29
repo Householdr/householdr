@@ -80,16 +80,33 @@ for (const javaScriptEnabled of [true, false]) {
       await accounts.addSecondFactor(account.email);
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
       await accounts.addTask(id, { name: 'Vacuum', duration: 30, frequency: 'weekly' });
-      await accounts.draftNextWeek(id);
+      const monday = await accounts.draftNextWeek(id);
       await signIn(page, account, `/households/${id}`);
       await page.goto(`/households/${id}/plan`);
       const week = page.getByRole('region', { name: /^Next week: / });
       await expect(week.getByRole('listitem')).toHaveCount(1);
       await expect(page.getByRole('main')).not.toContainText(/draft|publish/i);
 
+      // Away on its first day: said beside the button that plans it again (ADR-0005 §2).
+      const again = week.getByRole('button', { name: 'Plan it again' });
+      const changed = /^Your days away changed after the plan for .+ You can plan it again\.$/;
+      await expect(week.getByText(changed)).toHaveCount(0);
+      await page.goto(`/households/${id}/availability`);
+      const away = page
+        .locator('form')
+        .filter({ has: page.getByRole('group', { name: 'Plan days away' }) });
+      await away.getByLabel('First day').fill(monday);
+      await away.getByLabel('Last day').fill(monday);
+      await away.getByRole('button', { name: 'Add', exact: true }).click();
+      await expect(page.getByText('The days away are added.')).toBeVisible();
+      await page.goto(`/households/${id}/plan`);
+      await expect(again).toHaveAccessibleDescription(changed);
+      await expectFits(page);
+
       await accounts.addTask(id, { name: 'Bathroom', duration: 40, frequency: 'weekly' });
-      await week.getByRole('button', { name: 'Plan it again' }).click();
+      await again.click();
       await expect(week.getByRole('status')).toHaveText('The week is planned again.');
+      await expect(week.getByText(changed)).toHaveCount(0);
       await expect(week.getByRole('listitem')).toHaveCount(2);
       await expectFits(page);
       if (javaScriptEnabled) await expectAccessible(page, 'next week, alone');

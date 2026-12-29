@@ -2067,11 +2067,11 @@
     "needsReview": ["nl"]
   },
   "availability.draft-before": {
-    "note": "To heads, while someone's days away in the week of a draft changed after it was made. {days} is that week, such as “12 – 18 October 2026”. The plan's page has the button plan.redraft. A link to it follows.",
+    "note": "To heads, while someone's days away in the week of a draft changed after it was made. {days} is that week, such as “12 – 18 October 2026”. A link to the plan's page follows, which says it as well, above the button plan.redraft.",
     "needsReview": ["nl"]
   },
   "availability.draft-before-alone": {
-    "note": "As availability.draft-before, in a household of one. The plan's page has the button plan.replan.",
+    "note": "As availability.draft-before, in a household of one. The plan's page says it as well, above the button plan.replan.",
     "needsReview": ["nl"]
   },
   "availability.add-failed": {

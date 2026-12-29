@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
-import { toggleChoices } from './plan';
+import { toggleChoices, unfold } from './plan';
 
 // Swaps on the plan's page: a task handed off or traded for another, each member seeing what it does
 // to their own balance alone before they answer (ADR-0002 §5, clarification). `notifications.e2e.ts`
@@ -302,4 +302,38 @@ test('an offer to withdraw fits 320 px in Dutch, also with text at 200% (UI-16)'
   await expect(page.getByRole('status').filter({ hasText: 'Het aanbod' })).toHaveText(
     'Het aanbod is ingetrokken.',
   );
+});
+
+test('a task chosen in return that gets done leaves the choice at one there still is', async ({
+  page,
+  accounts,
+  account,
+}) => {
+  // Robin, a head with two factors, offers Kim's tasks for Kim, who has no account.
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await accounts.addProfile(id, 'Kim');
+  for (const name of ['Dishes', 'Vacuum', 'Laundry', 'Ironing']) {
+    await accounts.addTask(id, { name, duration: 30, frequency: 'weekly' });
+  }
+  await accounts.publishThisWeek(id);
+  await signIn(page, account, `/households/${id}`);
+  await page.goto(`/households/${id}/plan`);
+  const kims = page.getByRole('region', { name: 'Kim' });
+  await unfold(kims);
+  const item = kims.getByRole('listitem').filter({ hasText: 'Swap or hand off' }).first();
+  await toggleChoices(item);
+  await item.getByText('Swap or hand off').click();
+  const choice = item.getByLabel('Offer it for');
+  const inReturn = choice.getByRole('option').nth(1);
+  const chosen = (await inReturn.getAttribute('value')) ?? '';
+  const [task = ''] = ((await inReturn.textContent()) ?? '').trim().split(' (');
+  await choice.selectOption(chosen);
+
+  // Robin does what they chose, so it can't be given in return any more.
+  await page.getByRole('checkbox', { name: new RegExp(`^Done: ${task}, `) }).click();
+  await expect(choice.locator(`option[value="${chosen}"]`)).toHaveCount(0);
+  await expect(choice.locator('option:checked')).toHaveText(/Nothing in return/);
+  await item.getByRole('button', { name: /^Offer: / }).click();
+  await expect(page.getByText(/ is offered\. It moves once they accept\.$/)).toBeVisible();
 });
