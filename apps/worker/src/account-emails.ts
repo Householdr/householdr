@@ -13,6 +13,7 @@ import {
   type AccountEmail,
   type AccountEmailContext,
   type EmailToAccount,
+  type TakeOverNews,
   type Warning,
 } from '@householdr/auth';
 import { m } from './lib/paraglide/messages.js';
@@ -110,6 +111,13 @@ const links = {
     m['email.data-export-ready.expiry'],
     m['email.data-export-ready.not-you'],
   ],
+  'took-over': [
+    m['email.took-over.subject'],
+    m['email.took-over.request'],
+    m['email.took-over.action'],
+    m['email.took-over.expiry'],
+    m['email.took-over.not-you'],
+  ],
 } as const;
 
 /**
@@ -187,6 +195,21 @@ const notices = {
     m['email.child-took-over.done'],
     m['email.child-took-over.not-you'],
   ],
+  'take-over-ended': [
+    m['email.take-over-ended.subject'],
+    m['email.take-over-ended.done'],
+    m['email.take-over-ended.again'],
+  ],
+  'take-over-checking': [
+    m['email.take-over-checking.subject'],
+    m['email.take-over-checking.done'],
+    m['email.take-over-checking.next'],
+  ],
+  'take-over-goes-ahead': [
+    m['email.take-over-goes-ahead.subject'],
+    m['email.take-over-goes-ahead.done'],
+    m['email.take-over-goes-ahead.stop'],
+  ],
   'child-removed': [
     m['email.child-removed.subject'],
     m['email.child-removed.done'],
@@ -239,6 +262,21 @@ const aboutChildren = {
     m['email.child-unlinked.subject'],
     m['email.child-unlinked.done'],
     m['email.child.stays'],
+  ],
+  'child-take-over-ended': [
+    m['email.child-take-over-ended.subject'],
+    m['email.child-take-over-ended.done'],
+    m['email.child-take-over-ended.again'],
+  ],
+  'child-take-over-checking': [
+    m['email.child-take-over-checking.subject'],
+    m['email.child-take-over-checking.done'],
+    m['email.child-take-over-checking.next'],
+  ],
+  'child-take-over-goes-ahead': [
+    m['email.child-take-over-goes-ahead.subject'],
+    m['email.child-take-over-goes-ahead.done'],
+    m['email.child-take-over-goes-ahead.next'],
   ],
 } as const;
 
@@ -327,6 +365,66 @@ function calendarMade(link: string, say: { locale: Locale }): Content {
   };
 }
 
+/**
+ * That an access key was made (ADR-0025 §2). Ending it always works, whichever devices are signed in, so
+ * that comes first.
+ */
+function keyMade(link: string, say: { locale: Locale }): Content {
+  return {
+    subject: m['email.access-key-made.subject']({}, say),
+    paragraphs: [
+      m['email.access-key-made.done']({}, say),
+      m['email.access-key-made.not-you']({}, say),
+      { text: m['email.access-key-made.action']({}, say), link },
+      m['email.access-key-made.account']({}, say),
+    ],
+  };
+}
+
+/** Whom a child writes to if it worries them (ADR-0043 §1), at the same `contact`. */
+const worried = (contact: string | null, say: { locale: Locale }) => [
+  m['email.take-over.worried']({}, say),
+  ...asking(contact, say),
+];
+
+/** The link to that `contact`, if there is one. */
+const asking = (contact: string | null, say: { locale: Locale }) =>
+  contact ? [{ text: m['contact.ask']({}, say), link: contact }] : [];
+
+/** That a child is taking their account over, and when: to their new address, or a guardian (ADR-0043). */
+function takeOverNews(
+  email: TakeOverNews,
+  contact: string | null,
+  say: { locale: Locale },
+): Content {
+  const day = longDay(email.day, email.culture);
+  if (email.kind === 'child-takes-over') {
+    return {
+      subject: m['email.child-takes-over.subject']({}, say),
+      paragraphs: [
+        m['email.child-takes-over.done']({ day }, say),
+        m['email.child-takes-over.next']({}, say),
+        m['email.child-takes-over.report'](
+          { button: m['children.report']({}, say), page: m['children.title']({}, say) },
+          say,
+        ),
+        { text: m['children.title']({}, say), link: email.link },
+      ],
+    };
+  }
+  return {
+    subject: m['email.take-over-started.subject']({ day }, say),
+    paragraphs: [
+      m['email.take-over-started.done']({ day }, say),
+      ...(email.guarded ? [m['email.take-over-started.guardians']({}, say)] : []),
+      m['email.take-over-started.next']({}, say),
+      m['email.take-over-started.not-you']({}, say),
+      { text: m['take-over.stop']({}, say), link: email.link },
+      ...worried(contact, say),
+    ],
+  };
+}
+
 /** What each account e-mail says, in `locale`, with where the instance takes reports, if it says. */
 function content(
   email: AccountEmail | EmailToAccount,
@@ -335,6 +433,7 @@ function content(
 ): Content {
   const say = { locale };
   if ('deletionDay' in email) return warning(email, say);
+  if ('day' in email) return takeOverNews(email, contact, say);
   if (isAboutChild(email)) {
     const [subject, done, next] = aboutChildren[email.kind];
     return {
@@ -347,6 +446,7 @@ function content(
     };
   }
   if (email.kind === 'calendar-address-made') return calendarMade(email.link, say);
+  if (email.kind === 'access-key-made') return keyMade(email.link, say);
   if ('link' in email) {
     const [subject, request, action, expiry, notYou] = links[email.kind];
     return {
@@ -367,6 +467,8 @@ function content(
       notYou({}, say),
       ...(email.kind === 'email-changed' ? headsWayBack(email.account, contact, say) : []),
       ...(email.kind === 'account-unlinked' ? wayToOwnData(contact, say) : []),
+      ...(email.kind === 'take-over-ended' ? worried(contact, say) : []),
+      ...(email.kind === 'take-over-checking' ? asking(contact, say) : []),
       ...(email.kind === 'child-took-over' && contact
         ? [{ text: m['email.email-changed.report']({}, say), link: contact }]
         : []),

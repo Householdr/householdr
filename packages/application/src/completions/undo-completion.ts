@@ -10,6 +10,7 @@ import { can } from '@householdr/domain';
 import { eq } from 'drizzle-orm';
 import * as v from 'valibot';
 import type { HouseholdContext } from '../households/context';
+import { backInPlans } from '../plans/back-in-plans';
 import { planNextTime } from '../plans/next-time';
 import { planningOf } from '../plans/planning';
 import { creditedMembers, inPlanWeek, thisPlanWeek } from './completion-week';
@@ -33,11 +34,14 @@ type UndoCompletionResult =
  * member it credits, or a head. Its occurrence is open again, and nobody is credited for it.
  * Undoing a completion that credits others is written to the activity log, once per member it
  * credited besides whoever undoes it (ADR-0018 §5). For a task counted from when it was last done,
- * the next one it brought gives way to it (ADR-0004 §8, clarification).
+ * the next one it brought gives way to it (ADR-0004 §8, clarification). One done ahead enters a plan
+ * of its week that was made without it (ADR-0002 §4, clarification). With `onlyOwn`, for someone's own
+ * tools, only one the actor did alone and logged themselves (ADR-0025 §1).
  */
 export async function undoCompletion(
   context: HouseholdContext,
   input: unknown,
+  { onlyOwn = false }: { onlyOwn?: boolean } = {},
 ): Promise<UndoCompletionResult> {
   const parsed = v.safeParse(undoInput, input);
   if (!parsed.success) return { ok: false, error: 'invalid' };
@@ -60,6 +64,7 @@ export async function undoCompletion(
     const [completion] = await tx
       .select({
         loggedBy: completions.loggedBy,
+        at: completions.at,
         weekStart: plans.weekStart,
         weekEnd: plans.weekEnd,
       })
@@ -71,7 +76,8 @@ export async function undoCompletion(
     const { loggedBy } = completion;
     const may = (inWeek: boolean) =>
       can(actor, { action: 'completion.undo', loggedBy, credited, inPlanWeek: inWeek });
-    if (!may(true)) return { ok: false, error: 'not-allowed' };
+    const alone = loggedBy === actor.id && credited.every((id) => id === actor.id);
+    if (!may(true) || (onlyOwn && !alone)) return { ok: false, error: 'not-allowed' };
     const now = context.clock.now();
     const { today } = await thisPlanWeek(tx, now);
     if (!may(inPlanWeek(completion, today))) return { ok: false, error: 'week-over' };
@@ -100,6 +106,12 @@ export async function undoCompletion(
       { householdId, planning, now, actor: actor.id },
       occurrence.taskId,
       found.occurrenceId,
+    );
+    await backInPlans(
+      tx,
+      { householdId, planning, now, actor: actor.id },
+      found.occurrenceId,
+      completion.at,
     );
     return { ok: true };
   });

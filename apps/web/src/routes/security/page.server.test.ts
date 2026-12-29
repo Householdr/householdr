@@ -26,6 +26,7 @@ import {
 import { createHousehold } from '@householdr/application';
 import { isActionFailure, isHttpError, isRedirect } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { newAccessKeys } from '#lib/server/access-keys.js';
 import { actions, load } from './+page.server';
 
 // The security page maps the results of `auth` to its devices, a redirect or a status (TEST-4),
@@ -90,9 +91,9 @@ const submit = async (
   action: keyof typeof actions,
   session: Locals['session'],
   fields: Record<string, string> = {},
+  flags: Partial<Locals['flags']> = {},
   headers = new Headers(),
   address = 'https://householdr.example.org/security',
-  flags: Partial<Locals['flags']> = {},
 ) => {
   const body = new FormData();
   for (const [name, value] of Object.entries(fields)) body.set(name, value);
@@ -224,7 +225,7 @@ describe('the security page’s confirm step (ADR-0010 §6, ADR-0028 §3)', () =
       confirmFor: 'delete-profile',
     });
     const address = `${forProfile}&/confirm`;
-    const { thrown } = await submit('confirm', session, { password }, new Headers(), address);
+    const { thrown } = await submit('confirm', session, { password }, {}, new Headers(), address);
     expect(isRedirect(thrown) && thrown).toMatchObject({
       status: 303,
       location: '/security?confirm=delete-profile&confirmed',
@@ -240,7 +241,7 @@ describe('the security page’s confirm step (ADR-0010 §6, ADR-0028 §3)', () =
       confirmFor: 'data-export',
     });
     const address = `${forExport}&/confirm`;
-    const { thrown } = await submit('confirm', session, { password }, new Headers(), address);
+    const { thrown } = await submit('confirm', session, { password }, {}, new Headers(), address);
     expect(isRedirect(thrown) && thrown).toMatchObject({
       status: 303,
       location: '/security?confirm=data-export&confirmed',
@@ -256,7 +257,7 @@ describe('the security page’s confirm step (ADR-0010 §6, ADR-0028 §3)', () =
       confirmFor: 'delete-account',
     });
     const address = `${forDeletion}&/confirm`;
-    const { thrown } = await submit('confirm', session, { password }, new Headers(), address);
+    const { thrown } = await submit('confirm', session, { password }, {}, new Headers(), address);
     expect(isRedirect(thrown) && thrown).toMatchObject({
       status: 303,
       location: '/security?confirm=delete-account&confirmed',
@@ -290,7 +291,7 @@ describe('the security page’s confirm step (ADR-0010 §6, ADR-0028 §3)', () =
     const session = await signedIn();
     await signedInLongAgo(session.id);
     const confirmAt = (address: string) =>
-      submit('confirm', session, { password }, new Headers(), address);
+      submit('confirm', session, { password }, {}, new Headers(), address);
     const member = await confirmAt(`${forMember}&/confirm`);
     expect(isRedirect(member.thrown) && member.thrown).toMatchObject({
       status: 303,
@@ -429,10 +430,10 @@ describe('the security page’s passkeys (ADR-0010 §2, §6)', () => {
       authenticator,
     );
     const fields = { passkey: id, 'factor-passkey': String(answer.passkey) };
-    const removed = await submit('removePasskey', session, fields, answer.headers);
+    const removed = await submit('removePasskey', session, fields, {}, answer.headers);
     expect(removed.returned).toEqual({ done: 'passkey-removed' });
     // The answer is used up.
-    const again = await submit('removePasskey', session, fields, answer.headers);
+    const again = await submit('removePasskey', session, fields, {}, answer.headers);
     expect(isActionFailure(again.returned) && again.returned).toMatchObject({
       status: 403,
       data: { change: 'remove-passkey', factor: 'passkey' },
@@ -1088,7 +1089,7 @@ describe('a child who takes over their account on the security page (ADR-0010 §
   it('sends the link, or says why not', async () => {
     const session = await child();
     const send = async (email: string, flags = released) =>
-      submit('takeOver', session, { email }, undefined, undefined, flags);
+      submit('takeOver', session, { email }, flags);
     expect((await send('mia@example.org')).returned).toEqual({
       takeOver: 'sent',
       to: 'mia@example.org',
@@ -1102,6 +1103,81 @@ describe('a child who takes over their account on the security page (ADR-0010 §
     expect(isHttpError(refused.thrown, 403)).toBe(true);
   });
 
+  it('says when it happens, and stops it without more, whatever the flags say (ADR-0043 §2)', async () => {
+    const session = await child();
+    await test.context.db.$client.query(
+      `insert into auth.take_overs (account_id, email, started_at)
+       values ($1, 'mia-to-be@example.org', '2026-10-08T10:00:00Z')`,
+      [session.accountId],
+    );
+    const page = await loadFor({ session, flags: released });
+    expect(page).toMatchObject({
+      becomesOwn: { day: '2026-10-15', state: 'open' },
+      takeOver: null,
+    });
+    expect(JSON.stringify(page)).not.toContain('mia-to-be');
+    expect(await loadFor({ session })).toMatchObject({ becomesOwn: { state: 'open' } });
+    const again = (await submit('takeOver', session, { email: 'other@example.org' }, released))
+      .returned;
+    expect(isActionFailure(again) && again.data).toMatchObject({ takeOver: 'open' });
+    const stop = async () => (await submit('stopTakeOver', session)).returned;
+    expect(await stop()).toEqual({ takeOver: 'stopped' });
+    expect(await stop()).toEqual({ takeOver: 'not-open' });
+    expect(await loadFor({ session, flags: released })).toMatchObject({
+      becomesOwn: null,
+      takeOver: { by: 'child' },
+    });
+    // The app says so until they have seen it (§4).
+    const unseen = () =>
+      test.context.db.$client.query('select from auth.accounts where id = $1 and take_over_ended', [
+        session.accountId,
+      ]);
+    expect((await unseen()).rowCount).toBe(1);
+    await submit('sawTakeOverEnd', session);
+    expect((await unseen()).rowCount).toBe(0);
+  });
+
+  it('leads a guardian to where they see it, also while nothing is released (ADR-0043 §3)', async () => {
+    const guardian = await signedIn();
+    const session = await child();
+    const { db } = test.context;
+    await db.$client.query(
+      'insert into auth.account_guardians (child_id, guardian_id) values ($1, $2)',
+      [session.accountId, guardian.accountId],
+    );
+    const leads = async (flags: Record<string, boolean>) =>
+      (await loadFor({ session: guardian, flags })).guards;
+    expect(await leads(released)).toBe(true);
+    expect(await leads({})).toBe(false);
+    await db.$client.query(
+      `insert into auth.take_overs (account_id, email, started_at)
+       values ($1, 'mia-led@example.org', '2026-10-08T10:00:00Z')`,
+      [session.accountId],
+    );
+    expect(await leads({})).toBe(true);
+  });
+
+  it('says that it is being checked, and stops it only until that is done (ADR-0043 §2, §3)', async () => {
+    const session = await child();
+    const { db } = test.context;
+    await db.$client.query(
+      `insert into auth.take_overs (account_id, email, started_at, reported_at)
+       values ($1, 'mia-checked@example.org', '2026-10-08T10:00:00Z', '2026-10-08T10:00:00Z')`,
+      [session.accountId],
+    );
+    const shown = () => loadFor({ session, flags: released });
+    expect(await shown()).toMatchObject({ becomesOwn: { state: 'checking' }, takeOver: null });
+    await db.$client.query(
+      'update auth.take_overs set approved_at = reported_at where account_id = $1',
+      [session.accountId],
+    );
+    const approved = { becomesOwn: { day: '2026-10-15', state: 'approved' } };
+    expect(await shown()).toMatchObject(approved);
+    const { returned } = await submit('stopTakeOver', session, {}, released);
+    expect(returned).toEqual({ takeOver: 'only-link' });
+    expect(await shown()).toMatchObject(approved);
+  });
+
   it('asks for a passkey once the approval is over 10 minutes old (ADR-0028 §3)', async () => {
     const session = await child();
     const at = new Date(context.clock.now().subtract({ minutes: 11 }).epochMilliseconds);
@@ -1110,17 +1186,100 @@ describe('a child who takes over their account on the security page (ADR-0010 §
       session.id,
     ]);
     expect(await offered(session)).toEqual({ by: 'child', approved: false });
-    const { returned } = await submit(
-      'takeOver',
-      session,
-      { email: 'mia@example.org' },
-      undefined,
-      undefined,
-      released,
-    );
+    const { returned } = await submit('takeOver', session, { email: 'mia@example.org' }, released);
     expect(isActionFailure(returned) && returned).toMatchObject({
       status: 400,
       data: { change: 'take-over', factor: 'factor', typed: 'mia@example.org' },
     });
+  });
+});
+
+describe('the access keys for someone’s own tools (ADR-0025 §2)', () => {
+  const flags = { 'access-keys': true };
+  const screen = { name: 'Kitchen screen' };
+  const keysOf = async (session: Locals['session']) => (await loadFor({ flags, session })).keys;
+
+  it('makes one, shows its secret this once, lists it, and ends it', async () => {
+    const session = await signedIn();
+    expect(await keysOf(session)).toEqual({
+      list: [],
+      max: 5,
+      addresses: {
+        assistant: 'https://householdr.example.org/mcp',
+        tool: 'https://householdr.example.org/api/v1',
+      },
+    });
+    const made = await submit('makeKey', session, { ...screen, mayMark: 'on' }, flags);
+    expect(made.returned).toEqual({
+      key: { secret: expect.stringMatching(/^[\w-]{43}$/) as string },
+    });
+    const keys = await keysOf(session);
+    const day = expect.stringMatching(/^\d{4}-\d\d-\d\d$/) as string;
+    const id = keys?.list[0]?.id ?? '';
+    expect(keys?.list).toEqual([{ id, ...screen, mayMark: true, madeOn: day, until: day }]);
+    expect((await submit('endKey', session, { key: id }, flags)).returned).toEqual({
+      key: { ended: true },
+    });
+    expect((await keysOf(session))?.list).toEqual([]);
+  });
+
+  it('makes one that only reads, unless that is chosen', async () => {
+    const session = await signedIn();
+    await submit('makeKey', session, screen, flags);
+    expect((await keysOf(session))?.list).toMatchObject([{ mayMark: false }]);
+  });
+
+  it('keeps what was typed when it has no name or a long one (UI-10)', async () => {
+    const session = await signedIn();
+    for (const name of [' ', 'x'.repeat(51)]) {
+      const { returned } = await submit('makeKey', session, { name, mayMark: 'on' }, flags);
+      expect(isActionFailure(returned) && returned).toMatchObject({
+        status: 400,
+        data: { key: { problem: 'invalid', name, mayMark: true } },
+      });
+    }
+  });
+
+  it('says so after several in an hour, and asks an old sign-in to confirm it’s them', async () => {
+    const session = await signedIn();
+    for (let time = 0; time < 3; time++) await submit('makeKey', session, screen, flags);
+    const { returned } = await submit('makeKey', session, screen, flags);
+    expect(isActionFailure(returned) && returned).toMatchObject({
+      status: 429,
+      data: { key: { problem: 'later' } },
+    });
+    const old = await signedIn();
+    const at = new Date(context.clock.now().subtract({ minutes: 11 }).epochMilliseconds);
+    await test.context.db.$client.query('update auth.sessions set created_at = $1 where id = $2', [
+      at,
+      old.id,
+    ]);
+    const { thrown } = await submit('makeKey', old, screen, flags);
+    expect(isRedirect(thrown) && thrown.location).toBe('/security?confirm=access-key');
+    expect((await keysOf(old))?.list).toEqual([]);
+  });
+
+  it('keeps that a device showed the notice of a new one, and refuses what names none', async () => {
+    const session = await signedIn();
+    await submit('makeKey', session, screen, flags);
+    const unseen = () => newAccessKeys({ flags, session } as Locals);
+    const [key] = await unseen();
+    expect(key).toEqual({ id: expect.any(String) as string, ...screen, mayMark: false });
+    const wrong = await submit('seeKeys', session, { key: 'x' }, flags);
+    expect(isHttpError(wrong.thrown, 400)).toBe(true);
+    expect(await unseen()).toHaveLength(1);
+    await submit('seeKeys', session, { key: key?.id ?? '' }, flags);
+    expect(await unseen()).toEqual([]);
+    expect((await keysOf(session))?.list).toHaveLength(1);
+  });
+
+  it('isn’t there while its flag is off (CODE-20)', async () => {
+    const session = await signedIn();
+    await submit('makeKey', session, screen, flags);
+    expect((await loadFor({ session })).keys).toBeNull();
+    expect(await newAccessKeys({ flags: {}, session } as Locals)).toEqual([]);
+    for (const action of ['makeKey', 'endKey', 'seeKeys'] as const) {
+      expect(isHttpError((await submit(action, session)).thrown, 404), action).toBe(true);
+    }
   });
 });

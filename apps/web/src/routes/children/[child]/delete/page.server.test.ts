@@ -132,6 +132,21 @@ describe('deleting a child’s account', () => {
     expect(await given(erase, alone, theirs, input)).toBe('/children');
   });
 
+  it('isn’t possible while the child takes the account over (ADR-0043 §5)', async () => {
+    const robin = await adult();
+    const child = await mia(robin);
+    const { expected } = (await given(load, robin, child)) as { expected: string };
+    await context.db.$client.query(
+      `insert into auth.take_overs (account_id, email, started_at)
+       values ($1, 'mia@example.org', now())`,
+      [child],
+    );
+    expect(await given(load, robin, child)).toMatchObject({ refused: 'taking-over' });
+    // Sent from a page that was still open.
+    expect(await given(erase, robin, child, { expected })).toBe(`/children/${child}/delete`);
+    expect(await isThere(robin, child)).toBe(true);
+  });
+
   it('gives nothing away of the households the guardian isn’t in (ADR-0018 §6)', async () => {
     const [robin, sam] = [await adult(), await adult()];
     const child = await mia(robin);

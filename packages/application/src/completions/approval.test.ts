@@ -27,6 +27,7 @@ import { plannedHousehold } from '../plans/testing';
 import { viewPlan } from '../plans/view-plan';
 import { lockWaits, settableFlags } from '../testing';
 import { approveCompletion, setApproval } from './approval';
+import { completeAhead } from './complete-ahead';
 import { completeOccurrence } from './complete-occurrence';
 import { undoCompletion } from './undo-completion';
 import { viewApprovals } from './view-approvals';
@@ -277,6 +278,30 @@ describe('approveCompletion (ADR-0006 §4)', () => {
     expect(await settled(approved, week3)).toBeCloseTo((await settled(waiting, week3)) ?? NaN, 9);
   });
 
+  it('counts what was done ahead of its week in the same way (ADR-0002 §4)', async () => {
+    const [approved, waiting] = [await household(), await household()];
+    for (const h of [approved, waiting]) {
+      await h.doEverything(week1);
+      await h.publish(week2);
+      const [bins] = await h.inIt((tx) =>
+        tx.select({ id: tasks.id }).from(tasks).where(eq(tasks.name, 'Bins')),
+      );
+      const result = await completeAhead(h.child, { task: bins?.id, date: '2026-10-21' });
+      if (!result.ok) throw new Error(`Not done: ${result.error}`);
+      expect(await credits(h, result.completionId)).toEqual({ Kim: 'pending' });
+      at(h, begins2);
+      await settled(h, week1);
+      if (h === approved) {
+        const { completionId: completion } = result;
+        expect(await approveCompletion(h.head, { completion })).toEqual(ok);
+      }
+      await h.publish(week3);
+      at(h, begins3);
+    }
+    const [counted, not] = [await settled(approved, week2), await settled(waiting, week2)];
+    expect((counted ?? 0) - (not ?? 0)).toBeCloseTo(gained, 9);
+  });
+
   it('approves each child it credits', async () => {
     const h = await household();
     await setApproval(h.head, { member: h.lou, on: true });
@@ -358,7 +383,7 @@ describe('when approval ends otherwise (ADR-0006 §4, clarification)', () => {
       );
       const waiting = on ? { Kim: 'pending' } : { Kim: null };
       expect([await credits(h, first), await credits(h, second)]).toEqual([waiting, waiting]);
-      const log = () => h.inIt((tx) => tx.select().from(activityLog));
+      const log = () => h.inIt((tx) => tx.select().from(activityLog).orderBy(activityLog.id));
       const written = await log();
       const told = () =>
         h.inIt((tx) =>

@@ -46,6 +46,10 @@
     "note": "When signing in with a passkey was cancelled or refused. Calm: the password still works.",
     "needsReview": ["nl"]
   },
+  "sign-in.passkey-refused": {
+    "note": "When a passkey was used but not accepted, whatever the reason: it never says whether the passkey or its account exists.",
+    "needsReview": ["nl"]
+  },
   "sign-in.email": {
     "note": "Label of the e-mail address field on the sign-in page.",
     "needsReview": ["nl"]
@@ -2442,6 +2446,10 @@
     "note": "Why nobody has a task, for heads: whoever had the task it goes with isn't available (ADR-0001 §7, clarification).",
     "needsReview": ["nl"]
   },
+  "plan.cause.unassigned-by-head": {
+    "note": "Why nobody has a task, for heads: a head chose Nobody for it in the draft (ADR-0006 §2, clarification).",
+    "needsReview": ["nl"]
+  },
   "plan.back": {
     "note": "Link from the plan back to the household's page. {household} is the household's name.",
     "needsReview": ["nl"]
@@ -2690,6 +2698,10 @@
     "note": "When a task can no longer be marked done: its week is over, or it was taken out of the plan. The page shows the plan as it is now.",
     "needsReview": ["nl"]
   },
+  "plan.complete-week-over": {
+    "note": "When a task can no longer be marked done as its plan week ended, such as one ticked without a connection on Sunday evening and sent on Monday (ADR-0019 §7).",
+    "needsReview": ["nl"]
+  },
   "plan.pick-up-not-for-you": {
     "note": "Why a member can't mark someone else's task done as done by themselves: they are excluded from it, or under its minimum age. It doesn't say which.",
     "needsReview": ["nl"]
@@ -2707,7 +2719,7 @@
     "needsReview": ["nl"]
   },
   "plan.waiting-status": {
-    "note": "Said once someone marks {task} done without a connection.",
+    "note": "Said once someone marks {task} done and it can't be sent, as there is no connection or the server doesn't answer: which one isn't known.",
     "needsReview": ["nl"]
   },
   "plan.leave": {
@@ -2720,6 +2732,18 @@
   },
   "plan.unsure": {
     "note": "When something else on the plan, such as answering a swap, ends in an error or gets no answer while tasks marked done without a connection still wait (ADR-0019 §7).",
+    "needsReview": ["nl"]
+  },
+  "plan.no-answer": {
+    "note": "Below plan.unsure-title, when undoing a task, or taking back one that was marked done, got no answer from the server, as over a bad connection or while it is down. It isn't sent again by itself, and the message goes once the plan loaded again.",
+    "needsReview": ["nl"]
+  },
+  "plan.signed-out": {
+    "note": "On the plan, when tasks marked done without a connection can't be sent as the reader was signed out meanwhile, with plan.sign-in below it (ADR-0019 §7).",
+    "needsReview": ["nl"]
+  },
+  "plan.sign-in": {
+    "note": "A link below plan.signed-out.",
     "needsReview": ["nl"]
   },
   "plan.sent": {
@@ -2970,6 +2994,14 @@
     "note": "The last item of the list in notifications.reminder, in a push only, when there are more tasks than it names: “Bins (by Tuesday 07:00), … and 3 more”. {count} is how many more, 1 or higher.",
     "needsReview": ["nl"]
   },
+  "notifications.daily-overview": {
+    "note": "A notification in the member's list, once a day (ADR-0014 §2, clarification): how many tasks they had to do that day, as it came. The day it came is shown next to it, so it doesn't say “today”. A link to the plan.",
+    "needsReview": ["nl"]
+  },
+  "notifications.daily-overview-today": {
+    "note": "The same, as a push, whose title is the household's name, and as a line of the morning e-mail. It can show on a lock screen, so it names no task.",
+    "needsReview": ["nl"]
+  },
   "notifications.reminder-gone": {
     "note": "In the list only, in place of notifications.reminder, when every task it named has been removed since.",
     "needsReview": ["nl"]
@@ -3096,6 +3128,22 @@
   },
   "notification-settings.reminders-who": {
     "note": "Under “Reminders of tasks at set times”: who gets them, and when.",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.daily-overview": {
+    "note": "A choice on the notification settings page: how someone gets the overview of their day.",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.daily-overview-who": {
+    "note": "Under it: who gets it, and what it says.",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.overview-at": {
+    "note": "Label of the time field under that choice.",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.overview-at-hint": {
+    "note": "Under that label. The morning e-mail comes when their quiet hours end. Not shown for a child, who gets no e-mail.",
     "needsReview": ["nl"]
   },
   "notification-settings.plan-changed": {
@@ -4222,6 +4270,10 @@
     "note": "Heading of the list of members a head can give a task to.",
     "needsReview": ["nl"]
   },
+  "plan.move-nobody": {
+    "note": "Last choice in the list of members a head can give a task of a draft plan to: it is taken away from everyone (ADR-0006 §2).",
+    "needsReview": ["nl"]
+  },
   "plan.move-button": {
     "note": "Button that gives the task to the member chosen.",
     "needsReview": ["nl"]
@@ -4232,6 +4284,10 @@
   },
   "plan.moved": {
     "note": "Status once a head moved a task to someone else. {task} is the task's name.",
+    "needsReview": ["nl"]
+  },
+  "plan.unassigned-now": {
+    "note": "Status once a head took a task of a draft plan away from everyone. {task} is the task's name.",
     "needsReview": ["nl"]
   },
   "plan.move-failed": {
@@ -4304,6 +4360,78 @@
   },
   "plan.swap-offered": {
     "note": "In a task's place in the plan, once the reader offered it in a swap, until it is answered. {name} is whom it is offered to.",
+    "needsReview": ["nl"]
+  },
+  "ahead.page-title": {
+    "note": "Browser tab title of the page where someone marks a task of a later week done now (ADR-0002 §4). Householdr is the product name, not translated.",
+    "needsReview": ["nl"]
+  },
+  "ahead.title": {
+    "note": "Heading of that page, and the link to it from the plan: doing a task now that is only planned for a later week.",
+    "needsReview": ["nl"]
+  },
+  "ahead.intro": {
+    "note": "What the page is for, and what it does to the plan of the task’s own week.",
+    "needsReview": ["nl"]
+  },
+  "ahead.counts": {
+    "note": "Below the intro, not for someone who lives alone: the points go to this week, to whoever did the task.",
+    "needsReview": ["nl"]
+  },
+  "ahead.no-plan": {
+    "note": "Instead of the form, when this week has no published plan for the work to count in.",
+    "needsReview": ["nl"]
+  },
+  "ahead.none": {
+    "note": "Instead of the form, when no task has a next time in a later week, or all of them still have one to do this week.",
+    "needsReview": ["nl"]
+  },
+  "ahead.which": {
+    "note": "Label of the choice of the task that was done.",
+    "needsReview": ["nl"]
+  },
+  "ahead.time": {
+    "note": "A choice in that list. {task} is the task's name, {day} the full date of its next time, such as “Wednesday 21 October 2026”.",
+    "needsReview": ["nl"]
+  },
+  "ahead.which-hint": {
+    "note": "Below that choice: what the dates are, and why a task can be missing.",
+    "needsReview": ["nl"]
+  },
+  "ahead.done": {
+    "note": "Status once a task was marked done ahead.",
+    "needsReview": ["nl"]
+  },
+  "ahead.no-doers": {
+    "note": "Summary when nobody was ticked.",
+    "needsReview": ["nl"]
+  },
+  "ahead.already-done": {
+    "note": "When someone else marked it done just before. {doers} is a list of names, with “you” for the reader.",
+    "needsReview": ["nl"]
+  },
+  "ahead.not-for": {
+    "note": "When the task's rules keep it from someone ticked. {names} is a list of names, the reader as “Robin (you)”.",
+    "needsReview": ["nl"]
+  },
+  "ahead.not-next": {
+    "note": "When the plan or the task changed since the page was opened.",
+    "needsReview": ["nl"]
+  },
+  "ahead.back": {
+    "note": "Link at the bottom of the page, to the household's plan.",
+    "needsReview": ["nl"]
+  },
+  "plan.also-done": {
+    "note": "Heading below this week's plan, of what was done this week without being in it, such as a task of a later week done ahead. Only there when there is something.",
+    "needsReview": ["nl"]
+  },
+  "plan.also-undone": {
+    "note": "Status after undoing something from “Also done”.",
+    "needsReview": ["nl"]
+  },
+  "plan.also-not-undone": {
+    "note": "Why undoing something from “Also done” didn't go through.",
     "needsReview": ["nl"]
   },
   "plan.dates-run-out": {
@@ -6362,6 +6490,10 @@
     "note": "Link to the instance's own privacy policy, where someone signs up or creates their account, and on the account page (ADR-0012 §9).",
     "needsReview": ["nl"]
   },
+  "accessibility.read": {
+    "note": "Link to the accessibility statement of whoever runs this Householdr: how accessible it is, what isn't yet, and how to report a problem (ADR-0011 §9).",
+    "needsReview": ["nl"]
+  },
   "contact.ask": {
     "note": "Link to the instance's contact (an e-mail address or a page) on the pages of a suspended account and a paused household (ADR-0018 §8).",
     "needsReview": ["nl"]
@@ -6543,7 +6675,7 @@
     "needsReview": ["nl"]
   },
   "children.none": {
-    "note": "For someone who guards no child with an account.",
+    "note": "For someone who guards no child with an account: none yet, or none any more, as the last one runs their own account or turned 18. The page can’t tell which.",
     "needsReview": ["nl"]
   },
   "children.two-factors": {
@@ -6682,10 +6814,6 @@
     "note": "In the list of what changes.",
     "needsReview": ["nl"]
   },
-  "take-over.next": {
-    "note": "In the list of what changes.",
-    "needsReview": ["nl"]
-  },
   "take-over.submit": {
     "note": "Button that makes the change.",
     "needsReview": ["nl"]
@@ -6747,7 +6875,7 @@
     "needsReview": ["nl"]
   },
   "live.plan-changed": {
-    "note": "Announced to screen readers only, on the open plan, when a plan was published, or tasks changed hands, were added or went. Never what, why or whose doing it was (ADR-0019 §1).",
+    "note": "Announced to screen readers only, on the open plan, when a plan was published, or tasks changed hands, were added or went, or as another week began. Never what, why or whose doing it was (ADR-0019 §1).",
     "needsReview": ["nl"]
   },
   "live.waiting": {
@@ -7394,12 +7522,64 @@
     "note": "After that link. “sign out all other devices” is the button of security.sign-out-others.",
     "needsReview": ["nl"]
   },
+  "email.access-key-made.subject": {
+    "note": "Subject of the e-mail sent when someone makes an access key for one of their own tools (ADR-0025).",
+    "needsReview": ["nl"]
+  },
+  "email.access-key-made.done": {
+    "note": "First lines of that e-mail. It never has the key itself.",
+    "needsReview": ["nl"]
+  },
+  "email.access-key-made.not-you": {
+    "note": "For someone who didn't make it. “End this key” is the button on the security page. A link to that page follows.",
+    "needsReview": ["nl"]
+  },
+  "email.access-key-made.action": {
+    "note": "The link to the security page, in that e-mail.",
+    "needsReview": ["nl"]
+  },
+  "email.access-key-made.account": {
+    "note": "After that link. “sign out all other devices” is the button of security.sign-out-others.",
+    "needsReview": ["nl"]
+  },
   "language.title": {
     "note": "Heading above the choice of a language: on the account page, with the country, and on the sign-in page, with a button for each language in its own name (ADR-0016 §2).",
     "needsReview": ["nl"]
   },
   "language.cookie": {
     "note": "Under the choice of a language, on the sign-in page and on the account page. “This” is the language someone chooses there.",
+    "needsReview": ["nl"]
+  },
+  "theme.title": {
+    "note": "Heading on the account page of the choice between light and dark colours (ADR-0011 §3).",
+    "needsReview": ["nl"]
+  },
+  "theme.choose": {
+    "note": "Above the three choices: theme.system, theme.light and theme.dark. It is kept for this browser only.",
+    "needsReview": ["nl"]
+  },
+  "theme.system": {
+    "note": "First choice under theme.choose: the app is light or dark as the phone or computer is.",
+    "needsReview": ["nl"]
+  },
+  "theme.light": {
+    "note": "Choice under theme.choose: dark text on a light background, whatever the device is set to.",
+    "needsReview": ["nl"]
+  },
+  "theme.dark": {
+    "note": "Choice under theme.choose: light text on a dark background, whatever the device is set to.",
+    "needsReview": ["nl"]
+  },
+  "theme.cookie": {
+    "note": "Under the three choices of theme.choose. It names theme.light and theme.dark. The first choice keeps no cookie.",
+    "needsReview": ["nl"]
+  },
+  "theme.save": {
+    "note": "Button that saves the choice between light, dark and as the device is set.",
+    "needsReview": ["nl"]
+  },
+  "theme.saved": {
+    "note": "Status once the choice between light, dark and as the device is set was saved.",
     "needsReview": ["nl"]
   },
   "account.country-hint": {
@@ -7980,6 +8160,566 @@
   },
   "household.linked": {
     "note": "Status on the household’s page after linking a child’s account.",
+    "needsReview": ["nl"]
+  },
+  "take-over.wait": {
+    "note": "For a child, on the security page and on the page that confirms it, before anything starts (ADR-0043 §1).",
+    "needsReview": ["nl"]
+  },
+  "take-over.worried": {
+    "note": "After take-over.wait and take-over.open. A link to write follows, or a sentence that says the same.",
+    "needsReview": ["nl"]
+  },
+  "take-over.after-wait": {
+    "note": "Above the list of what changes for a child.",
+    "needsReview": ["nl"]
+  },
+  "take-over.next-by-email": {
+    "note": "In the list of what changes, for a child.",
+    "needsReview": ["nl"]
+  },
+  "take-over.started": {
+    "note": "Status after confirming. A link to the security page follows, where it can be stopped.",
+    "needsReview": ["nl"]
+  },
+  "take-over.see": {
+    "note": "Link to the security page, after take-over.started and take-over.notice.",
+    "needsReview": ["nl"]
+  },
+  "take-over.notice": {
+    "note": "On every page of a child whose account becomes their own. take-over.see follows.",
+    "needsReview": ["nl"]
+  },
+  "take-over.open": {
+    "note": "On the child’s security page. It doesn’t show the address (ADR-0043 §1).",
+    "needsReview": ["nl"]
+  },
+  "take-over.open-stop": {
+    "note": "Above the button take-over.stop.",
+    "needsReview": ["nl"]
+  },
+  "take-over.stop": {
+    "note": "Button. It stops the account from becoming the child’s own.",
+    "needsReview": ["nl"]
+  },
+  "take-over.stopped": {
+    "note": "Status after take-over.stop.",
+    "needsReview": ["nl"]
+  },
+  "take-over.not-open": {
+    "note": "Status after take-over.stop, when it had ended just before.",
+    "needsReview": ["nl"]
+  },
+  "stop-take-over.page-title": {
+    "note": "Title of the page that the link to stop it opens, for whoever reads the new address. They needn’t be signed in.",
+    "needsReview": ["nl"]
+  },
+  "stop-take-over.title": {
+    "note": "Heading of that page.",
+    "needsReview": ["nl"]
+  },
+  "stop-take-over.intro": {
+    "note": "The reader is the child, or someone else whose address was used.",
+    "needsReview": ["nl"]
+  },
+  "stop-take-over.done": {
+    "note": "Status after the button take-over.stop on that page.",
+    "needsReview": ["nl"]
+  },
+  "stop-take-over.gone": {
+    "note": "Status on that page.",
+    "needsReview": ["nl"]
+  },
+  "children.taking-over": {
+    "note": "On the guardians’ page, at a child’s account (ADR-0043 §3, §5).",
+    "needsReview": ["nl"]
+  },
+  "children.not-while-taking-over": {
+    "note": "Instead of what a guardian could do: delete the account, change the birth date or agree to a request about either.",
+    "needsReview": ["nl"]
+  },
+  "email.take-over-started.subject": {
+    "note": "To the child’s own address. If someone else used that address, the last paragraphs are for them.",
+    "needsReview": ["nl"]
+  },
+  "email.take-over-started.done": {
+    "note": "ADR-0043 §4: what the new address, the child or a guardian is told.",
+    "needsReview": ["nl"]
+  },
+  "email.take-over-started.next": {
+    "note": "ADR-0043 §4: what the new address, the child or a guardian is told.",
+    "needsReview": ["nl"]
+  },
+  "email.take-over-started.not-you": {
+    "note": "ADR-0043 §4: what the new address, the child or a guardian is told.",
+    "needsReview": ["nl"]
+  },
+  "email.take-over.worried": {
+    "note": "A link to write follows, if the instance has one.",
+    "needsReview": ["nl"]
+  },
+  "email.take-over-ended.subject": {
+    "note": "ADR-0043 §4: what the new address, the child or a guardian is told.",
+    "needsReview": ["nl"]
+  },
+  "email.take-over-ended.done": {
+    "note": "It never says why (ADR-0043 §4).",
+    "needsReview": ["nl"]
+  },
+  "email.take-over-ended.again": {
+    "note": "ADR-0043 §4: what the new address, the child or a guardian is told.",
+    "needsReview": ["nl"]
+  },
+  "email.took-over.subject": {
+    "note": "To the child’s own address.",
+    "needsReview": ["nl"]
+  },
+  "email.took-over.request": {
+    "note": "ADR-0043 §4: what the new address, the child or a guardian is told.",
+    "needsReview": ["nl"]
+  },
+  "email.took-over.action": {
+    "note": "ADR-0043 §4: what the new address, the child or a guardian is told.",
+    "needsReview": ["nl"]
+  },
+  "email.took-over.expiry": {
+    "note": "The words in quotes are those of sign-in.forgot-password.",
+    "needsReview": ["nl"]
+  },
+  "email.took-over.not-you": {
+    "note": "ADR-0043 §4: what the new address, the child or a guardian is told.",
+    "needsReview": ["nl"]
+  },
+  "email.child-takes-over.subject": {
+    "note": "ADR-0043 §4: what the new address, the child or a guardian is told.",
+    "needsReview": ["nl"]
+  },
+  "email.child-takes-over.done": {
+    "note": "It names neither the child nor a household, nor the address (ADR-0043 §4).",
+    "needsReview": ["nl"]
+  },
+  "email.child-takes-over.next": {
+    "note": "ADR-0043 §4: what the new address, the child or a guardian is told.",
+    "needsReview": ["nl"]
+  },
+  "email.child-takes-over.report": {
+    "note": "ADR-0043 §3. {button} is children.report and {page} is children.title, as that page shows them.",
+    "needsReview": ["nl"]
+  },
+  "email.child-take-over-ended.subject": {
+    "note": "ADR-0043 §4: what the new address, the child or a guardian is told.",
+    "needsReview": ["nl"]
+  },
+  "email.child-take-over-ended.done": {
+    "note": "It never says why (ADR-0043 §4).",
+    "needsReview": ["nl"]
+  },
+  "email.child-take-over-ended.again": {
+    "note": "ADR-0043 §4: what the new address, the child or a guardian is told.",
+    "needsReview": ["nl"]
+  },
+  "push.take-over-started": {
+    "note": "To a child, on every device of theirs.",
+    "needsReview": ["nl"]
+  },
+  "push.take-over-ended": {
+    "note": "To a child, on every device of theirs.",
+    "needsReview": ["nl"]
+  },
+  "push.child-takes-over": {
+    "note": "ADR-0043 §4: what the new address, the child or a guardian is told.",
+    "needsReview": ["nl"]
+  },
+  "push.child-take-over-ended": {
+    "note": "ADR-0043 §4: what the new address, the child or a guardian is told.",
+    "needsReview": ["nl"]
+  },
+  "guardian-requests.taking-over": {
+    "note": "Status after agreeing to a request about a child’s account (ADR-0043 §5).",
+    "needsReview": ["nl"]
+  },
+  "take-over.notice-checking": {
+    "note": "Above every page of a child who is taking over their account, while whoever runs this Householdr checks it with them. Neutral: never says who asked for that, or why. (ADR-0043 §3)",
+    "needsReview": ["nl"]
+  },
+  "take-over.checking": {
+    "note": "On the child's security page, while the change is being checked. Never says who asked for that, or why. (ADR-0043 §3)",
+    "needsReview": ["nl"]
+  },
+  "take-over.checking-how": {
+    "note": "Follows take-over.checking. 'Them' is whoever runs this Householdr; the link to contact them comes below. (ADR-0043 §3)",
+    "needsReview": ["nl"]
+  },
+  "take-over.approved": {
+    "note": "On the child's security page, after the check, until the day. (ADR-0043 §3)",
+    "needsReview": ["nl"]
+  },
+  "take-over.only-link": {
+    "note": "After the check, the app itself no longer stops the change. (ADR-0043 §3)",
+    "needsReview": ["nl"]
+  },
+  "children.report": {
+    "note": "Button for a parent or guardian, below children.taking-over. (ADR-0043 §3)",
+    "needsReview": ["nl"]
+  },
+  "children.report-hint": {
+    "note": "Below the button children.report: it has something checked, and isn't a veto. (ADR-0043 §3)",
+    "needsReview": ["nl"]
+  },
+  "children.reported": {
+    "note": "Status after children.report. (ADR-0043 §3)",
+    "needsReview": ["nl"]
+  },
+  "children.report-checked": {
+    "note": "Status after children.report, when the check was done just before. (ADR-0043 §3)",
+    "needsReview": ["nl"]
+  },
+  "children.report-not-open": {
+    "note": "Status after children.report, when it was stopped or done just before. (ADR-0043 §3)",
+    "needsReview": ["nl"]
+  },
+  "children.taking-over-checking": {
+    "note": "For every guardian alike; never says who asked for the check. (ADR-0043 §3)",
+    "needsReview": ["nl"]
+  },
+  "children.taking-over-checked": {
+    "note": "After children.taking-over, which says the day. (ADR-0043 §3)",
+    "needsReview": ["nl"]
+  },
+  "email.take-over-checking.subject": {
+    "note": "To the new address of a child who is taking over their account. (ADR-0043 §3)",
+    "needsReview": ["nl"]
+  },
+  "email.take-over-checking.done": {
+    "note": "Never says who asked for the check, or why. (ADR-0043 §3)",
+    "needsReview": ["nl"]
+  },
+  "email.take-over-checking.next": {
+    "note": "A link to contact them follows, if there is one. (ADR-0043 §3)",
+    "needsReview": ["nl"]
+  },
+  "email.take-over-goes-ahead.subject": {
+    "note": "To the new address, after the check, before the 7 days are over. (ADR-0043 §3)",
+    "needsReview": ["nl"]
+  },
+  "email.take-over-goes-ahead.done": {
+    "note": "The first e-mail is email.take-over-started. (ADR-0043 §3)",
+    "needsReview": ["nl"]
+  },
+  "email.take-over-goes-ahead.stop": {
+    "note": "ADR-0043 §3, §4: what everyone involved is told of the check.",
+    "needsReview": ["nl"]
+  },
+  "email.child-take-over-checking.subject": {
+    "note": "To every guardian alike. Never says which child, who asked for the check, or why. (ADR-0043 §3)",
+    "needsReview": ["nl"]
+  },
+  "email.child-take-over-checking.done": {
+    "note": "ADR-0043 §3, §4: what everyone involved is told of the check.",
+    "needsReview": ["nl"]
+  },
+  "email.child-take-over-checking.next": {
+    "note": "ADR-0043 §3, §4: what everyone involved is told of the check.",
+    "needsReview": ["nl"]
+  },
+  "email.child-take-over-goes-ahead.subject": {
+    "note": "To every guardian alike, after the check. (ADR-0043 §3)",
+    "needsReview": ["nl"]
+  },
+  "email.child-take-over-goes-ahead.done": {
+    "note": "ADR-0043 §3, §4: what everyone involved is told of the check.",
+    "needsReview": ["nl"]
+  },
+  "email.child-take-over-goes-ahead.next": {
+    "note": "A link to the page follows. (ADR-0043 §3)",
+    "needsReview": ["nl"]
+  },
+  "push.take-over-checking": {
+    "note": "On the child's own devices. Never says who asked for the check. (ADR-0043 §3)",
+    "needsReview": ["nl"]
+  },
+  "push.take-over-goes-ahead": {
+    "note": "ADR-0043 §3, §4: what everyone involved is told of the check.",
+    "needsReview": ["nl"]
+  },
+  "push.child-take-over-checking": {
+    "note": "To every guardian alike. (ADR-0043 §3)",
+    "needsReview": ["nl"]
+  },
+  "push.child-take-over-goes-ahead": {
+    "note": "To every guardian alike. (ADR-0043 §3)",
+    "needsReview": ["nl"]
+  },
+  "email.take-over-report.subject": {
+    "note": "To whoever runs this Householdr. {account} is an id, not a name. (ADR-0043 §3)",
+    "needsReview": ["nl"]
+  },
+  "email.take-over-report.done": {
+    "note": "To whoever runs this Householdr. Nothing but the id. (ADR-0043 §3)",
+    "needsReview": ["nl"]
+  },
+  "email.take-over-report.next": {
+    "note": "To whoever runs this Householdr. (ADR-0043 §3)",
+    "needsReview": ["nl"]
+  },
+  "take-over.not-here": {
+    "note": "Status after take-over.stop, when the check was done just before; take-over.only-link below says how to stop it (ADR-0043 §2).",
+    "needsReview": ["nl"]
+  },
+  "take-over.see-more": {
+    "note": "Link in the notice above every page, to the part of the security page about it, when it is being checked or was (ADR-0043 §3).",
+    "needsReview": ["nl"]
+  },
+  "take-over.ended": {
+    "note": "Above every page of a child, until they have seen it (ADR-0043 §4). Never says who stopped it.",
+    "needsReview": ["nl"]
+  },
+  "take-over.ended-seen": {
+    "note": "Button that takes away take-over.ended.",
+    "needsReview": ["nl"]
+  },
+  "take-over.wait-adult": {
+    "note": "As take-over.wait, for someone who turned 18: nobody guards them any more, so nobody else is told (ADR-0044).",
+    "needsReview": ["nl"]
+  },
+  "email.take-over-started.guardians": {
+    "note": "Follows email.take-over-started.done, when someone guards the account.",
+    "needsReview": ["nl"]
+  },
+  "activity.household-plan-times": {
+    "note": "Log entry. {actor} is a member's name, or 'A former member'. {who} picks the wording: 'you' when the reader did it, '*' otherwise (ADR-0018 §5, clarification). A head changed when the weekly plan is drafted or published.",
+    "needsReview": ["nl"]
+  },
+  "activity.household-rebalance": {
+    "note": "Log entry. {actor} is a member's name, or 'A former member'. {who} picks the wording: 'you' when the reader did it, '*' otherwise (ADR-0018 §5, clarification). See balances.evening-out.",
+    "needsReview": ["nl"]
+  },
+  "plan-settings.page-title": {
+    "note": "Browser tab title of the page where heads set when plans are made.",
+    "needsReview": ["nl"]
+  },
+  "plan-settings.title": {
+    "note": "Heading of that page, and the link to it on the household's settings.",
+    "needsReview": ["nl"]
+  },
+  "plan-settings.draft": {
+    "note": "Label of a choice. Its options are plan-settings.days-before. The draft is next week's plan before it is published.",
+    "needsReview": ["nl"]
+  },
+  "plan-settings.draft-alone": {
+    "note": "As plan-settings.draft, for someone who lives alone, who has no draft to check (ADR-0036 §3).",
+    "needsReview": ["nl"]
+  },
+  "plan-settings.days-before": {
+    "note": "Option of plan-settings.draft. {days} is 2, 3 or 4.",
+    "needsReview": ["nl"]
+  },
+  "plan-settings.publish": {
+    "note": "Label of a choice. Its options are plan-settings.day-before.",
+    "needsReview": ["nl"]
+  },
+  "plan-settings.day-before": {
+    "note": "Option of plan-settings.publish. {time} is a time of day, such as 12:00.",
+    "needsReview": ["nl"]
+  },
+  "plan-settings.times-hint": {
+    "note": "Under those two choices: what a change does to plans that exist.",
+    "needsReview": ["nl"]
+  },
+  "plan-settings.rebalance": {
+    "note": "Label of a choice. A balance is how much someone did more or less than their share; see balances.evening-out.",
+    "needsReview": ["nl"]
+  },
+  "plan-settings.rate-fast": {
+    "note": "Option of plan-settings.rebalance.",
+    "needsReview": ["nl"]
+  },
+  "plan-settings.rate-normal": {
+    "note": "Option of plan-settings.rebalance, the default.",
+    "needsReview": ["nl"]
+  },
+  "plan-settings.rate-slow": {
+    "note": "Option of plan-settings.rebalance.",
+    "needsReview": ["nl"]
+  },
+  "plan-settings.rebalance-hint": {
+    "note": "Under plan-settings.rebalance: the choice counts for the next draft, and at once for a one-off task that is added or a task that goes to someone else this week.",
+    "needsReview": ["nl"]
+  },
+  "plan-settings.invalid-draft": {
+    "note": "Problem with plan-settings.draft.",
+    "needsReview": ["nl"]
+  },
+  "plan-settings.invalid-draft-alone": {
+    "note": "Problem with plan-settings.draft-alone.",
+    "needsReview": ["nl"]
+  },
+  "plan-settings.invalid-publish": {
+    "note": "Problem with plan-settings.publish.",
+    "needsReview": ["nl"]
+  },
+  "plan-settings.invalid-rebalance": {
+    "note": "Problem with plan-settings.rebalance.",
+    "needsReview": ["nl"]
+  },
+  "plan-settings.back": {
+    "note": "Link back to the household's settings page.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.title": {
+    "note": "Heading on the security page, above the keys someone makes for their own tools (ADR-0025). A key is a long secret, not a physical key. In Dutch “sleutel” is “hij/hem”.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.intro": {
+    "note": "Under that heading.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.addresses": {
+    "note": "Under a new key, and above the list of keys. Then come two addresses, each with who it is for.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.assistant": {
+    "note": "Above the first address (ADR-0026). MCP is the name of a standard, and “bearer token” is what assistants call such a key in their settings, so both stay as they are.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.other-tool": {
+    "note": "Above the second address: for a tool that isn’t an AI assistant, such as a screen in the kitchen.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.docs": {
+    "note": "A link under those addresses, to documentation that is only in English.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.ends": {
+    "note": "Under that: when a key stops working, and what a new password doesn’t do.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.reads": {
+    "note": "What a key may do, in the list of keys and in the notice about a new one. “It” is the key.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.marks": {
+    "note": "The same, of a key that may do more.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.works": {
+    "note": "Under that, in the list of keys. {day} and {until} are dates, such as “12 October 2026”; the last day counts.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.end": {
+    "note": "Button at each key: from then on it doesn’t work any more. The e-mail about a new key names this button.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.ended": {
+    "note": "Shown after that button.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.new": {
+    "note": "Label of the field with the key itself, right after it was made.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.new-help": {
+    "note": "Under that field.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.copy": {
+    "note": "Button that puts the key on the clipboard.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.copied": {
+    "note": "Shown after that button.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.make": {
+    "note": "Heading above the form that makes a key.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.agree-tools": {
+    "note": "The first of three texts above the button that makes a key: what pressing it agrees to. Same meaning exactly, in every language.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.agree-assistants": {
+    "note": "The second. Same meaning exactly, in every language.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.agree": {
+    "note": "The third. Same meaning exactly, in every language.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.name": {
+    "note": "Label of a field in that form.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.name-help": {
+    "note": "Under that field.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.may-mark": {
+    "note": "A box to tick in that form; it starts empty.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.may-mark-help": {
+    "note": "Under that box.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.submit": {
+    "note": "Button that makes the key, and agrees to the three access-keys.agree texts above it.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.failed": {
+    "note": "Heading of the summary when making a key didn’t go through.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.invalid": {
+    "note": "Why, and next to the field for the name.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.later": {
+    "note": "Why.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.full": {
+    "note": "Instead of the form, once someone has the most keys an account can have. {count} is 5.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.notice": {
+    "note": "Name of a notice at the top of every page, on each device that is signed in, after a key was made for the account.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.notice-reads": {
+    "note": "In that notice, once for each new key. {name} is the name its maker gave it.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.notice-marks": {
+    "note": "The same, of a key that may do more.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.notice-not-you": {
+    "note": "Under that, in the notice.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.notice-link": {
+    "note": "Link in the notice to the keys on the security page; also the link back to them after confirming it’s you.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.notice-seen": {
+    "note": "Button in the notice: it doesn’t show again on this device.",
+    "needsReview": ["nl"]
+  },
+  "security.sign-out-others-keys": {
+    "note": "Under the button to sign out all other devices, only while there is a key.",
+    "needsReview": ["nl"]
+  },
+  "security.confirm-intro-key": {
+    "note": "On the security page, when someone came from the part about access keys, further down.",
+    "needsReview": ["nl"]
+  },
+  "security.confirmed-key": {
+    "note": "On the security page, after confirming for that. A link to the access keys follows.",
+    "needsReview": ["nl"]
+  },
+  "leave.keys": {
+    "note": "On the page to leave a household, only for someone with one or more access keys. Keep it calm and neutral: others may see the screen.",
     "needsReview": ["nl"]
   }
 }

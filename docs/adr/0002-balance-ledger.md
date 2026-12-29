@@ -154,6 +154,19 @@ a point whether it was planned or extra, so the balance stays a measure of effor
 > Only heads see constraints, so when another member logs it for them, it is recorded like any pick-up.
 > Doing it together with its assignee isn't a pick-up.
 
+> **Clarification (2026-12-28):**
+>
+> - Work done **ahead** or **extra** counts in the plan week it is done in, which needs a published
+>   plan, and can be undone within that week.
+> - Doing ahead is for a task's **next** time; one still open this week goes first. A plan not made yet
+>   leaves it out. In one already made, it stays, shown as done, and nothing else moves. If it is taken
+>   back, it is open again, and enters a plan made without it on its own.
+> - Neither is for someone the task is `excluded` for or who is under its minimum age, as with a
+>   pick-up.
+> - A task counted from when it was last done has no extra: doing it ahead resets its clock
+>   ([ADR-0004](0004-recurrence-schedules.md) §8). In a household of one, extra isn't offered
+>   ([ADR-0036](0036-a-household-of-one.md) §2).
+
 ### 5. Swaps
 
 A swap is a proposal from one member to another, which the other accepts or declines:
@@ -202,6 +215,23 @@ The UI shows the effect on both balances before the other member accepts.
 > longer shows it, its notification says that the offer no longer applies, and nobody is told. The task
 > can be offered again at once. When withdrawing and answering meet, the first counts, and the other is
 > told that the swap isn't waiting for an answer any more.
+
+> **Clarification (2026-12-29):** a swap nobody answered also **closes at once when one of its tasks,
+> on either side, is done or changes hands**, as there is nothing left to answer. This follows the two
+> clarifications above, of a swap whose week ends (2026-12-25) and one that is withdrawn (2026-12-28):
+> the plan's page no longer shows it, its notification says that the offer no longer applies, and
+> nobody is told.
+>
+> - **Done** is whenever it is marked done, whoever does that, also late or by a head for someone
+>   else, and also while it waits for a head's approval. Undoing it doesn't bring the swap back; it can
+>   be offered again.
+> - **Changes hands** is when it goes to someone else or to nobody: a member can't today, a head moves
+>   it, or someone leaves. Whoever has it then can offer it themselves.
+> - When this and answering meet, the first counts, as for withdrawing.
+>
+> Two notices stay as they are: a proposer is still told when accepting another swap, or a head
+> removing the member they asked, closes theirs
+> ([ADR-0014](0014-notifications-and-reminders.md) §2, clarifications).
 
 ### 6. Balances are visible to the whole household
 

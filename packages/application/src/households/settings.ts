@@ -7,10 +7,12 @@ import {
   members,
   nextVersion,
   type ActivityAction,
+  type Transaction,
 } from '@householdr/db';
 import { can, countries, timeZonesOf } from '@householdr/domain';
 import { desc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import * as v from 'valibot';
+import { reportTooYoung } from '../accounts/take-over';
 import type { Flags } from '../ports';
 import { offeredLanguages } from './create-household';
 import { shownName } from './former-members';
@@ -56,6 +58,28 @@ const logged: Record<SettingsField, ActivityAction> = {
   timeZone: 'household.timeZone',
   language: 'household.language',
 };
+
+/** Every action that changes a setting of the household's, on this form or `plan-settings.ts`. */
+const settingActions: ActivityAction[] = [
+  ...Object.values(logged),
+  'household.planTimes',
+  'household.rebalance',
+];
+
+/**
+ * Who changed a setting last, not anything else the log shows, such as the start; null if the log
+ * doesn't say, or for a former member (ADR-0019 §5).
+ */
+export async function lastChangedBy(tx: Transaction): Promise<string | null> {
+  const [last] = await tx
+    .select({ name: shownName() })
+    .from(activityLog)
+    .leftJoin(members, eq(members.id, activityLog.actorId))
+    .where(inArray(activityLog.action, settingActions))
+    .orderBy(desc(activityLog.at))
+    .limit(1);
+  return last?.name ?? null;
+}
 
 type HouseholdSettingsResult =
   | { ok: true; settings: HouseholdSettings }
@@ -126,22 +150,12 @@ export async function changeHouseholdSettings(
       .from(households)
       .for('no key update');
     if (!current) throw new Error('The household of a member is gone.');
-    const conflict = async () => {
-      // The last change of a setting, not of anything else the log shows, such as the start.
-      const [last] = await tx
-        .select({ name: shownName() })
-        .from(activityLog)
-        .leftJoin(members, eq(members.id, activityLog.actorId))
-        .where(inArray(activityLog.action, Object.values(logged)))
-        .orderBy(desc(activityLog.at))
-        .limit(1);
-      return {
-        ok: false as const,
-        error: 'conflict' as const,
-        current,
-        changedBy: last?.name ?? null,
-      };
-    };
+    const conflict = async () => ({
+      ok: false as const,
+      error: 'conflict' as const,
+      current,
+      changedBy: await lastChangedBy(tx),
+    });
     if (current.version !== wanted.version) return conflict();
     const changed = (['name', 'country', 'timeZone', 'language'] as const).filter(
       (field) => current[field] !== wanted[field],
@@ -163,6 +177,8 @@ export async function changeHouseholdSettings(
         .set({ remindersEmailAfter: sql`(${day}) at time zone ${timeZone}` })
         .where(isNotNull(members.remindersEmailAfter));
     }
+    // A child who takes their account over may not have the consent age there (ADR-0043 §5).
+    if (country !== current.country) await reportTooYoung(tx, context.clock);
     const at = new Date(context.clock.now().epochMilliseconds);
     await tx.insert(activityLog).values(
       changed.map((field) => ({

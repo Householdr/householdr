@@ -9,10 +9,23 @@ export {
   type AccountEmail,
   type AccountEmailContext,
   type EmailToAccount,
+  type TakeOverNews,
   type Warning,
 } from './account-emails';
 export { holdForDeletion } from './account-deletion';
 export { createAuth, type Auth, type AuthSettings } from './auth';
+export {
+  accessKeyHolder,
+  accessKeysOf,
+  deleteExpiredAccessKeys,
+  endAccessKey,
+  makeAccessKey,
+  maxAccessKeys,
+  seeAccessKeys,
+  unseenAccessKeys,
+  type AccessKey,
+  type KeyHolder,
+} from './access-keys';
 export {
   calendarAddressOf,
   endCalendarAddress,
@@ -73,7 +86,23 @@ export {
 } from './passkeys';
 export { accountAddress, accountHasPassword, accountLabel } from './account';
 export { confirmEmailChange, emailChangeAddress, requestEmailChange } from './email-change';
-export { requestTakeOver, takeOver } from './take-over';
+export {
+  finishTakeOvers,
+  requestTakeOver,
+  stopLinkWorks,
+  stopTakeOver,
+  stopTakeOverByLink,
+  takeOver,
+} from './take-over';
+export {
+  decideTakeOver,
+  deleteOldTakeOverChecks,
+  logOpenChecks,
+  openChecks,
+  reportTakeOver,
+  tellOfChecks,
+  type TakeOverDecided,
+} from './take-over-check';
 export { changePassword } from './password-change';
 export {
   passwordResetRequest,

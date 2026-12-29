@@ -51,8 +51,12 @@ export interface WeekInput {
    * gives it, not the week it was planned in).
    */
   open: readonly PlannedOccurrence[];
-  /** Floating occurrences an earlier plan already placed, by id. */
+  /** Floating occurrences an earlier plan already placed, or that are closed, by id. */
   placedEarlier: ReadonlySet<string>;
+  /** Occurrences done already, ahead of the week, by id: they are no work of it (ADR-0002 §4). */
+  done?: ReadonlySet<string>;
+  /** The day after the last week before this one that has a plan, if any has. */
+  plannedUntil?: Temporal.PlainDate;
   away: readonly AwayPeriod[];
   /**
    * When the plan is made. A week planned once it has begun, as when a household starts now
@@ -73,6 +77,12 @@ export interface WeekOccurrences {
    * next one of a "since last done" task (ADR-0004 §8).
    */
   missed: string[];
+  /**
+   * Floating occurrences that waited for a quiet week and are in no plan, as the household turned out
+   * to be away for the last week of their window, each with its window: closed as missed, as they
+   * lapse or a new occurrence of the same task replaces them (ADR-0005 §5).
+   */
+  neverPlanned: PlannedOccurrence[];
   /**
    * Occurrences whose whole window, or own days if they have them (ADR-0038 §2), falls while the
    * household is away, each with its window: closed as away.
@@ -97,7 +107,9 @@ export function weekOccurrences(input: WeekInput): WeekOccurrences {
   const firstDay = gone[0]?.to.add({ days: 1 }) ?? start;
   const awayThrough = (from: Temporal.PlainDate, until: Temporal.PlainDate) =>
     awayThroughout({ start: from, end: until }, away);
-  if (awayThrough(start, end)) return { planned: false, occurrences: [], missed: [], skipped: [] };
+  if (awayThrough(start, end)) {
+    return { planned: false, occurrences: [], missed: [], neverPlanned: [], skipped: [] };
+  }
 
   const week = window(start, end, calendar);
   const minutes = new Map(input.tasks.map((t) => [t.id, t.duration]));
@@ -111,22 +123,28 @@ export function weekOccurrences(input: WeekInput): WeekOccurrences {
   // Nobody can do what closed before the plan is made (ADR-0007 §3, clarification).
   const closed = (w: Window) =>
     now !== undefined && Temporal.Instant.compare(w.end.toInstant(), now) <= 0;
-  const windowAway = (w: Window) =>
-    awayThrough(
-      w.start.toPlainDate(),
-      w.end.subtract({ nanoseconds: 1 }).toPlainDate().add({ days: 1 }),
-    );
+  const windowAway = (w: Window) => awayThroughout(windowDays(w), away);
 
   const due: PlannedOccurrence[] = [];
   const floating: PlannedOccurrence[] = [];
   const skipped: PlannedOccurrence[] = [];
   const consider = (o: PlannedOccurrence) => {
-    if (closed(o.window)) return;
+    if (closed(o.window) || input.done?.has(o.id)) return;
     if (windowAway(o.days ?? o.window)) skipped.push(o);
     else due.push(o);
   };
+  // One that could have been in the last plan, but waited for a later week that then got none, is
+  // still open: it follows its on-miss policy (ADR-0005 §5).
+  const plannedUntil = input.plannedUntil ?? start;
+  const waited: PlannedOccurrence[] = [];
+  const hasWaited = (w: Window) =>
+    compare(w.end, week.start) <= 0 &&
+    Temporal.PlainDate.compare(w.start.toPlainDate(), plannedUntil) < 0 &&
+    Temporal.PlainDate.compare(plannedUntil, w.end.toPlainDate()) < 0;
   const float = (o: PlannedOccurrence) => {
-    if (covers(o.window, week) && !input.placedEarlier.has(o.id)) floating.push(o);
+    if (input.placedEarlier.has(o.id) || input.done?.has(o.id)) return;
+    if (covers(o.window, week)) floating.push(o);
+    else if (hasWaited(o.window)) waited.push(o);
   };
 
   for (const task of input.tasks) {
@@ -135,7 +153,7 @@ export function weekOccurrences(input: WeekInput): WeekOccurrences {
       const candidates = occurrences(
         r.schedule,
         r.timing,
-        start.subtract({ years: 1 }),
+        plannedUntil.subtract({ years: 1 }),
         end,
         calendar,
       );
@@ -170,7 +188,10 @@ export function weekOccurrences(input: WeekInput): WeekOccurrences {
     input.tasks.filter((t) => t.recurrence.kind === 'sinceLastDone').map((t) => t.id),
   );
   const dueIds = new Set(due.map((o) => o.id));
-  for (const o of input.open) {
+  const isReplaced = (o: PlannedOccurrence) =>
+    dueTasks.has(o.task) ||
+    waited.some((w) => w.task === o.task && Temporal.PlainDate.compare(w.date, o.date) > 0);
+  for (const o of [...input.open, ...waited]) {
     const onMiss = policy.get(o.task);
     if (!onMiss) throw new RangeError(`Unknown task ${o.task}`);
     if (sinceLastDone.has(o.task)) {
@@ -178,7 +199,7 @@ export function weekOccurrences(input: WeekInput): WeekOccurrences {
     } else if (onMiss === 'lapse') {
       if (compare(o.window.end, week.start) <= 0 || closed(o.window)) missed.push(o.id);
       else kept.push({ ...o, window: clip(o.window, week) });
-    } else if (dueTasks.has(o.task)) {
+    } else if (isReplaced(o)) {
       missed.push(o.id);
     } else {
       kept.push({ ...o, window: week });
@@ -222,10 +243,12 @@ export function weekOccurrences(input: WeekInput): WeekOccurrences {
     kept = kept.filter((b) => b.task !== o.task);
   }
 
+  const neverPlanned = waited.filter(({ id }) => missed.includes(id));
   return {
     planned: true,
     occurrences: [...due, ...kept, ...placed].sort(byStart),
-    missed: missed.sort(),
+    missed: missed.filter((id) => !neverPlanned.some((o) => o.id === id)).sort(),
+    neverPlanned: neverPlanned.sort(byStart),
     skipped: skipped.sort(byStart),
   };
 }
@@ -277,6 +300,12 @@ export function awayThroughout(days: PlanWeek, away: readonly AwayPeriod[]): boo
   }
   return true;
 }
+
+/** The days `window` touches, from its first up to and without the day after its last. */
+export const windowDays = ({ start, end }: Window): PlanWeek => ({
+  start: start.toPlainDate(),
+  end: end.subtract({ nanoseconds: 1 }).toPlainDate().add({ days: 1 }),
+});
 
 /**
  * The days of `week` already gone on `today`, when its plan is made once it has begun, as when a

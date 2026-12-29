@@ -25,6 +25,7 @@ const releasedBy: Readonly<Record<NotificationKind, FlagKey | null>> = {
   'deletion.started': null,
   'deletion.restored': null,
   'reminder.due': 'reminders',
+  'daily.overview': null,
 };
 
 /**

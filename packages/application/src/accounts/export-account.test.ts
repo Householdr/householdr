@@ -1,5 +1,6 @@
 import {
   absences,
+  accessKeys,
   accountEmails,
   accounts,
   activityLog,
@@ -67,8 +68,8 @@ afterAll(() => close());
 const inventory: Record<string, { in?: string; out: string; why: string }> = {
   'auth.accounts': {
     in: 'name email email_verified managed birth_date culture terms_version terms_accepted_at two_factor_enabled recovered_at waits_until whats_new_seen created_at last_used_on',
-    out: 'id image version updated_at warning_queued_on deletion_day',
-    why: 'an id, always empty, how updates are made, and a warning that using the account forgets',
+    out: 'id image version updated_at warning_queued_on deletion_day take_over_ended',
+    why: 'an id, always empty, how updates are made, a warning that using the account forgets, and whether a notice was seen, of a managed account only',
   },
   'auth.account_guardians': {
     in: 'child_id',
@@ -111,7 +112,7 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
     why: 'ids and keys; of the endpoint, only the service',
   },
   'auth.notification_preferences': {
-    in: 'channels quiet_start quiet_end email_fallback week_summary_since',
+    in: 'channels quiet_start quiet_end overview_at email_fallback week_summary_since',
     out: 'account_id version',
     why: 'an id, and how updates are made',
   },
@@ -133,10 +134,27 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
     out: 'id account_id reason case_number suspended_at ended_at',
     why: 'the operator’s log, given on request (ADR-0012 §2, clarification)',
   },
+  'auth.take_over_checks': {
+    out: 'id account_id decision case_number decided_at',
+    why: 'the operator’s log, as for a suspension (ADR-0043 §6)',
+  },
+  'auth.take_overs': {
+    out: 'account_id email terms_version terms_accepted_at started_at reported_at told_at operator_told_at approved_at',
+    why: 'only while the account is managed, when its file goes to a guardian (ADR-0043 §1), and a report is in no file; what is kept of it is the account’s once it is the child’s own',
+  },
   'auth.calendar_addresses': {
     in: 'made_on',
     out: 'account_id token_hash',
     why: 'an id and a secret',
+  },
+  'auth.access_keys': {
+    in: 'name may_mark made_on',
+    out: 'id account_id secret_hash',
+    why: 'ids and a secret',
+  },
+  'auth.access_keys_seen': {
+    out: 'key_id session_id',
+    why: 'ids: which of its devices showed the notice of a key',
   },
   'auth.unsubscribe_tokens': {
     in: 'expires_at',
@@ -449,6 +467,10 @@ describe('the account in its export (ADR-0012 §6, clarification)', () => {
     await db
       .insert(calendarAddresses)
       .values({ accountId: id, tokenHash: 'secret-calendar', madeOn: '2026-10-07' });
+    await db.insert(accessKeys).values({
+      ...{ accountId: id, secretHash: 'secret-key', madeOn: '2026-10-07' },
+      ...{ name: 'Kitchen screen', mayMark: true },
+    });
     await db
       .insert(unsubscribeTokens)
       .values({ accountId: id, tokenHash: 'secret-unsubscribe', expiresAt: until });
@@ -516,6 +538,7 @@ describe('the account in its export (ADR-0012 §6, clarification)', () => {
         channels: expect.any(Object) as object,
         quietHours: { start: expect.any(String) as string, end: expect.any(String) as string },
         emailFallback: true,
+        overviewAt: '07:30:00',
         weekSummarySince: null,
       },
       pushSubscriptions: [
@@ -523,6 +546,7 @@ describe('the account in its export (ADR-0012 §6, clarification)', () => {
       ],
       pushesSentAt: [then],
       calendarAddressSince: '2026-10-07',
+      accessKeys: [{ name: 'Kitchen screen', mayMark: true, madeOn: '2026-10-07' }],
       unsubscribeLinksUntil: [until.toISOString()],
     });
     expect(JSON.stringify(file)).not.toContain('secret');

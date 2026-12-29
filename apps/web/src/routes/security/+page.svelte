@@ -3,9 +3,11 @@
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { tick } from 'svelte';
+  import AccessKeys from '#lib/components/AccessKeys.svelte';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FactorFields from '#lib/components/FactorFields.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
+  import ReportContact from '#lib/components/ReportContact.svelte';
   import QrCode from '#lib/components/QrCode.svelte';
   import RecoveryCodes from '#lib/components/RecoveryCodes.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
@@ -15,6 +17,7 @@
   import { enhance } from '#lib/enhance.js';
   import { useFactor, waitFor } from '#lib/hooks/use-factor.svelte.js';
   import { usePasskeys } from '#lib/hooks/use-passkeys.svelte.js';
+  import { dayText } from '#lib/intl.js';
   import { m } from '#lib/paraglide/messages.js';
   import type { PageProps } from './$types';
 
@@ -30,6 +33,13 @@
   let newCodesHeading = $state<HTMLElement>();
   let setupHeading = $state<HTMLElement>();
   const passkeys = usePasskeys();
+  /** Whether there is an access key, which signing out all other devices ends (ADR-0025 §2). */
+  const hasKeys = $derived(Boolean(data.keys?.list.length));
+  /** The ids of what the page says that ends besides. */
+  const othersAlsoEnd = $derived(
+    [data.hasCalendar && 'others-calendar', hasKeys && 'others-keys'].filter(Boolean).join(' ') ||
+      undefined,
+  );
 
   const lastUsed = (days: number) =>
     days < 1 ? m['security.used-today']() : m['security.used-days']({ count: days });
@@ -127,6 +137,14 @@
     form?.email === 'later' || form?.takeOver === 'later' ? undefined : emailProblem,
   );
   const emailFactor = $derived(factorProblemOf('email', { inline: true }));
+  /** What asking to take the account over, or stopping that, did (UI-12). */
+  const takeOverStatus = $derived.by(() => {
+    if (form?.takeOver === 'sent') return m['take-over.sent']({ email: form.to });
+    if (form?.takeOver === 'stopped') return m['take-over.stopped']();
+    if (form?.takeOver === 'not-open') return m['take-over.not-open']();
+    if (form?.takeOver === 'only-link') return m['take-over.not-here']();
+    return '';
+  });
   const takeOverFactor = $derived(factorProblemOf('take-over', { inline: true }));
 
   /** Why the new password wasn't saved, in words, next to its field (CODE-13, UI-10). */
@@ -211,6 +229,7 @@
     if (data.confirmFor === 'delete-profile') return m['security.confirmed-profile']();
     if (data.confirmFor === 'data-export') return m['security.confirmed-export']();
     if (data.confirmFor === 'calendar-address') return m['security.confirmed-calendar']();
+    if (data.confirmFor === 'access-key') return m['security.confirmed-key']();
     if (data.confirmFor === 'approve-device') return m['security.confirmed-device']();
     if (data.confirmFor === 'head-role') return m['security.confirmed-head']();
     if (data.confirmFor === 'delete-account') return m['security.confirmed-deletion']();
@@ -225,6 +244,11 @@
   const back = $derived.by(() => {
     if (data.confirmFor === 'approve-device')
       return { href: resolve('/approve-device'), text: m['security.back-to-device']() };
+    if (data.confirmFor === 'access-key')
+      return {
+        href: resolve('/security#access-keys'),
+        text: m['access-keys.notice-link'](),
+      };
     if (
       data.confirmFor === 'data-export' ||
       data.confirmFor === 'calendar-address' ||
@@ -286,9 +310,9 @@
         </li>
       {/each}
     </ul>
-    <!-- Also without other devices: one signed out by itself can have left a calendar address, which
-         this ends (ADR-0041 §2). -->
-    {#if data.hasCalendar || data.devices.some((device) => !device.current)}
+    <!-- Also without other devices: one signed out by itself can have left a calendar address or an
+         access key, which this ends (ADR-0041 §2, ADR-0025 §2). -->
+    {#if data.hasCalendar || hasKeys || data.devices.some((device) => !device.current)}
       <form
         method="POST"
         action="?/signOutOthers"
@@ -296,16 +320,17 @@
         use:enhance={endSession}
         class="flex flex-col items-start gap-2"
       >
-        <Button
-          type="submit"
-          variant="outline"
-          aria-describedby={data.hasCalendar ? 'others-calendar' : undefined}
-        >
+        <Button type="submit" variant="outline" aria-describedby={othersAlsoEnd}>
           {m['security.sign-out-others']()}
         </Button>
         {#if data.hasCalendar}
           <p id="others-calendar" class="text-sm text-muted-foreground">
             {m['security.sign-out-others-calendar']()}
+          </p>
+        {/if}
+        {#if hasKeys}
+          <p id="others-keys" class="text-sm text-muted-foreground">
+            {m['security.sign-out-others-keys']()}
           </p>
         {/if}
       </form>
@@ -346,7 +371,7 @@
     <!-- For the page that sent someone here: it asks for a sign-in in the last 10 minutes (ADR-0010
          §6). -->
     <section aria-labelledby="confirm" class="flex flex-col gap-4">
-      <h2 id="confirm" class="text-lg font-semibold">{m['security.confirm']()}</h2>
+      <h2 id="confirm" tabindex="-1" class="text-lg font-semibold">{m['security.confirm']()}</h2>
       <p id="confirm-intro">
         {#if data.confirmFor === 'delete-profile'}
           {m['security.confirm-intro-profile']()}
@@ -354,6 +379,8 @@
           {m['security.confirm-intro-export']()}
         {:else if data.confirmFor === 'calendar-address'}
           {m['security.confirm-intro-calendar']()}
+        {:else if data.confirmFor === 'access-key'}
+          {m['security.confirm-intro-key']()}
         {:else if data.confirmFor === 'approve-device'}
           {m['security.confirm-intro-device']()}
         {:else if data.confirmFor === 'head-role'}
@@ -427,92 +454,132 @@
     </section>
   {/if}
 
-  {#if data.takeOver}
+  {#if data.becomesOwn || data.takeOver}
     <!-- A child of the consent age makes a managed account their own (ADR-0010 §7). -->
     <section aria-labelledby="take-over" class="flex flex-col gap-4">
       <h2 id="take-over" tabindex="-1" bind:this={takeOverHeading} class="text-lg font-semibold">
         {m['take-over.title']()}
       </h2>
-      <p>
-        {data.takeOver.by === 'adult' ? m['take-over.intro-adult']() : m['take-over.intro']()}
-      </p>
-      {#if data.takeOver.by === 'adult' && data.shares}
-        <!-- As it was before they turned 18, until the account has an address (ADR-0010 §7). -->
-        <p>{m['take-over.shared']()}</p>
-      {/if}
-      {#key form}
-        {#key passkeys.attempts}
-          {#if emailProblem}
-            <ErrorSummary
-              heading={m['security.email-failed']()}
-              message={emailProblem}
-              fields={emailFieldProblem
-                ? [{ id: 'take-over-email', problem: emailFieldProblem }]
-                : []}
-            />
-          {:else if takeOverFactor}
-            <ErrorSummary heading={m['security.email-failed']()} message={takeOverFactor.message} />
-          {/if}
-        {/key}
-      {/key}
-      {#if data.takeOver.approved || data.factor.passkey}
-        <form
-          method="POST"
-          action="?/takeOver"
-          use:enhance={afterChange(() => takeOverHeading)}
-          class="flex flex-col gap-4"
-        >
-          <div class="flex flex-col gap-2">
-            <Label for="take-over-email">{m['take-over.email']()}</Label>
-            <Input
-              id="take-over-email"
-              name="email"
-              type="email"
-              autocomplete="email"
-              required
-              maxlength={254}
-              value={form?.typed ?? ''}
-              aria-invalid={emailFieldProblem ? true : undefined}
-              aria-describedby={emailFieldProblem
-                ? 'take-over-hint take-over-problem'
-                : 'take-over-hint'}
-            />
-            <p id="take-over-hint" class="text-sm text-muted-foreground">
-              {m['take-over.hint']()}
-            </p>
-            <FieldProblem id="take-over-problem" problem={emailFieldProblem} />
-          </div>
-          {#if data.takeOver.approved}
-            <Button type="submit" class="self-start">{m['security.change-email']()}</Button>
-          {:else}
-            <FactorFields
-              id="take-over-factor"
-              password={false}
-              code={null}
-              passkey={withPasskey}
-              submit={m['security.change-email']()}
-              onpasskey={confirmWith('take-over')}
-              problem={takeOverFactor?.message}
-            />
-          {/if}
-        </form>
-      {/if}
-      {#if data.takeOver.by === 'adult'}
-        {#if !data.takeOver.approved && !data.factor.passkey}
-          <p>{m['take-over.no-passkey']()}</p>
+      {#if data.becomesOwn}
+        {@const { state, day } = data.becomesOwn}
+        <!-- They see when that happens, or that it is checked with them first (ADR-0043 §3). -->
+        {#if state === 'checking'}
+          <p>{m['take-over.checking']()}</p>
+          <p>{m['take-over.checking-how']()}</p>
+          <ReportContact contact={data.contact} />
+        {:else if state === 'approved'}
+          <p>{m['take-over.approved']({ day: dayText(day, data.locale) })}</p>
+        {:else}
+          <p>{m['take-over.open']({ day: dayText(day, data.locale) })}</p>
         {/if}
-      {:else if !data.takeOver.approved}
-        <!-- The other way to say it's them, and the only one without a passkey (ADR-0010 §7). -->
-        <p>{m['take-over.ask']()}</p>
-        <a
-          href={resolve('/sign-in/device?child')}
-          class="flex min-h-11 items-center self-start underline underline-offset-4"
-        >
-          {m['device.child-title']()}
-        </a>
+        {#if state === 'approved'}
+          <p>{m['take-over.only-link']()}</p>
+        {:else}
+          <!-- They can stop it (ADR-0043 §2). -->
+          <p>{m['take-over.open-stop']()}</p>
+          <form
+            method="POST"
+            action="?/stopTakeOver"
+            data-send-anyway
+            use:enhance={afterChange(() => takeOverHeading)}
+          >
+            <Button type="submit" variant="outline">{m['take-over.stop']()}</Button>
+          </form>
+        {/if}
+        {#if state !== 'checking'}
+          <p>{m['take-over.worried']()}</p>
+          <ReportContact contact={data.contact} />
+        {/if}
+      {:else if data.takeOver}
+        <p>
+          {data.takeOver.by === 'adult' ? m['take-over.intro-adult']() : m['take-over.intro']()}
+        </p>
+        <p>
+          {data.takeOver.by === 'adult' ? m['take-over.wait-adult']() : m['take-over.wait']()}
+        </p>
+        <p>{m['take-over.worried']()}</p>
+        <ReportContact contact={data.contact} />
+        {#if data.takeOver.by === 'adult' && data.shares}
+          <!-- As it was before they turned 18, until the account is their own (ADR-0010 §7). -->
+          <p>{m['take-over.shared']()}</p>
+        {/if}
+        {#key form}
+          {#key passkeys.attempts}
+            {#if emailProblem}
+              <ErrorSummary
+                heading={m['security.email-failed']()}
+                message={emailProblem}
+                fields={emailFieldProblem
+                  ? [{ id: 'take-over-email', problem: emailFieldProblem }]
+                  : []}
+              />
+            {:else if takeOverFactor}
+              <ErrorSummary
+                heading={m['security.email-failed']()}
+                message={takeOverFactor.message}
+              />
+            {/if}
+          {/key}
+        {/key}
+        {#if data.takeOver.approved || data.factor.passkey}
+          <form
+            method="POST"
+            action="?/takeOver"
+            use:enhance={afterChange(() => takeOverHeading)}
+            class="flex flex-col gap-4"
+          >
+            <div class="flex flex-col gap-2">
+              <Label for="take-over-email">{m['take-over.email']()}</Label>
+              <Input
+                id="take-over-email"
+                name="email"
+                type="email"
+                autocomplete="email"
+                required
+                maxlength={254}
+                value={form?.typed ?? ''}
+                aria-invalid={emailFieldProblem ? true : undefined}
+                aria-describedby={emailFieldProblem
+                  ? 'take-over-hint take-over-problem'
+                  : 'take-over-hint'}
+              />
+              <p id="take-over-hint" class="text-sm text-muted-foreground">
+                {m['take-over.hint']()}
+              </p>
+              <FieldProblem id="take-over-problem" problem={emailFieldProblem} />
+            </div>
+            {#if data.takeOver.approved}
+              <Button type="submit" class="self-start">{m['security.change-email']()}</Button>
+            {:else}
+              <FactorFields
+                id="take-over-factor"
+                password={false}
+                code={null}
+                passkey={withPasskey}
+                submit={m['security.change-email']()}
+                onpasskey={confirmWith('take-over')}
+                problem={takeOverFactor?.message}
+              />
+            {/if}
+          </form>
+        {/if}
+        {#if data.takeOver.by === 'adult'}
+          {#if !data.takeOver.approved && !data.factor.passkey}
+            <p>{m['take-over.no-passkey']()}</p>
+          {/if}
+        {:else if !data.takeOver.approved}
+          <!-- The other way to say it's them, and the only one without a passkey (ADR-0010 §7). -->
+          <p>{m['take-over.ask']()}</p>
+          <a
+            href={resolve('/sign-in/device?child')}
+            class="flex min-h-11 items-center self-start underline underline-offset-4"
+          >
+            {m['device.child-title']()}
+          </a>
+        {/if}
       {/if}
       <p role="status" class="wrap-break-word">
-        {form?.takeOver === 'sent' ? m['take-over.sent']({ email: form.to }) : ''}
+        {takeOverStatus}
       </p>
     </section>
   {/if}
@@ -1015,6 +1082,18 @@
         {/if}
       {/if}
     </section>
+  {/if}
+
+  {#if data.keys}
+    <AccessKeys
+      keys={data.keys.list}
+      max={data.keys.max}
+      addresses={data.keys.addresses}
+      waitDays={data.waitDays}
+      confirm={!data.changeable}
+      locale={data.locale}
+      sent={form?.key}
+    />
   {/if}
 
   <a href={resolve('/')} class="flex min-h-11 items-center self-start underline underline-offset-4">

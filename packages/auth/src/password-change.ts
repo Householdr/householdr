@@ -1,5 +1,5 @@
-import { credentials, verifications } from '@householdr/db';
-import { sql } from 'drizzle-orm';
+import { accessKeys, credentials, verifications } from '@householdr/db';
+import { eq, sql } from 'drizzle-orm';
 import { forgetEmailChanges, queueAccountEmail } from './account-emails';
 import { setSinceRecovery } from './code-recovery';
 import { checkFactor, type Factor, type FactorFailure } from './factor';
@@ -27,7 +27,8 @@ type ChangePasswordResult =
  * least 12 characters, and not in a known breach. What was confirmed with a factor from before it and
  * isn't finished yet goes: a change of address and adding a passkey start again with a factor.
  * The member is e-mailed that it was set, in the same transaction (§2, ADR-0014 §2). Other devices
- * stay signed in, as nothing in the ADR ends them here; that e-mail and the security page say how.
+ * stay signed in, as nothing in the ADR ends them here; that e-mail and the security page say how. The
+ * account's access keys do end (ADR-0025 §2).
  *
  * A managed account has no password, so it is refused (ADR-0012 §2, ADR-0010 §7).
  */
@@ -55,6 +56,7 @@ export async function changePassword(
     await forgetEmailChanges(tx, session.accountId);
     await tx.delete(verifications).where(addingConfirmationsOf(session.accountId));
     await hold();
+    await tx.delete(accessKeys).where(eq(accessKeys.accountId, session.accountId));
     // One statement adds the password or replaces it. A first password that another change adds at
     // the same moment is in the database's one-password index before it's committed: this waits for
     // it there, then replaces it. So it takes no lock on the account that such a row's foreign key

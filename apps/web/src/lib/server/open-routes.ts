@@ -35,8 +35,16 @@ export const openRoutes = new Set([
   // An e-mail's one-click unsubscribe works without signing in (ADR-0014 §6, clarification).
   '/unsubscribe/[token]',
   '/unsubscribe',
+  // Whoever reads the address of a child who takes an account over can stop it (ADR-0043 §2).
+  '/stop-take-over/[token]',
+  '/stop-take-over',
   // A calendar app can't sign in: the address is the key (ADR-0041).
   '/calendar/[token].ics',
+  // Someone's own tools can't either: they send an access key (ADR-0025).
+  '/api/v1/tasks',
+  '/api/v1/tasks/[id]/done',
+  // Nor can their AI assistant, which sends one too (ADR-0026 §2).
+  '/mcp',
   // How to report a vulnerability, for anyone (ADR-0017 §11).
   '/.well-known/security.txt',
 ]);

@@ -77,7 +77,8 @@ export const actions = {
     if (
       result.error === 'not-allowed' ||
       result.error === 'guarded' ||
-      result.error === 'suspended'
+      result.error === 'suspended' ||
+      result.error === 'taking-over'
     ) {
       error(403);
     }

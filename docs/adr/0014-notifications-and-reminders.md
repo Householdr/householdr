@@ -73,6 +73,10 @@ No SMS: it costs money per message and needs phone numbers, which we otherwise d
 > **a calendar address was made** ([ADR-0041](0041-your-own-tasks-in-your-calendar.md) §2), to the
 > account's owner. It never holds the address.
 
+> **Clarification (2026-12-28):** and another, with the same channel: **an access key was made**
+> ([ADR-0025](0025-public-api-and-connected-apps.md) §2), to the account's owner, without the key. The app
+> also shows a notice on every device that is signed in, until it was seen there.
+
 The Push and E-mail columns are the **defaults**. For every row marked *Yes*, each member chooses
 how they get it (§3). Rows marked **No** keep their channels: security and account messages always
 reach the person, and a member leaving is shown to heads in the app only, so that leaving stays
@@ -177,6 +181,11 @@ messages, re-engagement nudges ("we miss you"), and promotional **push** notific
 > that the offer no longer applies, and gives no reason, whatever closed it. This replaces "one of its
 > tasks changed" above, which isn't true of every swap that closes.
 
+> **Clarification (2026-12-29):** a waiting swap closes as soon as one of its tasks is done or changes
+> hands, and nobody is told ([ADR-0002](0002-balance-ledger.md) §5, clarification). So *your swap
+> answered* no longer comes because one of its occurrences changed before it was accepted. It still
+> comes when accepting another swap closes it, and in the cases of the two clarifications above.
+
 > **Clarification (2026-12-23):** while the operator has **suspended** an account
 > ([ADR-0018](0018-household-safety.md) §8, clarification), nothing is sent to it, by push or by
 > e-mail, and what was waiting to be sent is dropped. That is an exception to the rows marked **No**,
@@ -254,6 +263,30 @@ messages, re-engagement nudges ("we miss you"), and promotional **push** notific
 > ([ADR-0038](0038-tasks-that-come-several-times-a-week.md) §1). This replaces the part of the
 > clarification above that has every task without set times say its day, unless it comes from an
 > earlier week.
+
+> **Clarification (2026-12-28):** the **daily overview** says only how many tasks there are, so a lock
+> screen shows no names. It comes at its time, or up to an hour later if the worker was interrupted;
+> after that there is none that day. So none comes hours later because a task was added or an earlier
+> time was chosen. There is none on a day the household is away, as with reminders (§4).
+>
+> - Its **push** counts again as it goes out, which can be after quiet hours, and doesn't go if nothing
+>   is left to do, or once its day is over. Someone who chose a time late in the evening, in their quiet
+>   hours, has it in the list only.
+> - In the **morning e-mail** it is one line, counted as that e-mail is made, whatever time was chosen.
+>   Fixed tasks are in that count and in the day's reminders (§5): the one says how many, the other when.
+>   It leaves out what no e-mail may tell that day (clarification of 2026-12-22: work that a leave moves).
+> - While its member **can't** ("I can't today", [ADR-0005](0005-membership-and-availability.md) §3) as
+>   the push or the e-mail would go out, neither has it, as with a reminder (§4, §5), and none makes up
+>   for it later that day. It is in their list.
+> - For someone who lives alone it also counts what nobody has, which their plan shows as theirs
+>   ([ADR-0036](0036-a-household-of-one.md) §2).
+> - Each household has its own, so a member of two gets two. It goes to members with an account only,
+>   and nobody gets someone else's.
+
+> **Clarification (2026-12-29):** of the **daily overviews** of a household, a member's list keeps only
+> the newest: today's replaces an earlier one, so that they crowd nothing else out. Work that a leave
+> moves (clarification of 2026-12-22) counts from the next day on, in the list and the push too, and not
+> only in the morning e-mail.
 
 ### 3. Preferences
 

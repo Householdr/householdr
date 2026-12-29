@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { deviceOf, expect, expectAccessible, signIn, test } from './fixtures';
 import { unfold } from './plan';
 
 // A head drags a task of a draft to another member with a mouse, which sends the form “Move to
@@ -242,12 +242,10 @@ test.describe('a draft with Robin, a head, and Alex', () => {
   test('a drop without a connection isn’t sent, and says so (ADR-0019 §7)', async ({
     page,
     context,
-    baseURL,
     accounts,
     isMobile,
   }) => {
     test.skip(isMobile, 'Only a mouse drags.');
-    await forceFlags(context, baseURL, { 'offline-completions': true });
     await accounts.draftNextWeek(id);
     // Live updates load the page once more as it opens; a connection lost then ends in an error.
     const loaded = page.waitForResponse((response) => response.url().includes('/plan/__data.json'));

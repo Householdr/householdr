@@ -1,5 +1,7 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
+  import { page } from '$app/state';
+  import { signInFor } from '#lib/after-sign-in.js';
   import DatesRunOut from '#lib/components/DatesRunOut.svelte';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import PlanWeek from '#lib/components/PlanWeek.svelte';
@@ -84,11 +86,32 @@
     {#each plan.offlineSaid as said, place (place)}
       <p class="wrap-break-word">{said}</p>
     {/each}
+    {#if plan.signedOut}
+      <p>{m['plan.signed-out']()}</p>
+      <!-- In a new tab, as leaving this page loses what waits on it. -->
+      <a
+        href={resolve(signInFor(page.url.pathname))}
+        target="_blank"
+        class="flex min-h-11 items-center self-start underline underline-offset-4"
+      >
+        {m['plan.sign-in']()}
+      </a>
+    {/if}
   </div>
 
   {#key form}
     {#if plan.unsure}
-      <ErrorSummary heading={m['plan.unsure-title']()} message={m['plan.unsure']()} />
+      <ErrorSummary heading={m['plan.unsure-title']()} message={plan.unsure} />
+    {/if}
+  {/key}
+
+  <!-- Of something done that the plan doesn't have, so no week says it. -->
+  <p role="status" class="empty:hidden">
+    {plan.undoneBeside === 'undone' ? m['plan.also-undone']() : ''}
+  </p>
+  {#key form}
+    {#if plan.undoneBeside === 'failed'}
+      <ErrorSummary heading={m['plan.undo-failed']()} message={m['plan.also-not-undone']()} />
     {/if}
   {/key}
 
@@ -196,6 +219,16 @@
       />
     </section>
   {/each}
+
+  <!-- A task of a later week, done now (ADR-0002 §4, clarification). -->
+  {#if plan.weeks.length > 0}
+    <a
+      href={resolve('/households/[household]/plan/ahead', params)}
+      class="flex min-h-11 items-center self-start underline underline-offset-4"
+    >
+      {m['ahead.title']()}
+    </a>
+  {/if}
 
   <!-- To the tasks page's form, which starts on today, so on this week (ADR-0006 §3). -->
   {#if data.mayAddOneOffs}

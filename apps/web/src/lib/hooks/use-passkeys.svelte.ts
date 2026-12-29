@@ -17,6 +17,8 @@ export function usePasskeys() {
   let outcome = $state<
     'added' | 'not-added' | 'refused' | 'expired' | 'not-signed' | 'suspended' | null
   >(null);
+  /** Whether a passkey was used last, but not accepted: the server never says why. */
+  let notAccepted = $state(false);
   /** The change a passkey last didn't confirm, if it was one (ADR-0028 §3). */
   let failedChange = $state<string | null>(null);
   // Every failed attempt counts, so its error summary appears, and takes the focus, anew.
@@ -74,6 +76,7 @@ export function usePasskeys() {
     if (busy) return false;
     busy = true;
     outcome = null;
+    notAccepted = false;
     failedChange = null;
     try {
       const started = await post(`${path}/options`);
@@ -86,6 +89,7 @@ export function usePasskeys() {
       const finished = await post(path, { response: answerOf(credential) });
       if (finished.ok) return true;
       const { error } = (await finished.json()) as { error?: string };
+      notAccepted = error === 'failed';
       if (error !== 'suspended') throw new Error('Not accepted.');
       // The passkey was right, but its account can't be used (ADR-0018 §8, clarifications).
       outcome = 'suspended';
@@ -163,6 +167,9 @@ export function usePasskeys() {
     /** Whether adding a passkey needs a new confirmation: the last one is used up, or too old. */
     get confirmationUsed() {
       return outcome === 'added' || outcome === 'refused' || outcome === 'expired';
+    },
+    get notAccepted() {
+      return notAccepted;
     },
     get attempts() {
       return attempts;

@@ -1,9 +1,10 @@
-import { members, type Database } from '@householdr/db';
+import { awayPeriods, members, type Database } from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { completeOccurrence } from '../completions/complete-occurrence';
 import { addAdult } from '../households/add-adult';
 import type { HouseholdContext } from '../households/membership';
+import { closeDueOccurrences } from './closing';
 import { draftPlan } from './draft-plan';
 import { publishPlan } from './publish-plan';
 import { plannedHousehold, type PlannedHousehold } from './testing';
@@ -359,6 +360,68 @@ describe('the weeks after (ADR-0002 §2, ADR-0004 §4)', () => {
     );
   });
 
+  describe('when the household turns out to be away for the last week a floating one waited for (ADR-0005 §5)', () => {
+    const lastWeek = '2026-11-02';
+    const backWeek = '2026-11-09';
+    const waitedForAway = async (onMiss: string) => {
+      const h = await household();
+      // Monthly from 12 October: it floats over the weeks up to the one of 12 November.
+      await h.task('Fridge', 60, 'monthly', week1, onMiss);
+      for (const week of [week1, week2, '2026-10-26']) {
+        await h.oneOff('Paint', 300, week);
+        await drafted(h.scheduler, week);
+        await publishPlan(h.scheduler, { week });
+      }
+      h.clock.advance({ hours: 20 * 24 });
+      await h.away(lastWeek, '2026-11-08');
+      expect(await draftPlan(h.scheduler, { week: lastWeek })).toEqual({
+        ok: true,
+        planned: false,
+      });
+      return h;
+    };
+    const fridges = async (h: PlannedHousehold) =>
+      (await h.occurrences())
+        .filter(({ task }) => task === 'Fridge')
+        .map(({ date, status }) => [date, status]);
+
+    it('plans it in the first week with a plan, if it rolls over', async () => {
+      const h = await waitedForAway('roll over');
+      await h.oneOff('Paint', 300, backWeek);
+      await drafted(h.scheduler, backWeek);
+      expect(await fridges(h)).toEqual([['2026-10-12', 'open']]);
+    });
+
+    it('closes it as missed, if it lapses, also when that week is drafted again', async () => {
+      const h = await waitedForAway('lapse');
+      await h.oneOff('Paint', 300, backWeek);
+      await drafted(h.scheduler, backWeek);
+      expect(await fridges(h)).toEqual([['2026-10-12', 'open']]);
+      // Only once that week begins, as with any other.
+      h.clock.advance({ hours: 12 * 24 });
+      await closeDueOccurrences(h.scheduler);
+      expect(await fridges(h)).toEqual([['2026-10-12', 'missed']]);
+      await drafted(h.head, backWeek);
+      expect(await fridges(h)).toEqual([['2026-10-12', 'missed']]);
+    });
+
+    it('plans it in its last week after all, once the household is back early', async () => {
+      const h = await waitedForAway('lapse');
+      await h.oneOff('Paint', 300, backWeek);
+      await drafted(h.scheduler, backWeek);
+      await h.inIt((tx) => tx.update(awayPeriods).set({ lastDay: '2026-11-04' }));
+      await drafted(h.head, lastWeek);
+      const held = async (week: string) =>
+        (await h.plan(week))?.rows.some(({ task }) => task === 'Fridge');
+      expect([await held(lastWeek), await held(backWeek)]).toEqual([true, false]);
+      expect(await fridges(h)).toEqual([['2026-10-12', 'open']]);
+      // Not done there, it is missed as that week ends.
+      h.clock.advance({ hours: 12 * 24 });
+      await closeDueOccurrences(h.scheduler);
+      expect(await fridges(h)).toEqual([['2026-10-12', 'missed']]);
+    });
+  });
+
   it('places a floating occurrence once, and carries it on as the same occurrence', async () => {
     const h = await household();
     // Monthly from 8 October: it floats over the weeks up to the one of 8 November.
@@ -590,6 +653,20 @@ describe('viewPlan (ADR-0006 §2, ADR-0007 §5)', () => {
       expect(a.window.end.toString()).toBe('2026-10-19T00:00:00+02:00[Europe/Brussels]');
       expect(a.reason).toBe('lowest relative load');
     }
+  });
+
+  it('tells when the household’s next day begins, also as the clocks change', async () => {
+    const h = await household();
+    // Saturday 24 October 2026, 23:59 in Brussels, and a minute later: that Sunday has 25 hours.
+    h.clock.advance(h.clock.now().until(Temporal.Instant.from('2026-10-24T21:59:00Z')));
+    const nextDay = async () => {
+      const result = await viewPlan(h.adult);
+      if (!result.ok) throw new Error('Not shown');
+      return result.nextDay.toString();
+    };
+    expect(await nextDay()).toBe('2026-10-25T00:00:00+02:00[Europe/Brussels]');
+    h.clock.advance({ minutes: 1 });
+    expect(await nextDay()).toBe('2026-10-26T00:00:00+01:00[Europe/Brussels]');
   });
 
   it('tells heads who joined after a draft, until it is drafted again (ADR-0002 §1, clarification)', async () => {

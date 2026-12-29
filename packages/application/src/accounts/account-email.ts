@@ -15,10 +15,11 @@ async function queueRow(
   queue: JobQueue,
   accountId: string,
   kind: AccountEmailKind,
+  childId?: string,
 ) {
   const [email] = await tx
     .insert(accountEmails)
-    .values({ kind, accountId })
+    .values({ kind, accountId, childId })
     .returning({ id: accountEmails.id });
   if (!email) throw new Error('No account e-mail was written.');
   await queueJob(queue, tx, 'account-email', { id: email.id });
@@ -40,18 +41,33 @@ export async function queueAccountEmail(
   await queueRow(tx, queue, accountId, kind);
 }
 
+/** Writes a push of an account message to `accountId` inside `tx`, due at once (ADR-0014 §7). */
+export async function pushToAccount(
+  tx: Transaction,
+  clock: Clock,
+  accountId: string,
+  kind: AccountPushKind,
+) {
+  const at = new Date(clock.now().epochMilliseconds);
+  await tx.insert(accountPushes).values({ kind, accountId, at, pushAfter: at });
+}
+
+/** What guardians are told by e-mail and by push. */
+type GuardianMessage = Exclude<AccountPushKind, `take-over-${string}`>;
+
 /**
- * Tells guardian `accountId` inside `tx` that a child was removed from a household, or runs an account
- * of their own now: by e-mail, and by push, whatever they chose (ADR-0014 §2). Neither says which
- * child or household.
+ * Tells guardian `accountId` inside `tx` that a child was removed from a household, takes their
+ * account over or doesn't any more (ADR-0043 §4), or runs an account of their own now: by e-mail, and
+ * by push, whatever they chose (ADR-0014 §2). Neither says which child or household. `child` is only
+ * for what the e-mail says of a day.
  */
 export async function tellGuardian(
   tx: Transaction,
   { queue, clock }: { queue: JobQueue; clock: Clock },
   accountId: string,
-  kind: AccountPushKind,
+  kind: GuardianMessage,
+  child?: string,
 ) {
-  await queueRow(tx, queue, accountId, kind);
-  const at = new Date(clock.now().epochMilliseconds);
-  await tx.insert(accountPushes).values({ kind, accountId, at, pushAfter: at });
+  await queueRow(tx, queue, accountId, kind, child);
+  await pushToAccount(tx, clock, accountId, kind);
 }

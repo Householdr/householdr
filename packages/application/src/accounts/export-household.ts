@@ -78,6 +78,8 @@ const toNobody: ReadonlySet<ActivityAction> = new Set<ActivityAction>([
   'household.timeZone',
   'household.language',
   'household.country',
+  'household.planTimes',
+  'household.rebalance',
   'household.started',
   'away.added',
   'away.removed',

@@ -136,6 +136,11 @@ export function settableFlags(values: Partial<Record<FlagKey, boolean>> = {}): F
   return { isOn: (flag) => values[flag] ?? defaultFlags.isOn(flag) };
 }
 
+/** Flags at their defaults, with release flag `released` on for household `household` alone (ADR-0015 §3). */
+export const releasedFor = (household: string, released: FlagKey): Flags => ({
+  isOn: (flag, asked) => (flag === released ? asked === household : defaultFlags.isOn(flag)),
+});
+
 /**
  * The parental consents kept in household `householdId`, as stored (ADR-0010 §9): for tests of
  * what a page has kept, which can't read the database themselves (CODE-4).
@@ -225,7 +230,7 @@ export const areaNamesByLanguage: Record<'en' | 'nl', Record<CatalogueArea, stri
     bathroom: 'Badkamer',
     'living-spaces': 'Leefruimtes',
     bedrooms: 'Slaapkamers',
-    laundry: 'Was en strijk',
+    laundry: 'Was',
     waste: 'Afval',
     outdoor: 'Buiten',
     pets: 'Huisdieren',

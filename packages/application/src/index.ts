@@ -91,6 +91,12 @@ export type { ProfileProblem } from './households/profile-fields';
 export { memberToRemove, removeMember } from './households/remove-member';
 export { name as nameField } from './households/name';
 export {
+  changePlanSettings,
+  planSettings,
+  type PlanSettings,
+  type PlanSettingsField,
+} from './households/plan-settings';
+export {
   changeHouseholdSettings,
   householdSettings,
   type HouseholdSettings,
@@ -141,6 +147,7 @@ export {
 } from './households/membership';
 export { approveCompletion, setApproval } from './completions/approval';
 export { viewApprovals } from './completions/view-approvals';
+export { completeAhead, viewAhead } from './completions/complete-ahead';
 export { completeOccurrence } from './completions/complete-occurrence';
 export { undoCompletion } from './completions/undo-completion';
 export { livesAlone } from './households/household-of-one';
@@ -174,10 +181,19 @@ export { recoveryWait, recoveryWaitTime, type RecoveryWaits } from './accounts/r
 export { accountNamed, isAccountNamed } from './accounts/named-account';
 export { accountOf, canForGuarded, canForOwnAccount } from './accounts/account';
 export {
+  agesTooHigh,
   endGuardianship,
   guardiansOf,
   lockHouseholdsOf,
   mayTakeOver,
+  openTakeOver,
+  sawTakeOverEnd,
+  takeOverDay,
+  takeOverEnded,
+  takeOverStarted,
+  takeOverTime,
+  type AgeAsked,
+  type OpenTakeOver,
   type TakingOver,
 } from './accounts/take-over';
 export {
@@ -260,9 +276,10 @@ export {
   queueDueAccountPushes,
   type PreparedAccountPush,
 } from './notifications/account-push';
-export { tellGuardian } from './accounts/account-email';
+export { pushToAccount, tellGuardian } from './accounts/account-email';
 export type { PushDeliveryContext } from './notifications/push-context';
 export { queueDueReminders } from './notifications/reminders';
+export { writeDueOverviews } from './notifications/daily-overview';
 export type { SummarisedTask, WeekSummary } from './notifications/week-summary';
 export {
   devicePushEndpoints,
@@ -270,6 +287,8 @@ export {
   savePushSubscription,
 } from './notifications/push-subscriptions';
 export { isChildAnywhere } from './calendar/child-account';
+export { ownTasks, type OwnTask } from './plans/own-tasks';
+export { markOwnTask, unmarkOwnTask } from './completions/mark-own-task';
 export { calendarTokenHash, ownCalendar, type CalendarEntry } from './calendar/own-calendar';
 export { closeDueOccurrences } from './plans/closing';
 export { draftPlan } from './plans/draft-plan';
@@ -332,7 +351,7 @@ export type {
   StartChoice,
   UnassignedCause,
 } from '@householdr/domain';
-export { defaultFlags, flagValues } from './flags/values';
+export { defaultFlags, flagsFor, flagValues } from './flags/values';
 export { logQueueErrors } from './queue-errors';
 // The apps open the database and the job queue here, to put them into their contexts (ADR-0023 §4);
 // only use cases and `auth` query the one and queue jobs on the other.

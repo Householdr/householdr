@@ -327,11 +327,13 @@ describe('answerHeadProposal (ADR-0010 §3, clarification)', () => {
 
   it('changes nothing when they decline, and tells nobody', async () => {
     const { h, alex, proposal } = await proposed();
-    const before = await h.inIt((tx) => tx.select().from(notifications));
+    const before = await h.inIt((tx) => tx.select().from(notifications).orderBy(notifications.id));
     expect(await answerHeadProposal(alex, { proposal, answer: 'decline' })).toEqual({ ok: true });
     expect(await roles(h)).toEqual({ Robin: 'head', Alex: 'adult', Sam: 'adult' });
     expect(await proposals(h)).toEqual([]);
-    expect(await h.inIt((tx) => tx.select().from(notifications))).toEqual(before);
+    expect(await h.inIt((tx) => tx.select().from(notifications).orderBy(notifications.id))).toEqual(
+      before,
+    );
     expect(await h.inIt((tx) => tx.select().from(activityLog))).toEqual([]);
   });
 
@@ -422,7 +424,7 @@ describe('a proposal that no longer holds (ADR-0010 §3, clarification)', () => 
 describe('stepDown (ADR-0018 §4, clarification)', () => {
   it('makes them an adult at once while another head remains, and isn’t logged', async () => {
     const { h } = await twoHeads();
-    const before = await h.inIt((tx) => tx.select().from(activityLog));
+    const before = await h.inIt((tx) => tx.select().from(activityLog).orderBy(activityLog.id));
     expect(await stepDownOptions(recently(h.head))).toMatchObject({
       expected: 'at once',
       successors: [],
@@ -434,7 +436,9 @@ describe('stepDown (ADR-0018 §4, clarification)', () => {
       waits: false,
     });
     expect(await roles(h)).toEqual({ Robin: 'adult', Alex: 'head', Sam: 'adult' });
-    expect(await h.inIt((tx) => tx.select().from(activityLog))).toEqual(before);
+    expect(await h.inIt((tx) => tx.select().from(activityLog).orderBy(activityLog.id))).toEqual(
+      before,
+    );
   });
 
   it('waits, for the last head, until the successor they ask accepts', async () => {

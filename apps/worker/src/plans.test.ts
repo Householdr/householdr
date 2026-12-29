@@ -2,6 +2,7 @@ import {
   addAbsence,
   addAdult,
   addTask,
+  closeDueOccurrences,
   completeOccurrence,
   createHousehold,
   draftPlan,
@@ -133,8 +134,7 @@ describe('the plans’ jobs (ADR-0006 §2, ADR-0008 §10)', () => {
       mailer: recordingMailer(),
       push: null,
       origin: 'https://householdr.example.org',
-      // The reminders of the same tick would fail for the same households, and say so instead.
-      flags: settableFlags({ reminders: false }),
+      flags: settableFlags(),
     });
     try {
       await queue.drain('plan-tick');
@@ -143,10 +143,16 @@ describe('the plans’ jobs (ADR-0006 §2, ADR-0008 §10)', () => {
       await queue.drain('plan-draft');
       expect(await nextWeek(three.head)).toBe('draft');
       const failed = (await queue.findJobs('plan-tick')).filter(({ state }) => state === 'failed');
-      // The job keeps no more than that it failed; the log says how many households did.
+      // The job keeps no more than that it failed. The log names each household whose plans did, and
+      // says how many the tick's last part, the daily overviews, failed for: the same.
       expect(failed.map(({ output }) => output)).toContainEqual({ name: 'JobFailed' });
-      expect(written.mock.calls.map(([line]) => String(line))).toContainEqual(
-        expect.stringMatching(/"message":"plan-steps\.failed: 2 of .*"event":"job\.failed"/),
+      const lines = written.mock.calls.map(([line]) => String(line));
+      const plansFailed = lines.filter((line) => line.includes('"event":"plan-steps.failed"'));
+      for (const { householdId } of [one, two]) {
+        expect(plansFailed).toContainEqual(expect.stringContaining(householdId));
+      }
+      expect(lines).toContainEqual(
+        expect.stringMatching(/"message":"overviews\.failed: 2 of .*"event":"job\.failed"/),
       );
     } finally {
       written.mockRestore();
@@ -194,11 +200,14 @@ describe('the plans’ jobs (ADR-0006 §2, ADR-0008 §10)', () => {
     // Monday 19 October in Brussels: week 2 has begun.
     clock.advance({ hours: 2 * 24 });
     const job = { household: householdId, week: '2026-10-19' };
-    const complete = () => completeOccurrence(head, { occurrence: vacuum.occurrence });
-    // Still open, though no plan of this week has it.
-    expect(await complete()).toEqual({ ok: false, error: 'not-this-week' });
+    // No plan of this week has it.
+    expect(await completeOccurrence(head, { occurrence: vacuum.occurrence })).toEqual({
+      ok: false,
+      error: 'week-over',
+    });
     await closeScheduledOccurrences({ ...test.context, clock }, job);
-    expect(await complete()).toEqual({ ok: false, error: 'closed' });
+    // The job closed it, so nothing is left to close.
+    expect(await closeDueOccurrences(scheduler)).toEqual({ ok: true, closed: 0 });
   });
 
   it('settle a week from the tick once it is over', async () => {

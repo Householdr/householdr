@@ -28,9 +28,11 @@ import {
   keepReferrer,
   localise,
 } from './hooks.server';
+import * as currentFlags from './lib/server/current-flags';
 import { securityHeaders } from './security';
 
 let test: Awaited<ReturnType<typeof testSignInContext>>;
+vi.mock('./lib/server/current-flags', { spy: true });
 vi.mock('./lib/server/auth', async (original) => ({
   ...(await original<object>()),
   authContext: () => Promise.resolve(test.context),
@@ -40,7 +42,7 @@ beforeAll(async () => {
 });
 afterAll(() => test.close());
 
-const page = '<html lang="%paraglide.lang%"></html>';
+const page = '<html lang="%paraglide.lang%" data-theme="%householdr.theme%"></html>';
 
 /**
  * Runs `work` with the clock far on, given that day in UTC: later than today, the day the database
@@ -129,6 +131,27 @@ describe('the start of the server', () => {
   });
 });
 
+describe('the theme of a page (ADR-0011 §3)', () => {
+  const themeOf = async (kept: string | undefined, on = true) => {
+    const locals = { flags: { 'choose-theme': on }, session: null };
+    const cookies: Record<string, string> = kept ? { '__Host-householdr.theme': kept } : {};
+    const response = await respond(localise, {}, locals, cookies);
+    return /data-theme="([^"]*)"/.exec(await response.text())?.[1];
+  };
+
+  it('is the one chosen on this browser, or the device’s own', async () => {
+    expect(await themeOf('dark')).toBe('dark');
+    expect(await themeOf('light')).toBe('light');
+    expect(await themeOf(undefined)).toBe('system');
+    // Never what else a cookie says, which would be in the page (SEC-4).
+    expect(await themeOf('"><b>')).toBe('system');
+  });
+
+  it('is the device’s own while the flag is off (CODE-20)', async () => {
+    expect(await themeOf('dark', false)).toBe('system');
+  });
+});
+
 describe('the language of a page (ADR-0016 §1)', () => {
   const dutch = { 'accept-language': 'nl-BE,nl;q=0.9' };
   const chosen = (language: string) => ({ '__Host-householdr.language': language });
@@ -141,7 +164,7 @@ describe('the language of a page (ADR-0016 §1)', () => {
   ) => {
     const flags = { 'choose-language': true };
     const response = await respond(localise, headers, { flags, session: null, ...locals }, cookies);
-    return /lang="(.*)"/.exec(await response.text())?.[1];
+    return /lang="([^"]*)"/.exec(await response.text())?.[1];
   };
 
   it('is English for everyone while the flag is off, whatever they chose (CODE-20)', async () => {
@@ -229,6 +252,8 @@ describe('the security headers (ADR-0017 §4)', () => {
       '/change-email',
       '/approve-device/[code]',
       '/approve-device',
+      '/stop-take-over/[token]',
+      '/stop-take-over',
       '/calendar/[token].ics',
     ]) {
       const headers = (await respond(keepReferrer, {}, {}, {}, route)).headers;
@@ -248,14 +273,27 @@ describe('the flags of a request (ADR-0015 §3)', () => {
     expect(locals.flags).toEqual({
       'children-accounts': false,
       'child-approval': false,
-      'offline-completions': false,
       'live-updates': true,
       'calendar-address': false,
+      'access-keys': false,
       'choose-language': false,
+      'choose-theme': false,
+      'plan-settings': false,
       'push-notifications': true,
       'morning-email': true,
       reminders: true,
     });
+  });
+
+  it('are those of the household in the address', async () => {
+    const asked = vi.spyOn(currentFlags, 'currentFlags');
+    await respond(flag, {}, {}, {}, '/households/[household]/plan', { household: 'ash-lane' });
+    await respond(flag, {}, {}, {}, '/households/[household]/plan', { household: 'ASH-LANE' });
+    await respond(flag, {}, {}, {}, '/account');
+    expect(asked.mock.calls.map(([, household]) => household)).toEqual([
+      ...['ash-lane', 'ash-lane'],
+      undefined,
+    ]);
   });
 
   it('can be forced by a test, in the test build (ADR-0015 §10)', async () => {
@@ -264,10 +302,12 @@ describe('the flags of a request (ADR-0015 §3)', () => {
     expect(locals.flags).toEqual({
       'children-accounts': false,
       'child-approval': false,
-      'offline-completions': false,
       'live-updates': true,
       'calendar-address': false,
+      'access-keys': false,
       'choose-language': false,
+      'choose-theme': false,
+      'plan-settings': false,
       'push-notifications': true,
       'morning-email': true,
       reminders: false,
@@ -372,9 +412,14 @@ describe('who a request is signed in as (ADR-0010 §6)', () => {
     expect(locals.session).toBeNull();
   });
 
-  it('is no one at the address of a calendar, whose cookie isn’t read there (ADR-0041)', async () => {
+  it.each([
+    ['the address of a calendar (ADR-0041)', '/calendar/[token].ics'],
+    ['the API (ADR-0025 §4)', '/api/v1/tasks'],
+    ['the API’s way to mark one done', '/api/v1/tasks/[id]/done'],
+    ['the MCP server (ADR-0026 §2)', '/mcp'],
+  ])('is no one at %s, where the cookie isn’t read', async (_, id) => {
     const reads = vi.fn(() => 'sent');
-    const route = { id: '/calendar/[token].ics' };
+    const route = { id };
     const locals = { session: undefined } as unknown as App.Locals;
     const event = { locals, route, cookies: { get: reads } } as unknown as RequestEvent;
     await authenticate({ event, resolve: () => Promise.resolve(new Response()) });
@@ -542,8 +587,13 @@ describe('the guard (ADR-0017 §2)', () => {
       '/guardian-invitation',
       '/health',
       '/calendar/[token].ics',
+      '/api/v1/tasks',
+      '/api/v1/tasks/[id]/done',
+      '/mcp',
       '/unsubscribe/[token]',
       '/unsubscribe',
+      '/stop-take-over/[token]',
+      '/stop-take-over',
       '/.well-known/security.txt',
     ];
     // Every folder of the routes with a page or an endpoint, so a new one is asked for too.
@@ -720,7 +770,7 @@ describe('the log of a failed request (SEC-3, CODE-3)', () => {
     const url = new URL('https://householdr.example.org/reset-password/a-link?next=somewhere');
     const event = {
       url,
-      request: new Request(url, { method: 'POST' }),
+      request: new Request(url, { method: 'POST', headers: { authorization: 'Bearer a-key' } }),
       route: { id: '/reset-password/[token]' },
       params: { token: 'a-link' },
     } as unknown as RequestEvent;
@@ -730,7 +780,7 @@ describe('the log of a failed request (SEC-3, CODE-3)', () => {
     return { answer, lines };
   }
 
-  it('names the method, the route and a failed query’s cause, without its values or the address', async () => {
+  it('names the method, the route and a failed query’s cause, without its values, the address or a key', async () => {
     const error: unknown = await membership(test.context, 'Robin', crypto.randomUUID()).catch(
       (thrown: unknown) => thrown,
     );
@@ -746,7 +796,7 @@ describe('the log of a failed request (SEC-3, CODE-3)', () => {
       message: expect.stringMatching(/^Failed query: /) as string,
       code: '22P02',
     });
-    expect(lines[0]).not.toMatch(/Robin|a-link|somewhere/);
+    expect(lines[0]).not.toMatch(/Robin|a-link|somewhere|a-key/);
   });
 
   it('leaves the answer to the visitor as it is', async () => {

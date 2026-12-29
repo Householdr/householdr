@@ -80,7 +80,10 @@ const mia = (...guardians: Session[]) =>
   managedTestAccount(context.db, { guardians: guardians.map(({ accountId }) => accountId) });
 
 const correct = actions.default;
-const page = { name: 'Mia', birthDate: '2014-03-02', others: false, asked: false, confirm: false };
+const page = {
+  ...{ name: 'Mia', birthDate: '2014-03-02' },
+  ...{ others: false, asked: false, confirm: false, takingOver: false },
+};
 const input = { birthDate: '2013-03-02' };
 
 describe('the birth date of a child’s account', () => {
@@ -126,6 +129,20 @@ describe('the birth date of a child’s account', () => {
     expect(await given(correct, alone, theirs, input)).toBe('/children');
     later = 11;
     expect(await given(load, robin, child)).toEqual({ ...page, confirm: true });
+    expect(await given(correct, robin, child, input)).toBe(`/children/${child}/birth-date`);
+    expect(await given(load, robin, child)).toMatchObject({ birthDate: '2014-03-02' });
+  });
+
+  it('stays as it is while the child takes the account over (ADR-0043 §5)', async () => {
+    const robin = await adult();
+    const child = await mia(robin);
+    await context.db.$client.query(
+      `insert into auth.take_overs (account_id, email, started_at)
+       values ($1, 'mia@example.org', now())`,
+      [child],
+    );
+    expect(await given(load, robin, child)).toEqual({ ...page, takingOver: true });
+    // The page has no form then; one that was still open goes there.
     expect(await given(correct, robin, child, input)).toBe(`/children/${child}/birth-date`);
     expect(await given(load, robin, child)).toMatchObject({ birthDate: '2014-03-02' });
   });

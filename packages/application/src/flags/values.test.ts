@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { settableFlags } from '../testing';
 import { safeDefault } from './flag';
 import { flags, type FlagKey } from './registry';
-import { defaultFlags, flagValues } from './values';
+import { defaultFlags, flagsFor, flagValues } from './values';
 
 // Flags at their defaults and as evaluated per request (ADR-0015 §3, §4).
 
@@ -11,6 +11,15 @@ const keys = Object.keys(flags) as FlagKey[];
 describe('defaultFlags', () => {
   it('gives every flag its safe default, as on an instance without Flipt', () => {
     for (const key of keys) expect(defaultFlags.isOn(key)).toBe(safeDefault(flags[key]));
+  });
+});
+
+describe('flagsFor', () => {
+  it('asks every flag for the household', () => {
+    const flags = flagsFor({ isOn: (_flag, household) => household === 'ash-lane' }, 'ash-lane');
+    expect(Object.values(flagValues(flags)).every(Boolean)).toBe(true);
+    const others = flagsFor({ isOn: (_flag, household) => household === 'ash-lane' }, 'elm-street');
+    expect(Object.values(flagValues(others)).some(Boolean)).toBe(false);
   });
 });
 

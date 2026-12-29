@@ -15,7 +15,6 @@ import { unfold } from './plan';
 // clarification).
 
 const flags = {
-  'offline-completions': true,
   'children-accounts': true,
 };
 
@@ -328,7 +327,7 @@ for (const javaScriptEnabled of [true, false]) {
   });
 }
 
-test('someone who turned 18 reads that the others can open their account there until it has an address', async ({
+test('someone who turned 18 reads that the others can open their account there until it is their own', async ({
   page,
   context,
   baseURL,
@@ -350,7 +349,7 @@ test('someone who turned 18 reads that the others can open their account there u
   await accounts.makeGrownAdults(id);
   await theirs.goto('/security');
   await expect(theirs.getByRole('region', { name: 'Make this account your own' })).toContainText(
-    'They can open your account here until you confirm that address.',
+    'They can open your account here until it’s your own.',
   );
   await expect(theirs.getByText('you need a passkey to sign in again')).toBeVisible();
   await expectAccessible(theirs, 'the security page at 18, on a shared tablet');

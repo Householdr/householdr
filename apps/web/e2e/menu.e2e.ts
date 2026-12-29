@@ -1,10 +1,8 @@
 import type { testAccounts, TestAccount } from '@householdr/auth/testing';
 import type { Page } from '@playwright/test';
-import { expect, expectAccessible, forceFlags, lowLinks, signIn, test } from './fixtures';
+import { expect, expectAccessible, lowLinks, signIn, test } from './fixtures';
 
 // The menu of a household's pages (ADR-0011 §2, clarification).
-
-const flags = { 'offline-completions': true };
 
 const menuOn = (page: Page) => page.getByRole('navigation', { name: /^(Main menu|Hoofdmenu)$/ });
 
@@ -42,10 +40,6 @@ const boxOf = async (page: Page) => {
   if (!box) throw new Error('No menu');
   return { ...box, end: box.x + box.width, bottom: box.y + box.height };
 };
-
-test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, flags);
-});
 
 for (const javaScriptEnabled of [true, false]) {
   test.describe(javaScriptEnabled ? 'with JavaScript' : 'without JavaScript (CODE-13)', () => {

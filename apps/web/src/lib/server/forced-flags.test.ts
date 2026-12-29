@@ -5,10 +5,12 @@ describe('withForcedFlags (ADR-0015 §10)', () => {
   const values = {
     'children-accounts': false,
     'child-approval': false,
-    'offline-completions': false,
     'live-updates': true,
     'calendar-address': false,
+    'access-keys': false,
     'choose-language': false,
+    'choose-theme': false,
+    'plan-settings': false,
     'push-notifications': true,
     'morning-email': true,
     reminders: true,

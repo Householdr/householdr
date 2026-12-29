@@ -79,6 +79,11 @@ touches it, and how people exercise their rights.
   > like the other, and lasts as long as they can: **90 days**. The names it lets the sign-in page show
   > are read on the server each time, never kept on the device. With a session is kept whether it was
   > **opened by a tap**, as that says a guardian's approval no longer counts there.
+
+  > **Clarification (2026-12-28):** someone who chooses **light or dark** themselves
+  > ([ADR-0011](0011-accessibility-and-responsive-baseline.md) §3, clarification) gets one more. It
+  > holds only that word, for **a year** from choosing it, and goes once they follow the device
+  > again. Nothing about it is stored with their account.
 - **Data stays in the EU/EEA.** The hosting ADR picks a provider within that constraint.
 
 ### 2. What is stored, why, and on what basis
@@ -354,6 +359,12 @@ touches it, and how people exercise their rights.
 > ([ADR-0041](0041-your-own-tasks-in-your-calendar.md) §2) is account data on the basis of the contract
 > (b): only its token's hash and the day it was made. It is kept until the address ends, and *Download
 > my data* says since when there is one.
+
+> **Clarification (2026-12-28):** the **access keys** someone makes for their own tools
+> ([ADR-0025](0025-public-api-and-connected-apps.md) §2) are account data on the basis of the contract
+> (b): each key's hash, its name, whether it may mark tasks done, and the day it was made. With a key go the
+> devices on which the notice about it was seen. It is all kept until the key ends, a year after it was made
+> at the latest. How often a key is used is counted for an hour, as other limits are.
 
 > **Clarification (2026-12-28):** for the **weekly summary**
 > ([ADR-0014](0014-notifications-and-reminders.md) §2, clarification), the **notification

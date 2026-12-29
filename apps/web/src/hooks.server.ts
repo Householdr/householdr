@@ -19,6 +19,7 @@ import { dividingRoutes } from './lib/server/dividing-routes';
 import { pageLanguage } from './lib/server/language';
 import { openRoutes } from './lib/server/open-routes';
 import { reportContact } from './lib/server/report-contact';
+import { themeOf } from './lib/server/theme';
 import { securityHeaders } from './security';
 
 /**
@@ -57,6 +58,8 @@ const tokenLinkPages = new Set([
   '/guardian-invitation',
   '/unsubscribe/[token]',
   '/unsubscribe',
+  '/stop-take-over/[token]',
+  '/stop-take-over',
   '/change-email/[token]',
   '/change-email',
   '/approve-device/[code]',
@@ -79,22 +82,38 @@ export const keepReferrer: Handle = async ({ event, resolve }) => {
 /**
  * Each request renders in its language, which the page's `lang` attribute names (ADR-0008 §6). It
  * depends on the account and the flags, so Paraglide is told by a cookie of its own, on a request
- * only it sees.
+ * only it sees. The page also names its theme, so it is drawn in it from the start (ADR-0011 §3).
  */
 export const localise: Handle = ({ event, resolve }) => {
   const headers = { cookie: `${cookieName}=${pageLanguage(event)}` };
   return paraglideMiddleware(new Request(event.url, { headers }), ({ locale }) =>
     resolve(event, {
-      transformPageChunk: ({ html }) => html.replace('%paraglide.lang%', locale),
+      transformPageChunk: ({ html }) =>
+        html.replace('%paraglide.lang%', locale).replace('%householdr.theme%', themeOf(event)),
     }),
   );
 };
 
-/** Every flag is evaluated once per request, on the server (ADR-0015 §3). */
+/**
+ * Every flag is evaluated once per request, on the server, for the household its address names
+ * (ADR-0015 §3). The guard also takes an ID in capitals, which Flipt would take for another
+ * household's. Whoever isn't in the household is stopped by the guard, before a page is made.
+ */
 export const flag: Handle = ({ event, resolve }) => {
-  event.locals.flags = currentFlags(event.cookies);
+  event.locals.flags = currentFlags(event.cookies, event.params.household?.toLowerCase());
   return resolve(event);
 };
+
+/**
+ * The routes that never look at a session: a calendar's address is for whoever has it (ADR-0041), and
+ * the API's and the MCP server's take an access key, never cookies (ADR-0025 §4, ADR-0026 §2).
+ */
+const withoutSession = new Set([
+  '/calendar/[token].ics',
+  '/api/v1/tasks',
+  '/api/v1/tasks/[id]/done',
+  '/mcp',
+]);
 
 /** Who the request is signed in as now, from its session cookie. */
 const signedInAs = async ({ cookies, request }: RequestEvent) => {
@@ -119,11 +138,11 @@ const complete = (request: Request) =>
  * Who the request is signed in as, from its session cookie (ADR-0010 §6, ADR-0023 §2,
  * clarification). Only a request with the cookie needs the database. One with a body, such as a
  * form, waits for it once signed in, so that who is asking is looked up when the request is complete.
- * A calendar's address is for whoever has it: nothing there looks at a session (ADR-0041).
+ * What works without signing in looks at no session either.
  */
 export const authenticate: Handle = async ({ event, resolve }) => {
   event.locals.session = null;
-  const own = event.route.id !== '/calendar/[token].ics';
+  const own = !withoutSession.has(event.route.id ?? '');
   if (own && event.cookies.get(sessionCookie) !== undefined) {
     event.locals.session = await signedInAs(event);
     if (event.locals.session && event.request.body) {

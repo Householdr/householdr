@@ -1,6 +1,12 @@
 import { buildDataExport, createHousehold, type JobQueue } from '@householdr/application';
 import { currentSession, signInWithPassword } from '@householdr/auth';
-import { createTestAccount, testSignInContext, startTestQueue } from '@householdr/auth/testing';
+import { managedTestAccount } from '@householdr/application/testing';
+import {
+  createTestAccount,
+  startTestQueue,
+  testSessionOf,
+  testSignInContext,
+} from '@householdr/auth/testing';
 import { isActionFailure, isHttpError, isRedirect } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { actions, load } from './+page.server';
@@ -12,7 +18,7 @@ import { GET } from './export/+server';
 let test: Awaited<ReturnType<typeof testSignInContext>>;
 let queue: JobQueue;
 vi.mock('#lib/server/auth.js', () => ({
-  authContext: () => Promise.resolve({ ...test.context, queue }),
+  authContext: () => Promise.resolve({ ...test.context, queue, terms: null }),
 }));
 beforeAll(async () => {
   test = await testSignInContext();
@@ -55,10 +61,13 @@ const outcome = async <T>(work: () => Promise<T>) => {
   }
 };
 
-const opened = (locals: object, search = '') => {
+const opened = (locals: object, search = '', kept: Record<string, string> = {}) => {
   const url = new URL(`https://householdr.example.org/account${search}`);
+  const cookies = { get: (name: string) => kept[name] };
   return outcome(() =>
-    load({ locals: { flags: {}, ...locals }, url } as unknown as Parameters<typeof load>[0]),
+    load({ cookies, locals: { flags: {}, ...locals }, url } as unknown as Parameters<
+      typeof load
+    >[0]),
   );
 };
 
@@ -70,6 +79,52 @@ const named = (locals: object, fields: Record<string, string>) => {
     actions.name({ locals, request } as unknown as Parameters<typeof actions.name>[0]),
   );
 };
+
+describe('light or dark (ADR-0011 §3)', () => {
+  const offered = { 'choose-theme': true };
+  const name = '__Host-householdr.theme';
+  const options = { path: '/', httpOnly: true, secure: true, sameSite: 'lax', maxAge: 31_536_000 };
+  const choose = async (locals: object, theme: string) => {
+    const body = new FormData();
+    body.set('theme', theme);
+    const request = new Request('https://householdr.example.org/account', { method: 'POST', body });
+    const cookies = { set: vi.fn(), delete: vi.fn() };
+    const event = { cookies, locals, request };
+    const result = await outcome(() =>
+      actions.theme(event as unknown as Parameters<typeof actions.theme>[0]),
+    );
+    return { result, cookies };
+  };
+
+  it('is kept for this browser, and shown on the page that comes anew', async () => {
+    const { session } = await signedIn();
+    const locals = { flags: offered, session };
+    expect(await opened(locals)).toMatchObject({ theme: 'system', themeSaved: false });
+    const dark = await choose(locals, 'dark');
+    expect(dark.result).toBe('/account?theme=saved');
+    expect(dark.cookies.set).toHaveBeenCalledExactlyOnceWith(name, 'dark', options);
+    expect(await opened(locals, '?theme=saved', { [name]: 'dark' })).toMatchObject({
+      theme: 'dark',
+      themeSaved: true,
+    });
+    // Following the device keeps nothing.
+    const system = await choose(locals, 'system');
+    expect(system.result).toBe('/account?theme=saved');
+    expect(system.cookies.set).not.toHaveBeenCalled();
+    expect(system.cookies.delete).toHaveBeenCalledExactlyOnceWith(name, options);
+  });
+
+  it('is one of the three, for someone signed in, while the flag is on (CODE-20)', async () => {
+    const { session } = await signedIn();
+    const refused = [
+      await choose({ flags: offered, session }, 'pink'),
+      await choose({ flags: {}, session }, 'dark'),
+      await choose({ flags: offered, session: null }, 'dark'),
+    ];
+    expect(refused.map(({ result }) => result)).toEqual([400, 404, '/sign-in']);
+    for (const { cookies } of refused) expect(cookies.set).not.toHaveBeenCalled();
+  });
+});
 
 describe('the language and country (ADR-0016 §2)', () => {
   const offered = { 'choose-language': true };
@@ -139,32 +194,50 @@ describe('the account page (ADR-0012 §6)', () => {
       details: { name: 'Robin', email, version: 1 },
       culture: null,
       cultureSaved: false,
+      theme: null,
+      themeSaved: false,
       dataExport: { state: 'none', confirm: false },
       calendar: null,
       waitDays: null,
       formerHouseholds: [],
+      mayStart: true,
       privacy: null,
+      accessibility: null,
     });
     expect(await named(locals, { name: 'Robin Peeters', version: '1' })).toEqual({ saved: true });
     expect(await opened(locals)).toEqual({
       details: { name: 'Robin Peeters', email, version: 2 },
       culture: null,
       cultureSaved: false,
+      theme: null,
+      themeSaved: false,
       dataExport: { state: 'none', confirm: false },
       calendar: null,
       waitDays: null,
       formerHouseholds: [],
+      mayStart: true,
       privacy: null,
+      accessibility: null,
     });
   });
 
-  it('links to the instance’s privacy policy, where it has one (ADR-0021 §5, clarification)', async () => {
+  it('links to the instance’s privacy policy and accessibility statement, where it has them (ADR-0011 §9, ADR-0021 §5, clarification)', async () => {
     const { session } = await signedIn();
     vi.stubEnv('PRIVACY_URL', 'https://householdr.example.org/privacy');
+    vi.stubEnv('ACCESSIBILITY_URL', 'https://householdr.example.org/accessibility');
     expect(await opened({ session })).toMatchObject({
       privacy: 'https://householdr.example.org/privacy',
+      accessibility: 'https://householdr.example.org/accessibility',
     });
     vi.unstubAllEnvs();
+  });
+
+  it('links to starting a household, not for a child (ADR-0010 §1)', async () => {
+    const { db, auth } = test.context;
+    const { session } = await signedIn();
+    expect(await opened({ session })).toMatchObject({ mayStart: true });
+    const child = await testSessionOf(auth, await managedTestAccount(db));
+    expect(await opened({ session: child.session })).toMatchObject({ mayStart: false });
   });
 
   it('keeps what was typed when the name is refused', async () => {

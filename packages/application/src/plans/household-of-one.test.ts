@@ -1,4 +1,5 @@
 import {
+  assignments,
   ledgerEntries,
   members,
   notifications,
@@ -7,7 +8,7 @@ import {
   unavailabilities,
   type Database,
 } from '@householdr/db';
-import { testDatabase } from '@householdr/db/testing';
+import { idleQueue, testDatabase } from '@householdr/db/testing';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { addAbsence } from '../availability/absences';
@@ -18,9 +19,12 @@ import { leaveHousehold } from '../households/leave';
 import { startHousehold } from '../households/start-household';
 import { balancesOf } from '../ledger/balances';
 import { settlePlanWeek } from '../ledger/settle-plan-week';
-import { remindersOf } from '../notifications/reminders';
+import { queueDueReminders, remindersOf } from '../notifications/reminders';
+import { addTask } from '../tasks/add-task';
 import { listTasks } from '../tasks/list-tasks';
+import { recordingLogger, settableFlags } from '../testing';
 import { draftPlan } from './draft-plan';
+import { moveAssignment } from './move-assignment';
 import { publishPlan } from './publish-plan';
 import { plannedHousehold } from './testing';
 import { viewPlan } from './view-plan';
@@ -113,6 +117,23 @@ const binsOnMonday = async (h: Household) => {
 };
 
 describe('what counts for the only member (ADR-0036 §2)', () => {
+  it('leaves nothing with nobody: what a head took away before is theirs', async () => {
+    const h = await household();
+    await h.task('Vacuum', 30, 'weekly', '2026-10-14');
+    await drafted(h, week1);
+    const nobody = async () => {
+      const [row] = await h.inIt((tx) => tx.query.assignments.findMany());
+      if (!row) throw new Error('No vacuuming');
+      return moveAssignment(h.head, { assignment: row.id, version: row.version, member: null });
+    };
+    expect(await nobody()).toEqual({ ok: true });
+    expect(await h.whose(week1)).toEqual([['Vacuum', '2026-10-14', 'unassigned by head']]);
+    await h.inIt((tx) => tx.delete(members).where(eq(members.id, h.alex)));
+    expect(await draftPlan(h.head, { week: week1 })).toMatchObject({ ok: true });
+    expect(await h.whose(week1)).toEqual([['Vacuum', '2026-10-14', 'Robin']]);
+    expect(await nobody()).toEqual({ ok: false, error: 'not-movable' });
+  });
+
   it('gives them every task, whatever their share and who may do it', async () => {
     const h = await alone();
     const vacuum = await h.task('Vacuum', 30, 'weekly', '2026-10-12');
@@ -203,6 +224,74 @@ describe('what counts for the only member (ADR-0036 §2)', () => {
     const done = await completeOccurrence(robin, { occurrence: own?.occurrence });
     expect(done).toMatchObject({ ok: true });
     expect((await seen()).own).toMatchObject([{ completion: { doers: [{ id: h.robin }] } }]);
+  });
+
+  it('reminds whoever is left of what nobody had, and nobody while there are two', async () => {
+    const reminded = async (left: boolean) => {
+      const h = await household();
+      await binsAtNight(h);
+      const [bins] = await h.inIt((tx) => tx.select({ id: tasks.id }).from(tasks));
+      if (!bins) throw new Error('No bins');
+      await neverFor(h, bins.id, h.robin);
+      await neverFor(h, bins.id, h.alex);
+      await published(h, week1);
+      if (left) {
+        expect(await leaveHousehold(h.adult, { shownAs: 'name' })).toMatchObject({ ok: true });
+      }
+      expect(await h.whose(week1)).toEqual([['Bins', '2026-10-12', 'nobody eligible']]);
+      h.on('2026-10-12');
+      h.clock.advance({ hours: 8 });
+      await queueDueReminders({
+        ...{ db, clock: h.clock, flags: settableFlags({ reminders: true }) },
+        ...{ pushOffered: false, queue: idleQueue, logger: recordingLogger() },
+      });
+      return h.inIt((tx) =>
+        tx
+          .select({ member: members.name })
+          .from(notifications)
+          .innerJoin(members, eq(members.id, notifications.memberId))
+          .where(eq(notifications.kind, 'reminder.due')),
+      );
+    };
+    expect(await reminded(true)).toEqual([{ member: 'Robin' }]);
+    expect(await reminded(false)).toEqual([]);
+  });
+
+  it('reminds of a task that lost its member today from tomorrow on', async () => {
+    const h = await household();
+    // From 05:00, so the reminder comes the evening before, at 21:29, ahead of quiet hours.
+    const early = async (name: string, day: string) => {
+      const added = await addTask(h.head, {
+        ...{ name, duration: 10, frequency: 'weekly', start: day, onMiss: 'lapse', when: 'set' },
+        ...{ fromDay: 0, fromTime: '05:00', toDay: 0, toTime: '06:00' },
+      });
+      if (!added.ok) throw new Error(`Not added: ${added.error}`);
+      for (const member of [h.robin, h.alex]) await neverFor(h, added.taskId, member);
+    };
+    await early('Bins', '2026-10-13');
+    await early('Paper', '2026-10-14');
+    await published(h, week1);
+    const reminded = async () => {
+      await queueDueReminders({
+        ...{ db, clock: h.clock, flags: settableFlags({ reminders: true }) },
+        ...{ pushOffered: false, queue: idleQueue, logger: recordingLogger() },
+      });
+      const rows = await h.inIt((tx) =>
+        tx
+          .select({ reminded: notifications.reminded })
+          .from(notifications)
+          .where(eq(notifications.kind, 'reminder.due')),
+      );
+      return rows.length;
+    };
+    h.on('2026-10-12');
+    h.clock.advance({ hours: 11, minutes: 45 });
+    expect(await leaveHousehold(h.adult, { shownAs: 'name' })).toMatchObject({ ok: true });
+    expect(await reminded()).toBe(0);
+    const left = await h.inIt((tx) => tx.select({ on: assignments.unlistedOn }).from(assignments));
+    expect(left).toEqual([{ on: '2026-10-12' }, { on: '2026-10-12' }]);
+    h.clock.advance({ hours: 23, minutes: 44 });
+    expect(await reminded()).toBe(1);
   });
 });
 

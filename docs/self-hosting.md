@@ -29,6 +29,9 @@ check (`BREACHED_PASSWORD_CHECK`), which gets the first five characters of a pas
 to people they add, who may have no account, so give your notice a section for them: "If someone added
 you".
 
+If you publish an accessibility statement for your instance, set `ACCESSIBILITY_URL` to its address,
+and the sign-in page and the account page link to it.
+
 ## What you need
 
 - A server with Docker Engine and Docker Compose 2.23.1 or later, for x86-64 (`linux/amd64`).
@@ -211,6 +214,8 @@ it ([ADR-0012](adr/0012-privacy-and-data-protection.md) §2). Caddy's error log 
 too, so the first block of this `Caddyfile` leaves those lines out; do the same with another proxy's.
 This matters most for the address a member gives their calendar app: whoever reads it in a log can follow
 their tasks for as long as it works ([ADR-0041](adr/0041-your-own-tasks-in-your-calendar.md) §2).
+Leave out the `Authorization` header too, as Caddy does by itself: it has the access key of a member's
+own tool ([ADR-0025](adr/0025-public-api-and-connected-apps.md) §4).
 Some pages take a head's answers in their address, such as whether the home has children, and tell
 them that the answers aren't kept.
 
@@ -415,6 +420,10 @@ docker compose exec postgres psql --username postgres --dbname householdr --comm
   join auth.accounts a on a.id = g.guardian_id where g.child_id = '<account of the child>'"
 ```
 
+While the child is taking the account over, which takes 7 days, the guardians can neither delete it nor
+change its birth date ([ADR-0043](adr/0043-taking-an-account-over-takes-7-days.md)). You can do both, by
+the commands here and below, when the child asks for it or their safety needs it.
+
 Be certain that every one of them agrees, or go by documented evidence, such as a court's decision
 ([ADR-0018](adr/0018-household-safety.md) §6). `delete --account <id>`, as above, then works without a
 suspension, and `--show-name` changes nothing. Without `--confirm`, it shows the guardians who have to
@@ -458,6 +467,47 @@ The first line must say `UPDATE 1`; the second counts the households. The defaul
 gives counts at once, for the week that runs too. Someone who is 18 or older becomes an adult by
 themselves within about an hour, and then has no guardians any more. Note the date, the id, who asked
 and what you saw.
+
+### Checking with a child who takes their account over
+
+A child of the consent age can make their account their own, which takes 7 days
+([ADR-0043](adr/0043-taking-an-account-over-takes-7-days.md)), also once they are 18
+([ADR-0044](adr/0044-taking-an-account-over-takes-7-days-from-18-too.md)). From 18 nobody can report it, but
+you can end it with a **no** as below, if they ask you to. A guardian can report that they don't think
+their child asked for it, and it also counts as a report when the child wouldn't have the consent age in
+a household's new country, or in one they join. The change then waits until you have checked with the
+child. You have **14 days** from the report: without a decision, it ends, and the child can ask again.
+
+If `ABUSE_CONTACT` is an e-mail address, you get an e-mail when a report comes in, and once more after 7
+days. The worker also names each one in its log every day, as `take-over.to-check`. This shows them all,
+by the account's id:
+
+```sh
+docker compose exec worker /nodejs/bin/node build/operator.js take-over
+```
+
+If a household's country asks a higher age than the child has, the command says so, here and when you
+decide: the age that each of the child's households asks, by the household's id. It then waits for that
+reason, and a guardian may have reported it too. A **yes** still counts, and no later change of a country
+or household matters after it.
+
+The child reads whom to write to. Check with the child themself, and ask no more than you need. Decide
+**yes** only when both are clear:
+
+- **It is them**, shown in a way that is neither the app nor the new address.
+- **They name the new address** themselves. The command never shows it, and refuses another one. Don't
+  tell anyone whether an address was right.
+
+```sh
+docker compose exec worker /nodejs/bin/node build/operator.js take-over --account <id> --decision yes --address <the address they named> --case 2026-1
+docker compose exec worker /nodejs/bin/node build/operator.js take-over --account <id> --decision no --case 2026-1
+```
+
+Add `--confirm` to do it. After a yes, the account becomes the child's own when the 7 days are over, or
+at once if they are, and nobody can report it again. A no ends it, and the account stays as it was. You
+can still decide no after a yes until it is done, for instance when the child can't read the new mailbox
+any more. The app tells everyone involved what happens, not why. Don't tell anyone that a guardian
+reported it, or who: the app doesn't keep that. It keeps your decision and the case number for a year.
 
 ## Deleting the profile of someone without an account
 
@@ -519,8 +569,8 @@ docker compose exec worker /nodejs/bin/node build/operator.js sign-out-everyone
 Add `--confirm` to do it. Everyone is signed out on every device at once, and a device that was waiting
 to be signed in from another one has to ask again. Links to reset a password stop working: whoever
 needs one asks for a new one. Push notifications stop on every device until its holder turns them on
-there again, and a calendar app that follows someone's tasks stops until they make a new address for
-it. Nobody gets an e-mail about it. Passwords, passkeys, two-factor and recovery codes stay as they
+there again, and a calendar app or another tool that follows someone's tasks stops until they make a
+new address or access key for it. Nobody gets an e-mail about it. Passwords, passkeys, two-factor and recovery codes stay as they
 are, so everyone signs in as before, and so does anyone who knows someone's password.
 
 ### After a break-in
@@ -782,7 +832,9 @@ makes the one in the dump. So these commands first read the whole dump, and chan
 fails. Then they stop the app and the worker, so nothing is connected to the database, and start
 everything again only if the restore succeeded. Before that, they forget the warnings that an
 account or household is deleted because nobody used it: someone may have come back since the dump.
-Whoever is still away is warned again, with 30 new days. Fill in the name of your dump:
+Whoever is still away is warned again, with 30 new days. They also forget which children were taking
+over their account, which one may have stopped since: whoever still wants to asks again
+([ADR-0043](adr/0043-taking-an-account-over-takes-7-days.md)). Fill in the name of your dump:
 
 ```sh
 dump=householdr-YYYY-MM-DD.dump
@@ -795,6 +847,10 @@ docker compose exec -T postgres pg_restore --file /dev/null < "$dump" &&
       update households set warning_queued_on = null;
       update members set deletion_day = null;
     exception when undefined_column then null; -- A dump from before there were any.
+    end $$;
+    do $$ begin
+      delete from auth.take_overs;
+    exception when undefined_table then null; -- The same.
     end $$' &&
   docker compose up -d
 ```

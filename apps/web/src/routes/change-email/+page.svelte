@@ -2,8 +2,10 @@
   import { resolve } from '$app/paths';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
+  import ReportContact from '#lib/components/ReportContact.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { enhance } from '#lib/enhance.js';
+  import { dayText } from '#lib/intl.js';
   import { m } from '#lib/paraglide/messages.js';
   import type { PageProps } from './$types';
 
@@ -12,6 +14,7 @@
   /** What became of the link: changed, or why not; nothing while it can still be used. */
   const outcome = $derived.by(() => {
     if (form?.changed) return 'changed';
+    if (form?.started) return 'started';
     if (form?.error && form.error !== 'terms') return form.error;
     if (data.otherAccount) return 'other-account';
     return data.address ? undefined : 'expired';
@@ -22,6 +25,8 @@
     switch (outcome) {
       case 'changed':
         return m['change-email.done']({ email: form?.changed ?? '' });
+      case 'started':
+        return m['take-over.started']({ day: dayText(form?.started ?? '', data.locale) });
       case 'taken':
         return data.managed ? m['take-over.taken']() : m['change-email.taken']();
       case 'other-account':
@@ -64,6 +69,13 @@
     >
       {data.managed ? m['security.title']() : m['change-email.settings']()}
     </a>
+  {:else if outcome === 'started'}
+    <a
+      href={resolve('/security#take-over')}
+      class="flex min-h-11 items-center self-start underline underline-offset-4"
+    >
+      {m['take-over.see']()}
+    </a>
   {:else if outcome}
     <a
       href={resolve('/')}
@@ -73,13 +85,17 @@
     </a>
   {:else if data.managed}
     <p class="wrap-break-word">{m['take-over.confirm']({ email: data.address ?? '' })}</p>
+    <p>{data.guarded ? m['take-over.wait']() : m['take-over.wait-adult']()}</p>
+    <p>{m['take-over.worried']()}</p>
+    <ReportContact contact={data.contact} />
+    <p>{m['take-over.after-wait']()}</p>
     <ul class="flex list-disc flex-col gap-2 pl-5">
       {#if data.guarded}
         <li>{m['take-over.guardians']()}</li>
       {/if}
       <li>{m['take-over.heads']()}</li>
       <li>{m['take-over.signed-out']()}</li>
-      <li>{m['take-over.next']()}</li>
+      <li>{m['take-over.next-by-email']()}</li>
     </ul>
     <!-- A new summary for every attempt, so it takes the focus again. -->
     {#key form}

@@ -60,6 +60,18 @@ A head can publish early.
 > yet drafted, and publishes a draft whose publish time has passed. A draft made by **Start now** is
 > the exception: it waits for a head to publish it ([ADR-0007](0007-onboarding.md) §3).
 
+> **Clarification (2026-12-28):** a head who **unassigns** an occurrence of a draft takes it away from
+> everyone. Like a pre-assignment, that survives a re-run: it stays with nobody until a head gives it
+> to someone. What it is linked to is given out as if it weren't there. Published like that, it is
+> like any occurrence nobody has: it follows its on-miss policy, and nobody's ledger is charged for it
+> ([ADR-0001](0001-domain-model-and-weekly-allocation.md) §7).
+
+> **Clarification (2026-12-28):** a head chooses the **draft time** from 2, 3 or 4 days before the
+> week starts, and the **publish time** from the day before at 00:00, 12:00 or 18:00, so the draft
+> always comes first. A plan that exists stays as it is: a draft that waits is published at the new
+> time, or at once if that has passed. In a household of one, only the draft time is offered, as when
+> next week's plan can be seen ([ADR-0036](0036-a-household-of-one.md) §3).
+
 ### 3. After publishing
 
 The published plan is **frozen**: re-running the allocator never reshuffles assignments already made.
@@ -126,6 +138,10 @@ current loads of the week as its starting point.
 > **Clarification (2026-10-09):** an occurrence is completed in the published plan of the week it is
 > done in: its own week's, or the week it was carried over into
 > ([ADR-0002](0002-balance-ledger.md) §2, clarification).
+
+> **Clarification (2026-12-28):** a task of a later week done now, or work that wasn't planned, is
+> completed and undone in the plan week it is done in
+> ([ADR-0002](0002-balance-ledger.md) §4, clarification).
 
 ### 5. Notifications (business rules)
 

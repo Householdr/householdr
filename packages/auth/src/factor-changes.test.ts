@@ -120,7 +120,8 @@ const accountState = async ({ session }: Person) => {
     passkeys: await test.context.db
       .select({ id: passkeys.id })
       .from(passkeys)
-      .where(eq(passkeys.userId, session.accountId)),
+      .where(eq(passkeys.userId, session.accountId))
+      .orderBy(passkeys.id),
     twoFactor: await test.context.db
       .select()
       .from(twoFactors)
@@ -128,7 +129,8 @@ const accountState = async ({ session }: Person) => {
     emails: await test.context.db
       .select({ kind: accountEmails.kind })
       .from(accountEmails)
-      .where(eq(accountEmails.accountId, session.accountId)),
+      .where(eq(accountEmails.accountId, session.accountId))
+      .orderBy(accountEmails.id),
   };
 };
 

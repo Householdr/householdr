@@ -10,8 +10,10 @@ import {
   inviteGuardian,
   linkManagedAccount,
   managedChildrenInHouseholds,
+  changeHouseholdSettings,
   mayTakeOver,
   membership,
+  openTakeOver,
   stepDownAsGuardian,
   unlinkAccount,
 } from '@householdr/application';
@@ -35,6 +37,7 @@ import {
   parentalConsents,
   profileGuardians,
   suspensions,
+  takeOvers,
   type Transaction,
 } from '@householdr/db';
 import { and, eq, isNotNull } from 'drizzle-orm';
@@ -452,6 +455,54 @@ describe('a child in two households (ADR-0010 §9)', () => {
     }
   });
 
+  it('has a take-over checked first where they lack the consent age, unless it was (ADR-0043 §5)', async () => {
+    const { db } = test.context;
+    // 14, which is enough in Belgium, not in France.
+    const birthDate = '2012-03-02';
+    const reported = new Date('2026-10-01T10:00:00Z');
+    /** Mia of 14, in Oak Road, who confirmed the new address, was `checked` or not, and what is open. */
+    const taking = async (checked = false) => {
+      const robin = await adult('Robin');
+      const child = await managedTestAccount(db, { guardians: [robin], birthDate });
+      const first = await home(robin, { child, birthDate });
+      await db.insert(takeOvers).values({
+        ...{ accountId: child, email: `mia-${child}@example.org`, startedAt: reported },
+        ...(checked ? { reportedAt: reported, approvedAt: reported } : {}),
+      });
+      const state = async () => (await openTakeOver(db, child))?.state;
+      return { robin, child, first, state };
+    };
+    const settings = { name: 'Oak Road', timeZone: 'Europe/Brussels', language: 'en', version: 1 };
+    for (const [checked, country, after] of [
+      [false, 'NL', 'checking'],
+      [false, 'FR', 'checking'],
+      [false, 'BE', 'open'],
+      [true, 'FR', 'approved'],
+    ] as const) {
+      const { first, state } = await taking(checked);
+      const timeZone = { BE: 'Europe/Brussels', FR: 'Europe/Paris', NL: 'Europe/Amsterdam' }[
+        country
+      ];
+      const changed = { ...settings, country, timeZone, name: 'Oak Lane' };
+      expect(await changeHouseholdSettings(first.context, changed)).toEqual({ ok: true });
+      expect(await state(), `moved to ${country}`).toBe(after);
+      // And the same for one they join.
+      const joining = await taking(checked);
+      const second = await home(joining.robin, { birthDate, country, timeZone });
+      expect(await link(second, joining.child)).toEqual({ ok: true });
+      expect(await joining.state(), `joined in ${country}`).toBe(after);
+    }
+    // Another household's change is nothing to them, nor is one once they are 18.
+    const { child, first, state } = await taking();
+    const other = await home(await adult('Alex'));
+    const moved = { ...settings, country: 'FR', timeZone: 'Europe/Paris' };
+    expect(await changeHouseholdSettings(other.context, moved)).toEqual({ ok: true });
+    expect(await state()).toBe('open');
+    await db.update(accounts).set({ birthDate: null }).where(eq(accounts.id, child));
+    expect(await changeHouseholdSettings(first.context, moved)).toEqual({ ok: true });
+    expect(await state()).toBe('open');
+  });
+
   it('may take the account over at the higher consent age of the two countries', async () => {
     // 13 in Belgium and 15 in France: of 14 on 8 October 2026.
     const { db } = test.context;
@@ -584,7 +635,7 @@ describe('at the same moment (TEST-10)', () => {
     }
   });
 
-  it('an account is linked, or taken over by the child, but not both', async () => {
+  it('an account is linked, and the child starts taking it over, by their age in the households it then has', async () => {
     const { db } = test.context;
     const context = { ...test.context, logger: recordingLogger(), terms: null };
     for (const first of ['link', 'take over'] as const) {
@@ -616,8 +667,9 @@ describe('at the same moment (TEST-10)', () => {
         expect(await guards(child)).toHaveLength(2);
       } else {
         const results = await queued(child, [taking, linking]);
-        expect(results).toMatchObject([{ ok: true }, refused('not-allowed')]);
-        expect((await second.child())?.accountId).toBeNull();
+        // Until it is the child's own, their guardians link it as before (ADR-0043 §5).
+        expect(results).toMatchObject([{ ok: true }, { ok: true }]);
+        expect((await second.child())?.accountId).toBe(child);
       }
     }
   });

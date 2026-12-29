@@ -1,10 +1,12 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
+  import AccessibilityLink from '#lib/components/AccessibilityLink.svelte';
   import CalendarAddress from '#lib/components/CalendarAddress.svelte';
   import CultureChoice from '#lib/components/CultureChoice.svelte';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
   import PrivacyLink from '#lib/components/PrivacyLink.svelte';
+  import ThemeChoice from '#lib/components/ThemeChoice.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { Input } from '#lib/components/ui/input/index.js';
   import { Label } from '#lib/components/ui/label/index.js';
@@ -93,6 +95,10 @@
       refused={form?.culture}
       locale={data.locale}
     />
+  {/if}
+
+  {#if data.theme}
+    <ThemeChoice current={data.theme} saved={data.themeSaved && !form} />
   {/if}
 
   {#if former.households.length > 0 || former.problem}
@@ -217,14 +223,17 @@
     </section>
   {/if}
 
-  <a
-    href={resolve('/households/new')}
-    class="flex min-h-11 items-center self-start underline underline-offset-4"
-  >
-    {m['new-household.title']()}
-  </a>
+  {#if data.mayStart}
+    <a
+      href={resolve('/households/new')}
+      class="flex min-h-11 items-center self-start underline underline-offset-4"
+    >
+      {m['new-household.title']()}
+    </a>
+  {/if}
 
   <PrivacyLink href={data.privacy} />
+  <AccessibilityLink href={data.accessibility} />
 
   {#if data.dataExport}
     <a

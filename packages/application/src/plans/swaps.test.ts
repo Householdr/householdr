@@ -4,8 +4,10 @@ import {
   assignments,
   comparisons,
   members,
+  notifications,
   occurrences,
   plans,
+  swaps,
   taskConstraints,
   tasks,
   type Database,
@@ -15,10 +17,14 @@ import { wholePoints } from '@householdr/domain';
 import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { householdBurdens } from '../burdens/household-burdens';
+import { reportUnavailable } from '../availability/unavailability';
 import { completeOccurrence } from '../completions/complete-occurrence';
+import { undoCompletion } from '../completions/undo-completion';
 import { endMembership } from '../households/end-membership';
 import { membership } from '../households/membership';
+import { releasePassed } from '../households/suspension';
 import { draftPlan } from './draft-plan';
+import { moveAssignment } from './move-assignment';
 import { planningOf } from './planning';
 import { publishPlan } from './publish-plan';
 import { answerSwap, proposeSwap, withdrawSwap } from './swaps';
@@ -57,7 +63,8 @@ const assigned = async (h: PlannedHousehold) => {
   const rows = await h.inIt((tx) =>
     tx
       .select({ id: assignments.id, member: assignments.memberId, reason: assignments.reason })
-      .from(assignments),
+      .from(assignments)
+      .orderBy(assignments.id),
   );
   const of = (member: string) => rows.filter((row) => row.member === member);
   return { robin: of(h.robin), alex: of(h.alex) };
@@ -108,14 +115,14 @@ const exclude = async (h: PlannedHousehold, assignment: string, memberId: string
   );
 };
 
-/** Everything a swap could change, or tell someone of, as stored. */
+/** Everything a swap could change, or tell someone of, as stored: in one order, to compare it. */
 const everything = (h: PlannedHousehold) =>
   h.inIt(async (tx) => ({
-    swaps: await tx.query.swaps.findMany(),
-    assignments: await tx.query.assignments.findMany(),
-    plans: await tx.query.plans.findMany(),
-    notifications: await tx.query.notifications.findMany(),
-    activity: await tx.query.activityLog.findMany(),
+    swaps: await tx.select().from(swaps).orderBy(swaps.id),
+    assignments: await tx.select().from(assignments).orderBy(assignments.id),
+    plans: await tx.select().from(plans).orderBy(plans.id),
+    notifications: await tx.select().from(notifications).orderBy(notifications.id),
+    activity: await tx.select().from(activityLog).orderBy(activityLog.id),
   }));
 
 describe('swaps (ADR-0002 §5)', () => {
@@ -269,29 +276,6 @@ describe('swaps (ADR-0002 §5)', () => {
       expect(again.swapId).not.toBe(first.swapId);
       await answerSwap(h.head, { swap: again.swapId, accept: false });
     }
-  });
-
-  it('voids a swap whose occurrence was done in the meantime', async () => {
-    const h = await published();
-    const [give] = (await assigned(h)).alex;
-    if (!give) throw new Error('Alex has nothing');
-    const proposed = await proposeSwap(h.adult, { from: h.alex, give: give.id, to: h.robin });
-    if (!proposed.ok) throw new Error(proposed.error);
-    const [row] = await h.inIt((tx) =>
-      tx
-        .select({ occurrence: assignments.occurrenceId })
-        .from(assignments)
-        .where(eq(assignments.id, give.id)),
-    );
-    await completeOccurrence(h.adult, { occurrence: row?.occurrence });
-    expect(await answerSwap(h.head, { swap: proposed.swapId, accept: true })).toEqual({
-      ok: false,
-      error: 'gone',
-    });
-    expect(await answerSwap(h.head, { swap: proposed.swapId, accept: false })).toEqual({
-      ok: false,
-      error: 'not-found',
-    });
   });
 
   it('shows a swap nobody answered until its week is over (ADR-0002 §5, clarification)', async () => {
@@ -569,6 +553,141 @@ describe('withdrawing a swap (ADR-0002 §5, clarification)', () => {
       error: 'invalid',
     });
     expect(await everything(h)).toEqual(before);
+  });
+});
+
+describe('an offer whose task is done or changes hands (ADR-0002 §5, clarification)', () => {
+  /**
+   * That household, with a chore of Alex's offered to Robin for one of Robin's, which waits, and
+   * what completing, moving and answering need of it.
+   */
+  const trading = async () => {
+    const h = await published();
+    const rows = await h.inIt((tx) =>
+      tx
+        .select({
+          id: assignments.id,
+          member: assignments.memberId,
+          occurrence: assignments.occurrenceId,
+          version: assignments.version,
+        })
+        .from(assignments),
+    );
+    const give = rows.find(({ member }) => member === h.alex);
+    const take = rows.find(({ member }) => member === h.robin);
+    if (!give || !take) throw new Error('Not both have one');
+    const offer = { from: h.alex, give: give.id, to: h.robin, take: take.id };
+    const proposed = await proposeSwap(h.adult, offer);
+    if (!proposed.ok) throw new Error(proposed.error);
+    return { h, give, take, offer, swap: proposed.swapId };
+  };
+  type Trading = Awaited<ReturnType<typeof trading>>;
+
+  /** Expects that the offer is gone for both, as one withdrawn, and that nobody was told of it. */
+  const expectClosed = async ({ h, swap }: Trading) => {
+    const { swaps, notifications } = await everything(h);
+    expect(swaps).toMatchObject([{ id: swap, status: 'void' }]);
+    expect(swaps[0]?.answeredAt).toBeInstanceOf(Date);
+    expect(
+      notifications.map(({ kind }) => kind).filter((kind) => kind.startsWith('swap.')),
+    ).toEqual(['swap.proposed']);
+    for (const context of [h.head, h.adult]) {
+      const plan = await viewPlan(context);
+      expect(plan.ok && plan.swaps).toEqual([]);
+    }
+    const gone = { ok: false, error: 'not-found' };
+    expect(await answerSwap(h.head, { swap, accept: true })).toEqual(gone);
+    expect(await withdrawSwap(h.adult, { swap })).toEqual(gone);
+  };
+
+  it('closes as its proposer does the task, and stays closed when that is undone', async () => {
+    const t = await trading();
+    const done = await completeOccurrence(t.h.adult, { occurrence: t.give.occurrence });
+    if (!done.ok) throw new Error(done.error);
+    await expectClosed(t);
+    expect(await undoCompletion(t.h.adult, { completion: done.completionId })).toEqual({
+      ok: true,
+    });
+    await expectClosed(t);
+    expect(await proposeSwap(t.h.adult, t.offer)).toMatchObject({ ok: true });
+  });
+
+  it('closes as the task asked for in return is done', async () => {
+    const t = await trading();
+    expect(await completeOccurrence(t.h.head, { occurrence: t.take.occurrence })).toMatchObject({
+      ok: true,
+    });
+    await expectClosed(t);
+  });
+
+  it('closes as a head marks it done for them, on the last day of its week', async () => {
+    const t = await trading();
+    t.h.clock.advance(t.h.clock.now().until(Temporal.Instant.from('2026-10-18T18:00:00Z')));
+    expect(
+      await completeOccurrence(t.h.head, { occurrence: t.give.occurrence, doers: [t.h.alex] }),
+    ).toMatchObject({ ok: true });
+    await expectClosed(t);
+  });
+
+  it('closes as a child does it, before anyone approved that (ADR-0006 §4)', async () => {
+    const t = await trading();
+    await t.h.inIt((tx) =>
+      tx
+        .update(members)
+        .set({ role: 'child', birthDate: '2014-10-13', needsApproval: true })
+        .where(eq(members.id, t.h.alex)),
+    );
+    const child = { ...t.h.adult, member: { ...t.h.adult.member, role: 'child' as const } };
+    expect(await completeOccurrence(child, { occurrence: t.give.occurrence })).toMatchObject({
+      ok: true,
+    });
+    const credits = await t.h.inIt((tx) => tx.query.completionCredits.findMany());
+    expect(credits).toMatchObject([{ approval: 'pending' }]);
+    await expectClosed(t);
+  });
+
+  it('closes when they can’t today, and whoever has the task now can offer it', async () => {
+    const t = await trading();
+    expect(await reportUnavailable(t.h.adult, { member: t.h.alex, lastDay: '2026-10-18' })).toEqual(
+      { ok: true },
+    );
+    await expectClosed(t);
+    expect(
+      await proposeSwap(t.h.head, { from: t.h.robin, give: t.give.id, to: t.h.alex }),
+    ).toMatchObject({ ok: true });
+  });
+
+  it.each(['give', 'take'] as const)('closes as a head moves what it would %s', async (side) => {
+    const t = await trading();
+    const to = side === 'give' ? t.h.robin : t.h.alex;
+    const { id: assignment, version } = t[side];
+    expect(await moveAssignment(t.h.head, { assignment, version, member: to })).toEqual({
+      ok: true,
+    });
+    await expectClosed(t);
+  });
+
+  it('closes as its task becomes nobody’s, its time over while the household was paused', async () => {
+    const t = await trading();
+    const now = t.h.clock.now();
+    await t.h.inIt(async (tx) => {
+      await tx
+        .update(assignments)
+        .set({ windowEnd: new Date(now.epochMilliseconds) })
+        .where(eq(assignments.id, t.give.id));
+      await releasePassed(tx, { since: now.subtract({ hours: 24 }), now });
+    });
+    await expectClosed(t);
+  });
+
+  it('leaves an offer of another task waiting', async () => {
+    const t = await trading();
+    const rows = await everything(t.h);
+    const other = rows.assignments.find(({ id }) => id !== t.give.id && id !== t.take.id);
+    expect(await completeOccurrence(t.h.head, { occurrence: other?.occurrenceId })).toMatchObject({
+      ok: true,
+    });
+    expect((await everything(t.h)).swaps).toMatchObject([{ status: 'pending' }]);
   });
 });
 

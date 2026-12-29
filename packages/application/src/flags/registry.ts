@@ -37,13 +37,6 @@ export const flags = {
       'Reminders of fixed tasks to whoever has them, or to the guardians or heads of someone without an account, as their window opens and 1 hour before it closes, around quiet hours (ADR-0014 §2, §4, §7, clarifications), in the list and by push, with their category on the settings page. With morning-email, the morning e-mail lists the day’s for whoever gets them by e-mail (§5). While it is off, none is written, those written before and the category aren’t shown, and a push queued or held until then is dropped for good. A reminder due meanwhile comes once the switch is on again, if its task’s window is still open.',
     owner: 'Jens',
   },
-  'offline-completions': {
-    kind: 'release',
-    description:
-      'Marking tasks done on the open plan while there is no connection: they are kept in that page’s memory and sent once there is one (ADR-0019 §7, clarification). Every other form then says that it wasn’t sent, and keeps what was entered.',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
   'live-updates': {
     kind: 'kill-switch',
     description:
@@ -57,10 +50,31 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
+  'access-keys': {
+    kind: 'release',
+    description:
+      'An adult’s own tasks in their own tools and AI assistants, with a key they make: the public API and the MCP server (ADR-0025, ADR-0026).',
+    owner: 'Jens',
+    expires: '2027-03-31',
+  },
   'choose-language': {
     kind: 'release',
     description:
       'Reading the app in Dutch: choosing a language and country on the account page, or a language on the sign-in and sign-up pages, and pages in the account’s language or, before signing in, the browser’s (ADR-0016 §1, §2). On only for an instance that invites its households, as a trial, until no message needs review any more (§4, clarification).',
+    owner: 'Jens',
+    expires: '2027-03-31',
+  },
+  'choose-theme': {
+    kind: 'release',
+    description:
+      'Choosing light or dark for this browser on the account page, instead of following the device (ADR-0011 §3).',
+    owner: 'Jens',
+    expires: '2027-03-31',
+  },
+  'plan-settings': {
+    kind: 'release',
+    description:
+      'Heads choose when plans are drafted and published and how fast balances even out, on a page of the household’s settings (ADR-0006 §2, ADR-0002 §3).',
     owner: 'Jens',
     expires: '2027-03-31',
   },

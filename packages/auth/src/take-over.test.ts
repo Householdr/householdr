@@ -1,13 +1,20 @@
 import {
+  accountDeletionOf,
   accountOf,
+  askGuardians,
+  birthDateToCorrect,
   canForGuarded,
   changeNotificationPreferences,
   childrenToSignIn,
   correctBirthDate,
   createHousehold,
+  deleteAccount,
   endGuardianship,
+  guardianRequestsFor,
   managedChildrenOf,
   notificationPreferencesOf,
+  sawTakeOverEnd,
+  takeOverEnded,
   type SavedPreferences,
 } from '@householdr/application';
 import { lockWaits, managedTestAccount, recordingLogger } from '@householdr/application/testing';
@@ -27,12 +34,17 @@ import {
   recoveryCodes,
   sessions,
   suspensions,
+  takeOvers,
+  verifications,
   type JobQueue,
 } from '@householdr/db';
 import { and, eq, ne } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { accountPasskeys } from './passkeys';
+import { holdForDeletion } from './account-deletion';
 import { passToGuardians, prepareAccountEmail, queueAccountEmail } from './account-emails';
+import { deletionByGuardian } from './guarded-children';
+import { answerRequest } from './guardian-requests';
 import type { Cookie } from './cookies';
 import {
   approveDevice,
@@ -52,7 +64,14 @@ import { setNewPassword } from './password-reset';
 import type { Session } from './sessions';
 import { signInWithPassword } from './sign-in';
 import { suspendAccount } from './suspension';
-import { requestTakeOver, takeOver } from './take-over';
+import {
+  finishTakeOvers,
+  requestTakeOver,
+  stopLinkWorks,
+  stopTakeOver,
+  stopTakeOverByLink,
+  takeOver,
+} from './take-over';
 import {
   addTestPasskey,
   createTestAccount,
@@ -66,12 +85,12 @@ import {
 } from './testing';
 import type { TwoFactorContext } from './two-factor';
 
-// A child takes over their managed account from the consent age (ADR-0010 §7), on a real database
-// (TEST-11). The tests' clock says 8 October 2026.
+// A child takes over their managed account from the consent age (ADR-0010 §7), after 7 days
+// (ADR-0043), on a real database (TEST-11). The tests' clock says 8 October 2026.
 
 let test: Awaited<ReturnType<typeof testSignInContext>>;
 let queue: JobQueue;
-let context: TwoFactorContext & { terms: null };
+let context: TwoFactorContext & { terms: null; logger: ReturnType<typeof recordingLogger> };
 beforeAll(async () => {
   test = await testSignInContext();
   queue = await startTestQueue(test.context.db);
@@ -162,13 +181,19 @@ const approvedBefore = async ({ session }: Mia) => {
   await context.db.update(sessions).set({ createdAt }).where(eq(sessions.id, session.id));
 };
 
-/** A device that the child's guardian Robin approved, and that hasn't signed in yet: its secret. */
-const approvedDevice = async ({ id, robin }: Mia) => {
-  const { session } = await testSessionOf(context.auth, robin.id);
+/** A session of `account`, which signed in just now itself. */
+const signedInNow = async (account: string) => {
+  const { session } = await testSessionOf(context.auth, account);
   await context.db
     .update(sessions)
     .set({ approved: false, createdAt: new Date(context.clock.now().epochMilliseconds) })
     .where(eq(sessions.id, session.id));
+  return session;
+};
+
+/** A device that the child's guardian Robin approved, and that hasn't signed in yet: its secret. */
+const approvedDevice = async ({ id, robin }: Mia) => {
+  const session = await signedInNow(robin.id);
   const asked = await askToSignIn(context, undefined, client, { forChild: true });
   if (!asked.ok) throw new Error('Not asked');
   const secret = asked.cookie.value;
@@ -200,6 +225,32 @@ const linkFor = async (session: Session, email = newAddress()) => {
   // In the language the child reads the app in (ADR-0014 §6).
   expect(prepared).toMatchObject({ to: email, culture: session.culture });
   return { email, token: prepared.link.split('/').at(-1) ?? '' };
+};
+
+/** The context, that much later than the start of the tests. */
+const later = (time: Temporal.DurationLike) => ({
+  ...context,
+  clock: { now: () => context.clock.now().add(time) },
+});
+
+/** Confirms the link of a child, which starts the 7 days. */
+const started = async ({ session }: Pick<Mia, 'session'>, token: string) => {
+  expect(await takeOver(context, session, token)).toEqual({ ok: true, day: '2026-10-15' });
+};
+
+/** Lets the 7 days go by, and gives the token of the link that the new address then gets. */
+const finished = async (id: string) => {
+  await finishTakeOvers(later({ hours: 7 * 24 }));
+  const [done] = (await emailsTo(id)).filter(({ kind }) => kind === 'took-over');
+  const prepared = done && (await prepareAccountEmail(context, done.id));
+  if (prepared?.kind !== 'took-over') throw new Error('Not taken over');
+  return prepared.link.split('/').at(-1) ?? '';
+};
+
+/** Takes over the account of a child from start to end. */
+const takenOver = async (child: Pick<Mia, 'id' | 'session'>, token: string) => {
+  await started(child, token);
+  return finished(child.id);
 };
 
 /** Leaves only `guardian` to guard the child's account. */
@@ -255,15 +306,15 @@ describe('a child who takes over their account (ADR-0010 §7)', () => {
     const { email, token } = await linkFor(child.session);
     expect(await emailChangeAddress(context, child.session, token)).toEqual({ ok: true, email });
 
-    expect(await takeOver(context, child.session, token)).toMatchObject({ ok: true });
+    await takenOver(child, token);
     expect(await stateOf(child.id)).toEqual({
       account: { managed: false, email, confirmed: true, birthDate: '2013-10-08' },
       ...{ passkeys: 0, sessions: 0, guardians: 0 },
     });
     expect(await hasCalendar()).toBe(false);
-    expect(await emailsTo(child.id)).toEqual([]);
+    expect(await emailsTo(child.id)).toMatchObject([{ kind: 'took-over', email: null }]);
     for (const guardian of child.guardians) {
-      const mails = await emailsTo(guardian);
+      const mails = (await emailsTo(guardian)).filter(({ kind }) => kind === 'child-took-over');
       expect(mails).toMatchObject([{ kind: 'child-took-over', email: null }]);
       const prepared = await prepareAccountEmail(context, mails[0]?.id ?? '');
       expect(prepared).toMatchObject({ kind: 'child-took-over' });
@@ -272,11 +323,11 @@ describe('a child who takes over their account (ADR-0010 §7)', () => {
         .select({ kind: accountPushes.kind })
         .from(accountPushes)
         .where(eq(accountPushes.accountId, guardian));
-      expect(pushes).toEqual([{ kind: 'child-took-over' }]);
+      expect(pushes).toEqual([{ kind: 'child-takes-over' }, { kind: 'child-took-over' }]);
     }
   });
 
-  it('is for someone who turned 18 too, whom nobody guards any more (§7, clarification)', async () => {
+  it('is for someone who turned 18 too, whom nobody guards any more, in the same 7 days (ADR-0044)', async () => {
     const child = await mia();
     const { db } = context;
     // What was asked of it lapses with its guardians (ADR-0033).
@@ -292,8 +343,11 @@ describe('a child who takes over their account (ADR-0010 §7)', () => {
     await db.update(accounts).set({ birthDate: null }).where(eq(accounts.id, child.id));
     await db.transaction((tx) => endGuardianship(tx, child.id));
     expect(await db.$count(guardianRequests, eq(guardianRequests.childId, child.id))).toBe(0);
+    const before = await stateOf(child.id);
     const { email, token } = await linkFor(child.session);
-    expect(await takeOver(context, child.session, token)).toMatchObject({ ok: true });
+    await started(child, token);
+    expect(await stateOf(child.id)).toEqual(before);
+    await finished(child.id);
     expect(await stateOf(child.id)).toEqual({
       account: { managed: false, email, confirmed: true, birthDate: null },
       ...{ passkeys: 0, sessions: 0, guardians: 0 },
@@ -319,7 +373,9 @@ describe('a child who takes over their account (ADR-0010 §7)', () => {
       }
       const paused = () => inHousehold(db, household, (tx) => householdPaused(tx, household));
       expect(await paused()).toBe(true);
-      expect(await takeOver(context, child.session, token)).toMatchObject({ ok: true });
+      await started(child, token);
+      expect(await paused()).toBe(true);
+      await finished(child.id);
       expect(await paused()).toBe(role === 'child');
       const [profile] = await inHousehold(db, household, (tx) =>
         tx.select().from(members).where(eq(members.accountId, child.id)),
@@ -339,6 +395,7 @@ describe('a child who takes over their account (ADR-0010 §7)', () => {
     // The link still works.
     const taken = await takeOver(withTerms, child.session, token, { terms: true });
     expect(taken).toMatchObject({ ok: true });
+    await finished(child.id);
     const [accepted] = await context.db
       .select({ version: accounts.termsVersion, at: accounts.termsAcceptedAt })
       .from(accounts)
@@ -359,17 +416,16 @@ describe('a child who takes over their account (ADR-0010 §7)', () => {
     const before = await kept();
     expect(before.guardians).toHaveLength(1);
     const { token } = await linkFor(child.session);
-    expect(await takeOver(context, child.session, token)).toMatchObject({ ok: true });
+    await takenOver(child, token);
     expect(await kept()).toEqual(before);
   });
 
   it('makes a password to sign in with', async () => {
     const child = await mia();
     const { email, token } = await linkFor(child.session);
-    const taken = await takeOver(context, child.session, token);
-    if (!taken.ok) throw new Error('Not taken over');
-    expect(await makesFirstWayIn(context, taken.token)).toBe(true);
-    const made = await setNewPassword(context, { token: taken.token, password });
+    const reset = await takenOver(child, token);
+    expect(await makesFirstWayIn(context, reset)).toBe(true);
+    const made = await setNewPassword(context, { token: reset, password });
     expect(made).toEqual({ ok: true, recoveryCodes: tenCodes });
     expect(await signInWithPassword(context, { email, password }, client)).toMatchObject({
       ok: true,
@@ -379,10 +435,9 @@ describe('a child who takes over their account (ADR-0010 §7)', () => {
   it('or makes a passkey (§8, clarification)', async () => {
     const child = await mia();
     const { token } = await linkFor(child.session);
-    const taken = await takeOver(context, child.session, token);
-    if (!taken.ok) throw new Error('Not taken over');
-    expect(await recoversPasskey(context, taken.token)).toBe(true);
-    const started = await recoveryPasskeyOptions(context, taken.token, {});
+    const reset = await takenOver(child, token);
+    expect(await recoversPasskey(context, reset)).toBe(true);
+    const started = await recoveryPasskeyOptions(context, reset, {});
     if (!started.ok) throw new Error('Not started');
     type Options = Parameters<ReturnType<typeof testAuthenticator>['register']>[0];
     const response = testAuthenticator().register(
@@ -394,7 +449,7 @@ describe('a child who takes over their account (ADR-0010 §7)', () => {
         .map(({ name, value }) => `${name}=${encodeURIComponent(value)}`)
         .join('; '),
     });
-    const made = await recoverWithPasskey(context, taken.token, headers, { response }, client);
+    const made = await recoverWithPasskey(context, reset, headers, { response }, client);
     expect(made).toEqual({ ok: true, recoveryCodes: tenCodes });
     expect(await stateOf(child.id)).toMatchObject({ passkeys: 1, sessions: 0 });
     expect(await context.db.$count(recoveryCodes, eq(recoveryCodes.accountId, child.id))).toBe(10);
@@ -407,7 +462,7 @@ describe('a child who takes over their account (ADR-0010 §7)', () => {
     const before = await notificationPreferencesOf(asGuardian);
     if (!before.ok) throw new Error('No preferences');
     const { token } = await linkFor(child.session);
-    expect(await takeOver(context, child.session, token)).toMatchObject({ ok: true });
+    await takenOver(child, token);
     expect(await notificationPreferencesOf(asGuardian)).toEqual(notAllowed);
     expect(await notificationPreferencesOf({ db, account: child.id })).toEqual({
       ok: true,
@@ -425,6 +480,8 @@ describe('a child who takes over their account (ADR-0010 §7)', () => {
       ...{
         quietStart: '20:15',
         quietEnd: '07:30',
+        'daily-overview': 'push',
+        overviewAt: '07:00',
         emailFallback: false,
         weekSummary: false,
         version: 0,
@@ -435,7 +492,7 @@ describe('a child who takes over their account (ADR-0010 §7)', () => {
     if (!before.ok) throw new Error('No preferences');
     expect(before.preferences.channels.reminders).toBe('push');
     const { token } = await linkFor(child.session);
-    expect(await takeOver(context, child.session, token)).toMatchObject({ ok: true });
+    await takenOver(child, token);
     expect(await notificationPreferencesOf({ db, account: child.id })).toEqual({
       ok: true,
       preferences: { ...before.preferences, channels: ownNow(before.preferences) },
@@ -448,7 +505,7 @@ describe('a child who takes over their account (ADR-0010 §7)', () => {
     const secret = await approvedDevice(child);
 
     const { token } = await linkFor(child.session);
-    expect(await takeOver(context, child.session, token)).toMatchObject({ ok: true });
+    await takenOver(child, token);
     expect(await collectSession(context, secret, client)).toMatchObject({ ok: false });
     for (const action of [
       'account.sessions',
@@ -478,6 +535,7 @@ describe('a child who takes over their account as a device signs in to it (TEST-
     const child = await mia();
     const secret = await approvedDevice(child);
     const { token } = await linkFor(child.session);
+    await started(child, token);
     const holding = await test.context.db.$client.connect();
     let both;
     try {
@@ -486,7 +544,7 @@ describe('a child who takes over their account as a device signs in to it (TEST-
       await holding.query('lock table auth.security_records in share mode');
       const collecting = collectSession(context, secret, client);
       await expect.poll(() => lockWaits(db), { timeout: 4_000 }).toBe(1);
-      const taking = takeOver(context, child.session, token);
+      const taking = finishTakeOvers(later({ hours: 7 * 24 }));
       await expect.poll(() => lockWaits(db), { timeout: 4_000 }).toBe(2);
       await holding.query('commit');
       both = Promise.all([collecting, taking]);
@@ -494,7 +552,7 @@ describe('a child who takes over their account as a device signs in to it (TEST-
       // Never back into the pool, in case its transaction is still open.
       holding.release(true);
     }
-    expect(await both).toMatchObject([{ ok: true }, { ok: true }]);
+    expect(await both).toMatchObject([{ ok: true }, undefined]);
     expect(await stateOf(child.id)).toMatchObject({ sessions: 0, guardians: 0 });
   });
 });
@@ -615,6 +673,457 @@ describe('a link to take an account over that no longer fits (ADR-0010 §7)', ()
     const before = await stateOf(child.id);
     expect(await confirmEmailChange(context, child.session, token)).toEqual(expired);
     expect(await stateOf(child.id)).toEqual(before);
+  });
+});
+
+/** The kinds of e-mail and push that `account` was sent about taking an account over. */
+const toldOf = async (account: string) => {
+  const pushes = await context.db
+    .select({ kind: accountPushes.kind })
+    .from(accountPushes)
+    .where(eq(accountPushes.accountId, account))
+    .orderBy(accountPushes.at);
+  return {
+    emails: (await emailsTo(account)).map(({ kind }) => kind).sort(),
+    pushes: pushes.map(({ kind }) => kind).sort(),
+  };
+};
+
+/** A child who started the 7 days, with the token of the link to stop them, and the address. */
+const taking = async (options?: Parameters<typeof mia>[0]) => {
+  const child = await mia(options);
+  const { email, token } = await linkFor(child.session);
+  await started(child, token);
+  const [sent] = await emailsTo(child.id);
+  if (!sent) throw new Error('No e-mail');
+  await passToGuardians(context, sent.id);
+  const prepared = await prepareAccountEmail(context, sent.id);
+  if (prepared?.kind !== 'take-over-started') throw new Error('No link');
+  expect(prepared).toMatchObject({ to: email, day: '2026-10-15' });
+  return { ...child, email, stop: prepared.link.split('/').at(-1) ?? '' };
+};
+type Taking = Awaited<ReturnType<typeof taking>>;
+
+/** Whether anything is left of the child taking the account over. */
+const left = async (id: string) => ({
+  open: await context.db.$count(takeOvers, eq(takeOvers.accountId, id)),
+  links: await context.db.$count(
+    verifications,
+    and(eq(verifications.purpose, 'take-over-stop'), eq(verifications.value, id)),
+  ),
+});
+const nothing = { open: 0, links: 0 };
+
+describe('the 7 days of taking an account over (ADR-0043)', () => {
+  it('leave the account as it was, and tell everyone, without the address', async () => {
+    const child = await mia();
+    const { email, token } = await linkFor(child.session);
+    const before = await stateOf(child.id);
+    await started(child, token);
+    expect(await stateOf(child.id)).toEqual(before);
+    expect(await managedChildrenOf(context, child.robin.id)).toHaveLength(1);
+    expect(await toldOf(child.id)).toEqual({
+      emails: ['take-over-started'],
+      pushes: ['take-over-started'],
+    });
+    for (const guardian of child.guardians) {
+      expect(await toldOf(guardian)).toEqual({
+        emails: ['child-takes-over'],
+        pushes: ['child-takes-over'],
+      });
+      const [mail] = await emailsTo(guardian);
+      const prepared = await prepareAccountEmail(context, mail?.id ?? '');
+      expect(prepared).toMatchObject({ kind: 'child-takes-over', day: '2026-10-15' });
+      expect(JSON.stringify(prepared)).not.toContain(email);
+      expect(JSON.stringify(prepared)).not.toContain(child.id);
+    }
+  });
+
+  it('are over after 7 days, not before, and only once', async () => {
+    const child = await taking();
+    const before = await stateOf(child.id);
+    await finishTakeOvers(later({ hours: 7 * 24 - 1, minutes: 59 }));
+    expect(await stateOf(child.id)).toEqual(before);
+    const days = { hours: 7 * 24 };
+    await Promise.all([finishTakeOvers(later(days)), finishTakeOvers(later(days))]);
+    await finishTakeOvers(later(days));
+    expect(await stateOf(child.id)).toMatchObject({ account: { managed: false }, sessions: 0 });
+    expect(await left(child.id)).toEqual(nothing);
+    expect((await toldOf(child.id)).emails).toEqual(['took-over']);
+    for (const guardian of child.guardians) {
+      const { emails } = await toldOf(guardian);
+      expect(emails).toEqual(['child-takes-over', 'child-took-over']);
+    }
+  });
+
+  it('are one at a time: another address takes stopping first', async () => {
+    const child = await taking();
+    const ask = () => requestTakeOver(context, child.session, { email: newAddress() }, noFactor);
+    expect(await ask()).toEqual({ ok: false, error: 'open' });
+    expect(await stopTakeOver(context, child.session)).toBe(true);
+    expect(await ask()).toMatchObject({ ok: true });
+  });
+
+  it('go on when the devices are signed out, and are the same without a guardian', async () => {
+    const child = await taking();
+    await context.db.delete(accountGuardians).where(eq(accountGuardians.childId, child.id));
+    await context.db.delete(sessions).where(eq(sessions.userId, child.id));
+    await finishTakeOvers(later({ hours: 7 * 24 }));
+    expect(await stateOf(child.id)).toMatchObject({ account: { managed: false } });
+  });
+
+  it('don’t look at the age again, and go on at 18', async () => {
+    const { db } = context;
+    const younger = await taking();
+    await db.update(accounts).set({ birthDate: '2015-10-08' }).where(eq(accounts.id, younger.id));
+    const grown = await taking();
+    await db.update(accounts).set({ birthDate: null }).where(eq(accounts.id, grown.id));
+    await db.transaction((tx) => endGuardianship(tx, grown.id));
+    // Someone who turned 18 meanwhile waits too, rather than starting over.
+    const asked = await requestTakeOver(context, grown.session, { email: newAddress() }, noFactor);
+    expect(asked).toEqual({ ok: false, error: 'open' });
+    await finishTakeOvers(later({ hours: 7 * 24 }));
+    for (const { id } of [younger, grown]) {
+      expect(await stateOf(id)).toMatchObject({ account: { managed: false }, guardians: 0 });
+    }
+  });
+
+  it('go on when a guardian steps down, and tell one who joined meanwhile', async () => {
+    const child = await taking();
+    const [first = '', second = ''] = child.guardians;
+    const { id: joined } = await adult();
+    await context.db.insert(accountGuardians).values({ childId: child.id, guardianId: joined });
+    await context.db
+      .delete(accountGuardians)
+      .where(and(eq(accountGuardians.childId, child.id), eq(accountGuardians.guardianId, first)));
+    await finishTakeOvers(later({ hours: 7 * 24 }));
+    expect((await toldOf(first)).emails).toEqual(['child-takes-over']);
+    expect((await toldOf(second)).emails).toEqual(['child-takes-over', 'child-took-over']);
+    expect((await toldOf(joined)).emails).toEqual(['child-took-over']);
+  });
+
+  it('keep one account’s failure from the others, and the log names it by id (CODE-3)', async () => {
+    const [failing, other] = [await taking(), await taking()];
+    await test.owner.$client.query(`create function refuse() returns trigger language plpgsql as
+      $$ begin raise 'refused'; end $$;
+      create trigger refuse before update on auth.accounts for each row
+      when (old.id = '${failing.id}') execute function refuse()`);
+    const logger = recordingLogger();
+    const due = { ...later({ hours: 7 * 24 }), logger };
+    try {
+      await expect(finishTakeOvers(due)).rejects.toThrow('take-over.failed: 1 accounts');
+    } finally {
+      await test.owner.$client.query('drop trigger refuse on auth.accounts');
+    }
+    const fields = { account: failing.id };
+    expect(logger.lines).toEqual([{ level: 'error', event: 'take-over.failed', fields }]);
+    expect(await stateOf(other.id)).toMatchObject({ account: { managed: false } });
+    expect(await left(failing.id)).toEqual({ open: 1, links: 1 });
+    await finishTakeOvers(due);
+    expect(await stateOf(failing.id)).toMatchObject({ account: { managed: false } });
+  });
+});
+
+describe('what guardians can’t do meanwhile (ADR-0043 §5)', () => {
+  const takingOver = { ok: false, error: 'taking-over' };
+
+  it('is deleting the account or changing its birth date, alone or asking', async () => {
+    const child = await taking();
+    const guardian = child.robin.id;
+    const asGuardian = { ...context, guardian, recentSignIn: true };
+    const input = { child: child.id, birthDate: '2013-10-07' };
+    const session = await signedInNow(guardian);
+    const deletion = await deletionByGuardian(context, session, child.id);
+    const asked = { shownAs: 'former member', expected: '', shownAgain: 2 };
+    for (const alone of [false, true]) {
+      if (alone) await onlyGuardian(child, guardian);
+      expect(await correctBirthDate(asGuardian, input)).toEqual(takingOver);
+      expect(await deleteAccount(deletion, asked)).toEqual(takingOver);
+      expect(await accountDeletionOf(deletion)).toEqual(takingOver);
+    }
+    const asker = { ...context, account: guardian, recentSignIn: true };
+    for (const kind of ['account.birth-date', 'account.delete']) {
+      expect(await askGuardians(asker, { kind, ...input })).toEqual(takingOver);
+    }
+    expect(await birthDateToCorrect(asGuardian, child.id)).toMatchObject({ takingOver: true });
+    // Once it ended, they can again.
+    expect(await stopTakeOver(context, child.session)).toBe(true);
+    expect(await correctBirthDate(asGuardian, input)).toEqual({ ok: true });
+  });
+
+  it('is agreeing to what was asked before, which stays open; refusing it is fine', async () => {
+    const child = await mia();
+    const [asks = '', answers = ''] = child.guardians;
+    const asker = { ...context, account: asks, recentSignIn: true };
+    const wish = { kind: 'account.birth-date', child: child.id, birthDate: '2013-10-07' };
+    expect(await askGuardians(asker, wish)).toEqual({ ok: true });
+    const { token } = await linkFor(child.session);
+    await started(child, token);
+    const session = await signedInNow(answers);
+    const open = async () => (await guardianRequestsFor(context, answers)).requests;
+    const [request] = await open();
+    expect(request).toMatchObject({ takingOver: true });
+    const answer = (answered: string) =>
+      answerRequest(context, session, { request: request?.id, answer: answered });
+    expect(await answer('yes')).toEqual(takingOver);
+    expect(await open()).toHaveLength(1);
+    expect(await stopTakeOver(context, child.session)).toBe(true);
+    expect(await answer('yes')).toEqual({ ok: true, done: 'account.birth-date' });
+    expect(await askGuardians(asker, { ...wish, birthDate: '2013-10-06' })).toEqual({ ok: true });
+    const [again] = await open();
+    const refused = { request: again?.id, answer: 'no' };
+    expect(await answerRequest(context, session, refused)).toEqual({ ok: true, done: 'refused' });
+  });
+});
+
+describe('every way out of taking an account over, in every order (ADR-0043 §2, §5; TEST-10)', () => {
+  /** Each way out, and what it says when nothing is left to end. */
+  const ways = {
+    'stopped in the app': ({ session }: Taking) => stopTakeOver(context, session),
+    'stopped by the link': ({ stop }: Taking) => stopTakeOverByLink(context, stop),
+    'done after 7 days': async () => {
+      await finishTakeOvers(later({ hours: 7 * 24 }));
+    },
+    suspended: ({ id }: Taking) =>
+      suspendAccount(
+        context,
+        { account: id, reason: 'taken-over', caseNumber: '2026-1' },
+        { preview: false },
+      ),
+    deleted: async ({ id }: Taking) => {
+      const { db, clock } = context;
+      await deleteAccount(
+        {
+          ...{ db, clock, queue, account: id, byOperator: true, recentSignIn: true },
+          holdAccount: (tx) =>
+            holdForDeletion(tx, { accountId: id, stillDue: () => Promise.resolve(true) }),
+        },
+        { shownAs: 'former member', expected: '', shownAgain: 2 },
+      );
+    },
+  };
+  type Way = keyof typeof ways;
+  const names = Object.keys(ways) as Way[];
+  const pairs = names.flatMap((first) => names.map((second) => [first, second] as const));
+
+  /** What a guardian was told that it came to: once, or never when suspended or deleted. */
+  const outcomes = async ({ guardians }: Taking) => {
+    const told = [];
+    for (const guardian of guardians) {
+      const { emails, pushes } = await toldOf(guardian);
+      const came = (kind: string) => kind !== 'child-takes-over';
+      expect(pushes.filter(came)).toEqual(emails.filter(came));
+      told.push(emails.filter(came));
+    }
+    const [one = [], other] = told;
+    expect(other).toEqual(one);
+    return one;
+  };
+
+  /** That the account is either as it was or the child's own, as its guardians were told. */
+  const fitting = async (child: Taking) => {
+    expect(await left(child.id)).toEqual(nothing);
+    const told = await outcomes(child);
+    expect(told.length).toBeLessThanOrEqual(1);
+    const { account, guardians } = await stateOf(child.id);
+    if (account) {
+      const own = told[0] === 'child-took-over';
+      expect(account.managed).toBe(!own);
+      expect(account.email === child.email).toBe(own);
+      expect(guardians).toBe(own ? 0 : 2);
+    }
+    return told;
+  };
+
+  it.each(pairs)('%s, then %s', async (first, second) => {
+    const child = await taking();
+    await ways[first](child);
+    const ended = first.startsWith('stopped');
+    const told = ended
+      ? ['child-take-over-ended']
+      : first === 'done after 7 days'
+        ? ['child-took-over']
+        : [];
+    expect(await fitting(child)).toEqual(told);
+    expect(await stopLinkWorks(context, child.stop)).toBe(false);
+    const again = await ways[second](child);
+    if (second.startsWith('stopped')) expect(again).toBe(false);
+    // Nothing more comes of it: nobody is told twice.
+    expect(await fitting(child)).toEqual(told);
+  });
+
+  it.each(pairs.filter(([first, second]) => names.indexOf(first) <= names.indexOf(second)))(
+    '%s and %s at the same moment',
+    async (first, second) => {
+      for (let round = 0; round < 3; round += 1) {
+        const child = await taking({ birthDate: '2011-03-02', countries: ['BE', 'FR'] });
+        await Promise.all([ways[first](child), ways[second](child)]);
+        const told = await fitting(child);
+        const silent = ['suspended', 'deleted'];
+        if (!silent.includes(first) && !silent.includes(second)) expect(told).toHaveLength(1);
+      }
+    },
+  );
+
+  it.each(['stopped in the app', 'stopped by the link'] as const)(
+    '%s, it can be asked again at once, and the older link does nothing to that',
+    async (way) => {
+      const child = await taking();
+      expect(await ways[way](child)).toBe(true);
+      expect(await toldOf(child.id)).toMatchObject({
+        emails: ['take-over-ended'],
+        pushes: ['take-over-ended', 'take-over-started'],
+      });
+      const { email, token } = await linkFor(child.session);
+      await started(child, token);
+      expect(await stopTakeOverByLink(context, child.stop)).toBe(false);
+      await finished(child.id);
+      expect(await stateOf(child.id)).toMatchObject({ account: { managed: false, email } });
+    },
+  );
+
+  it('ends when the new address got an account meanwhile, and tells everyone', async () => {
+    const child = await taking();
+    const before = await stateOf(child.id);
+    await createTestAccount(context.auth, { email: child.email, password });
+    await finishTakeOvers(later({ hours: 7 * 24 }));
+    expect(await stateOf(child.id)).toEqual(before);
+    expect(await fitting(child)).toEqual(['child-take-over-ended']);
+    const [ended] = await emailsTo(child.id);
+    const prepared = await prepareAccountEmail(context, ended?.id ?? '');
+    expect(prepared).toMatchObject({ kind: 'take-over-ended', to: child.email });
+  });
+
+  it('sends nothing any more about one that ended before its e-mails went out', async () => {
+    const child = await mia();
+    const { token } = await linkFor(child.session);
+    await started(child, token);
+    const sent = await emailsTo(child.id);
+    const [toGuardian] = await emailsTo(child.robin.id);
+    expect(await stopTakeOver(context, child.session)).toBe(true);
+    expect(await prepareAccountEmail(context, sent[0]?.id ?? '')).toBeNull();
+    expect(await prepareAccountEmail(context, toGuardian?.id ?? '')).toBeNull();
+    expect(await left(child.id)).toEqual(nothing);
+  });
+
+  it('never leaves a link behind when its e-mail is made at that moment', async () => {
+    for (let round = 0; round < 5; round += 1) {
+      const child = await mia();
+      const { token } = await linkFor(child.session);
+      await started(child, token);
+      const [sent] = await emailsTo(child.id);
+      await Promise.all([
+        prepareAccountEmail(context, sent?.id ?? ''),
+        stopTakeOver(context, child.session),
+      ]);
+      expect(await left(child.id)).toEqual(nothing);
+    }
+  });
+
+  it('ends while a guardian’s account is deleted, and tells the other', async () => {
+    const { db } = context;
+    // Whichever of the two is held first, and also when the worker ends it.
+    for (const which of [0, 1] as const) {
+      for (const way of ['stopped in the app', 'stopped by the link', 'finished'] as const) {
+        // In no household, where a guardian who heads one or gave consent isn't deleted like this.
+        const child = await taking({ birthDate: '2010-10-08', countries: [] });
+        const [gone, stays] = [child.guardians[which] ?? '', child.guardians[1 - which] ?? ''];
+        const deleting = await db.$client.connect();
+        let ending;
+        try {
+          await deleting.query('begin');
+          await deleting.query('select from auth.accounts where id = $1 for update', [gone]);
+          ending = way === 'finished' ? finishTakeOvers(later({ hours: 168 })) : ways[way](child);
+          await expect.poll(() => lockWaits(db), { timeout: 4_000 }).toBe(1);
+          await deleting.query('delete from auth.accounts where id = $1', [gone]);
+          await deleting.query('commit');
+        } finally {
+          // Never back into the pool, in case its transaction is still open.
+          deleting.release(true);
+        }
+        expect(await ending, way).toBe(way === 'finished' ? undefined : true);
+        const kind = way === 'finished' ? 'child-took-over' : 'child-take-over-ended';
+        expect((await emailsTo(stays)).map((mail) => mail.kind)).toContain(kind);
+        expect(await db.$count(takeOvers, eq(takeOvers.accountId, child.id))).toBe(0);
+      }
+    }
+  });
+
+  it('is told in the app until it is seen, or is asked again, but not once it is done or suspended (§4)', async () => {
+    const { db } = context;
+    const untold = async (ended: (child: Awaited<ReturnType<typeof taking>>) => unknown) => {
+      const child = await taking();
+      expect(await takeOverEnded(db, child.id)).toBe(false);
+      await ended(child);
+      return { child, told: await takeOverEnded(db, child.id) };
+    };
+    const { child, told } = await untold(ways['stopped by the link']);
+    expect(told).toBe(true);
+    await sawTakeOverEnd(context, child.id);
+    expect(await takeOverEnded(db, child.id)).toBe(false);
+    const inApp = await untold(ways['stopped in the app']);
+    expect(inApp.told).toBe(true);
+    await started(inApp.child, (await linkFor(inApp.child.session)).token);
+    expect(await takeOverEnded(db, inApp.child.id)).toBe(false);
+    expect((await untold(ways['done after 7 days'])).told).toBe(false);
+    expect((await untold(ways.suspended)).told).toBe(false);
+  });
+
+  it('has its first pushes written at the moment it started, by which they still count', async () => {
+    const child = await taking();
+    const { db } = context;
+    const [open] = await db.select().from(takeOvers).where(eq(takeOvers.accountId, child.id));
+    for (const account of [child.id, ...child.guardians]) {
+      const pushes = await db
+        .select()
+        .from(accountPushes)
+        .where(eq(accountPushes.accountId, account));
+      expect(pushes.map(({ at }) => at)).toEqual([open?.startedAt]);
+    }
+  });
+
+  it.each(['stopped in the app', 'stopped by the link'] as const)(
+    '%s, from 18 too, and can be asked again (ADR-0044)',
+    async (way) => {
+      const { db } = context;
+      const child = await mia();
+      await db.update(accounts).set({ birthDate: null }).where(eq(accounts.id, child.id));
+      await db.transaction((tx) => endGuardianship(tx, child.id));
+      await started(child, (await linkFor(child.session)).token);
+      const [sent] = await emailsTo(child.id);
+      const prepared = await prepareAccountEmail(context, sent?.id ?? '');
+      if (prepared?.kind !== 'take-over-started') throw new Error('No link');
+      expect(prepared.guarded).toBe(false);
+      const stop = prepared.link.split('/').at(-1) ?? '';
+      const before = await stateOf(child.id);
+      const stopped =
+        way === 'stopped in the app'
+          ? stopTakeOver(context, child.session)
+          : stopTakeOverByLink(context, stop);
+      expect(await stopped).toBe(true);
+      await finishTakeOvers(later({ hours: 7 * 24 }));
+      expect(await stateOf(child.id)).toEqual(before);
+      expect(await takeOverEnded(db, child.id)).toBe(true);
+      for (const guardian of child.guardians) {
+        expect(await toldOf(guardian)).toEqual({ emails: [], pushes: [] });
+      }
+      const { email, token } = await linkFor(child.session);
+      await started(child, token);
+      await finished(child.id);
+      expect(await stateOf(child.id)).toMatchObject({ account: { managed: false, email } });
+    },
+  );
+
+  it('needs a session, or a link that is right', async () => {
+    const child = await taking();
+    await context.db.delete(sessions).where(eq(sessions.id, child.session.id));
+    expect(await stopTakeOver(context, child.session)).toBe(false);
+    for (const token of [undefined, '', 'wrong', 'x'.repeat(300)]) {
+      expect(await stopLinkWorks(context, token)).toBe(false);
+      expect(await stopTakeOverByLink(context, token)).toBe(false);
+    }
+    expect(await left(child.id)).toMatchObject({ open: 1 });
+    expect(await stopTakeOverByLink(context, child.stop)).toBe(true);
   });
 });
 

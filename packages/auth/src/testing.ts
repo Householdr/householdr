@@ -26,6 +26,7 @@ import {
   settableFlags,
 } from '@householdr/application/testing';
 import {
+  accessKeys,
   accountGuardians,
   absences,
   accountEmails,
@@ -48,6 +49,7 @@ import {
   queueJob,
   recoveryCodes,
   sessions,
+  takeOvers,
   tasks,
   twoFactors,
   type Database,
@@ -72,6 +74,8 @@ import { codeHash, giveRecoveryCodes } from './recovery-codes';
 import { currentSession, sessionCookie, type Session } from './sessions';
 import { signInWithPassword, type Client, type SignInContext } from './sign-in';
 import { suspendAccount } from './suspension';
+import { finishTakeOvers } from './take-over';
+import { decideTakeOver } from './take-over-check';
 import type { TotpKeys } from './totp-keys';
 import { finishTwoFactor, startTwoFactor, type TwoFactorContext } from './two-factor';
 import { usedCodeKey } from './two-factor-sign-in';
@@ -608,6 +612,33 @@ export async function testAccounts(url: string, totpKey?: string) {
       const published = await publishPlan(scheduler, { week });
       if (!published.ok) throw new Error(`Not published: ${published.error}`);
     },
+    /** Has the 7 days be over that make `email` the address of a child's account (ADR-0043 §1). */
+    endTakeOverWait: async (email: string) => {
+      await db
+        .update(takeOvers)
+        .set({ startedAt: sql`${takeOvers.startedAt} - interval '7 days'` })
+        .where(eq(takeOvers.email, email));
+      const queue = await startTestQueue(db);
+      try {
+        const clock = { now: () => Temporal.Now.instant() };
+        await finishTakeOvers({ db, clock, queue, logger: recordingLogger() });
+      } finally {
+        await queue.stop({ graceful: false });
+      }
+    },
+    /** Has the operator find that the child of `email`'s take-over asked for it (ADR-0043 §3). */
+    foundToBeTheChild: async (email: string) => {
+      const [open] = await db.select().from(takeOvers).where(eq(takeOvers.email, email));
+      const queue = await startTestQueue(db);
+      try {
+        const context = { db, queue, clock: { now: () => Temporal.Now.instant() } };
+        const yes = { account: open?.accountId, decision: 'yes', address: email, caseNumber: '1' };
+        const decided = await decideTakeOver(context, yes, { preview: false });
+        if (!decided.ok) throw new Error(`Not decided: ${decided.error}`);
+      } finally {
+        await queue.stop({ graceful: false });
+      }
+    },
     /** Writes the reminders due now, as the worker's tick does (ADR-0014 §4, §7), without push. */
     remind: async () => {
       const queue = await startTestQueue(db);
@@ -763,7 +794,7 @@ export const testTotpKeys = (): TotpKeys => ({
 
 /** What signing in needs, over a fresh database and with a clock the test sets (TEST-11). */
 export async function testSignInContext() {
-  const { db, url, close } = await testDatabase();
+  const { db, owner, url, close } = await testDatabase();
   const secret = randomBytes(32).toString('base64');
   const totpKeys = testTotpKeys();
   const context = {
@@ -773,7 +804,7 @@ export async function testSignInContext() {
     counterKey: counterKeys(secret),
     queue: idleQueue,
   } satisfies SignInContext & { queue: JobQueue };
-  return { context, url, close, secret, totpKeys };
+  return { context, owner, url, close, secret, totpKeys };
 }
 
 /** Turns push on in `session`, for the browser that `endpoint` reaches. */
@@ -786,12 +817,27 @@ export const addTestPush = (
     .insert(pushSubscriptions)
     .values({ accountId, sessionId: id, endpoint, p256dh: 'key', auth: 'secret' });
 
-/** Gives the account an address for its calendar, and returns whether it still has it (ADR-0041 §2). */
+/**
+ * Gives the account an address for its calendar and an access key, and returns whether either still
+ * works (ADR-0041 §2, ADR-0025 §2).
+ */
 export async function giveTestCalendar(db: Database, accountId: string) {
   const tokenHash = randomBytes(32).toString('base64url');
   await db.insert(calendarAddresses).values({ accountId, tokenHash, madeOn: '2026-10-08' });
+  const secretHash = await giveTestAccessKey(db, accountId);
   return async () =>
-    (await db.$count(calendarAddresses, eq(calendarAddresses.tokenHash, tokenHash))) > 0;
+    (await db.$count(calendarAddresses, eq(calendarAddresses.tokenHash, tokenHash))) > 0 ||
+    (await db.$count(accessKeys, eq(accessKeys.secretHash, secretHash))) > 0;
+}
+
+/** Gives the account an access key (ADR-0025 §2), and returns its secret's hash. */
+export async function giveTestAccessKey(db: Database, accountId: string) {
+  const secretHash = randomBytes(32).toString('base64url');
+  const madeOn = Temporal.Now.plainDateISO('UTC').toString();
+  await db
+    .insert(accessKeys)
+    .values({ accountId, name: 'Kitchen screen', mayMark: false, secretHash, madeOn });
+  return secretHash;
 }
 
 /** The browsers that get a push for the account of `session`, each with the session it is for. */

@@ -25,7 +25,7 @@ import {
   type UnassignedCause,
   type Window,
 } from '@householdr/domain';
-import { and, asc, eq, gt } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNull } from 'drizzle-orm';
 import { householdBurdens } from '../burdens/household-burdens';
 import { onlyMemberOf } from '../households/household-of-one';
 import { balancesOf } from '../ledger/balances';
@@ -34,6 +34,7 @@ import { settleQuietMoves } from '../notifications/reminders';
 import { rulesByTask } from '../tasks/task-rules';
 import { isWorkOf } from './allocate-into';
 import { allocationTasks } from './allocation-tasks';
+import { closeOffersOf } from './close-offers';
 import { earlierLinks } from './earlier-links';
 import { fairPortions } from './fair-portions';
 import { linkPartners } from './link-partners';
@@ -136,6 +137,33 @@ export async function reallocateLeaver(
     };
     given = await reallocateIn(tx, moment, plan, memberId, rule, telling);
   }
+  if (!telling && (await onlyMemberOf(tx)) !== undefined) {
+    const theirs = published.map(({ id }) => id);
+    await keepQuiet(tx, moment.now, today, theirs);
+  }
+}
+
+/**
+ * What nobody has in published plans `plansOf`, as it becomes the only member's
+ * (ADR-0036 §2), is like any work that changes hands without notice (ADR-0014 §2, clarification): no
+ * reminder comes at that moment, and no e-mail lists it that day.
+ */
+async function keepQuiet(
+  tx: Transaction,
+  now: Temporal.Instant,
+  today: Temporal.PlainDate,
+  plansOf: string[],
+) {
+  const quiet = await tx
+    .update(assignments)
+    .set({ unlistedOn: today.toString() })
+    .where(and(inArray(assignments.planId, plansOf), isNull(assignments.memberId)))
+    .returning({ id: assignments.id });
+  await settleQuietMoves(
+    tx,
+    now,
+    quiet.map(({ id }) => id),
+  );
 }
 
 /** What re-allocating takes from a member, and what becomes of what nobody else can take. */
@@ -157,8 +185,9 @@ interface Rule {
  * and tells whoever gets one if `telling` says so. If not, no reminder comes at that moment either,
  * and no e-mail lists it that day. Two occurrences a same-person link pairs go to one member when
  * both are taken. When only one is, it goes to whoever has or did the other in this plan, if they
- * can take it, and otherwise on its own (ADR-0001 §7, clarification). Gives the occurrences that
- * went to someone.
+ * can take it, and otherwise on its own (ADR-0001 §7, clarification). Offers of what
+ * it takes from them that wait for an answer close (ADR-0002 §5, clarification). Gives the occurrences
+ * that went to someone.
  */
 async function reallocateIn(
   tx: Transaction,
@@ -235,7 +264,8 @@ async function reallocateIn(
   if (affected.length === 0 && unassign.length === 0) return new Set();
 
   const loads = new Map<string, number>();
-  for (const row of rows) {
+  // What was done before the plan's week, such as ahead, is no work of it (ADR-0002 §2, §4).
+  for (const row of rows.filter(isWorkOf(plan.id))) {
     if (row.memberId !== null && row.cost !== null) {
       loads.set(row.memberId, (loads.get(row.memberId) ?? 0) + row.cost);
     }
@@ -333,6 +363,10 @@ async function reallocateIn(
       })
       .where(eq(assignments.id, id));
   }
+  await closeOffersOf(tx, now, [
+    ...allocation.assignments.map(({ occurrence }) => idOf(occurrence)),
+    ...unassign.map(({ id }) => id),
+  ]);
   return new Set(allocation.assignments.map(({ occurrence }) => occurrence));
 }
 

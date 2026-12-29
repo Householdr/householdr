@@ -106,6 +106,12 @@ const weekData = (plan: WeekPlan | null, approval: boolean) => {
     })),
     unassigned: inOrder(plan.unassigned).map((u) => ({ ...item(u), cause: u.cause })),
     joinedSince: plan.joinedSince,
+    alsoDone: plan.alsoDone.map(({ occurrence, task, date, completion }) => ({
+      occurrence,
+      task: nameOf(task),
+      date: date.toString(),
+      completion: completionData(completion, approval),
+    })),
   };
 };
 
@@ -119,6 +125,8 @@ export const load = (async ({ locals }) => {
   return {
     household: result.household,
     timeZone: result.timeZone,
+    // How long, as the device's own clock may be wrong.
+    nextDayIn: result.nextDay.epochMilliseconds - context.clock.now().epochMilliseconds,
     thisWeek: weekData(result.thisWeek, approval),
     nextWeek: weekData(result.nextWeek, approval),
     mayPublish: result.mayPublish,
@@ -144,12 +152,11 @@ const field = (form: FormData, name: string) => {
 };
 
 /**
- * Refuses a completion kept while there was no connection, if someone else is signed in by the time
- * it is sent: `by` is the member who made it (ADR-0019 §7, clarification).
+ * Whether a completion kept while there was no connection isn't `member`'s, as someone else signed in
+ * before it was sent: `by` is who made it (ADR-0019 §7, clarification).
  */
-function madeBy(form: FormData, member: string) {
-  if (form.has('by') && field(form, 'by') !== member) error(403);
-}
+const someoneElses = (form: FormData, member: string) =>
+  form.has('by') && field(form, 'by') !== member;
 
 /**
  * What completing occurrence `occurrence` came to, for the page to show next to it. Whether to ask
@@ -175,6 +182,7 @@ async function completed(
   if (result.error === 'not-for-them') {
     return fail(409, { occurrence, problem: result.error, members: result.members });
   }
+  if (result.error === 'week-over') return fail(409, { occurrence, problem: result.error });
   return fail(409, { occurrence, problem: 'not-completable' as const });
 }
 
@@ -206,7 +214,8 @@ export const actions = {
     return fail(409, { week, problem: 'redraft-gone' as const });
   },
 
-  // A head gives a task to someone else: in a draft, or after publishing (ADR-0006 §2–§3).
+  // A head gives a task to someone else: in a draft, or after publishing (ADR-0006 §2–§3). In a
+  // draft, also to nobody.
   move: async ({ locals, request }) => {
     const context = await householdContext(locals);
     const form = await request.formData();
@@ -214,13 +223,18 @@ export const actions = {
     // Which week's: a task carried over is in this week's plan and in next week's draft.
     const assignment = field(form, 'assignment');
     const member = field(form, 'member');
+    const nobody = member === 'nobody';
     const result = await moveAssignment(context, {
       assignment,
       version: Number(form.get('version')),
-      member,
+      member: nobody ? null : member,
       despiteRule: form.get('despiteRule') === 'true',
     });
-    if (result.ok) return { occurrence, assignment, moved: true };
+    if (result.ok) {
+      return nobody
+        ? { occurrence, assignment, unassigned: true }
+        : { occurrence, assignment, moved: true };
+    }
     if (result.error === 'not-allowed') error(403);
     if (result.error === 'invalid') error(400);
     // Not theirs by the task's rules: the head is warned, and can go ahead (ADR-0001 §7).
@@ -317,7 +331,9 @@ export const actions = {
   complete: async ({ locals, request }) => {
     const context = await householdContext(locals);
     const form = await request.formData();
-    madeBy(form, context.member.id);
+    if (someoneElses(form, context.member.id)) {
+      return fail(403, { problem: 'someone-elses' as const });
+    }
     const occurrence = field(form, 'occurrence');
     return completed(context, occurrence, await completeOccurrence(context, { occurrence }));
   },
@@ -326,7 +342,9 @@ export const actions = {
   completeBy: async ({ locals, request }) => {
     const context = await householdContext(locals);
     const form = await request.formData();
-    madeBy(form, context.member.id);
+    if (someoneElses(form, context.member.id)) {
+      return fail(403, { problem: 'someone-elses' as const });
+    }
     const occurrence = field(form, 'occurrence');
     const doers = form.getAll('doer').filter((doer) => typeof doer === 'string');
     const result = await completeOccurrence(context, { occurrence, doers });

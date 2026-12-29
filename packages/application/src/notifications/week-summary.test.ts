@@ -93,7 +93,7 @@ const choose = async (h: PlannedHousehold, account: string, weekSummary = true, 
   const saved = await notificationPreferencesOf(context);
   if (!saved.ok) throw new Error(saved.error);
   const { channels, version } = saved.preferences;
-  const quiet = { quietStart: '21:30', quietEnd: '07:30' };
+  const quiet = { quietStart: '21:30', quietEnd: '07:30', overviewAt: '07:30' };
   const form = { ...channels, ...quiet, emailFallback: true, weekSummary, version, ...more };
   expect(await changeNotificationPreferences(context, form)).toEqual({ ok: true });
 };
@@ -344,6 +344,30 @@ describe('the weekly summary (ADR-0014 §2, clarification)', () => {
     goTo(h, '2026-10-09T07:30');
     const summaries = (await morning(context, h.alex))?.summaries;
     expect(summaries).toEqual([{ week: days, tasks: [binsOn(week)] }]);
+  });
+
+  it('lists what nobody has for someone who lives alone, from the day after (ADR-0036 §2)', async () => {
+    /** What Robin's summary of Friday lists, when nobody has the tasks and Alex left at `left`. */
+    const listed = async (left: string | null) => {
+      const { h, context } = await household({ published: false });
+      await choose(h, await accountOf(h, h.robin));
+      await plan(h);
+      const nobody = { memberId: null, cost: null, reason: null };
+      await h.inIt((tx) =>
+        tx.update(assignments).set({ ...nobody, unassignedCause: 'nobody eligible' }),
+      );
+      if (left) {
+        goTo(h, left);
+        expect(await leaveHousehold(h.adult, { shownAs: 'name' })).toEqual({ ok: true });
+      }
+      goTo(h, '2026-10-09T07:30');
+      return (await morning(context, h.robin))?.summaries ?? [];
+    };
+    expect(await listed('2026-10-08T12:00')).toEqual([
+      { week: days, tasks: [windows, binsOn(week)] },
+    ]);
+    expect(await listed('2026-10-09T07:00')).toEqual([]);
+    expect(await listed(null)).toEqual([]);
   });
 
   it('goes to no child, and to no suspended account', async () => {

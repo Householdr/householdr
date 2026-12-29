@@ -14,7 +14,7 @@ import {
   testSignInContext,
   startTestQueue,
 } from '@householdr/auth/testing';
-import { isActionFailure, isHttpError, isRedirect } from '@sveltejs/kit';
+import { isActionFailure, isHttpError } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { actions, load } from './+page.server';
 
@@ -131,6 +131,7 @@ describe('the page that confirms a new address (ADR-0010 §1, §2)', () => {
       managed: false,
       guarded: false,
       terms: null,
+      contact: null,
     });
     expect(await addressOf(id)).not.toBe(to);
   });
@@ -149,6 +150,7 @@ describe('the page that confirms a new address (ADR-0010 §1, §2)', () => {
       managed: false,
       guarded: false,
       terms: null,
+      contact: null,
     });
   });
 
@@ -160,6 +162,7 @@ describe('the page that confirms a new address (ADR-0010 §1, §2)', () => {
       managed: false,
       guarded: false,
       terms: null,
+      contact: null,
     });
     const { returned } = await confirmed('not-a-token', session);
     expect(isActionFailure(returned) && [returned.status, returned.data]).toEqual([
@@ -178,6 +181,7 @@ describe('the page that confirms a new address (ADR-0010 §1, §2)', () => {
       managed: false,
       guarded: false,
       terms: null,
+      contact: null,
     });
     const { returned } = await confirmed(token, other.session);
     expect(isActionFailure(returned) && returned.data).toEqual({ error: 'other-account' });
@@ -224,7 +228,19 @@ describe('the page that has a child take over their account (ADR-0010 §7)', () 
     });
   });
 
-  it('says so, and goes on to choose how to sign in, with a token of its own', async () => {
+  it('starts the same 7 days for someone who turned 18 (ADR-0044)', async () => {
+    const { id, session, to, token } = await asked();
+    await test.context.db.$client.query(
+      'update auth.accounts set birth_date = null where id = $1',
+      [id],
+    );
+    const { returned, set } = await confirmed(token, session);
+    expect(returned).toEqual({ started: '2026-10-15' });
+    expect(set).not.toHaveBeenCalled();
+    expect(await addressOf(id)).not.toBe(to);
+  });
+
+  it('starts the 7 days, says until when, and gives no way to sign in yet (ADR-0043 §1)', async () => {
     const { id, session, to, token } = await asked();
     expect((await opened(token, session)).returned).toEqual({
       address: to,
@@ -232,18 +248,15 @@ describe('the page that has a child take over their account (ADR-0010 §7)', () 
       managed: true,
       guarded: true,
       terms: null,
+      contact: null,
     });
-    const { thrown, remove, set } = await confirmed(token, session);
-    expect(isRedirect(thrown) && thrown.location).toBe('/reset-password');
+    const { returned, remove, set } = await confirmed(token, session);
+    expect(returned).toEqual({ started: '2026-10-15' });
     expect(remove).toHaveBeenCalledWith(cookie, expect.objectContaining({ path: '/' }));
-    expect(set).toHaveBeenCalledExactlyOnceWith(
-      '__Host-householdr.reset',
-      expect.any(String),
-      expect.objectContaining({ httpOnly: true, secure: true }),
-    );
-    expect(await addressOf(id)).toBe(to);
-    const { returned } = await confirmed(token, session);
-    expect(isActionFailure(returned) && returned.data).toEqual({ error: 'expired' });
+    expect(set).not.toHaveBeenCalled();
+    expect(await addressOf(id)).not.toBe(to);
+    const again = (await confirmed(token, session)).returned;
+    expect(isActionFailure(again) && again.data).toEqual({ error: 'expired' });
   });
 
   it('asks to accept the instance’s terms, and keeps the link until they are (§1, clarification)', async () => {
@@ -255,9 +268,8 @@ describe('the page that has a child take over their account (ADR-0010 §7)', () 
       expect(isActionFailure(returned) && returned.data).toEqual({ error: 'terms' });
       expect(remove).not.toHaveBeenCalled();
       expect(await addressOf(id)).not.toBe(to);
-      const { thrown } = await confirmed(token, session, on, { terms: 'on' });
-      expect(isRedirect(thrown) && thrown.location).toBe('/reset-password');
-      expect(await addressOf(id)).toBe(to);
+      const accepted = await confirmed(token, session, on, { terms: 'on' });
+      expect(accepted.returned).toEqual({ started: '2026-10-15' });
     } finally {
       terms = null;
     }

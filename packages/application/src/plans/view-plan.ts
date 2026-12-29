@@ -22,7 +22,7 @@ import {
   type Role,
   type UnassignedCause,
 } from '@householdr/domain';
-import { eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
 import { inPlanWeek } from '../completions/completion-week';
 import { isSinceUnlinked } from '../households/account-link';
 import { byShownName, named, shownName, type Named } from '../households/former-members';
@@ -107,7 +107,7 @@ export interface PlannedAssignment extends PlanItem {
   reason: Reason;
 }
 
-/** An occurrence nobody could take, and why, which heads see (ADR-0001 §7, clarification). */
+/** An occurrence nobody has, and why, which heads see (ADR-0001 §7, clarification). */
 export interface UnassignedOccurrence extends PlanItem {
   cause: UnassignedCause;
 }
@@ -139,13 +139,27 @@ export interface WeekPlan {
   publishAt: Temporal.ZonedDateTime | null;
   /** The member viewing it, then everyone else: heads, adults and children, each by name. */
   members: MemberPlan[];
-  /** What nobody could take: for heads; empty for anyone else, and in a household of one. */
+  /** What nobody has: for heads; empty for anyone else, and in a household of one. */
   unassigned: UnassignedOccurrence[];
   /**
    * For heads, while it is a draft: the members who joined after it was drafted, so it gives them
    * nothing, and drafting it again would (ADR-0002 §1, clarification). Empty for anyone else.
    */
   joinedSince: { id: string; name: string }[];
+  /**
+   * What was done in this week without being in its plan, such as a task of a later week done ahead,
+   * the latest day first (ADR-0002 §4, clarification).
+   */
+  alsoDone: AlsoDone[];
+}
+
+/** Something done that the week's plan doesn't have. */
+interface AlsoDone {
+  occurrence: string;
+  task: TaskName;
+  /** The day of the time that was done. */
+  date: Temporal.PlainDate;
+  completion: PlanCompletion;
 }
 
 type ViewPlanResult =
@@ -154,6 +168,8 @@ type ViewPlanResult =
       /** The household's name, and the time zone its times are in. */
       household: string;
       timeZone: string;
+      /** When the household's next day begins, and with it a week at times: this is older then. */
+      nextDay: Temporal.ZonedDateTime;
       /** The plans of this plan week and the next that the member viewing may see. */
       thisWeek: WeekPlan | null;
       nextWeek: WeekPlan | null;
@@ -174,7 +190,7 @@ const roleOrder: Record<Role, number> = { head: 0, adult: 1, child: 2 };
 /**
  * The plans of this plan week and the next, as the member viewing them may see them (ADR-0006 §2,
  * clarification): published ones for every member, and drafts for heads only, who also see what
- * nobody could take and why. Every assignment says why it went to its member (ADR-0007 §5).
+ * nobody has and why. Every assignment says why it went to its member (ADR-0007 §5).
  */
 export async function viewPlan(context: HouseholdContext): Promise<ViewPlanResult> {
   if (!can(context.member, { action: 'household.view' })) {
@@ -256,10 +272,12 @@ export async function viewPlan(context: HouseholdContext): Promise<ViewPlanResul
             );
     const zoned = (at: Date) =>
       Temporal.Instant.fromEpochMilliseconds(at.getTime()).toZonedDateTimeISO(timeZone);
-    const completed = await completionsOf(
-      tx,
-      items.filter((row) => row.status === 'done').map((row) => row.occurrence),
-    );
+    const thisWeeks = visible.find((plan) => plan.weekStart === current.start.toString());
+    const beside = thisWeeks ? await doneBeside(tx, thisWeeks.id) : [];
+    const completed = await completionsOf(tx, [
+      ...items.filter((row) => row.status === 'done').map((row) => row.occurrence),
+      ...beside.map((row) => row.occurrence),
+    ]);
     const byId = new Map(people.map((person) => [person.id, person]));
     // Completions name members of the household only, whose profiles their keys keep.
     const personOf = (id: string) => {
@@ -311,6 +329,12 @@ export async function viewPlan(context: HouseholdContext): Promise<ViewPlanResul
     // Only this plan week's published plan is done from (ADR-0006 §4).
     const mayLog = can(context.member, { action: 'completion.log', member: context.member });
     const mayReassign = can(context.member, { action: 'plan.reassign' });
+    // Done before the plan's week began: carried over from an earlier week and done there (ADR-0002
+    // §2, clarifications), or done ahead (§4). It shows as done, but isn't this week's work.
+    const doneBefore = (row: (typeof items)[number], plan: (typeof visible)[number]) => {
+      const done = completed.get(row.occurrence);
+      return done !== undefined && done.weekStart < plan.weekStart;
+    };
     const item = (row: (typeof items)[number], plan: (typeof visible)[number]): PlanItem => ({
       id: row.id,
       occurrence: row.occurrence,
@@ -324,7 +348,9 @@ export async function viewPlan(context: HouseholdContext): Promise<ViewPlanResul
         plan.status === 'published' &&
         plan.weekStart === current.start.toString(),
       completion:
-        row.status === 'done' ? completionOf(row.occurrence, row.timing === 'fixed') : null,
+        row.status === 'done'
+          ? completionOf(row.occurrence, row.timing === 'fixed' && !doneBefore(row, plan))
+          : null,
       movable:
         row.status === 'open' &&
         (plan.status === 'draft'
@@ -349,14 +375,6 @@ export async function viewPlan(context: HouseholdContext): Promise<ViewPlanResul
       if (!plan) return null;
       const own = items.filter((row) => row.planId === plan.id);
       const end = Temporal.PlainDate.from(plan.weekEnd);
-      // Carried over from an earlier week, and done there before this one began: it shows as done,
-      // but isn't this week's work (ADR-0002 §2, clarifications).
-      const doneBefore = (row: (typeof items)[number]) => {
-        const done = completed.get(row.occurrence);
-        if (!done) return false;
-        const doneIn = Temporal.PlainDate.from(done.weekStart);
-        return Temporal.PlainDate.compare(doneIn, Temporal.PlainDate.from(plan.weekStart)) < 0;
-      };
       const ownPoints = isSinceUnlinked(plan.draftedAt, personOf(context.member.id).unlinkedAt);
       return {
         start,
@@ -384,7 +402,10 @@ export async function viewPlan(context: HouseholdContext): Promise<ViewPlanResul
                 if (reason === null) throw new Error('An assignment without a reason.');
                 return {
                   ...item(row, plan),
-                  cost: id === context.member.id && ownPoints && !doneBefore(row) ? row.cost : null,
+                  cost:
+                    id === context.member.id && ownPoints && !doneBefore(row, plan)
+                      ? row.cost
+                      : null,
                   reason,
                 };
               })
@@ -404,12 +425,30 @@ export async function viewPlan(context: HouseholdContext): Promise<ViewPlanResul
                 .filter((person) => person.leftAt === null && person.joinedAt > plan.draftedAt)
                 .map(({ id, name }) => ({ id, name }))
             : [],
+        alsoDone:
+          plan !== thisWeeks
+            ? []
+            : beside.flatMap((row) => {
+                const completion = completionOf(row.occurrence, false);
+                if (!completion) return [];
+                const { occurrence, date } = row;
+                return [
+                  {
+                    occurrence,
+                    task: taskNameOf(row),
+                    date: Temporal.PlainDate.from(date),
+                    // The day is all that is told of it, whatever the task.
+                    completion: { ...completion, at: null },
+                  },
+                ];
+              }),
       };
     };
     return {
       ok: true as const,
       household: household.name,
       timeZone,
+      nextDay: today.add({ days: 1 }).toZonedDateTime({ timeZone }),
       thisWeek: weekPlan(current.start),
       nextWeek: weekPlan(next.start),
       mayPublish,
@@ -418,6 +457,25 @@ export async function viewPlan(context: HouseholdContext): Promise<ViewPlanResul
     };
   });
 }
+
+/** What was done in plan `planId`'s week that the plan doesn't have, the latest first (ADR-0002 §4). */
+const doneBeside = (tx: Transaction, planId: string) =>
+  tx
+    .select({
+      occurrence: occurrences.id,
+      date: occurrences.date,
+      name: tasks.name,
+      template: tasks.template,
+    })
+    .from(completions)
+    .innerJoin(occurrences, eq(occurrences.id, completions.occurrenceId))
+    .innerJoin(tasks, eq(tasks.id, occurrences.taskId))
+    .leftJoin(
+      assignments,
+      and(eq(assignments.occurrenceId, occurrences.id), eq(assignments.planId, planId)),
+    )
+    .where(and(eq(completions.planId, planId), isNull(assignments.id)))
+    .orderBy(desc(completions.at), completions.id);
 
 /**
  * The completions of `occurrenceIds`, by occurrence: when, who logged it, whom it credits by id,

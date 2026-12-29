@@ -1,4 +1,5 @@
 <script lang="ts">
+  import AccessibilityLink from '#lib/components/AccessibilityLink.svelte';
   import type { SubmitFunction } from '$app/forms';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
@@ -31,7 +32,9 @@
 
   /** The error code of a failed sign-in, in words (CODE-13). */
   const problem = $derived.by(() => {
-    if (passkeys.outcome === 'not-signed') return m['sign-in.passkey-failed']();
+    if (passkeys.outcome === 'not-signed') {
+      return passkeys.notAccepted ? m['sign-in.passkey-refused']() : m['sign-in.passkey-failed']();
+    }
     if (!form) return data.childGone ? m['change-child.gone']() : undefined;
     if (form.error === 'incorrect') return m['sign-in.incorrect']();
     if (form.error === 'unverified') return m['sign-in.unverified']();
@@ -141,6 +144,7 @@
   >
     {m['sign-in.create-household']()}
   </a>
+  <AccessibilityLink href={data.accessibility} />
   {#if data.flags['choose-language']}
     <LanguageChoice action={onTheWayBack(resolve('/language'), page.url)} current={data.language} />
   {/if}

@@ -10,6 +10,7 @@ import {
   queueDueAccountPushes,
   queueDuePushes,
   queueDueReminders,
+  takeOverDay,
   type JobQueue,
   type Jobs,
   type Logger,
@@ -20,7 +21,7 @@ import {
   type PushDeliveryContext,
 } from '@householdr/application';
 import { m } from './lib/paraglide/messages.js';
-import { cutNames, sayIn, sentence } from './notification-text';
+import { cutNames, longDay, sayIn, sentence } from './notification-text';
 
 /** What the pushes' jobs need: delivering them, and the push port, without which none is offered. */
 export interface PushesContext extends Omit<PushDeliveryContext, 'pushOffered'> {
@@ -113,10 +114,21 @@ export async function deliverPush(context: PushesContext, job: Jobs['notificatio
   });
 }
 
-/** What a guardian's push says of a child: never which one, nor which household (ADR-0014 §2). */
-const aboutChild = {
-  'child-removed': m['push.child-removed'],
-  'child-took-over': m['push.child-took-over'],
+/**
+ * What an account message's push says, and the page it leads to. A guardian's never says which child,
+ * nor which household (ADR-0014 §2); a child's own is about taking their account over (ADR-0043 §4).
+ */
+const accountMessages = {
+  'child-removed': [m['push.child-removed'], '/'],
+  'child-took-over': [m['push.child-took-over'], '/'],
+  'child-takes-over': [m['push.child-takes-over'], '/children'],
+  'child-take-over-ended': [m['push.child-take-over-ended'], '/children'],
+  'take-over-started': [m['push.take-over-started'], '/security#take-over'],
+  'take-over-ended': [m['push.take-over-ended'], '/security'],
+  'child-take-over-checking': [m['push.child-take-over-checking'], '/children'],
+  'child-take-over-goes-ahead': [m['push.child-take-over-goes-ahead'], '/children'],
+  'take-over-checking': [m['push.take-over-checking'], '/security#take-over'],
+  'take-over-goes-ahead': [m['push.take-over-goes-ahead'], '/security#take-over'],
 } as const;
 
 /**
@@ -125,20 +137,22 @@ const aboutChild = {
  */
 export const accountPushContent = ({
   kind,
+  at,
   culture,
-}: Pick<PreparedAccountPush, 'kind' | 'culture'>): PushContent => ({
-  title: 'Householdr',
-  body: aboutChild[kind]({}, sayIn(culture)),
-  path: '/',
-});
+}: Pick<PreparedAccountPush, 'kind' | 'at' | 'culture'>): PushContent => {
+  const [body, path] = accountMessages[kind];
+  // It is written as the 7 days start, so it counts them from then.
+  const day = longDay(takeOverDay(at), culture);
+  return { title: 'Householdr', body: body({ day }, sayIn(culture)), path };
+};
 
 /** Sends an account message's push to every device its account turned push on for (ADR-0014 §7). */
 export async function deliverAccountPush(context: PushesContext, job: Jobs['account-push']) {
   const { push } = context;
   const prepared = await prepareAccountPush(delivery(context), job);
   if (!prepared || !push) return;
-  const { account, place, targets, kind } = prepared;
+  const { account, place, targets, kind, at } = prepared;
   const culture = cultureFor(prepared.culture, context.flags);
-  const outcomes = await sendTo(push, targets, accountPushContent({ kind, culture }));
+  const outcomes = await sendTo(push, targets, accountPushContent({ kind, at, culture }));
   await accountPushSent(delivery(context), { ...job, account, place, outcomes });
 }

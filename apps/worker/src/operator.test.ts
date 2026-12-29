@@ -185,7 +185,7 @@ describe('the operator’s commands', () => {
       lines: [
         'Would sign out: everyone',
         'Sessions: 1, requests to sign in a new device: 0',
-        'Calendar addresses: 0',
+        'Calendar addresses: 0, access keys: 0',
         'Nothing has changed. Add --confirm to do it.',
       ],
     });
@@ -194,11 +194,124 @@ describe('the operator’s commands', () => {
       lines: [
         'Signed out: everyone',
         `Sessions: ${String(count)}, requests to sign in a new device: 0`,
-        'Calendar addresses: 0',
+        'Calendar addresses: 0, access keys: 0',
       ],
     });
     expect(await run(`${all} --confirm`)).toEqual(ended(1));
     expect(await run(`${all} --confirm`)).toEqual(ended(0));
+  });
+
+  it('show what waits for a check with a child, and decide on it, never with the address (ADR-0043 §3)', async () => {
+    const { db } = test.context;
+    const child = await managedTestAccount(db);
+    const own = 'mia-of-her-own@example.org';
+    const none = { ok: true, lines: ['Reported, and not done yet: 0'] };
+    expect(await run('take-over')).toEqual(none);
+    await db.$client.query(
+      `insert into auth.take_overs (account_id, email, started_at, reported_at)
+       values ($1, $2, '2026-10-07T10:00:00Z', '2026-10-08T09:30:00Z')`,
+      [child, own],
+    );
+    const line = `- account ${child}: reported 2026-10-08T09:30Z, 7 days over on 2026-10-14`;
+    const open = (now: string) => ({
+      ok: true,
+      lines: ['Reported, and not done yet: 1', `${line}, ${now}`],
+    });
+    expect(await run('take-over')).toEqual(open('decide before 2026-10-22T09:30Z'));
+
+    const yes = `take-over --account ${child} --decision yes --case 2026-1`;
+    expect(await run(`${yes} --address other@example.org --confirm`)).toEqual({
+      ...{ ok: false, lines: ['Refused: other-address'] },
+    });
+    const goesAhead = `account ${child}, it becomes the child's own on 2026-10-14`;
+    expect(await run(`${yes} --address ${own}`)).toEqual({
+      ok: true,
+      lines: [`Would decide: ${goesAhead}`, 'Nothing has changed. Add --confirm to do it.'],
+    });
+    expect(await run(`${yes} --address ${own} --confirm`)).toEqual({
+      ...{ ok: true, lines: [`Decided: ${goesAhead}`] },
+    });
+    expect(await run('take-over')).toEqual(open('yes was given'));
+
+    expect(await run(`take-over --account ${child} --decision no --case 2026-1 --confirm`)).toEqual(
+      {
+        ok: true,
+        lines: [`Decided: account ${child}, it ended, and the account stays as it was`],
+      },
+    );
+    expect(await run('take-over')).toEqual(none);
+
+    // Half a command, or one with what belongs to another, does nothing.
+    for (const wrong of [
+      'take-over --confirm',
+      `take-over --account ${child}`,
+      `take-over --account ${child} --decision no --case 1 --reason misuse`,
+      `lift --account ${child} --decision no`,
+    ]) {
+      expect(await run(wrong), wrong).toEqual({
+        ...{ ok: false, lines: [expect.stringMatching(/^Usage:/) as string] },
+      });
+    }
+    expect(await run(`take-over --account ${child} --decision yes --case 1`)).toMatchObject({
+      ...{ ok: false, lines: ['Refused: invalid', expect.stringMatching(/^Usage:/) as string] },
+    });
+  });
+
+  it('say which consent ages keep a child who takes their account over waiting, before the yes (ADR-0043 §5)', async () => {
+    const { db } = test.context;
+    const child = await managedTestAccount(db, { birthDate: '2012-03-02' });
+    const own = 'mia-with-two-homes@example.org';
+    const households = [(await head()).household, (await head()).household].toSorted();
+    const [first = '', second = ''] = households;
+    for (const household of households) {
+      await inHousehold(
+        household,
+        `insert into members (household_id, name, role, birth_date, account_id)
+         values ($1, 'Mia', 'child', '2012-03-02', $2)`,
+        [household, child],
+      );
+    }
+    await db.$client.query(
+      `insert into auth.take_overs (account_id, email, started_at, reported_at)
+       values ($1, $2, '2026-10-07T10:00:00Z', '2026-10-08T09:30:00Z')`,
+      [child, own],
+    );
+    const line = `- account ${child}: reported 2026-10-08T09:30Z, 7 days over on 2026-10-14`;
+    const shows = async (now: string, ...ages: string[]) => {
+      expect(await run('take-over')).toEqual({
+        ok: true,
+        lines: ['Reported, and not done yet: 1', `${line}, ${now}`, ...ages],
+      });
+    };
+    // Old enough in Belgium, so only a guardian's report has it wait.
+    await shows('decide before 2026-10-22T09:30Z');
+
+    const moves = 'update households set country = $2 where id = $1';
+    await inHousehold(second, moves, [second, 'FR']);
+    const ages = [
+      '  Younger than the consent age in the country of a household of theirs:',
+      `  - household ${first}: from 13, old enough`,
+      `  - household ${second}: from 15, the child is younger`,
+    ];
+    await shows('decide before 2026-10-22T09:30Z', ...ages);
+    const yes = `take-over --account ${child} --decision yes --case 2026-1 --address ${own}`;
+    const goesAhead = `account ${child}, it becomes the child's own on 2026-10-14`;
+    expect(await run(yes)).toEqual({
+      ok: true,
+      lines: [
+        ...[`Would decide: ${goesAhead}`, ...ages],
+        'Nothing has changed. Add --confirm to do it.',
+      ],
+    });
+    // It still counts, and after it no household's age matters any more.
+    expect(await run(`${yes} --confirm`)).toEqual({
+      ok: true,
+      lines: [`Decided: ${goesAhead}`, ...ages],
+    });
+    await shows('yes was given');
+    await inHousehold(first, moves, [first, 'NL']);
+    await shows('yes was given');
+    await run(`take-over --account ${child} --decision no --case 2026-1 --confirm`);
   });
 
   it('take an account by its id as by its address, but not by both', async () => {

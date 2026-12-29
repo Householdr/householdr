@@ -3,6 +3,8 @@ import {
   guardianRequestsFor,
   managedChildrenOf,
   mayTakeOver,
+  openTakeOver,
+  sawTakeOverEnd,
 } from '@householdr/application';
 import {
   accountAddress,
@@ -13,6 +15,10 @@ import {
   changePassword,
   confirmAddingPasskey,
   confirmWithPassword,
+  endAccessKey,
+  makeAccessKey,
+  maxAccessKeys,
+  seeAccessKeys,
   requestEmailChange,
   requestTakeOver,
   finishTwoFactor,
@@ -27,11 +33,13 @@ import {
   signOutDevice,
   signOutOtherDevices,
   startTwoFactor,
+  stopTakeOver,
   turnOffTwoFactor,
   type Session,
   type TwoFactorSetup,
 } from '@householdr/auth';
 import { error, fail, redirect } from '@sveltejs/kit';
+import { accessKeysFor } from '#lib/server/access-keys.js';
 import { addingPasskeyCookie } from '#lib/server/adding-passkey.js';
 import { authContext } from '#lib/server/auth.js';
 import { daysSince } from '#lib/server/days-since.js';
@@ -40,14 +48,21 @@ import { hasCalendar } from '#lib/server/has-calendar.js';
 import { qrCode } from '#lib/server/qr-code.js';
 import { sharesDevice } from '#lib/server/children-on-device.js';
 import { recoveryWaitDays } from '#lib/server/recovery-wait.js';
+import { reportContact } from '#lib/server/report-contact.js';
 import { requireSession } from '#lib/server/require-session.js';
-import { takesOver } from '#lib/server/take-over.js';
+import { becomesOwn, takenOverOf, takesOver } from '#lib/server/take-over.js';
 import type { Actions, PageServerLoad } from './$types';
 
 /** The page is for whoever is signed in. */
 function signedIn(locals: App.Locals): Session {
   if (!locals.session) redirect(303, '/sign-in');
   return locals.session;
+}
+
+/** Access keys exist while their flag is on (ADR-0025, CODE-20), for whoever is signed in. */
+function keysSession(locals: App.Locals): Session {
+  if (!locals.flags['access-keys']) error(404);
+  return requireSession(locals);
 }
 
 /** The account's passkeys as the page lists them, named after their device (ADR-0010 §2). */
@@ -66,6 +81,7 @@ const confirmingFor = [
   'delete-profile',
   'data-export',
   'calendar-address',
+  'access-key',
   'approve-device',
   'head-role',
   'unlink-account',
@@ -89,12 +105,14 @@ export const load = (async ({ cookies, locals, url }) => {
   // The address the account signs in with and gets its e-mails at (ADR-0010 §1, §2).
   const address = await accountAddress(context, session);
   const takingOver = await takesOver(locals, context, session);
+  const own = await becomesOwn(locals);
   const mayApprove = await mayApproveDevices(context, session);
   // Whether there is something to decide with a child's other guardians (ADR-0029).
   const decides = async () => {
     const { requests, held } = await guardianRequestsFor(context, session.accountId);
     return held || requests.length > 0;
   };
+  const keys = await accessKeysFor(locals);
   return {
     // While changes wait after a recovery with a code (ADR-0030 §2).
     waitDays: await recoveryWaitDays(locals),
@@ -104,6 +122,15 @@ export const load = (async ({ cookies, locals, url }) => {
     })),
     // Signing out all other devices ends its address too (ADR-0041 §2).
     hasCalendar: await hasCalendar(locals),
+    // The keys for their own tools; null for a child, or while they are off (ADR-0025 §2, §3).
+    keys: keys && {
+      list: keys,
+      max: maxAccessKeys,
+      addresses: {
+        assistant: new URL('/mcp', url.origin).href,
+        tool: new URL('/api/v1', url.origin).href,
+      },
+    },
     passkeys: listed(owned, now),
     // A managed account's guardians approve its devices (ADR-0010 §7).
     mayApprove,
@@ -117,20 +144,24 @@ export const load = (async ({ cookies, locals, url }) => {
     // Whether other children can open the account on this device (§7, clarification).
     shares: await sharesDevice({ cookies, locals }),
     // Whether they guard children with an account, whose devices have a page of their own, which
-    // also shows what guardians decide together.
-    guards:
-      locals.flags['children-accounts'] &&
-      ((await managedChildrenOf(context, session.accountId)).length > 0 || (await decides())),
+    // also shows what guardians decide together, and whatever is released, who takes theirs over.
+    guards: locals.flags['children-accounts']
+      ? (await managedChildrenOf(context, session.accountId)).length > 0 || (await decides())
+      : (await takenOverOf(context, session.accountId)).length > 0,
     // Whether the account has a password to change, or can add one (ADR-0010 §2), and the address
     // it signs in with, for password managers to save it under (UI-14); no address of a managed
     // account, which has neither (§7).
     password: { set: await accountHasPassword(context, session), address },
     // A child of the consent age makes the account their own (§7), and says it's them with a passkey,
     // unless a guardian approved this device just now. So does someone who turned 18.
-    takeOver: takingOver && {
-      by: takingOver,
-      approved: await approvedByGuardian(context, session),
-    },
+    // While they do, the day it happens and a way to stop it instead (ADR-0043 §2).
+    becomesOwn: own,
+    takeOver:
+      own === null && takingOver
+        ? { by: takingOver, approved: await approvedByGuardian(context, session) }
+        : null,
+    // Whom a child writes to if that worries them (ADR-0043 §1).
+    contact: reportContact(),
     // Nothing about it for an account without a password, whose passkeys are two factors, nor where
     // the instance has no TOTP keys, unless it is on already (ADR-0017 §7).
     twoFactor: offered || twoFactor?.on ? twoFactor : null,
@@ -243,6 +274,19 @@ export const actions = {
       return fail(status, { ...data, typed: kept });
     }
     return fail(result.error === 'later' ? 429 : 400, { takeOver: result.error, typed: kept });
+  },
+  // Stops it, which needs no more than being signed in (ADR-0043 §2). Once it was checked, only the
+  // link at the new address does, which the page says then.
+  stopTakeOver: async ({ locals }) => {
+    const session = requireSession(locals);
+    const context = await authContext();
+    if (await stopTakeOver(context, session)) return { takeOver: 'stopped' as const };
+    const open = await openTakeOver(context.db, session.accountId);
+    return { takeOver: open ? ('only-link' as const) : ('not-open' as const) };
+  },
+  // The child has seen, on whatever page, that it ended (ADR-0043 §4).
+  sawTakeOverEnd: async ({ locals }) => {
+    await sawTakeOverEnd(await authContext(), requireSession(locals).accountId);
   },
   // Sets a new password, or a first one, with a factor (ADR-0010 §2, ADR-0028 §3). It never comes
   // back into the page (ADR-0011 §6, clarification).
@@ -361,5 +405,36 @@ export const actions = {
     if (result.ok) return { recoveryCodes: result.recoveryCodes };
     const { status, data } = factorProblem('recovery-codes', result, context.clock.now());
     return fail(status, data);
+  },
+  // Makes an access key for one of their own tools, which the page shows this once (ADR-0025 §2).
+  makeKey: async ({ locals, request }) => {
+    const session = keysSession(locals);
+    const form = await request.formData();
+    const [typed, mayMark] = [form.get('name'), form.get('mayMark') === 'on'];
+    const result = await makeAccessKey(await authContext(), session, { name: typed, mayMark });
+    if (result.ok) return { key: { secret: result.secret } };
+    if (result.error === 'not-allowed') error(403);
+    // The page then asks to confirm it's them, or says how long it waits, or that there are enough.
+    if (result.error === 'not-recent') redirect(303, '/security?confirm=access-key');
+    if (result.error === 'recovery-wait' || result.error === 'too-many') redirect(303, '/security');
+    const name = typeof typed === 'string' ? typed : '';
+    return fail(result.error === 'later' ? 429 : 400, {
+      key: { problem: result.error, name, mayMark },
+    });
+  },
+  endKey: async ({ locals, request }) => {
+    const session = keysSession(locals);
+    const form = await request.formData();
+    // One that isn't there any more has ended too.
+    await endAccessKey(await authContext(), session, { key: form.get('key') });
+    return { key: { ended: true } };
+  },
+  // From the notice on every page: this device doesn't tell of these keys again (ADR-0025 §2).
+  seeKeys: async ({ locals, request }) => {
+    const session = keysSession(locals);
+    const keys = (await request.formData()).getAll('key');
+    const result = await seeAccessKeys(await authContext(), session, { keys });
+    if (!result.ok) error(400);
+    return { done: 'keys-seen' as const };
   },
 } satisfies Actions;

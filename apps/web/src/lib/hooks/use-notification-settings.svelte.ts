@@ -33,6 +33,11 @@ export function useNotificationSettings(locale: string) {
       who: m['notification-settings.reminders-who'](),
     },
     {
+      field: 'daily-overview',
+      name: m['notification-settings.daily-overview'](),
+      who: m['notification-settings.daily-overview-who'](),
+    },
+    {
       field: 'plan.changed',
       name: m['notification-settings.plan-changed'](),
       who: m['notification-settings.plan-changed-who'](),
@@ -78,6 +83,7 @@ export function useNotificationSettings(locale: string) {
   const problems: Record<PreferencesField, () => string> = {
     'plan.published': m['notification-settings.invalid-channel'],
     reminders: m['notification-settings.invalid-channel'],
+    'daily-overview': m['notification-settings.invalid-channel'],
     'plan.changed': m['notification-settings.invalid-channel'],
     swaps: m['notification-settings.invalid-channel'],
     'plan.drafted': m['notification-settings.invalid-channel'],
@@ -86,6 +92,7 @@ export function useNotificationSettings(locale: string) {
     'came-of-age': m['notification-settings.invalid-channel'],
     quietStart: m['notification-settings.invalid-time'],
     quietEnd: m['notification-settings.invalid-quiet-end'],
+    overviewAt: m['notification-settings.invalid-time'],
     emailFallback: m['notification-settings.invalid-fallback'],
     weekSummary: m['notification-settings.invalid-fallback'],
   };
