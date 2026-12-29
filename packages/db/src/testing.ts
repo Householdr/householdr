@@ -26,10 +26,31 @@ export function testServerUrl() {
 }
 
 /**
+ * The variable that names the migrated database of this run, for its test files to copy: migrating
+ * takes much longer than copying, and every file needs the same.
+ */
+const migratedDatabase = 'TEST_MIGRATED_DATABASE';
+
+/**
+ * Migrates one database before the test files run, which each copy it (`testDatabase`), and gives
+ * how to drop it after them. Without a server, the tests that need one say so.
+ */
+export async function migrateOnce() {
+  if (!process.env.TEST_DATABASE_URL) return;
+  const { name, disconnect, close } = await testDatabase();
+  // A database is copied only while nothing is connected to it.
+  await disconnect();
+  process.env[migratedDatabase] = name;
+  return close;
+}
+
+/**
  * A fresh database for one test file, migrated by its owner unless `migrated` is false, and the
- * app's role connected to it, so row-level security applies as it does in production (TEST-11).
+ * app's role connected to it, so row-level security applies as it does in production (TEST-11). It
+ * is a copy of the run's migrated database, if there is one (`migrateOnce`).
  */
 export async function testDatabase({ migrated = true } = {}) {
+  const copied = migrated ? process.env[migratedDatabase] : undefined;
   const url = testServerUrl();
   const name = `householdr_test_${randomUUID().replaceAll('-', '')}`;
   const admin = new pg.Client({ connectionString: url });
@@ -43,7 +64,8 @@ export async function testDatabase({ migrated = true } = {}) {
         exception when duplicate_object or unique_violation then null;
         end $$`);
     }
-    await admin.query(`create database ${name} owner ${testRoles.owner}`);
+    const from = copied ? `template ${copied}` : '';
+    await admin.query(`create database ${name} owner ${testRoles.owner} ${from}`);
   } finally {
     await admin.end();
   }
@@ -65,13 +87,19 @@ export async function testDatabase({ migrated = true } = {}) {
   };
   const ownerConnection = connectAs(testRoles.owner);
   const owner = database(ownerConnection.pool);
-  if (migrated) {
+  if (migrated && !copied) {
     await migrate(owner, testRoles.app);
     await steadyQueueClock(owner);
   }
   const app = connectAs(testRoles.app);
   await refuseBypass(app.pool);
+  const disconnect = async () => {
+    const closed = Array.from(open, (client) => new Promise((done) => client.once('end', done)));
+    await Promise.all(pools.filter((pool) => !pool.ending).map((pool) => pool.end()));
+    await Promise.all(closed);
+  };
   return {
+    name,
     /** The database as the app's role sees it. */
     db: database(app.pool),
     /** The database as its owner, which runs the migrations, sees it. */
@@ -80,10 +108,9 @@ export async function testDatabase({ migrated = true } = {}) {
     url: app.url,
     /** Where to connect as the owner, which runs the migrations. */
     ownerUrl: ownerConnection.url,
+    disconnect,
     close: async () => {
-      const closed = Array.from(open, (client) => new Promise((done) => client.once('end', done)));
-      await Promise.all(pools.map((pool) => pool.end()));
-      await Promise.all(closed);
+      await disconnect();
       const cleanup = new pg.Client({ connectionString: url });
       await cleanup.connect();
       try {
