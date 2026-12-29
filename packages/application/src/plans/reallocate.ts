@@ -26,7 +26,7 @@ import {
   type UnassignedCause,
   type Window,
 } from '@householdr/domain';
-import { and, asc, eq, gt } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNull } from 'drizzle-orm';
 import { householdBurdens } from '../burdens/household-burdens';
 import { onlyMemberOf } from '../households/household-of-one';
 import { balancesOf } from '../ledger/balances';
@@ -137,6 +137,33 @@ export async function reallocateLeaver(
     };
     given = await reallocateIn(tx, moment, plan, memberId, rule, telling);
   }
+  if (!telling && (await onlyMemberOf(tx)) !== undefined) {
+    const theirs = published.map(({ id }) => id);
+    await keepQuiet(tx, moment.now, today, theirs);
+  }
+}
+
+/**
+ * What nobody has in published plans `plansOf`, as it becomes the only member's
+ * (ADR-0036 §2), is like any work that changes hands without notice (ADR-0014 §2, clarification): no
+ * reminder comes at that moment, and no e-mail lists it that day.
+ */
+async function keepQuiet(
+  tx: Transaction,
+  now: Temporal.Instant,
+  today: Temporal.PlainDate,
+  plansOf: string[],
+) {
+  const quiet = await tx
+    .update(assignments)
+    .set({ unlistedOn: today.toString() })
+    .where(and(inArray(assignments.planId, plansOf), isNull(assignments.memberId)))
+    .returning({ id: assignments.id });
+  await settleQuietMoves(
+    tx,
+    now,
+    quiet.map(({ id }) => id),
+  );
 }
 
 /** What re-allocating takes from a member, and what becomes of what nobody else can take. */

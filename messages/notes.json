@@ -6842,10 +6842,6 @@
     "note": "In the list of what changes.",
     "needsReview": ["nl"]
   },
-  "take-over.next": {
-    "note": "In the list of what changes.",
-    "needsReview": ["nl"]
-  },
   "take-over.submit": {
     "note": "Button that makes the change.",
     "needsReview": ["nl"]
@@ -8484,6 +8480,14 @@
   },
   "take-over.ended-seen": {
     "note": "Button that takes away take-over.ended.",
+    "needsReview": ["nl"]
+  },
+  "take-over.wait-adult": {
+    "note": "As take-over.wait, for someone who turned 18: nobody guards them any more, so nobody else is told (ADR-0044).",
+    "needsReview": ["nl"]
+  },
+  "email.take-over-started.guardians": {
+    "note": "Follows email.take-over-started.done, when someone guards the account.",
     "needsReview": ["nl"]
   }
 }

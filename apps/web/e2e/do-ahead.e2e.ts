@@ -46,6 +46,8 @@ for (const javaScriptEnabled of [true, false]) {
       await page.getByRole('checkbox', { name: 'Kim' }).check();
       await page.getByRole('button', { name: 'Mark as done' }).click();
       await expect(page.getByRole('status')).toHaveText(/^It’s marked done\./);
+      await expect(page.getByRole('checkbox', { name: 'Kim' })).not.toBeChecked();
+      await expect(page.getByRole('checkbox', { name: 'Robin (you)' })).toBeChecked();
 
       await page.getByRole('link', { name: 'Back to the plan' }).click();
       const also = week.getByRole('region', { name: 'Also done' });
@@ -57,6 +59,12 @@ for (const javaScriptEnabled of [true, false]) {
       if (javaScriptEnabled) {
         await expect(page.getByRole('heading', { name: /^This week: / })).toBeFocused();
       }
+
+      // Once one is marked, the next starts with the reader ticked again.
+      await page.getByRole('link', { name: 'Do a task ahead' }).click();
+      await page.getByRole('button', { name: 'Mark as done' }).click();
+      await expect(page.getByRole('status')).toHaveText(/^It’s marked done\./);
+      await expect(page.getByRole('checkbox', { name: 'Robin (you)' })).toBeChecked();
     });
   });
 }

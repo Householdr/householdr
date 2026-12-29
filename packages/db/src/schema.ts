@@ -1409,7 +1409,8 @@ export const assignments = pgTable(
     unassignedCause: text().$type<UnassignedCause>(),
     /**
      * The day it went to its member without notice, in the household's time zone, whose morning
-     * e-mail leaves it out (ADR-0014 §2, clarification); forgotten once that day is over.
+     * e-mail leaves it out (ADR-0014 §2, clarification), also as nobody's that is the only member's
+     * from then on (ADR-0036 §2); forgotten once that day is over.
      */
     unlistedOn: date(),
     /** For versioned updates (CODE-14, ADR-0019 §5). */
