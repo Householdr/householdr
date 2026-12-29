@@ -1,4 +1,4 @@
-import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { expect, expectAccessible, forceFlags, signIn, test, openSetting } from './fixtures';
 
 // A head says how hard a task is for the household (ADR-0003 §3c).
 
@@ -23,6 +23,7 @@ for (const javaScriptEnabled of [true, false]) {
       await signIn(page, account, `/households/${id}`);
       await page.goto(`/households/${id}/tasks`);
       await page.getByRole('link', { name: 'Windows' }).click();
+      await openSetting(page, 'How hard it is for your household');
       const field = page.getByLabel('How hard it is for your household');
       await expect(field).toHaveValue('1');
       await expect(field).toHaveAccessibleDescription(
@@ -33,9 +34,11 @@ for (const javaScriptEnabled of [true, false]) {
       await field.fill('1.5');
       await page.getByRole('button', { name: 'Save the task' }).click();
       await expect(page.getByRole('status')).toHaveText('The task is saved.');
-      await expect(field).toHaveValue('1.5');
+      // As the account's conventions write it.
+      await expect(field).toHaveValue('1,5');
       await page.reload();
-      await expect(field).toHaveValue('1.5');
+      await openSetting(page, 'How hard it is for your household');
+      await expect(field).toHaveValue('1,5');
 
       if (javaScriptEnabled) {
         // At 320 px with text at 200%, the field and its hint stay on the screen (UI-16).

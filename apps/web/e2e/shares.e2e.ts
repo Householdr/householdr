@@ -1,5 +1,13 @@
 import type { Page } from '@playwright/test';
-import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import {
+  deviceOf,
+  expect,
+  expectAccessible,
+  forceFlags,
+  signIn,
+  test,
+  openSetting,
+} from './fixtures';
 
 // Heads set members' shares (ADR-0001 §4), which only they and the member see (ADR-0018 §4), from
 // the version they saw (ADR-0019 §5); once the household has started, the activity log shows whose
@@ -348,6 +356,7 @@ test('a member sees which tasks are always or never theirs, and nobody else’s 
   const set = async (task: string, limits: Record<string, string>) => {
     await page.goto(`/households/${id}/tasks`);
     await page.getByRole('link', { name: task, exact: true }).click();
+    await openSetting(page, 'Who does it');
     const who = page.getByRole('group', { name: 'Who does it' });
     for (const [member, label] of Object.entries(limits)) {
       await who.getByLabel(member, { exact: true }).selectOption({ label });
