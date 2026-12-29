@@ -11,6 +11,8 @@
   interface Props {
     /** Whoever is signed in, on a page about their account. */
     person: { name: string; signsOut: boolean } | null;
+    /** Whether a child may let another go on here, which is no more than a tap away (ADR-0049 §8). */
+    mayChangeChild: boolean;
     /** Whether children use this device too, whom signing out leaves on it (ADR-0010 §7). */
     childrenStay: boolean;
     /** The page's language, and where another is chosen signed out, if it can be there. */
@@ -21,9 +23,13 @@
     locale: string;
   }
   /** The bar at the top of every page (ADR-0048 §2). */
-  let { person, childrenStay, language, languageAction, offers, locale }: Props = $props();
+  let { person, mayChangeChild, childrenStay, language, languageAction, offers, locale }: Props =
+    $props();
 
   const links = $derived([
+    ...(mayChangeChild
+      ? [{ href: resolve('/change-child'), text: m['change-child.title']() }]
+      : []),
     { href: resolve('/account'), text: m['account.title']() },
     { href: resolve('/security'), text: m['security.title']() },
     ...(offers.walkthrough

@@ -124,6 +124,13 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(theirs).toHaveTitle('Who’s using this device? · Householdr');
       await expect(theirs.getByText('Nobody else uses this device.')).toBeVisible();
 
+      // The menu in the bar has it on every page.
+      await theirs.goto('/account');
+      const bar = await openBarMenu(theirs);
+      await expect(bar.getByRole('button', { name: 'Sign out' })).toHaveCount(0);
+      await bar.getByRole('link', { name: 'Who’s using this device?' }).click();
+      await expect(theirs).toHaveURL('/change-child');
+
       // Their guardian puts Kim on it too, while Mia is signed in.
       await theirs.getByRole('link', { name: 'Add a child' }).click();
       await expect(theirs).toHaveTitle('Ask a parent · Householdr');

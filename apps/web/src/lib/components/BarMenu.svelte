@@ -12,10 +12,10 @@
    * closes by itself, so also without JavaScript and in the oldest one we support (ADR-0011 §2).
    */
   let { opener, children }: Props = $props();
-  const menu = useBarMenu();
+  const closing = useBarMenu();
 </script>
 
-<details bind:open={menu.open} {@attach menu.closing} class="relative">
+<details {@attach closing} class="relative">
   <summary
     class="flex min-h-11 min-w-11 cursor-pointer list-none items-center justify-center rounded-md [&::-webkit-details-marker]:hidden"
   >
