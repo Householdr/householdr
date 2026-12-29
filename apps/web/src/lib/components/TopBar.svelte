@@ -87,7 +87,9 @@
         </DropDown>
       </div>
     {:else if languageAction}
-      <div class="relative">
+      <!-- Another language loads the page anew, without what it shows only once. The page knows what it
+           shows, also without JavaScript, so it is the page that hides this. -->
+      <div class="relative in-[body:has([data-shown-once])]:hidden">
         <DropDown class={opens}>
           {#snippet opener()}
             <span class="sr-only">{m['language.title']()}:</span>
