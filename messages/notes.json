@@ -2887,31 +2887,35 @@
     "needsReview": ["nl"]
   },
   "balances.intro": {
-    "note": "Explains a balance (ADR-0002 §1): what someone did compared with their fair portion of the work. Neutral words: being behind is never a fault (UI-24).",
+    "note": "The one sentence that introduces the balances (ADR-0002 §1, ADR-0049 §9): what each member did compared with their fair portion of the work. Neutral words: being behind is never a fault (UI-24).",
     "needsReview": ["nl"]
   },
   "balances.together": {
-    "note": "Right after balances.intro, while it is so (ADR-0040 §2): what one member is ahead, the others are behind, so all balances added up are 0.",
-    "needsReview": ["nl"]
-  },
-  "balances.evening-out": {
-    "note": "Explains catching up (ADR-0002 §3): the coming plans give a bit more to whoever is behind and a bit less to whoever is ahead.",
+    "note": "Right after the sentence on evening out, while it is so (ADR-0040 §2): what one member is ahead, the others are behind, so all balances added up are 0.",
     "needsReview": ["nl"]
   },
   "balances.rate-fast": {
-    "note": "The household's rebalance rate, set by a head (ADR-0002 §3): fast. 'Them' are the balances.",
+    "note": "Under the balances: the coming plans give a bit more to whoever is behind and a bit less to whoever is ahead, at the household's rate, set by a head (ADR-0002 §3): fast. 'This' is who is ahead and who is behind.",
     "needsReview": ["nl"]
   },
   "balances.rate-normal": {
-    "note": "The household's rebalance rate, set by a head (ADR-0002 §3): normal, the default. 'Them' are the balances.",
+    "note": "Under the balances: the coming plans give a bit more to whoever is behind and a bit less to whoever is ahead, at the household's rate, set by a head (ADR-0002 §3): normal, the default. 'This' is who is ahead and who is behind.",
     "needsReview": ["nl"]
   },
   "balances.rate-slow": {
-    "note": "The household's rebalance rate, set by a head (ADR-0002 §3): slow. 'Them' are the balances.",
+    "note": "Under the balances: the coming plans give a bit more to whoever is behind and a bit less to whoever is ahead, at the household's rate, set by a head (ADR-0002 §3): slow. 'This' is who is ahead and who is behind.",
     "needsReview": ["nl"]
   },
   "balances.points": {
-    "note": "A balance, or what one week changed it by, in whole points (ADR-0001 §5). {points} is the number with its sign, such as “+12”, “-30” or “0”; {count} picks the plural.",
+    "note": "What a week or a correction changed a balance by, or a balance itself, in whole points (ADR-0001 §5). {points} is the number with its sign, such as “+12”, “-30” or “0”; {count} picks the plural.",
+    "needsReview": ["nl"]
+  },
+  "balances.ahead": {
+    "note": "A balance above 0, beside the member's name and above a bar (ADR-0049 §5): they did more than their fair portion. {points} is the number with its sign, such as “+146”. Never sounds like a mark.",
+    "needsReview": ["nl"]
+  },
+  "balances.behind": {
+    "note": "The same for a balance below 0: they did less than their fair portion. {points} is such as “-64”. Neutral: being behind is never a fault (UI-24).",
     "needsReview": ["nl"]
   },
   "balances.history": {
@@ -2919,7 +2923,7 @@
     "needsReview": ["nl"]
   },
   "balances.when": {
-    "note": "Column heading: the plan week, such as “12–18 October 2026”, or the day a head corrected the balance, with who and why.",
+    "note": "Column heading: the plan week, such as “12–18 October”, or the day a head corrected the balance, with who and why.",
     "needsReview": ["nl"]
   },
   "balances.change": {
@@ -7187,11 +7191,15 @@
     "needsReview": ["nl"]
   },
   "correct-balance.page-title": {
-    "note": "Browser tab title of the page where a head corrects a member's balance (ADR-0002 §7). Householdr is the product name, not translated.",
+    "note": "Browser tab title of the page where a head corrects a balance (ADR-0002 §7). {title} is that page's heading. Householdr is the product name, not translated.",
     "needsReview": ["nl"]
   },
   "correct-balance.title": {
-    "note": "Link at a member's balance, for heads, and the heading of the page it leads to. {name} is the member, who can be the head themselves.",
+    "note": "Button at a member's balance, for heads, and the heading of the page it leads to. {name} is the member.",
+    "needsReview": ["nl"]
+  },
+  "correct-balance.title-own": {
+    "note": "The same, when the member is the head who reads it.",
     "needsReview": ["nl"]
   },
   "correct-balance.now": {
@@ -7296,10 +7304,6 @@
   },
   "correct-balance.change": {
     "note": "Button back to the form, with what was filled in.",
-    "needsReview": ["nl"]
-  },
-  "correct-balance.back": {
-    "note": "Link back to the page with every member's balance.",
     "needsReview": ["nl"]
   },
   "correct-balance.done": {
