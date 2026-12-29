@@ -6,11 +6,13 @@
 
   /**
    * A one-off task in words (ADR-0004 §4): when, within the week of its date or up to its deadline,
-   * or that it is `notPlanned`, how long and what happens if it isn't done; `full`, with its name too, as its form has it.
+   * or that it is `notPlanned`, how long and what happens if it isn't done; `full`, with its name too, as its form has it;
+   * `rest`, without what its row in the list says already.
    */
   let {
     oneOff,
     full = false,
+    rest = false,
     locale,
   }: {
     oneOff: {
@@ -24,6 +26,7 @@
       notPlanned?: boolean;
     };
     full?: boolean;
+    rest?: boolean;
     /** The locale values are written in: the page's language, the account's conventions (ADR-0008 §6). */
     locale: string;
   } = $props();
@@ -34,10 +37,12 @@
     <dt class="text-muted-foreground">{m['tasks.name']()}</dt>
     <dd class="wrap-break-word">{oneOff.name}</dd>
   {/if}
-  <dt class="text-muted-foreground">{m['tasks.one-off-date']()}</dt>
-  <dd>{oneOffWhen(oneOff, locale)}</dd>
-  <dt class="text-muted-foreground">{m['tasks.how-long']()}</dt>
-  <dd>{minutesText(oneOff.duration, locale)}</dd>
+  {#if !rest}
+    <dt class="text-muted-foreground">{m['tasks.one-off-date']()}</dt>
+    <dd>{oneOffWhen(oneOff, locale)}</dd>
+    <dt class="text-muted-foreground">{m['tasks.how-long']()}</dt>
+    <dd>{minutesText(oneOff.duration, locale)}</dd>
+  {/if}
   {#if !oneOff.notPlanned}
     <dt class="text-muted-foreground">{m['tasks.if-not-done']()}</dt>
     <dd>{onMissWords[oneOff.onMiss]()}</dd>

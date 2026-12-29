@@ -43,6 +43,13 @@
     title={m['tasks.add-one-off']()}
     trail={[sectionLink('tasks', params.household)]}
     intro={m['tasks.add-one-off-intro']()}
+    status={form?.added
+      ? oneOffAdded(form.added, {
+          you: data.you,
+          alone: data.alone,
+          locale: data.locale,
+        })
+      : ''}
   />
 
   <Card>
@@ -56,16 +63,6 @@
         />
       {/if}
     {/key}
-
-    <p role="status" class="wrap-break-word empty:hidden">
-      {form?.added
-        ? oneOffAdded(form.added, {
-            you: data.you,
-            alone: data.alone,
-            locale: data.locale,
-          })
-        : ''}
-    </p>
 
     <form method="POST" action="?/add" use:enhance class="flex max-w-md flex-col gap-4">
       <OneOffFields

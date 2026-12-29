@@ -59,6 +59,7 @@ export function useTaskList(data: () => TaskListData, household: () => string) {
     when: howOftenBriefly(task, data().locale),
     howLong: minutesText(task.duration, data().locale),
     due: task.dueness && duenessWords(task.dueness),
+    more: true,
     href: data().mayChangeTasks
       ? resolve('/households/[household]/tasks/[task]', { household: household(), task: task.id })
       : undefined,
@@ -71,6 +72,8 @@ export function useTaskList(data: () => TaskListData, household: () => string) {
       // Done this plan week: it stays until the next one begins (ADR-0006 §3).
       when: oneOff.done ? `${m['tasks.one-off-done']()} · ${when}` : when,
       howLong: minutesText(oneOff.duration, data().locale),
+      // What happens if it isn't done, unless no plan has it.
+      more: !oneOff.notPlanned,
       href: oneOff.mayChange
         ? resolve('/households/[household]/tasks/one-off/[task]', {
             household: household(),

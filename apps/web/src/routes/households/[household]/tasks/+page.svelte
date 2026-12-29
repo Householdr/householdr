@@ -20,6 +20,11 @@
     () => data,
     () => params.household,
   );
+  /** After a task is removed on its own page, or added from the catalogue, which lead back here. */
+  const status = $derived.by(() => {
+    if (data.removed) return m['tasks.removed']();
+    return data.added > 0 ? m['tasks.added-from-catalogue']({ count: data.added }) : '';
+  });
 </script>
 
 <svelte:head>
@@ -30,7 +35,7 @@
   {#if data.setup}
     <SetupStep step={4} tasks={data.setup.tasks} household={params.household} />
   {/if}
-  <PageHeader title={m['tasks.title']()}>
+  <PageHeader title={m['tasks.title']()} {status}>
     {#snippet actions()}
       <!-- Every member sees the areas, which group the tasks (ADR-0001 §1, clarification). -->
       <Button href={resolve('/households/[household]/tasks/areas', params)} variant="outline">
@@ -40,18 +45,8 @@
     {/snippet}
   </PageHeader>
 
-  <!-- After a task is removed on its own page, which leads back here. -->
-  {#if data.removed}
-    <p role="status">{m['tasks.removed']()}</p>
-  {/if}
-
-  <!-- After tasks are added from the catalogue, whose page leads back here (ADR-0007 §2). -->
-  {#if data.added > 0}
-    <p role="status">{m['tasks.added-from-catalogue']({ count: data.added })}</p>
-  {/if}
-
   {#if data.setup && data.tasks.length > 0}
-    <SetupContinue step={4} household={params.household} />
+    <SetupContinue step={4} household={params.household} beside />
   {/if}
 
   {#if list.searchable}
@@ -75,7 +70,7 @@
       >
         {#snippet details(id)}
           {@const task = data.tasks.find((each) => each.id === id)}
-          {#if task}<TaskDetails {task} alone={data.alone} locale={data.locale} />{/if}
+          {#if task}<TaskDetails {task} rest alone={data.alone} locale={data.locale} />{/if}
         {/snippet}
       </TaskList>
     </Card>
@@ -92,7 +87,7 @@
       >
         {#snippet details(id)}
           {@const oneOff = data.oneOffs.find((each) => each.id === id)}
-          {#if oneOff}<OneOffDetails {oneOff} locale={data.locale} />{/if}
+          {#if oneOff}<OneOffDetails {oneOff} rest locale={data.locale} />{/if}
         {/snippet}
       </TaskList>
     </Card>

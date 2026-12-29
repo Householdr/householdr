@@ -1,7 +1,13 @@
 <script lang="ts">
   import { dayText, factorText, listOf, minutesText } from '#lib/intl.js';
   import { m } from '#lib/paraglide/messages.js';
-  import { duenessWords, howOften, onMissWords, windowWords } from '#lib/task-words.js';
+  import {
+    duenessWords,
+    howOften,
+    howOftenBriefly,
+    onMissWords,
+    windowWords,
+  } from '#lib/task-words.js';
   import type { ScheduleData } from '#lib/task-schedule.js';
   import type { Repeat } from '@householdr/application';
   import type { Dueness, Interval, PlanTask } from '@householdr/domain';
@@ -9,11 +15,12 @@
   /**
    * A task in words (ADR-0004 §3, §8): how often, how long and what happens if it isn't done;
    * `full`, with its name and its first time too, as its form has them. A "since last done" task
-   * says how due it is (ADR-0049 §4).
+   * says how due it is (ADR-0049 §4). `rest` leaves out what its row in the list says already.
    */
   let {
     task,
     full = false,
+    rest = false,
     first = full,
     alone,
     locale,
@@ -41,6 +48,7 @@
         | undefined;
     };
     full?: boolean;
+    rest?: boolean;
     /** Whether to say its first time, which its next ones follow from. */
     first?: boolean;
     /** Whether it is of a household of one, so not who does it nor how hard it is (ADR-0036 §2). */
@@ -55,8 +63,11 @@
     <dt class="text-muted-foreground">{m['tasks.name']()}</dt>
     <dd class="wrap-break-word">{task.name}</dd>
   {/if}
-  <dt class="text-muted-foreground">{m['tasks.how-often']()}</dt>
-  <dd>{howOften(task, locale)}</dd>
+  <!-- The row doesn't say that it is counted from when it was last done. -->
+  {#if !rest || howOften(task, locale) !== howOftenBriefly(task, locale)}
+    <dt class="text-muted-foreground">{m['tasks.how-often']()}</dt>
+    <dd>{howOften(task, locale)}</dd>
+  {/if}
   {#if task.sharedWith && task.sharedWith.length > 0}
     <dt class="text-muted-foreground">{m['tasks.shared-with']()}</dt>
     <dd class="wrap-break-word">{listOf(task.sharedWith, locale)}</dd>
@@ -65,7 +76,7 @@
     <dt class="text-muted-foreground">{m['tasks.linked-to']()}</dt>
     <dd class="wrap-break-word">{task.linkedTo}</dd>
   {/if}
-  {#if task.dueness}
+  {#if !rest && task.dueness}
     <dt class="text-muted-foreground">{m['tasks.how-due']()}</dt>
     <dd>{duenessWords(task.dueness)}</dd>
   {/if}
@@ -73,8 +84,10 @@
     <dt class="text-muted-foreground">{m['tasks.window']()}</dt>
     <dd>{windowWords(task.window)}</dd>
   {/if}
-  <dt class="text-muted-foreground">{m['tasks.how-long']()}</dt>
-  <dd>{minutesText(task.duration, locale)}</dd>
+  {#if !rest}
+    <dt class="text-muted-foreground">{m['tasks.how-long']()}</dt>
+    <dd>{minutesText(task.duration, locale)}</dd>
+  {/if}
   {#if full && !alone && task.burden !== undefined}
     <dt class="text-muted-foreground">{m['tasks.burden']()}</dt>
     <dd>{factorText(task.burden, locale)}</dd>

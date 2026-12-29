@@ -9,6 +9,8 @@ export interface TaskRow {
   howLong: string;
   /** How due it is, counted from when it was last done (ADR-0004 §8). */
   due?: string | undefined;
+  /** Whether there is more to say than this row does, for who can't change it. */
+  more: boolean;
   /** Its page, for who may change it. */
   href?: ResolvedPathname | undefined;
 }

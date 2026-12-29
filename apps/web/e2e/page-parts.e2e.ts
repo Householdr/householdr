@@ -23,7 +23,8 @@ for (const javaScriptEnabled of [true, false]) {
       await accounts.addProfile(id, 'Kim');
       await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'daily' });
       await accounts.publishThisWeek(id);
-      await signIn(page, account, `/households/${id}/plan`);
+      await signIn(page, account, `/households/${id}`);
+      await page.goto(`/households/${id}/plan`);
       await expect(page.getByRole('navigation', breadcrumb)).toHaveCount(0);
       await addOn(page, 'Log extra work');
       await expect(page).toHaveURL(`/households/${id}/plan/extra`);
@@ -60,15 +61,32 @@ test('the breadcrumb has the page itself last, and one step up on a phone', asyn
   accounts,
   account,
 }) => {
+  await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
-  await signIn(page, account, `/households/${id}/settings`);
+  await signIn(page, account, `/households/${id}`);
+  await page.goto(`/households/${id}/settings`);
   const trail = page.getByRole('navigation', breadcrumb);
   await page.setViewportSize({ width: 1024, height: 768 });
-  await expect(trail.getByRole('listitem')).toHaveText([/^\s*Household\s*$/, /^\s*Settings\s*$/]);
-  await expect(trail.locator('[aria-current="page"]')).toHaveText('Settings');
+  await expect(trail.getByRole('listitem')).toHaveText([
+    /^\s*Household\s*$/,
+    /^\s*Household settings\s*$/,
+  ]);
+  await expect(trail.locator('[aria-current="page"]')).toHaveText('Household settings');
   await expect(trail.getByRole('link')).toHaveText(['Household']);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(trail.getByRole('listitem')).toHaveText([/^\s*Household\s*$/]);
+
+  // A card with one row is about as high as a row, which is a target of its own (UI-8).
+  for (const width of [390, 1024]) {
+    await page.setViewportSize({ width, height: 800 });
+    const row = page.getByRole('link', { name: 'Delete the household' });
+    const [inner, card] = await Promise.all([
+      row.boundingBox(),
+      page.locator('.card').filter({ has: row }).boundingBox(),
+    ]);
+    expect(inner?.height).toBeGreaterThanOrEqual(44);
+    expect((card?.height ?? 0) - (inner?.height ?? 0)).toBeLessThanOrEqual(12);
+  }
 });
 
 test('Add works with the keyboard and fits 320 px at 200% (UI-7, UI-16)', async ({
@@ -81,7 +99,8 @@ test('Add works with the keyboard and fits 320 px at 200% (UI-7, UI-16)', async 
   await accounts.addProfile(id, 'Kim');
   await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'daily' });
   await accounts.publishThisWeek(id);
-  await signIn(page, account, `/households/${id}/plan`);
+  await signIn(page, account, `/households/${id}`);
+  await page.goto(`/households/${id}/plan`);
   await page.setViewportSize({ width: 320, height: 640 });
   await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
   const main = page.getByRole('main');

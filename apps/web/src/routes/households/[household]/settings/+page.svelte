@@ -56,7 +56,11 @@
 </svelte:head>
 
 <main class="page">
-  <PageHeader title={m['settings.title']()} trail={[sectionLink('household', params.household)]} />
+  <PageHeader
+    title={m['settings.title']()}
+    trail={[sectionLink('household', params.household)]}
+    status={form?.saved ? m['settings.saved']() : ''}
+  />
 
   <Card>
     <!-- A new summary for every attempt, so it takes the focus again. -->
@@ -92,8 +96,6 @@
         />
       {/if}
     {/key}
-
-    <p role="status" class="empty:hidden">{form?.saved ? m['settings.saved']() : ''}</p>
 
     <!-- Not reset once saved: it would lose the values that stayed the same. -->
     <form

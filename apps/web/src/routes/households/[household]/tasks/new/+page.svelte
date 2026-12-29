@@ -49,7 +49,11 @@
 </svelte:head>
 
 <main class="page">
-  <PageHeader title={m['tasks.add']()} trail={[sectionLink('tasks', params.household)]} />
+  <PageHeader
+    title={m['tasks.add']()}
+    trail={[sectionLink('tasks', params.household)]}
+    status={form?.added ? m['tasks.added']({ name: form.added }) : ''}
+  />
 
   <Card>
     <!-- A new summary for every attempt, so it takes the focus again. -->
@@ -62,10 +66,6 @@
         />
       {/if}
     {/key}
-
-    <p role="status" class="wrap-break-word empty:hidden">
-      {form?.added ? m['tasks.added']({ name: form.added }) : ''}
-    </p>
 
     <form
       method="POST"

@@ -51,6 +51,7 @@
     title={m['areas.title']()}
     trail={[sectionLink('tasks', params.household)]}
     intro={data.alone ? m['areas.intro-alone']() : m['areas.intro']()}
+    {status}
   />
 
   <!-- A new summary for every attempt, so it takes the focus again. -->
@@ -63,8 +64,6 @@
       />
     {/if}
   {/key}
-
-  <p role="status" class="wrap-break-word empty:hidden">{status}</p>
 
   {#if data.mayChange}
     <Card as="section" aria-labelledby="add-area">
