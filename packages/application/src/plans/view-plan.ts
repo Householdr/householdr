@@ -13,10 +13,11 @@ import {
 } from '@householdr/db';
 import {
   can,
-  overviewOf,
   pastDay,
+  placeOn,
   planTimes,
   planWeek,
+  type DayPlace,
   type Member,
   type PastDay,
   type PlanStatus,
@@ -83,10 +84,10 @@ export interface PlanItem {
    */
   anyDay: boolean;
   /**
-   * Whether it is for today, as the daily overview counts it (ADR-0014 §2): at set times that have a
-   * part in it, or dated today. Never one for any day.
+   * Where it stands today, as the daily overview counts it (ADR-0046), whether it is done or not: for
+   * today, still to do from an earlier day, able to wait until a last day, or for later.
    */
-  forToday: boolean;
+  place: DayPlace;
   /**
    * Whether it is still open though its time is over. Of a task someone has, only at set times, and
    * only for them, or for a head who acts for them: a miss is told to nobody else (ADR-0006 §5). Of
@@ -408,7 +409,7 @@ export async function viewPlan(context: HouseholdContext): Promise<ViewPlanResul
             can(context.member, { action: 'swaps.act', member: asMember(member) })));
       return {
         anyDay,
-        forToday: overviewOf([counted], today, { timeZone, away: [] }).today.length > 0,
+        place: placeOn(counted, today, timeZone),
         over: row.status === 'open' && mayKnow && Temporal.Instant.compare(end, now) <= 0,
       };
     };

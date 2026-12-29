@@ -2,14 +2,11 @@ import {
   accountDataHouseholds,
   accountHouseholds,
   accountGuardians,
-  accounts,
   headProposals,
   householdPaused,
   households,
   inHousehold,
-  invitations,
   members,
-  ownAddress,
   profileGuardians,
   type Transaction,
 } from '@householdr/db';
@@ -17,6 +14,7 @@ import {
   can,
   comingPlanTimes,
   householdDate,
+  isHouseholdOfOne,
   mayRemovePasskey,
   mayTurnOffTotp,
   planWeek,
@@ -30,13 +28,14 @@ import type { Clock } from '../ports';
 import { hasTasks } from '../tasks/has-tasks';
 import { headsOf } from './closing';
 import type { HouseholdContext, HouseholdsContext } from './context';
-import { isCurrentMember } from './former-members';
-import { isInvitable, type InvitingChildren } from './invitations';
+import { memberAsSeen, memberRows, type HouseholdMember } from './household-members';
+import type { InvitingChildren } from './invitations';
 import { keepOpened, utcDay } from './last-opened';
 import { hasHeadPowers, signInMethods } from './sign-in-methods';
 import { isLastHead, successors } from './succession';
 
 export type { HouseholdContext, HouseholdsContext } from './context';
+export type { HouseholdMember } from './household-members';
 
 const householdId = v.pipe(v.string(), v.uuid());
 
@@ -194,39 +193,6 @@ export async function mayRemoveAccountPasskey(
   return mayRemovePasskey(await signInMethods(tx, accountId, passkeyId), required);
 }
 
-/** A member of the household, as the member viewing it sees them (ADR-0018 §3). */
-export interface HouseholdMember {
-  id: string;
-  name: string;
-  role: Role;
-  /**
-   * The account that accepted the profile's invitation, which heads see (ADR-0010 §1, §5,
-   * clarification; ADR-0012 §3); null for the viewer themselves and for everyone else, and for a
-   * child's managed account, which accepted none and whose address is never shown (§7).
-   */
-  account: { name: string; email: string } | null;
-  /**
-   * Whether the viewer may invite the profile: a head, for one without an account, a child's only
-   * from the consent age (§1, §5).
-   */
-  invitable: boolean;
-  /** When the profile's invitation link stops working, if it has one the viewer may see. */
-  invitationExpiresAt: Temporal.Instant | null;
-  /** Whether the viewer may remove them: a head, for anyone but a head (ADR-0018 §4). */
-  removable: boolean;
-  /** Whether the viewer may unlink their account, or invite them again (ADR-0010 §5, §8). */
-  unlinkable: boolean;
-  /** Whether the viewer may correct anything of their profile (ADR-0012 §6). */
-  correctable: boolean;
-  /** Whether the viewer may propose them as head: a head, for an adult not yet asked (§3). */
-  proposable: boolean;
-  /**
-   * The proposal that waits for their answer, and whether the head who made it steps down as they
-   * accept; only heads see it here (§3, clarification).
-   */
-  headProposal: { id: string; stepsDown: boolean } | null;
-}
-
 type ViewHouseholdResult =
   | {
       ok: true;
@@ -303,59 +269,10 @@ export async function viewHousehold(
       })
       .from(households);
     if (!household) throw new Error('The household of a member is gone.');
-    const rows = await tx
-      .select({
-        id: members.id,
-        name: members.name,
-        role: members.role,
-        birthDate: members.birthDate,
-        accountId: members.accountId,
-        accountName: accounts.name,
-        email: ownAddress,
-        invitationExpiresAt: invitations.expiresAt,
-      })
-      .from(members)
-      .leftJoin(accounts, eq(accounts.id, members.accountId))
-      .leftJoin(invitations, eq(invitations.memberId, members.id))
-      .where(isCurrentMember);
-    const mayInvite = can(context.member, { action: 'household.invite' });
-    const now = context.clock.now();
+    const rows = await memberRows(tx);
     const proposals = await tx.select().from(headProposals);
-    const list = rows.map((row): HouseholdMember => {
-      const hasAccount = row.accountId !== null;
-      const seen = { id: row.id, role: row.role, hasAccount, twoFactor: false };
-      const mayPropose = can(context.member, { action: 'member.promote', member: seen });
-      const proposal = proposals.find(({ memberId }) => memberId === row.id);
-      const others = row.id !== context.member.id;
-      const account =
-        others && row.accountName !== null && row.email !== null
-          ? can(context.member, { action: 'email.view', member: seen })
-            ? { name: row.accountName, email: row.email }
-            : null
-          : null;
-      const invitable = mayInvite && !hasAccount && isInvitable(context, { ...household, ...row });
-      const expiresAt =
-        invitable && row.invitationExpiresAt
-          ? Temporal.Instant.fromEpochMilliseconds(row.invitationExpiresAt.getTime())
-          : null;
-      return {
-        id: row.id,
-        name: row.name,
-        role: row.role,
-        account,
-        invitable,
-        // A link that has expired is as good as none.
-        invitationExpiresAt:
-          expiresAt && Temporal.Instant.compare(expiresAt, now) > 0 ? expiresAt : null,
-        proposable: mayPropose && !proposal,
-        headProposal:
-          mayPropose && proposal ? { id: proposal.id, stepsDown: proposal.stepsDown } : null,
-        removable: can(context.member, { action: 'member.remove', member: seen }),
-        unlinkable: can(context.member, { action: 'account.unlink', member: seen }),
-        // Whoever may correct anything may correct the name.
-        correctable: can(context.member, { action: 'profile.name', member: seen }),
-      };
-    });
+    const place = { ...household, alone: isHouseholdOfOne(rows.length) };
+    const list = rows.map((row) => memberAsSeen(context, row, place, proposals).member);
     list.sort((a, b) => roleOrder[a.role] - roleOrder[b.role] || a.name.localeCompare(b.name));
     const mayChangeSettings = can(context.member, { action: 'household.settings' });
     const planning = await planningOf(tx);
@@ -378,7 +295,7 @@ export async function viewHousehold(
       ok: true as const,
       name: household.name,
       members: list,
-      mayAddMembers: mayInvite,
+      mayAddMembers: can(context.member, { action: 'household.invite' }),
       mayLeave: can(context.member, { action: 'member.leave', member: context.member }),
       mayChangeSettings,
       // Starting is a setting of the household's, which only heads change (ADR-0007 §2).
