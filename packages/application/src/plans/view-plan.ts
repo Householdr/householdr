@@ -108,7 +108,7 @@ export interface PlannedAssignment extends PlanItem {
   reason: Reason;
 }
 
-/** An occurrence nobody could take, and why, which heads see (ADR-0001 §7, clarification). */
+/** An occurrence nobody has, and why, which heads see (ADR-0001 §7, clarification). */
 export interface UnassignedOccurrence extends PlanItem {
   cause: UnassignedCause;
 }
@@ -140,7 +140,7 @@ export interface WeekPlan {
   publishAt: Temporal.ZonedDateTime | null;
   /** The member viewing it, then everyone else: heads, adults and children, each by name. */
   members: MemberPlan[];
-  /** What nobody could take: for heads; empty for anyone else, and in a household of one. */
+  /** What nobody has: for heads; empty for anyone else, and in a household of one. */
   unassigned: UnassignedOccurrence[];
   /**
    * For heads, while it is a draft: the members who joined after it was drafted, so it gives them
@@ -189,7 +189,7 @@ const roleOrder: Record<Role, number> = { head: 0, adult: 1, child: 2 };
 /**
  * The plans of this plan week and the next, as the member viewing them may see them (ADR-0006 §2,
  * clarification): published ones for every member, and drafts for heads only, who also see what
- * nobody could take and why. Every assignment says why it went to its member (ADR-0007 §5).
+ * nobody has and why. Every assignment says why it went to its member (ADR-0007 §5).
  */
 export async function viewPlan(context: HouseholdContext): Promise<ViewPlanResult> {
   if (!can(context.member, { action: 'household.view' })) {

@@ -18,10 +18,12 @@ const flags = {
   'child-approval': true,
   'children-accounts': true,
   'offline-completions': true,
+  'unassign-in-draft': true,
   'calendar-address': true,
   'choose-language': true,
   'do-ahead': true,
   'extra-work': true,
+  'choose-theme': true,
 };
 
 /** The pages of no household, and those that need no account's own state to show. */

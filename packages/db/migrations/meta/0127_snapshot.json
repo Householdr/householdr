@@ -1,5 +1,5 @@
 {
-  "id": "a5f9b1d1-4b14-4208-b1c6-dc41795e8e90",
+  "id": "876a99dd-a9f3-41a0-a90b-92a439ea9dbd",
   "prevId": "dffdaee8-6eb9-403d-b78d-06b8c3fb5e9a",
   "version": "7",
   "dialect": "postgresql",
@@ -636,7 +636,7 @@
         },
         "assignments_unassigned_cause": {
           "name": "assignments_unassigned_cause",
-          "value": "\"assignments\".\"unassigned_cause\" in ('nobody eligible', 'bound member not eligible',\n        'linked member not eligible')"
+          "value": "\"assignments\".\"unassigned_cause\" in ('nobody eligible', 'bound member not eligible',\n        'linked member not eligible', 'unassigned by head')"
         }
       },
       "isRLSEnabled": false
@@ -2775,7 +2775,7 @@
           "name": "date",
           "type": "date",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "window_start": {
           "name": "window_start",
@@ -3008,10 +3008,6 @@
         "occurrences_status": {
           "name": "occurrences_status",
           "value": "\"occurrences\".\"status\" in ('open', 'done', 'missed', 'away')"
-        },
-        "occurrences_extra": {
-          "name": "occurrences_extra",
-          "value": "\"occurrences\".\"date\" is not null or \"occurrences\".\"status\" = 'done'"
         },
         "occurrences_closed": {
           "name": "occurrences_closed",

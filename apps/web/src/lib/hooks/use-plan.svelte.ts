@@ -185,7 +185,7 @@ export interface ShownItem {
   mayMove: boolean;
   /**
    * For a head, while it can be moved: the choice of whom to give it to instead, starting with
-   * whoever has it, and the version it is moved from (ADR-0006 §2–§3, ADR-0019 §5). Once a rule of
+   * whoever has it, or in a draft to nobody, and the version it is moved from (ADR-0006 §2–§3, ADR-0019 §5). Once a rule of
    * the task was against the member chosen: why, and going ahead anyway (ADR-0001 §7).
    */
   move: {
@@ -289,6 +289,7 @@ const causes: Record<UnassignedCause, () => string> = {
   'nobody eligible': m['plan.cause.nobody-eligible'],
   'bound member not eligible': m['plan.cause.bound-member-not-eligible'],
   'linked member not eligible': m['plan.cause.linked-member-not-eligible'],
+  'unassigned by head': m['plan.cause.unassigned-by-head'],
 };
 
 /**
@@ -305,6 +306,7 @@ export function usePlan(
     /** Whether it is a household of one, with nobody to divide with (ADR-0036 §2). */
     alone: boolean;
     mayPublish: boolean;
+    flags: Record<'unassign-in-draft', boolean>;
     thisWeek: WeekData | null;
     nextWeek: WeekData | null;
     swaps: SwapData[];
@@ -458,7 +460,13 @@ export function usePlan(
             ? {
                 label: m['plan.move-label']({ task: row.task, day }),
                 version: row.move.version,
-                choices: people.map((person) => ({ ...person, checked: person.id === assignee })),
+                choices: [
+                  ...people.map((person) => ({ ...person, checked: person.id === assignee })),
+                  // In a draft, a head can take it away from everyone (ADR-0006 §2).
+                  ...(draft && assignee !== null && data().flags['unassign-in-draft']
+                    ? [{ id: 'nobody', name: m['plan.move-nobody'](), checked: false }]
+                    : []),
+                ],
                 warning:
                   warned && last?.rule
                     ? {
@@ -818,6 +826,7 @@ export function usePlan(
       if (last.completed && feedback) return m['plan.completed-ask']({ task });
       if (last.completed) return m['plan.completed']({ task });
       if (last.undone) return m['plan.reopened']({ task });
+      if (last.unassigned) return m['plan.unassigned-now']({ task });
       if (last.moved) return m['plan.moved']({ task });
       if (last.proposed) return m['plan.swap-proposed']({ task });
       return '';

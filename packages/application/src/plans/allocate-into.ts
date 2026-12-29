@@ -64,8 +64,11 @@ export async function allocateInto(
   },
   occurrence: PlannedOccurrence,
   task: { id: string; duration: number },
-  /** Who a head gave it to in this draft (ADR-0006 §2), if they are still in the allocation. */
-  placedWith?: string,
+  /**
+   * Who a head gave it to in this draft (ADR-0006 §2), if they are still in the allocation; `null` if
+   * a head took it away from everyone, which counts for nothing in a household of one.
+   */
+  placedWith?: string | null,
 ): Promise<PlanChange | undefined> {
   const { calendar } = planning;
   const week = {
@@ -73,6 +76,7 @@ export async function allocateInto(
     end: Temporal.PlainDate.from(plan.weekEnd),
   };
   const only = await onlyMemberOf(tx);
+  const isLeft = placedWith === null && only === undefined;
   // Shares and availability count over the days at home still to come, as when drafting.
   const away = [
     ...(await awayIn(tx, week, only)),
@@ -105,13 +109,15 @@ export async function allocateInto(
       await householdBurdens(tx, householdDate(now, calendar.timeZone)),
     ),
     // Who can do it goes by what is left of its window or its own days, as when drafting.
-    occurrences: [
-      {
-        ...occurrence,
-        window:
-          windowLeft(occurrence.days ?? occurrence.window, now, calendar) ?? occurrence.window,
-      },
-    ],
+    occurrences: isLeft
+      ? []
+      : [
+          {
+            ...occurrence,
+            window:
+              windowLeft(occurrence.days ?? occurrence.window, now, calendar) ?? occurrence.window,
+          },
+        ],
     preAssigned: new Map(
       people.filter(({ id }) => id === placedWith).map(({ id }) => [occurrence.id, id]),
     ),
@@ -134,7 +140,7 @@ export async function allocateInto(
       ...window,
       ...(assigned
         ? { memberId: assigned.member, cost: assigned.cost, reason: assigned.reason }
-        : { unassignedCause: unassigned?.cause }),
+        : { unassignedCause: isLeft ? 'unassigned by head' : unassigned?.cause }),
     })
     .returning({ id: assignments.id });
   if (!added) throw new Error('No assignment was written.');
