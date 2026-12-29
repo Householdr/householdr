@@ -19,6 +19,8 @@ export {
   type ActivityEntry,
   type SetBeforeStartNames,
 } from './households/activity';
+export { helpImprove, helpsImprove, leaveOutOfFigures } from './figures/help-improve';
+export { operatorFigures, type FiguresReport } from './figures/operator-figures';
 export { householdInsights } from './households/insights';
 export { answerComparison } from './burdens/answer-comparison';
 export { comparisonGame, type ComparedTask } from './burdens/comparison-game';

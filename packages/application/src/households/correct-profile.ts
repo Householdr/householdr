@@ -20,6 +20,7 @@ import {
   type NotAsked,
 } from '../accounts/guardian-requests';
 import { endApproval } from '../completions/approval';
+import { countFromNextMonth } from '../figures/figures-from';
 import { notifyGuardianshipEnded } from '../notifications/notify';
 import { planningOf } from '../plans/planning';
 import { basisOf, seen, shareColumns, type ShareRow } from '../shares/member-share';
@@ -328,7 +329,11 @@ async function correct(
       });
     }
     // Only a child's completions are approved (ADR-0006 §4).
-    if (!child && row.role === 'child') await endApproval(tx, id);
+    if (!child && row.role === 'child') {
+      await endApproval(tx, id);
+      // What they did as a child counts in no figure (ADR-0052 §3).
+      await countFromNextMonth(tx, now);
+    }
     await tx
       .update(members)
       .set({

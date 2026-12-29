@@ -13,6 +13,7 @@ import { householdDate, isAdultOn } from '@householdr/domain';
 import { and, eq, isNotNull } from 'drizzle-orm';
 import { endGuardianship } from '../accounts/take-over';
 import { endApproval } from '../completions/approval';
+import { countFromNextMonth } from '../figures/figures-from';
 import { notifyCameOfAge } from '../notifications/notify';
 import { planningOf, type Planning } from '../plans/planning';
 import type { Clock, Logger } from '../ports';
@@ -168,6 +169,8 @@ async function comeOfAge(
     .where(eq(members.id, memberId));
   if (child.accountId !== null) await endChildsAccount(tx, child.accountId);
   if (child.leftAt === null) await notifyCameOfAge(tx, { householdId, at: now }, memberId);
+  // What they did as a child counts in no figure (ADR-0052 §3).
+  await countFromNextMonth(tx, now);
   await dropProfileRequests(tx, memberId);
   await tx.delete(profileGuardians).where(eq(profileGuardians.memberId, memberId));
 }

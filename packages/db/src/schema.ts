@@ -122,6 +122,15 @@ export const households = pgTable(
     publishHours: smallint().notNull().default(defaultPlanTimings.publish),
     /** How fast balances are caught up on (ADR-0002 §3). */
     rebalance: text().$type<RebalancePreset>().notNull().default(defaultRebalance),
+    /** Whether it counts in the operator's figures, until a head switches that off (ADR-0052 §5). */
+    helpsImprove: boolean().notNull().default(true),
+    /**
+     * Whether the operator left it out of them, as someone in it objected (ADR-0052 §5, ADR-0012 §6).
+     * Nothing in the app shows it, nor the export: that would tell who objected.
+     */
+    leftOutOfFigures: boolean().notNull().default(false),
+    /** From which month it counts in them again, if it ever didn't; never why (ADR-0052 §3, §5). */
+    figuresFrom: date(),
     /** For versioned updates (CODE-14, ADR-0023 §1). */
     version: integer().notNull().default(1),
   },
@@ -537,6 +546,8 @@ export type ActivityAction =
    */
   | 'household.planTimes'
   | 'household.rebalance'
+  /** Whether it counts in the operator's figures (ADR-0052 §5); never when the operator changed it. */
+  | 'household.helpImprove'
   | 'household.weekStart'
   /** A head started the household, which ends setting it up (ADR-0007 §2 step 7, §3). */
   | 'household.started'
@@ -770,7 +781,7 @@ export const activityLog = pgTable(
       'activity_log_action',
       sql`${t.action} in ('household.name', 'household.timeZone', 'household.language',
         'household.country', 'household.planTimes', 'household.rebalance',
-        'household.weekStart', 'household.started', 'completion.logged', 'completion.undone',
+        'household.weekStart', 'household.helpImprove', 'household.started', 'completion.logged', 'completion.undone',
         'completion.picked-up', 'share.changed', 'temporary-share.added',
         'temporary-share.removed', 'absence.added', 'absence.removed', 'unavailable.reported',
         'unavailable.ended', 'away.added', 'away.removed', 'member.removed', 'one-off.added',

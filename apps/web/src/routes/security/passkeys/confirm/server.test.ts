@@ -54,6 +54,7 @@ const on = {
   'access-keys': false,
   'choose-language': false,
   insights: false,
+  'operator-figures': false,
 };
 let next = 0;
 

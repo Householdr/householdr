@@ -116,6 +116,8 @@ export interface Jobs {
    * first day of the week (ADR-0002 §1, §7).
    */
   'plan-settle': PlanJob;
+  /** Logs that the operator had figures made: the month they are over, `YYYY-MM` (ADR-0052 §5). */
+  'figures-made': { month: string };
 }
 
 /** A step for one household's plan week: the household's id, and the week's first day. */
@@ -203,6 +205,8 @@ const queues: Record<QueueName, Parameters<PgBoss['createQueue']>[1]> = {
   'plan-publish': { policy: 'exclusive', retryLimit: 0 },
   'plan-close': { policy: 'exclusive', retryLimit: 0 },
   'plan-settle': { policy: 'exclusive', retryLimit: 0 },
+  // Tried again after 1, 2, 4… minutes, so that the log misses none.
+  'figures-made': { retryLimit: 10, retryDelay: 60, retryBackoff: true },
 };
 
 /**

@@ -9357,5 +9357,45 @@
   "insights.none": {
     "note": "Shown instead of the lists until the first week with a plan is over.",
     "needsReview": ["nl"]
+  },
+  "help-improve.title": {
+    "note": "Heading in the household settings of the switch for the figures the operator can make over all households (ADR-0052 §5).",
+    "needsReview": ["nl"]
+  },
+  "help-improve.what": {
+    "note": "What the switch is about (ADR-0052 §3, §4). “Whoever runs Householdr here” is the operator of this instance.",
+    "needsReview": ["nl"]
+  },
+  "help-improve.objecting": {
+    "note": "The same in every household (ADR-0052 §5): someone who isn’t a head can object by writing to the operator, who then leaves the household out, and nothing in the app shows that. “Them” is whoever runs Householdr here.",
+    "needsReview": ["nl"]
+  },
+  "help-improve.on": {
+    "note": "The state of the switch “Help improve Householdr”.",
+    "needsReview": ["nl"]
+  },
+  "help-improve.off": {
+    "note": "The state of the switch “Help improve Householdr”.",
+    "needsReview": ["nl"]
+  },
+  "help-improve.switch-off": {
+    "note": "Button that takes the household out of the figures.",
+    "needsReview": ["nl"]
+  },
+  "help-improve.switch-on": {
+    "note": "Button that has the household count in the figures again.",
+    "needsReview": ["nl"]
+  },
+  "help-improve.switched-off": {
+    "note": "Said once the switch is off.",
+    "needsReview": ["nl"]
+  },
+  "help-improve.switched-on": {
+    "note": "Said once the switch is on again.",
+    "needsReview": ["nl"]
+  },
+  "activity.household-help-improve": {
+    "note": "Entry of the activity log: a head switched “Help improve Householdr” on or off, never which (ADR-0052 §5, ADR-0018 §5).",
+    "needsReview": ["nl"]
   }
 }

@@ -297,6 +297,10 @@ export async function workQueues(context: WorkerContext) {
     logOpenChecks({ db: context.db, logger: stdoutLogger() }),
   );
   // Like the other deletions, behind no flag (ADR-0012 §5).
+  await queue.work<Jobs['figures-made']>('figures-made', (jobs) => {
+    for (const { data } of jobs) stdoutLogger().info('figures.made', { month: data.month });
+    return Promise.resolve();
+  });
   await queue.work<Jobs['expired-pushes']>('expired-pushes', () => forgetSentPushes(context));
   await queue.work<Jobs['push-tick']>('push-tick', () =>
     tickPushes({ ...context, queue, logger: stdoutLogger() }),

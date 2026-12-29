@@ -3212,5 +3212,24 @@
   ],
   "insights.how": "Dit telt de minuten op van elke taak die een planning aan iemand gaf. Pas je de minuten van een taak aan, dan veranderen de vorige weken mee.",
   "insights.how-alone": "Dit telt de minuten op van elke taak in je planningen. Pas je de minuten van een taak aan, dan veranderen de vorige weken mee.",
-  "insights.none": "Nog niets: een week staat hier zodra die voorbij is."
+  "insights.none": "Nog niets: een week staat hier zodra die voorbij is.",
+  "help-improve.title": "Help Householdr verbeteren",
+  "help-improve.what": "Wie Householdr hier beheert, kan cijfers over alle huishoudens samen zien, zoals hoeveel van de planningen gedaan wordt. Nooit cijfers over jouw huishouden of over minder dan 10 huishoudens, en niets over wat kinderen doen.",
+  "help-improve.objecting": "Iedereen in een huishouden kan hun ook vragen om het niet mee te tellen. De app toont niet wanneer dat gebeurd is.",
+  "help-improve.on": "Dit staat aan.",
+  "help-improve.off": "Dit staat uit: jouw huishouden telt niet mee.",
+  "help-improve.switch-off": "Uitzetten",
+  "help-improve.switch-on": "Aanzetten",
+  "help-improve.switched-off": "Uitgezet: jouw huishouden telt niet meer mee.",
+  "help-improve.switched-on": "Aangezet: jouw huishouden telt mee vanaf volgende maand.",
+  "activity.household-help-improve": [
+    {
+      "declarations": ["input who", "input actor"],
+      "selectors": ["who"],
+      "match": {
+        "who=you": "Je hebt gewijzigd of het huishouden Householdr helpt verbeteren.",
+        "who=*": "{actor} heeft gewijzigd of het huishouden Householdr helpt verbeteren."
+      }
+    }
+  ]
 }

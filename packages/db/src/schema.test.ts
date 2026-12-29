@@ -80,6 +80,9 @@ describe('households', () => {
     expect(row).toEqual({
       ...household(id),
       weekStartChangeFrom: null,
+      helpsImprove: true,
+      leftOutOfFigures: false,
+      figuresFrom: null,
       weekStartPreviousDay: null,
       // In setup, with the plan timings and rebalance rate of the ADRs (ADR-0007 §2, ADR-0006 §2,
       // ADR-0002 §3).

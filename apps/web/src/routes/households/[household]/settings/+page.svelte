@@ -59,7 +59,7 @@
   <PageHeader
     title={m['settings.title']()}
     trail={[sectionLink('household', params.household)]}
-    status={form?.saved ? m['settings.saved']() : ''}
+    status={settings.status(form)}
   />
 
   <Card>
@@ -189,6 +189,23 @@
       />
     </ul>
   </Card>
+
+  {#if data.helpsImprove !== null}
+    <Card as="section" aria-labelledby="help-improve">
+      <h2 id="help-improve" class="text-lg font-semibold">{m['help-improve.title']()}</h2>
+      <p>{m['help-improve.what']()}</p>
+      <p>{m['help-improve.objecting']()}</p>
+      <p class="font-medium">
+        {data.helpsImprove ? m['help-improve.on']() : m['help-improve.off']()}
+      </p>
+      <form method="POST" action="?/helpImprove" use:enhance>
+        <input type="hidden" name="on" value={data.helpsImprove ? 'no' : 'yes'} />
+        <Button type="submit" variant="outline" class="wide-on-phone">
+          {data.helpsImprove ? m['help-improve.switch-off']() : m['help-improve.switch-on']()}
+        </Button>
+      </form>
+    </Card>
+  {/if}
 
   <Card>
     <ul class="rows">

@@ -10,9 +10,12 @@ import {
   deleteProfileByOperator,
   inviteHeadAgain,
   jobQueue,
+  leaveOutOfFigures,
+  operatorFigures,
   type AgeAsked,
   type Clock,
   type Database,
+  type Flags,
   type JobQueue,
 } from '@householdr/application';
 import {
@@ -25,6 +28,7 @@ import {
   signOutEveryone,
   suspendAccount,
 } from '@householdr/auth';
+import { figureLines } from './figures';
 import { templateNames } from './template-names';
 
 const usage = `Usage:
@@ -41,9 +45,13 @@ const usage = `Usage:
   take-over <account> --decision yes --address <the one the child named> --case <number> [--confirm]
   take-over <account> --decision no --case <number> [--confirm]
   sign-out-everyone [--confirm]
+  figures
+  figures-out --household <id> [--confirm]
+  figures-in --household <id> [--confirm]
 <account> is --account <id> or --email <address>, one of the two.
-Without --confirm, suspend, close, leave, delete, delete-profile, take-over and sign-out-everyone only
-show what they would do. take-over alone shows what waits for you to check with a child.`;
+Without --confirm, suspend, close, leave, delete, delete-profile, take-over, sign-out-everyone,
+figures-out and figures-in only show what they would do. take-over alone shows what waits for you to
+check with a child. figures is over all households, for the last finished month.`;
 
 /** What a command prints, and whether it did what was asked. */
 interface Answer {
@@ -62,6 +70,10 @@ interface OperatorContext {
   clock: Clock;
   origin: string;
   queue: JobQueue;
+  /** The day by which people knew about the figures, as the operator set it (ADR-0052 §5). */
+  figuresSince?: string | undefined;
+  /** The flags' defaults, as this program doesn't wait for a flag server; a test's own instead. */
+  flags?: Flags;
 }
 
 /** Runs the command in `args`, as typed after the program's name. */
@@ -115,6 +127,8 @@ export async function operate(context: OperatorContext, args: string[]): Promise
   if (command === 'close') return close(context, values);
   if (command === 'delete-profile') return deleteProfile(context, values);
   if (command === 'leave' || command === 'delete') return end(context, command, values);
+  if (command === 'figures') return figures(context, values);
+  if (command === 'figures-out' || command === 'figures-in') return count(context, command, values);
   if (command === 'sign-out-everyone') return signOutAll(context, values);
   if (command === 'data') {
     const result = await exportByOperator(
@@ -127,6 +141,50 @@ export async function operate(context: OperatorContext, args: string[]): Promise
       : refused(`Refused: ${result.error}`);
   }
   return refused(usage);
+}
+
+/**
+ * The figures over all households (ADR-0052 §3). It takes no option, so that nobody can ask for two
+ * reports that differ by one household (§4).
+ */
+async function figures(
+  context: OperatorContext,
+  { confirm, 'show-name': showName, ...named }: { confirm: boolean; 'show-name': boolean },
+): Promise<Answer> {
+  if (confirm || showName || Object.values(named).some((value) => value !== undefined)) {
+    return refused(usage);
+  }
+  const { figuresSince: since, flags = defaultFlags } = context;
+  const result = await operatorFigures({ ...context, flags }, { since });
+  return result.ok ? { ok: true, lines: figureLines(result) } : refused(`Refused: ${result.error}`);
+}
+
+/** Leaves a household out of the figures, or counts it again, as someone in it objects (ADR-0052 §5). */
+async function count(
+  context: OperatorContext,
+  command: 'figures-out' | 'figures-in',
+  {
+    household,
+    confirm,
+    'show-name': showName,
+    ...unused
+  }: { household?: string; confirm: boolean; 'show-name': boolean },
+): Promise<Answer> {
+  if (showName || Object.values(unused).some((value) => value !== undefined)) return refused(usage);
+  const out = command === 'figures-out';
+  const result = await leaveOutOfFigures(context, { household, out }, { preview: !confirm });
+  if (!result.ok) return refused(`Refused: ${result.error}`);
+  if (!result.changes) {
+    return { ok: true, lines: [out ? 'It was left out already.' : 'You hadn’t left it out.'] };
+  }
+  const does = out ? 'left out from the next report on' : 'counted from the next full month';
+  return {
+    ok: true,
+    lines: [
+      `${confirm ? 'Done' : 'Would be'}: household ${String(household)}, ${does}`,
+      ...(confirm ? [] : ['Nothing has changed. Add --confirm to do it.']),
+    ],
+  };
 }
 
 async function close(
@@ -354,7 +412,10 @@ async function main(args: string[], env: Record<string, string | undefined>) {
   const queue = jobQueue(db, { onError: () => undefined });
   try {
     await queue.start();
-    const answer = await operate({ db, clock: systemClock, origin, queue }, args);
+    const answer = await operate(
+      { db, clock: systemClock, origin, queue, figuresSince: env.FIGURES_SINCE },
+      args,
+    );
     // A refusal apart, so that it never ends up in the file `data` is sent to.
     const output = answer.ok ? process.stdout : process.stderr;
     // Fails when it can't be written, so that part of a file never passes for all of it.

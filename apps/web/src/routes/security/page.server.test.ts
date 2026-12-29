@@ -89,6 +89,7 @@ const on = {
   'access-keys': false,
   'choose-language': false,
   insights: false,
+  'operator-figures': false,
   'push-notifications': true,
   'morning-email': true,
   reminders: true,

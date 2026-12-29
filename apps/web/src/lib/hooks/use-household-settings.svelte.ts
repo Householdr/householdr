@@ -1,11 +1,15 @@
 import { countries, isCountry, timeZonesOf } from '@householdr/domain';
 import { countryName, languageName, timeZoneName } from '#lib/intl.js';
+import { m } from '#lib/paraglide/messages.js';
 
 /** The settings the form shows: the saved ones, or what was entered (UI-10). */
 interface Shown {
   country: string;
   timeZone: string;
 }
+
+/** What a form of the page led to, if any was sent. */
+type Sent = { saved?: boolean; helping?: boolean | undefined } | null | undefined;
 
 /**
  * The choices of the household's settings (ADR-0007 §2): every country by its name, the chosen
@@ -51,6 +55,12 @@ export function useHouseholdSettings(
     chooseCountry: (country: string) => {
       chosen.country = country;
       chosen.timeZone = isCountry(country) ? (timeZonesOf(country)[0] ?? '') : '';
+    },
+    /** What just changed, in words; nothing for a refusal, which the page shows by itself. */
+    status: (sent: Sent) => {
+      if (sent?.saved) return m['settings.saved']();
+      if (sent?.helping === undefined) return '';
+      return sent.helping ? m['help-improve.switched-on']() : m['help-improve.switched-off']();
     },
     /** A country's name, in the reader's language. */
     countryName: (code: string) => countryName(code, locale),
