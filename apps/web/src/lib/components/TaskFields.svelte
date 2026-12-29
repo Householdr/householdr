@@ -201,7 +201,7 @@
         min={taskDuration.min}
         max={taskDuration.max}
         step={1}
-        class="w-32! max-w-full"
+        class="w-32! max-w-full!"
         value={values.duration}
         {...described('duration')}
       />
