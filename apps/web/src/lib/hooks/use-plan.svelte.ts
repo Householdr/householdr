@@ -761,17 +761,28 @@ export function usePlan(
         });
   };
 
-  /** What the plan showed when it was last unsure whether a form went through. */
-  let unsureOf = $state.raw<unknown>();
+  /** Whether the plan shows `completion`, which the reader may undo. */
+  const showsDone = (completion: string) =>
+    weeks.some((week) =>
+      [...week.members.flatMap(({ items }) => items), ...week.unassigned, ...week.alsoDone].some(
+        ({ done }) => done?.undo?.completion === completion,
+      ),
+    );
+
+  /**
+   * What the plan showed when it was last unsure whether a form went through, and the completion that
+   * form undoes, if it does.
+   */
+  let unsureOf = $state.raw<{ plan: unknown; undoes?: string }>();
 
   /** Says on the plan that a form may not have gone through, instead of on an error page. */
-  const stayOpen = (status: number, problem: 'unsure' | 'no-answer') => {
-    unsureOf = data();
+  const stayOpen = (status: number, problem: 'unsure' | 'no-answer', undoes?: string) => {
+    unsureOf = { plan: data(), undoes };
     return applyAction({ type: 'failure', status, location: location.href, data: { problem } });
   };
 
   /** Says on the plan that no answer came, so that it isn't known whether it went through. */
-  const noAnswer = () => stayOpen(504, offline.waiting ? 'unsure' : 'no-answer');
+  const noAnswer = (undoes?: string) => stayOpen(504, 'no-answer', undoes);
 
   /**
    * Leaves the plan open when a form ends in an error while tasks marked done still wait: the error
@@ -828,12 +839,17 @@ export function usePlan(
     },
     /**
      * Why the last form may not have gone through, when the plan stayed open instead, in words. Not
-     * once the plan loaded since, as it then shows whether it did.
+     * once the plan loaded since, as it then shows whether it did; but what is still to be undone
+     * then looks as before, also when the plan loaded for another change, so that stays said.
      */
     get unsure() {
-      if (data() !== unsureOf) return '';
+      const undoes = unsureOf?.undoes;
+      if (data() !== unsureOf?.plan && !(undoes && showsDone(undoes))) return '';
       const problem = outcome()?.problem;
-      if (problem === 'unsure') return m['plan.unsure']();
+      // Tasks may have waited when it was sent, and be sent since.
+      if (problem === 'unsure' || (problem === 'no-answer' && offline.waiting)) {
+        return m['plan.unsure']();
+      }
       return problem === 'no-answer' ? m['plan.no-answer']() : '';
     },
     /** Whether something in them waits for a head's approval, as far as the reader may know. */
@@ -1029,7 +1045,9 @@ export function usePlan(
          */
         const unanswered = () => {
           marking.delete(occurrence);
-          return marksDone ? keep(true) : noAnswer();
+          if (marksDone) return keep(true);
+          const undoes = formData.get('completion');
+          return noAnswer(typeof undoes === 'string' ? undoes : undefined);
         };
         const answered = limited ? limitWait(controller, unanswered) : undefined;
         if (limited && marksDone) marking.add(occurrence);
