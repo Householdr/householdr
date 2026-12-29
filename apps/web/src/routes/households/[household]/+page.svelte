@@ -91,7 +91,7 @@
 
 <main class="page">
   <PageHeader title={data.name}>
-    {#snippet actions()}<Add {choices} />{/snippet}
+    {#snippet actions()}<Add {choices} variant={data.setup ? 'outline' : 'default'} />{/snippet}
   </PageHeader>
 
   {#if data.mayChangeChild}

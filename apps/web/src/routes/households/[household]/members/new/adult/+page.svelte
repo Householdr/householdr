@@ -55,7 +55,14 @@
           value={form?.name ?? ''}
         />
       </div>
-      <Button type="submit" class="wide-on-phone">{m['household.add']()}</Button>
+      <!-- One filled button: once someone is added, that is the one to continue. -->
+      <Button
+        type="submit"
+        variant={form?.added && data.setup ? 'outline' : 'default'}
+        class="wide-on-phone"
+      >
+        {m['household.add']()}
+      </Button>
     </form>
   </Card>
 </main>

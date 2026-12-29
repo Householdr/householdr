@@ -12,14 +12,23 @@
    * The button to add something, in a page's header (ADR-0049 §1). `choices` has only what the reader
    * may do: one leads straight there, and without any there is no button.
    */
-  let { choices }: { choices: readonly AddChoice[] } = $props();
+  let {
+    choices,
+    variant = 'default',
+  }: {
+    choices: readonly AddChoice[];
+    /** Outlined where the page has another button that goes first, such as a step's while setting up. */
+    variant?: 'default' | 'outline';
+  } = $props();
   const only = $derived(choices.length === 1 ? choices[0] : undefined);
 </script>
 
 {#if only}
-  <Button href={only.href}><Icon path={plus} class="size-4" />{only.alone ?? only.text}</Button>
+  <Button href={only.href} {variant}>
+    <Icon path={plus} class="size-4" />{only.alone ?? only.text}
+  </Button>
 {:else if choices.length > 1}
-  <DropDown class={buttonClasses('default')}>
+  <DropDown class={buttonClasses(variant)}>
     {#snippet opener()}
       <Icon path={plus} class="size-4" />{m['add.title']()}<Icon path={caretDown} class="size-4" />
     {/snippet}
