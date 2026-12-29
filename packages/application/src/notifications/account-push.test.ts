@@ -169,6 +169,27 @@ describe('that a child takes their account over (ADR-0043 §4)', () => {
     }
   });
 
+  it('is pushed as it is checked and then goes ahead, each only until the next (§3)', async () => {
+    const { child, account } = await taking();
+    const theirs = eq(takeOvers.accountId, child);
+    const at = new Date(day);
+    const waiting = async (what: 'started' | 'checking' | 'goes-ahead') => {
+      const { id, context } = await message(account, day);
+      const kind = what === 'started' ? 'child-takes-over' : (`child-take-over-${what}` as const);
+      await db.update(accountPushes).set({ kind }).where(eq(accountPushes.id, id));
+      return prepareAccountPush(context, { id });
+    };
+    await db.update(takeOvers).set({ reportedAt: at, toldAt: at }).where(theirs);
+    expect(await waiting('started')).toBeNull();
+    expect(await waiting('goes-ahead')).toBeNull();
+    expect(await waiting('checking')).toMatchObject({ kind: 'child-take-over-checking' });
+    await db.update(takeOvers).set({ approvedAt: at }).where(theirs);
+    expect(await waiting('checking')).toBeNull();
+    expect(await waiting('goes-ahead')).toMatchObject({ kind: 'child-take-over-goes-ahead' });
+    await db.delete(takeOvers).where(theirs);
+    expect(await waiting('goes-ahead')).toBeNull();
+  });
+
   it('isn’t pushed to someone who no longer guards them', async () => {
     const { child, pushes } = await taking();
     await db.delete(accountGuardians).where(eq(accountGuardians.childId, child));

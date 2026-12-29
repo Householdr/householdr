@@ -222,6 +222,20 @@ describe('the e-mails to a child’s guardians (ADR-0014 §2, ADR-0018 §6)', ()
     expect(html).toContain(`<a href="${contact}">`);
   });
 
+  it('take-over-checking: tells the new address how it goes on, and whom to write to (ADR-0043 §3)', () => {
+    const contact = 'https://example.org/report';
+    const { text } = written({ kind: 'take-over-checking', to }, contact);
+    expect(text).toContain('That is being checked with you first.');
+    expect(text).toContain('Without an answer within 14 days it stops');
+    expect(text).toContain(contact);
+  });
+
+  it('take-over-goes-ahead: says how to stop it still (ADR-0043 §2)', () => {
+    const { text } = written({ kind: 'take-over-goes-ahead', to });
+    expect(text).toContain('goes ahead');
+    expect(text).toContain('You can stop it with the link in that first e-mail.');
+  });
+
   it('took-over: has a link to make a way to sign in', () => {
     const { text } = written({ kind: 'took-over', to, link });
     expect(text).toContain(link);
@@ -257,6 +271,8 @@ describe('the e-mails to a child’s guardians (ADR-0014 §2, ADR-0018 §6)', ()
     ['child-inactive', 'Het Householdr-account van je kind wordt verwijderd op'],
     ['child-takes-over', 'Je kind neemt het eigen Householdr-account over'],
     ['child-take-over-ended', 'Het Householdr-account van je kind blijft zoals het was'],
+    ['child-take-over-checking', 'de wijziging wordt eerst nagekeken'],
+    ['child-take-over-goes-ahead', 'de wijziging gaat door'],
     ['guardians-asked', 'Je antwoord is nodig over je kind in Householdr'],
     ['guardian-joined', 'Je kind heeft er een ouder of voogd bij in Householdr'],
     ['guardian-left', 'Iemand beheert het Householdr-account van je kind niet meer'],
@@ -800,7 +816,7 @@ describe('deleting old security records (ADR-0012 §5)', () => {
     expect(rows).toEqual([{ at: new Date(newer.epochMilliseconds) }]);
   });
 
-  it('is, with the same job, for browsers unused and suspensions over for a year', async () => {
+  it('is, with the same job, for browsers unused, suspensions over and take-overs checked for a year', async () => {
     const { db, clock } = test.context;
     const { id } = await newAccount();
     const newer = clock.now().subtract({ hours: 365 * 24 - 1 });
@@ -817,6 +833,11 @@ describe('deleting old security records (ADR-0012 §5)', () => {
         values ($1, 'taken-over', $2, $3, $3)`,
         [id, name, at.toString()],
       );
+      await db.$client.query(
+        `insert into auth.take_over_checks (account_id, decision, case_number, decided_at)
+        values ($1, 'yes', $2, $3)`,
+        [id, name, at.toString()],
+      );
     }
     const queue = await workQueues(context);
     try {
@@ -827,10 +848,11 @@ describe('deleting old security records (ADR-0012 §5)', () => {
     }
     const { rows } = await db.$client.query(
       `select browser_hash as kept from auth.known_browsers where account_id = $1
-      union all select case_number from auth.suspensions where account_id = $1`,
+      union all select case_number from auth.suspensions where account_id = $1
+      union all select case_number from auth.take_over_checks where account_id = $1`,
       [id],
     );
-    expect(rows).toEqual([{ kept: 'newer' }, { kept: 'newer' }]);
+    expect(rows).toEqual([{ kept: 'newer' }, { kept: 'newer' }, { kept: 'newer' }]);
   });
 });
 
