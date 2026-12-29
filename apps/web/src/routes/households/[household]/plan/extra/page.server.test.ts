@@ -1,4 +1,5 @@
 import {
+  addAdult,
   addTask,
   createHousehold,
   draftPlan,
@@ -25,8 +26,9 @@ beforeAll(async () => {
 afterAll(() => test.close());
 
 /**
- * Ash Lane, which Robin founded, with dishes to do every day of the week it started in, whose plan
- * is published, and windows to clean from the next. The clock reads Monday 12 October 2026.
+ * Ash Lane, which Robin founded and Sam lives in too, with dishes to do every day of the week it
+ * started in, whose plan is published, and windows to clean from the next. The clock reads Monday
+ * 12 October 2026.
  */
 const household = async () => {
   const { auth, db } = test.context;
@@ -51,6 +53,8 @@ const household = async () => {
   const member = await membership({ db, clock }, accountId, householdId);
   if (!member) throw new Error('Not a member');
   const head = { db, clock, householdId, member: { ...member, twoFactor: true } };
+  const sam = await addAdult(head, { name: 'Sam' });
+  if (!sam.ok) throw new Error('No Sam');
   await addTask(head, { name: 'Dishes', duration: 20, frequency: 'daily', onMiss: 'lapse' });
   const windows = await addTask(head, {
     ...{ name: 'Windows', duration: 60, frequency: 'weekly' },
@@ -97,7 +101,7 @@ describe('the page where extra work is logged (ADR-0002 §4, clarification)', ()
     expect(page).toMatchObject({
       planned: true,
       tasks: [{ name: 'Dishes' }, { id: h.windows, name: 'Windows' }],
-      members: [{ id: you, name: 'Robin' }],
+      members: [{ id: you, name: 'Robin' }, { name: 'Sam' }],
       you,
     });
     const { id } = page as { id: string };
