@@ -1,6 +1,7 @@
 /**
- * The colours of every e-mail, in light and in dark (ADR-0011 §3, §4). They follow the app's design
- * tokens, in hex, as mail apps don't read `oklch()` or custom properties.
+ * The colours of every e-mail, in light and in dark (ADR-0011 §3, §4). They are the logo's, and meant
+ * to be the same as the app's design tokens (`app.css`): change them together. In hex, as mail apps
+ * don't read `oklch()` or custom properties.
  */
 export const colours = {
   light: {

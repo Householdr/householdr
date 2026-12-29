@@ -81,6 +81,16 @@ describe('layer boundaries (CODE-4, CODE-5, CODE-26)', () => {
     expect(await ruleIds('packages/application/src/x.ts', query)).toEqual(rules);
   });
 
+  it.each([
+    ['apps/worker/src/x.ts', 'send({ to, html });', ['no-restricted-syntax']],
+    ['apps/worker/src/x.ts', "send({ to, 'html': page });", ['no-restricted-syntax']],
+    ['apps/worker/src/x.ts', 'mail.html = page;', ['no-restricted-syntax']],
+    ['apps/worker/src/x.ts', 'const { html } = mail; show(mail.html);', []],
+    ['apps/worker/src/mail.ts', 'send({ to, html });', []],
+  ])('in %s, an e-mail written as %s gives %j (ADR-0014 §6)', async (filePath, code, rules) => {
+    expect(await ruleIds(filePath, code)).toEqual(rules);
+  });
+
   it('use cases cannot read the environment', async () => {
     expect(await ruleIds('packages/application/src/x.ts', 'process.env.X;')).toEqual([
       'no-restricted-globals',

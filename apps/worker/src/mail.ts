@@ -110,7 +110,7 @@ function page(subject: string, blocks: Block[], locale: Locale, footer: Block[])
     '<!--[if mso]><table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->',
     '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px">',
     '<tr><td align="left" style="padding:0 12px 16px">',
-    `<p ${painted('margin:0;font-size:22px;line-height:28px;font-weight:700', { colour: 'name' })}>Householdr</p>`,
+    `<p ${painted(`margin:0;font-size:22px;line-height:28px;font-weight:700;${font};${breaks}`, { colour: 'name' })}>Householdr</p>`,
     '</td></tr>',
     `<tr><td align="left" ${painted(`padding:24px 24px 8px;border-radius:12px;${font}`, { colour: 'text', background: 'card' })}>`,
     `<h1 ${painted(`margin:0 0 16px;font-size:20px;line-height:28px;font-weight:700;${breaks}`, { colour: 'text' })}>${escape(subject)}</h1>`,
@@ -154,14 +154,20 @@ function button({ text, link }: { text: string; link: string }, inWords: string 
   return [
     '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px"><tr>',
     `<td align="center" ${painted('border-radius:8px;mso-padding-alt:12px 24px', { background: 'button' })}>`,
-    `<a href="${escape(link)}" ${painted('display:inline-block;padding:12px 24px;font-size:16px;line-height:24px;font-weight:700;text-decoration:none', { colour: 'button-text' })}>${escape(text)}</a>`,
+    `<a href="${escape(link)}" ${painted(`display:inline-block;padding:12px 24px;font-size:16px;line-height:24px;font-weight:700;text-decoration:none;${font};${breaks}`, { colour: 'button-text' })}>${escape(text)}</a>`,
     '</td></tr></table>',
     ...(inWords === null
       ? []
       : [
-          `<p ${painted(`${smallText};margin-bottom:16px`, { colour: 'muted' })}>${escape(inWords)}<br>${anchor({ text: link, link })}</p>`,
+          `<p ${painted(`${smallText};margin-bottom:16px`, { colour: 'muted' })}>${escape(inWords)}<br>${anchor({ text: addressOf(link) ?? link, link })}</p>`,
         ]),
   ].join('\n');
+}
+
+/** The address or addresses of a `mailto:` link, or null if it is another. */
+export function addressOf(link: string): string | null {
+  const url = new URL(link);
+  return url.protocol === 'mailto:' ? decodeURIComponent(url.pathname) : null;
 }
 
 const entities: Record<string, string> = {

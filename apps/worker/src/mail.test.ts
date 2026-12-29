@@ -87,6 +87,15 @@ describe('every e-mail (ADR-0014 §6)', () => {
     expect(shown(plain)).toEqual(['It was done.', 'Householdr', 'Done', 'It was done.']);
   });
 
+  it('writes the address of someone to write to without what makes it a link', () => {
+    const contact = 'mailto:help%2Bus@example.org?subject=Hi';
+    const ask = mail('robin@example.org', 'Done', [{ text: 'Ask', link: contact }], 'en').html;
+    expect(linksIn(ask)).toEqual([
+      { text: 'Ask', link: contact },
+      { text: 'help+us@example.org', link: contact },
+    ]);
+  });
+
   it('names its language on what webmail keeps too, and writes the layout’s words in it', () => {
     const dutch = mail('robin@example.org', 'Bevestig', blocks, 'nl').html;
     expect(dutch).toContain('<html lang="nl"');
