@@ -3,7 +3,10 @@
 - **Status:** Accepted; in §2, that whoever adds a child consents to the child using the service is
   superseded by [ADR-0039](0039-what-our-policies-promise.md) §2; in §2, §3 and §4, for a household
   of one, step 6, the draft of Start now and the first round are superseded by
-  [ADR-0036](0036-a-household-of-one.md) §2 and §3
+  [ADR-0036](0036-a-household-of-one.md) §2 and §3; in §4 and §5 (clarifications of 2026-12-23), that
+  the comparison round of a child without an account and the walkthrough are reached from the
+  household's page is superseded by [ADR-0049](0049-one-place-for-each-kind-of-link.md) §6
+  (2026-12-29)
 - **Date:** 2026-10-03
 - **Deciders:** Jens
 - **Related:** [ADR-0001](0001-domain-model-and-weekly-allocation.md), [ADR-0002](0002-balance-ledger.md),

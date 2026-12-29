@@ -44,7 +44,9 @@
 - **UI-18 — At most 100 KB of compressed JavaScript per route** on first load: 100,000 bytes with
   brotli in the production build, as browsers download it. The Bundle job enforces it
   ([ADR-0011](../adr/0011-accessibility-and-responsive-baseline.md) §7, clarification).
-- **UI-19 — Primary actions within thumb reach** on phones; navigation at the bottom.
+- **UI-19 — Primary actions within thumb reach** on phones; navigation at the bottom. What people don't
+  open a page for, such as *Add*, may stand beside its title
+  ([ADR-0049](../adr/0049-one-place-for-each-kind-of-link.md) §1).
 
 ## Language ([ADR-0016](../adr/0016-localisation.md))
 

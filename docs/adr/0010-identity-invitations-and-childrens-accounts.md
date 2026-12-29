@@ -25,7 +25,10 @@
   for a profile without an account is superseded, for answering a swap, by
   [ADR-0047](0047-a-guardian-answers-a-swap-for-their-child.md) §1; in §6 (clarification of
   2026-12-25), that every page ends with a button to sign out is superseded by
-  [ADR-0048](0048-the-look-of-the-app.md) §2
+  [ADR-0048](0048-the-look-of-the-app.md) §2; in §3 (clarification of 2026-12-23), that a head is
+  proposed on the household's page, and in §7 (clarification of 2026-12-25), where a child finds who
+  is on the device, are superseded by [ADR-0049](0049-one-place-for-each-kind-of-link.md) §6 and
+  §8 (2026-12-29)
 - **Date:** 2026-10-04
 - **Deciders:** Jens
 - **Related:** [ADR-0001](0001-domain-model-and-weekly-allocation.md) (roles, children),
