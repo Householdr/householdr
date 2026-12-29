@@ -11,7 +11,7 @@ import {
   test,
   openSetting,
 } from './fixtures';
-import { toggleChoices, unfold } from './plan';
+import { openDone, toggleChoices, unfold } from './plan';
 
 // Tasks marked done without a connection wait in the open page, and are sent later (ADR-0019 §7).
 
@@ -29,6 +29,9 @@ const itemOf = (page: Page, task: string) =>
     .getByRole('region', { name: /^This week: / })
     .getByRole('listitem')
     .filter({ hasText: task });
+/** The reader's own list in this week's plan. */
+const ownList = (page: Page) =>
+  page.getByRole('region', { name: /^This week: / }).getByRole('region', { name: / \(you\)$/ });
 const waits = 'Not sent yet. Keep this page open until it’s sent.';
 
 /**
@@ -91,6 +94,7 @@ test('a task marked done without a connection is sent once there is one', async 
   await expect(itemOf(page, 'Dishes')).toContainText(/Done today .*by you/);
   await expect(itemOf(page, 'Dishes')).not.toContainText(waits);
   await page.reload();
+  await openDone(ownList(page));
   await expect(box(page, 'Dishes')).toBeChecked();
   await expect(box(page, 'Vacuum')).not.toBeChecked();
 });
@@ -219,6 +223,7 @@ test('two tasks of the same name that someone else did are both said', async ({
     await unfold(week.getByRole('region', { name: 'Robin' }));
     for (const done of [1, 2]) {
       const open = itemOf(other, 'Dishes').filter({ hasText: 'Someone did it?' }).first();
+      await toggleChoices(open);
       await open.getByText('Someone did it?').click();
       await open.getByRole('checkbox', { name: 'Robin' }).uncheck();
       await open.getByRole('checkbox', { name: 'Alex (you)' }).check();
@@ -250,6 +255,7 @@ test('nothing takes the plan away silently while a task waits', async ({
   await box(page, 'Vacuum').click();
   await expect(itemOf(page, 'Vacuum')).toContainText(/Done today .*by you/);
   await open(page, `/households/${id}/plan`);
+  await openDone(ownList(page));
   // No answer comes, though the browser thinks there is a connection.
   await page.route(/\/plan\?\/(complete|undo)$/, (route) => route.abort());
   await box(page, 'Dishes').click();
@@ -399,6 +405,7 @@ test('once sent, a task looks done while the mouse on a list holds the plan back
 
     // Alex undoes it: once the plan loads, what it says goes.
     await other.reload();
+    await openDone(ownList(other));
     await itemOf(other, 'Vacuum')
       .getByRole('checkbox', { name: /^Done: / })
       .click();
@@ -452,10 +459,10 @@ test('a task marked done isn’t asked for in a swap, and why it was refused sta
   const vacuum = alexs.getByRole('listitem');
   const pickUp = async () => {
     await context.setOffline(true);
-    await toggleChoices(vacuum);
+    // The second time, the task is still open, with its choices folded.
+    if (!(await vacuum.getByText('Someone did it?').isVisible())) await toggleChoices(vacuum);
     const alex = vacuum.getByRole('checkbox', { name: 'Alex' });
-    // The second time, the choice inside is still open.
-    if (!(await alex.isVisible())) await vacuum.getByText('Someone did it?').click();
+    await vacuum.getByText('Someone did it?').click();
     await alex.uncheck();
     await vacuum.getByRole('checkbox', { name: 'Robin (you)' }).check();
     await vacuum.getByRole('button', { name: /^Mark as done: Vacuum, / }).click();
@@ -501,12 +508,14 @@ test('undoing what someone else had done keeps the focus at the task (UI-7)', as
     );
     const dishes = itemOf(other, 'Dishes');
     await device.setOffline(true);
+    await toggleChoices(dishes);
     await dishes.getByText('Someone did it?').click();
     await dishes.getByRole('checkbox', { name: 'Robin' }).uncheck();
     await dishes.getByRole('checkbox', { name: 'Alex (you)' }).check();
     await dishes.getByRole('button', { name: /^Mark as done: Dishes, / }).click();
     await expect(dishes).toContainText(waits);
     // An open choice keeps live updates from loading the plan (ADR-0019 §3).
+    await toggleChoices(itemOf(other, 'Vacuum'));
     await itemOf(other, 'Vacuum').getByText('Someone did it?').click();
 
     await signIn(page, account, `/households/${id}`);
@@ -516,9 +525,10 @@ test('undoing what someone else had done keeps the focus at the task (UI-7)', as
 
     await device.setOffline(false);
     await expect(other.getByText('Dishes is done already, by Robin.')).toBeVisible();
-    // It isn't Alex's to undo: what says who did it takes the button's place.
+    // It isn't Alex's to undo: the focus goes to the task, which says who did it.
     await dishes.getByRole('button', { name: /^Undo/ }).press('Enter');
-    await expect(dishes.getByText(/^Done today by Robin\.$/)).toBeFocused();
+    await expect(dishes.getByText(/^Done today by Robin\.$/)).toBeVisible();
+    await expect(dishes.locator('summary').first()).toBeFocused();
   } finally {
     await device.close();
   }
@@ -962,6 +972,7 @@ test.describe('over a bad connection', () => {
 
     // Once the plan shows that it is open again, there is nothing left to warn of.
     works();
+    await openDone(ownList(other));
     await box(other, 'Dishes').click();
     await expect(box(page, 'Dishes')).not.toBeChecked();
     await expect(said).toHaveCount(0);
