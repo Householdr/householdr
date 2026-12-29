@@ -221,7 +221,7 @@
   {/each}
 
   <!-- A task of a later week, done now (ADR-0002 §4, clarification). -->
-  {#if data.flags['do-ahead'] && plan.weeks.length > 0}
+  {#if plan.weeks.length > 0}
     <a
       href={resolve('/households/[household]/plan/ahead', params)}
       class="flex min-h-11 items-center self-start underline underline-offset-4"

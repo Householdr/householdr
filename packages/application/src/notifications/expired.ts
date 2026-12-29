@@ -8,6 +8,7 @@ import {
 } from '@householdr/db';
 import { householdDate } from '@householdr/domain';
 import { isNotNull, lt, lte } from 'drizzle-orm';
+import { flagsFor } from '../flags/values';
 import type { HouseholdsContext } from '../households/context';
 import { eachHousehold } from '../households/each-household';
 import { planningOf } from '../plans/planning';
@@ -63,7 +64,7 @@ export async function forgetListedReminders(
         .set({ weekSummaryOf: null, weekSummaryRetryAfter: null })
         // A plan it is too late for by now, whatever came of it.
         .where(lte(members.weekSummaryOf, new Date(now.subtract({ hours: 24 }).epochMilliseconds)));
-      if (listsTheDay(context)) return;
+      if (listsTheDay({ flags: flagsFor(context.flags, householdId) })) return;
       await tx
         .update(members)
         .set({ remindersEmailAfter: null })

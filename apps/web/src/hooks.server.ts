@@ -96,9 +96,13 @@ export const localise: Handle = ({ event, resolve }) => {
   );
 };
 
-/** Every flag is evaluated once per request, on the server (ADR-0015 §3). */
+/**
+ * Every flag is evaluated once per request, on the server, for the household its address names
+ * (ADR-0015 §3). The guard also takes an ID in capitals, which Flipt would take for another
+ * household's. Whoever isn't in the household is stopped by the guard, before a page is made.
+ */
 export const flag: Handle = ({ event, resolve }) => {
-  event.locals.flags = currentFlags(event.cookies);
+  event.locals.flags = currentFlags(event.cookies, event.params.household?.toLowerCase());
   return resolve(event);
 };
 

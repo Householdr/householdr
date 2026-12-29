@@ -28,9 +28,11 @@ import {
   keepReferrer,
   localise,
 } from './hooks.server';
+import * as currentFlags from './lib/server/current-flags';
 import { securityHeaders } from './security';
 
 let test: Awaited<ReturnType<typeof testSignInContext>>;
+vi.mock('./lib/server/current-flags', { spy: true });
 vi.mock('./lib/server/auth', async (original) => ({
   ...(await original<object>()),
   authContext: () => Promise.resolve(test.context),
@@ -271,13 +273,23 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       'calendar-address': false,
       'access-keys': false,
       'choose-language': false,
-      'do-ahead': false,
       'daily-overview': false,
       'choose-theme': false,
       'push-notifications': true,
       'morning-email': true,
       reminders: true,
     });
+  });
+
+  it('are those of the household in the address', async () => {
+    const asked = vi.spyOn(currentFlags, 'currentFlags');
+    await respond(flag, {}, {}, {}, '/households/[household]/plan', { household: 'ash-lane' });
+    await respond(flag, {}, {}, {}, '/households/[household]/plan', { household: 'ASH-LANE' });
+    await respond(flag, {}, {}, {}, '/account');
+    expect(asked.mock.calls.map(([, household]) => household)).toEqual([
+      ...['ash-lane', 'ash-lane'],
+      undefined,
+    ]);
   });
 
   it('can be forced by a test, in the test build (ADR-0015 §10)', async () => {
@@ -296,7 +308,6 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       'calendar-address': false,
       'access-keys': false,
       'choose-language': false,
-      'do-ahead': false,
       'daily-overview': false,
       'choose-theme': false,
       'push-notifications': true,

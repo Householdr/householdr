@@ -129,16 +129,17 @@ async function overviewsDue(tx: Transaction, now: Temporal.Instant) {
 }
 
 /**
- * Writes the daily overviews that come now, household by household, once they are released (ADR-0014
- * §2, clarification; CODE-20): each member's own, once a day, at the time they chose. It is in their
+ * Writes the daily overviews that come now, in each household they are released for (ADR-0014 §2,
+ * clarification; ADR-0015 §3; CODE-20): each member's own, once a day, at the time they chose. It is in their
  * list; whether it is pushed is decided as for any notification, and the morning e-mail counts for
  * itself, as it can come first (§5, clarification). One household's error doesn't keep the others'
  * from coming (`eachHousehold`).
  */
 export async function writeDueOverviews(context: OverviewsContext) {
-  if (!context.flags.isOn('daily-overview')) return;
+  const started = await startedHouseholds(context.db);
+  const released = started.filter((household) => context.flags.isOn('daily-overview', household));
   const failure = { logger: context.logger, event: 'overviews.failed' };
-  await eachHousehold(await startedHouseholds(context.db), failure, (householdId) =>
+  await eachHousehold(released, failure, (householdId) =>
     inHousehold(context.db, householdId, async (tx) => {
       if ((await overviewsDue(tx, context.clock.now())).size === 0) return;
       // Read again under the lock, so that another worker's tick never writes one twice (CODE-19).
