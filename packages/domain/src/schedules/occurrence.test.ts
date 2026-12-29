@@ -255,6 +255,23 @@ describe('floating windows (ADR-0004 §4, clarification)', () => {
     const sameWeek = schedule({ extraDates: [date('2026-10-14'), date('2026-10-20')] });
     expect(floatIn(sameWeek, '2026-10-14')).toEqual([['2026-10-14', '2026-10-12', '2026-10-22']]);
   });
+
+  it('gives way to the next occurrence only after a transition week it falls late in (ADR-0006 §1)', () => {
+    // Monday 12 up to Thursday 22 October is one week: the 18th is in its first seven days, the 19th
+    // isn't.
+    const floats = (next: string) => {
+      const s = schedule({ extraDates: [date('2026-09-28'), date(next)] });
+      return days(occurrences(s, floating, date('2026-09-28'), date(next), toThursdays));
+    };
+    expect(floats('2026-10-18')).toEqual([
+      ['2026-09-28', '2026-09-28', '2026-10-12'],
+      ['2026-10-18', '2026-10-12', '2026-11-12'],
+    ]);
+    expect(floats('2026-10-19')).toEqual([
+      ['2026-09-28', '2026-09-28', '2026-10-22'],
+      ['2026-10-19', '2026-10-22', '2026-11-19'],
+    ]);
+  });
 });
 
 describe('one-off tasks (ADR-0004 §4)', () => {

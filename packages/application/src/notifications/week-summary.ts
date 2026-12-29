@@ -9,7 +9,8 @@ import {
   scheduleDate,
 } from '@householdr/db';
 import { emailTime, householdDate, isSummarised, type QuietHours } from '@householdr/domain';
-import { and, asc, eq, gt, inArray, isNotNull, min, ne, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNotNull, isNull, min, ne, or, sql } from 'drizzle-orm';
+import { onlyMemberOf } from '../households/household-of-one';
 import { ownDaysIn } from '../plans/own-days';
 import type { Flags } from '../ports';
 import { taskNameOf, type TaskName } from '../tasks/task-name';
@@ -136,10 +137,10 @@ interface Reader {
 /**
  * Takes the summaries that are due for a member, for the e-mail being made (ADR-0014 §2,
  * clarification): in the morning, of every plan whose morning e-mail it is; or of the plan a same-day
- * e-mail is about and those before it. Each lists the open tasks the member has in the plan now, in
- * the order they can be done, but none that came to them today without notice, as nothing e-mails
- * them that day (§2, clarification). They are taken as a whole, so a job that runs again, or the
- * other e-mail, finds none (§7).
+ * e-mail is about and those before it. Each lists the open tasks the member has in the plan now, and
+ * alone also what nobody has (ADR-0036 §2), in the order they can be done, but none that came to them
+ * today without notice, as nothing e-mails them that day (§2, clarification). They are taken as a
+ * whole, so a job that runs again, or the other e-mail, finds none (§7).
  */
 export async function takeSummaries(
   tx: Transaction,
@@ -169,6 +170,8 @@ export async function takeSummaries(
     .set({ weekSummaryOf: asDate(last.publishedAt), weekSummaryRetryAfter: null })
     .where(eq(members.id, member));
   const today = householdDate(now, times.timeZone).toString();
+  const isAlone = (await onlyMemberOf(tx)) === member;
+  const theirTask = eq(assignments.memberId, member);
   const rows = await tx
     .select({
       plan: assignments.planId,
@@ -189,7 +192,7 @@ export async function takeSummaries(
           assignments.planId,
           summarised.map(({ id }) => id),
         ),
-        eq(assignments.memberId, member),
+        isAlone ? or(theirTask, isNull(assignments.memberId)) : theirTask,
         eq(occurrences.status, 'open'),
         gt(assignments.windowEnd, asDate(now)),
         sql`${assignments.unlistedOn} is distinct from ${today}`,

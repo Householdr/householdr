@@ -46,6 +46,10 @@
     "note": "When signing in with a passkey was cancelled or refused. Calm: the password still works.",
     "needsReview": ["nl"]
   },
+  "sign-in.passkey-refused": {
+    "note": "When a passkey was used but not accepted, whatever the reason: it never says whether the passkey or its account exists.",
+    "needsReview": ["nl"]
+  },
   "sign-in.email": {
     "note": "Label of the e-mail address field on the sign-in page.",
     "needsReview": ["nl"]
@@ -2903,7 +2907,7 @@
     "needsReview": ["nl"]
   },
   "plan.done-on": {
-    "note": "{day} in 'Done {day} by …' earlier this plan week. {weekday} is the day of the week, such as 'Monday'.",
+    "note": "{day} in 'Done {day} by …' earlier this plan week. {weekday} is the day of the week, such as 'Monday', or with its date, such as 'Monday 12 October', when it was seven days ago or more, in a week that is longer because the household's weeks start on another day.",
     "needsReview": ["nl"]
   },
   "activity.away-added": {
@@ -6703,7 +6707,7 @@
     "needsReview": ["nl"]
   },
   "children.none": {
-    "note": "For someone who guards no child with an account.",
+    "note": "For someone who guards no child with an account: none yet, or none any more, as the last one runs their own account or turned 18. The page can’t tell which.",
     "needsReview": ["nl"]
   },
   "children.two-factors": {
@@ -8330,6 +8334,10 @@
     "note": "ADR-0043 §4: what the new address, the child or a guardian is told.",
     "needsReview": ["nl"]
   },
+  "email.child-takes-over.report": {
+    "note": "ADR-0043 §3. {button} is children.report and {page} is children.title, as that page shows them.",
+    "needsReview": ["nl"]
+  },
   "email.child-take-over-ended.subject": {
     "note": "ADR-0043 §4: what the new address, the child or a guardian is told.",
     "needsReview": ["nl"]
@@ -8508,6 +8516,262 @@
   },
   "email.take-over-started.guardians": {
     "note": "Follows email.take-over-started.done, when someone guards the account.",
+    "needsReview": ["nl"]
+  },
+  "activity.household-plan-times": {
+    "note": "Log entry. {actor} is a member's name, or 'A former member'. {who} picks the wording: 'you' when the reader did it, '*' otherwise (ADR-0018 §5, clarification). A head changed when the weekly plan is drafted or published.",
+    "needsReview": ["nl"]
+  },
+  "activity.household-rebalance": {
+    "note": "Log entry. {actor} is a member's name, or 'A former member'. {who} picks the wording: 'you' when the reader did it, '*' otherwise (ADR-0018 §5, clarification). See balances.evening-out.",
+    "needsReview": ["nl"]
+  },
+  "plan-settings.page-title": {
+    "note": "Browser tab title of the page where heads set when plans are made.",
+    "needsReview": ["nl"]
+  },
+  "plan-settings.title": {
+    "note": "Heading of that page, and the link to it on the household's settings.",
+    "needsReview": ["nl"]
+  },
+  "plan-settings.draft": {
+    "note": "Label of a choice. Its options are plan-settings.days-before. The draft is next week's plan before it is published.",
+    "needsReview": ["nl"]
+  },
+  "plan-settings.draft-alone": {
+    "note": "As plan-settings.draft, for someone who lives alone, who has no draft to check (ADR-0036 §3).",
+    "needsReview": ["nl"]
+  },
+  "plan-settings.days-before": {
+    "note": "Option of plan-settings.draft. {days} is 2, 3 or 4.",
+    "needsReview": ["nl"]
+  },
+  "plan-settings.publish": {
+    "note": "Label of a choice. Its options are plan-settings.day-before.",
+    "needsReview": ["nl"]
+  },
+  "plan-settings.day-before": {
+    "note": "Option of plan-settings.publish. {time} is a time of day, such as 12:00.",
+    "needsReview": ["nl"]
+  },
+  "plan-settings.times-hint": {
+    "note": "Under those two choices: what a change does to plans that exist.",
+    "needsReview": ["nl"]
+  },
+  "plan-settings.rebalance": {
+    "note": "Label of a choice. A balance is how much someone did more or less than their share; see balances.evening-out.",
+    "needsReview": ["nl"]
+  },
+  "plan-settings.rate-fast": {
+    "note": "Option of plan-settings.rebalance.",
+    "needsReview": ["nl"]
+  },
+  "plan-settings.rate-normal": {
+    "note": "Option of plan-settings.rebalance, the default.",
+    "needsReview": ["nl"]
+  },
+  "plan-settings.rate-slow": {
+    "note": "Option of plan-settings.rebalance.",
+    "needsReview": ["nl"]
+  },
+  "plan-settings.rebalance-hint": {
+    "note": "Under plan-settings.rebalance: the choice counts for the next draft, and at once for a one-off task that is added or a task that goes to someone else this week.",
+    "needsReview": ["nl"]
+  },
+  "plan-settings.invalid-draft": {
+    "note": "Problem with plan-settings.draft.",
+    "needsReview": ["nl"]
+  },
+  "plan-settings.invalid-draft-alone": {
+    "note": "Problem with plan-settings.draft-alone.",
+    "needsReview": ["nl"]
+  },
+  "plan-settings.invalid-publish": {
+    "note": "Problem with plan-settings.publish.",
+    "needsReview": ["nl"]
+  },
+  "plan-settings.invalid-rebalance": {
+    "note": "Problem with plan-settings.rebalance.",
+    "needsReview": ["nl"]
+  },
+  "plan-settings.back": {
+    "note": "Link back to the household's settings page.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.title": {
+    "note": "Heading on the security page, above the keys someone makes for their own tools (ADR-0025). A key is a long secret, not a physical key. In Dutch “sleutel” is “hij/hem”.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.intro": {
+    "note": "Under that heading.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.addresses": {
+    "note": "Under a new key, and above the list of keys. Then come two addresses, each with who it is for.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.assistant": {
+    "note": "Above the first address (ADR-0026). MCP is the name of a standard, and “bearer token” is what assistants call such a key in their settings, so both stay as they are.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.other-tool": {
+    "note": "Above the second address: for a tool that isn’t an AI assistant, such as a screen in the kitchen.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.docs": {
+    "note": "A link under those addresses, to documentation that is only in English.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.ends": {
+    "note": "Under that: when a key stops working, and what a new password doesn’t do.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.reads": {
+    "note": "What a key may do, in the list of keys and in the notice about a new one. “It” is the key.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.marks": {
+    "note": "The same, of a key that may do more.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.works": {
+    "note": "Under that, in the list of keys. {day} and {until} are dates, such as “12 October 2026”; the last day counts.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.end": {
+    "note": "Button at each key: from then on it doesn’t work any more. The e-mail about a new key names this button.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.ended": {
+    "note": "Shown after that button.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.new": {
+    "note": "Label of the field with the key itself, right after it was made.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.new-help": {
+    "note": "Under that field.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.copy": {
+    "note": "Button that puts the key on the clipboard.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.copied": {
+    "note": "Shown after that button.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.make": {
+    "note": "Heading above the form that makes a key.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.agree-tools": {
+    "note": "The first of three texts above the button that makes a key: what pressing it agrees to. Same meaning exactly, in every language.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.agree-assistants": {
+    "note": "The second. Same meaning exactly, in every language.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.agree": {
+    "note": "The third. Same meaning exactly, in every language.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.name": {
+    "note": "Label of a field in that form.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.name-help": {
+    "note": "Under that field.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.may-mark": {
+    "note": "A box to tick in that form; it starts empty.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.may-mark-help": {
+    "note": "Under that box.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.submit": {
+    "note": "Button that makes the key, and agrees to the three access-keys.agree texts above it.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.failed": {
+    "note": "Heading of the summary when making a key didn’t go through.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.invalid": {
+    "note": "Why, and next to the field for the name.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.later": {
+    "note": "Why.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.full": {
+    "note": "Instead of the form, once someone has the most keys an account can have. {count} is 5.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.notice": {
+    "note": "Name of a notice at the top of every page, on each device that is signed in, after a key was made for the account.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.notice-reads": {
+    "note": "In that notice, once for each new key. {name} is the name its maker gave it.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.notice-marks": {
+    "note": "The same, of a key that may do more.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.notice-not-you": {
+    "note": "Under that, in the notice.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.notice-link": {
+    "note": "Link in the notice to the keys on the security page; also the link back to them after confirming it’s you.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.notice-seen": {
+    "note": "Button in the notice: it doesn’t show again on this device.",
+    "needsReview": ["nl"]
+  },
+  "security.sign-out-others-keys": {
+    "note": "Under the button to sign out all other devices, only while there is a key.",
+    "needsReview": ["nl"]
+  },
+  "security.confirm-intro-key": {
+    "note": "On the security page, when someone came from the part about access keys, further down.",
+    "needsReview": ["nl"]
+  },
+  "security.confirmed-key": {
+    "note": "On the security page, after confirming for that. A link to the access keys follows.",
+    "needsReview": ["nl"]
+  },
+  "leave.keys": {
+    "note": "On the page to leave a household, only for someone with one or more access keys. Keep it calm and neutral: others may see the screen.",
+    "needsReview": ["nl"]
+  },
+  "activity.household-week-start": {
+    "note": "Log entry. {actor} is a member's name, or 'A former member'. {who} picks the wording: 'you' when the reader did it, '*' otherwise (ADR-0018 §5, clarification). See household-setup.week-start.",
+    "needsReview": ["nl"]
+  },
+  "plan-settings.week-start-hint": {
+    "note": "Under household-setup.week-start, on the settings: what changing that day does. Which week it is, plan-settings.odd-week says once it is saved.",
+    "needsReview": ["nl"]
+  },
+  "plan-settings.odd-week": {
+    "note": "In place of plan-settings.week-start-hint once the day was changed. {week} is a range of days, such as 12 – 21 October 2026; {days} is from 4 to 10.",
+    "needsReview": ["nl"]
+  },
+  "plan-settings.week-start-fixed": {
+    "note": "Shown instead of the choice of the day weeks start on, while the week of another length is published, or has begun, and isn't over. {day} is a weekday, {week} a range of days, {days} is from 4 to 10, {from} is a date.",
+    "needsReview": ["nl"]
+  },
+  "plan-settings.invalid-week-start": {
+    "note": "Problem with the day weeks start on: it was saved just after the plan of plan-settings.odd-week was published.",
     "needsReview": ["nl"]
   }
 }

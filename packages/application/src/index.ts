@@ -91,6 +91,13 @@ export type { ProfileProblem } from './households/profile-fields';
 export { memberToRemove, removeMember } from './households/remove-member';
 export { name as nameField } from './households/name';
 export {
+  changePlanSettings,
+  planSettings,
+  type OddWeek,
+  type PlanSettings,
+  type PlanSettingsField,
+} from './households/plan-settings';
+export {
   changeHouseholdSettings,
   householdSettings,
   type HouseholdSettings,
@@ -282,6 +289,8 @@ export {
   savePushSubscription,
 } from './notifications/push-subscriptions';
 export { isChildAnywhere } from './calendar/child-account';
+export { ownTasks, type OwnTask } from './plans/own-tasks';
+export { markOwnTask, unmarkOwnTask } from './completions/mark-own-task';
 export { calendarTokenHash, ownCalendar, type CalendarEntry } from './calendar/own-calendar';
 export { closeDueOccurrences } from './plans/closing';
 export { draftPlan } from './plans/draft-plan';
@@ -344,7 +353,7 @@ export type {
   StartChoice,
   UnassignedCause,
 } from '@householdr/domain';
-export { defaultFlags, flagValues } from './flags/values';
+export { defaultFlags, flagsFor, flagValues } from './flags/values';
 export { logQueueErrors } from './queue-errors';
 // The apps open the database and the job queue here, to put them into their contexts (ADR-0023 §4);
 // only use cases and `auth` query the one and queue jobs on the other.

@@ -167,9 +167,11 @@ export {
 } from './permissions/two-factors';
 export {
   defaultPlanTimings,
+  draftChoices,
   duePlanStep,
   nextPlanWeek,
   planTimes,
+  publishChoices,
   type PlanStatus,
   weekHasBegun,
   type PlanStep,
@@ -245,7 +247,13 @@ export {
   type SinceLastDone,
 } from './schedules/since-last-done';
 export { pastDay, type PastDay } from './schedules/past-day';
-export { changeStartDay, planWeek, type HouseholdCalendar, type PlanWeek } from './schedules/week';
+export {
+  changeStartDay,
+  isStartDayFixed,
+  planWeek,
+  type HouseholdCalendar,
+  type PlanWeek,
+} from './schedules/week';
 export { intervalTimesPerYear, timesPerYear } from './schedules/yearly';
 export {
   finishableSteps,

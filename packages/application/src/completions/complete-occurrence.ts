@@ -4,6 +4,7 @@ import { and, eq } from 'drizzle-orm';
 import * as v from 'valibot';
 import type { HouseholdContext } from '../households/context';
 import type { Named } from '../households/former-members';
+import { onlyMemberOf } from '../households/household-of-one';
 import { planningOf } from '../plans/planning';
 import { membersOf, thisPlanWeek } from './completion-week';
 import { alreadyDone, recordCompletion } from './record-completion';
@@ -59,11 +60,13 @@ type CompleteOccurrenceResult =
  * clarification). An occurrence is done once: the same completion sent again changes nothing, and
  * any other finds it done, with who did it (ADR-0019 §6), unless a head logs what a child already
  * did, which approves it. A task counted from when it was last done is due again an interval later,
- * also in a plan already made (ADR-0004 §8, clarification).
+ * also in a plan already made (ADR-0004 §8, clarification). With `onlyOwn`, for someone's own tools,
+ * one that isn't the actor's own isn't found, so it is never picked up (ADR-0025 §1).
  */
 export async function completeOccurrence(
   context: HouseholdContext,
   input: unknown,
+  { onlyOwn = false }: { onlyOwn?: boolean } = {},
 ): Promise<CompleteOccurrenceResult> {
   const parsed = v.safeParse(completeInput, input);
   if (!parsed.success) return { ok: false, error: 'invalid' };
@@ -111,6 +114,10 @@ export async function completeOccurrence(
         ),
       );
     if (!planned) return { ok: false, error: over ? 'week-over' : 'not-this-week' };
+    // What nobody has in a household of one is its member's (ADR-0036 §2).
+    if (onlyOwn && (planned.assignee ?? (await onlyMemberOf(tx))) !== actor.id) {
+      return { ok: false, error: 'not-found' };
+    }
     const { taskId, duration } = occurrence;
     return recordCompletion(
       tx,

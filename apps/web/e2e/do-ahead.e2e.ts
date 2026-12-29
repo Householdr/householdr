@@ -3,7 +3,7 @@ import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 // A task of a later week done now (ADR-0002 §4, clarification): from the plan, on a page of its own,
 // and taken back from this week's plan.
 
-const flags = { 'sign-in': true, onboarding: true, 'do-ahead': true };
+const flags = { 'sign-in': true, onboarding: true };
 
 for (const javaScriptEnabled of [true, false]) {
   test.describe(javaScriptEnabled ? 'with JavaScript' : 'without JavaScript (CODE-13)', () => {

@@ -17,14 +17,12 @@ const flags = {
   'push-notifications': true,
   'child-approval': true,
   'children-accounts': true,
-  'offline-completions': true,
   'calendar-address': true,
-  'access-keys': false,
-  'daily-overview': true,
+  'access-keys': true,
   'choose-language': true,
-  'do-ahead': true,
   'extra-work': true,
   'choose-theme': true,
+  'plan-settings': true,
 };
 
 /** The pages of no household, and those that need no account's own state to show. */

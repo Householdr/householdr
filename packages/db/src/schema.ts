@@ -234,8 +234,8 @@ export const members = pgTable(
     /**
      * From when their next morning e-mail may list the day's reminders and have the daily overview
      * (ADR-0014 §5, clarification): the start of the day after the last was decided, or a few minutes
-     * on if it failed; none until the first is planned, nor while neither is released. Never when one
-     * was sent (ADR-0012 §2).
+     * on if it failed; none until the first is planned, nor while morning e-mails are switched off.
+     * Never when one was sent (ADR-0012 §2).
      */
     remindersEmailAfter: timestamp({ withTimezone: true }),
     /**
@@ -530,6 +530,14 @@ export type ActivityAction =
   | 'household.timeZone'
   | 'household.language'
   | 'household.country'
+  /**
+   * A head changed when plans are drafted and published (ADR-0006 §2), how fast balances even out
+   * (ADR-0002 §3) or the day weeks start on (ADR-0006 §1), never to what (ADR-0018 §5,
+   * clarification).
+   */
+  | 'household.planTimes'
+  | 'household.rebalance'
+  | 'household.weekStart'
   /** A head started the household, which ends setting it up (ADR-0007 §2 step 7, §3). */
   | 'household.started'
   /**
@@ -761,7 +769,8 @@ export const activityLog = pgTable(
     check(
       'activity_log_action',
       sql`${t.action} in ('household.name', 'household.timeZone', 'household.language',
-        'household.country', 'household.started', 'completion.logged', 'completion.undone',
+        'household.country', 'household.planTimes', 'household.rebalance',
+        'household.weekStart', 'household.started', 'completion.logged', 'completion.undone',
         'completion.picked-up', 'share.changed', 'temporary-share.added',
         'temporary-share.removed', 'absence.added', 'absence.removed', 'unavailable.reported',
         'unavailable.ended', 'away.added', 'away.removed', 'member.removed', 'one-off.added',

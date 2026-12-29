@@ -1,7 +1,7 @@
 import { expandWithRules, type ScheduleDate } from './expand';
 import { continuesAfter, spacing } from './rule';
 import type { Schedule } from './schedule';
-import { planWeek, type HouseholdCalendar } from './week';
+import { planWeek, type HouseholdCalendar, type PlanWeek } from './week';
 
 /** A local time a number of days from the schedule date, as in "day −1 at 18:00". */
 export interface WindowEdge {
@@ -72,7 +72,7 @@ function window(
       return weekWindow(date, calendar);
     case 'floating':
       return between(
-        planWeek(date, calendar).start,
+        floatingWeek(date, calendar).start,
         floatingEnd(date, rule, schedule, calendar),
         calendar,
       );
@@ -102,6 +102,16 @@ function weekWindow(date: Temporal.PlainDate, calendar: HouseholdCalendar) {
   return between(start, end, calendar);
 }
 
+// The plan week a floating occurrence of `date` starts in: the date's own, or the one after a
+// transition week longer than seven days that the date falls in after its first seven (ADR-0006 §1,
+// clarification). Before the change those days were in a later week, so the occurrence before it may
+// have been left for the days the transition week took over: it keeps them as its last week.
+function floatingWeek(date: Temporal.PlainDate, calendar: HouseholdCalendar): PlanWeek {
+  const week = planWeek(date, calendar);
+  const isLate = Temporal.PlainDate.compare(date, week.start.add({ weeks: 1 })) >= 0;
+  return isLate ? planWeek(week.end, calendar) : week;
+}
+
 // The first day of the week where a floating occurrence stops floating (ADR-0004 §4, clarification):
 // the earliest of the next occurrence's week, its rule's spacing (or four weeks for an extra date or
 // an ended rule), and never less than its own week. Limits are plan week starts, and the four weeks
@@ -112,8 +122,8 @@ function floatingEnd(
   schedule: Schedule,
   calendar: HouseholdCalendar,
 ) {
-  const weekOf = (d: Temporal.PlainDate) => planWeek(d, calendar).start;
-  const ownWeek = planWeek(date, calendar);
+  const weekOf = (d: Temporal.PlainDate) => floatingWeek(d, calendar).start;
+  const ownWeek = floatingWeek(date, calendar);
   let fourWeeksOn = ownWeek.end;
   for (let week = 1; week < 4; week++) fourWeeksOn = planWeek(fourWeeksOn, calendar).end;
   const limits = [rule ? weekOf(date.add(spacing(rule))) : fourWeeksOn];

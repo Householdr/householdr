@@ -16,7 +16,7 @@ export const GET: RequestHandler = async ({ locals, cookies }) => {
     session,
     household: membership.householdId,
     member: membership.member,
-    isOn: () => currentFlags(cookies)['live-updates'],
+    isOn: () => currentFlags(cookies, membership.householdId)['live-updates'],
   });
   if (!opened.ok) error(opened.error === 'too-many' ? 429 : 503);
   return new Response(opened.body, {

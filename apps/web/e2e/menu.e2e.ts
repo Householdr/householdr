@@ -4,7 +4,7 @@ import { expect, expectAccessible, forceFlags, lowLinks, signIn, test } from './
 
 // The menu of a household's pages (ADR-0011 §2, clarification).
 
-const flags = { 'sign-in': true, onboarding: true, 'offline-completions': true };
+const flags = { 'sign-in': true, onboarding: true };
 
 const menuOn = (page: Page) => page.getByRole('navigation', { name: /^(Main menu|Hoofdmenu)$/ });
 

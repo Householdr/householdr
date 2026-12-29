@@ -109,6 +109,11 @@ No locks, and no simultaneous co-editing of the same field: neither is needed fo
 > more, and the proposer's notice that it no longer applies
 > ([ADR-0014](0014-notifications-and-reminders.md) §2, clarification).
 
+> **Clarification (2026-12-29):** a swap no longer waits until it is accepted to close: it closes as
+> soon as one of its occurrences is completed or reassigned, and nobody is told
+> ([ADR-0002](0002-balance-ledger.md) §5, clarification). Whoever answers it at that moment is told
+> that it isn't waiting for an answer any more. This replaces that row of the table.
+
 ### 7. Offline
 
 Completions work offline and are queued ([ADR-0008](0008-tech-stack.md) §7). Other changes need a

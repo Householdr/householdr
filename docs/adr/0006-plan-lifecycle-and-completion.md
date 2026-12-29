@@ -35,6 +35,18 @@ lengthened to reach the new start day, and its fair portions are computed over i
 > occurrence of an extra date or an ended rule gets (ADR-0004 §4) are four plan weeks, so the
 > transition week counts as one of them.
 
+> **Clarification (2026-12-28):** the transition week never is one that **has begun**, also if that
+> one has no published plan: it is the first one after the current week without one. Once the
+> transition week is **published**, or has begun, the start day can't change again until that week is
+> over and settled ([ADR-0002](0002-balance-ledger.md) §1), and the household's settings say from when
+> it can. So there is one change of start day at a time.
+
+> **Clarification (2026-12-29):** where a transition week is longer than seven days, a **floating**
+> occurrence ([ADR-0004](0004-recurrence-schedules.md) §4) whose date falls after its first seven days starts
+> floating in the week after it, and the occurrence before it floats to the end of the transition
+> week. That one may have waited for a quiet week in the days the transition week took over, so it
+> is planned there at the latest, and the next one after it.
+
 ### 2. Draft and publish
 
 | Step | When (default, configurable per household) | What happens |
@@ -65,6 +77,12 @@ A head can publish early.
 > to someone. What it is linked to is given out as if it weren't there. Published like that, it is
 > like any occurrence nobody has: it follows its on-miss policy, and nobody's ledger is charged for it
 > ([ADR-0001](0001-domain-model-and-weekly-allocation.md) §7).
+
+> **Clarification (2026-12-28):** a head chooses the **draft time** from 2, 3 or 4 days before the
+> week starts, and the **publish time** from the day before at 00:00, 12:00 or 18:00, so the draft
+> always comes first. A plan that exists stays as it is: a draft that waits is published at the new
+> time, or at once if that has passed. In a household of one, only the draft time is offered, as when
+> next week's plan can be seen ([ADR-0036](0036-a-household-of-one.md) §3).
 
 ### 3. After publishing
 

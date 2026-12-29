@@ -91,6 +91,12 @@ async function timesAhead(tx: Transaction, planning: Planning, now: Temporal.Ins
         or(
           gte(occurrences.date, week.end.toString()),
           gt(occurrences.windowEnd, new Date(weekEnd.epochMilliseconds)),
+          // One that floated, done before a change of start day moved the end of its window
+          // (ADR-0006 §1): as far back as `nextAhead` looks.
+          and(
+            eq(occurrences.status, 'done'),
+            gte(occurrences.date, week.start.subtract({ years: 1 }).toString()),
+          ),
         ),
       ),
     );

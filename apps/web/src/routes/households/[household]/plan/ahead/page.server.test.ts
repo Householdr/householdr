@@ -65,12 +65,12 @@ const household = async () => {
 };
 type Household = Awaited<ReturnType<typeof household>>;
 
-const event = ({ head }: Household, fields: [string, string][] = [], on = true) => {
+const event = ({ head }: Household, fields: [string, string][] = []) => {
   const body = new FormData();
   for (const [name, value] of fields) body.append(name, value);
   const { householdId, member } = head;
   return {
-    locals: { flags: { 'do-ahead': on }, membership: { householdId, member } },
+    locals: { membership: { householdId, member } },
     request: new Request('https://householdr.example.org/', { method: 'POST', body }),
   };
 };
@@ -86,8 +86,8 @@ const answer = async (work: () => unknown): Promise<unknown> => {
   }
 };
 const opened = (e: object) => answer(() => load(e as Parameters<typeof load>[0]));
-const sent = (h: Household, fields: [string, string][], on = true) =>
-  answer(() => actions.default(event(h, fields, on) as never));
+const sent = (h: Household, fields: [string, string][]) =>
+  answer(() => actions.default(event(h, fields) as never));
 
 describe('the page where a task is done ahead (ADR-0002 §4, clarification)', () => {
   it('shows what can be done ahead, and marks it done', async () => {
@@ -128,11 +128,5 @@ describe('the page where a task is done ahead (ADR-0002 §4, clarification)', ()
         ['doer', crypto.randomUUID()],
       ]),
     ).toBe(404);
-  });
-
-  it('is not there while its flag is off', async () => {
-    const h = await household();
-    expect(await opened(event(h, [], false))).toBe(404);
-    expect(await sent(h, [], false)).toBe(404);
   });
 });

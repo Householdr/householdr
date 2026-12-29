@@ -11,6 +11,7 @@ import {
 import { testDatabase } from '@householdr/db/testing';
 import { eq, isNull } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { changePlanSettings } from '../households/plan-settings';
 import { settlePlanWeek } from '../ledger/settle-plan-week';
 import { draftPlan } from '../plans/draft-plan';
 import { publishPlan } from '../plans/publish-plan';
@@ -176,6 +177,40 @@ describe('logExtra (ADR-0002 §4, clarification)', () => {
     await timeZone('Europe/Madrid');
     expect(await draftPlan(h.scheduler, { week: week2 })).toMatchObject({ planned: true });
     expect((await h.plan(week2))?.rows).toMatchObject([{ date: '2026-10-21', status: 'open' }]);
+  });
+
+  it('counts in the odd week, until its last day and not longer (ADR-0006 §1)', async () => {
+    const h = await household();
+    // From Thursday 29 October, weeks start on Thursdays: that of 19 October has ten days.
+    const thursdays = { weekStart: 4, draft: 72, publish: 24, rebalance: 'normal', version: 1 };
+    expect(await changePlanSettings(h.head, thursdays)).toEqual({ ok: true });
+    await draftPlan(h.scheduler, { week: week2 });
+    await publishPlan(h.scheduler, { week: week2 });
+    // Wednesday 28 October, the tenth.
+    h.clock.advance({ hours: 14 * 24 });
+    await h.doEverything(week2);
+    const [kept, undone] = [await extra(h), await extra(h)];
+    expect(await undoCompletion(h.adult, { completion: undone })).toEqual({ ok: true });
+    const plan = await h.plan(week2);
+    expect(await h.inIt((tx) => tx.select().from(completions))).toContainEqual(
+      expect.objectContaining({ id: kept, planId: plan?.id }),
+    );
+    h.clock.advance({ hours: 24 });
+    expect(await undoCompletion(h.adult, { completion: kept })).toEqual({
+      ok: false,
+      error: 'week-over',
+    });
+    await settlePlanWeek(h.scheduler, { week: week2 });
+    const entries = await h.inIt((tx) =>
+      tx.select().from(ledgerEntries).where(eq(ledgerEntries.week, week2)),
+    );
+    // Robin did the 60 points planned on its two Wednesdays, Alex 30 extra: 45 is fair.
+    expect(new Map(entries.map(({ memberId, change }) => [memberId, change]))).toEqual(
+      new Map([
+        [h.robin, 15],
+        [h.alex, -15],
+      ]),
+    );
   });
 
   it('waits for a child whose tasks need approval, and counts once approved (ADR-0002 §5)', async () => {

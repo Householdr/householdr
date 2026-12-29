@@ -219,11 +219,11 @@ type AnswerSwapResult =
  * Accepts or declines a swap proposed to a member (ADR-0002 §5), and tells its proposer (ADR-0014
  * §2, clarification). Accepting reassigns the occurrences, each to its new member at their own
  * cost, with the reason "swapped"; what each owes doesn't change, as it follows the allocation. One
- * that can no longer go through, as an occurrence in it was done, moved or its week ended, becomes
- * void instead, as does any other waiting swap with an occurrence that accepting moved; each tells
- * its proposer that it no longer applies, never why (ADR-0019 §6; ADR-0014 §2, clarification),
- * unless it only lapsed with its week or its plan: nothing in it changed, so it tells nobody. A
- * head answering for a profile without an account is logged (ADR-0018 §5).
+ * whose week ended becomes void instead and tells nobody, as one closes whose occurrence is done or
+ * changes hands (`closeOffersOf`; §5, clarifications). Any other waiting swap with an occurrence that
+ * accepting moved becomes void too, and tells its proposer that it no longer applies, never why
+ * (ADR-0019 §6; ADR-0014 §2, clarification). A head answering for a profile without an account is
+ * logged (ADR-0018 §5).
  *
  * A task's rules count too, and only heads see constraints (ADR-0002 §5, clarification). When they
  * keep `give` from the member accepting, that member is told and nothing changes, so the proposer
@@ -288,17 +288,6 @@ export async function answerSwap(
       (swap.take === null || (taken?.live === true && taken.memberId === swap.toMember));
     if (!still) {
       await answered('void');
-      // Its proposer is told only when one of its occurrences changed since: done, moved or gone
-      // (ADR-0014 §2, clarification). One that lapsed as its week ended or its plan settled closes
-      // silently: nothing in it changed.
-      const changed = (row: typeof given, member: string) =>
-        row === undefined || row.open === 'done' || row.memberId !== member;
-      if (
-        changed(given, swap.fromMember) ||
-        (swap.take !== null && changed(taken, swap.toMember))
-      ) {
-        await tell('swap.closed');
-      }
       return { ok: false, error: 'gone' };
     }
     const againstRule = await rulesAgainst(tx);
