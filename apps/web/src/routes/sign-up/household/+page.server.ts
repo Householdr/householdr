@@ -63,7 +63,7 @@ export const actions = {
       adult: form.has('adult'),
       terms: form.has('terms'),
     };
-    const context = await authContext();
+    const context = { ...(await authContext()), flags: flagsOf(locals) };
     const client = clientOf({ request, cookies, getClientAddress });
     const result = await createHouseholdWithPassword(
       context,

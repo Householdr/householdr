@@ -259,7 +259,7 @@ test.describe('with a password and an authenticator app instead (ADR-0007 §2, A
       await expect(page).toHaveURL('/sign-in/two-factor');
     });
 
-    test('fits in Dutch too', async ({ page, context, baseURL }) => {
+    test('fits and works in Dutch too', async ({ page, context, baseURL }) => {
       await openSignUpLink(page);
       await forceFlags(context, baseURL, { 'choose-language': true });
       await page.goto('/sign-in');
@@ -270,6 +270,26 @@ test.describe('with a password and an authenticator app instead (ADR-0007 §2, A
       await expect(page.getByLabel('Kies een wachtwoord')).toBeFocused();
       await expectAccessible(page, 'a password instead, in Dutch');
       await expectFits(page);
+
+      // The household and its head start in the language chosen (ADR-0016 §1, §2).
+      await expect(page.getByLabel('Taal van het huishouden')).toHaveValue('nl');
+      await expect(page.getByLabel('Je taal')).toHaveValue('nl');
+      await page.getByLabel('Naam van het huishouden').fill('Essenlaan');
+      await page.getByLabel('Je naam').fill('Robin');
+      await page.getByRole('checkbox', { name: 'Ik ben 18 jaar of ouder' }).check();
+      await page.getByRole('checkbox', { name: 'Ik ga akkoord met de voorwaarden' }).check();
+      await page.getByLabel('Kies een wachtwoord').fill(password);
+      await page.getByLabel('Code uit de app').fill(totpCode(await keyOf(page)));
+      await page
+        .getByRole('button', { name: 'Het huishouden aanmaken met een wachtwoord' })
+        .click();
+      await expect(page.getByRole('list', { name: 'Je herstelcodes' })).toBeVisible();
+      await page.getByRole('link', { name: 'Verdergaan' }).click();
+      await expect(page).toHaveURL('/how-it-works');
+      await page.getByRole('link', { name: 'Naar je huishouden' }).first().click();
+      await expect(page).toHaveURL(household);
+      await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Essenlaan');
     });
   });
 

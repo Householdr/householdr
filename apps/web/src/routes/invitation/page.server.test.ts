@@ -315,6 +315,16 @@ describe('creating the account with a password there (ADR-0010 §1, §5)', () =>
     expect(joined.locals.session).toBeNull();
   });
 
+  it('joins in Dutch, once a language can be chosen (ADR-0016 §1, §2, CODE-20)', async () => {
+    const { token, householdId } = await invited('adult', 'nl');
+    const signUpToken = await signUpLinkTo(test.context, 'ganzen@example.org');
+    const { event, deleted } = request(token, undefined, signUpToken);
+    const flags = { 'choose-language': true };
+    const inDutch = { event: { ...event, locals: { ...event.locals, flags } }, deleted };
+    const { result } = await send(inDutch, { language: 'nl' });
+    expect(result).toMatchObject({ joined: { household: householdId } });
+  });
+
   it('keeps what was entered, except the password', async () => {
     const { token } = await invited();
     const signUpToken = await signUpLinkTo(test.context, 'kept@example.org');

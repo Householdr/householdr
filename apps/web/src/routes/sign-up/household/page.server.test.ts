@@ -130,7 +130,11 @@ describe('starting it with a password and two-factor there (ADR-0007 §2, ADR-00
     const { setup } = (await open(token)) as { setup: { key: string; sealed: string } };
     return { token, setup, code: totpCode(setup.key, test.context.clock.now()) };
   };
-  const send = async (token: string | undefined, entered: Record<string, string>) => {
+  const send = async (
+    token: string | undefined,
+    entered: Record<string, string>,
+    flags: Partial<App.Locals['flags']> = {},
+  ) => {
     const body = new FormData();
     const household = { name: 'Ash Lane', country: 'BE', timeZone: 'Europe/Brussels' };
     const head = { headName: 'Robin', headLanguage: 'en', adult: 'on', terms: 'on' };
@@ -145,7 +149,7 @@ describe('starting it with a password and two-factor there (ADR-0007 §2, ADR-00
     for (const [name, value] of Object.entries(fields)) body.set(name, value);
     const [set, deleted] = [vi.fn(), vi.fn()];
     const event = {
-      locals: { flags: {}, session: null },
+      locals: { flags, session: null },
       request: new Request('https://householdr.example.org/sign-up/household', {
         ...{ method: 'POST', body },
       }),
@@ -183,6 +187,18 @@ describe('starting it with a password and two-factor there (ADR-0007 §2, ADR-00
       expect.objectContaining({ httpOnly: true, secure: true }),
     );
     expect(deleted).toHaveBeenCalledWith('__Host-householdr.sign-up', expect.anything());
+  });
+
+  it('creates one in Dutch, once a language can be chosen (ADR-0016 §1, §2, CODE-20)', async () => {
+    const { token, setup, code } = await opened('huis@example.org');
+    const inDutch = { sealed: setup.sealed, code, language: 'nl', headLanguage: 'nl' };
+    const early = (await send(token, inDutch)).result;
+    expect(isActionFailure(early) && early).toMatchObject({
+      status: 400,
+      data: { refused: { fields: ['language', 'headLanguage'] } },
+    });
+    const { result } = await send(token, inDutch, { 'choose-language': true });
+    expect(result).toMatchObject({ recoveryCodes: expect.any(Array) as unknown });
   });
 
   it('keeps what was entered and the app’s setup, not the password or the code', async () => {

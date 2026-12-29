@@ -89,7 +89,6 @@ export const load = (async ({ cookies, locals, url }) => {
     dataExport: await dataExport(locals),
     calendar: await calendar(locals),
     formerHouseholds: await formerHouseholds(locals),
-    // Behind onboarding's flag, as the page it leads to (CODE-20).
     mayStart: await linksToStarting(context.account),
     privacy: privacyPolicy(),
     accessibility: accessibilityStatement(),
