@@ -85,19 +85,17 @@
     </a>
   {:else if data.managed}
     <p class="wrap-break-word">{m['take-over.confirm']({ email: data.address ?? '' })}</p>
-    {#if data.guarded}
-      <p>{m['take-over.wait']()}</p>
-      <p>{m['take-over.worried']()}</p>
-      <ReportContact contact={data.contact} />
-      <p>{m['take-over.after-wait']()}</p>
-    {/if}
+    <p>{data.guarded ? m['take-over.wait']() : m['take-over.wait-adult']()}</p>
+    <p>{m['take-over.worried']()}</p>
+    <ReportContact contact={data.contact} />
+    <p>{m['take-over.after-wait']()}</p>
     <ul class="flex list-disc flex-col gap-2 pl-5">
       {#if data.guarded}
         <li>{m['take-over.guardians']()}</li>
       {/if}
       <li>{m['take-over.heads']()}</li>
       <li>{m['take-over.signed-out']()}</li>
-      <li>{data.guarded ? m['take-over.next-by-email']() : m['take-over.next']()}</li>
+      <li>{m['take-over.next-by-email']()}</li>
     </ul>
     <!-- A new summary for every attempt, so it takes the focus again. -->
     {#key form}

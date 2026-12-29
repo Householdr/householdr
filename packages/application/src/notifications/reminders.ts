@@ -75,7 +75,7 @@ interface PlannedReminders extends HouseholdReminders {
 /**
  * What the household's reminders depend on at `now` (ADR-0014 §4, clarifications): the fixed
  * tasks' occurrences in its published plans whose window hasn't closed, each with whoever has it
- * now, and in which assignment; the members with an account, with their quiet hours; those without
+ * now (alone, what nobody has is its member's, ADR-0036 §2), and in which assignment; the members with an account, with their quiet hours; those without
  * one who have an occurrence, with who gets their reminders (§2, clarification); and when the last "I
  * can't today" of each ends or ended, if any (ADR-0005 §3): not one that ended over a day ago,
  * before any notification whose push may still go out. An occurrence carried over is in two
@@ -183,7 +183,8 @@ export async function remindersOf(
         start: asInstant(start),
         end: asInstant(end),
         isOpen: status === 'open',
-        member,
+        // Alone, what nobody has is theirs, as their plan shows it (ADR-0036 §2).
+        member: member ?? only ?? null,
         settled,
         settledFor,
       }),
