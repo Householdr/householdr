@@ -1,5 +1,13 @@
 import { totpCode } from '@householdr/auth/testing';
-import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import {
+  expect,
+  expectAccessible,
+  forceFlags,
+  openBarMenu,
+  signIn,
+  stepUp,
+  test,
+} from './fixtures';
 import { household } from './sign-up';
 
 // Someone with an account starts a household, such as after leaving another (ADR-0018 §4) or next to
@@ -69,7 +77,7 @@ for (const javaScriptEnabled of [true, false]) {
       await signIn(page, account, `/households/${parents}`);
 
       // The start page goes straight to an only household, so the way there is the account's page.
-      await page.getByRole('link', { name: 'Your account' }).click();
+      await (await openBarMenu(page)).getByRole('link', { name: 'Your account' }).click();
       const start = page.getByRole('link', { name: 'Start a household' });
       await expect(start).toBeVisible();
       if (javaScriptEnabled) await expectAccessible(page, 'account');
@@ -105,8 +113,8 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page).toHaveURL(`${own}?started`);
 
       // From one to the other, through the list of both.
-      await page.getByRole('link', { name: 'Your account' }).click();
-      await page.getByRole('link', { name: 'Back to your households' }).click();
+      await (await openBarMenu(page)).getByRole('link', { name: 'Your account' }).click();
+      await stepUp(page, 'Your households');
       await expect(page).toHaveURL('/');
       const both = page.getByRole('listitem');
       await expect(both).toHaveCount(2);

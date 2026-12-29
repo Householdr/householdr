@@ -1,6 +1,14 @@
 import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
-import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import {
+  expect,
+  expectAccessible,
+  forceFlags,
+  openBarMenu,
+  openRow,
+  signIn,
+  test,
+} from './fixtures';
 
 // The app runs, and an error gets a page of its own that says nothing of the error itself
 // (ADR-0017 §3), signed out too.
@@ -61,7 +69,7 @@ test('a page that fails says so, without the error', async ({
       body: `${JSON.stringify({ type: 'data', nodes: [{ type: 'skip' }, { type: 'error', error }] })}\n`,
     }),
   );
-  await page.getByRole('link', { name: 'Security', exact: true }).click();
+  await (await openBarMenu(page)).getByRole('link', { name: 'Security' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Something went wrong');
   await expect(page).toHaveTitle('Something went wrong · Householdr');
   await expect(page.getByText('a detail of the error')).toHaveCount(0);
@@ -77,6 +85,7 @@ test('a form that fails says so too, and the heading takes the focus', async ({
   await forceFlags(context, baseURL, { 'sign-in': true, onboarding: true });
   await signIn(page, account, '/');
   await page.goto('/account');
+  await openRow(page, 'Your name');
   const error = { status: 500, message: 'a detail of the error' };
   await page.route('**/account?/name', (route) =>
     route.fulfill({ status: 500, json: { type: 'error', status: 500, error } }),

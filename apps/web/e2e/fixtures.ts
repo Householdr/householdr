@@ -237,6 +237,17 @@ async function withColorScheme(page: Page, colorScheme: 'light' | 'dark') {
   });
 }
 
+/** The row of a list on `page` that opens in place, by its heading, opened if it wasn't. */
+export async function openRow(page: Page, name: string) {
+  const row = page
+    .getByRole('listitem')
+    .filter({ has: page.getByRole('heading', { name, exact: true }) });
+  const details = row.locator('details');
+  if ((await details.getAttribute('open')) === null) await row.locator('summary').click();
+  await expect(details).toHaveAttribute('open');
+  return row;
+}
+
 /** Forces flags on or off for the requests of `context`, as only the test build allows (ADR-0015 §10). */
 export async function forceFlags(
   context: BrowserContext,
@@ -319,6 +330,14 @@ export async function openBarMenu(page: Page) {
   return bar;
 }
 
+/** Opens the setting `name` of a task's page, unless it is open (ADR-0049 §4). */
+export async function openSetting(page: Page, name: string) {
+  const setting = page.locator('details').filter({ has: page.getByText(name, { exact: true }) });
+  if (!(await setting.evaluate((row: HTMLDetailsElement) => row.open))) {
+    await setting.locator('summary').click();
+  }
+}
+
 /** Follows the breadcrumb's link `name`, to a page above this one. */
 export const stepUp = (page: Page, name: string) =>
   page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name }).click();
@@ -328,6 +347,29 @@ export async function addOn(page: Page, name: string) {
   const main = page.getByRole('main');
   await main.locator('summary').filter({ hasText: 'Add' }).first().click();
   await main.getByRole('link', { name }).click();
+}
+
+/**
+ * Adds an adult called `name` from the household's page, which `page` shows, and goes back there
+ * (ADR-0049 §6).
+ */
+export async function addAdult(page: Page, name: string) {
+  await addOn(page, 'An adult');
+  await page.getByLabel('Name').fill(name);
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(page.getByRole('status').filter({ hasText: `${name} is added.` })).toBeVisible();
+  await stepUp(page, 'Household');
+}
+
+/** As `addAdult`, for a child born on `birthDate`, with the consent of the parent who adds them. */
+export async function addChild(page: Page, name: string, birthDate: string) {
+  await addOn(page, 'A child');
+  await page.getByLabel('Name').fill(name);
+  await page.getByLabel('Birth date').fill(birthDate);
+  await page.getByRole('checkbox', { name: 'I have parental responsibility' }).check();
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(page.getByRole('status').filter({ hasText: `${name} is added.` })).toBeVisible();
+  await stepUp(page, 'Household');
 }
 
 /** The sign-in page, also with a way back. */

@@ -10,6 +10,7 @@ import {
 } from '@householdr/db';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { prepareAccountEmail } from './account-emails';
 import { calendarAddressOf, endCalendarAddress, makeCalendarAddress } from './calendar-address';
 import { holdAccount } from './holds';
 import { currentSession, endOtherSessions, signOutOtherDevices, type Session } from './sessions';
@@ -88,6 +89,19 @@ describe('making an address (ADR-0041 §2)', () => {
     expect(JSON.stringify(row)).not.toContain(token);
     expect((await calendarAddressOf(context, session))?.madeOn?.toString()).toBe('2026-10-08');
     expect(await emailsOf(id)).toEqual(['calendar-address-made']);
+  });
+
+  it('e-mails a link to the page that ends it', async () => {
+    const { id, email } = await newAccount();
+    await made(await signIn(email));
+    const [row] = await context.db
+      .select()
+      .from(accountEmails)
+      .where(eq(accountEmails.accountId, id));
+    expect(await prepareAccountEmail(context, row?.id ?? '')).toMatchObject({
+      kind: 'calendar-address-made',
+      link: 'https://householdr.example.org/account/calendar',
+    });
   });
 
   it('ends the one there was, and only that account’s', async () => {

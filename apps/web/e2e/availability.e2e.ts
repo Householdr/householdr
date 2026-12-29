@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { calendarDay, calendarDays } from '../src/lib/intl';
-import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { addAdult, deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 
 // Who is away when: members plan their days away, heads plan them for profiles without an
 // account, and everyone else sees only the dates (ADR-0005 §2, ADR-0018 §3–§4).
@@ -208,10 +208,7 @@ for (const javaScriptEnabled of [true, false]) {
 
       // The head adds Sam, who has no account, and plans Sam's days away (ADR-0018 §4).
       await signIn(page, account, `/households/${id}`);
-      const form = page.getByRole('region', { name: 'Add an adult' });
-      await form.getByLabel('Name').fill('Sam');
-      await form.getByRole('button', { name: 'Add', exact: true }).click();
-      await expect(page.getByRole('status')).toContainText('Sam is added.');
+      await addAdult(page, 'Sam');
       await openAvailability(page, id);
       const regions = page.getByRole('region');
       await expect(regions.getByRole('heading', { level: 2 })).toHaveText([

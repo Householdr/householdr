@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import {
+  addChild,
   deviceOf,
   expect,
   expectAccessible,
@@ -27,14 +28,7 @@ const yearsAgo = (years: number) =>
 const status = (page: Page) => page.getByRole('status').filter({ hasText: /./ });
 
 /** Adds Mia, born nine years ago, to the household `page` shows, with the parent's consent. */
-async function addMia(page: Page) {
-  const form = page.getByRole('region', { name: 'Add a child' });
-  await form.getByLabel('Name').fill('Mia');
-  await form.getByLabel('Birth date').fill(yearsAgo(9));
-  await form.getByRole('checkbox', { name: 'I have parental responsibility' }).check();
-  await form.getByRole('button', { name: 'Add', exact: true }).click();
-  await expect(form.getByRole('status')).toContainText('Mia is added.');
-}
+const addMia = (page: Page) => addChild(page, 'Mia', yearsAgo(9));
 
 /** Mia's first open task in the plan of household `id`, which she says she did. */
 async function doesTask(page: Page, id: string) {

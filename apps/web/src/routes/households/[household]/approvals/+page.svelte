@@ -26,7 +26,6 @@
     title={m['approvals.title']()}
     trail={[sectionLink('household', params.household)]}
     intro={m['approvals.intro']()}
-    status={approvals.status}
   />
 
   <!-- A new summary for every attempt, so it takes the focus again. -->
@@ -35,6 +34,8 @@
       <ErrorSummary heading={m['approvals.failed']()} message={approvals.problem} />
     {/if}
   {/key}
+  <!-- Not the header's, which would take the focus from the list: several are approved in a row (UI-7). -->
+  <p role="status" class="px-1 wrap-break-word empty:hidden">{approvals.status}</p>
 
   <Card as="section" aria-labelledby="waiting">
     <h2 id="waiting" class="text-lg font-semibold">

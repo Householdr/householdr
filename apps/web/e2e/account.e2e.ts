@@ -1,5 +1,14 @@
 import type { Page } from '@playwright/test';
-import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import {
+  deviceOf,
+  expect,
+  expectAccessible,
+  forceFlags,
+  openBarMenu,
+  openRow,
+  signIn,
+  test,
+} from './fixtures';
 import { accessibilityUrl, privacyUrl } from './global-setup';
 import type { TestAccount } from '@householdr/auth/testing';
 
@@ -19,6 +28,7 @@ const nameField = (page: Page) => page.getByRole('textbox', { name: 'Your name' 
 const openAccountPage = async (page: Page, account: TestAccount, household: string) => {
   await signIn(page, account, `/households/${household}`);
   await page.goto('/account');
+  await openRow(page, 'Your name');
 };
 
 for (const javaScriptEnabled of [true, false]) {
@@ -28,33 +38,39 @@ for (const javaScriptEnabled of [true, false]) {
     test('a member corrects their own name', async ({ page, accounts, account }) => {
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
       await signIn(page, account, `/households/${id}`);
-      await page.getByRole('link', { name: 'Your account' }).click();
+      await (await openBarMenu(page)).getByRole('link', { name: 'Your account' }).click();
       await expect(page).toHaveURL('/account');
       await expect(page).toHaveTitle('Your account · Householdr');
+      if (javaScriptEnabled) await expectAccessible(page, 'the rows, all closed');
+      await expect(nameField(page)).toBeHidden();
+      await openRow(page, 'Your name');
       await expect(nameField(page)).toHaveValue('Robin');
       await expect(page.getByRole('main')).toContainText(account.email);
       // The instance's privacy policy (ADR-0012 §9).
       const privacy = page.getByRole('link', {
-        name: 'Read the privacy policy (opens in a new tab)',
+        name: 'Read the privacy policy Opens in a new tab',
       });
       await expect(privacy).toHaveAttribute('href', privacyUrl);
       await expect(privacy).toHaveAttribute('target', '_blank');
       // And its accessibility statement (ADR-0011 §9).
       await expect(
-        page.getByRole('link', { name: 'Read the accessibility statement (opens in a new tab)' }),
+        page.getByRole('link', { name: 'Read the accessibility statement Opens in a new tab' }),
       ).toHaveAttribute('href', accessibilityUrl);
       if (javaScriptEnabled) await expectAccessible(page, 'the account page');
 
       await nameField(page).fill('Robin Peeters');
       await page.getByRole('button', { name: 'Save your name' }).click();
       await expect(page.getByRole('status')).toHaveText('Your name is saved.');
+      await expect(nameField(page)).toBeVisible();
       // The bar has the new name at once.
       await expect(page.getByRole('banner').locator('summary')).toHaveText(/Menu of Robin Peeters/);
       // Opened again, not reloaded: without JavaScript a reload would send the form again.
       await page.goto('/account');
+      await expect(page.getByRole('main')).toContainText('Robin Peeters');
+      await openRow(page, 'Your name');
       await expect(nameField(page)).toHaveValue('Robin Peeters');
 
-      await page.getByRole('link', { name: 'Back to your households' }).click();
+      await page.getByRole('link', { name: 'Householdr' }).click();
       // With one household, its own page.
       await expect(page).toHaveURL(`/households/${id}`);
     });
@@ -108,7 +124,42 @@ for (const javaScriptEnabled of [true, false]) {
       await page.getByRole('button', { name: 'Save your name' }).click();
       await expect(page.getByRole('status')).toHaveText('Your name is saved.');
       await page.goto('/account');
+      await openRow(page, 'Your name');
       await expect(nameField(page)).toHaveValue('Robbie');
+    });
+
+    test('each row says what it is set to now, and deleting comes last', async ({
+      page,
+      context,
+      baseURL,
+      account,
+    }) => {
+      await forceFlags(context, baseURL, {
+        ...flags,
+        'choose-language': true,
+        'calendar-address': true,
+      });
+      await signIn(page, account, '/');
+      await page.goto('/account');
+      const main = page.getByRole('main');
+      for (const [name, path] of [
+        [`E-mail address ${account.email}`, '/security#email'],
+        ['Language and country English, Belgium', '/account/language'],
+        ['Notification settings', '/notification-settings'],
+        ['Security How you sign in, and your devices', '/security'],
+        ['Your calendar No address yet', '/account/calendar'],
+        ['Start a household', '/households/new'],
+      ] as const) {
+        await expect(main.getByRole('link', { name, exact: true })).toHaveAttribute('href', path);
+      }
+      await expect(main.getByRole('listitem').last()).toHaveText('Delete your account');
+      if (javaScriptEnabled) await expectAccessible(page, 'every row');
+
+      // The page of a row leads back here.
+      await main.getByRole('link', { name: 'Your calendar' }).click();
+      await expect(page).toHaveTitle('Your calendar · Householdr');
+      await main.getByRole('link', { name: 'Your account' }).click();
+      await expect(page).toHaveURL('/account');
     });
   });
 }

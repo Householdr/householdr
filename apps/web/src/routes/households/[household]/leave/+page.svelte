@@ -54,7 +54,7 @@
     {#if data.hasCalendar}
       <p>{m['leave.calendar']()}</p>
       <a
-        href={resolve('/account')}
+        href={resolve('/account/calendar')}
         class="flex min-h-11 items-center self-start underline underline-offset-4"
       >
         {m['leave.calendar-link']()}

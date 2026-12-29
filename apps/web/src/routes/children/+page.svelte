@@ -62,8 +62,11 @@
   <PageHeader
     title={m['children.title']()}
     trail={[trailStart(data.trailFrom), { href: resolve('/account'), text: m['account.title']() }]}
-    status={children.statusOf() || children.statusOf('requests')}
   />
+  <!-- Not the header's, which would take the focus from the requests: several can wait (UI-7). -->
+  <p role="status" class="px-1 empty:hidden">
+    {children.statusOf() || children.statusOf('requests')}
+  </p>
 
   {#each data.takingOver as { id, name, day, state } (id)}
     <Card class="wrap-anywhere">
