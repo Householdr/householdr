@@ -1,4 +1,4 @@
-import { assignments, inHousehold, occurrences, plans, tasks } from '@householdr/db';
+import { assignments, inHousehold, occurrences, plans, scheduleDate, tasks } from '@householdr/db';
 import { can } from '@householdr/domain';
 import { and, eq } from 'drizzle-orm';
 import * as v from 'valibot';
@@ -82,7 +82,7 @@ export async function completeOccurrence(
     const [occurrence] = await tx
       .select({
         status: occurrences.status,
-        date: occurrences.date,
+        date: scheduleDate,
         duration: tasks.duration,
         taskId: tasks.id,
       })
