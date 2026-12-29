@@ -529,7 +529,6 @@
   "shares.overlap-days": "Choose days outside {days}.",
   "tasks.title": "Tasks",
   "tasks.page-title": "Tasks · {household} · Householdr",
-  "tasks.back": "Back to {household}",
   "tasks.none": "There are no tasks yet.",
   "tasks.how-often": "How often",
   "tasks.how-long": "How long",
@@ -542,6 +541,20 @@
   "tasks.monthly": "Every month",
   "tasks.tri-monthly": "Every three months",
   "tasks.yearly": "Every year",
+  "tasks.add-catalogue": "From the catalogue",
+  "tasks.add-own": "A task of your own",
+  "tasks.search-all": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "1 task.",
+        "countPlural=other": "{count} tasks."
+      }
+    }
+  ],
+  "tasks.add-single": "A one-off task",
+  "tasks.add-page-title": "Add a task · {household} · Householdr",
   "tasks.add": "Add a task",
   "tasks.name": "What needs doing",
   "tasks.private-hint": "Leave out health and other private information.",
@@ -599,7 +612,6 @@
   "first-round.stop": "Stop",
   "first-round.give-back": "Now give the device back.",
   "first-round.have-back": "I have the device back",
-  "tasks.edit": "Edit",
   "tasks.removed": "The task is removed.",
   "task.page-title": "Edit {task} · {household} · Householdr",
   "task.title": "Edit the task",
@@ -1358,6 +1370,36 @@
       }
     }
   ],
+  "tasks.about-days": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "About every day",
+        "countPlural=other": "About every {count} days"
+      }
+    }
+  ],
+  "tasks.about-weeks": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "About every week",
+        "countPlural=other": "About every {count} weeks"
+      }
+    }
+  ],
+  "tasks.about-months": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "About every month",
+        "countPlural=other": "About every {count} months"
+      }
+    }
+  ],
   "tasks.how-due": "How due",
   "tasks.due-today": "Due today",
   "tasks.due-in": [
@@ -1502,7 +1544,7 @@
   "tasks.invalid-linked-to": "Choose another task of the household that isn’t a one-off, or none.",
   "areas.page-title": "Areas · {household} · Householdr",
   "areas.title": "Areas",
-  "areas.intro": "Areas group the tasks, such as the kitchen or the garden. They don’t change who does what.",
+  "areas.intro": "Areas group the tasks, such as the kitchen or the garden, and don’t change who does what.",
   "areas.intro-alone": "Areas group the tasks, such as the kitchen or the garden.",
   "areas.none": "There are no areas yet.",
   "areas.name": "Name",
@@ -1516,7 +1558,6 @@
   "areas.taken": "Another area already has that name.",
   "areas.taken-by": "That name is taken by {area}.",
   "areas.failed": "Saving the area didn’t work",
-  "areas.back": "Back to the tasks",
   "tasks.areas": "Areas",
   "tasks.area": "Area",
   "tasks.no-area": "No area",
@@ -1525,9 +1566,9 @@
   "tasks.one-off-done": "Done",
   "tasks.one-off-week": "In the week of {day}",
   "tasks.one-off-not-planned": "Not planned. It needs a new day.",
+  "tasks.add-one-off-page-title": "Add a one-off task · {household} · Householdr",
   "tasks.add-one-off": "Add a one-off task",
-  "tasks.add-one-off-intro": "For something that needs doing once, such as fixing a shelf. Everyone in the household can add one.",
-  "tasks.add-one-off-intro-alone": "For something that needs doing once, such as fixing a shelf.",
+  "tasks.add-one-off-intro": "For something that needs doing once, such as fixing a shelf.",
   "tasks.one-off-name-hint": "For example, “Fix the shelf”.",
   "tasks.one-off-date": "When",
   "tasks.one-off-date-hint": "It’s planned in the week of this day.",
@@ -1956,7 +1997,6 @@
   ],
   "catalogue.invalid": "Something in the form isn’t right. Reload the page and try again.",
   "catalogue.back": "Back to the tasks",
-  "tasks.from-catalogue": "Add tasks from the catalogue",
   "tasks.added-from-catalogue": [
     {
       "declarations": ["input count", "local countPlural = count: plural"],

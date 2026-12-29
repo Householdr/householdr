@@ -6,7 +6,7 @@ import {
   type Interval,
   type PlanTask,
 } from '@householdr/domain';
-import { weekdayOn } from '#lib/intl.js';
+import { nearDays, weekdayOn } from '#lib/intl.js';
 import { m } from '#lib/paraglide/messages.js';
 import { scheduleWords } from '#lib/schedule-words.js';
 import type { ScheduleData } from '#lib/task-schedule.js';
@@ -73,7 +73,30 @@ export function howOften(
   return m['tasks.every-months'](count);
 }
 
-/** How due a "since last done" task is, in words, never by the bar alone (ADR-0004 §8, UI-9). */
+/** The same in a list, where a table has little room: without that it's counted from the last time. */
+export function howOftenBriefly(task: Parameters<typeof howOften>[0], locale: string) {
+  if (task.schedule || !task.every) return howOften(task, locale);
+  const { count, unit } = task.every;
+  if (unit === 'days') return m['tasks.about-days']({ count });
+  if (unit === 'weeks') return m['tasks.about-weeks']({ count });
+  return m['tasks.about-months']({ count });
+}
+
+/**
+ * When a one-off task can be done, in words: in the week of its day, or up to its deadline, unless no
+ * plan has it, nor will without a new day (ADR-0004 §4, ADR-0007 §3). Its days are `YYYY-MM-DD`.
+ */
+export function oneOffWhen(
+  oneOff: { date: string; deadline?: string | undefined; notPlanned?: boolean },
+  locale: string,
+) {
+  const { date, deadline } = oneOff;
+  if (oneOff.notPlanned) return m['tasks.one-off-not-planned']();
+  if (deadline) return nearDays({ first: date, last: deadline }, locale);
+  return m['tasks.one-off-week']({ day: nearDays({ first: date }, locale) });
+}
+
+/** How due a "since last done" task is, in words (ADR-0049 §4). */
 export function duenessWords({ daysUntilDue }: Dueness) {
   if (daysUntilDue === 0) return m['tasks.due-today']();
   if (daysUntilDue > 0) return m['tasks.due-in']({ count: daysUntilDue });
