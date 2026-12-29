@@ -1,6 +1,7 @@
 # ADR-0036: A household of one
 
-- **Status:** Accepted (2026-12-28, Jens)
+- **Status:** Accepted (2026-12-28, Jens); in §5, that the household's page has a form to add someone is
+  superseded by [ADR-0049](0049-one-place-for-each-kind-of-link.md) §1 (2026-12-29)
 - **Date:** 2026-12-25
 - **Deciders:** Jens
 - **Related:** [ADR-0002](0002-balance-ledger.md) (balances),
