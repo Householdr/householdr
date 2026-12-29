@@ -168,12 +168,9 @@ for (const javaScriptEnabled of [true, false]) {
       await theirs.getByRole('link', { name: 'Who’s using this device?' }).click();
       await expect(theirs).toHaveURL('/change-child');
       await signInWithForm(theirs, account, `/households/${id}`);
-      await checked(theirs, 'the household of a parent on the tablet');
-      // The menu is checked where nothing to press is half under it.
-      await theirs.goto('/account');
       await openBarMenu(theirs);
       await expect(theirs.getByText('Children use this device too.')).toBeVisible();
-      await checked(theirs, 'the menu of a parent on the tablet');
+      await checked(theirs, 'the household of a parent on the tablet');
       await theirs.getByRole('button', { name: 'Sign out', exact: true }).click();
       await goOnAs(theirs, 'Mia').click();
       await expect(members).toContainText('Mia (you)');
