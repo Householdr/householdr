@@ -152,12 +152,7 @@
             {/each}
           </fieldset>
           <!-- Described by the day too, which tells two stays in one household apart. -->
-          <Button
-            type="submit"
-            variant="outline"
-            aria-describedby="until-{household.member}"
-            class="h-auto min-h-11 whitespace-normal"
-          >
+          <Button type="submit" variant="outline" aria-describedby="until-{household.member}">
             <span class="min-w-0 wrap-break-word">{household.save}</span>
           </Button>
         </form>

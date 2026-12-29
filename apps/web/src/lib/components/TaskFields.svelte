@@ -275,7 +275,7 @@
     <div class="flex flex-col gap-2">
       <Label for="everyUnit">{m['tasks.every-unit']()}</Label>
       <NativeSelect
-        class="w-fit"
+        class="w-fit!"
         id="everyUnit"
         name="everyUnit"
         required={repeat.running}
@@ -381,7 +381,7 @@
           {row.edge === 'from' ? m['tasks.window-from-day']() : m['tasks.window-to-day']()}
         </Label>
         <NativeSelect
-          class="w-fit"
+          class="w-fit!"
           id={row.edge === 'from' ? 'window' : row.day}
           name={row.day}
           required={repeat.running}

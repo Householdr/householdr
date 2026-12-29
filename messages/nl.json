@@ -1174,6 +1174,7 @@
   "email.same-day.task": "{task}: van {from} tot {to}.",
   "email.same-day.task-in-day": "{task}: {day}, van {from} tot {to}.",
   "email.same-day.plan": "De planning openen",
+  "email.link-in-words": "Werkt de knop niet? Gebruik dan deze link:",
   "email.summary.intro": "Je taken in {household} voor {days}:",
   "email.summary.day": "{task}: {day}.",
   "email.summary.any-day": "{task}: een dag naar keuze.",

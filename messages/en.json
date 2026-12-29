@@ -1174,6 +1174,7 @@
   "email.same-day.task": "{task}: from {from} until {to}.",
   "email.same-day.task-in-day": "{task}: {day}, from {from} to {to}.",
   "email.same-day.plan": "Open the plan",
+  "email.link-in-words": "If the button doesn’t work, use this link:",
   "email.summary.intro": "Your tasks in {household} for {days}:",
   "email.summary.day": "{task}: {day}.",
   "email.summary.any-day": "{task}: any day.",

@@ -44,7 +44,7 @@
 
 {#snippet dayField(field: 'fromDay' | 'toDay', label: string)}
   <Label for={field}>{label}</Label>
-  <NativeSelect class="w-fit" id={field} name={field} value={values[field]} {...attributes(field)}>
+  <NativeSelect class="w-fit!" id={field} name={field} value={values[field]} {...attributes(field)}>
     {#each weekdays as day (day)}
       <NativeSelectOption value={String(day)}>{weekdayName(day, locale)}</NativeSelectOption>
     {/each}

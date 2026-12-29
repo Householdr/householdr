@@ -3250,6 +3250,10 @@
     "note": "Link in the e-mail sent at once to the household's plan, where a swap is answered too (ADR-0014 §5, clarification).",
     "needsReview": ["nl"]
   },
+  "email.link-in-words": {
+    "note": "In an e-mail with a button that nobody can turn off: under the button, above its address written out, for whoever can't use it (ADR-0014 §6).",
+    "needsReview": ["nl"]
+  },
   "email.summary.intro": {
     "note": "In the morning e-mail of a member who chose the weekly summary, or the one sent at once about the plan: above the list of what they have to do in the plan just published (ADR-0014 §2, clarification). {household} is the household's name; {days} are the week's days, such as “12–18 October 2026”.",
     "needsReview": ["nl"]

@@ -41,7 +41,7 @@
 <!-- Adapted from shadcn-svelte (UI-3): the browser's own arrow rather than an icon, 44 px high
      (UI-8), logical padding (UI-17), the input's text size and focus ring, and no smaller size. -->
 <div
-  class={['group/native-select relative has-[select:disabled]:opacity-50', className]}
+  class={['group/native-select relative w-full has-[select:disabled]:opacity-50', className]}
   data-slot="native-select-wrapper"
 >
   <select
