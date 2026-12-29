@@ -116,8 +116,9 @@ test('a plan shows what another member does, as it happens', async ({
     await openLive(page, `/households/${id}/plan`);
     // What Alex may do with their other task, which is below this one.
     await expect(alexs).toContainText(['Dishes', 'Vacuum']);
-    const below = itemOf(other, 'Vacuum').locator('summary').last();
+    const below = itemOf(other, 'Vacuum').locator('summary').first();
     await below.focus();
+    await expect(below).toBeFocused();
     // Where it is on the screen: the page above it gets shorter, as a done task has less to offer.
     const place = () => below.evaluate((row) => Math.round(row.getBoundingClientRect().top));
     const before = await place();
