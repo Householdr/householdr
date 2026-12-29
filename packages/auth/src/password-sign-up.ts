@@ -13,9 +13,10 @@ import {
   type NewAccount,
   type PasskeySignUpContext,
 } from './passkey-sign-up';
-import { giveRecoveryCodes, newRecoveryCodes } from './recovery-codes';
+import { giveRecoveryCodes, newRecoveryCodesInTurn } from './recovery-codes';
 import { recordSignIn } from './security-records';
 import type { Client } from './sign-in';
+import { signUpLinkAddress } from './sign-up';
 
 /** What signing up with a password needs from the app: also what checks a new one (ADR-0010 §2). */
 export interface PasswordSignUpContext extends PasskeySignUpContext {
@@ -23,8 +24,19 @@ export interface PasswordSignUpContext extends PasskeySignUpContext {
   logger: Logger;
 }
 
-/** Accounts created with a password from one sign-up link: 10 an hour (ADR-0017 §5, clarification). */
+/** Tries to create an account with one sign-up link: 10 an hour (ADR-0017 §5, clarification). */
 const perLink = { max: 10, window: Temporal.Duration.from({ hours: 1 }) };
+
+/** The last account in the queue of `inTurn`, whether or not it was created. */
+let last: Promise<unknown> = Promise.resolve();
+
+/** Creates one account at a time in this process, in order: hashing takes a thread each (SEC-9). */
+function inTurn<Result>(create: () => Promise<Result>): Promise<Result> {
+  const created = last.then(create);
+  // One that fails lets the next through.
+  last = created.catch(() => undefined);
+  return created;
+}
 
 type CreateAccountResult =
   /** Created and signed in: the new session's cookie, and its recovery codes, shown this once. */
@@ -42,7 +54,8 @@ type CreateAccountResult =
  * one transaction with what `joined` creates, the link used up, ten recovery codes, the session and
  * the record of this first sign-in, and no e-mail about any of it.
  * The password and the codes are hashed before the transaction, which would hold the link and a
- * connection meanwhile. The caller has looked whether the link works, so nobody else has one hashed.
+ * connection meanwhile, and for one account at a time (`inTurn`). The caller has looked whether the
+ * link works, so nobody else has one hashed.
  */
 export async function createAccountWithPassword(
   context: PasswordSignUpContext,
@@ -61,37 +74,41 @@ export async function createAccountWithPassword(
     return { ok: false, error: 'wait' };
   }
   if (await passwordBreached(context, password)) return { ok: false, error: 'breached' };
-  const id = crypto.randomUUID();
-  const hash = await (await context.auth.$context).password.hash(password);
-  const codes = await newRecoveryCodes(id);
-  try {
-    return await context.db.transaction(async (tx) => {
-      // The library uses the link up and writes the session through this transaction too.
-      const auth = await authWithin(context.auth, tx);
-      const internal = await auth.$context;
-      const link = await internal.internalAdapter.consumeVerificationValue(signUpLinkId(token));
-      // An address that got an account in the meantime is a link that no longer works.
-      if (!link || !(await writeAccount(tx, context, { ...account, id, email: link.value }))) {
-        throw new NotCreated('expired');
-      }
-      // As the library links a password to an account: under the account's own id.
-      await tx
-        .insert(credentials)
-        .values({ userId: id, accountId: id, providerId: 'credential', password: hash });
-      const recoveryCodes = await giveRecoveryCodes(tx, id, codes);
-      await joined(tx, id);
-      const { headers } = await auth.api.startFirstSession({
-        body: { accountId: id },
-        headers: new Headers(client.userAgent ? { 'user-agent': client.userAgent } : {}),
-        returnHeaders: true,
+  return inTurn(async () => {
+    // It may have been used while this waited, holding no connection.
+    if (!(await signUpLinkAddress(context, token))) return { ok: false, error: 'expired' };
+    const id = crypto.randomUUID();
+    const hash = await (await context.auth.$context).password.hash(password);
+    const codes = await newRecoveryCodesInTurn(id);
+    try {
+      return await context.db.transaction(async (tx) => {
+        // The library uses the link up and writes the session through this transaction too.
+        const auth = await authWithin(context.auth, tx);
+        const internal = await auth.$context;
+        const link = await internal.internalAdapter.consumeVerificationValue(signUpLinkId(token));
+        // An address that got an account in the meantime is a link that no longer works.
+        if (!link || !(await writeAccount(tx, context, { ...account, id, email: link.value }))) {
+          throw new NotCreated('expired');
+        }
+        // As the library links a password to an account: under the account's own id.
+        await tx
+          .insert(credentials)
+          .values({ userId: id, accountId: id, providerId: 'credential', password: hash });
+        const recoveryCodes = await giveRecoveryCodes(tx, id, codes);
+        await joined(tx, id);
+        const { headers } = await auth.api.startFirstSession({
+          body: { accountId: id },
+          headers: new Headers(client.userAgent ? { 'user-agent': client.userAgent } : {}),
+          returnHeaders: true,
+        });
+        await recordSignIn({ db: tx, clock: context.clock }, id, client);
+        // This first sign-in is part of creating the account, so no e-mail says there was one.
+        await rememberBrowser({ ...context, db: tx }, id, client);
+        return { ok: true, cookies: cookiesFrom(headers), recoveryCodes } as const;
       });
-      await recordSignIn({ db: tx, clock: context.clock }, id, client);
-      // This first sign-in is part of creating the account, so no e-mail says there was one.
-      await rememberBrowser({ ...context, db: tx }, id, client);
-      return { ok: true, cookies: cookiesFrom(headers), recoveryCodes } as const;
-    });
-  } catch (error) {
-    if (error instanceof NotCreated) return { ok: false, error: 'expired' };
-    throw error;
-  }
+    } catch (error) {
+      if (error instanceof NotCreated) return { ok: false, error: 'expired' };
+      throw error;
+    }
+  });
 }
