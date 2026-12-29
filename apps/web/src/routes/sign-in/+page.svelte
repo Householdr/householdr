@@ -116,10 +116,11 @@
           bind:value={steps.typed}
         />
       </div>
-      <!-- The passkey's is the main button, where there is one. -->
+      <!-- The passkey's is the main button, unless the browser has none. Until that is known this one
+           has its quiet look already, so it doesn't change colour as the page opens. -->
       <Button
         type="submit"
-        variant={data.flags.passkeys && passkeys.supported ? 'outline' : 'default'}
+        variant={data.flags.passkeys && passkeys.supported !== false ? 'outline' : 'default'}
         class="mt-2 w-full"
       >
         {m['sign-in.continue']()}
