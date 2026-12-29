@@ -86,9 +86,10 @@ async function tasksToday(
 }
 
 /**
- * The tasks an overview tells `member` of outside their list, by push or in the morning e-mail, as `tasksToday` counts them. None while they can't ("I can't today", ADR-0005 §3),
- * as with a reminder (ADR-0014 §2, clarification); alone, that holds nothing back, as it doesn't in
- * the plan (ADR-0036 §2).
+ * The tasks an overview tells `member` of outside their list, by push or in the morning e-mail, as
+ * `tasksToday` counts them. None while they can't ("I can't today", ADR-0005 §3), as with a reminder
+ * (ADR-0014 §2, clarification); alone, that holds nothing back, as it doesn't in the plan (ADR-0036
+ * §2).
  */
 export async function tasksToTell(
   tx: Transaction,
@@ -127,10 +128,11 @@ async function overviewsDue(tx: Transaction, now: Temporal.Instant) {
 }
 
 /**
- * Writes the daily overviews that come now, household by household (ADR-0014 §2, clarification): each member's own, once a day, at the time they chose. It is in their
- * list, in place of the one before; whether it is pushed is decided as for any notification, and the morning e-mail counts for
- * itself, as it can come first (§5, clarification). One household's error doesn't keep the others'
- * from coming (`eachHousehold`).
+ * Writes the daily overviews that come now, household by household (ADR-0014 §2, clarification): each
+ * member's own, once a day, at the time they chose. It is in their list, in place of the one before;
+ * whether it is pushed is decided as for any notification, and the morning e-mail counts for itself,
+ * as it can come first (§5, clarification). One household's error doesn't keep the others' from
+ * coming (`eachHousehold`).
  */
 export async function writeDueOverviews(context: OverviewsContext) {
   const failure = { logger: context.logger, event: 'overviews.failed' };

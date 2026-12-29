@@ -86,8 +86,8 @@ const asDate = (instant: Temporal.Instant) => new Date(instant.epochMilliseconds
 const asInstant = (date: Date) => Temporal.Instant.fromEpochMilliseconds(date.getTime());
 
 /**
- * Whether morning e-mails say what the day has, its reminders and the daily overview: while they aren't
- * switched off (ADR-0015 §4).
+ * Whether morning e-mails say what the day has, its reminders and the daily overview: while they
+ * aren't switched off (ADR-0015 §4).
  */
 export const listsTheDay = ({ flags }: Pick<MorningEmailContext, 'flags'>) =>
   flags.isOn('morning-email');

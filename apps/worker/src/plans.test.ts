@@ -2,6 +2,7 @@ import {
   addAbsence,
   addAdult,
   addTask,
+  closeDueOccurrences,
   completeOccurrence,
   createHousehold,
   draftPlan,
@@ -199,11 +200,14 @@ describe('the plans’ jobs (ADR-0006 §2, ADR-0008 §10)', () => {
     // Monday 19 October in Brussels: week 2 has begun.
     clock.advance({ hours: 2 * 24 });
     const job = { household: householdId, week: '2026-10-19' };
-    const complete = () => completeOccurrence(head, { occurrence: vacuum.occurrence });
-    // Still open, though no plan of this week has it.
-    expect(await complete()).toEqual({ ok: false, error: 'not-this-week' });
+    // No plan of this week has it.
+    expect(await completeOccurrence(head, { occurrence: vacuum.occurrence })).toEqual({
+      ok: false,
+      error: 'week-over',
+    });
     await closeScheduledOccurrences({ ...test.context, clock }, job);
-    expect(await complete()).toEqual({ ok: false, error: 'closed' });
+    // The job closed it, so nothing is left to close.
+    expect(await closeDueOccurrences(scheduler)).toEqual({ ok: true, closed: 0 });
   });
 
   it('settle a week from the tick once it is over', async () => {
