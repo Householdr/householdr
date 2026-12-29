@@ -1,4 +1,5 @@
 import {
+  accounts,
   activityLog,
   assignments,
   members,
@@ -218,6 +219,16 @@ describe('answering a swap offered to a child without an account (ADR-0047 §1)'
         h.inIt((tx) =>
           tx.update(members).set({ birthDate: '2008-10-14' }).where(eq(members.id, sam)),
         ),
+      'the child has an account': async ({ h, sam }) => {
+        const email = `sam-${crypto.randomUUID()}@example.org`;
+        const [made] = await db
+          .insert(accounts)
+          .values({ name: 'Sam', email, culture: 'en-BE' })
+          .returning({ id: accounts.id });
+        await h.inIt((tx) =>
+          tx.update(members).set({ accountId: made?.id }).where(eq(members.id, sam)),
+        );
+      },
     };
     for (const [why, end] of Object.entries(ends)) {
       const made = await household(['alex']);
@@ -230,8 +241,12 @@ describe('answering a swap offered to a child without an account (ADR-0047 §1)'
       const { h } = made;
       const closed = await h.inIt((tx) => closedQuestions(tx, rows, h.clock.now()));
       expect([why, closed.size]).toEqual([why, rows.length]);
-      // A head still answers.
-      expect(await answerSwap(h.head, { swap, accept: false })).toEqual({ ok: true });
+      // A head still answers, unless the child now does.
+      const head = await answerSwap(h.head, { swap, accept: false });
+      expect([why, head]).toEqual([
+        why,
+        why === 'the child has an account' ? notAllowed : { ok: true },
+      ]);
     }
   });
 
@@ -280,6 +295,24 @@ describe('who is told of it (ADR-0047 §2)', () => {
     // Once it closes, theirs says so as a member's own does.
     expect(await withdrawSwap(h.head, { swap })).toEqual({ ok: true });
     expect(await aboutTo(h, alex.member)).toMatchObject({ to: 'Sam', applies: false });
+  });
+
+  it('says that it has been answered, never who by or what, to all who could (ADR-0014 §2)', async () => {
+    const saidAfter = async (accept: boolean, by: 'guardian' | 'head') => {
+      const { h, alex, swap } = await household(['alex']);
+      const context = by === 'head' ? h.head : alex;
+      expect(await answerSwap(context, { swap, accept })).toMatchObject({ ok: true });
+      return aboutTo(h, alex.member);
+    };
+    const answered = await saidAfter(true, 'head');
+    expect(answered).toMatchObject({ to: 'Sam', answered: true });
+    expect(await saidAfter(false, 'head')).toEqual(answered);
+    expect(await saidAfter(true, 'guardian')).toEqual(answered);
+    // Not while it waits, nor once it is withdrawn.
+    const { h, alex, swap } = await household(['alex']);
+    expect(await aboutTo(h, alex.member)).not.toHaveProperty('answered');
+    expect(await withdrawSwap(h.head, { swap })).toEqual({ ok: true });
+    expect(await aboutTo(h, alex.member)).not.toHaveProperty('answered');
   });
 
   it('is the heads when no guardian is here, but never who made the offer', async () => {

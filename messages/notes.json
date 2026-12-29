@@ -3062,6 +3062,10 @@
     "note": "As notifications.swap-trade, for a parent or guardian, or a head, when the swap is offered to a member without an account, whom they answer for (ADR-0047 §2). {to} is that member, as the household sees them, or “A former member”. {take} is a task of {to}.",
     "needsReview": ["nl"]
   },
+  "notifications.swap-proposed-answered-to": {
+    "note": "As notifications.swap-hand-off-to and notifications.swap-trade-to, once the offer was accepted or declined, by the reader or someone else who may (ADR-0047 §2). Never by whom, nor what they answered.",
+    "needsReview": ["nl"]
+  },
   "notifications.swap-proposed-void-to": {
     "note": "As notifications.swap-proposed-void, for a parent or guardian, or a head, when the swap is offered to a member without an account, whom they answer for (ADR-0047 §2). {to} is that member, as the household sees them, or “A former member”.",
     "needsReview": ["nl"]

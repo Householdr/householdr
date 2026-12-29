@@ -47,10 +47,14 @@ the same exceptions:
 
 - Whoever made the offer isn't told, and nobody is told in their place.
 - A suspended account gets nothing. It still counts, so the heads aren't told in its place.
-- A push or an e-mail doesn't go to someone who can no longer answer by then.
+- A push or an e-mail doesn't go to someone who by then is no longer a guardian of the child or a head.
+- A guardian without two factors is told all the same, but as for a head, the plan's page shows them the
+  offer only once they have set them up.
 
 It says to whom the swap is offered. The reader's own choices for swaps apply, and it follows what holds
-for any offer: once it closes, the notification says that it no longer applies.
+for any offer: once it closes, the notification says that it no longer applies. As several people can be
+told, or a head can answer, it says once the offer is accepted or declined **that it has been answered**,
+never by whom or what the answer was.
 
 ## Alternatives considered
 

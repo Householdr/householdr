@@ -49,7 +49,8 @@ export type ReminderWindow = TaskWindow & { member?: string };
  * it as the household sees them, none for a former member (ADR-0012 §6), and the tasks given and,
  * for a trade, taken in return. A swap proposed to the reader that no longer applies says so when
  * they open it (ADR-0019 §6; ADR-0014 §2, clarification), and says to whom it was proposed if that is
- * someone without an account, in whose place the reader is told (ADR-0047 §2). One of the reader's that closed names
+ * someone without an account, in whose place the reader is told; there it also says that it was
+ * answered, never by whom or what (ADR-0047 §2). One of the reader's that closed names
  * only the task they offered: never who was on the other side, so never that they left, nor why
  * (ADR-0018 §8). That a member is no longer in the household names them as the household's history
  * does, none for a former member who didn't choose their name (ADR-0014 §2, clarification), and so
@@ -67,7 +68,12 @@ export type NotificationAbout<Day = Temporal.PlainDate, Time = Temporal.PlainDat
   | { kind: 'plan.drafted'; week: PlanDays<Day> }
   | { kind: 'plan.published'; week: PlanDays<Day>; alone?: true }
   | { kind: 'plan.changed'; week: PlanDays<Day>; count: number }
-  | (SwapAbout<Day> & { kind: 'swap.proposed'; applies: boolean; to?: string | null })
+  | (SwapAbout<Day> & {
+      kind: 'swap.proposed';
+      applies: boolean;
+      to?: string | null;
+      answered?: true;
+    })
   | (SwapAbout<Day> & { kind: 'swap.accepted' | 'swap.declined' })
   | { kind: 'swap.closed'; week: PlanDays<Day>; give: TaskName }
   | {
@@ -142,6 +148,8 @@ const isWaiting = (
 interface SwapNames {
   /** Whether it could still be answered, or was: not once it closed, or its week is over. */
   applies: boolean;
+  /** Whether it was accepted or declined. */
+  answered: boolean;
   proposer: string | null;
   /** The member it was proposed to. */
   to: string;
@@ -190,17 +198,21 @@ async function swapsOf(
     .leftJoin(takenTask, eq(takenTask.id, takenOccurrence.taskId))
     .where(inArray(swaps.id, ids));
   return new Map(
-    rows.map((row) => [
-      row.id,
-      {
-        applies: isWaiting(row, now) || row.status === 'accepted' || row.status === 'declined',
-        proposer: row.proposer,
-        to: row.to,
-        answerer: row.answerer,
-        give: taskNameOf(row.give),
-        take: row.take && taskNameOf(row.take),
-      },
-    ]),
+    rows.map((row) => {
+      const answered = row.status === 'accepted' || row.status === 'declined';
+      return [
+        row.id,
+        {
+          applies: isWaiting(row, now) || answered,
+          answered,
+          proposer: row.proposer,
+          to: row.to,
+          answerer: row.answerer,
+          give: taskNameOf(row.give),
+          take: row.take && taskNameOf(row.take),
+        },
+      ];
+    }),
   );
 }
 
@@ -417,8 +429,10 @@ export async function aboutEach<Row extends Stored>(
         const names = { week, member, give: swap.give, take: swap.take };
         if (kind === 'swap.proposed') {
           const { applies, answerer } = swap;
-          const inPlace = swap.to === row.memberId ? {} : { to: answerer };
-          return { ...row, about: { kind, ...names, applies, ...inPlace } };
+          if (swap.to === row.memberId) return { ...row, about: { kind, ...names, applies } };
+          // Several may be told in their place, so another may have answered (ADR-0047 §2).
+          const answered = swap.answered ? { answered: true as const } : {};
+          return { ...row, about: { kind, ...names, applies, to: answerer, ...answered } };
         }
         return { ...row, about: { kind, ...names } };
       }

@@ -1091,6 +1091,7 @@
   "notifications.swap-proposed-void": "{member} bood je “{give}” aan, maar het aanbod geldt niet meer.",
   "notifications.swap-hand-off-to": "{member} biedt {to} aan: {give}, zonder iets terug te vragen.",
   "notifications.swap-trade-to": "{member} biedt {to} aan: {give}, voor {take}.",
+  "notifications.swap-proposed-answered-to": "{member} bood {to} aan: {give}. Daar is al op geantwoord.",
   "notifications.swap-proposed-void-to": "{member} bood {to} aan: {give}, maar het aanbod geldt niet meer.",
   "notifications.swap-accepted": "{member} heeft je aanbod van “{give}” geaccepteerd.",
   "notifications.swap-declined": "{member} heeft je aanbod van “{give}” geweigerd.",

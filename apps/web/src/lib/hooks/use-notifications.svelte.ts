@@ -70,6 +70,8 @@ export function useNotifications(
         // To someone without an account, whom the reader answers for (ADR-0047 §2).
         if (about.to !== undefined) {
           const to = about.to ?? m['activity.former-member']();
+          if (about.answered)
+            return m['notifications.swap-proposed-answered-to']({ member, to, give });
           if (!about.applies) return m['notifications.swap-proposed-void-to']({ member, to, give });
           return take === null
             ? m['notifications.swap-hand-off-to']({ member, to, give })

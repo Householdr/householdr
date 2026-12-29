@@ -90,6 +90,8 @@ export function sentence(about: NotificationAbout, culture: string, most = Infin
       // To someone without an account, whom the reader answers for (ADR-0047 §2).
       if (about.to !== undefined) {
         const to = about.to ?? m['activity.former-member']({}, say);
+        if (about.answered)
+          return m['notifications.swap-proposed-answered-to']({ member, to, give }, say);
         if (!about.applies)
           return m['notifications.swap-proposed-void-to']({ member, to, give }, say);
         return take === null

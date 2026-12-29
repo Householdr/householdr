@@ -183,6 +183,9 @@ describe('pushContent (ADR-0014 §6, clarification)', () => {
     expect(said({ ...toSam, take: { name: 'Laundry' } })).toBe(
       'Alex offers Sam: Vacuum, for Laundry.',
     );
+    expect(said({ ...toSam, answered: true })).toBe(
+      'Alex offered Sam: Vacuum. That has been answered.',
+    );
     expect(said({ ...toSam, applies: false })).toBe(
       'Alex offered Sam: Vacuum, but the offer no longer applies.',
     );
