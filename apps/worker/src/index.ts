@@ -21,10 +21,12 @@ import {
   deleteExpiredUnsubscribeLinks,
   deleteFormerNames,
   deleteInactiveHouseholds,
+  flagsFor,
   forgetListedReminders,
   jobQueue,
   logQueueErrors,
   makeGrownChildrenAdults,
+  type Flags,
   type Jobs,
 } from '@householdr/application';
 import {
@@ -154,6 +156,12 @@ const logDeleted = async (what: string, deleting: Promise<number>) => {
   const count = await deleting;
   if (count > 0) stdoutLogger().info(`${what}.deleted`, { count });
 };
+
+/** `context` for a job about one household, with the flags as they are for it (ADR-0015 §3). */
+const forHousehold = <Context extends { flags: Flags }>(
+  context: Context,
+  { household }: { household: string },
+): Context => ({ ...context, flags: flagsFor(context.flags, household) });
 
 /** Runs each of a job's `parts` in turn, whatever fails in the ones before, and then the job fails. */
 async function runEach(...parts: (() => Promise<unknown>)[]): Promise<void> {
@@ -291,7 +299,7 @@ export async function workQueues(context: WorkerContext) {
     tickPushes({ ...context, queue, logger: stdoutLogger() }),
   );
   await queue.work<Jobs['notification-push']>('notification-push', promptly, async (jobs) => {
-    for (const job of jobs) await deliverPush(context, job.data);
+    for (const job of jobs) await deliverPush(forHousehold(context, job.data), job.data);
   });
   await queue.work<Jobs['account-push']>('account-push', promptly, async (jobs) => {
     for (const job of jobs) await deliverAccountPush(context, job.data);
@@ -305,13 +313,13 @@ export async function workQueues(context: WorkerContext) {
     }
   });
   await queue.work<Jobs['morning-email']>('morning-email', promptly, async (jobs) => {
-    for (const job of jobs) await deliverMorningEmail(context, job.data);
+    for (const job of jobs) await deliverMorningEmail(forHousehold(context, job.data), job.data);
   });
   await queue.work<Jobs['same-day-email']>('same-day-email', promptly, async (jobs) => {
-    for (const job of jobs) await deliverSameDayEmail(context, job.data);
+    for (const job of jobs) await deliverSameDayEmail(forHousehold(context, job.data), job.data);
   });
   await queue.work<Jobs['household-closed-email']>('household-closed-email', async (jobs) => {
-    for (const job of jobs) await deliverClosedEmail(context, job.data);
+    for (const job of jobs) await deliverClosedEmail(forHousehold(context, job.data), job.data);
   });
   await queue.work<Jobs['plan-tick']>('plan-tick', async () => {
     const work = { ...context, queue, logger: stdoutLogger() };

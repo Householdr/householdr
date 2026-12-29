@@ -38,6 +38,42 @@ describe('fliptFlags', () => {
     expect(asked).toContainEqual({ flagKey: 'sign-in', entityId: 'everyone', context: {} });
   });
 
+  it('evaluates a release flag for the household, by its ID alone', async () => {
+    const asked: unknown[] = [];
+    const flags = fliptFlags(settings, recordingLogger(), () =>
+      Promise.resolve({
+        evaluateBoolean: (request) => {
+          asked.push(request);
+          return { enabled: request.entityId === 'ash-lane' };
+        },
+        close: vi.fn(),
+      }),
+    );
+    await vi.waitFor(() => {
+      expect(flags.isOn('child-approval', 'ash-lane')).toBe(true);
+    });
+    expect(flags.isOn('child-approval', 'elm-street')).toBe(false);
+    expect(flags.isOn('child-approval')).toBe(false);
+    expect(asked).toEqual(
+      ['ash-lane', 'elm-street', 'everyone'].map((entityId) => ({
+        flagKey: 'child-approval',
+        entityId,
+        context: {},
+      })),
+    );
+  });
+
+  it('evaluates a kill switch for everyone, whatever the household', async () => {
+    const asked: unknown[] = [];
+    const flags = fliptFlags(settings, recordingLogger(), () =>
+      Promise.resolve(evaluator([], asked)),
+    );
+    await vi.waitFor(() => {
+      expect(flags.isOn('reminders', 'ash-lane')).toBe(false);
+    });
+    expect(asked).toEqual([{ flagKey: 'reminders', entityId: 'everyone', context: {} }]);
+  });
+
   it('connects with the instance’s settings', async () => {
     const connect = vi.fn(() => Promise.resolve(evaluator([])));
     fliptFlags({ ...settings, environment: 'production' }, recordingLogger(), connect).close();

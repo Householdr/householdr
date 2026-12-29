@@ -9,6 +9,7 @@ import {
   publishPlan,
   savePushSubscription,
   type Database,
+  type FlagKey,
 } from '@householdr/application';
 import {
   managedTestAccount,
@@ -430,17 +431,23 @@ describe('forgetting when pushes were sent (ADR-0012 §2, clarification)', () =>
 
 describe('the pushes’ jobs (ADR-0014 §7)', () => {
   it.each([
-    { on: false, body: 'The draft plan for 12–18 October 2026 is ready for you to check.' },
+    { on: [], body: 'The draft plan for 12–18 October 2026 is ready for you to check.' },
     {
-      on: true,
+      // Another household's flag says nothing about theirs (ADR-0015 §3).
+      on: ['another'],
+      body: 'The draft plan for 12–18 October 2026 is ready for you to check.',
+    },
+    {
+      on: ['theirs'],
       body: 'Het concept van de planning voor 12–18 oktober 2026 staat klaar om na te kijken.',
     },
   ])(
-    'send a due push to the member’s device, from the tick, once: $body',
+    'send a due push to the member’s device, from the tick, once, released for $on: $body',
     async ({ on, body }) => {
       // Thursday 8 October 2026, 10:00 in Brussels.
       const clock = settableClock(Temporal.Instant.from('2026-10-08T08:00:00Z'));
       const push = recordingPush();
+      const { householdId, endpoint } = await household(test.context.db, clock);
       const context = {
         ...test.context,
         clock,
@@ -448,9 +455,13 @@ describe('the pushes’ jobs (ADR-0014 §7)', () => {
         push,
         origin: 'https://householdr.example.org',
         // Their own language, behind its flag (ADR-0014 §6, CODE-20).
-        flags: settableFlags({ 'choose-language': on }),
+        flags: {
+          isOn: (flag: FlagKey, of?: string) =>
+            flag === 'choose-language'
+              ? of !== undefined && on.includes(of === householdId ? 'theirs' : 'another')
+              : settableFlags().isOn(flag),
+        },
       };
-      const { householdId, endpoint } = await household(context.db, clock);
       await context.db.$client.query(
         `update auth.accounts set culture = 'nl-BE'
         where id = (select account_id from auth.push_subscriptions where endpoint = $1)`,
