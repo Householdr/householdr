@@ -64,7 +64,7 @@ const goTo = (h: PlannedHousehold, time: string) => {
  * Ash Lane, whose week of 12 October is published on Thursday 8 October, 10:00: the dishes every day
  * and Paint from Monday 18:00 to Wednesday 12:00, all Robin's, its head, as Alex has a share of 0.
  */
-const household = async (on = true) => {
+const household = async () => {
   const h = await plannedHousehold(db);
   opened.push(h);
   await h.task('Dishes', 20, 'daily', week);
@@ -79,7 +79,7 @@ const household = async (on = true) => {
   const context = {
     db,
     clock: h.clock,
-    flags: settableFlags({ 'daily-overview': on }),
+    flags: settableFlags(),
     pushOffered: true,
     logger: recordingLogger(),
   };
@@ -198,7 +198,7 @@ describe('the daily overview (ADR-0014 §2, clarification)', () => {
     expect(await tickedAt(h, context, '2026-10-13T12:59')).toEqual([[h.robin, 2]]);
   });
 
-  it('doesn’t come with nothing to do, in a draft, away, or switched off (CODE-20)', async () => {
+  it('doesn’t come with nothing to do, in a draft, or away', async () => {
     const done = await household();
     await doDay(done.h, '2026-10-15');
     expect(await tickedAt(done.h, done.context, '2026-10-15T07:30')).toEqual([]);
@@ -211,9 +211,6 @@ describe('the daily overview (ADR-0014 §2, clarification)', () => {
     await away.h.away(week, week);
     expect(await tickedAt(away.h, away.context, '2026-10-12T07:30')).toEqual([]);
     expect(await tickedAt(away.h, away.context, '2026-10-13T07:30')).toHaveLength(1);
-
-    const off = await household(false);
-    expect(await tickedAt(off.h, off.context, '2026-10-12T07:30')).toEqual([]);
   });
 
   it('comes to nobody for someone without an account (§2)', async () => {
@@ -429,16 +426,15 @@ describe('in the morning e-mail (ADR-0014 §5, clarification)', () => {
     expect(await emailNow(free.h, free.context)).toBeNull();
   });
 
-  it('comes with reminders switched off, and not when it is itself (CODE-20)', async () => {
-    for (const on of [true, false]) {
-      const { h, context } = await household();
-      const flags = settableFlags({ 'daily-overview': on, reminders: !on });
-      await choose(h, 'email');
-      await toMorning(h, { ...context, flags }, '2026-10-12');
-      const email = await emailNow(h, { ...context, flags });
-      expect(email?.notifications ?? []).toHaveLength(on ? 1 : 0);
-      expect(email?.reminders ?? []).toEqual([]);
-    }
+  it('comes with reminders switched off (ADR-0015 §4)', async () => {
+    const { h, context } = await household();
+    const flags = settableFlags({ reminders: false });
+    await choose(h, 'email');
+    await toMorning(h, { ...context, flags }, '2026-10-12');
+    expect(await emailNow(h, { ...context, flags })).toMatchObject({
+      notifications: [{ kind: 'daily.overview', count: 2 }],
+      reminders: [],
+    });
   });
 
   it('comes again after an e-mail that failed', async () => {

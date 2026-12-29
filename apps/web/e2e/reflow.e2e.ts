@@ -20,7 +20,6 @@ const flags = {
   'offline-completions': true,
   'unassign-in-draft': true,
   'calendar-address': true,
-  'daily-overview': true,
   'choose-language': true,
   'choose-theme': true,
 };

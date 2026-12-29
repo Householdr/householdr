@@ -389,7 +389,7 @@ describe('the morning e-mails’ jobs (ADR-0014 §5, §7)', () => {
 
   it('has the daily overview again after an e-mail that failed (§2)', async () => {
     const clock = settableClock(Temporal.Instant.from('2026-10-08T08:00:00Z'));
-    const flags = settableFlags({ 'daily-overview': true });
+    const flags = settableFlags();
     const { email } = await household(test.context.db, clock);
     const { rowCount } = await test.context.db.$client.query(
       `insert into auth.notification_preferences

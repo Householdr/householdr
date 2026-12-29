@@ -16,13 +16,13 @@ import { and, eq, gt, gte, inArray, isNotNull, isNull, lte, or, sql } from 'driz
 import { eachHousehold } from '../households/each-household';
 import { onlyMemberOf } from '../households/household-of-one';
 import { awayPeriodsOf, planningOf } from '../plans/planning';
-import type { Clock, Flags, Logger } from '../ports';
+import type { Clock, Logger } from '../ports';
 import type { HouseholdsContext } from '../households/context';
 import { cannot } from './cannot';
 import { overviewTimeOf } from './preferences';
 
-/** What the daily overviews need: the database, the time, the flags and where errors are logged. */
-type OverviewsContext = HouseholdsContext & { clock: Clock; flags: Flags; logger: Logger };
+/** What the daily overviews need: the database, the time and where errors are logged. */
+type OverviewsContext = HouseholdsContext & { clock: Clock; logger: Logger };
 
 const asDate = (instant: Temporal.Instant) => new Date(instant.epochMilliseconds);
 const asInstant = (date: Date) => Temporal.Instant.fromEpochMilliseconds(date.getTime());
@@ -129,14 +129,12 @@ async function overviewsDue(tx: Transaction, now: Temporal.Instant) {
 }
 
 /**
- * Writes the daily overviews that come now, household by household, once they are released (ADR-0014
- * §2, clarification; CODE-20): each member's own, once a day, at the time they chose. It is in their
+ * Writes the daily overviews that come now, household by household (ADR-0014 §2, clarification): each member's own, once a day, at the time they chose. It is in their
  * list, in place of the one before; whether it is pushed is decided as for any notification, and the morning e-mail counts for
  * itself, as it can come first (§5, clarification). One household's error doesn't keep the others'
  * from coming (`eachHousehold`).
  */
 export async function writeDueOverviews(context: OverviewsContext) {
-  if (!context.flags.isOn('daily-overview')) return;
   const failure = { logger: context.logger, event: 'overviews.failed' };
   await eachHousehold(await startedHouseholds(context.db), failure, (householdId) =>
     inHousehold(context.db, householdId, async (tx) => {
