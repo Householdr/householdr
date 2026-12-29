@@ -105,6 +105,13 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
+  french: {
+    kind: 'release',
+    description:
+      'French among the languages of the choose-language flag, which has to be on too (ADR-0016 §1). Off until a native speaker has reviewed every message (§4).',
+    owner: 'Jens',
+    expires: '2027-06-30',
+  },
 } as const satisfies Record<string, Flag>;
 
 export type FlagKey = keyof typeof flags;

@@ -53,6 +53,7 @@ const on = {
   'calendar-address': false,
   'access-keys': false,
   'choose-language': false,
+  french: false,
 };
 let next = 0;
 

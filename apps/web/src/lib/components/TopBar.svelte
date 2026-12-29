@@ -25,8 +25,9 @@
     mayChangeChild: boolean;
     /** Whether children use this device too, whom signing out leaves on it (ADR-0010 §7). */
     childrenStay: boolean;
-    /** The page's language, and where another is chosen signed out, if it can be there. */
+    /** The page's language, the ones the app offers, and where another is chosen signed out, if it can be there. */
     language: string;
+    languages: readonly string[];
     languageAction: string | undefined;
     /** Whether the app offers more than one language, and an explanation of how it works. */
     offers: { languages: boolean; walkthrough: boolean };
@@ -38,6 +39,7 @@
     mayChangeChild,
     childrenStay,
     language,
+    languages,
     languageAction,
     offers,
   }: Props = $props();
@@ -98,7 +100,7 @@
               <Icon path={caretDown} class="size-4" />
             </span>
           {/snippet}
-          <LanguageChoice action={languageAction} current={language} />
+          <LanguageChoice action={languageAction} {languages} current={language} />
         </DropDown>
       </div>
     {/if}

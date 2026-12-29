@@ -41,6 +41,7 @@ describe('the layout data', () => {
       handedOver: false,
       trailFrom: null,
       languageFrom: null,
+      languages: ['en'],
       mayChangeChild: false,
       childrenStay: false,
       newKeys: [],
@@ -52,6 +53,14 @@ describe('the layout data', () => {
     expect(await loaded({ flags, session })).toMatchObject({ locale: 'en-BE' });
     const inDutch = await inLanguage('nl', () => Promise.resolve(loaded({ flags, session })));
     expect(inDutch).toMatchObject({ language: 'nl', locale: 'nl-BE' });
+  });
+
+  it('says which languages can be chosen (ADR-0016 §2)', async () => {
+    const dutch = { ...flags, 'choose-language': true };
+    expect(await loaded({ flags: dutch, session })).toMatchObject({ languages: ['en', 'nl'] });
+    expect(await loaded({ flags: { ...dutch, french: true }, session })).toMatchObject({
+      languages: ['en', 'nl', 'fr'],
+    });
   });
 
   it('has a managed account sign out on the security page itself, which says what it takes (§7)', async () => {

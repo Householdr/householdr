@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { scheduleWords } from './schedule-words';
+import { inLanguage } from './testing';
 import type { ScheduleData } from './task-schedule';
 
 // An advanced schedule read back in plain words, never as its rules (ADR-0004 §3, clarification).
@@ -35,6 +36,18 @@ describe('scheduleWords (ADR-0004 §3)', () => {
       words({ rules: [{ kind: 'weekdays-of-month', every: 2, which: [-1], day: 5, start }] }),
     ).toBe('Every 2 months on the last Friday');
     expect(words({ rules: [{ kind: 'year', start: '2027-03-03' }] })).toBe('Every year on 3 March');
+  });
+
+  it('says the first of the month in French as an ordinal, unlike the other days', async () => {
+    const monthly = (every: number, start: string) => {
+      const rules = [{ kind: 'months', every, start }] as const;
+      const schedule = { rules: [...rules], extraDates: [], exceptionDates: [] };
+      return inLanguage('fr', () => Promise.resolve(scheduleWords(schedule, 'fr-BE')));
+    };
+    expect(await monthly(1, '2026-10-01')).toBe('Chaque mois, le 1er');
+    expect(await monthly(2, '2026-10-01')).toBe('Tous les 2 mois, le 1er');
+    expect(await monthly(1, '2026-10-11')).toBe('Chaque mois, le 11');
+    expect(await monthly(2, '2026-10-02')).toBe('Tous les 2 mois, le 2');
   });
 
   it('says the part of the year a rule keeps to (ADR-0004 §2)', () => {

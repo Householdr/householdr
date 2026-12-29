@@ -8,7 +8,9 @@
   import { m } from '#lib/paraglide/messages.js';
 
   interface Props {
-    /** The account's language and country now; no language when the app doesn't have it. */
+    /** The languages to choose from. */
+    languages: readonly string[];
+    /** The account's language and country now; no language when the app doesn't offer it. */
     culture: Culture;
     /** The version the choice is made from (ADR-0019 §5). */
     version: number;
@@ -20,8 +22,11 @@
     locale: string;
   }
   // The language and the country someone reads the app in (ADR-0016 §2).
-  let { culture, version, refused, locale }: Props = $props();
-  const choice = useCultureChoice(() => locale);
+  let { languages, culture, version, refused, locale }: Props = $props();
+  const choice = useCultureChoice(
+    () => languages,
+    () => locale,
+  );
   const shown = $derived({
     language: refused?.language ?? culture.language ?? 'en',
     country: refused?.country ?? culture.country,

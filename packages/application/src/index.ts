@@ -109,7 +109,6 @@ export {
   createHousehold,
   isNewHouseholdField,
   newHousehold,
-  offeredLanguages,
   type CreateHouseholdContext,
   type NewHouseholdField,
 } from './households/create-household';
@@ -236,7 +235,7 @@ export {
 } from './accounts/co-guardians';
 export { againIfJoined, holdHomes, sameHomes } from './accounts/joined';
 export { birthDateToCorrect, correctBirthDate } from './accounts/birth-date';
-export { cultureFor, languageFor } from './accounts/language';
+export { cultureFor, languageFor, offeredLanguages } from './accounts/language';
 export { accountDeletionOf, deleteAccount, showsAgain } from './accounts/delete-account';
 export {
   askDataExport,

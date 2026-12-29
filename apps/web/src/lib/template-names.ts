@@ -132,7 +132,7 @@ const areaNamesIn = (locale: Locale) =>
  * (ADR-0007 §6, clarification). A language added is a type error here until it is named.
  */
 export function catalogueAreaNames(): Record<Locale, Record<CatalogueArea, string>> {
-  return { en: areaNamesIn('en'), nl: areaNamesIn('nl') };
+  return { en: areaNamesIn('en'), nl: areaNamesIn('nl'), fr: areaNamesIn('fr') };
 }
 
 /** A task’s name as the reader reads it: its own, or its template’s in their language. */

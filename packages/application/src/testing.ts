@@ -10,7 +10,7 @@ import {
   tasks,
   type Database,
 } from '@householdr/db';
-import type { CatalogueArea, StartChoice, TemplateKey } from '@householdr/domain';
+import type { CatalogueArea, Language, StartChoice, TemplateKey } from '@householdr/domain';
 import { eq, sql } from 'drizzle-orm';
 import { defaultFlags } from './flags/values';
 import type { FlagKey } from './flags/registry';
@@ -213,7 +213,7 @@ export async function followTemplate(
  * picks the names it reads its areas by (ADR-0007 §6, clarification). Invented for tests, apart
  * from the messages.
  */
-export const areaNamesByLanguage: Record<'en' | 'nl', Record<CatalogueArea, string>> = {
+export const areaNamesByLanguage: Record<Language, Record<CatalogueArea, string>> = {
   en: {
     kitchen: 'Kitchen',
     bathroom: 'Bathroom',
@@ -235,6 +235,17 @@ export const areaNamesByLanguage: Record<'en' | 'nl', Record<CatalogueArea, stri
     outdoor: 'Buiten',
     pets: 'Huisdieren',
     admin: 'Administratie',
+  },
+  fr: {
+    kitchen: 'Cuisine',
+    bathroom: 'Salle de bains',
+    'living-spaces': 'Pièces de vie',
+    bedrooms: 'Chambres',
+    laundry: 'Linge',
+    waste: 'Déchets',
+    outdoor: 'Extérieur',
+    pets: 'Animaux',
+    admin: 'Papiers',
   },
 };
 

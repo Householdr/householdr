@@ -1,5 +1,5 @@
 /** The languages every text of the app is written in, the source language first (ADR-0016 §1, §4). */
-export const languages = ['en', 'nl'] as const;
+export const languages = ['en', 'nl', 'fr'] as const;
 export type Language = (typeof languages)[number];
 
 /**

@@ -51,12 +51,12 @@
 ## Language ([ADR-0016](../adr/0016-localisation.md))
 
 - **UI-20 — No hard-coded user-facing text.** Every string is a Paraglide message, present in every
-  maintained language (English and Dutch), with a note for translators.
+  maintained language (English, Dutch and French), with a note for translators.
 - **UI-21 — Whole sentences with placeholders**, plurals through message variants; never sentences
   built from fragments or `count === 1` checks.
 - **UI-22 — Format through the shared `Intl` helpers** with the member's culture and the household's
   time zone; never by hand.
-- **UI-23 — Plain, informal, gender-neutral language** (*je* in Dutch), without inclusive-writing
+- **UI-23 — Plain, informal, gender-neutral language** (*je* in Dutch, *tu* in French), without inclusive-writing
   characters; children's screens simpler still.
 - **UI-24 — Words never punish.** No guilt, no shaming, no urgency that isn't real
   ([PRIN-11](principles.md)).
