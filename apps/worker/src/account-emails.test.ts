@@ -201,6 +201,9 @@ describe('the e-mails to a child’s guardians (ADR-0014 §2, ADR-0018 §6)', ()
     expect(subject).toBe('Your child is taking over their Householdr account');
     expect(text).toContain('becomes your child’s own on 15 October 2026');
     expect(text).toContain('Ask your child whether they did this');
+    expect(text).toContain(
+      'choose “I don’t think my child asked for this” on the page “Your children”',
+    );
     expect(text).toContain(`Your children:\n${link}`);
   });
 

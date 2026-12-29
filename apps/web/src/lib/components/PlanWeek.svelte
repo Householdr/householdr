@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { SubmitFunction } from '$app/forms';
+  import AlsoDone from '#lib/components/AlsoDone.svelte';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import PlanItem from '#lib/components/PlanItem.svelte';
   import PlanMember from '#lib/components/PlanMember.svelte';
@@ -164,6 +165,10 @@
     {@render lists(week.members.filter(({ yours }) => !yours))}
   </div>
 </div>
+
+{#if week.alsoDone.length > 0}
+  <AlsoDone id={week.id} items={week.alsoDone} {submit} after={week.id} />
+{/if}
 
 {#snippet lists(members: ShownMember[])}
   {#each members as member (member.id)}

@@ -165,7 +165,7 @@ test('says when a passkey doesn’t sign in, and keeps the password', async ({
 
   await page.getByRole('button', { name: 'Sign in with a passkey' }).click();
   const summary = page.getByRole('region', { name: 'Signing in didn’t work' });
-  await expect(summary).toHaveText(/Signing in with a passkey didn’t work\./);
+  await expect(summary).toHaveText(/An older passkey on your device may no longer work\./);
   await expect(summary).toBeFocused();
   await expectAccessible(page, 'passkey refused');
   await page.getByLabel('E-mail address').fill(account.email);
