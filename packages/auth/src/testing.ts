@@ -822,16 +822,22 @@ export const addTestPush = (
  * works (ADR-0041 §2, ADR-0025 §2).
  */
 export async function giveTestCalendar(db: Database, accountId: string) {
-  const [tokenHash, secretHash] = [randomBytes(32), randomBytes(32)].map((of) =>
-    of.toString('base64url'),
-  ) as [string, string];
+  const tokenHash = randomBytes(32).toString('base64url');
   await db.insert(calendarAddresses).values({ accountId, tokenHash, madeOn: '2026-10-08' });
-  const madeOn = Temporal.Now.plainDateISO('UTC').toString();
-  const key = { name: 'Kitchen screen', mayMark: false, madeOn };
-  await db.insert(accessKeys).values({ accountId, secretHash, ...key });
+  const secretHash = await giveTestAccessKey(db, accountId);
   return async () =>
     (await db.$count(calendarAddresses, eq(calendarAddresses.tokenHash, tokenHash))) > 0 ||
     (await db.$count(accessKeys, eq(accessKeys.secretHash, secretHash))) > 0;
+}
+
+/** Gives the account an access key (ADR-0025 §2), and returns its secret's hash. */
+export async function giveTestAccessKey(db: Database, accountId: string) {
+  const secretHash = randomBytes(32).toString('base64url');
+  const madeOn = Temporal.Now.plainDateISO('UTC').toString();
+  await db
+    .insert(accessKeys)
+    .values({ accountId, name: 'Kitchen screen', mayMark: false, secretHash, madeOn });
+  return secretHash;
 }
 
 /** The browsers that get a push for the account of `session`, each with the session it is for. */

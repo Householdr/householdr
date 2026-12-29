@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import type { HouseholdCalendar, PlanWeek } from '../schedules/week';
 import {
   defaultPlanTimings,
+  draftChoices,
   duePlanStep,
   nextPlanWeek,
   planTimes,
+  publishChoices,
   weekHasBegun,
   type ScheduledHousehold,
 } from './plan-times';
@@ -53,6 +55,18 @@ describe('nextPlanWeek (ADR-0006 §1–§2)', () => {
       '2026-10-19',
       '2026-10-29',
     ]);
+  });
+});
+
+describe('draftChoices and publishChoices (ADR-0006 §2)', () => {
+  it('offer the defaults, and draft before they publish, whichever two are chosen', () => {
+    expect(draftChoices).toContain(defaultPlanTimings.draft);
+    expect(publishChoices).toContain(defaultPlanTimings.publish);
+    expect(Math.min(...draftChoices)).toBeGreaterThan(Math.max(...publishChoices));
+  });
+
+  it('never draft before the shortest week a change of start day gives has begun (§1)', () => {
+    expect(Math.max(...draftChoices)).toBeLessThanOrEqual(4 * 24);
   });
 });
 
