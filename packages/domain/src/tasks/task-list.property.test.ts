@@ -63,6 +63,13 @@ describe('reading any text (ADR-0051 §6)', () => {
     ['marks', '- '.repeat(50_000)],
     ['a long line', `x${' '.repeat(99_000)}x`],
     ['short lines', 'a\n'.repeat(50_000)],
+    ...['\t', ';', ','].map((separator): [string, string] => [
+      `short lines and one with many ${JSON.stringify(separator)}`,
+      `${'a\n'.repeat(25_000)}${separator.repeat(49_000)}x`,
+    ]),
+    ['as many lines and columns as fit', `${';'.repeat(980)}1\n`.repeat(100)],
+    ['accents of two kinds', `a${'\u0301\u0323'.repeat(49_000)}`],
+    ['one accent, then another', `a${'\u0301'.repeat(49_000)}${'\u0323'.repeat(49_000)}`],
   ])(
     'is done in time with nothing but %s',
     (_, text) => {

@@ -134,9 +134,40 @@ describe('a list with columns (ADR-0051 §2)', () => {
   });
 
   it('names the columns it leaves out, or counts them without a header', () => {
-    expect(leftOut('Task;Who;Minutes;Notes;Points\nMop;Alex;10;;3')).toEqual(['Who', 'Points']);
-    expect(leftOut('Mop\tAlex\t10\nVacuum\tRobin\t20')).toBe(1);
-    expect(leftOut('Mop\nVacuum')).toBe(0);
+    expect(leftOut('Task;Who;Minutes;Notes;Points\nMop;Alex;10;;3')).toEqual({
+      headings: ['Who', 'Points'],
+      others: 0,
+    });
+    expect(leftOut('Mop\tAlex\t10\nVacuum\tRobin\t20')).toEqual({ headings: [], others: 1 });
+    expect(leftOut('Mop\nVacuum')).toEqual({ headings: [], others: 0 });
+    // One without a heading, under a header.
+    expect(leftOut('Task;Who;;Minutes\nMop;Alex;x;10')).toEqual({ headings: ['Who'], others: 1 });
+  });
+
+  it('keeps a decimal comma together without a header', () => {
+    expect(read('Ramen, 1,5 uur\nDweilen, 20 min')).toEqual([
+      { name: 'Ramen', minutes: 90 },
+      { name: 'Dweilen', minutes: 20 },
+    ]);
+    expect(read('Zolder 1,5 uur\nTuin 2,5 uur')).toEqual([
+      { name: 'Zolder 1,5 uur' },
+      { name: 'Tuin 2,5 uur' },
+    ]);
+  });
+
+  it('marks a line with more in it than its header, as what it says moved (§3)', () => {
+    expect(read('taak,duur\nRamen,1,5 uur\nBoven, hal,20\nZolder,"1,5 uur"\nTuin,10,,')).toEqual([
+      { name: 'Ramen', minutes: 1, problem: 'more-cells' },
+      { name: 'Boven', minutes: { said: 'hal' }, problem: 'more-cells' },
+      { name: 'Zolder', minutes: 90 },
+      { name: 'Tuin', minutes: 10 },
+    ]);
+  });
+
+  it('looks at the first 50 columns, and says there are more', () => {
+    const wide = `Task${';'.repeat(60)}Minutes\nMop${';'.repeat(60)}10`;
+    expect(read(wide)).toEqual([{ name: 'Mop' }]);
+    expect(leftOut(wide)).toEqual({ headings: [], others: 1 });
   });
 
   it('keeps a column of numbers in front apart from the names', () => {
@@ -232,17 +263,32 @@ describe('minutes (ADR-0051 §2)', () => {
     ['half uur', 30],
     ['een kwartier', 15],
     ['anderhalf uur', 90],
+    ['1,25 uur', 75],
+    ['0.5 h', 30],
     ['1440', 1440],
   ])('reads “%s”', (said, expected) => {
     expect(minutes(said)).toBe(expected);
   });
 
-  it.each(['10-15 min', '0', '1441', '25 hours', '-5', '~20', 'long', '1e3', '20:00', '5 days'])(
-    'doesn’t guess what “%s” means',
-    (said) => {
-      expect(minutes(said)).toEqual({ said });
-    },
-  );
+  it.each([
+    '10-15 min',
+    '0',
+    '1441',
+    '25 hours',
+    '-5',
+    '~20',
+    'long',
+    '1e3',
+    '20:00',
+    '5 days',
+    '1.30 uur',
+    '1,30 uur',
+    '1,5',
+    '0,5',
+    '2.5 min',
+  ])('doesn’t guess what “%s” means', (said) => {
+    expect(minutes(said)).toEqual({ said });
+  });
 });
 
 describe('what a stranger may have written (ADR-0051 §6)', () => {
@@ -261,6 +307,17 @@ describe('what a stranger may have written (ADR-0051 §6)', () => {
       '👩‍👧 homework',
       'Softener',
       'Wash up',
+    ]);
+  });
+
+  it('takes a name that doesn’t show for none, and keeps characters whole', () => {
+    for (const name of ['\u200d', '\u3164', '\u2063', '\u{e0041}', '\u2800']) {
+      expect(read(`Task;Minutes\n${name};10`)).toEqual([
+        { name: '', minutes: 10, problem: 'no-name' },
+      ]);
+    }
+    expect(read(`Task\tMinutes\nMop\t${'x'.repeat(99)}🧹`)).toEqual([
+      { name: 'Mop', minutes: { said: 'x'.repeat(99) } },
     ]);
   });
 
@@ -287,6 +344,10 @@ describe('what a stranger may have written (ADR-0051 §6)', () => {
     expect(names(lines(100))).toHaveLength(100);
     expect(names(`Task\n${lines(100)}`)).toHaveLength(100);
     expect(names(lines(101))).toBe('too-many');
+    expect(names(`Task\n${lines(101)}`)).toBe('too-many');
+    // Cells of several lines are still one task.
+    const rows = Array.from({ length: 60 }, (_, i) => `"Task ${String(i)}\nhall",10`).join('\n');
+    expect(names(rows)).toHaveLength(60);
   });
 
   it('refuses a list without a task, one that is too long, and what isn’t text', () => {

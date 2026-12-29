@@ -11,6 +11,9 @@ export const taskList = {
   area: 50,
 } as const;
 
+/** The columns that are looked at: any after these are left out. */
+const mostColumns = 50;
+
 /** How often a listed task is done: a simple frequency, or counted from when it was last done. */
 export type ListedRepeat = Frequency | Interval;
 
@@ -28,7 +31,7 @@ export interface ListedTask {
   repeat: Listed<ListedRepeat>;
   minutes: Listed<number>;
   /** Why it can't be added as it stands: only another list puts that right. */
-  problem?: 'no-name' | 'long-name' | 'long-area';
+  problem?: 'no-name' | 'long-name' | 'long-area' | 'more-cells';
 }
 
 export type TaskList =
@@ -36,13 +39,13 @@ export type TaskList =
       ok: true;
       /** In the order of the list. */
       tasks: ListedTask[];
-      /** The headings of the columns that aren't used, or how many there are in a list without them. */
-      leftOut: string[] | number;
+      /** The columns that aren't used: their headings, and how many others there are without one. */
+      leftOut: { headings: string[]; others: number };
     }
   /** It has no task, more than the limit, or isn't text. */
   | { ok: false; error: 'empty' | 'too-large' | 'too-many' | 'unreadable' };
 
-/** The longest text of a cell that is read as how often or as minutes. */
+/** The longest text of a cell that is read as a heading, how often or minutes. */
 const longestValue = 60;
 /** What is shown of a cell that can't be read. */
 const longestSaid = 100;
@@ -57,9 +60,18 @@ const invisible = /[\p{Cc}\u00ad\u061c\u200b\u200e\u200f\u2028-\u202e\u2060\u206
 const space = /\s/g;
 const spaces = / {2,}/g;
 
-/** A cell as plain text on one line. */
-const plain = (cell: string) =>
-  cell.replace(space, ' ').replace(invisible, '').replace(spaces, ' ').trim();
+/** Anything that shows, which joiners and fillers by themselves don't. */
+const visible = /[^\s\p{Cf}\p{Default_Ignorable_Code_Point}\u2800]/u;
+
+/** A cell as plain text on one line, empty when nothing in it shows. */
+const plain = (cell: string) => {
+  const text = cell.replace(space, ' ').replace(invisible, '').replace(spaces, ' ').trim();
+  return visible.test(text) ? text : '';
+};
+
+const halfCharacter = /[\ud800-\udbff]$/;
+/** The start of `text`, not ending halfway a character. */
+const short = (text: string) => text.slice(0, longestSaid).replace(halfCharacter, '');
 
 const accents = /\p{Mn}/gu;
 const endMark = /[.:]$/;
@@ -80,16 +92,21 @@ function unmarked(line: string): string {
   return once === line ? line : once.replace(mark, '');
 }
 
+const digit = /\d/;
+
 /**
  * The cells of `text`, line by line, separated by `separator`, or whole lines without one. A cell in
  * quotes may hold the separator, a line break and, doubled, a quote; quotes that aren't around a whole
- * cell are part of its text.
+ * cell are part of its text. With `decimals`, a comma between two digits doesn't separate.
  */
-function rowsOf(text: string, separator?: string): string[][] {
+function rowsOf(text: string, separator?: string, decimals = false): string[][] {
   const rows: string[][] = [];
   let row: string[] = [];
   let at = 0;
-  const ends = (i: number) => i >= text.length || text[i] === '\n' || text[i] === separator;
+  const separates = (i: number) =>
+    text[i] === separator &&
+    !(decimals && digit.test(text[i - 1] ?? '') && digit.test(text[i + 1] ?? ''));
+  const ends = (i: number) => i >= text.length || text[i] === '\n' || separates(i);
   /** Where the quoted cell that starts at `from` closes, or undefined if it doesn't end there. */
   const closing = (from: number) => {
     let i = from + 1;
@@ -164,6 +181,7 @@ const headingWords = (cell: string) =>
 
 /** Which column `cell` heads, if it is a heading: "Duur (uur)" by its first word if it has to. */
 const columnOf = (cell: string): Column | undefined => {
+  if (plain(cell).length > longestValue) return undefined;
   const heading = headingWords(cell);
   const inBrackets = beforeBracket.exec(words(cell))?.[1]?.trim();
   return columnsByHeading.get(heading) ?? columnsByHeading.get(inBrackets ?? '');
@@ -173,7 +191,8 @@ const columnOf = (cell: string): Column | undefined => {
 type Places = Partial<Record<Column, number>>;
 
 /** The columns that `row` names, if it is a header: one of the name, or two others at least. */
-function headed(row: readonly string[]): Places | undefined {
+function headed(cells: readonly string[]): Places | undefined {
+  const row = cells.slice(0, mostColumns);
   const places: Places = {};
   row.forEach((cell, i) => {
     const column = columnOf(cell);
@@ -193,7 +212,7 @@ function headed(row: readonly string[]): Places | undefined {
 function guessed(rows: readonly string[][]): Places {
   const places: Places = { name: 0 };
   const width = Math.max(0, ...rows.map((row) => row.length));
-  for (let i = 1; i < width; i++) {
+  for (let i = 1; i < Math.min(width, mostColumns); i++) {
     const cells = rows.map((row) => plain(row[i] ?? '')).filter((cell) => cell !== '');
     if (cells.length === 0) continue;
     if (cells.every((cell) => minutesOf(cell) !== undefined)) places.minutes ??= i;
@@ -217,25 +236,36 @@ function tableOf(rows: string[][]): Table {
   return places ? { rows: rest, places, header: first } : { rows, places: guessed(rows) };
 }
 
+/** Whether `rows` are more than the tasks of a list and its header, before anything else is done with them. */
+const tooMany = (rows: readonly string[][]) => rows.length > taskList.tasks + 1;
+
 /**
- * The columns of `text`. A tab always separates them, as it comes from cells that were copied. A
- * semicolon or a comma does when that gives a header, or a column of how often or of minutes: any
- * other is part of a name (ADR-0051 §2).
+ * The columns of `text`, or undefined when it has too many lines. A tab always separates them, as it
+ * comes from cells that were copied. A semicolon or a comma does when that gives a header, or a column of
+ * how often or of minutes: any other is part of a name (ADR-0051 §2). Only under a header does a comma
+ * between two digits separate, as "1,5 uur" is one and a half.
  */
-function tableIn(text: string): Table {
-  if (text.includes('\t')) return tableOf(rowsOf(text, '\t'));
-  for (const separator of [';', ',']) {
-    const rows = rowsOf(text, separator);
-    if (!rows.some((row) => row.length > 1)) continue;
+function tableIn(text: string): Table | undefined {
+  if (text.includes('\t')) {
+    const rows = rowsOf(text, '\t');
+    return tooMany(rows) ? undefined : tableOf(rows);
+  }
+  for (const [separator, decimals] of [[';'], [','], [',', true]] as const) {
+    const rows = rowsOf(text, separator, decimals);
+    if (tooMany(rows) || !rows.some((row) => row.length > 1)) continue;
     const table = tableOf(rows);
     if (table.header) {
       if (table.header.length > 1) return table;
       continue;
     }
     const { repeat, minutes } = table.places;
+    // Without a header, commas are read again with decimals.
+    if (separator === ',' && !decimals) continue;
     if (repeat !== undefined || minutes !== undefined) return table;
   }
-  return tableOf(rowsOf(text));
+  // Has no fewer lines than any of the above, which can have cells of several.
+  const rows = rowsOf(text);
+  return tooMany(rows) ? undefined : tableOf(rows);
 }
 
 /** Small numbers in words, as they stand in front of days, weeks or months. */
@@ -334,9 +364,12 @@ const minutesInWords = new Map([
   ...['anderhalf uur', 'an hour and a half'].map((word): [string, number] => [word, 90]),
 ]);
 
-/** "20", "1,5 uur", "20 min". */
+/**
+ * "20", "1,5 uur", "20 min". Of two decimals only quarters are read, and only after a comma: "1.30 uur"
+ * can be an hour and a half as well as 78 minutes.
+ */
 const amount =
-  /^(\d{1,4}(?:[.,]\d{1,2})?) ?(minutes|minute|mins|min|m|minuten|minuut|hours|hour|hrs|hr|h|uren|uur|u)?$/;
+  /^(\d{1,4}(?:[.,]\d|,[27]5)?) ?(minutes|minute|mins|min|m|minuten|minuut|hours|hour|hrs|hr|h|uren|uur|u)?$/;
 /** "1 h 30", "1u30", "1 hour and 30 minutes", "1:30", and "01:30:00" as Excel writes a time. */
 const hoursAndMinutes =
   /^(\d{1,2}) ?(?:hours|hour|hrs|hr|h|uren|uur|u) ?(?:and |en )?([0-5]?\d) ?(?:minutes|minute|mins|min|m|minuten|minuut)?$/;
@@ -356,7 +389,10 @@ function minutesOf(cell: string, inHours = false): number | undefined {
   if (hours !== undefined && minutes !== undefined) total = Number(hours) * 60 + Number(minutes);
   else if (number !== undefined) {
     const isHours = unit === undefined ? inHours : inHoursUnit.test(unit);
-    total = Math.round(Number(number.replace(',', '.')) * (isHours ? 60 : 1));
+    const count = Number(number.replace(',', '.'));
+    // A part of a minute is more likely part of an hour, without its word.
+    if (isHours) total = Math.round(count * 60);
+    else if (Number.isInteger(count)) total = count;
   }
   return total !== undefined && isTaskDuration(total) ? total : undefined;
 }
@@ -365,7 +401,7 @@ function minutesOf(cell: string, inHours = false): number | undefined {
 function listed<Value>(cell: string, read: (cell: string) => Value | undefined): Listed<Value> {
   if (cell === '') return undefined;
   const value = read(cell);
-  return value === undefined ? { said: cell.slice(0, longestSaid) } : { read: value };
+  return value === undefined ? { said: short(cell) } : { read: value };
 }
 
 const lineBreak = /\r\n?|[\u2028\u2029\u0085\v\f]/g;
@@ -386,7 +422,9 @@ export function readTaskList(text: string): TaskList {
     .replace(lineBreak, '\n')
     .split('\n')
     .map((line) => (emptyLine.test(line) ? '' : unmarked(line)));
-  const { rows, places, header } = tableIn(lines.join('\n'));
+  const table = tableIn(lines.join('\n'));
+  if (!table) return { ok: false, error: 'too-many' };
+  const { rows, places, header } = table;
   if (rows.length === 0) return { ok: false, error: 'empty' };
   if (rows.length > taskList.tasks) return { ok: false, error: 'too-many' };
   const cellOf = (row: readonly string[], column: Column) => {
@@ -402,7 +440,9 @@ export function readTaskList(text: string): TaskList {
     const named = cellOf(row, 'name');
     const name = named === '' && !header ? plain(row.find((cell) => plain(cell)) ?? '') : named;
     const area = cellOf(row, 'area') || undefined;
-    const problem = problemOf(name, area);
+    // Text with a separator in it moved what comes after it to another column.
+    const moved = header && row.slice(header.length).some((cell) => plain(cell) !== '');
+    const problem = moved ? 'more-cells' : problemOf(name, area);
     return {
       name,
       area,
@@ -421,15 +461,21 @@ function problemOf(name: string, area: string | undefined): ListedTask['problem'
   return area !== undefined && area.length > taskList.area ? 'long-area' : undefined;
 }
 
-/** The columns with something in them that aren't used: by their heading, or how many. */
-function unused(rows: readonly string[][], places: Places, header: string[] | undefined) {
+/** The columns with something in them that aren't used. */
+function unused(rows: readonly string[][], places: Places, header: string[] = []) {
   const used = new Set(Object.values(places));
-  const width = Math.max(0, ...rows.map((row) => row.length));
-  const left = Array.from({ length: width }, (_, i) => i).filter(
-    (i) => !used.has(i) && rows.some((row) => plain(row[i] ?? '') !== ''),
-  );
-  if (!header) return left.length;
-  return left.flatMap((i) => plain(header[i] ?? '').slice(0, longestSaid) || []);
+  const filled = new Set<number>();
+  for (const row of rows) {
+    // Cells beyond the header are said with their own row.
+    row.slice(0, header.length || undefined).forEach((cell, i) => {
+      if (!used.has(i) && !filled.has(i) && plain(cell) !== '') filled.add(i);
+    });
+  }
+  const headings = Array.from(filled)
+    .filter((i) => i < mostColumns)
+    .sort((a, b) => a - b)
+    .flatMap((i) => short(plain(header[i] ?? '')) || []);
+  return { headings, others: filled.size - headings.length };
 }
 
 /** `repeat` as the value of a choice: a frequency, or such as `10 days`. */
