@@ -118,7 +118,7 @@ test('it is in the language of the app, and in another once the app was closed',
   account,
 }) => {
   await signIn(page, account, '/');
-  await page.goto('/account');
+  await page.goto('/account/language');
   await ready(page);
   await page.getByLabel('Your language').selectOption({ label: 'Nederlands' });
   await page.getByRole('button', { name: 'Save your language and country' }).click();

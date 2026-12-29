@@ -63,9 +63,9 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page.getByRole('status')).toHaveText(
         `Your e-mail address is now ${newAddress}.`,
       );
-      // The button leaves, so the focus stays on the page, at its heading (UI-7).
+      // The button leaves, so the focus goes to what it did, in the page's header (UI-7, UI-12).
       if (javaScriptEnabled) {
-        await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+        await expect(page.getByRole('status')).toBeFocused();
         await expectAccessible(page, 'the new address in use');
       }
 
@@ -251,7 +251,7 @@ test('the account page links to the e-mail address', async ({
   await forceFlags(context, baseURL, flags);
   await signInWithForm(page, account);
   await page.goto('/account');
-  const change = page.getByRole('link', { name: 'Change your e-mail address' });
+  const change = page.getByRole('link', { name: `E-mail address ${account.email}` });
   await expect(change).toHaveAttribute('href', '/security#email');
   await change.click();
   await expect(page).toHaveURL('/security#email');

@@ -7,9 +7,9 @@ import {
   scheduleValues,
   sentSchedule,
 } from '#lib/task-schedule.js';
-import { rulesInput, rulesValues, sentRules } from '#lib/task-rules.js';
+import { burdenInput, rulesInput, rulesValues, sentRules } from '#lib/task-rules.js';
 import { shownTask } from '#lib/task-shown.js';
-import { windowInput } from '#lib/task-window.js';
+import { sentWindow, windowInput } from '#lib/task-window.js';
 import { areaNameText, byName, changedName, nameOf } from '#lib/template-names.js';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -73,11 +73,7 @@ export const actions = {
       everyUnit: text(form, 'everyUnit'),
       start: text(form, 'start'),
       onMiss: text(form, 'onMiss'),
-      when: text(form, 'when'),
-      fromDay: text(form, 'fromDay'),
-      fromTime: text(form, 'fromTime'),
-      toDay: text(form, 'toDay'),
-      toTime: text(form, 'toTime'),
+      ...sentWindow(form),
       areaId: text(form, 'areaId'),
       sharedWith: text(form, 'sharedWith'),
       ownDates: text(form, 'ownDates'),
@@ -94,7 +90,7 @@ export const actions = {
       name: changedName(form, values.name),
       taskId: params.task,
       duration: Number(values.duration),
-      burden: Number(values.burden),
+      burden: burdenInput(values.burden),
       // Only the fields that were sent: a form without scripts sends both kinds (ADR-0004 §8).
       everyCount: values.everyCount ? Number(values.everyCount) : undefined,
       everyUnit: values.everyUnit || undefined,

@@ -55,8 +55,8 @@ for (const javaScriptEnabled of [true, false]) {
       await accounts.addTask(id, { name: 'Dust', duration: 15, frequency: 'biweekly' });
       await accounts.publishThisWeek(id);
       await signIn(page, account, `/households/${id}`);
-      await page.goto('/account');
-      const section = page.getByRole('region', { name: 'Your calendar' });
+      await page.goto('/account/calendar');
+      const section = page.getByRole('main');
       await expect(section).toContainText('anyone with the address can read them');
       await expect(
         section.getByRole('button', { name: 'I agree, make an address' }),
@@ -101,7 +101,8 @@ for (const javaScriptEnabled of [true, false]) {
         await expectAccessible(page, 'leaving with an address');
         await expectFits(page);
       }
-      await page.getByRole('link', { name: 'Go to your account' }).click();
+      await page.getByRole('link', { name: 'Go to your calendar' }).click();
+      await expect(page).toHaveURL('/account/calendar');
       await expect(field).toHaveCount(0);
 
       await section.getByRole('button', { name: 'End the address' }).click();
@@ -109,7 +110,8 @@ for (const javaScriptEnabled of [true, false]) {
         'The address has ended. You can remove the calendar from your calendar app too.',
       );
       if (javaScriptEnabled) {
-        await expect(section.getByRole('heading', { name: 'Your calendar' })).toBeFocused();
+        // What became of it, in the page's header (UI-12).
+        await expect(section.getByRole('status')).toBeFocused();
       }
       const ended = await fetched(page, address);
       const never = await fetched(page, address.replace(/[\w-]{43}/, 'x'.repeat(43)));
@@ -127,7 +129,7 @@ for (const javaScriptEnabled of [true, false]) {
         const laptop = await deviceOf(browser, 'laptop', flags, { javaScriptEnabled });
         const elsewhere = await laptop.newPage();
         await signIn(elsewhere, account, '/');
-        await elsewhere.goto('/account');
+        await elsewhere.goto('/account/calendar');
         await elsewhere.getByRole('button', { name: 'I agree, make an address' }).click();
         const address = await elsewhere.getByLabel('The address of your calendar').inputValue();
         await signIn(page, account, '/');
@@ -147,7 +149,7 @@ for (const javaScriptEnabled of [true, false]) {
             'An address was made for your Householdr calendar',
           );
           expect(mail).not.toContain('.ics');
-          await page.goto(/Go to your account:\s+(\S+)/.exec(mail)?.[1] ?? '');
+          await page.goto(/Go to your calendar:\s+(\S+)/.exec(mail)?.[1] ?? '');
           await page.getByRole('button', { name: 'End the address' }).click();
           await expect(page.getByText('The address has ended.')).toBeVisible();
         } else {
@@ -168,8 +170,8 @@ for (const javaScriptEnabled of [true, false]) {
       account,
     }) => {
       await signIn(page, account, '/');
-      await page.goto('/account');
-      const section = page.getByRole('region', { name: 'Your calendar' });
+      await page.goto('/account/calendar');
+      const section = page.getByRole('main');
       const make = section.getByRole('button', { name: 'I agree, make an address' });
       await expect(make).toBeVisible();
       await accounts.signedInLongAgo(account.email);
@@ -183,7 +185,8 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(
         page.getByRole('status').filter({ hasText: 'you can make an address' }),
       ).toBeVisible();
-      await page.goto('/account');
+      await page.getByRole('link', { name: 'Back to your calendar' }).first().click();
+      await expect(page).toHaveURL('/account/calendar');
       await make.click();
       await expect(section.getByLabel('The address of your calendar')).toBeVisible();
     });

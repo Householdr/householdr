@@ -367,7 +367,7 @@ describe('editTask (ADR-0001 §2, ADR-0019 §5)', () => {
     expect(await editTask(head, input)).toEqual({
       ok: false,
       error: 'invalid',
-      fields: ['name', 'duration', 'frequency', 'start', 'onMiss'],
+      fields: ['name', 'frequency', 'duration', 'start', 'onMiss'],
     });
   });
 

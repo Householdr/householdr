@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageHeader from '#lib/components/PageHeader.svelte';
   import type { SubmitFunction } from '$app/forms';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
@@ -23,6 +24,7 @@
   import { usePasskeys } from '#lib/hooks/use-passkeys.svelte.js';
   import { dayText } from '#lib/intl.js';
   import { m } from '#lib/paraglide/messages.js';
+  import { trailStart } from '#lib/sections.js';
   import type { PageProps } from './$types';
 
   let { data, form }: PageProps = $props();
@@ -249,11 +251,12 @@
         href: resolve('/security#access-keys'),
         text: m['access-keys.notice-link'](),
       };
-    if (
-      data.confirmFor === 'data-export' ||
-      data.confirmFor === 'calendar-address' ||
-      data.confirmFor === 'delete-account'
-    )
+    if (data.confirmFor === 'calendar-address')
+      return { href: resolve('/account/calendar'), text: m['security.back-to-calendar']() };
+    // With the row of their data open.
+    if (data.confirmFor === 'data-export')
+      return { href: resolve('/account?data'), text: m['security.back-to-account']() };
+    if (data.confirmFor === 'delete-account')
       return { href: resolve('/account'), text: m['security.back-to-account']() };
     return { href: resolve('/'), text: m['notification-settings.back']() };
   });
@@ -277,8 +280,11 @@
   <title>{m['security.page-title']()}</title>
 </svelte:head>
 
-<main class="mx-auto flex w-full max-w-lg flex-col gap-6 px-4 py-12">
-  <h1 class="text-2xl font-semibold">{m['security.title']()}</h1>
+<main class="page">
+  <PageHeader
+    title={m['security.title']()}
+    trail={[trailStart(data.trailFrom), { href: resolve('/account'), text: m['account.title']() }]}
+  />
 
   {#if data.waitDays}
     <!-- What waits after a recovery with a code, before anyone tries (ADR-0030 §2). -->
@@ -358,7 +364,7 @@
 
   <!-- Where confirming it's you can be asked: takes no room while empty, but stays in place to be
        announced (UI-12). -->
-  <p role="status" class="empty:-mb-6">
+  <p role="status" class="empty:-mb-4">
     {confirmedStatus}
   </p>
   {#if confirmedStatus}
@@ -1047,10 +1053,6 @@
       sent={form?.key}
     />
   {/if}
-
-  <a href={resolve('/')} class="flex min-h-11 items-center self-start underline underline-offset-4">
-    {m['notification-settings.back']()}
-  </a>
 
   {#if data.signingOut}
     <!-- A managed account signs out only here, as nobody comes back by themselves with a password

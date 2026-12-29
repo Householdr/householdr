@@ -1,10 +1,13 @@
 <script lang="ts">
+  import Card from '#lib/components/Card.svelte';
+  import PageHeader from '#lib/components/PageHeader.svelte';
   import { resolve } from '$app/paths';
   import InvitationLink from '#lib/components/InvitationLink.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { enhance } from '#lib/enhance.js';
   import { memberLink } from '#lib/invitation-words.js';
   import { m } from '#lib/paraglide/messages.js';
+  import { memberTrail } from '#lib/sections.js';
   import type { PageProps } from './$types';
 
   let { data, form, params }: PageProps = $props();
@@ -32,32 +35,36 @@
   <title>{m['unlink.page-title']({ name: data.name, household: data.household })}</title>
 </svelte:head>
 
-<main class="mx-auto flex w-full max-w-lg flex-col gap-6 px-4 py-12">
-  <h1 class="text-2xl font-semibold wrap-break-word">{m['unlink.title']({ name: data.name })}</h1>
+<main class="page">
+  <PageHeader
+    title={m['unlink.title']({ name: data.name })}
+    trail={memberTrail(params, data.name)}
+  />
 
-  <!-- None for a managed account, which joined through nobody's invitation (ADR-0010 §7). -->
-  {#if data.account.email !== null}
-    <p class="wrap-break-word">
-      {m['household.joined-as']({ name: data.account.name, email: data.account.email })}
-    </p>
-  {/if}
-  <!-- What both do (ADR-0030 §3). -->
-  <p>{m['unlink.stays']({ name: data.name })}</p>
-  <p>{m['unlink.goes']()}</p>
-  {#if told}<p>{told}</p>{/if}
+  <Card>
+    <!-- None for a managed account, which joined through nobody's invitation (ADR-0010 §7). -->
+    {#if data.account.email !== null}
+      <p class="wrap-break-word">
+        {m['household.joined-as']({ name: data.account.name, email: data.account.email })}
+      </p>
+    {/if}
+    <!-- What both do (ADR-0030 §3). -->
+    <p>{m['unlink.stays']({ name: data.name })}</p>
+    <p>{m['unlink.goes']()}</p>
+    {#if told}<p>{told}</p>{/if}
+  </Card>
 
   {#if data.confirm}
     <!-- Both need a recent sign-in (ADR-0010 §6); the security page says so. -->
-    <p>{m['remove.confirm']()}</p>
-    <a
-      href={resolve('/security?confirm=unlink-account')}
-      class="flex min-h-11 items-center self-start underline underline-offset-4"
-    >
-      {m['remove.confirm-link']()}
-    </a>
+    <Card>
+      <p>{m['remove.confirm']()}</p>
+      <Button href={resolve('/security?confirm=unlink-account')} class="wide-on-phone">
+        {m['remove.confirm-link']()}
+      </Button>
+    </Card>
   {:else}
     {#if data.invitable}
-      <section aria-labelledby="again" class="flex flex-col gap-4">
+      <Card as="section" aria-labelledby="again">
         <h2 id="again" class="text-lg font-semibold">{m['unlink.again-title']()}</h2>
         <p>{m['unlink.again']({ name: data.name })}</p>
         <p role="status" class="empty:hidden">{invitationStatus}</p>
@@ -86,10 +93,10 @@
             </form>
           {/if}
         </div>
-      </section>
+      </Card>
     {/if}
 
-    <section aria-labelledby="unlink" class="flex flex-col gap-4">
+    <Card as="section" aria-labelledby="unlink">
       <h2 id="unlink" class="text-lg font-semibold">
         {data.managedChild ? m['unlink.child-title']() : m['unlink.now-title']()}
       </h2>
@@ -99,15 +106,19 @@
           : m['unlink.now']({ name: data.name })}
       </p>
       <form method="POST" action="?/unlink" use:enhance>
-        <Button type="submit" variant="destructive" class="w-full">{m['unlink.submit']()}</Button>
+        <div class="flex flex-wrap gap-2">
+          <Button type="submit" variant="destructive" class="wide-on-phone">
+            {m['unlink.submit']()}
+          </Button>
+          <Button
+            href={resolve('/households/[household]/members/[member]', params)}
+            variant="outline"
+            class="wide-on-phone"
+          >
+            {m['cancel']()}
+          </Button>
+        </div>
       </form>
-    </section>
+    </Card>
   {/if}
-
-  <a
-    href={resolve('/households/[household]/members/[member]', params)}
-    class="flex min-h-11 items-center self-start underline underline-offset-4"
-  >
-    {m['unlink.back']({ name: data.name })}
-  </a>
 </main>

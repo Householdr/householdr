@@ -1,10 +1,14 @@
 <script lang="ts">
+  import calendarDots from '#lib/icons/calendar-dots.js';
+  import Row from '#lib/components/Row.svelte';
+  import PageHeader from '#lib/components/PageHeader.svelte';
   import { resolve } from '$app/paths';
   import CantToday from '#lib/components/CantToday.svelte';
   import Card from '#lib/components/Card.svelte';
   import DaysAway from '#lib/components/DaysAway.svelte';
   import { calendarDays, listOf } from '#lib/intl.js';
   import { m } from '#lib/paraglide/messages.js';
+  import { sectionLink } from '#lib/sections.js';
   import type { PageProps } from './$types';
 
   let { data, form, params }: PageProps = $props();
@@ -104,17 +108,18 @@
   {/if}
 {/snippet}
 
-<main class="mx-auto flex w-full max-w-lg flex-col gap-8 px-4 py-12">
-  <div class="flex flex-col gap-2">
-    <h1 class="text-2xl font-semibold">
-      {data.alone ? m['availability.title-alone']() : m['availability.title']()}
-    </h1>
-    <p>{data.alone ? m['availability.intro-alone']() : m['availability.intro']()}</p>
-    {#if data.draftsBefore.length > 0 && !changed}
+<main class="page">
+  <PageHeader
+    title={data.alone ? m['availability.title-alone']() : m['availability.title']()}
+    trail={[sectionLink('household', params.household)]}
+    intro={data.alone ? m['availability.intro-alone']() : m['availability.intro']()}
+  />
+  {#if data.draftsBefore.length > 0 && !changed}
+    <Card>
       {@render draftsBefore()}
       {@render toPlan()}
-    {/if}
-  </div>
+    </Card>
+  {/if}
 
   {#if data.alone}
     <!-- New dates are their own, so that they are only theirs once someone joins (ADR-0036 §2). -->
@@ -199,17 +204,18 @@
             </p>
           {/if}
           {#if member.mayManage}
-            <a
-              href={resolve('/households/[household]/availability/[member]', {
-                ...params,
-                member: member.id,
-              })}
-              class="flex min-h-11 items-center self-start underline underline-offset-4"
-            >
-              {member.id === data.you
-                ? m['pattern.title-you']()
-                : m['pattern.title']({ name: member.name })}
-            </a>
+            <ul class="rows">
+              <Row
+                href={resolve('/households/[household]/availability/[member]', {
+                  ...params,
+                  member: member.id,
+                })}
+                icon={calendarDots}
+                text={member.id === data.you
+                  ? m['pattern.title-you']()
+                  : m['pattern.title']({ name: member.name })}
+              />
+            </ul>
           {/if}
           <CantToday
             owner={member.id}
@@ -225,11 +231,4 @@
       </Card>
     {/each}
   {/if}
-
-  <a
-    href={resolve('/households/[household]', params)}
-    class="flex min-h-11 items-center self-start underline underline-offset-4"
-  >
-    {m['settings.back']()}
-  </a>
 </main>
