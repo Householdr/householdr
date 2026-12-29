@@ -116,7 +116,6 @@
       <NativeSelect
         id="country"
         name="country"
-        class="w-full"
         required
         bind:value={() => settings.chosen.country, settings.chooseCountry}
         {...problemAttributes('country', 'country-hint')}
@@ -133,7 +132,6 @@
       <NativeSelect
         id="timeZone"
         name="timeZone"
-        class="w-full"
         required
         bind:value={settings.chosen.timeZone}
         {...problemAttributes('timeZone')}
@@ -149,7 +147,6 @@
       <NativeSelect
         id="language"
         name="language"
-        class="w-full"
         required
         value={language}
         {...problemAttributes('language', 'language-hint')}

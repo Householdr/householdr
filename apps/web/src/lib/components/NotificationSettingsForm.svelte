@@ -154,7 +154,6 @@
         <NativeSelect
           id={idOf(category.field)}
           name={category.field}
-          class="w-full"
           required
           value={values[category.field]}
           {...problemAttributes(category.field, `${idOf(category.field)}-who`)}

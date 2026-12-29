@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { cn, type WithElementRef } from '#lib/utils.js';
+  import type { WithElementRef } from '#lib/utils.js';
   import type { HTMLOptionAttributes } from 'svelte/elements';
 
   let {
@@ -13,7 +13,7 @@
 <option
   bind:this={ref}
   data-slot="native-select-option"
-  class={cn('bg-[Canvas] text-[CanvasText]', className)}
+  class={['bg-[Canvas] text-[CanvasText]', className]}
   {...restProps}
 >
   {@render children?.()}

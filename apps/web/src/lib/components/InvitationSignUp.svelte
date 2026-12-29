@@ -123,7 +123,6 @@
       <NativeSelect
         id="language"
         name="language"
-        class="w-full"
         required
         bind:value={fields.language}
         {...problemAttributes('language')}

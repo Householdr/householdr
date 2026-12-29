@@ -65,6 +65,7 @@
       <div class="flex flex-col gap-2">
         <Label for="cant-last-day-{owner}">{m['availability.cant-last-day']()}</Label>
         <NativeSelect
+          class="w-fit"
           id="cant-last-day-{owner}"
           name="lastDay"
           bind:ref={field}

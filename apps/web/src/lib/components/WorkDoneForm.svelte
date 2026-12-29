@@ -37,7 +37,6 @@
     <NativeSelect
       id="choice"
       name="choice"
-      class="w-full"
       required
       aria-describedby="choice-hint"
       choose={m['form.choose']()}
