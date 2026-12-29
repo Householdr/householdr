@@ -592,8 +592,27 @@ export async function tasksOf(tx: Transaction, timeZone: string): Promise<Househ
     })
     .from(tasks)
     .leftJoin(schedules, eq(schedules.id, tasks.scheduleId))
-    // A removed task is never planned again (ADR-0001 §1, clarification).
-    .where(eq(tasks.removed, false));
+    // A removed task is never planned again (ADR-0001 §1, clarification), nor a one-off that is done or
+    // closed as missed, whatever its date is since (ADR-0002 §4, ADR-0006 §3, clarifications).
+    .where(
+      and(
+        eq(tasks.removed, false),
+        or(
+          isNull(tasks.once),
+          notExists(
+            tx
+              .select({ id: occurrences.id })
+              .from(occurrences)
+              .where(
+                and(
+                  eq(occurrences.taskId, tasks.id),
+                  inArray(occurrences.status, ['done', 'missed']),
+                ),
+              ),
+          ),
+        ),
+      ),
+    );
   const lastDone = await lastDoneOf(tx, timeZone);
   const closed = await closedDatesOf(tx);
   return rows.map(({ id, duration, onMiss, everyCount, everyUnit, start, ...stored }) => {
@@ -708,7 +727,15 @@ async function earlierOccurrences(tx: Transaction, week: PlanWeek, timeZone: str
     })
     .from(occurrences)
     .innerJoin(tasks, eq(tasks.id, occurrences.taskId))
-    .where(and(eq(occurrences.status, 'open'), eq(tasks.removed, false), inEarlierPlans));
+    .where(
+      and(
+        eq(occurrences.status, 'open'),
+        eq(tasks.removed, false),
+        // A one-off that got another day since is planned on that (ADR-0006 §3, clarification).
+        or(isNull(tasks.once), eq(tasks.once, occurrences.date)),
+        inEarlierPlans,
+      ),
+    );
   const placed = await tx
     .select({ taskId: occurrences.taskId, date: scheduleDate })
     .from(occurrences)

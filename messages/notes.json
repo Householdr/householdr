@@ -1802,6 +1802,10 @@
     "note": "Shown once the changes to a task are saved.",
     "needsReview": ["nl"]
   },
+  "task.saved-for": {
+    "note": "Shown once a one-off task is saved with another day or deadline. {days} is when it can be done: one date, or a range such as “12 – 18 October 2026”. One of tasks.one-off-yours, -theirs, -nobodys or -later can follow.",
+    "needsReview": ["nl"]
+  },
   "task.failed": {
     "note": "Heading of the error summary when saving a task didn't work: a field was refused, or someone changed the task in the meantime.",
     "needsReview": ["nl"]

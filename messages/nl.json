@@ -605,6 +605,7 @@
   "task.title": "De taak bewerken",
   "task.save": "De taak bewaren",
   "task.saved": "De taak is bewaard.",
+  "task.saved-for": "De taak is bewaard voor {days}.",
   "task.failed": "De taak bewaren is niet gelukt",
   "task.conflict": "Deze taak is net gewijzigd, dus je wijzigingen zijn niet bewaard. Ze staan nog in het formulier: vergelijk ze met de taak zoals die nu is en bewaar opnieuw.",
   "task.current": "De taak nu",

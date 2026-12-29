@@ -222,7 +222,9 @@ describe('editOneOff (ADR-0006 §3, clarification)', () => {
     const h = await plannedHousehold(db);
     const taskId = await added(h.adult);
     const changed = { ...shelf, name: 'Fix the shelves', duration: 45, deadline: '2026-10-25' };
-    expect(await editOneOff(h.adult, { ...changed, taskId, version: 1 })).toEqual({ ok: true });
+    expect(await editOneOff(h.adult, { ...changed, taskId, version: 1 })).toMatchObject({
+      ok: true,
+    });
     expect(await stored(h, taskId)).toMatchObject({
       name: 'Fix the shelves',
       duration: 45,
@@ -234,7 +236,7 @@ describe('editOneOff (ADR-0006 §3, clarification)', () => {
     expect(await stored(h, taskId)).toMatchObject({ version: 2 });
     expect(
       await editOneOff(h.adult, { ...changed, deadline: undefined, taskId, version: 2 }),
-    ).toEqual({ ok: true });
+    ).toMatchObject({ ok: true });
     expect(await stored(h, taskId)).toMatchObject({ deadline: null, version: 3 });
     expect(await logged(h)).toEqual([
       { actor: h.alex, action: 'one-off.added', task: 'Fix the shelf' },
@@ -486,7 +488,7 @@ describe('one-offs in the task list (ADR-0006 §3, clarification)', () => {
     const toDo = { name: 'Fix the shelf', done: false, mayChange: true };
     expect(await listed(h.adult)).toEqual([toDo]);
     const moved = { ...shelf, taskId, version: 1, date: '2026-10-21' };
-    expect(await editOneOff(h.adult, moved)).toEqual({ ok: true });
+    expect(await editOneOff(h.adult, moved)).toMatchObject({ ok: true });
     await draftPlan(h.scheduler, { week: week2 });
     await publishPlan(h.scheduler, { week: week2 });
     expect(await listed(h.adult)).toEqual([toDo]);
@@ -507,7 +509,7 @@ describe('one-offs in the task list (ADR-0006 §3, clarification)', () => {
     const taskId = await skipped(h);
     h.clock.advance({ hours: 7 * 24 });
     const later = { ...shelf, taskId, version: 1, date: week1, deadline: '2026-10-22' };
-    expect(await editOneOff(h.adult, later)).toEqual({ ok: true });
+    expect(await editOneOff(h.adult, later)).toMatchObject({ ok: true });
     expect(await draftPlan(h.scheduler, { week: week2 })).toMatchObject({ planned: true });
     expect((await h.plan(week2))?.rows).toEqual([
       expect.objectContaining({ task: 'Fix the shelf', date: week1, status: 'open' }),
@@ -533,7 +535,7 @@ describe('one-offs in the task list (ADR-0006 §3, clarification)', () => {
       expect(await notPlanned(h)).toEqual([true]);
       h.clock.advance({ hours: 7 * 24 });
       expect(await notPlanned(h)).toEqual([true]);
-      expect(await editOneOff(h.adult, { ...shelf, taskId, version: 1, ...change })).toEqual({
+      expect(await editOneOff(h.adult, { ...shelf, taskId, version: 1, ...change })).toMatchObject({
         ok: true,
       });
       // Before the next plan is made, and once it is.

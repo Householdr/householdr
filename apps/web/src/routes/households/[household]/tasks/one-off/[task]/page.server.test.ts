@@ -93,6 +93,7 @@ describe('changing a one-off task (ADR-0006 §3, clarification)', () => {
     // The test clock reads 10:00 on 8 October 2026 in Brussels.
     expect(await opened({ membership }, taskId)).toEqual({
       household: 'Ash Lane',
+      you: membership.member.id,
       oneOff: { ...shelf, id: taskId, deadline: '', version: 1 },
       dates: { earliest: '2026-10-08', latest: '2027-10-08' },
     });
@@ -101,17 +102,25 @@ describe('changing a one-off task (ADR-0006 §3, clarification)', () => {
   it('saves it, with a deadline or without', async () => {
     const { membership, taskId } = await founded();
     const changed = { ...form, name: 'Fix the shelves', deadline: '2026-10-30' };
-    expect(await saved({ membership }, taskId, changed)).toEqual({ saved: true });
+    // It has no plan yet, as the household is in setup.
+    const place = { in: 'none' };
+    expect(await saved({ membership }, taskId, changed)).toEqual({
+      saved: true,
+      moved: { from: '2026-10-12', to: '2026-10-30', place },
+    });
     expect(await opened({ membership }, taskId)).toMatchObject({
       oneOff: { name: 'Fix the shelves', deadline: '2026-10-30', version: 2 },
     });
-    expect(await saved({ membership }, taskId, { ...changed, version: '2', deadline: '' })).toEqual(
-      {
-        saved: true,
-      },
-    );
+    const back = { ...changed, version: '2', deadline: '' };
+    expect(await saved({ membership }, taskId, back)).toEqual({
+      saved: true,
+      moved: { from: '2026-10-12', to: '2026-10-18', place },
+    });
+    // With the same days, only that it is saved.
+    const renamed = { ...back, version: '3', name: 'Fix the shelf' };
+    expect(await saved({ membership }, taskId, renamed)).toEqual({ saved: true });
     expect(await opened({ membership }, taskId)).toMatchObject({
-      oneOff: { deadline: '', version: 3 },
+      oneOff: { deadline: '', version: 4 },
     });
   });
 

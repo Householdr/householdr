@@ -7,6 +7,7 @@
   import { Button } from '#lib/components/ui/button/index.js';
   import { enhance } from '#lib/enhance.js';
   import { m } from '#lib/paraglide/messages.js';
+  import { oneOffMoved } from '#lib/one-off-added.js';
   import { oneOffFieldId, oneOffProblems } from '#lib/task-words.js';
   import type { PageProps } from './$types';
 
@@ -59,7 +60,13 @@
     {/if}
   {/key}
 
-  <p role="status" class="empty:hidden">{form?.saved ? m['task.saved']() : ''}</p>
+  <p role="status" class="wrap-break-word empty:hidden">
+    {#if form?.moved}
+      {oneOffMoved(form.moved, { you: data.you, alone: data.alone, locale: data.locale })}
+    {:else if form?.saved}
+      {m['task.saved']()}
+    {/if}
+  </p>
 
   <form method="POST" action="?/save" use:enhance={save} class="flex flex-col gap-4">
     <input type="hidden" name="version" value={values.version} />

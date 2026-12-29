@@ -60,7 +60,9 @@ for (const javaScriptEnabled of [true, false]) {
       await page.getByLabel('Can wait until (optional)').fill(deadline);
       await page.getByLabel('What needs doing').fill('Fix the shelves');
       await page.getByRole('button', { name: 'Save the task' }).click();
-      await expect(page.getByRole('status')).toHaveText('The task is saved.');
+      await expect(page.getByRole('status')).toHaveText(
+        /^\s*The task is saved for \d.*\d{4}\.\s*$/,
+      );
       await expect(page.getByLabel('Can wait until (optional)')).toHaveValue(deadline);
       if (javaScriptEnabled) await expectAccessible(page, 'one-off saved');
 

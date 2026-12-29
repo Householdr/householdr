@@ -13,6 +13,8 @@ import type { HouseholdContext } from '../households/context';
 import { backInPlans } from '../plans/back-in-plans';
 import { planNextTime } from '../plans/next-time';
 import { planningOf } from '../plans/planning';
+import { replanOneOff } from '../tasks/place-one-off';
+import { readOneOff } from '../tasks/stored-one-off';
 import { creditedMembers, inPlanWeek, thisPlanWeek } from './completion-week';
 
 /** What undoing sends (CODE-12): the completion, as the member saw it. */
@@ -58,7 +60,11 @@ export async function undoCompletion(
     if (!found) return { ok: false, error: 'not-found' };
     // The occurrence first, as completing locks it, so an undo and a tap wait for each other.
     const [occurrence] = await tx
-      .select({ taskId: occurrences.taskId, date: occurrences.date })
+      .select({
+        taskId: occurrences.taskId,
+        date: occurrences.date,
+        windowEnd: occurrences.windowEnd,
+      })
       .from(occurrences)
       .where(eq(occurrences.id, found.occurrenceId))
       .for('update');
@@ -116,6 +122,12 @@ export async function undoCompletion(
       found.occurrenceId,
       completion.at,
     );
+    // A one-off goes where its date and deadline are now, also in a plan made while it was done
+    // (ADR-0006 §3, clarification).
+    const oneOff = await readOneOff(tx, occurrence.taskId);
+    if (oneOff && !oneOff.done) {
+      await replanOneOff(tx, { householdId, planning, now, actor: actor.id }, oneOff.oneOff);
+    }
     return { ok: true };
   });
 }

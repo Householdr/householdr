@@ -318,7 +318,7 @@ export {
   type TemporaryShareInput,
 } from './shares/temporary-shares';
 export { addArea, listAreas, removeArea, renameArea, type Area } from './tasks/areas';
-export { addOneOff, type OneOffPlace } from './tasks/add-one-off';
+export { addOneOff } from './tasks/add-one-off';
 export { addTask } from './tasks/add-task';
 export { addTemplates } from './tasks/add-templates';
 export { templateCatalogue, type CatalogueGroup } from './tasks/template-catalogue';
@@ -326,6 +326,7 @@ export { calendarTasks, setCalendarDays } from './tasks/calendar-tasks';
 export { datesInFile, sentTitles, setDatesFromFile, type TitledDay } from './tasks/dates-from-file';
 export { datesRunOut } from './tasks/dates-run-out';
 export { editOneOff } from './tasks/edit-one-off';
+export type { OneOffPlace } from './tasks/place-one-off';
 export { editTask } from './tasks/edit-task';
 export { listTasks, type OneOffSummary, type TaskSummary } from './tasks/list-tasks';
 export { type OneOffField } from './tasks/one-off-fields';
