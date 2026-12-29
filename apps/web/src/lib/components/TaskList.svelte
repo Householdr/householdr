@@ -11,21 +11,30 @@
    * The household's tasks, or its one-off tasks (ADR-0049 §4): a table in a wide window, and rows of
    * two lines in a narrow one, where a group's name is a heading. The whole row leads to the task's
    * page. Once the reader can't change one of them, it is a list, in which that one opens in place
-   * with its `details`, as no row of a table can. `when` is the name of that column.
+   * with its `details`, as no row of a table can. `when` is the name of that column. What isn't `shown`
+   * is left out, and changes nothing about how the rest is laid out.
    */
   let {
     title,
     groups,
+    shown,
     when,
     details,
   }: {
     title: string;
     groups: readonly TaskGroup[];
+    shown: (id: string) => boolean;
     when: string;
     /** All about the task with an id. */
     details: Snippet<[string]>;
   } = $props();
 
+  const listed = $derived(
+    groups.flatMap((group) => {
+      const rows = group.rows.filter(({ id }) => shown(id));
+      return rows.length > 0 ? [{ ...group, rows }] : [];
+    }),
+  );
   const linked = $derived(groups.every(({ rows }) => rows.every(({ href }) => href)));
   const asksDue = $derived(groups.some(({ rows }) => rows.some(({ due }) => due)));
   /** The columns of a wide table, the same in each of its rows. */
@@ -62,7 +71,7 @@
           {/if}
         </tr>
       </thead>
-      {#each groups as group (group.id)}
+      {#each listed as group (group.id)}
         <tbody
           role="rowgroup"
           aria-labelledby={group.name ? `${uid}-${group.id}` : undefined}
@@ -124,7 +133,7 @@
   </div>
 {:else}
   <div class="flex flex-col gap-4">
-    {#each groups as group (group.id)}
+    {#each listed as group (group.id)}
       <div class="flex flex-col gap-1">
         {#if group.name}
           <h2 id="{uid}-{group.id}" class="font-semibold">{group.name}</h2>

@@ -1,3 +1,9 @@
+/** The id of the search field. */
+export const searchId = 'search';
+
+/** The id of how many tasks the search finds, where searching leads. */
+export const foundId = 'found';
+
 const marks = /\p{M}/gu;
 const spaces = /\s+/;
 

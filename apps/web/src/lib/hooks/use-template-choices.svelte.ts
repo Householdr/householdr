@@ -5,7 +5,7 @@ import { flushSync, onMount } from 'svelte';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { listOf } from '#lib/intl.js';
 import { m } from '#lib/paraglide/messages.js';
-import { matches } from '#lib/search.js';
+import { foundId, matches, searchId } from '#lib/search.js';
 import { templateName } from '#lib/template-names.js';
 
 /** Why adding from the catalogue didn't go through, from the form action's error code. */
@@ -32,12 +32,6 @@ export const choiceId = (key: TemplateKey) => `template-${key}`;
 
 /** The id of why nothing was added when nothing was ticked, shown above the choices. */
 export const choicesProblemId = 'choices-problem';
-
-/** The id of the search field. */
-export const searchId = 'search';
-
-/** The id of how many tasks the search finds, where searching leads. */
-export const foundId = 'found';
 
 /** What the hook reads of the catalogue's areas, each with its templates. */
 interface Group {

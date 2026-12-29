@@ -543,6 +543,16 @@
   "tasks.yearly": "Every year",
   "tasks.add-catalogue": "From the catalogue",
   "tasks.add-own": "A task of your own",
+  "tasks.search-all": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "1 task.",
+        "countPlural=other": "{count} tasks."
+      }
+    }
+  ],
   "tasks.add-single": "A one-off task",
   "tasks.add-page-title": "Add a task · {household} · Householdr",
   "tasks.add": "Add a task",

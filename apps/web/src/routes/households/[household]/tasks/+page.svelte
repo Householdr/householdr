@@ -8,9 +8,11 @@
   import SetupStep from '#lib/components/SetupStep.svelte';
   import TaskDetails from '#lib/components/TaskDetails.svelte';
   import TaskList from '#lib/components/TaskList.svelte';
+  import TaskSearch from '#lib/components/TaskSearch.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { useTaskList } from '#lib/hooks/use-task-list.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
+  import { foundId } from '#lib/search.js';
   import type { PageProps } from './$types';
 
   let { data, params }: PageProps = $props();
@@ -52,25 +54,40 @@
     <SetupContinue step={4} household={params.household} />
   {/if}
 
-  <Card>
-    {#if data.tasks.length === 0}
-      <p>{m['tasks.none']()}</p>
-    {:else}
-      <TaskList title={m['tasks.title']()} groups={list.groups} when={m['tasks.how-often']()}>
+  {#if list.searchable}
+    <Card>
+      <!-- What is sent goes in the address, so it is still there on the way back from a task. -->
+      <form action="#{foundId}">
+        <TaskSearch bind:search={list.search} found={list.found} />
+      </form>
+    </Card>
+  {/if}
+
+  {#if data.tasks.length === 0}
+    <Card><p>{m['tasks.none']()}</p></Card>
+  {:else if data.tasks.some(({ id }) => list.shown(id))}
+    <Card>
+      <TaskList
+        title={m['tasks.title']()}
+        groups={list.groups}
+        shown={list.shown}
+        when={m['tasks.how-often']()}
+      >
         {#snippet details(id)}
           {@const task = data.tasks.find((each) => each.id === id)}
           {#if task}<TaskDetails {task} alone={data.alone} locale={data.locale} />{/if}
         {/snippet}
       </TaskList>
-    {/if}
-  </Card>
+    </Card>
+  {/if}
 
-  {#if data.oneOffs.length > 0}
+  {#if data.oneOffs.some(({ id }) => list.shown(id))}
     <Card as="section" aria-labelledby="one-offs">
       <h2 id="one-offs" class="text-lg font-semibold">{m['tasks.one-offs']()}</h2>
       <TaskList
         title={m['tasks.one-offs']()}
         groups={list.oneOffs}
+        shown={list.shown}
         when={m['tasks.one-off-date']()}
       >
         {#snippet details(id)}
