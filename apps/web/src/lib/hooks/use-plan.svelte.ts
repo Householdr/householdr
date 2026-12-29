@@ -781,8 +781,7 @@ export function usePlan(
   };
 
   /** Says on the plan that no answer came, so that it isn't known whether it went through. */
-  const noAnswer = (undoes?: string) =>
-    stayOpen(504, offline.waiting ? 'unsure' : 'no-answer', undoes);
+  const noAnswer = (undoes?: string) => stayOpen(504, 'no-answer', undoes);
 
   /**
    * Leaves the plan open when a form ends in an error while tasks marked done still wait: the error
@@ -848,7 +847,10 @@ export function usePlan(
       const undoes = unsureOf?.undoes;
       if (data() !== unsureOf?.plan && !(undoes && showsDone(undoes))) return '';
       const problem = outcome()?.problem;
-      if (problem === 'unsure') return m['plan.unsure']();
+      // Tasks may have waited when it was sent, and be sent since.
+      if (problem === 'unsure' || (problem === 'no-answer' && offline.waiting)) {
+        return m['plan.unsure']();
+      }
       return problem === 'no-answer' ? m['plan.no-answer']() : '';
     },
     /** Whether something in them waits for a head's approval, as far as the reader may know. */
