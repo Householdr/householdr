@@ -9,7 +9,7 @@
   /**
    * A task in words (ADR-0004 §3, §8): how often, how long and what happens if it isn't done;
    * `full`, with its name and its first time too, as its form has them. A "since last done" task
-   * shows how due it is, as a bar from "just done" to "due" and in words, never by the bar alone.
+   * says how due it is (ADR-0049 §4).
    */
   let {
     task,
@@ -48,9 +48,6 @@
     /** The locale values are written in: the page's language, the account's conventions (ADR-0008 §6). */
     locale: string;
   } = $props();
-
-  /** Ties the bar to its label, among the tasks of a list. */
-  const uid = $props.id();
 </script>
 
 <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
@@ -69,11 +66,8 @@
     <dd class="wrap-break-word">{task.linkedTo}</dd>
   {/if}
   {#if task.dueness}
-    <dt id="how-due-{uid}" class="text-muted-foreground">{m['tasks.how-due']()}</dt>
-    <dd class="flex flex-wrap items-center gap-2">
-      <meter aria-labelledby="how-due-{uid}" min={0} max={1} value={task.dueness.progress}></meter>
-      <span>{duenessWords(task.dueness)}</span>
-    </dd>
+    <dt class="text-muted-foreground">{m['tasks.how-due']()}</dt>
+    <dd>{duenessWords(task.dueness)}</dd>
   {/if}
   {#if task.window}
     <dt class="text-muted-foreground">{m['tasks.window']()}</dt>

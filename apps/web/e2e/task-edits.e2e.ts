@@ -12,12 +12,10 @@ test.beforeEach(async ({ context, baseURL }) => {
   await forceFlags(context, baseURL, { 'sign-in': true, onboarding: true });
 });
 
-/** Adds a weekly task of 30 minutes called `name` with the list's form, as a head. */
+/** Adds a weekly task of 30 minutes called `name` on its page, as a head. */
 async function addTask(page: Page, name: string) {
-  // The form for tasks, apart from the one for one-off tasks beside it (ADR-0006 §3).
-  const adding = page.getByRole('region', { name: 'Add a task' });
-  await adding.getByLabel('What needs doing').fill(name);
-  await adding.getByLabel('How long it takes, in minutes').fill('30');
+  await page.getByLabel('What needs doing').fill(name);
+  await page.getByLabel('How long it takes, in minutes').fill('30');
   await page.getByRole('button', { name: 'Add task' }).click();
   await expect(page.getByRole('status')).toHaveText(`${name} is added.`);
 }
@@ -33,14 +31,22 @@ async function headWithTasks(
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   await accounts.addProfile(id, 'Kim');
   await signIn(page, account, `/households/${id}`);
-  await page.goto(`/households/${id}/tasks`);
+  await page.goto(`/households/${id}/tasks/new`);
   for (const name of names) await addTask(page, name);
+  await page.goto(`/households/${id}/tasks`);
   return id;
 }
 
+/** The tasks in the list: its rows with a task in them. */
+const listed = (page: Page) =>
+  page
+    .getByRole('table', { name: 'Tasks' })
+    .getByRole('row')
+    .filter({ has: page.getByRole('link') });
+
 /** Opens the page of task `name` from the list, and gives its address. */
 async function openTask(page: Page, name: string) {
-  await page.getByRole('link', { name: `Edit ${name}` }).click();
+  await page.getByRole('link', { name, exact: true }).click();
   await expect(page).toHaveURL(/\/tasks\/[0-9a-f-]{36}$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Edit the task');
   return page.url();
@@ -82,8 +88,8 @@ for (const javaScriptEnabled of [true, false]) {
 
       await page.getByRole('link', { name: 'Back to the tasks' }).click();
       await expect(page).toHaveURL(`/households/${id}/tasks`);
-      await expect(page.getByRole('list', { name: 'Tasks' }).getByRole('listitem')).toHaveText([
-        /^\s*Hoover the living room\s*How often\s*Every month\s*How long\s*45 minutes\s*If not done\s*It’s dropped: the moment has passed\s*Edit\s*$/,
+      await expect(listed(page)).toHaveText([
+        /^\s*Hoover the living room\s*Every month\s*·\s*45 minutes\s*$/,
       ]);
     });
 
@@ -173,9 +179,7 @@ for (const javaScriptEnabled of [true, false]) {
 
       await expect(page).toHaveURL(`/households/${id}/tasks?task=removed`);
       await expect(page.getByRole('status')).toHaveText('The task is removed.');
-      await expect(page.getByRole('list', { name: 'Tasks' }).getByRole('listitem')).toHaveText([
-        /^\s*Water the plants\s/,
-      ]);
+      await expect(listed(page)).toHaveText([/^\s*Water the plants\s/]);
       if (javaScriptEnabled) await expectAccessible(page, 'removed');
       expect((await page.goto(edit))?.status()).toBe(404);
     });
@@ -228,31 +232,22 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(who.getByLabel('Robin')).toHaveValue('bound');
     });
 
-    test('a head links a task to the next, which the list shows (ADR-0001 §7)', async ({
+    test('a head links a task to the next, which its page shows (ADR-0001 §7)', async ({
       page,
       accounts,
       account,
     }) => {
-      const id = await headWithTasks(
-        page,
-        accounts,
-        account,
-        'Put the bins out',
-        'Bring the bins in',
-      );
+      await headWithTasks(page, accounts, account, 'Put the bins out', 'Bring the bins in');
       await openTask(page, 'Put the bins out');
       await page
         .getByLabel('Whoever does it also does the next')
         .selectOption({ label: 'Bring the bins in' });
       await page.getByRole('button', { name: 'Save the task' }).click();
       await expect(page.getByRole('status')).toHaveText('The task is saved.');
-      await page.goto(`/households/${id}/tasks`);
+      await page.reload();
       await expect(
-        page
-          .getByRole('list', { name: 'Tasks' })
-          .getByRole('listitem')
-          .filter({ has: page.getByRole('link', { name: 'Edit Put the bins out' }) }),
-      ).toContainText('Same person also does Bring the bins in');
+        page.getByLabel('Whoever does it also does the next').locator('option:checked'),
+      ).toHaveText('Bring the bins in');
     });
   });
 }

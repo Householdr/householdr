@@ -33,6 +33,9 @@ export const choiceId = (key: TemplateKey) => `template-${key}`;
 /** The id of why nothing was added when nothing was ticked, shown above the choices. */
 export const choicesProblemId = 'choices-problem';
 
+/** The id of the search field. */
+export const searchId = 'search';
+
 /** The id of how many tasks the search finds, where searching leads. */
 export const foundId = 'found';
 
@@ -232,12 +235,15 @@ export function useTemplateChoices<G extends Group>(
     /**
      * Sends the form once: then, refused, loads the list again, as a page without scripts does, so
      * what the household has meanwhile added is gone from it. A search has been done already, and
-     * only leads to what it found.
+     * only leads to what it found: not from another field, where Enter presses its button too, as
+     * the form's first.
      */
     submit: (({ action, cancel }) => {
       if (action.search.startsWith('?/search')) {
         cancel();
-        document.getElementById(foundId)?.focus();
+        const from = document.activeElement;
+        const elsewhere = from instanceof HTMLInputElement && from.id !== searchId;
+        if (!elsewhere) document.getElementById(foundId)?.focus();
         return;
       }
       busy = true;

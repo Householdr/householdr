@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { calendarDays, dayText, minutesText } from '#lib/intl.js';
+  import { minutesText } from '#lib/intl.js';
   import { m } from '#lib/paraglide/messages.js';
-  import { onMissWords } from '#lib/task-words.js';
+  import { onMissWords, oneOffWhen } from '#lib/task-words.js';
   import type { PlanTask } from '@householdr/domain';
 
   /**
@@ -35,15 +35,7 @@
     <dd class="wrap-break-word">{oneOff.name}</dd>
   {/if}
   <dt class="text-muted-foreground">{m['tasks.one-off-date']()}</dt>
-  <dd>
-    {#if oneOff.notPlanned}
-      {m['tasks.one-off-not-planned']()}
-    {:else if oneOff.deadline}
-      {calendarDays(oneOff.date, oneOff.deadline, locale)}
-    {:else}
-      {m['tasks.one-off-week']({ day: dayText(oneOff.date, locale) })}
-    {/if}
-  </dd>
+  <dd>{oneOffWhen(oneOff, locale)}</dd>
   <dt class="text-muted-foreground">{m['tasks.how-long']()}</dt>
   <dd>{minutesText(oneOff.duration, locale)}</dd>
   {#if !oneOff.notPlanned}

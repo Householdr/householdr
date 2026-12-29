@@ -171,7 +171,7 @@ test.describe('a draft with Robin, a head, and Alex', () => {
   }) => {
     test.skip(isMobile, 'Only a mouse drags.');
     await page.goto(`/households/${id}/tasks`);
-    await page.getByRole('link', { name: 'Edit Vacuum' }).click();
+    await page.getByRole('link', { name: 'Vacuum' }).click();
     await page.getByLabel('Alex', { exact: true }).selectOption('Never theirs');
     await page.getByRole('button', { name: 'Save the task' }).click();
     await expect(page.getByRole('status')).toHaveText('The task is saved.');

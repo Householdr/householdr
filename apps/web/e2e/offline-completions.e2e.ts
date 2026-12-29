@@ -429,7 +429,7 @@ test('a task marked done isn’t asked for in a swap, and why it was refused sta
     ['Vacuum', 'Robin'],
   ] as const) {
     await page.goto(`/households/${id}/tasks`);
-    await page.getByRole('link', { name: `Edit ${task}` }).click();
+    await page.getByRole('link', { name: task, exact: true }).click();
     await page.getByLabel(member, { exact: true }).selectOption('Never theirs');
     await page.getByRole('button', { name: 'Save the task' }).click();
     await expect(page.getByRole('status')).toHaveText('The task is saved.');
