@@ -58,12 +58,12 @@ for (const javaScriptEnabled of [true, false]) {
       // In English with the test accounts' Belgian conventions (ADR-0008 §6). Each bar's value is in
       // words, and a screen reader hears nothing else for it (UI-15).
       await expect(rows('Per week')).toHaveText([
-        new RegExp(`^${nearDays({ first: start, last }, 'en-BE')}\\s*2 hours 35 minutes$`),
+        new RegExp(`^\\s*${nearDays({ first: start, last }, 'en-BE')}\\s*2 hours 35 minutes\\s*$`),
       ]);
-      await expect(rows('Per area')).toHaveText([/^No area\s*2 hours 35 minutes$/]);
+      await expect(rows('Per area')).toHaveText([/^\s*No area\s*2 hours 35 minutes\s*$/]);
       await expect(rows('Tasks that take the most time')).toHaveText([
-        /^Dishes\s*2 hours 20 minutes$/,
-        /^Bins\s*15 minutes$/,
+        /^\s*Dishes\s*2 hours 20 minutes\s*$/,
+        /^\s*Bins\s*15 minutes\s*$/,
       ]);
       await expect(main).toContainText('Over the week above.');
       await expect(main).not.toContainText(/Robin|Alex/);
@@ -86,7 +86,8 @@ test('someone alone sees it in words about themselves (ADR-0036 §2)', async ({
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   await accounts.settleLastWeek(id, { tasks: chores, doneBy: [] });
-  await signIn(page, account, `/households/${id}/insights`);
+  await signIn(page, account, `/households/${id}`);
+  await page.goto(`/households/${id}/insights`);
   const main = page.getByRole('main');
   await expect(main).toContainText('How much time your tasks take.');
   await expect(main).toContainText('2 hours 35 minutes');
