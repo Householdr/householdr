@@ -207,8 +207,12 @@ describe('the e-mails to a child’s guardians (ADR-0014 §2, ADR-0018 §6)', ()
   it('take-over-started: tells the new address when, how to stop it, and whom to write to (ADR-0043 §1, §2)', () => {
     const contact = 'https://example.org/report';
     const day = '2026-10-15';
-    const news = { kind: 'take-over-started', to, link, day, culture: 'en-BE' } as const;
+    const taking = { kind: 'take-over-started', to, link, day, culture: 'en-BE' } as const;
+    const news = { ...taking, guarded: true };
     const { subject, text, html } = written(news, contact);
+    const guardians = 'Your parents or guardians get a message about it';
+    expect(text).toContain(guardians);
+    expect(written({ ...news, guarded: false }).text).not.toContain(guardians);
     expect(subject).toBe('Your Householdr account becomes your own on 15 October 2026');
     expect(text).toContain(`Stop it:\n${link}`);
     expect(html).toContain(`<a href="${contact}">`);
