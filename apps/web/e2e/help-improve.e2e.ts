@@ -24,14 +24,18 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(part).toContainText('This is on.');
       await expect(part).toContainText('Anyone in a household can also ask them to leave it out.');
       if (javaScriptEnabled) await expectAccessible(page, 'help improve, on');
+      // What was typed in the settings above stays (UI-10), which needs JavaScript.
+      const name = page.getByRole('textbox', { name: 'Household name' });
+      if (javaScriptEnabled) await name.fill('Birch Court');
       await part.getByRole('button', { name: 'Switch off' }).click();
       await expect(page.getByRole('status')).toHaveText(
         'Switched off: your household isn’t counted any more.',
       );
       await expect(part).toContainText('This is off');
+      if (javaScriptEnabled) await expect(name).toHaveValue('Birch Court');
       await part.getByRole('button', { name: 'Switch on' }).click();
       await expect(page.getByRole('status')).toHaveText(
-        'Switched on: your household counts from next month.',
+        'Switched on: your household can count from next month.',
       );
       await page.goto(`/households/${id}/activity`);
       await expect(

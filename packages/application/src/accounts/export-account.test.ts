@@ -192,8 +192,8 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
   },
   'public.households': {
     in: 'name',
-    out: 'id country language time_zone week_start_day week_start_change_from week_start_previous_day first_plan_week started_now setup_step closed_at deletion_stopped_at deletion_stood_still last_opened_on warning_queued_on draft_hours publish_hours rebalance version',
-    why: 'the household’s settings, not the person’s, and what decides whether it is inactive, which is shown to nobody',
+    out: 'id country language time_zone week_start_day week_start_change_from week_start_previous_day first_plan_week started_now setup_step closed_at deletion_stopped_at deletion_stood_still last_opened_on warning_queued_on draft_hours publish_hours rebalance helps_improve left_out_of_figures figures_from version',
+    why: 'the household’s settings, not the person’s, and what decides whether it is inactive, and whether the operator counts it in the figures, which are shown to nobody: the last could tell who objected',
   },
   'public.members': {
     in: 'name role birth_date share_percent joined_at left_at shows_name named_head agreed_to_delete corrected_before_start first_round_over needs_approval',

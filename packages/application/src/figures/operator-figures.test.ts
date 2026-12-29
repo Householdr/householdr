@@ -89,11 +89,9 @@ const make = async ({ country = 'BE', started = first, then, before }: Made = {}
   await then?.(h);
   return h;
 };
-const makeAll = async (count: number, made?: Made) => {
-  const all = [];
-  for (let index = 0; index < count; index++) all.push(await make(made));
-  return all;
-};
+/** That many of them, side by side. */
+const makeAll = (count: number, made?: Made) =>
+  Promise.all(Array.from({ length: count }, () => make(made)));
 
 /** The figures of October 2026, made on `day`. */
 const report = async ({ day = '2026-11-05', since = '2026-09-15' } = {}) =>
@@ -154,23 +152,23 @@ describe('the figures of a month (ADR-0052 §3)', () => {
     await madeJobs();
   });
 
-  it('put countries with fewer than 10 households together', async () => {
+  it('name no country with fewer than 10 households', async () => {
     await makeAll(10);
-    await makeAll(6, { country: 'NL' });
-    await makeAll(4, { country: 'FR' });
+    await makeAll(1, { country: 'NL' });
     expect((await figures()).countries).toMatchObject([
       { country: 'BE', active: 10 },
-      { country: null, active: 10 },
+      { country: null, active: null, done: null, minutesPerWeek: null },
     ]);
   });
 
-  it('tell how many are still there in the 8th week after their first', async () => {
+  it.each([
     // Eight weeks before 12 October, in which all of them did something.
-    await makeAll(10, { started: '2026-08-17' });
-    expect((await figures()).stayed).toBe('over 90');
+    ['2026-08-17', 'over 90'],
     // Eight weeks before 19 October, in which nobody did.
-    await makeAll(10, { started: '2026-08-24' });
-    expect((await figures()).stayed).toBe(50);
+    ['2026-08-24', 'under 10'],
+  ])('tell how many are still there in the 8th week after %s', async (started, stayed) => {
+    await makeAll(10, { started });
+    expect((await figures()).stayed).toBe(stayed);
   });
 
   it('count work carried over once, and as not done in its week', async () => {
