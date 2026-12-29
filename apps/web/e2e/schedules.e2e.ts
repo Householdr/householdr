@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { expect, expectAccessible, forceFlags, signIn, test, openSetting } from './fixtures';
 
 // Heads put a task on an advanced schedule of rules and dates, which the list says in words
 // (ADR-0004 §3, clarifications).
@@ -88,6 +88,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page.getByLabel('How often')).toHaveValue('advanced');
       // The advanced editor starts on set times, the day itself from 08:00 to 20:00 (ADR-0004 §4).
       if (javaScriptEnabled) {
+        await openSetting(page, 'When it’s done');
         const times = page.getByRole('group', { name: 'Set times' });
         await expect(times.getByLabel('Starts on')).toHaveValue('0');
         await expect(times.getByLabel('From')).toHaveValue('08:00');

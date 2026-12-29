@@ -319,6 +319,14 @@ export async function openBarMenu(page: Page) {
   return bar;
 }
 
+/** Opens the setting `name` of a task's page, unless it is open (ADR-0049 §4). */
+export async function openSetting(page: Page, name: string) {
+  const setting = page.locator('details').filter({ has: page.getByText(name, { exact: true }) });
+  if (!(await setting.evaluate((row: HTMLDetailsElement) => row.open))) {
+    await setting.locator('summary').click();
+  }
+}
+
 /** Follows the breadcrumb's link `name`, to a page above this one. */
 export const stepUp = (page: Page, name: string) =>
   page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name }).click();
