@@ -1983,6 +1983,58 @@
   "catalogue.intro-choosing": "De taken die bij jullie huis passen, zijn al aangevinkt: vink uit wat jullie huishouden niet doet en vink aan wat ontbreekt. Zodra ze toegevoegd zijn, pas je op de pagina van elke taak aan hoe vaak die moet gebeuren en hoe lang die duurt.",
   "catalogue.intro-choosing-alone": "De taken die bij je huis passen, zijn al aangevinkt: vink uit wat je huishouden niet doet en vink aan wat ontbreekt. Zodra ze toegevoegd zijn, pas je op de pagina van elke taak aan hoe vaak die moet gebeuren en hoe lang die duurt.",
   "catalogue.none-fit": "Geen andere taak in de catalogus past bij deze antwoorden.",
+  "catalogue.search": "Zoek in de taken",
+  "catalogue.search-submit": "Zoeken",
+  "catalogue.all": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "1 taak om uit te kiezen.",
+        "countPlural=other": "{count} taken om uit te kiezen."
+      }
+    }
+  ],
+  "catalogue.matches": [
+    {
+      "declarations": [
+        "input count",
+        "input total",
+        "input search",
+        "local countPlural = count: plural"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "1 van de {total} taken past bij “{search}”.",
+        "countPlural=other": "{count} van de {total} taken passen bij “{search}”."
+      }
+    }
+  ],
+  "catalogue.no-match": "Geen enkele taak in deze lijst past bij “{search}”.",
+  "catalogue.own": "Maak zelf een taak",
+  "catalogue.own-first": "Voeg eerst de taken toe die je hebt aangevinkt: ze blijven niet aangevinkt als je deze pagina verlaat.",
+  "catalogue.column-add": "Toevoegen",
+  "catalogue.column-task": "Taak",
+  "catalogue.ticked": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "1 taak is aangevinkt.",
+        "countPlural=other": "{count} taken zijn aangevinkt."
+      }
+    }
+  ],
+  "catalogue.ticked-hidden": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Eén aangevinkte taak staat nu niet in de lijst. Die wordt ook toegevoegd.",
+        "countPlural=other": "{count} aangevinkte taken staan nu niet in de lijst. Die worden ook toegevoegd."
+      }
+    }
+  ],
   "calendar.page-title": "Ophaaldagen · {household} · Householdr",
   "calendar.title": "Stel de ophaaldagen in",
   "calendar.intro": "Deze taken volgen meestal de kalender van iemand anders, zoals die van de afvalophaling. Neem de dagen van elke taak over uit die kalender. Zolang je dat niet doet, blijft die op het schema dat hier staat.",

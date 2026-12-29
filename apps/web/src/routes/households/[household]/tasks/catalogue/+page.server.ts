@@ -65,22 +65,34 @@ export const load = (async ({ locals, url }) => {
 /** The fields of the days the templates were last done, by template: `lastDone-clean-oven`. */
 const lastDoneField = 'lastDone-';
 
+/** What the page's form holds: the ticked templates, and the days typed next to any. */
+function filledIn(form: FormData) {
+  const chosen = form.getAll('template').filter((value) => typeof value === 'string');
+  // Every day typed, ticked or not, so that none is lost if the form shows again (UI-10).
+  const lastDone: Record<string, string> = Object.fromEntries(
+    [...form]
+      .filter(([field, value]) => field.startsWith(lastDoneField) && value !== '')
+      .flatMap(([field, value]) =>
+        typeof value === 'string' ? [[field.slice(lastDoneField.length), value]] : [],
+      ),
+  );
+  return { chosen, lastDone };
+}
+
 export const actions = {
+  // Searches the list without scripts (CODE-13): the page shows what matches, with all that was
+  // ticked and typed still in it. With scripts, the page does so itself while someone types.
+  search: async ({ request }) => {
+    const form = await request.formData();
+    const search = form.get('search');
+    return { search: typeof search === 'string' ? search : '', ...filledIn(form) };
+  },
   // Adds copies of the ticked templates, each counted from the day typed next to it, if any
   // (ADR-0004 §8, ADR-0007 §2, §6), then leads to setup's step 5 if one of them needs it, or else
   // to the task list; either says how many it added.
   add: async ({ locals, request, params }) => {
     const context = await householdContext(locals);
-    const form = await request.formData();
-    const chosen = form.getAll('template').filter((value) => typeof value === 'string');
-    // Every day typed, ticked or not, so that none is lost if the form shows again (UI-10).
-    const lastDone: Record<string, string> = Object.fromEntries(
-      [...form]
-        .filter(([field, value]) => field.startsWith(lastDoneField) && value !== '')
-        .flatMap(([field, value]) =>
-          typeof value === 'string' ? [[field.slice(lastDoneField.length), value]] : [],
-        ),
-    );
+    const { chosen, lastDone } = filledIn(await request.formData());
     const result = await addTemplates(context, {
       areaNames: catalogueAreaNames(),
       // An empty day: nobody knows when it was last done (ADR-0004 §8).

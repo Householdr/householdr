@@ -233,6 +233,33 @@ describe('the catalogue page (ADR-0007 §2 step 4, §6)', () => {
     });
   });
 
+  it('searches without scripts, and loses nothing ticked or typed (CODE-13, UI-10)', async () => {
+    const membership = await founded();
+    const body = new FormData();
+    for (const [name, value] of [
+      ['search', 'oven'],
+      ['template', 'cook-dinner'],
+      ['template', 'dust'],
+      ['lastDone-dust', '2026-10-01'],
+      ['lastDone-clean-oven', ''],
+    ] as const) {
+      body.append(name, value);
+    }
+    const request = new Request('https://householdr.example.org/', { method: 'POST', body });
+    const locals = { membership };
+    expect(
+      await actions.search({ locals, request } as unknown as Parameters<typeof actions.search>[0]),
+    ).toEqual({
+      search: 'oven',
+      chosen: ['cook-dinner', 'dust'],
+      lastDone: { dust: '2026-10-01' },
+    });
+    // It adds nothing: all of it is still offered.
+    const page = await shown(locals);
+    const listed = page.areas.flatMap(({ templates }) => templates.map(({ key }) => key));
+    expect(listed).toContain('cook-dinner');
+  });
+
   it('matches the catalogue’s areas by the household’s language, not the head’s (ADR-0007 §6, clarification)', async () => {
     const membership = await founded();
     const locals = { membership };
