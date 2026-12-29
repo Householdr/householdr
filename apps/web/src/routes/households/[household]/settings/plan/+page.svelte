@@ -81,7 +81,6 @@
         <NativeSelect
           id={field}
           name={field}
-          class="w-full"
           required
           value={String(values[field] ?? '')}
           aria-invalid={isRefused || undefined}

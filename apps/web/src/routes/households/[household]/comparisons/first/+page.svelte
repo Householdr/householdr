@@ -56,7 +56,7 @@
       {m['first-round.done-title']()}
     </h2>
     <p>{m['first-round.done']()}</p>
-    <Button href={resolve('/households/[household]', params)} class="w-full wrap-break-word">
+    <Button href={resolve('/households/[household]', params)} class="w-full wrap-break-word!">
       {m['comparisons.back']({ household: data.household })}
     </Button>
     <a

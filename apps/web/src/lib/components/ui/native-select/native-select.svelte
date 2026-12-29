@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { cn, type WithElementRef } from '#lib/utils.js';
+  import type { WithElementRef } from '#lib/utils.js';
   import NativeSelectOption from './native-select-option.svelte';
   import type { Attachment } from 'svelte/attachments';
   import type { HTMLSelectAttributes } from 'svelte/elements';
@@ -41,7 +41,7 @@
 <!-- Adapted from shadcn-svelte (UI-3): the browser's own arrow rather than an icon, 44 px high
      (UI-8), logical padding (UI-17), the input's text size and focus ring, and no smaller size. -->
 <div
-  class={cn('group/native-select relative w-fit has-[select:disabled]:opacity-50', className)}
+  class={['group/native-select relative w-full has-[select:disabled]:opacity-50', className]}
   data-slot="native-select-wrapper"
 >
   <select

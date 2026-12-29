@@ -153,7 +153,7 @@
     min={taskDuration.min}
     max={taskDuration.max}
     step={1}
-    class="w-32"
+    class="w-32!"
     value={values.duration}
     {...described('duration')}
   />
@@ -175,7 +175,7 @@
       min={taskBaseline.min}
       max={taskBaseline.max}
       step={taskBaseline.step}
-      class="w-32"
+      class="w-32!"
       value={values.burden}
       {...described('burden', 'burden-hint')}
     />
@@ -186,13 +186,7 @@
 {#if areas.length > 0}
   <div class="flex flex-col gap-2">
     <Label for="area">{m['tasks.area']()}</Label>
-    <NativeSelect
-      id="area"
-      name="areaId"
-      class="w-full"
-      value={values.areaId}
-      {...described('area')}
-    >
+    <NativeSelect id="area" name="areaId" value={values.areaId} {...described('area')}>
       <NativeSelectOption value="">{m['tasks.no-area']()}</NativeSelectOption>
       {#each areas as area (area.id)}
         <NativeSelectOption value={area.id}>{area.name}</NativeSelectOption>
@@ -206,7 +200,6 @@
   <NativeSelect
     id="frequency"
     name="frequency"
-    class="w-full"
     required
     value={values.frequency}
     bind:ref={select}
@@ -225,7 +218,6 @@
   <NativeSelect
     id="sharedWith"
     name="sharedWith"
-    class="w-full"
     disabled={repeat.running && !repeat.sharing}
     required={repeat.running}
     value={values.sharedWith}
@@ -275,7 +267,7 @@
         min={1}
         max={taskInterval.days}
         step={1}
-        class="w-24"
+        class="w-24!"
         value={values.everyCount}
         {...described('everyCount')}
       />
@@ -283,6 +275,7 @@
     <div class="flex flex-col gap-2">
       <Label for="everyUnit">{m['tasks.every-unit']()}</Label>
       <NativeSelect
+        class="w-fit!"
         id="everyUnit"
         name="everyUnit"
         required={repeat.running}
@@ -308,7 +301,7 @@
     required
     min={starts.earliest}
     max={starts.latest}
-    class="w-fit"
+    class="w-fit!"
     value={values.start}
     {...described('start', 'start-hint')}
   />
@@ -388,6 +381,7 @@
           {row.edge === 'from' ? m['tasks.window-from-day']() : m['tasks.window-to-day']()}
         </Label>
         <NativeSelect
+          class="w-fit!"
           id={row.edge === 'from' ? 'window' : row.day}
           name={row.day}
           required={repeat.running}
@@ -408,7 +402,7 @@
           name={row.time}
           type="time"
           required={repeat.running}
-          class="w-fit"
+          class="w-fit!"
           value={values[row.time]}
           aria-invalid={invalid.includes('window') || undefined}
         />

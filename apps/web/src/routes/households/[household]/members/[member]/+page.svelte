@@ -185,7 +185,7 @@
       type="submit"
       name={data.guarded ? 'ask' : undefined}
       value={data.guarded ? 'yes' : undefined}
-      class="h-auto min-h-11 w-full"
+      class="w-full"
     >
       <span class="min-w-0 whitespace-normal">
         {data.guarded ? m['guardian-requests.ask']() : m['profile.save']()}

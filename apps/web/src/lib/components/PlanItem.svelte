@@ -362,7 +362,7 @@
             id="{key}-move-anyway"
             type="submit"
             variant="outline"
-            class="h-auto min-h-11 w-full wrap-anywhere whitespace-normal"
+            class="w-full"
             aria-label={warning.label}
             aria-describedby="{key}-move-warning"
           >
@@ -423,13 +423,7 @@
         <input type="hidden" name="from" value={swap.from} />
         <div class="flex flex-col gap-2">
           <Label for="{key}-swap-choice">{m['plan.swap-with']()}</Label>
-          <NativeSelect
-            id="{key}-swap-choice"
-            name="choice"
-            class="w-full"
-            required
-            choose={m['form.choose']()}
-          >
+          <NativeSelect id="{key}-swap-choice" name="choice" required choose={m['form.choose']()}>
             {#each swap.members as member (member.id)}
               <optgroup label={member.name}>
                 {#each member.choices as choice (choice.value)}

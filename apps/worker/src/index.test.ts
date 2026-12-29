@@ -10,7 +10,7 @@ import {
   testSignInContext,
   waitingAccountEmail,
 } from '@householdr/auth/testing';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
 import { startWorker, workQueues } from './index';
 
 // The worker as its container starts it, on a real database (ADR-0008 §13, TEST-11).
@@ -27,6 +27,7 @@ afterEach(() => {
 
 it('logs a connection that breaks, and stops as usual (CODE-3)', async () => {
   const { url, close } = await serverDatabase();
+  onTestFinished(close);
   const name = crypto.randomUUID();
   let found = () => {};
   const lost = new Promise<void>((resolve) => (found = resolve));
@@ -55,12 +56,12 @@ it('logs a connection that breaks, and stops as usual (CODE-3)', async () => {
   } finally {
     unused.release(true);
     await stop();
-    await close();
   }
 });
 
 it('lets go of its flags as it stops, or its process would never end (ADR-0015 §3)', async () => {
   const { url, close } = await serverDatabase();
+  onTestFinished(close);
   let opened = () => {};
   let ended = () => {};
   const streaming = new Promise<void>((resolve) => (opened = resolve));
@@ -95,7 +96,6 @@ it('lets go of its flags as it stops, or its process would never end (ADR-0015 �
   } finally {
     flipt.closeAllConnections();
     flipt.close();
-    await close();
   }
 });
 
@@ -104,6 +104,7 @@ it.each([
   ['goes on without encryption only where a setting says so', 'false', 'MAIL'],
 ])('sending an e-mail %s (.env.example)', async (_, requireTls, next) => {
   const { context, url, close } = await testSignInContext();
+  onTestFinished(close);
   // A mail server that doesn't offer TLS, and hangs up after the first command that isn't a greeting.
   let asked: (command: string) => void = () => {};
   const command = new Promise<string>((resolve) => (asked = resolve));
@@ -141,12 +142,12 @@ it.each([
   } finally {
     await stop();
     await new Promise((resolve) => server.close(resolve));
-    await close();
   }
 });
 
 it('logs an error of the queue (CODE-3)', async () => {
   const { context, close } = await testSignInContext();
+  onTestFinished(close);
   const queue = await workQueues({
     ...context,
     mailer: recordingMailer(),
@@ -173,6 +174,5 @@ it('logs an error of the queue (CODE-3)', async () => {
   } finally {
     query.mockRestore();
     await queue.stop();
-    await close();
   }
 });

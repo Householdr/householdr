@@ -18,6 +18,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { workQueues } from './index';
 import { deliverMorningEmail, morningEmail } from './morning-emails';
 import { templateName } from './template-names';
+import { linksIn, tracks } from './testing';
 
 // A member's morning e-mail, from the tick to the mailer (ADR-0014 §5–§7, clarifications), on a
 // real database and queue (TEST-11), behind its flag (CODE-20). Invented households and addresses
@@ -124,14 +125,15 @@ describe('morningEmail (ADR-0014 §5–§6, clarifications)', () => {
 
   it('has an accessible HTML part with a list, and nothing that tracks', () => {
     const { html } = morningEmail(prepared, 'h-1', origin);
-    expect(html).toContain('<html lang="en">');
-    expect(html).toContain(
-      '<ul><li>The draft plan for 12–18 October 2026 is ready for you to check.</li><li>Your plan for 12–18 October 2026 is published.</li></ul>',
+    expect(html).toContain('<html lang="en"');
+    expect(html).toMatch(
+      /<ul[^>]*><li[^>]*>The draft plan for 12–18 October 2026 is ready for you to check\.<\/li><li[^>]*>Your plan for 12–18 October 2026 is published\.<\/li><\/ul>/,
     );
-    expect(html).toContain(
-      `<a href="${origin}/households/h-1/notifications">See your notifications from this household</a>`,
-    );
-    expect(html).not.toMatch(/<img|<script|style=/);
+    expect(linksIn(html)).toContainEqual({
+      text: 'See your notifications from this household',
+      link: `${origin}/households/h-1/notifications`,
+    });
+    expect(html).not.toMatch(tracks);
   });
 
   it('writes the household’s name as plain text, cut to 50 characters (ADR-0017 §5)', () => {
@@ -234,7 +236,7 @@ describe('morningEmail (ADR-0014 §5–§6, clarifications)', () => {
     expect(
       text.startsWith(`Your tasks at set times in Ash Lane:\n\n- ${line}\n\nNew for you`),
     ).toBe(true);
-    expect(html).toContain('<li>&lt;i&gt;Cook&lt;/i&gt;');
+    expect(html).toMatch(/<li[^>]*>&lt;i&gt;Cook&lt;\/i&gt;/);
     expect(html).not.toContain('<i>');
     // With nothing else new, it says nothing of it.
     const alone = { ...prepared, reminders: [cook], notifications: [] };
@@ -339,7 +341,7 @@ describe('morningEmail (ADR-0014 §5–§6, clarifications)', () => {
       `- Je aanbod van “${name}” geldt niet meer.`,
       '- Het profiel van een voormalig lid is gewijzigd.',
     ]);
-    expect(html).toContain('<html lang="nl">');
+    expect(html).toContain('<html lang="nl"');
   });
 
   it('names the day of a window within one day once, and both of one over two days', () => {

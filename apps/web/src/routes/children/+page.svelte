@@ -77,7 +77,7 @@
             type="submit"
             variant="outline"
             aria-describedby="taking-over-{id} report-{id}"
-            class="h-auto min-h-11 self-start whitespace-normal"
+            class="self-start"
           >
             {m['children.report']()}
           </Button>

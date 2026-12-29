@@ -141,7 +141,7 @@
           max={data.max}
           step={1}
           required
-          class="w-28"
+          class="w-28!"
           value={form?.values.points ?? ''}
           aria-invalid={problemOf('points') ? true : undefined}
           aria-describedby={problemOf('points')

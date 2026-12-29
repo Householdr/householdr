@@ -109,6 +109,10 @@ export async function testDatabase({ migrated = true } = {}) {
     /** Where to connect as the owner, which runs the migrations. */
     ownerUrl: ownerConnection.url,
     disconnect,
+    /**
+     * Drops the database. In a hook, not in a test's body: PostgreSQL first writes everything on its
+     * server to disk, which can take longer than a test may last while other files run.
+     */
     close: async () => {
       await disconnect();
       const cleanup = new pg.Client({ connectionString: url });

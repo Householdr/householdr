@@ -9,7 +9,8 @@
   types, used directly or underneath a component. Build a custom widget only where the platform falls
   short.
 - **UI-3 — Components from shadcn-svelte**, copied into the repository and adapted; reviewed against
-  these rules when adopted, not assumed compliant.
+  these rules when adopted, not assumed compliant. A class given to one stands beside its own: one
+  that replaces its own is important (`w-24!`).
 - **UI-4 — Phosphor icons support text.** Imported per icon; decorative next to text (`aria-hidden`);
   an icon-only button has an accessible name and a tooltip.
 - **UI-5 — ARIA only when no native element expresses the meaning.**

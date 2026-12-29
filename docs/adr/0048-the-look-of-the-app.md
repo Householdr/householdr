@@ -26,7 +26,7 @@ found it bare and missed where they were.
   theme. In a contrast theme it takes the colour of the text.
 - **Navy is the primary colour and teal the secondary**, both from the logo; in the dark theme a light
   teal is the primary. Links have a darker teal, as the logo's is too light for text. Red is only for
-  what destroys something. Colour is never the only signal (UI-9).
+  what destroys something and for what went wrong. Colour is never the only signal (UI-9).
 - The colours are the values of the design tokens. Every pair meets the contrast of
   [ADR-0011](0011-accessibility-and-responsive-baseline.md) §4 in every theme, on the page and on a
   card.
