@@ -29,6 +29,8 @@ interface ItemData {
   date: string;
   /** Whether any day of its week will do, so that its date says nothing (ADR-0004 §4). */
   anyDay: boolean;
+  /** Whether it is for today: its date, or at set times a part of them (ADR-0014 §2). */
+  forToday: boolean;
   /** Whether its time is over while it is open, as far as the reader may know (ADR-0006 §5). */
   over: boolean;
   /** For a task at set times: its window, as epoch milliseconds, which everyone sees. */
@@ -138,8 +140,8 @@ export interface ShownItem {
   day: string;
   /** Whether `day` says "any day" of the week rather than naming one. */
   anyDay: boolean;
-  /** Whether that day is today, which it then says beside it. */
-  isToday: boolean;
+  /** Whether it is for today, which it says beside its times, or else its day. */
+  forToday: boolean;
   /** That its time is over, while it is open and the reader may know it. */
   over: string | null;
   /** For a task at set times: when its window opens and closes, as a weekday and a time. */
@@ -313,8 +315,6 @@ const causes: Record<UnassignedCause, () => string> = {
 export function usePlan(
   data: () => {
     timeZone: string;
-    /** The day it is in the household, `YYYY-MM-DD`. */
-    today: string;
     locale: string;
     you: string;
     /** Whether it is a household of one, with nobody to divide with (ADR-0036 §2). */
@@ -436,7 +436,7 @@ export function usePlan(
         date: row.date,
         day,
         anyDay: row.anyDay,
-        isToday: !row.anyDay && row.date === data().today,
+        forToday: row.forToday,
         over: row.over && !kept ? m['plan.over']() : null,
         times: row.window && {
           from: dayTime(row.window.start, timeZone, locale),

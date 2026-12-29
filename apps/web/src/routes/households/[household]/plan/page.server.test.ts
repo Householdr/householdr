@@ -131,7 +131,6 @@ describe('a household’s plan page (ADR-0006 §2)', () => {
       timeZone: 'Europe/Brussels',
       // From 10:00 to midnight.
       nextDayIn: 14 * 3_600_000,
-      today: '2026-10-08',
       thisWeek: null,
       nextWeek: {
         start: '2026-10-12',
@@ -152,6 +151,7 @@ describe('a household’s plan page (ADR-0006 §2)', () => {
                 task: 'Vacuum',
                 date: '2026-10-14',
                 anyDay: true,
+                forToday: false,
                 over: false,
                 // A draft is never done from (ADR-0006 §4).
                 completable: false,

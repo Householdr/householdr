@@ -36,26 +36,30 @@ export async function ownDaysIn(tx: Transaction, week: PlanWeek, timeZone: strin
 }
 
 /**
- * Whether an occurrence of the plan of `week`, not at set times, can be done any day of it: carried
- * over from an earlier week, or open all of this one (ADR-0004 §4) and not for days of its own, which
- * `daysOf` gives (ADR-0038 §1).
+ * Whether an occurrence of the plan of `week` can be done any day of it: open all of it (ADR-0004 §4),
+ * as one at set times is too once carried over (ADR-0002 §2, clarification), and not for days of its
+ * own, which `daysOf` gives (ADR-0038 §1).
  */
 export function isForAnyDay(
-  {
-    task,
-    date,
-    windowStart,
-    windowEnd,
-  }: { task: string; date: string; windowStart: Date; windowEnd: Date },
+  occurrence: {
+    task: string;
+    date: string;
+    timing: 'fixed' | 'flexible' | 'floating';
+    windowStart: Date;
+    windowEnd: Date;
+  },
   week: PlanWeek,
   timeZone: string,
   daysOf: Awaited<ReturnType<typeof ownDaysIn>>,
 ) {
+  const { task, date, timing, windowStart, windowEnd } = occurrence;
   const midnight = (day: Temporal.PlainDate) => day.toZonedDateTime({ timeZone }).epochMilliseconds;
+  const allWeek =
+    windowStart.getTime() <= midnight(week.start) && windowEnd.getTime() >= midnight(week.end);
+  if (timing === 'fixed') return allWeek;
+  // Its own date, in a week gone by, says nothing.
   return (
     date < week.start.toString() ||
-    (windowStart.getTime() <= midnight(week.start) &&
-      windowEnd.getTime() >= midnight(week.end) &&
-      !daysOf({ task, date: Temporal.PlainDate.from(date) }))
+    (allWeek && !daysOf({ task, date: Temporal.PlainDate.from(date) }))
   );
 }

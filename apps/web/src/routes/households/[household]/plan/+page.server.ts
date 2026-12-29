@@ -76,6 +76,7 @@ const weekData = (plan: WeekPlan | null, approval: boolean) => {
     task: nameOf(i.task),
     date: i.date.toString(),
     anyDay: i.anyDay,
+    forToday: i.forToday,
     over: i.over,
     // A task at set times shows its window, as epoch milliseconds (ADR-0004 §4, ADR-0018 §3).
     window:
@@ -127,7 +128,6 @@ export const load = (async ({ locals }) => {
   return {
     household: result.household,
     timeZone: result.timeZone,
-    today: result.today.toString(),
     // How long, as the device's own clock may be wrong.
     nextDayIn: result.nextDay.epochMilliseconds - context.clock.now().epochMilliseconds,
     thisWeek: weekData(result.thisWeek, approval),

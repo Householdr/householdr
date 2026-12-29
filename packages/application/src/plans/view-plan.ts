@@ -13,6 +13,7 @@ import {
 } from '@householdr/db';
 import {
   can,
+  overviewOf,
   pastDay,
   planTimes,
   planWeek,
@@ -81,6 +82,11 @@ export interface PlanItem {
    * times and for no days of its own (ADR-0004 §4, ADR-0038 §1), or carried over (ADR-0002 §2).
    */
   anyDay: boolean;
+  /**
+   * Whether it is for today, as the daily overview counts it (ADR-0014 §2): at set times that have a
+   * part in it, or dated today. Never one for any day.
+   */
+  forToday: boolean;
   /**
    * Whether it is still open though its time is over. Of a task someone has, only at set times, and
    * only for them, or for a head who acts for them: a miss is told to nobody else (ADR-0006 §5). Of
@@ -184,8 +190,7 @@ type ViewPlanResult =
       timeZone: string;
       /** When the household's next day begins, and with it a week at times: this is older then. */
       nextDay: Temporal.ZonedDateTime;
-      /** The day it is in the household. */
-      today: Temporal.PlainDate;
+
       /** The plans of this plan week and the next that the member viewing may see. */
       thisWeek: WeekPlan | null;
       nextWeek: WeekPlan | null;
@@ -370,18 +375,19 @@ export async function viewPlan(context: HouseholdContext): Promise<ViewPlanResul
       daysOf.set(plan.id, await ownDaysIn(tx, weekOf(plan), timeZone));
     }
     const now = context.clock.now();
-    /** When `row` can be done in `plan`: any day of it, and whether that is over. */
+    /** When `row` can be done in `plan`: any day of it, today, or no more. */
     const timeOf = (row: (typeof items)[number], plan: (typeof visible)[number]) => {
       const week = weekOf(plan);
       const own = daysOf.get(plan.id) ?? (() => undefined);
       const fixed = row.timing === 'fixed';
-      // At set times but carried over, it has all of the week too (ADR-0002 §2, clarification).
-      const allWeek =
-        zoned(row.windowStart).equals(week.start.toZonedDateTime({ timeZone })) &&
-        zoned(row.windowEnd).equals(week.end.toZonedDateTime({ timeZone }));
-      const anyDay = fixed ? allWeek : isForAnyDay(row, week, timeZone, own);
-      const days = own({ task: row.task, date: Temporal.PlainDate.from(row.date) });
-      const end = (days?.end ?? zoned(row.windowEnd)).toInstant();
+      const anyDay = isForAnyDay(row, week, timeZone, own);
+      const date = Temporal.PlainDate.from(row.date);
+      const window = {
+        start: zoned(row.windowStart).toInstant(),
+        end: zoned(row.windowEnd).toInstant(),
+      };
+      const end = own({ task: row.task, date })?.end.toInstant() ?? window.end;
+      const counted = { id: row.id, date, setTimes: fixed ? window : null };
       const member = row.memberId ?? only;
       const mayKnow =
         member === undefined ||
@@ -390,6 +396,7 @@ export async function viewPlan(context: HouseholdContext): Promise<ViewPlanResul
             can(context.member, { action: 'swaps.act', member: asMember(member) })));
       return {
         anyDay,
+        forToday: !anyDay && overviewOf([counted], today, { timeZone, away: [] }).length > 0,
         over: row.status === 'open' && mayKnow && Temporal.Instant.compare(end, now) <= 0,
       };
     };
@@ -505,7 +512,6 @@ export async function viewPlan(context: HouseholdContext): Promise<ViewPlanResul
       ok: true as const,
       household: household.name,
       timeZone,
-      today,
       nextDay: today.add({ days: 1 }).toZonedDateTime({ timeZone }),
       thisWeek: weekPlan(current.start),
       nextWeek: weekPlan(next.start),

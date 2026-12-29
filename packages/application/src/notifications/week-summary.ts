@@ -19,7 +19,7 @@ import { quietHoursOf } from './preferences';
 
 /**
  * A member's task in a week's summary: at set times, with its window as the plan has it; otherwise
- * with its day, or none if it can be done any day of that week, as the plan's page says.
+ * with its day; or without one if it can be done any day of that week, as the plan's page says.
  */
 export type SummarisedTask = { task: TaskName } & (
   | { start: Temporal.Instant; end: Temporal.Instant; day?: never }
@@ -216,13 +216,12 @@ export async function takeSummaries(
     const daysOf = await ownDaysIn(tx, planned, times.timeZone);
     const listed = theirs.map((row): SummarisedTask => {
       const task = taskNameOf(row);
-      if (row.timing === 'fixed') {
-        return { task, start: asInstant(row.start), end: asInstant(row.end) };
-      }
-      const { id, date, start: windowStart, end: windowEnd } = row;
-      const occurrence = { task: id, date, windowStart, windowEnd };
-      const anyDay = isForAnyDay(occurrence, planned, times.timeZone, daysOf);
-      return { task, day: anyDay ? null : Temporal.PlainDate.from(date) };
+      const { id, date, timing, start: windowStart, end: windowEnd } = row;
+      const occurrence = { task: id, date, timing, windowStart, windowEnd };
+      if (isForAnyDay(occurrence, planned, times.timeZone, daysOf)) return { task, day: null };
+      return timing === 'fixed'
+        ? { task, start: asInstant(windowStart), end: asInstant(windowEnd) }
+        : { task, day: Temporal.PlainDate.from(date) };
     });
     summaries.push({
       week: { first: planned.start, last: planned.end.subtract({ days: 1 }) },

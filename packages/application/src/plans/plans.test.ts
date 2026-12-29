@@ -698,6 +698,34 @@ describe('viewPlan (ADR-0006 §2, ADR-0007 §5)', () => {
     ]);
   });
 
+  it('says what is for today, as the daily overview counts it (ADR-0014 §2)', async () => {
+    const h = await household();
+    await h.share(h.robin, 0);
+    await h.task('Dishes', 20, 'daily', '2026-10-12');
+    await h.task('Vacuum', 30, 'weekly', '2026-10-12');
+    await bins(h, '2026-10-13');
+    await drafted(h.scheduler);
+    await publishPlan(h.scheduler, { week: week1 });
+    const today = async () =>
+      (await thisWeek(h.adult)).members
+        .flatMap(({ assignments }) => assignments)
+        .filter((a) => a.forToday)
+        .map((a) => [a.task.name, a.date.toString()]);
+    // Monday evening: the bins are out from 18:00 until Tuesday 07:00.
+    at(h, '2026-10-12T17:00:00Z');
+    expect(await today()).toEqual([
+      ['Dishes', '2026-10-12'],
+      ['Bins', '2026-10-13'],
+    ]);
+    at(h, '2026-10-13T06:00:00Z');
+    expect(await today()).toEqual([
+      ['Bins', '2026-10-13'],
+      ['Dishes', '2026-10-13'],
+    ]);
+    at(h, '2026-10-14T06:00:00Z');
+    expect(await today()).toEqual([['Dishes', '2026-10-14']]);
+  });
+
   it('says that the time of a task at set times is over, to whoever does it only (ADR-0006 §5)', async () => {
     const h = await household();
     await h.share(h.robin, 0);
