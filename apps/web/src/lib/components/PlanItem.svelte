@@ -62,7 +62,8 @@
     const others = doneChanged
       ? !item.byReader && !kept.waiting
       : kept.done?.waits !== item.done?.waits;
-    if (!others || opened !== keptOpened) {
+    const inSight = opened || (kept.mine && kept.done?.waits);
+    if (!others || !inSight || opened !== keptOpened) {
       kept = item;
       keptOpened = opened;
     }
@@ -91,9 +92,9 @@
   );
   // Never closed by its being done, which someone else may do while it is read.
   const startsOpen = untrack(() => item.startsOpen);
-  let opened = $derived(
-    startsOpen || Boolean(item.complete?.problem) || Boolean(item.move?.warning),
-  );
+  // On its own, so that a load of the plan that changes nothing of it closes nothing.
+  const asks = $derived(Boolean(item.complete?.problem ?? item.move?.warning));
+  let opened = $derived(startsOpen || asks);
   /** What says who did it, as one text. */
   const doneText = $derived(
     item.done && `${item.done.said.before}${item.done.said.day.said}${item.done.said.after}`,
