@@ -9313,5 +9313,49 @@
   "account.former-count": {
     "note": "Second line of the row “Households you were in before” on the account page.",
     "needsReview": ["nl"]
+  },
+  "insights.page-title": {
+    "note": "Browser tab title of the insights page. Householdr is the product name, not translated.",
+    "needsReview": ["nl"]
+  },
+  "insights.title": {
+    "note": "Heading of the page with how much time the household's work takes, and the link to it on the household's page (ADR-0052 §1).",
+    "needsReview": ["nl"]
+  },
+  "insights.intro": {
+    "note": "The one sentence that introduces the insights (ADR-0052 §1, §2, ADR-0049 §9): it is about the work, never about who did how much.",
+    "needsReview": ["nl"]
+  },
+  "insights.intro-alone": {
+    "note": "The same for someone who lives alone (ADR-0036 §2).",
+    "needsReview": ["nl"]
+  },
+  "insights.per-week": {
+    "note": "Heading of a list of weeks, newest first, each with the time planned for it (ADR-0052 §1).",
+    "needsReview": ["nl"]
+  },
+  "insights.per-area": {
+    "note": "Heading of a list of the household’s areas, such as Kitchen, each with the time planned for its tasks, the most first (ADR-0052 §1).",
+    "needsReview": ["nl"]
+  },
+  "insights.per-task": {
+    "note": "Heading of a list of at most ten tasks, each with the time planned for it, the most first (ADR-0052 §1).",
+    "needsReview": ["nl"]
+  },
+  "insights.over-weeks": {
+    "note": "Under the headings of the areas and the tasks: which weeks they add up. {count} is how many finished weeks are in the list above, from 1 to 12.",
+    "needsReview": ["nl"]
+  },
+  "insights.how": {
+    "note": "Below the lists (ADR-0052 §1): what is counted, and that it uses the minutes as they are set now.",
+    "needsReview": ["nl"]
+  },
+  "insights.how-alone": {
+    "note": "The same for someone who lives alone (ADR-0036 §2).",
+    "needsReview": ["nl"]
+  },
+  "insights.none": {
+    "note": "Shown instead of the lists until the first week with a plan is over.",
+    "needsReview": ["nl"]
   }
 }

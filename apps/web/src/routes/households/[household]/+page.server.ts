@@ -62,6 +62,8 @@ export const load = (async ({ locals, url, cookies }) => {
       result.mayChangeSettings &&
       !result.mayStart &&
       result.members.some(({ role }) => role === 'child'),
+    // Once it has started, as it is about the plans there were (ADR-0052 §1).
+    insights: locals.flags.insights,
     namedHead: result.namedHead,
     askedAsHead: result.askedAsHead,
     deletion: result.deletion,

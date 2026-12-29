@@ -6,6 +6,7 @@ import {
   factorText,
   formattingLocale,
   fullDay,
+  timeText,
   timeZoneName,
   weekdayOn,
   nearDays,
@@ -40,6 +41,15 @@ describe('the locale values are written in (ADR-0008 §6)', () => {
     expect(factorText(1.5, 'en-GB')).toBe('1.5');
     expect(factorText(1.5, 'nl-BE')).toBe('1,5');
     expect(factorText(2, 'nl-BE')).toBe('2');
+  });
+
+  it('writes an amount of time in hours and minutes, without what is zero (ADR-0052 §1)', () => {
+    expect(timeText(135, 'en-BE')).toBe('2 hours 15 minutes');
+    expect(timeText(135, 'nl-BE')).toBe('2 uur 15 minuten');
+    expect(timeText(61, 'en-BE')).toBe('1 hour 1 minute');
+    expect(timeText(120, 'en-BE')).toBe('2 hours');
+    expect(timeText(45, 'en-BE')).toBe('45 minutes');
+    expect(timeText(0, 'en-BE')).toBe('0 minutes');
   });
 
   it('writes a time of day with the culture’s clock, such as quiet hours (ADR-0014 §4)', () => {

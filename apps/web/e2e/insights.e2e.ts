@@ -1,0 +1,94 @@
+import type { Page } from '@playwright/test';
+import { nearDays } from '../src/lib/intl';
+import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+
+// How much time a household's work takes, from its finished weeks, and nothing about who did it
+// (ADR-0052 §1, §2).
+
+const flags = { 'sign-in': true, onboarding: true, insights: true };
+
+test.beforeEach(async ({ context, baseURL }) => {
+  await forceFlags(context, baseURL, flags);
+});
+
+const chores = [
+  { name: 'Dishes', duration: 20, frequency: 'daily' },
+  { name: 'Bins', duration: 15, frequency: 'weekly' },
+];
+
+/** Checks that nothing scrolls sideways at 320 px, also with text at 200% (UI-16). */
+const expectFits = async (page: Page) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  for (const size of ['200%', '100%']) {
+    const [scroll, client] = await page.evaluate((fontSize) => {
+      const root = document.documentElement;
+      root.style.fontSize = fontSize;
+      return [root.scrollWidth, root.clientWidth];
+    }, size);
+    expect(scroll, `text at ${size}`).toBe(client);
+  }
+};
+
+for (const javaScriptEnabled of [true, false]) {
+  test.describe(javaScriptEnabled ? 'with JavaScript' : 'without JavaScript (CODE-13)', () => {
+    test.use({ javaScriptEnabled });
+
+    test('a household sees where its time goes once a week is over', async ({
+      page,
+      accounts,
+      account,
+    }, testInfo) => {
+      await accounts.addSecondFactor(account.email);
+      const id = await accounts.addHousehold(account.email, 'Ash Lane');
+      const alex = { email: `${testInfo.testId}-alex@example.org`, password: account.password };
+      await accounts.add(alex);
+      await accounts.addMember(alex.email, id, 'Alex');
+      await signIn(page, account, `/households/${id}`);
+      await page.getByRole('link', { name: 'Insights', exact: true }).click();
+      await expect(page).toHaveURL(`/households/${id}/insights`);
+      const main = page.getByRole('main');
+      await expect(main).toContainText('Nothing yet: a week shows here once it’s over.');
+      if (javaScriptEnabled) await expectAccessible(page, 'insights, before a week is over');
+
+      // Robin does theirs and Alex doesn't, which nothing on the page tells.
+      const start = await accounts.settleLastWeek(id, { tasks: chores, doneBy: [account.email] });
+      await page.reload();
+      const last = Temporal.PlainDate.from(start).add({ days: 6 }).toString();
+      const rows = (name: string) => page.getByRole('list', { name }).getByRole('listitem');
+      // In English with the test accounts' Belgian conventions (ADR-0008 §6). Each bar's value is in
+      // words, and a screen reader hears nothing else for it (UI-15).
+      await expect(rows('Per week')).toHaveText([
+        new RegExp(`^${nearDays({ first: start, last }, 'en-BE')}\\s*2 hours 35 minutes$`),
+      ]);
+      await expect(rows('Per area')).toHaveText([/^No area\s*2 hours 35 minutes$/]);
+      await expect(rows('Tasks that take the most time')).toHaveText([
+        /^Dishes\s*2 hours 20 minutes$/,
+        /^Bins\s*15 minutes$/,
+      ]);
+      await expect(main).toContainText('Over the week above.');
+      await expect(main).not.toContainText(/Robin|Alex/);
+      await expect(
+        page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link'),
+      ).toHaveText(['Household']);
+      if (javaScriptEnabled) {
+        await expectAccessible(page, 'insights');
+        await expectFits(page);
+      }
+    });
+  });
+}
+
+test('someone alone sees it in words about themselves (ADR-0036 §2)', async ({
+  page,
+  accounts,
+  account,
+}) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await accounts.settleLastWeek(id, { tasks: chores, doneBy: [] });
+  await signIn(page, account, `/households/${id}/insights`);
+  const main = page.getByRole('main');
+  await expect(main).toContainText('How much time your tasks take.');
+  await expect(main).toContainText('2 hours 35 minutes');
+  await expect(main).not.toContainText('household’s work');
+});

@@ -3192,5 +3192,25 @@
         "countPlural=other": "{count} huishoudens"
       }
     }
-  ]
+  ],
+  "insights.page-title": "Inzichten · Householdr",
+  "insights.title": "Inzichten",
+  "insights.intro": "Hoeveel tijd het werk in je huishouden kost, wie het ook doet.",
+  "insights.intro-alone": "Hoeveel tijd je taken kosten.",
+  "insights.per-week": "Per week",
+  "insights.per-area": "Per categorie",
+  "insights.per-task": "Taken die de meeste tijd kosten",
+  "insights.over-weeks": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Over de week hierboven.",
+        "countPlural=other": "Over de {count} weken hierboven."
+      }
+    }
+  ],
+  "insights.how": "Dit telt de minuten op van elke taak die een planning aan iemand gaf. Pas je de minuten van een taak aan, dan veranderen de vorige weken mee.",
+  "insights.how-alone": "Dit telt de minuten op van elke taak in je planningen. Pas je de minuten van een taak aan, dan veranderen de vorige weken mee.",
+  "insights.none": "Nog niets: een week staat hier zodra die voorbij is."
 }
