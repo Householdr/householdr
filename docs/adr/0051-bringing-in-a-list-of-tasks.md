@@ -43,15 +43,16 @@ So most people will type or copy a list, and a reader for each app would help fe
   says which row and why, and what was filled in stays.
 - **The list itself stays on the page**, folded, also what came from a file. So a wrong name is put right
   in the list, which is then read again.
-- Bringing in a list is **part of the public core and free for every household**.
+- Bringing in a list is **part of the public core and free for every household**, as ADR-0013 has it for
+  what helps a household start and costs nothing to run.
 
 ### 2. What a list looks like
 
 - One task on each line. The mark in front of a line in a note ("-", "•", "1.", "[ ]") isn't part of the
   name. Empty lines don't count.
 - With more columns, they are separated by tabs, semicolons or commas, and text may be in quotes. A
-  semicolon or comma only separates when the first line is a header we know, or when every line has as
-  many columns. So "Kitchen: sink, stove" stays one name.
+  semicolon or comma only separates when the first line is a header we know, or when that gives a column
+  of how often or of minutes. So "Kitchen: sink, stove" stays one name.
 - A **header** says which column is which, in English or Dutch and in any order: the name, how often,
   the minutes, the area. Each has a few usual words, such as "task", "chore", "taak" or "klus". They
   are the same in every language of the app.
@@ -108,7 +109,7 @@ So most people will type or copy a list, and a reader for each app would help fe
   ([ADR-0042](0042-dates-from-a-calendar-file.md)). For an Excel file (`.xlsx`) or anything else that
   isn't text, the page says to copy the cells and paste them.
 - All of it is **plain text**. A formula or a piece of HTML is only a strange name, and invisible control
-  characters are taken out.
+  characters, such as marks that turn the direction of text, are taken out.
 - The list is read in the request that sends it. **It is not stored or logged**, only the tasks that are
   added. The app opens no link in it and fetches nothing.
 - All of it works without JavaScript, with the keyboard, and at 320 px, where a row becomes a few short
@@ -145,6 +146,5 @@ So most people will type or copy a list, and a reader for each app would help fe
 
 ## Open questions
 
-- Is it free for every household? Our advice: yes. It helps people start, and costs nothing to run.
 - Without minutes or how often in the list, do we fill in weekly and 15 minutes? Our advice: yes, and
   say so. Otherwise a list of 30 names asks for 60 answers before it can be added.
