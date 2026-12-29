@@ -561,3 +561,39 @@ describe('withdrawing a swap while it is answered (ADR-0002 §5, clarification, 
     expect(await outcome()).toEqual({ swaps: ['accepted'], chores: [h.kim] });
   });
 });
+
+describe('doing an offered task while the offer is answered (ADR-0002 §5, clarification, ADR-0019 §6)', () => {
+  /** Robin's chore, offered to Kim, for whom Robin answers. */
+  const offered = async () => {
+    const h = await published('robin');
+    const proposed = await proposeSwap(h.head, { from: h.robin, give: h.chore.id, to: h.kim });
+    if (!proposed.ok) throw new Error(proposed.error);
+    const outcome = () =>
+      h.inIt(async (tx) => ({
+        swaps: (await tx.query.swaps.findMany()).map(({ status }) => status),
+        chores: (await tx.query.assignments.findMany()).map(({ memberId }) => memberId),
+        done: (await tx.query.occurrences.findMany()).map(({ status }) => status),
+      }));
+    return {
+      h,
+      outcome,
+      accept: () => answerSwap(h.head, { swap: proposed.swapId, accept: true }),
+      complete: () => completeOccurrence(h.head, { occurrence: h.chore.occurrenceId }),
+    };
+  };
+
+  it('moves nothing when it was done first', async () => {
+    const { h, outcome, accept, complete } = await offered();
+    expect(await overlapping(h, holdHousehold, complete, accept)).toMatchObject([
+      done,
+      { status: 'fulfilled', value: { ok: false, error: 'not-found' } },
+    ]);
+    expect(await outcome()).toEqual({ swaps: ['void'], chores: [h.robin], done: ['done'] });
+  });
+
+  it('stays accepted when it was accepted first', async () => {
+    const { h, outcome, accept, complete } = await offered();
+    expect(await overlapping(h, holdHousehold, accept, complete)).toMatchObject([done, done]);
+    expect(await outcome()).toEqual({ swaps: ['accepted'], chores: [h.kim], done: ['done'] });
+  });
+});

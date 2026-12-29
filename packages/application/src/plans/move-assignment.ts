@@ -19,6 +19,7 @@ import { onlyMemberOf } from '../households/household-of-one';
 import type { HouseholdContext } from '../households/membership';
 import { householdBurdens } from '../burdens/household-burdens';
 import { notifyPlanChanged } from '../notifications/notify';
+import { closeOffersOf } from './close-offers';
 import { planningOf } from './planning';
 import { rulesAgainst } from '../tasks/rules-against';
 import { loggedTaskName, taskNameOf, type TaskName } from '../tasks/task-name';
@@ -60,7 +61,8 @@ type MoveAssignmentResult =
  * reassignment after publishing is logged, naming whom it was taken from and given to (ADR-0018
  * §5), and both are told their plan changed (ADR-0014 §2, clarification); one in a draft isn't
  * either, as only heads see a draft (ADR-0006 §2, clarification). To someone the task's rules keep
- * it from, only once the head was warned and goes ahead (ADR-0001 §7, clarification).
+ * it from, only once the head was warned and goes ahead (ADR-0001 §7, clarification). An offer to swap
+ * it that waits for an answer closes (ADR-0002 §5, clarification).
  *
  * To nobody, it is taken away from everyone, in a draft only, and drafting that again leaves it so
  * (ADR-0006 §2, clarification).
@@ -132,6 +134,7 @@ export async function moveAssignment(
       .where(atVersion(assignments, assignment, version))
       .returning({ id: assignments.id });
     if (moved.length === 0) return { ok: false, error: 'conflict' };
+    await closeOffersOf(tx, context.clock.now(), [assignment]);
     if (published && member !== null) {
       await logMove(tx, context, { from: row.memberId, to: member, task: taskNameOf(row) });
       const changes = [row.memberId, member].flatMap((changed) =>
