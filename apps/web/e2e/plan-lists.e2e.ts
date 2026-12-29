@@ -324,7 +324,10 @@ test('a head goes to next week’s draft from the top, and sees what nobody has 
   // “Publish now” is the page's one filled button, so Add is outlined (ADR-0049 §1).
   const publish = nextWeek(page).getByRole('button', { name: 'Publish now' });
   const filled = await publish.evaluate((button) => getComputedStyle(button).backgroundColor);
-  const add = page.getByRole('main').locator('summary').filter({ hasText: /^\s*Add\s*$/ });
+  const add = page
+    .getByRole('main')
+    .locator('summary')
+    .filter({ hasText: /^\s*Add\s*$/ });
   await expect(add).not.toHaveCSS('background-color', filled);
 
   const device = await deviceOf(browser, 'alex', flags);
