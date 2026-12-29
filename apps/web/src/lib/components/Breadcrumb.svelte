@@ -1,14 +1,5 @@
-<script lang="ts" module>
-  import type { ResolvedPathname } from '$app/types';
-
-  /** A page above this one, by its own address. */
-  export interface Crumb {
-    href: ResolvedPathname;
-    text: string;
-  }
-</script>
-
 <script lang="ts">
+  import type { Crumb } from '#lib/links.js';
   import Icon from '#lib/components/Icon.svelte';
   import caretLeft from '#lib/icons/caret-left.js';
   import caretRight from '#lib/icons/caret-right.js';

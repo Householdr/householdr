@@ -1,17 +1,5 @@
-<script lang="ts" module>
-  import type { ResolvedPathname } from '$app/types';
-
-  export interface DropDownLink {
-    href: ResolvedPathname;
-    text: string;
-    /** At most a line about it. */
-    detail?: string;
-    /** One of `lib/icons`. */
-    icon: string;
-  }
-</script>
-
 <script lang="ts">
+  import type { DropDownLink } from '#lib/links.js';
   import Icon from '#lib/components/Icon.svelte';
 
   /** The links of a `DropDown`: ordinary ones, reached with Tab (ADR-0049 §10). */

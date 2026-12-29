@@ -1,7 +1,8 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import Avatar from '#lib/components/Avatar.svelte';
-  import Breadcrumb, { type Crumb } from '#lib/components/Breadcrumb.svelte';
+  import Breadcrumb from '#lib/components/Breadcrumb.svelte';
+  import type { Crumb } from '#lib/links.js';
 
   interface Props {
     title: string;

@@ -1,11 +1,12 @@
 <script lang="ts">
   import DropDown from '#lib/components/DropDown.svelte';
-  import DropDownLinks, { type DropDownLink } from '#lib/components/DropDownLinks.svelte';
+  import DropDownLinks from '#lib/components/DropDownLinks.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { Button, buttonClasses } from '#lib/components/ui/button/index.js';
   import caretDown from '#lib/icons/caret-down.js';
   import plus from '#lib/icons/plus.js';
   import { m } from '#lib/paraglide/messages.js';
+  import type { DropDownLink } from '#lib/links.js';
 
   /**
    * The button to add something, in a page's header (ADR-0049 §1). `choices` has only what the reader
