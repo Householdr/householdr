@@ -2943,5 +2943,19 @@
   "security.sign-out-others-keys": "This also ends your access keys.",
   "security.confirm-intro-key": "Making an access key asks for a sign-in in the last 10 minutes. Confirm it’s you here, then go back to your access keys.",
   "security.confirmed-key": "Confirmed. For the next 10 minutes, you can make an access key without confirming again.",
-  "leave.keys": "You have an access key for your own tools. This household’s tasks go from it, but whoever has the key keeps seeing your tasks in your other households, and in ones you join later. You can end it on the security page."
+  "leave.keys": "You have an access key for your own tools. This household’s tasks go from it, but whoever has the key keeps seeing your tasks in your other households, and in ones you join later. You can end it on the security page.",
+  "activity.household-week-start": [
+    {
+      "declarations": ["input who", "input actor"],
+      "selectors": ["who"],
+      "match": {
+        "who=you": "You changed the day the household’s weeks start on.",
+        "who=*": "{actor} changed the day the household’s weeks start on."
+      }
+    }
+  ],
+  "plan-settings.week-start-hint": "Another day makes one of the coming weeks 4 to 10 days long. This week stays as it is.",
+  "plan-settings.odd-week": "The week of {week} has {days} days, so that weeks can start on this day from then on.",
+  "plan-settings.week-start-fixed": "Weeks start on {day}. The week of {week} has {days} days to get there. You can change this day again from {from}, once that week is over.",
+  "plan-settings.invalid-week-start": "The day weeks start on can’t change until the week with another length is over."
 }

@@ -2943,5 +2943,19 @@
   "security.sign-out-others-keys": "Dit beëindigt ook je toegangssleutels.",
   "security.confirm-intro-key": "Een toegangssleutel maken kan alleen als je in de laatste 10 minuten bent ingelogd. Bevestig hier dat jij het bent en ga dan terug naar je toegangssleutels.",
   "security.confirmed-key": "Bevestigd. De komende 10 minuten kun je een toegangssleutel maken zonder opnieuw te bevestigen.",
-  "leave.keys": "Je hebt een toegangssleutel voor je eigen tools. De taken van dit huishouden verdwijnen eruit, maar wie de sleutel heeft, blijft je taken zien in je andere huishoudens, en in huishoudens waar je later lid van wordt. Je kunt hem beëindigen op de beveiligingspagina."
+  "leave.keys": "Je hebt een toegangssleutel voor je eigen tools. De taken van dit huishouden verdwijnen eruit, maar wie de sleutel heeft, blijft je taken zien in je andere huishoudens, en in huishoudens waar je later lid van wordt. Je kunt hem beëindigen op de beveiligingspagina.",
+  "activity.household-week-start": [
+    {
+      "declarations": ["input who", "input actor"],
+      "selectors": ["who"],
+      "match": {
+        "who=you": "Je hebt de dag gewijzigd waarop de weken van het huishouden beginnen.",
+        "who=*": "{actor} heeft de dag gewijzigd waarop de weken van het huishouden beginnen."
+      }
+    }
+  ],
+  "plan-settings.week-start-hint": "Met een andere dag duurt een van de volgende weken 4 tot 10 dagen. Deze week blijft zoals ze is.",
+  "plan-settings.odd-week": "De week van {week} heeft {days} dagen, zodat de weken daarna op deze dag kunnen beginnen.",
+  "plan-settings.week-start-fixed": "Weken beginnen op {day}. De week van {week} heeft daarvoor {days} dagen. Je kunt deze dag opnieuw wijzigen vanaf {from}, als die week voorbij is.",
+  "plan-settings.invalid-week-start": "De dag waarop weken beginnen kan pas opnieuw wijzigen als de week met een andere lengte voorbij is."
 }

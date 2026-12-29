@@ -115,7 +115,7 @@ export const flags = {
   'plan-settings': {
     kind: 'release',
     description:
-      'Heads choose when plans are drafted and published and how fast balances even out, on a page of the household’s settings (ADR-0006 §2, ADR-0002 §3).',
+      'Heads choose the day weeks start on, when plans are drafted and published and how fast balances even out, on a page of the household’s settings (ADR-0006 §1, §2, ADR-0002 §3).',
     owner: 'Jens',
     expires: '2027-03-31',
   },

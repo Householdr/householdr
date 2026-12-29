@@ -2907,7 +2907,7 @@
     "needsReview": ["nl"]
   },
   "plan.done-on": {
-    "note": "{day} in 'Done {day} by …' earlier this plan week. {weekday} is the day of the week, such as 'Monday'.",
+    "note": "{day} in 'Done {day} by …' earlier this plan week. {weekday} is the day of the week, such as 'Monday', or with its date, such as 'Monday 12 October', when it was seven days ago or more, in a week that is longer because the household's weeks start on another day.",
     "needsReview": ["nl"]
   },
   "activity.away-added": {
@@ -8720,6 +8720,26 @@
   },
   "leave.keys": {
     "note": "On the page to leave a household, only for someone with one or more access keys. Keep it calm and neutral: others may see the screen.",
+    "needsReview": ["nl"]
+  },
+  "activity.household-week-start": {
+    "note": "Log entry. {actor} is a member's name, or 'A former member'. {who} picks the wording: 'you' when the reader did it, '*' otherwise (ADR-0018 §5, clarification). See household-setup.week-start.",
+    "needsReview": ["nl"]
+  },
+  "plan-settings.week-start-hint": {
+    "note": "Under household-setup.week-start, on the settings: what changing that day does. Which week it is, plan-settings.odd-week says once it is saved.",
+    "needsReview": ["nl"]
+  },
+  "plan-settings.odd-week": {
+    "note": "In place of plan-settings.week-start-hint once the day was changed. {week} is a range of days, such as 12 – 21 October 2026; {days} is from 4 to 10.",
+    "needsReview": ["nl"]
+  },
+  "plan-settings.week-start-fixed": {
+    "note": "Shown instead of the choice of the day weeks start on, while the week of another length is published, or has begun, and isn't over. {day} is a weekday, {week} a range of days, {days} is from 4 to 10, {from} is a date.",
+    "needsReview": ["nl"]
+  },
+  "plan-settings.invalid-week-start": {
+    "note": "Problem with the day weeks start on: it was saved just after the plan of plan-settings.odd-week was published.",
     "needsReview": ["nl"]
   }
 }

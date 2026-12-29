@@ -47,10 +47,13 @@
           {/each}
         </dl>
       </section>
-    {:else if refused.length > 0}
+    {:else if invalid.length > 0}
+      <!-- The day may be no choice any more, so why it wasn't saved is said here too. -->
       <ErrorSummary
         heading={m['settings.failed']()}
-        message={m['household-setup.check']()}
+        message={invalid.includes('weekStart')
+          ? m['plan-settings.invalid-week-start']()
+          : m['household-setup.check']()}
         fields={refused.map(({ field, problem }) => ({ id: field, problem }))}
       />
     {/if}
@@ -68,6 +71,9 @@
     class="flex flex-col gap-4"
   >
     <input type="hidden" name="version" value={values.version} />
+    {#if settings.fixedDay}
+      <p>{settings.fixedDay}</p>
+    {/if}
     {#each settings.choices as { field, label, options, problem, hint } (field)}
       {@const isRefused = refused.some((choice) => choice.field === field)}
       <div class="flex flex-col gap-2">
