@@ -1,9 +1,11 @@
 import {
   activityLog,
+  assignments,
   completionCredits,
   completions,
   ledgerEntries,
   members,
+  occurrences,
   taskConstraints,
   type Database,
 } from '@householdr/db';
@@ -13,6 +15,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { settlePlanWeek } from '../ledger/settle-plan-week';
 import { draftPlan } from '../plans/draft-plan';
 import { publishPlan } from '../plans/publish-plan';
+import { proposeSwap } from '../plans/swaps';
 import { plannedHousehold } from '../plans/testing';
 import { viewPlan } from '../plans/view-plan';
 import { completeAhead, viewAhead } from './complete-ahead';
@@ -229,6 +232,25 @@ describe('completeAhead (ADR-0002 §4, clarification)', () => {
       const other = theirs === h.head ? h.alex : h.robin;
       expect(picked.some((entry) => entry.subjectId === other)).toBe(published);
     }
+  });
+
+  it('closes the offer of it that waits for an answer (ADR-0002 §5, clarification)', async () => {
+    const h = await household();
+    await h.doEverything(week1);
+    await make(h, week2, true);
+    const [give] = await h.inIt((tx) =>
+      tx
+        .select({ id: assignments.id, member: assignments.memberId })
+        .from(assignments)
+        .innerJoin(occurrences, eq(occurrences.id, assignments.occurrenceId))
+        .where(eq(occurrences.date, next.date)),
+    );
+    if (!give) throw new Error('No assignment');
+    const [by, to] = give.member === h.robin ? [h.head, h.alex] : [h.adult, h.robin];
+    const offered = await proposeSwap(by, { from: by.member.id, give: give.id, to });
+    expect(offered).toMatchObject({ ok: true });
+    await ahead(h, by);
+    expect(await h.inIt((tx) => tx.query.swaps.findMany())).toMatchObject([{ status: 'void' }]);
   });
 
   it('resets the clock of a task counted from when it was last done', async () => {

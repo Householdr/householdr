@@ -17,6 +17,7 @@ import {
 } from '@householdr/db';
 import { householdDate, planWeek } from '@householdr/domain';
 import { and, eq, gt, inArray, isNull, lte, max, ne, sql } from 'drizzle-orm';
+import { closeOffersOf } from '../plans/close-offers';
 import { removeBegunDrafts } from '../plans/draft-plan';
 import { planningOf, type Planning } from '../plans/planning';
 import type { Clock } from '../ports';
@@ -197,14 +198,15 @@ export async function countAsAway(
 /**
  * Makes what was still open at `since`, when the household was paused or closed, and whose time
  * passed by `now` nobody's, so nobody owes it, also if it closed as missed meanwhile, as when
- * someone left; what is open follows its on-miss policy (ADR-0018 §8, ADR-0012 §6, clarifications).
+ * someone left; what is open follows its on-miss policy (ADR-0018 §8, ADR-0012 §6, clarifications),
+ * and the offers of it that wait for an answer close (ADR-0002 §5, clarification).
  * Its caller holds the planning lock.
  */
 export async function releasePassed(
   tx: Transaction,
   { since, now }: { since: Temporal.Instant; now: Temporal.Instant },
 ) {
-  await tx
+  const released = await tx
     .update(assignments)
     .set({
       memberId: null,
@@ -221,7 +223,13 @@ export async function releasePassed(
         gt(assignments.windowEnd, asDate(since)),
         lte(assignments.windowEnd, asDate(now)),
       ),
-    );
+    )
+    .returning({ id: assignments.id });
+  await closeOffersOf(
+    tx,
+    now,
+    released.map(({ id }) => id),
+  );
 }
 
 const asDate = (instant: Temporal.Instant) => new Date(instant.epochMilliseconds);

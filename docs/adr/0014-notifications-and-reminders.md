@@ -181,6 +181,11 @@ messages, re-engagement nudges ("we miss you"), and promotional **push** notific
 > that the offer no longer applies, and gives no reason, whatever closed it. This replaces "one of its
 > tasks changed" above, which isn't true of every swap that closes.
 
+> **Clarification (2026-12-29):** a waiting swap closes as soon as one of its tasks is done or changes
+> hands, and nobody is told ([ADR-0002](0002-balance-ledger.md) §5, clarification). So *your swap
+> answered* no longer comes because one of its occurrences changed before it was accepted. It still
+> comes when accepting another swap closes it, and in the cases of the two clarifications above.
+
 > **Clarification (2026-12-23):** while the operator has **suspended** an account
 > ([ADR-0018](0018-household-safety.md) §8, clarification), nothing is sent to it, by push or by
 > e-mail, and what was waiting to be sent is dropped. That is an exception to the rows marked **No**,
