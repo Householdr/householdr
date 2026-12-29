@@ -78,6 +78,13 @@ The constraints come from earlier decisions: no third-party analytics and no dat
   > ([ADR-0007](0007-onboarding.md) §2), there is no entity ID to evaluate with. A flag evaluated
   > there is on or off for everyone, with no percentage rollout, segment or experiment; once the
   > household exists, its ID is the entity as always.
+
+  > **Clarification (2026-12-29):** a page or job of one household evaluates release flags with that
+  > household's ID. One of no household or of several, such as the account's pages, signing in, and an
+  > account's e-mails and data export, evaluates them for everyone, as in the clarification above. So a
+  > feature that also needs those pages can't be tried by some households first. A **kill switch** is
+  > for everyone, whatever the household: it is for an emergency. The context below stays empty until
+  > something needs it, so *internal* and *beta* (§5) list the IDs of their households.
 - The **context** sent with an evaluation is built from data we already hold: plan, country, created
   date, founding household or not, number of members, whether it has children, the viewer's role, and
   whether the household opted out of experiments (§8). Nothing else.

@@ -42,6 +42,7 @@ import {
   notInArray,
   sql,
 } from 'drizzle-orm';
+import { flagsFor } from '../flags/values';
 import { eachHousehold } from '../households/each-household';
 import { planningOf } from '../plans/planning';
 import type { Clock, Logger } from '../ports';
@@ -186,7 +187,7 @@ export async function queueDueEmails(
         const comes = emailTime(readyAt(kind, asInstant(at)), saved.quietHours, zone.timeZone);
         if (Temporal.Instant.compare(comes, now) <= 0) due.add(member);
       }
-      if (listsTheDay(context)) {
+      if (listsTheDay({ flags: flagsFor(context.flags, household) })) {
         const [unplanned] = await tx
           .select({ id: members.id })
           .from(members)

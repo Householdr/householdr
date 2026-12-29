@@ -34,6 +34,7 @@ import { settleQuietMoves } from '../notifications/reminders';
 import { rulesByTask } from '../tasks/task-rules';
 import { isWorkOf } from './allocate-into';
 import { allocationTasks } from './allocation-tasks';
+import { closeOffersOf } from './close-offers';
 import { earlierLinks } from './earlier-links';
 import { fairPortions } from './fair-portions';
 import { linkPartners } from './link-partners';
@@ -184,8 +185,9 @@ interface Rule {
  * and tells whoever gets one if `telling` says so. If not, no reminder comes at that moment either,
  * and no e-mail lists it that day. Two occurrences a same-person link pairs go to one member when
  * both are taken. When only one is, it goes to whoever has or did the other in this plan, if they
- * can take it, and otherwise on its own (ADR-0001 §7, clarification). Gives the occurrences that
- * went to someone.
+ * can take it, and otherwise on its own (ADR-0001 §7, clarification). Offers of what
+ * it takes from them that wait for an answer close (ADR-0002 §5, clarification). Gives the occurrences
+ * that went to someone.
  */
 async function reallocateIn(
   tx: Transaction,
@@ -361,6 +363,10 @@ async function reallocateIn(
       })
       .where(eq(assignments.id, id));
   }
+  await closeOffersOf(tx, now, [
+    ...allocation.assignments.map(({ occurrence }) => idOf(occurrence)),
+    ...unassign.map(({ id }) => id),
+  ]);
   return new Set(allocation.assignments.map(({ occurrence }) => occurrence));
 }
 
