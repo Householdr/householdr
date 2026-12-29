@@ -36,6 +36,8 @@ for (const javaScriptEnabled of [true, false]) {
       const log = page.getByRole('button', { name: 'Mark as done' });
       await log.click();
       await expect(page.getByRole('status')).toHaveText(/^It’s logged\./);
+      // The next one starts with the reader ticked again.
+      await expect(page.getByRole('checkbox', { name: 'Robin (you)' })).toBeChecked();
       // A form opened anew is other work.
       await page.goto(`/households/${id}/plan/extra`);
       await page.getByRole('checkbox', { name: 'Robin (you)' }).uncheck();
