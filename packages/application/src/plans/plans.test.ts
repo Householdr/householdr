@@ -703,6 +703,7 @@ describe('viewPlan (ADR-0006 §2, ADR-0007 §5)', () => {
     const h = await household();
     await h.share(h.robin, 0);
     await h.task('Dishes', 20, 'daily', '2026-10-12');
+    // Any day will do, so it is never for today (ADR-0046).
     await h.task('Vacuum', 30, 'weekly', '2026-10-12');
     await bins(h, '2026-10-13');
     await drafted(h.scheduler);

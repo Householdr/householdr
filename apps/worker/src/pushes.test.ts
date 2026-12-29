@@ -143,7 +143,7 @@ describe('pushContent (ADR-0014 §6, clarification)', () => {
       path: '/households/h-1/approvals',
     });
     // Only how many tasks there are, which may show on a lock screen (§2, clarification).
-    const overview = { kind: 'daily.overview' as const, count: 3 };
+    const overview = { kind: 'daily.overview' as const, count: 3, later: null };
     expect(pushContent({ ...push, about: overview }, 'h-1')).toEqual({
       title: 'Ash Lane',
       body: '3 tasks for you today.',

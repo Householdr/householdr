@@ -1113,6 +1113,19 @@
       }
     }
   ],
+  "notifications.daily-overview-by": [
+    {
+      "declarations": ["input count", "input day", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Je dagoverzicht: {count} taak, uiterlijk {day}.",
+        "countPlural=other": "Je dagoverzicht: {count} taken, uiterlijk {day}."
+      }
+    }
+  ],
+  "notifications.daily-overview-first-by": "Je dagoverzicht: {count} taken, de eerste uiterlijk {day}.",
+  "notifications.daily-overview-and-by": "Je dagoverzicht: {count} voor die dag, en nog {later} uiterlijk {day}.",
+  "notifications.daily-overview-and-first-by": "Je dagoverzicht: {count} voor die dag, en nog {later}, de eerste uiterlijk {day}.",
   "notifications.daily-overview-today": [
     {
       "declarations": ["input count", "local countPlural = count: plural"],
@@ -1123,6 +1136,19 @@
       }
     }
   ],
+  "notifications.daily-overview-today-by": [
+    {
+      "declarations": ["input count", "input day", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} taak voor jou, uiterlijk {day}.",
+        "countPlural=other": "{count} taken voor jou, uiterlijk {day}."
+      }
+    }
+  ],
+  "notifications.daily-overview-today-first-by": "{count} taken voor jou, de eerste uiterlijk {day}.",
+  "notifications.daily-overview-today-and-by": "Vandaag {count} voor jou, en nog {later} uiterlijk {day}.",
+  "notifications.daily-overview-today-and-first-by": "Vandaag {count} voor jou, en nog {later}, de eerste uiterlijk {day}.",
   "notifications.reminder-gone": "Een herinnering aan een taak die intussen verwijderd is.",
   "email.morning.subject": "{household}: je ochtendmail van {day}",
   "email.morning.reminders": "Je taken op vaste tijden in {household}:",
@@ -1150,7 +1176,7 @@
   "notification-settings.reminders": "Herinneringen aan taken op vaste tijden",
   "notification-settings.reminders-who": "Voor wie de taak heeft: zodra de taak kan beginnen, en nog eens een uur voor de tijd om is. Heeft die geen account, dan krijgen de ouders of voogden in het huishouden de herinnering, of anders de hoofden.",
   "notification-settings.daily-overview": "Dagoverzicht",
-  "notification-settings.daily-overview-who": "Voor iedereen met taken op die dag: hoeveel het er zijn.",
+  "notification-settings.daily-overview-who": "Voor iedereen die taken heeft: hoeveel er voor die dag zijn, en hoeveel er kunnen wachten en tot wanneer.",
   "notification-settings.overview-at": "Tijd van het dagoverzicht",
   "notification-settings.overview-at-hint": "Per e-mail staat het in je ochtendmail, welke tijd je ook kiest.",
   "notification-settings.plan-changed": "Een wijziging in de planning",

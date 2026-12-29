@@ -1783,9 +1783,16 @@ export const notifications = pgTable(
     /**
      * For a reminder, the occurrences of fixed tasks it names, each once (ADR-0014 §4,
      * clarification). One that is gone since, as its task was removed, isn't named any more. For a
-     * daily overview, the occurrences it counts (§2, clarification): only how many is ever shown.
+     * daily overview, the occurrences it counts for that day (§2, clarification): only how many is
+     * ever shown.
      */
     reminded: uuid().array(),
+    /**
+     * For a daily overview, what else the member had to do as it came, if anything (ADR-0046): how
+     * much, the last day to do the first of it, whether that goes for all of it, and whether its
+     * weekday alone said which day it was.
+     */
+    later: jsonb().$type<{ count: number; by: string; all: boolean; near: boolean }>(),
     /**
      * For a notice that a member is no longer in the household, that member, whom it names as the
      * household's history does when it is read; none once their profile is deleted, when it says
@@ -1875,6 +1882,7 @@ export const notifications = pgTable(
       sql`(${t.kind} in ('swap.proposed', 'swap.accepted', 'swap.declined', 'swap.closed')) = (${t.swapId} is not null)`,
     ),
     check('notifications_changed', sql`(${t.kind} = 'plan.changed') = (${t.changed} is not null)`),
+    check('notifications_later', sql`${t.kind} = 'daily.overview' or ${t.later} is null`),
     check(
       'notifications_reminded',
       sql`(${t.kind} in ('reminder.due', 'daily.overview')) = (${t.reminded} is not null)`,

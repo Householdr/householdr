@@ -12,10 +12,11 @@ import {
   tasks,
   type Transaction,
 } from '@householdr/db';
-import { householdDate, isOverviewTime, overviewOf } from '@householdr/domain';
+import { householdDate, isOverviewTime, overviewOf, type OverviewLater } from '@householdr/domain';
 import { and, eq, gt, gte, inArray, isNotNull, isNull, lte, or, sql } from 'drizzle-orm';
 import { eachHousehold } from '../households/each-household';
 import { onlyMemberOf } from '../households/household-of-one';
+import { overviewTimes, ownDaysIn } from '../plans/own-days';
 import { awayPeriodsOf, planningOf } from '../plans/planning';
 import type { Clock, Logger } from '../ports';
 import type { HouseholdsContext } from '../households/context';
@@ -26,19 +27,25 @@ import { overviewTimeOf } from './preferences';
 type OverviewsContext = HouseholdsContext & { clock: Clock; logger: Logger };
 
 const asDate = (instant: Temporal.Instant) => new Date(instant.epochMilliseconds);
-const asInstant = (date: Date) => Temporal.Instant.fromEpochMilliseconds(date.getTime());
+
+/** What an overview counts (ADR-0046): the occurrences for today, and what can wait. */
+export interface Counted {
+  today: string[];
+  later: OverviewLater | null;
+}
 
 /**
- * What each of `who` has to do today, as the daily overview counts it (ADR-0014 §2, clarification):
- * the open occurrences they have in the published plan of this week that are for today, by member. In
- * a household of one, what nobody has is its member's to do (ADR-0036 §2). What came to them today
- * without notice counts from the next day on (§2, clarification).
+ * What each of `who` has to do, as the daily overview counts it (ADR-0014 §2, clarification,
+ * ADR-0046), by member, for those who have something: the open occurrences they have in the published
+ * plan of this week that are for today, and apart from those the ones that can wait. In a household of
+ * one, what nobody has is its member's to do (ADR-0036 §2). What came to them today without notice
+ * counts from the next day on (§2, clarification).
  */
-async function tasksToday(
+async function counts(
   tx: Transaction,
   who: readonly string[],
   now: Temporal.Instant,
-): Promise<Map<string, string[]>> {
+): Promise<Map<string, Counted>> {
   const [household] = await tx.select({ timeZone: households.timeZone }).from(households);
   if (!household) throw new Error('The household is gone.');
   const { timeZone } = household;
@@ -49,10 +56,13 @@ async function tasksToday(
     .select({
       id: occurrences.id,
       member: assignments.memberId,
+      task: occurrences.taskId,
       timing: tasks.timing,
       date: scheduleDate,
-      start: occurrences.windowStart,
-      end: occurrences.windowEnd,
+      windowStart: assignments.windowStart,
+      windowEnd: assignments.windowEnd,
+      weekStart: plans.weekStart,
+      weekEnd: plans.weekEnd,
     })
     .from(assignments)
     .innerJoin(plans, eq(plans.id, assignments.planId))
@@ -70,35 +80,46 @@ async function tasksToday(
         sql`${assignments.unlistedOn} is distinct from ${today.toString()}`,
       ),
     );
-  if (rows.length === 0) return new Map();
+  const [first] = rows;
+  if (!first) return new Map();
+  // One plan has today.
+  const week = {
+    start: Temporal.PlainDate.from(first.weekStart),
+    end: Temporal.PlainDate.from(first.weekEnd),
+  };
+  const daysOf = await ownDaysIn(tx, week, timeZone);
   const away = await awayPeriodsOf(tx, {
     from: today,
     before: today.add({ days: 1 }),
     only,
   });
-  const read = rows.flatMap(({ member: assigned, timing, date, start, end, id }) => {
-    const member = assigned ?? only;
-    if (member === undefined) return [];
-    const setTimes = timing === 'fixed' ? { start: asInstant(start), end: asInstant(end) } : null;
-    return [{ id, member, setTimes, date: Temporal.PlainDate.from(date) }];
+  const read = rows.flatMap((row) => {
+    const member = row.member ?? only;
+    return member === undefined
+      ? []
+      : [{ id: row.id, member, ...overviewTimes(row, week, timeZone, daysOf) }];
   });
-  const byMember = Map.groupBy(overviewOf(read, today, { timeZone, away }), ({ member }) => member);
-  return new Map(Array.from(byMember, ([member, each]) => [member, each.map(({ id }) => id)]));
+  const found = new Map<string, Counted>();
+  for (const [member, theirs] of Map.groupBy(read, (row) => row.member)) {
+    const { today: due, later } = overviewOf(theirs, today, { timeZone, away });
+    if (due.length > 0 || later) found.set(member, { today: due.map(({ id }) => id), later });
+  }
+  return found;
 }
 
 /**
- * The tasks an overview tells `member` of outside their list, by push or in the morning e-mail, as
- * `tasksToday` counts them. None while they can't ("I can't today", ADR-0005 §3), as with a reminder
+ * What an overview tells `member` outside their list, by push or in the morning e-mail, as `counts`
+ * has it. Nothing while they can't ("I can't today", ADR-0005 §3), as with a reminder
  * (ADR-0014 §2, clarification); alone, that holds nothing back, as it doesn't in the plan (ADR-0036
  * §2).
  */
-export async function tasksToTell(
+export async function countToTell(
   tx: Transaction,
   member: string,
   now: Temporal.Instant,
-): Promise<string[]> {
-  if ((await cannot(tx, member, now)) && (await onlyMemberOf(tx)) !== member) return [];
-  return (await tasksToday(tx, [member], now)).get(member) ?? [];
+): Promise<Counted | null> {
+  if ((await cannot(tx, member, now)) && (await onlyMemberOf(tx)) !== member) return null;
+  return (await counts(tx, [member], now)).get(member) ?? null;
 }
 
 /**
@@ -115,7 +136,7 @@ async function overviewsDue(tx: Transaction, now: Temporal.Instant) {
     .leftJoin(notificationPreferences, eq(notificationPreferences.accountId, members.accountId))
     .where(isNotNull(members.accountId));
   const due = people.filter((row) => isOverviewTime(now, overviewTimeOf(row), timeZone));
-  if (due.length === 0) return new Map<string, string[]>();
+  if (due.length === 0) return new Map<string, Counted>();
   const midnight = now.toZonedDateTimeISO(timeZone).startOfDay().toInstant();
   const had = await tx
     .select({ member: notifications.memberId })
@@ -124,8 +145,8 @@ async function overviewsDue(tx: Transaction, now: Temporal.Instant) {
   const without = due
     .map(({ member }) => member)
     .filter((member) => !had.some((one) => one.member === member));
-  if (without.length === 0) return new Map<string, string[]>();
-  return tasksToday(tx, without, now);
+  if (without.length === 0) return new Map<string, Counted>();
+  return counts(tx, without, now);
 }
 
 /**
@@ -155,12 +176,13 @@ export async function writeDueOverviews(context: OverviewsContext) {
           ),
         );
       await tx.insert(notifications).values(
-        Array.from(due, ([memberId, counted]) => ({
+        Array.from(due, ([memberId, { today, later }]) => ({
           householdId,
           memberId,
           kind: 'daily.overview' as const,
           at: asDate(now),
-          reminded: counted,
+          reminded: today,
+          later: later && { ...later, by: later.by.toString() },
           pushAfter: asDate(now),
           emailAfter: null,
         })),
@@ -171,7 +193,7 @@ export async function writeDueOverviews(context: OverviewsContext) {
 
 /**
  * What the push of member `member`'s overview made at `notifiedAt` counts as it goes out at `now`,
- * which can be later, such as after quiet hours: what is still to do then. None, so no push, once
+ * which can be later, such as after quiet hours: what is still to do then. Null, so no push, once
  * that is nothing, once its day is over, or while they can't.
  */
 export async function overviewNow(
@@ -182,7 +204,7 @@ export async function overviewNow(
     timeZone,
   }: { member: string; notifiedAt: Temporal.Instant; timeZone: string },
   now: Temporal.Instant,
-): Promise<string[]> {
-  if (!householdDate(notifiedAt, timeZone).equals(householdDate(now, timeZone))) return [];
-  return tasksToTell(tx, member, now);
+): Promise<Counted | null> {
+  if (!householdDate(notifiedAt, timeZone).equals(householdDate(now, timeZone))) return null;
+  return countToTell(tx, member, now);
 }

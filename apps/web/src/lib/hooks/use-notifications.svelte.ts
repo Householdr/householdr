@@ -1,4 +1,5 @@
 import { calendarDays, dayTime, listOf } from '#lib/intl.js';
+import { overviewSaid } from '#lib/overview-said.js';
 import { m } from '#lib/paraglide/messages.js';
 import { pastDayWords, type PastDayWords } from '#lib/past-day.js';
 import { nameOf } from '#lib/template-names.js';
@@ -95,7 +96,7 @@ export function useNotifications(
       case 'completion.waiting':
         return m['notifications.completion-waiting']();
       case 'daily.overview':
-        return m['notifications.daily-overview']({ count: about.count });
+        return overviewSaid(about, locale);
       case 'reminder.due': {
         // Their tasks were removed since.
         if (about.tasks.length === 0) return m['notifications.reminder-gone']();

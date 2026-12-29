@@ -278,7 +278,7 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
   },
   'public.notifications': {
     in: 'kind at week',
-    out: 'id household_id member_id push_after email_after same_day_after given push_counted email_counted swap_id changed reminded subject_id',
+    out: 'id household_id member_id push_after email_after same_day_after given push_counted email_counted swap_id changed reminded later subject_id',
     why: 'ids, what the worker still has to send, and what each is about beyond its kind and week',
   },
   'public.activity_log': {

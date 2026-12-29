@@ -3090,8 +3090,40 @@
     "note": "A notification in the member's list, once a day (ADR-0014 §2, clarification): how many tasks they had to do that day, as it came. The day it came is shown next to it, so it doesn't say “today”. A link to the plan.",
     "needsReview": ["nl"]
   },
+  "notifications.daily-overview-by": {
+    "note": "As notifications.daily-overview, on a day with nothing for that day alone, but with tasks that can be done any day until one last day, which is included. {day} is a weekday, such as “Sunday”, or a weekday and a date if it is a week or more away.",
+    "needsReview": ["nl"]
+  },
+  "notifications.daily-overview-first-by": {
+    "note": "The same, when the last days differ. {count} is two or more; {day} is a weekday, such as “Sunday”, or a weekday and a date if it is a week or more away.",
+    "needsReview": ["nl"]
+  },
+  "notifications.daily-overview-and-by": {
+    "note": "As notifications.daily-overview, with both: {count} tasks for that day and {later} others that can be done any day until {day}, which is included. {day} is a weekday, such as “Sunday”, or a weekday and a date if it is a week or more away.",
+    "needsReview": ["nl"]
+  },
+  "notifications.daily-overview-and-first-by": {
+    "note": "The same, when the last days of those others differ. {later} is two or more; {day} is a weekday, such as “Sunday”, or a weekday and a date if it is a week or more away.",
+    "needsReview": ["nl"]
+  },
   "notifications.daily-overview-today": {
     "note": "The same, as a push, whose title is the household's name, and as a line of the morning e-mail. It can show on a lock screen, so it names no task.",
+    "needsReview": ["nl"]
+  },
+  "notifications.daily-overview-today-by": {
+    "note": "As notifications.daily-overview-today, on a day with nothing for that day alone, but with tasks that can be done any day until one last day, which is included. {day} is a weekday, such as “Sunday”, or a weekday and a date if it is a week or more away.",
+    "needsReview": ["nl"]
+  },
+  "notifications.daily-overview-today-first-by": {
+    "note": "The same, when the last days differ. {count} is two or more; {day} is a weekday, such as “Sunday”, or a weekday and a date if it is a week or more away.",
+    "needsReview": ["nl"]
+  },
+  "notifications.daily-overview-today-and-by": {
+    "note": "As notifications.daily-overview-today, with both: {count} tasks for today and {later} others that can be done any day until {day}, which is included. {day} is a weekday, such as “Sunday”, or a weekday and a date if it is a week or more away.",
+    "needsReview": ["nl"]
+  },
+  "notifications.daily-overview-today-and-first-by": {
+    "note": "The same, when the last days of those others differ. {later} is two or more; {day} is a weekday, such as “Sunday”, or a weekday and a date if it is a week or more away.",
     "needsReview": ["nl"]
   },
   "notifications.reminder-gone": {

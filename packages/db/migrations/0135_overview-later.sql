@@ -1,0 +1,2 @@
+ALTER TABLE "notifications" ADD COLUMN "later" jsonb;--> statement-breakpoint
+ALTER TABLE "notifications" ADD CONSTRAINT "notifications_later" CHECK ("notifications"."kind" = 'daily.overview' or "notifications"."later" is null);

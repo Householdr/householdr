@@ -1,5 +1,5 @@
 import { occurrences, tasks, type Transaction, scheduleDate } from '@householdr/db';
-import { ownDays, type PlanWeek } from '@householdr/domain';
+import { ownDays, type OverviewTask, type PlanWeek } from '@householdr/domain';
 import { and, eq, gte, isNotNull, lt } from 'drizzle-orm';
 
 /**
@@ -62,4 +62,28 @@ export function isForAnyDay(
     date < week.start.toString() ||
     (allWeek && !daysOf({ task, date: Temporal.PlainDate.from(date) }))
   );
+}
+
+/**
+ * When an occurrence of the plan of `week` counts in a daily overview (ADR-0014 §2, clarification,
+ * ADR-0046): apart from today's when any day will do (`isForAnyDay`), and otherwise at its set times
+ * or on its day. A one-off with a deadline has a day, and can be done until that deadline too.
+ */
+export function overviewTimes(
+  occurrence: Parameters<typeof isForAnyDay>[0],
+  week: PlanWeek,
+  timeZone: string,
+  daysOf: Awaited<ReturnType<typeof ownDaysIn>>,
+): Omit<OverviewTask, 'id'> {
+  const { task, timing, windowStart, windowEnd } = occurrence;
+  const instant = (at: Date) => Temporal.Instant.fromEpochMilliseconds(at.getTime());
+  const date = Temporal.PlainDate.from(occurrence.date);
+  const anyDay = isForAnyDay(occurrence, week, timeZone, daysOf);
+  const setTimes = timing === 'fixed' && !anyDay;
+  return {
+    window: { start: instant(windowStart), end: instant(windowEnd) },
+    setTimes,
+    date: anyDay ? null : date,
+    waits: !setTimes && !daysOf({ task, date }),
+  };
 }
