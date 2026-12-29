@@ -1,37 +1,42 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import Card from '#lib/components/Card.svelte';
+  import BalanceBar from '#lib/components/BalanceBar.svelte';
+  import OpeningRow from '#lib/components/OpeningRow.svelte';
   import PastDay from '#lib/components/PastDay.svelte';
   import type { ShownBalance } from '#lib/hooks/use-balances.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
 
   /**
-   * A member's balance and its history, in words (ADR-0002 §6), under a heading of the level the
-   * page needs, and below it what can be done there, if anything.
+   * A member's balance as a row that opens for its history, in words (ADR-0002 §6, ADR-0049 §5),
+   * and what can be done there, if anything. A current member's has a bar, of which `full` points
+   * fill one side. Its name is a heading of the level the page needs.
    */
   let {
     balance,
     heading,
+    full,
     children,
-  }: { balance: ShownBalance; heading: 'h2' | 'h3'; children?: Snippet } = $props();
+  }: { balance: ShownBalance; heading: 2 | 3; full?: number; children?: Snippet } = $props();
 </script>
 
-<Card as="section" aria-labelledby="balance-{balance.id}">
-  <svelte:element
-    this={heading}
-    id="balance-{balance.id}"
-    class="text-lg font-semibold wrap-break-word"
-  >
-    {balance.heading}
-  </svelte:element>
-  <p class="text-2xl font-semibold tabular-nums">{balance.balance}</p>
+{#snippet bar()}
+  {#if full !== undefined}<BalanceBar balance={balance.points} {full} />{/if}
+{/snippet}
+
+<OpeningRow
+  text={balance.heading}
+  value={balance.balance}
+  {...balance.person ? { person: balance.person } : {}}
+  {heading}
+  {...full === undefined ? {} : { detail: bar }}
+>
   {#if balance.history.length > 0}
     <!-- A long word breaks where large text leaves no room for it, so the page never scrolls (UI-16). -->
     <table class="w-full wrap-anywhere">
       <caption class="pb-2 text-start text-sm text-muted-foreground">
         {m['balances.history']()}
       </caption>
-      <thead>
+      <thead class="text-sm">
         <tr>
           <th scope="col" class="py-2 text-start font-medium">{m['balances.when']()}</th>
           <th scope="col" class="py-2 text-end font-medium">{m['balances.change']()}</th>
@@ -56,7 +61,7 @@
       </tbody>
     </table>
   {:else}
-    <p class="text-muted-foreground">{m['balances.no-history']()}</p>
+    <p>{m['balances.no-history']()}</p>
   {/if}
   {@render children?.()}
-</Card>
+</OpeningRow>

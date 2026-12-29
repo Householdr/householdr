@@ -16,10 +16,12 @@ async function correctingContext(locals: App.Locals) {
 
 /** The member's balance, for a head to correct (ADR-0002 §7). */
 export const load = (async ({ locals, params }) => {
-  const result = await balanceToCorrect(await correctingContext(locals), params);
+  const context = await correctingContext(locals);
+  const result = await balanceToCorrect(context, params);
   if (!result.ok) error(result.error === 'not-found' ? 404 : 403);
-  const { name, balance } = result;
-  return { name, balance, reasons: correctionReasons, max: maxCorrection };
+  const { id, name, balance } = result;
+  const own = id === context.member.id;
+  return { name, own, balance, reasons: correctionReasons, max: maxCorrection };
 }) satisfies PageServerLoad;
 
 const text = (value: FormDataEntryValue | null) => (typeof value === 'string' ? value : '');
