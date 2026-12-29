@@ -193,7 +193,7 @@ describe('the language of a page (ADR-0016 §1)', () => {
     };
     expect(await scripts()).toBe('/_app/immutable/nl/entry/start.js');
     // Never what else a cookie says: only a language the app has names a folder.
-    for (const code of ['../nl', 'fr', '"><b>']) {
+    for (const code of ['../nl', 'xx', '"><b>']) {
       expect(await scripts({ ...chosen(code), [cookieName]: code })).toBe(
         '/_app/immutable/nl/entry/start.js',
       );
