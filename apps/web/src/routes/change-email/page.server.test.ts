@@ -14,7 +14,7 @@ import {
   testSignInContext,
   startTestQueue,
 } from '@householdr/auth/testing';
-import { isActionFailure, isHttpError, isRedirect } from '@sveltejs/kit';
+import { isActionFailure, isHttpError } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { actions, load } from './+page.server';
 
@@ -228,21 +228,16 @@ describe('the page that has a child take over their account (ADR-0010 §7)', () 
     });
   });
 
-  it('has someone who turned 18 go on to choose how to sign in, with a token of its own', async () => {
+  it('starts the same 7 days for someone who turned 18 (ADR-0044)', async () => {
     const { id, session, to, token } = await asked();
     await test.context.db.$client.query(
       'update auth.accounts set birth_date = null where id = $1',
       [id],
     );
-    const { thrown, remove, set } = await confirmed(token, session);
-    expect(isRedirect(thrown) && thrown.location).toBe('/reset-password');
-    expect(remove).toHaveBeenCalledWith(cookie, expect.objectContaining({ path: '/' }));
-    expect(set).toHaveBeenCalledExactlyOnceWith(
-      '__Host-householdr.reset',
-      expect.any(String),
-      expect.objectContaining({ httpOnly: true, secure: true }),
-    );
-    expect(await addressOf(id)).toBe(to);
+    const { returned, set } = await confirmed(token, session);
+    expect(returned).toEqual({ started: '2026-10-15' });
+    expect(set).not.toHaveBeenCalled();
+    expect(await addressOf(id)).not.toBe(to);
   });
 
   it('starts the 7 days, says until when, and gives no way to sign in yet (ADR-0043 §1)', async () => {

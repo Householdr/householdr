@@ -1,6 +1,7 @@
 # ADR-0043: Taking a child's account over takes 7 days
 
-- **Status:** Accepted (2026-12-28, Jens)
+- **Status:** Accepted (2026-12-28, Jens); in §5, that a take-over asked from 18 takes effect at once is
+  superseded by [ADR-0044](0044-taking-an-account-over-takes-7-days-from-18-too.md) (2026-12-28)
 - **Date:** 2026-12-28
 - **Deciders:** Jens
 - **Related:** [ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §7, §9 (taking over,
