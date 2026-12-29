@@ -172,7 +172,7 @@ for (const javaScriptEnabled of [true, false]) {
       if (javaScriptEnabled) await expectAccessible(page, 'nothing found');
     });
 
-    test('who can’t change a task opens it in the list, with all its details (ADR-0049 §4)', async ({
+    test('who can’t change a task opens it in the list for the rest of its details (ADR-0049 §4)', async ({
       page,
       browser,
       accounts,
@@ -227,6 +227,8 @@ for (const javaScriptEnabled of [true, false]) {
         await expect(bins).toContainText(/Same dates as\s*Bring the bins in/);
         await expect(bins).toContainText(/Same person also does\s*Bring the bins in/);
         await expect(bins.getByText('If not done')).toBeVisible();
+        // Its row says that already.
+        await expect(bins.getByRole('term').filter({ hasText: 'How' })).toHaveCount(0);
         if (javaScriptEnabled) await expectAccessible(other, 'a task opened in the list');
       } finally {
         await theirs.close();
