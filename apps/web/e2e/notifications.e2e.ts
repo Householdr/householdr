@@ -188,6 +188,68 @@ test('a member hears of a swap offered to them, and its proposer of the answer',
   }
 });
 
+for (const javaScriptEnabled of [true, false]) {
+  test.describe(javaScriptEnabled ? 'with JavaScript' : 'without JavaScript (CODE-13)', () => {
+    test('a guardian hears of a swap offered to their child, and answers it (ADR-0047)', async ({
+      page,
+      browser,
+      accounts,
+      account,
+    }, testInfo) => {
+      // Ash Lane, with Robin, its head and the test's account, who has every task, Alex, an adult,
+      // and Sam, a child without an account, whose guardian Alex is.
+      await accounts.addSecondFactor(account.email);
+      const id = await accounts.addHousehold(account.email, 'Ash Lane');
+      const alex = { email: `${testInfo.testId}-alex@example.org`, password: account.password };
+      await accounts.add(alex);
+      await accounts.addSecondFactor(alex.email);
+      await accounts.addMember(alex.email, id, 'Alex');
+      await accounts.setShare(id, alex.email, 0);
+      await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'daily' });
+      await accounts.publishThisWeek(id);
+      await accounts.addChild(id, 'Sam', '2016-03-01', alex.email);
+
+      // Robin offers Sam one of their dishes.
+      await signIn(page, account, `/households/${id}`);
+      await page.goto(`/households/${id}/plan`);
+      const swap = page.getByRole('listitem').filter({ hasText: 'Swap or hand off' }).first();
+      await toggleChoices(swap);
+      await swap.getByText('Swap or hand off').click();
+      await swap.getByLabel('Offer it for').selectOption({ label: 'Nothing in return, to Sam' });
+      await swap.getByRole('button', { name: /^Offer: Dishes/ }).click();
+      await expect(page.getByText('Dishes is offered. It moves once they accept.')).toBeVisible();
+
+      // Alex, who isn't a head, hears of it, and accepts it on the plan it leads to.
+      const device = await deviceOf(browser, 'alex', flags, { javaScriptEnabled });
+      try {
+        const other = await device.newPage();
+        await other.setViewportSize({ width: 320, height: 800 });
+        await signIn(other, alex, `/households/${id}`);
+        await other.goto(`/households/${id}/notifications`);
+        const offered = other
+          .getByRole('list', { name: 'Notifications' })
+          .getByRole('link', { name: 'Robin offers Sam: Dishes, for nothing in return.' });
+        await expect(offered).toBeVisible();
+        if (javaScriptEnabled) await expectAccessible(other, 'a swap offered to a child');
+        await offered.click();
+        await expect(other).toHaveURL(`/households/${id}/plan`);
+        const waiting = other.getByRole('region', { name: 'Swaps waiting for an answer' });
+        await expect(waiting).toContainText(/Robin offers Sam: Dishes/);
+        await expect(waiting.getByRole('button', { name: 'Withdraw the offer' })).toHaveCount(0);
+        if (javaScriptEnabled) await expectAccessible(other, 'a child’s swap to answer');
+        await waiting.getByRole('button', { name: 'Accept' }).click();
+        await expect(other.getByText('The swap is done.')).toBeVisible();
+      } finally {
+        await device.close();
+      }
+
+      // The household sees who answered (ADR-0018 §5).
+      await page.goto(`/households/${id}/activity`);
+      await expect(page.getByText('Alex answered a swap for Sam.')).toBeVisible();
+    });
+  });
+}
+
 test('a member hears that their plan changed when someone can’t, never why', async ({
   page,
   browser,

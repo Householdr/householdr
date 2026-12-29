@@ -85,7 +85,7 @@
         type="date"
         max={today}
         value={lastDone}
-        class="w-fit"
+        class="w-fit!"
         aria-labelledby="{day}-label {id}-name"
         aria-invalid={problem ? true : undefined}
         aria-describedby={problem ? `${hint} ${day}-problem` : hint}

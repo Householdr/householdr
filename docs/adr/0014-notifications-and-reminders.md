@@ -8,7 +8,12 @@
   *Household closed* to the list; in §2, for a household of one, *Draft ready for review* is
   superseded by [ADR-0036](0036-a-household-of-one.md) §3; in §2, that guardians are told only once a
   child took their account over is superseded by
-  [ADR-0043](0043-taking-an-account-over-takes-7-days.md) §4
+  [ADR-0043](0043-taking-an-account-over-takes-7-days.md) §4; in §2 (clarification of 2026-12-22),
+  that the daily overview counts every task without set times on its date, and doesn't come on a day
+  with none for that day, is superseded by
+  [ADR-0046](0046-the-daily-overview-tells-what-can-wait.md); in §2, that *swap proposed to you* goes
+  to members with an account only is superseded by
+  [ADR-0047](0047-a-guardian-answers-a-swap-for-their-child.md) §2
 - **Date:** 2026-10-04
 - **Deciders:** Jens
 - **Related:** [ADR-0005](0005-membership-and-availability.md) §5,

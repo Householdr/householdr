@@ -196,7 +196,7 @@
                 max={data.range.max}
                 step={1}
                 required
-                class="w-28"
+                class="w-28!"
                 value={here && form ? form.entered : (share.set ?? '')}
                 aria-invalid={invalid || undefined}
                 aria-describedby={invalid ? `share-hint share-${share.id}-problem` : 'share-hint'}
@@ -319,7 +319,7 @@
                   max={data.range.max}
                   step={1}
                   required
-                  class="w-28"
+                  class="w-28!"
                   value={kept?.percent ?? ''}
                   {...temporaryAttributes(share.id, 'percent', 'share-hint')}
                 />

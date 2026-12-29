@@ -1091,6 +1091,10 @@
   "notifications.swap-hand-off": "{member} offers you {give}, for nothing in return.",
   "notifications.swap-trade": "{member} offers you {give}, for your {take}.",
   "notifications.swap-proposed-void": "{member} offered you {give}, but the offer no longer applies.",
+  "notifications.swap-hand-off-to": "{member} offers {to}: {give}, for nothing in return.",
+  "notifications.swap-trade-to": "{member} offers {to}: {give}, for {take}.",
+  "notifications.swap-proposed-answered-to": "{member} offered {to}: {give}. That has been answered.",
+  "notifications.swap-proposed-void-to": "{member} offered {to}: {give}, but the offer no longer applies.",
   "notifications.swap-accepted": "{member} accepted your offer of {give}.",
   "notifications.swap-declined": "{member} declined your offer of {give}.",
   "notifications.swap-closed": "Your offer of {give} no longer applies.",
@@ -1115,6 +1119,23 @@
       }
     }
   ],
+  "notifications.daily-overview-by": [
+    {
+      "declarations": ["input count", "input day", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Your daily overview: {count} task to do by {day}.",
+        "countPlural=other": "Your daily overview: {count} tasks to do by {day}."
+      }
+    }
+  ],
+  "notifications.daily-overview-first-by": "Your daily overview: {count} tasks to do, the first by {day}.",
+  "notifications.daily-overview-and-by": "Your daily overview: {count} for {that}, {later} to do by {day}.",
+  "notifications.daily-overview-and-first-by": "Your daily overview: {count} for {that}, {later} more to do, the first by {day}.",
+  "notifications.today": "today",
+  "notifications.that-day": "that day",
+  "notifications.end-of-today": "the end of today",
+  "notifications.end-of-that-day": "the end of that day",
   "notifications.daily-overview-today": [
     {
       "declarations": ["input count", "local countPlural = count: plural"],
@@ -1125,6 +1146,19 @@
       }
     }
   ],
+  "notifications.daily-overview-today-by": [
+    {
+      "declarations": ["input count", "input day", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} task for you to do by {day}.",
+        "countPlural=other": "{count} tasks for you to do by {day}."
+      }
+    }
+  ],
+  "notifications.daily-overview-today-first-by": "{count} tasks for you to do, the first by {day}.",
+  "notifications.daily-overview-today-and-by": "{count} for you today, {later} to do by {day}.",
+  "notifications.daily-overview-today-and-first-by": "{count} for you today, {later} more to do, the first by {day}.",
   "notifications.reminder-gone": "A reminder of a task that’s been removed since.",
   "email.morning.subject": "{household}: your morning e-mail for {day}",
   "email.morning.reminders": "Your tasks at set times in {household}:",
@@ -1152,13 +1186,13 @@
   "notification-settings.reminders": "Reminders of tasks at set times",
   "notification-settings.reminders-who": "For whoever has the task: when it can be started, and again an hour before the time is up. If they have no account, their guardians in the household get it, or else the heads.",
   "notification-settings.daily-overview": "Daily overview",
-  "notification-settings.daily-overview-who": "For everyone with tasks that day: how many there are.",
+  "notification-settings.daily-overview-who": "For everyone with tasks to do: how many are for that day, and how many can wait and by when.",
   "notification-settings.overview-at": "Time of the daily overview",
   "notification-settings.overview-at-hint": "By e-mail, it’s in your morning e-mail, whatever time you choose.",
   "notification-settings.plan-changed": "A change to the plan",
   "notification-settings.plan-changed-who": "For everyone given a task, or whose task a head gives someone else, once the plan is published.",
   "notification-settings.swaps": "Swap offers and answers",
-  "notification-settings.swaps-who": "For everyone who offers a swap or is offered one.",
+  "notification-settings.swaps-who": "For everyone who offers a swap or is offered one. If someone without an account is offered one, their guardians in the household are told, or else the heads.",
   "notification-settings.plan-drafted": "A draft plan is ready to check",
   "notification-settings.plan-drafted-who": "For heads. You can choose it before you are one.",
   "notification-settings.head": "You’re named head",

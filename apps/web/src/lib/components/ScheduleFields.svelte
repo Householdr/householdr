@@ -144,7 +144,6 @@
         <NativeSelect
           id={i === 0 ? 'rules' : ruleField(i, 'kind')}
           name={ruleField(i, 'kind')}
-          class="w-full"
           value={kindOf(i)}
           onchange={editor.chooseKind(i)}
           aria-invalid={invalid.includes('rules') || undefined}
@@ -164,7 +163,7 @@
             inputmode="numeric"
             min={1}
             step={1}
-            class="w-24"
+            class="w-24!"
             value={rule.every}
           />
         </div>
@@ -208,7 +207,12 @@
         </fieldset>
         <div class="flex flex-col gap-2">
           <Label for={ruleField(i, 'day')}>{m['schedule.weekday']()}</Label>
-          <NativeSelect id={ruleField(i, 'day')} name={ruleField(i, 'day')} value={rule.day}>
+          <NativeSelect
+            class="w-fit"
+            id={ruleField(i, 'day')}
+            name={ruleField(i, 'day')}
+            value={rule.day}
+          >
             {#each weekdays as day (day)}
               <NativeSelectOption value={String(day)}>
                 {weekdayName(day, locale)}
@@ -226,7 +230,7 @@
           required={editor.running}
           min={starts.earliest}
           max={starts.latest}
-          class="w-fit"
+          class="w-fit!"
           value={rule.start || today}
           aria-describedby="{ruleField(i, 'start')}-hint"
         />
@@ -262,13 +266,14 @@
                     min={1}
                     max={31}
                     step={1}
-                    class="w-24"
+                    class="w-24!"
                     value={rule[end.day]}
                   />
                 </div>
                 <div class="flex flex-col gap-2">
                   <Label for={ruleField(i, end.month)}>{end.monthLabel()}</Label>
                   <NativeSelect
+                    class="w-fit"
                     id={ruleField(i, end.month)}
                     name={ruleField(i, end.month)}
                     value={rule[end.month]}
@@ -339,7 +344,7 @@
             type="date"
             min={dates.earliest}
             max={dates.latest}
-            class="w-fit"
+            class="w-fit!"
             value={date}
             aria-invalid={invalid.includes(list.field) || undefined}
           />

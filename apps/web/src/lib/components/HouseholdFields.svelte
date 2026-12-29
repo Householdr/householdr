@@ -57,7 +57,6 @@
     <NativeSelect
       id="country"
       name="country"
-      class="w-full"
       required
       bind:value={() => fields.country, household.chooseCountry}
       {...problemAttributes('country')}
@@ -76,7 +75,6 @@
     <NativeSelect
       id="timeZone"
       name="timeZone"
-      class="w-full"
       required
       disabled={household.timeZones.length === 0}
       bind:value={fields.timeZone}
@@ -93,7 +91,6 @@
     <NativeSelect
       id="language"
       name="language"
-      class="w-full"
       required
       bind:value={fields.language}
       {...problemAttributes('language', 'language-hint')}
@@ -114,7 +111,6 @@
     <NativeSelect
       id="weekStartDay"
       name="weekStartDay"
-      class="w-full"
       required
       bind:value={fields.weekStartDay}
       {...problemAttributes('weekStartDay')}
@@ -148,7 +144,6 @@
       <NativeSelect
         id="headLanguage"
         name="headLanguage"
-        class="w-full"
         required
         bind:value={fields.headLanguage}
         {...problemAttributes('headLanguage')}

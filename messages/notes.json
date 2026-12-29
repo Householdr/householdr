@@ -3062,6 +3062,22 @@
     "note": "A notification for the member a swap was offered to, once it no longer applies (ADR-0019 §6; ADR-0014 §2, clarification). {member} is the member who offered it, as the household sees them, or “A former member” (ADR-0012 §6). {give} is the task offered. It never says why. A link to the plan, where it no longer shows.",
     "needsReview": ["nl"]
   },
+  "notifications.swap-hand-off-to": {
+    "note": "As notifications.swap-hand-off, for a parent or guardian, or a head, when the swap is offered to a member without an account, whom they answer for (ADR-0047 §2). {to} is that member, as the household sees them, or “A former member”.",
+    "needsReview": ["nl"]
+  },
+  "notifications.swap-trade-to": {
+    "note": "As notifications.swap-trade, for a parent or guardian, or a head, when the swap is offered to a member without an account, whom they answer for (ADR-0047 §2). {to} is that member, as the household sees them, or “A former member”. {take} is a task of {to}.",
+    "needsReview": ["nl"]
+  },
+  "notifications.swap-proposed-answered-to": {
+    "note": "As notifications.swap-hand-off-to and notifications.swap-trade-to, once the offer was accepted or declined, by the reader or someone else who may (ADR-0047 §2). Never by whom, nor what they answered.",
+    "needsReview": ["nl"]
+  },
+  "notifications.swap-proposed-void-to": {
+    "note": "As notifications.swap-proposed-void, for a parent or guardian, or a head, when the swap is offered to a member without an account, whom they answer for (ADR-0047 §2). {to} is that member, as the household sees them, or “A former member”.",
+    "needsReview": ["nl"]
+  },
   "notifications.swap-accepted": {
     "note": "A notification for the member who offered a swap: the other accepted it, so the tasks moved (ADR-0014 §2, clarification). {member} is the member who answered, as the household sees them, or “A former member”. {give} is the task offered. A link to the plan.",
     "needsReview": ["nl"]
@@ -3098,8 +3114,56 @@
     "note": "A notification in the member's list, once a day (ADR-0014 §2, clarification): how many tasks they had to do that day, as it came. The day it came is shown next to it, so it doesn't say “today”. A link to the plan.",
     "needsReview": ["nl"]
   },
+  "notifications.daily-overview-by": {
+    "note": "As notifications.daily-overview, on a day with nothing for that day alone, but with tasks that can be done any day until one last day, which is included. {day} is a weekday, such as “Sunday”, a weekday and a date if it is a week or more away, or notifications.end-of-today.",
+    "needsReview": ["nl"]
+  },
+  "notifications.daily-overview-first-by": {
+    "note": "The same, when the last days differ. {count} is two or more; {day} is a weekday, such as “Sunday”, a weekday and a date if it is a week or more away, or notifications.end-of-today.",
+    "needsReview": ["nl"]
+  },
+  "notifications.daily-overview-and-by": {
+    "note": "As notifications.daily-overview, with both: {count} tasks for that day, which {that} says, and {later} others that can be done any day until {day}, which is included. {day} is a weekday, such as “Sunday”, a weekday and a date if it is a week or more away, or notifications.end-of-today.",
+    "needsReview": ["nl"]
+  },
+  "notifications.daily-overview-and-first-by": {
+    "note": "The same, when the last days of those others differ. {later} is two or more; {day} is a weekday, such as “Sunday”, a weekday and a date if it is a week or more away, or notifications.end-of-today.",
+    "needsReview": ["nl"]
+  },
+  "notifications.today": {
+    "note": "{that} in notifications.daily-overview-and-by and notifications.daily-overview-and-first-by, while the overview is today’s (ADR-0046).",
+    "needsReview": ["nl"]
+  },
+  "notifications.that-day": {
+    "note": "As notifications.today, once that day is over: the list shows the date next to it.",
+    "needsReview": ["nl"]
+  },
+  "notifications.end-of-today": {
+    "note": "{day} in the notifications.daily-overview messages that say by when, on the last day itself: a weekday could be read as a week from now. It follows “by” (“uiterlijk”).",
+    "needsReview": ["nl"]
+  },
+  "notifications.end-of-that-day": {
+    "note": "As notifications.end-of-today, in the list once that day is over.",
+    "needsReview": ["nl"]
+  },
   "notifications.daily-overview-today": {
     "note": "The same, as a push, whose title is the household's name, and as a line of the morning e-mail. It can show on a lock screen, so it names no task.",
+    "needsReview": ["nl"]
+  },
+  "notifications.daily-overview-today-by": {
+    "note": "As notifications.daily-overview-today, on a day with nothing for that day alone, but with tasks that can be done any day until one last day, which is included. {day} is a weekday, such as “Sunday”, a weekday and a date if it is a week or more away, or notifications.end-of-today.",
+    "needsReview": ["nl"]
+  },
+  "notifications.daily-overview-today-first-by": {
+    "note": "The same, when the last days differ. {count} is two or more; {day} is a weekday, such as “Sunday”, a weekday and a date if it is a week or more away, or notifications.end-of-today.",
+    "needsReview": ["nl"]
+  },
+  "notifications.daily-overview-today-and-by": {
+    "note": "As notifications.daily-overview-today, with both: {count} tasks for today and {later} others that can be done any day until {day}, which is included. {day} is a weekday, such as “Sunday”, a weekday and a date if it is a week or more away, or notifications.end-of-today.",
+    "needsReview": ["nl"]
+  },
+  "notifications.daily-overview-today-and-first-by": {
+    "note": "The same, when the last days of those others differ. {later} is two or more; {day} is a weekday, such as “Sunday”, a weekday and a date if it is a week or more away, or notifications.end-of-today.",
     "needsReview": ["nl"]
   },
   "notifications.reminder-gone": {

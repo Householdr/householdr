@@ -73,7 +73,7 @@
     min={taskDuration.min}
     max={taskDuration.max}
     step={1}
-    class="w-32"
+    class="w-32!"
     value={values.duration}
     {...described('duration')}
   />
@@ -88,7 +88,7 @@
     required
     min={dates.earliest}
     max={dates.latest}
-    class="w-fit"
+    class="w-fit!"
     value={values.date}
     {...described('date', 'one-off-date-hint')}
   />
@@ -105,7 +105,7 @@
     type="date"
     min={dates.earliest}
     max={dates.latest}
-    class="w-fit"
+    class="w-fit!"
     value={values.deadline}
     {...described('deadline', 'one-off-deadline-hint')}
   />

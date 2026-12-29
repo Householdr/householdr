@@ -21,8 +21,6 @@
     "@internationalized/date": "catalog:",
     "@opentelemetry/api": "catalog:",
     "bits-ui": "catalog:",
-    "cn": "catalog:",
-    "tailwind-variants": "catalog:",
     "uqr": "catalog:"
   },
   "devDependencies": {

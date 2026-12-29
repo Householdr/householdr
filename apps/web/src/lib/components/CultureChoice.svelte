@@ -51,7 +51,6 @@
       <NativeSelect
         id="language"
         name="language"
-        class="w-full"
         required
         value={shown.language}
         aria-describedby="language-cookie"
@@ -70,7 +69,6 @@
       <NativeSelect
         id="country"
         name="country"
-        class="w-full"
         required
         value={shown.country}
         aria-describedby="country-hint"
