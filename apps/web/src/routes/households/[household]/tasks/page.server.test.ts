@@ -120,6 +120,7 @@ describe('a household’s tasks page (ADR-0001 §1)', () => {
       dates: { earliest: '2026-10-08', latest: '2028-10-08' },
       shareable: [],
       areas: [],
+      you: membership.member.id,
       removed: false,
       added: 0,
     });
@@ -391,14 +392,21 @@ describe('one-off tasks on the tasks page (ADR-0004 §4, ADR-0006 §3)', () => {
     const head = await founded();
     const adult = asAdult(head);
     expect(await addOneOff({ membership: adult }, shelf)).toEqual({
-      addedOneOff: 'Fix the shelf',
+      addedOneOff: {
+        name: 'Fix the shelf',
+        from: '2026-10-12',
+        to: '2026-10-18',
+        place: { in: 'none' },
+      },
     });
     expect(
       await addOneOff(
         { membership: head },
         { ...shelf, name: 'Post the parcel', date: '2026-10-09', deadline: '2026-10-16' },
       ),
-    ).toEqual({ addedOneOff: 'Post the parcel' });
+    ).toMatchObject({
+      addedOneOff: { name: 'Post the parcel', from: '2026-10-08', to: '2026-10-16' },
+    });
     expect(await opened({ membership: adult })).toMatchObject({
       oneOffs: [
         {

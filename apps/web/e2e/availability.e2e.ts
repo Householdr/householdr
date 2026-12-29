@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { calendarDay } from '../src/lib/intl';
+import { calendarDay, calendarDays } from '../src/lib/intl';
 import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 
 // Who is away when: members plan their days away, heads plan them for profiles without an
@@ -100,6 +100,66 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(household.getByRole('status')).toHaveText('The days away are removed.');
       await expect(household).toContainText('No time away together planned.');
       if (javaScriptEnabled) await expect(household.getByRole('heading')).toBeFocused();
+    });
+
+    test('says what stays in the plan already made, with a link to it (ADR-0005 §2)', async ({
+      page,
+      accounts,
+      account,
+    }) => {
+      const id = await accounts.addHousehold(account.email, 'Ash Lane');
+      await accounts.addProfile(id, 'Kim');
+      // More of them than Kim can have alone, whatever day it is.
+      for (const name of ['Dishes', 'Vacuum', 'Laundry', 'Ironing']) {
+        await accounts.addTask(id, { name, duration: 30, frequency: 'weekly' });
+      }
+      await accounts.publishThisWeek(id);
+      await signIn(page, account, `/households/${id}`);
+      await openAvailability(page, id);
+      const you = page.getByRole('region', { name: 'Robin (you)' });
+      await you.getByLabel('First day').fill(fromToday(0));
+      await you.getByLabel('Last day').fill(fromToday(7));
+      await you.getByRole('button', { name: 'Add' }).click();
+      const status = you.getByRole('status');
+      await expect(status).toContainText('The plan that is already made stays as it is.');
+      await expect(status).toContainText(/These tasks fall while you’re away and stay yours: \w+/);
+      if (javaScriptEnabled) await expectAccessible(page, 'days away in the plan');
+      await status.getByRole('link', { name: 'Go to the plan' }).click();
+      await expect(page).toHaveURL(`/households/${id}/plan`);
+    });
+
+    test('tells heads that days away changed after a draft was made', async ({
+      page,
+      accounts,
+      account,
+    }) => {
+      await accounts.addSecondFactor(account.email);
+      const id = await accounts.addHousehold(account.email, 'Ash Lane');
+      await accounts.addProfile(id, 'Kim');
+      await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'daily' });
+      const week = await accounts.draftNextWeek(id);
+      const last = Temporal.PlainDate.from(week).add({ days: 6 }).toString();
+      await signIn(page, account, `/households/${id}`);
+      await openAvailability(page, id);
+      const changed = page.getByText(
+        `Days away changed after the draft for ${calendarDays(week, last, 'en-BE')} was made. You can draft it again.`,
+      );
+      await expect(changed).toHaveCount(0);
+      const kim = page.getByRole('region', { name: 'Kim' });
+      await kim.getByLabel('First day').fill(week);
+      await kim.getByLabel('Last day').fill(last);
+      await kim.getByRole('button', { name: 'Add' }).click();
+      // Next to the days first, and on the page from then on.
+      await expect(kim.getByRole('status')).toContainText('Days away changed after the draft');
+      await expect(changed).toHaveCount(1);
+      await page.goto(`/households/${id}/availability`);
+      await expect(changed).toBeVisible();
+      if (javaScriptEnabled) await expectAccessible(page, 'a draft made before');
+      await page.getByRole('link', { name: 'Go to the plan' }).click();
+      await page.getByRole('button', { name: 'Draft it again' }).click();
+      await expect(page.getByText('The draft is made again')).toBeVisible();
+      await page.goto(`/households/${id}/availability`);
+      await expect(changed).toHaveCount(0);
     });
 
     test('says when the days won’t do, and keeps them', async ({ page, accounts, account }) => {

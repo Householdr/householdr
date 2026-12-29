@@ -14,6 +14,7 @@
   let {
     task,
     full = false,
+    first = full,
     alone,
     locale,
   }: {
@@ -32,7 +33,7 @@
       linkedTo?: string | undefined;
       dueness?: Dueness | undefined;
       /** `YYYY-MM-DD`. */
-      start?: string;
+      start?: string | undefined;
       onMiss: PlanTask['onMiss'];
       /** At set times: the window around each date, its times as `HH:MM`. */
       window?:
@@ -40,6 +41,8 @@
         | undefined;
     };
     full?: boolean;
+    /** Whether to say its first time, which its next ones follow from. */
+    first?: boolean;
     /** Whether it is of a household of one, so not who does it nor how hard it is (ADR-0036 §2). */
     alone: boolean;
     /** The locale values are written in: the page's language, the account's conventions (ADR-0008 §6). */
@@ -82,7 +85,7 @@
     <dt class="text-muted-foreground">{m['tasks.burden']()}</dt>
     <dd>{factorText(task.burden, locale)}</dd>
   {/if}
-  {#if full && task.start}
+  {#if first && task.start}
     <dt class="text-muted-foreground">{m['tasks.start']()}</dt>
     <dd><time datetime={task.start}>{dayText(task.start, locale)}</time></dd>
   {/if}

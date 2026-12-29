@@ -32,13 +32,14 @@ export const load = (async ({ locals, url }) => {
     // Names in the reader's language, and in its order (ADR-0016 §6); a window's times as `HH:MM`;
     // an advanced schedule's days as `YYYY-MM-DD`.
     tasks: byName(
-      result.tasks.map(({ window, schedule, sharedWith, linkedTo, ...task }) => ({
+      result.tasks.map(({ window, schedule, start, sharedWith, linkedTo, ...task }) => ({
         ...task,
         name: nameOf(task),
         ...(sharedWith && { sharedWith: namesOf(sharedWith) }),
         ...(linkedTo && { linkedTo: nameOf(linkedTo) }),
         window: window && windowData(window),
         schedule: schedule && scheduleData(schedule),
+        start: start?.toString(),
       })),
     ),
     // Days as `YYYY-MM-DD`.
@@ -53,6 +54,7 @@ export const load = (async ({ locals, url }) => {
     dates: { earliest: result.dates.earliest.toString(), latest: result.dates.latest.toString() },
     shareable: byName(result.shareable.map((task) => ({ id: task.id, name: nameOf(task) }))),
     areas: byName(result.areas.map((area) => ({ id: area.id, name: areaNameText(area) }))),
+    you: context.member.id,
     removed: url.searchParams.get('task') === 'removed',
     added: addedCount(url),
   };
@@ -129,7 +131,12 @@ export const actions = {
       // Without a day, it can't wait beyond its week.
       deadline: values.deadline || undefined,
     });
-    if (result.ok) return { addedOneOff: result.name };
+    if (result.ok) {
+      const { name, days, place } = result;
+      return {
+        addedOneOff: { name, from: days.from.toString(), to: days.to.toString(), place },
+      };
+    }
     if (result.error === 'not-allowed') error(403);
     // What was typed stays in the form (UI-10).
     return fail(400, { invalidOneOff: result.fields, oneOffValues: values });

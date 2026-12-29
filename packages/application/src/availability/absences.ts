@@ -25,6 +25,7 @@ import { changeLog } from '../households/change-log';
 import { isCurrentMember } from '../households/former-members';
 import type { HouseholdContext } from '../households/membership';
 import { planningOf } from '../plans/planning';
+import { draftsBefore, plansAround, type PublishedAround } from './plans-around';
 import { storedPattern } from './stored-pattern';
 import { asMember, memberOf, profile, today } from './whose';
 
@@ -73,8 +74,23 @@ const which = v.object({ absence: id });
  */
 const notOver = (today: Temporal.PlainDate) => gte(absences.lastDay, today.toString());
 
+/** Days away as they are stored. */
+const stored = ({ firstDay, lastDay }: { firstDay: string; lastDay: string }): Absence => ({
+  from: Temporal.PlainDate.from(firstDay),
+  to: Temporal.PlainDate.from(lastDay),
+});
+
+/** What a change to `days` away leaves as it is, for member `memberId` if they are new and theirs. */
+const around = async (
+  tx: Transaction,
+  { clock }: HouseholdContext,
+  days: Absence,
+  memberId?: string,
+) => plansAround(tx, { planning: await planningOf(tx), now: clock.now() }, days, memberId);
+
 type AddAbsenceResult =
-  | { ok: true; absenceId: string }
+  /** With the published plans they touch, if any, which stay as they are (ADR-0005 §2). */
+  | { ok: true; absenceId: string; published?: PublishedAround | undefined }
   /** No member with that id in the household. */
   | { ok: false; error: 'not-found' }
   /**
@@ -125,12 +141,14 @@ export async function addAbsence(
       .returning({ id: absences.id });
     if (!added) throw new Error('No absence was added.');
     if (!member.hasAccount) await log('absence.added', member.id);
-    return { ok: true, absenceId: added.id };
+    const published = await around(tx, context, { from: firstDay, to: lastDay }, member.id);
+    return { ok: true, absenceId: added.id, published };
   });
 }
 
 type RemoveAbsenceResult =
-  | { ok: true }
+  /** With the published plans they touch, if any, which stay as they are (ADR-0005 §2). */
+  | { ok: true; published?: PublishedAround | undefined }
   /** No current or upcoming absence with that id in the household: it may be removed already. */
   | { ok: false; error: 'not-found' }
   /** Not an absence the member acting may manage (ADR-0005 §2, ADR-0018 §4). */
@@ -150,7 +168,11 @@ export async function removeAbsence(
   return inHousehold(context.db, context.householdId, async (tx): Promise<RemoveAbsenceResult> => {
     const log = await changeLog(tx, context);
     const [found] = await tx
-      .select({ memberId: absences.memberId })
+      .select({
+        memberId: absences.memberId,
+        firstDay: absences.firstDay,
+        lastDay: absences.lastDay,
+      })
       .from(absences)
       .where(and(eq(absences.id, absenceId), notOver(await today(tx, context))));
     const member = found && (await memberOf(tx, found.memberId));
@@ -164,7 +186,7 @@ export async function removeAbsence(
       .returning({ id: absences.id });
     if (removed.length === 0) return { ok: false, error: 'not-found' };
     if (!member.hasAccount) await log('absence.removed', member.id);
-    return { ok: true };
+    return { ok: true, published: await around(tx, context, stored(found)) };
   });
 }
 
@@ -211,6 +233,11 @@ type ViewAvailabilityResult =
       plannable: Absence;
       /** The days "I can't today" can last up to, today first (ADR-0005 §3, clarification). */
       unavailableDays: Temporal.PlainDate[];
+      /**
+       * For a head, the weeks whose draft was made before days away in it changed, soonest first
+       * (ADR-0005 §2, ADR-0006 §2): they can draft it again.
+       */
+      draftsBefore: Absence[];
     }
   | { ok: false; error: 'not-allowed' };
 
@@ -282,6 +309,9 @@ export async function viewAvailability(context: HouseholdContext): Promise<ViewA
       },
       plannable: plannableDays(date),
       unavailableDays: unavailableDays(date, calendar),
+      draftsBefore: can(context.member, { action: 'plan.draft' })
+        ? await draftsBefore(tx, date)
+        : [],
       members: list.map((row) => ({
         id: row.id,
         name: row.name,
@@ -327,7 +357,8 @@ async function logAway(
 }
 
 type AddAwayPeriodResult =
-  | { ok: true; periodId: string }
+  /** With the published plans they touch, if any, which stay as they are (ADR-0005 §2). */
+  | { ok: true; periodId: string; published?: PublishedAround | undefined }
   /** Only heads mark the household away (ADR-0005 §5), once signed in with two factors. */
   | { ok: false; error: 'not-allowed' }
   /** The days that can't be planned, by the same rule as a member's absence. */
@@ -365,12 +396,14 @@ export async function addAwayPeriod(
       .returning({ id: awayPeriods.id });
     if (!added) throw new Error('No period away was added.');
     await logAway(tx, context, 'away.added');
-    return { ok: true, periodId: added.id };
+    const published = await around(tx, context, { from: firstDay, to: lastDay });
+    return { ok: true, periodId: added.id, published };
   });
 }
 
 type RemoveAwayPeriodResult =
-  | { ok: true }
+  /** With the published plans they touch, if any, which stay as they are (ADR-0005 §2). */
+  | { ok: true; published?: PublishedAround | undefined }
   | { ok: false; error: 'not-allowed' }
   /** No current or upcoming period away with that id in the household: it may be removed already. */
   | { ok: false; error: 'not-found' };
@@ -388,17 +421,19 @@ export async function removeAwayPeriod(
   }
   const parsed = v.safeParse(v.object({ period: id }), input);
   if (!parsed.success) return { ok: false, error: 'not-found' };
-  const { period } = parsed.output;
   return inHousehold(context.db, context.householdId, async (tx) => {
     // As settling locks it, so that a week never settles with it still there.
     await planningOf(tx, { lock: true });
     const date = await today(tx, context);
     const removed = await tx
       .delete(awayPeriods)
-      .where(and(eq(awayPeriods.id, period), gte(awayPeriods.lastDay, date.toString())))
-      .returning({ id: awayPeriods.id });
-    if (removed.length === 0) return { ok: false as const, error: 'not-found' as const };
+      .where(
+        and(eq(awayPeriods.id, parsed.output.period), gte(awayPeriods.lastDay, date.toString())),
+      )
+      .returning({ firstDay: awayPeriods.firstDay, lastDay: awayPeriods.lastDay });
+    const [period] = removed;
+    if (!period) return { ok: false as const, error: 'not-found' as const };
     await logAway(tx, context, 'away.removed');
-    return { ok: true as const };
+    return { ok: true as const, published: await around(tx, context, stored(period)) };
   });
 }

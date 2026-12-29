@@ -450,6 +450,10 @@
     "note": "Button that prints the page with the codes.",
     "needsReview": ["nl"]
   },
+  "recovery-codes.file": {
+    "note": "The first line of the text file with the recovery codes, above the codes: what they are for, as recovery-codes.intro says on the page.",
+    "needsReview": ["nl"]
+  },
   "recovery-codes.continue": {
     "note": "Link below the recovery codes that goes on, whether or not they are saved.",
     "needsReview": ["nl"]
@@ -1654,8 +1658,16 @@
     "note": "A task's frequency, in the list and as a choice when adding or changing a task (ADR-0004 §3).",
     "needsReview": ["nl"]
   },
+  "tasks.weekly-on": {
+    "note": "How often a task at set times is done: every week, on the weekday of its dates. {weekday} is a weekday, such as “Thursday”.",
+    "needsReview": ["nl"]
+  },
   "tasks.biweekly": {
     "note": "A task's frequency, in the list and as a choice when adding or changing a task (ADR-0004 §3).",
+    "needsReview": ["nl"]
+  },
+  "tasks.biweekly-on": {
+    "note": "How often a task at set times is done: every two weeks, on the weekday of its dates. {weekday} is a weekday, such as “Thursday”.",
     "needsReview": ["nl"]
   },
   "tasks.monthly": {
@@ -1716,6 +1728,26 @@
   },
   "tasks.added": {
     "note": "Shown once a task is added. {name} is the task's name, as typed.",
+    "needsReview": ["nl"]
+  },
+  "tasks.one-off-added": {
+    "note": "Shown once a one-off task is added. {name} is the task's name, as typed. {days} is when it can be done: one date, or a range such as “12 – 18 October 2026”. One of the tasks.one-off-has… sentences can follow.",
+    "needsReview": ["nl"]
+  },
+  "tasks.one-off-yours": {
+    "note": "After tasks.one-off-added: the reader has the task in the published plan.",
+    "needsReview": ["nl"]
+  },
+  "tasks.one-off-theirs": {
+    "note": "After tasks.one-off-added: who has the task in the published plan. {member} is their name.",
+    "needsReview": ["nl"]
+  },
+  "tasks.one-off-nobodys": {
+    "note": "After tasks.one-off-added: nobody has the task in the published plan, as nobody can do it then.",
+    "needsReview": ["nl"]
+  },
+  "tasks.one-off-later": {
+    "note": "After tasks.one-off-added: the plan it will be in isn't published yet.",
     "needsReview": ["nl"]
   },
   "tasks.add-failed": {
@@ -2016,6 +2048,30 @@
   },
   "availability.already-removed": {
     "note": "Status message when someone else removed the days away a moment earlier.",
+    "needsReview": ["nl"]
+  },
+  "availability.plan-stays": {
+    "note": "After availability.added or availability.removed, when a published plan has these days. A link to the plan follows.",
+    "needsReview": ["nl"]
+  },
+  "availability.stays-yours": {
+    "note": "After availability.plan-stays: the reader's tasks in that plan that can't be done on a day they are home. {tasks} is a list of task names.",
+    "needsReview": ["nl"]
+  },
+  "availability.stays-theirs": {
+    "note": "As availability.stays-yours, to a head who plans days away for someone. {name} is that member, {tasks} a list of task names.",
+    "needsReview": ["nl"]
+  },
+  "availability.see-plan": {
+    "note": "A link to the plan, after what days away leave as it is there, or that a draft can be made again.",
+    "needsReview": ["nl"]
+  },
+  "availability.draft-before": {
+    "note": "To heads, while someone's days away in the week of a draft changed after it was made. {days} is that week, such as “12 – 18 October 2026”. The plan's page has the button plan.redraft. A link to it follows.",
+    "needsReview": ["nl"]
+  },
+  "availability.draft-before-alone": {
+    "note": "As availability.draft-before, in a household of one. The plan's page has the button plan.replan.",
     "needsReview": ["nl"]
   },
   "availability.add-failed": {
@@ -6172,6 +6228,10 @@
   },
   "forgot.use-code": {
     "note": "Link on the page that sends a reset link, to getting back in with a recovery code.",
+    "needsReview": ["nl"]
+  },
+  "forgot.sign-in": {
+    "note": "A link on the page for a forgotten password, to the sign-in page.",
     "needsReview": ["nl"]
   },
   "recovery.title": {

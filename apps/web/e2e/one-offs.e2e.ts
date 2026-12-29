@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { calendarDays } from '../src/lib/intl';
 import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 
 // One-off tasks: every member with an account adds them on the tasks page, and changes or removes
@@ -41,7 +42,7 @@ for (const javaScriptEnabled of [true, false]) {
       await form.getByLabel('How long it takes, in minutes').fill('30');
       await page.getByRole('button', { name: 'Add one-off task' }).click();
 
-      await expect(form.getByRole('status')).toHaveText('Fix the shelf is added.');
+      await expect(form.getByRole('status')).toHaveText(/^Fix the shelf is added for \d.*\d{4}\.$/);
       const list = page.getByRole('list', { name: 'One-off tasks' });
       await expect(list.getByRole('listitem')).toHaveText([
         /^\s*Fix the shelf\s*When\s*In the week of .*\d{4}\s*How long\s*30 minutes\s*If not done\s*It moves on to the next week\s*Edit\s*$/,
@@ -116,7 +117,9 @@ test('a one-off task that was never planned says that it needs a new day (ADR-00
   await adding(page).getByLabel('How long it takes, in minutes').fill('30');
   const today = await adding(page).getByLabel('When').inputValue();
   await page.getByRole('button', { name: 'Add one-off task' }).click();
-  await expect(adding(page).getByRole('status')).toHaveText('Fix the shelf is added.');
+  await expect(adding(page).getByRole('status')).toHaveText(
+    /^Fix the shelf is added for \d.*\d{4}\.$/,
+  );
   await accounts.letOneOffPass(id, 'Fix the shelf');
 
   await page.goto(`/households/${id}/tasks`);
@@ -147,4 +150,29 @@ test('the plan leads to adding a one-off task for this week (ADR-0006 §3)', asy
   await page.getByRole('link', { name: 'Add a one-off task for this week' }).click();
   await expect(page).toHaveURL(`/households/${id}/tasks#add-one-off`);
   await expect(adding(page).getByLabel('When')).toHaveValue(/^\d{4}-\d{2}-\d{2}$/);
+});
+
+test('says who has a one-off task just added to this week’s plan (ADR-0006 §3)', async ({
+  page,
+  accounts,
+  account,
+}) => {
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await accounts.addProfile(id, 'Kim');
+  await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'daily' });
+  await accounts.publishThisWeek(id);
+  const today = Temporal.Now.plainDateISO('Europe/Brussels').toString();
+  // Robin is away, so it is Kim's.
+  await accounts.absent(id, account.email, today, today);
+  await signIn(page, account, `/households/${id}`);
+  await page.goto(`/households/${id}/tasks`);
+  const form = adding(page);
+  await form.getByLabel('What needs doing').fill('Fix the shelf');
+  await form.getByLabel('How long it takes, in minutes').fill('30');
+  await form.getByLabel('Can wait until (optional)').fill(today);
+  await page.getByRole('button', { name: 'Add one-off task' }).click();
+  await expect(form.getByRole('status')).toHaveText(
+    `Fix the shelf is added for ${calendarDays(today, today, 'en-BE')}. Kim has it.`,
+  );
+  await expectAccessible(page, 'one-off added to the plan');
 });

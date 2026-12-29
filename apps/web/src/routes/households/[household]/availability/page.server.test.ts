@@ -83,7 +83,12 @@ describe('the page of who is away (ADR-0005 §2, ADR-0018 §3)', () => {
     const { head, sam } = await founded();
     const locals = { membership: head };
     const days = { member: sam, firstDay: '2026-10-12', lastDay: '2026-10-16' };
-    expect(await send('add', locals, days)).toEqual({ done: 'added', member: sam });
+    expect(await send('add', locals, days)).toEqual({
+      done: 'added',
+      member: sam,
+      planned: false,
+      stays: [],
+    });
     const page = await opened(locals);
     expect(page).toEqual({
       household: { periods: [], mayManage: true },
@@ -109,6 +114,7 @@ describe('the page of who is away (ADR-0005 §2, ADR-0018 §3)', () => {
       ],
       plannable: { from: '2026-10-08', to: '2027-10-08' },
       unavailableDays: ['2026-10-08', '2026-10-09', '2026-10-10', '2026-10-11'],
+      draftsBefore: [],
       you: head.member.id,
     });
   });
@@ -177,6 +183,8 @@ describe('removing days away', () => {
     expect(await send('remove', locals, fields)).toEqual({
       done: 'removed',
       member: household.sam,
+      planned: false,
+      stays: [],
     });
     expect(await send('remove', locals, fields)).toEqual({
       done: 'already-removed',
@@ -205,7 +213,12 @@ describe('the household away together (ADR-0005 §5)', () => {
     const { head } = await founded();
     const locals = { membership: head };
     const days = { member: 'household', firstDay: '2026-12-24', lastDay: '2027-01-02' };
-    expect(await send('addAway', locals, days)).toEqual({ done: 'added', member: 'household' });
+    expect(await send('addAway', locals, days)).toEqual({
+      done: 'added',
+      member: 'household',
+      planned: false,
+      stays: [],
+    });
     const page = await opened(locals);
     const periods = typeof page === 'object' ? page.household.periods : [];
     expect(periods).toEqual([
@@ -215,6 +228,8 @@ describe('the household away together (ADR-0005 §5)', () => {
     expect(await send('removeAway', locals, { period, member: 'household' })).toEqual({
       done: 'removed',
       member: 'household',
+      planned: false,
+      stays: [],
     });
     expect(await send('removeAway', locals, { period, member: 'household' })).toEqual({
       done: 'already-removed',

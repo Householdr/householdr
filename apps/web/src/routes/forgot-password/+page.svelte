@@ -55,4 +55,12 @@
   >
     {m['forgot.use-code']()}
   </a>
+  {#if data.flags['sign-in']}
+    <a
+      href={onTheWayBack(resolve('/sign-in'), page.url)}
+      class="flex min-h-11 items-center underline"
+    >
+      {m['forgot.sign-in']()}
+    </a>
+  {/if}
 </main>

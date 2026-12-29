@@ -43,6 +43,8 @@ export type TaskSummary = TaskName & {
   /** In minutes. */
   duration: number;
   frequency: Repeat;
+  /** For one on a calendar schedule: its first date, whose weekday a weekly one comes on (ADR-0004 §3). */
+  start?: Temporal.PlainDate;
   /** For a task on an advanced schedule: its rules and dates, which the list says in words (ADR-0004 §3). */
   schedule?: AdvancedSchedule;
   /** The names of the other tasks on its schedule, if it shares one (ADR-0004 §1, clarification). */
@@ -172,6 +174,7 @@ export async function listTasks(context: HouseholdContext): Promise<ListTasksRes
           ...name,
           duration,
           frequency,
+          start,
           onMiss,
           ...(schedule && { schedule }),
           ...(window && { window }),

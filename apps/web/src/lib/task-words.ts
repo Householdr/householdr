@@ -6,6 +6,7 @@ import {
   type Interval,
   type PlanTask,
 } from '@householdr/domain';
+import { weekdayOn } from '#lib/intl.js';
 import { m } from '#lib/paraglide/messages.js';
 import { scheduleWords } from '#lib/schedule-words.js';
 import type { ScheduleData } from '#lib/task-schedule.js';
@@ -40,15 +41,32 @@ export const unitWords: Record<Interval['unit'], () => string> = {
 
 /**
  * How often a task is done, in words: its frequency, its advanced schedule (ADR-0004 §3), or about
- * how long after it was last done.
+ * how long after it was last done. One at set times every week, or every two, is said with its
+ * weekday: that of its first date, `start`. Without set times it can be done any day of the week.
  */
 export function howOften(
-  task: { frequency: Repeat; every?: Interval | undefined; schedule?: ScheduleData | undefined },
+  task: {
+    frequency: Repeat;
+    every?: Interval | undefined;
+    schedule?: ScheduleData | undefined;
+    /** `YYYY-MM-DD`. */
+    start?: string | undefined;
+    window?: object | undefined;
+  },
   locale: string,
 ) {
-  const { every, schedule } = task;
+  const { every, schedule, start, frequency } = task;
   if (schedule) return scheduleWords(schedule, locale);
-  if (!every) return repeatWords[task.frequency]();
+  if (!every) {
+    if (task.window && start !== undefined) {
+      if (frequency === 'weekly')
+        return m['tasks.weekly-on']({ weekday: weekdayOn(start, locale) });
+      if (frequency === 'biweekly') {
+        return m['tasks.biweekly-on']({ weekday: weekdayOn(start, locale) });
+      }
+    }
+    return repeatWords[frequency]();
+  }
   const count = { count: every.count };
   if (every.unit === 'days') return m['tasks.every-days'](count);
   if (every.unit === 'weeks') return m['tasks.every-weeks'](count);

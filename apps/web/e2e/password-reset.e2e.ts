@@ -39,6 +39,10 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page).toHaveURL('/forgot-password');
       await expect(page).toHaveTitle('Forgot your password? · Householdr');
       if (javaScriptEnabled) await expectAccessible(page);
+      // Remembered after all.
+      await page.getByRole('link', { name: 'Back to signing in' }).click();
+      await expect(page).toHaveURL('/sign-in');
+      await page.goBack();
       await page.getByLabel('E-mail address').fill(account.email);
       await page.getByRole('button', { name: 'Send the link' }).click();
       await expect(page.getByRole('status')).toHaveText(

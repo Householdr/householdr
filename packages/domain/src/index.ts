@@ -188,9 +188,11 @@ export { nextAhead } from './plans/ahead';
 export { nextTime } from './plans/next-time';
 export {
   averageWeeklyMinutes,
+  awayThroughout,
   goneDays,
   occurrenceId,
   weekOccurrences,
+  windowDays,
   type PlanTask,
   type Recurrence,
   type WeekInput,
