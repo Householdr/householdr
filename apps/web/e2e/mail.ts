@@ -4,7 +4,7 @@ import { expect } from '@playwright/test';
  * Mailpit, the mail server the worker sends to during the end-to-end tests, on its default ports
  * (README). The tests read the e-mails from its API.
  */
-export const mailServer = { smtp: { host: 'localhost', port: 1025 }, api: 'http://localhost:8025' };
+export const mailServer = { smtp: { host: 'localhost', port: 41125 }, api: 'http://localhost:48125' };
 
 /** Mailpit's search for the e-mails to `address`, and to any address that contains it. */
 const toAddress = (address: string) =>

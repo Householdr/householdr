@@ -1,7 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 import { proxyHeaders } from './e2e/proxy';
 
-const port = 4173;
+const port = 43273;
 const origin = `http://localhost:${String(port)}`;
 const ci = Boolean(process.env.CI);
 
