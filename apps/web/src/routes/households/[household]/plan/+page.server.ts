@@ -150,12 +150,11 @@ const field = (form: FormData, name: string) => {
 };
 
 /**
- * Refuses a completion kept while there was no connection, if someone else is signed in by the time
- * it is sent: `by` is the member who made it (ADR-0019 §7, clarification).
+ * Whether a completion kept while there was no connection isn't `member`'s, as someone else signed in
+ * before it was sent: `by` is who made it (ADR-0019 §7, clarification).
  */
-function madeBy(form: FormData, member: string) {
-  if (form.has('by') && field(form, 'by') !== member) error(403);
-}
+const someoneElses = (form: FormData, member: string) =>
+  form.has('by') && field(form, 'by') !== member;
 
 /**
  * What completing occurrence `occurrence` came to, for the page to show next to it. Whether to ask
@@ -181,6 +180,7 @@ async function completed(
   if (result.error === 'not-for-them') {
     return fail(409, { occurrence, problem: result.error, members: result.members });
   }
+  if (result.error === 'week-over') return fail(409, { occurrence, problem: result.error });
   return fail(409, { occurrence, problem: 'not-completable' as const });
 }
 
@@ -329,7 +329,9 @@ export const actions = {
   complete: async ({ locals, request }) => {
     const context = await householdContext(locals);
     const form = await request.formData();
-    madeBy(form, context.member.id);
+    if (someoneElses(form, context.member.id)) {
+      return fail(403, { problem: 'someone-elses' as const });
+    }
     const occurrence = field(form, 'occurrence');
     return completed(context, occurrence, await completeOccurrence(context, { occurrence }));
   },
@@ -338,7 +340,9 @@ export const actions = {
   completeBy: async ({ locals, request }) => {
     const context = await householdContext(locals);
     const form = await request.formData();
-    madeBy(form, context.member.id);
+    if (someoneElses(form, context.member.id)) {
+      return fail(403, { problem: 'someone-elses' as const });
+    }
     const occurrence = field(form, 'occurrence');
     const doers = form.getAll('doer').filter((doer) => typeof doer === 'string');
     const result = await completeOccurrence(context, { occurrence, doers });
