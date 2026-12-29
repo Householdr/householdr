@@ -7,6 +7,7 @@ import {
   openBarMenu,
   signIn,
   signOut,
+  stepUp,
   test,
   unfold,
 } from './fixtures';
@@ -804,7 +805,7 @@ test('signing out is never held back without a connection', async ({
   await page.goto(`/households/${id}/settings`);
   await page.getByLabel('Household name').press('Enter');
   await expect(said).toBeVisible();
-  await page.getByRole('link', { name: 'Back to the household' }).click();
+  await stepUp(page, 'Household');
   await expect(page).toHaveURL(new RegExp(`/households/${id}$`));
   await expect(said).toHaveCount(0);
 

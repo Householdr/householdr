@@ -75,7 +75,7 @@ for (const javaScriptEnabled of [true, false]) {
       ]);
       if (javaScriptEnabled) await expectAccessible(page, 'the list');
       // The whole row leads to its page, not the name alone.
-      await rows(page).getByText('5 minutes').click();
+      await rows(page).click();
       await expect(page).toHaveURL(/\/tasks\/[0-9a-f-]{36}$/);
       await unfold(page, 'If it isn’t done in time');
       await expect(page.getByRole('radio', lapse)).toBeChecked();
@@ -140,6 +140,9 @@ for (const javaScriptEnabled of [true, false]) {
       await adding(page).getByLabel('What needs doing').fill('Bring the bins in');
       await adding(page).getByLabel('How long it takes, in minutes').fill('5');
       await adding(page).getByLabel('How often').selectOption('Same dates as another task');
+      await adding(page)
+        .getByLabel('Same dates as', { exact: true })
+        .selectOption('Put the bins out');
       await page.getByRole('button', { name: 'Add task' }).click();
       await expect(page.getByRole('status')).toHaveText('Bring the bins in is added.');
       await page.goto(`/households/${id}/tasks`);

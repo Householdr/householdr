@@ -157,7 +157,9 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(row(page, 'Bring the bins in')).toContainText('Every two weeks');
       await page.getByRole('link', { name: 'Put the bins out' }).click();
       await expect(page.getByLabel('What needs doing')).toHaveValue('Put the bins out');
-      await expect(page.getByText(/Same dates as Bring/)).toHaveCount(0);
+      await expect(
+        page.getByText('Same dates as Bring the bins in. New dates change theirs too.'),
+      ).toHaveCount(0);
     });
   });
 }
@@ -219,7 +221,7 @@ for (const javaScriptEnabled of [true, false]) {
       await page.getByRole('button', { name: 'Save the task' }).click();
       await expect(page.getByRole('status')).toHaveText('The task is saved.');
       await page.goto(`/households/${id}/tasks`);
-      await expect(listed).toContainText(/Every Tuesday\s/);
+      await expect(listed).toContainText(/Every Tuesday\s*·/);
     });
   });
 }

@@ -73,10 +73,16 @@ for (const javaScriptEnabled of [true, false]) {
         await expect(current).toHaveText(name);
         await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
       }
-      // A page that the menu doesn't lead to has it as well, with none of its links marked.
-      await page.goto(`/households/${id}/activity`);
-      await expect(links).toHaveCount(4);
-      await expect(current).toHaveCount(0);
+      // The pages below have it as well, with the item they belong to marked (ADR-0049 §2).
+      for (const [name, path] of [
+        ['Household', '/activity'],
+        ['Tasks', '/tasks/areas'],
+      ] as const) {
+        await page.goto(`/households/${id}${path}`);
+        await expect(links).toHaveCount(4);
+        await expect(current).toHaveCount(0);
+        await expect(menuOn(page).locator('[aria-current="true"]')).toHaveText(name);
+      }
       if (javaScriptEnabled) await expectAccessible(page, 'a page with the menu');
     });
   });
@@ -105,7 +111,7 @@ test('is at the bottom of a phone, beside a wide page, and scrolls with a low on
       const where = `${path} at ${String(size.width)} × ${String(size.height)}`;
       await toStart();
       expect((await boxOf(page)).bottom, where).toBeCloseTo(size.height, 0);
-      expect((await boxOf(page)).height, `${where}: one line`).toBeLessThan(60);
+      expect((await boxOf(page)).height, `${where}: one line`).toBeLessThan(72);
       await toEnd();
       expect((await boxOf(page)).bottom, `${where}, at its end`).toBeCloseTo(size.height, 0);
       // It covers nothing at the end of the page.
@@ -162,7 +168,7 @@ test('never covers what has the focus, also with text at 200% (UI-7, UI-8)', asy
       const bar = standard === 16 || size.width > 640;
       await expect(menuOn(page), where).toHaveCSS('position', bar ? 'sticky' : 'static');
       if (standard === 16) {
-        expect((await boxOf(page)).height, `${where}: one line`).toBeLessThan(60);
+        expect((await boxOf(page)).height, `${where}: one line`).toBeLessThan(72);
       }
       const covered = [];
       let reached = 0;

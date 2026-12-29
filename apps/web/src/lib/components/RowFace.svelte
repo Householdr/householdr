@@ -36,7 +36,7 @@
 <!-- A heading can't be in a `<span>`. -->
 <svelte:element this={heading ? 'div' : 'span'} class="flex min-w-0 grow flex-col wrap-anywhere">
   <svelte:element
-    this={heading ? `h${heading}` : 'span'}
+    this={heading ? `h${String(heading)}` : 'span'}
     class={['group-hover/row:underline', destructive && 'text-destructive']}
   >
     {text}
