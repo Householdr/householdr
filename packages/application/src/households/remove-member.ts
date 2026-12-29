@@ -13,8 +13,8 @@ import * as v from 'valibot';
 import { queueAccountEmail, tellGuardian } from '../accounts/account-email';
 import { asMember, profile } from '../availability/whose';
 import { notifyMembershipEnded } from '../notifications/notify';
-import { planningOf } from '../plans/planning';
 import type { Clock } from '../ports';
+import { holdHousehold } from './actor';
 import { changeLog } from './change-log';
 import type { HouseholdContext } from './context';
 import { endMembership } from './end-membership';
@@ -111,12 +111,12 @@ export async function removeMember(
   if (!parsed.success) return { ok: false, error: 'not-found' };
   const { householdId } = context;
   return inHousehold(context.db, householdId, async (tx): Promise<RemoveMemberResult> => {
-    // Before the member's row, the order Start locks them in; it holds the planning lock too.
+    // Before the member's row, the order Start locks them in.
+    const { planning, actor } = await holdHousehold(tx, context);
     const log = await changeLog(tx, context);
-    const planning = await planningOf(tx, { lock: true });
     const row = await removable(tx, parsed.output.member);
     if (!row) return { ok: false, error: 'not-found' };
-    if (!can(context.member, { action: 'member.remove', member: asMember(row) })) {
+    if (!can(actor, { action: 'member.remove', member: asMember(row) })) {
       return { ok: false, error: 'not-allowed' };
     }
     if (!context.recentSignIn) return { ok: false, error: 'not-recent' };

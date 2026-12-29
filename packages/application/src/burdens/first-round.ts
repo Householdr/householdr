@@ -9,6 +9,7 @@ import {
 } from '@householdr/domain';
 import { and, eq, sql } from 'drizzle-orm';
 import * as v from 'valibot';
+import { holdHousehold } from '../households/actor';
 import type { HouseholdContext } from '../households/context';
 import { isCurrentMember } from '../households/former-members';
 import { onlyMemberOf } from '../households/household-of-one';
@@ -112,7 +113,7 @@ type NoPlayer =
 /** The member `id`, or the one acting, if the one acting may play as them. */
 async function playerOf(
   tx: Transaction,
-  { member: self }: HouseholdContext,
+  self: Member,
   id = self.id,
   { lock = false } = {},
 ): Promise<{ ok: true; id: string; name: string } | NoPlayer> {
@@ -170,7 +171,7 @@ export async function viewFirstRound(
   if (!parsed.success) return { ok: false, error: 'invalid' };
   const { member, skipped } = parsed.output;
   return inHousehold(context.db, context.householdId, async (tx): Promise<FirstRoundResult> => {
-    const found = await playerOf(tx, context, member);
+    const found = await playerOf(tx, context.member, member);
     if (!found.ok) return found;
     const { household, over, tasks, next } = await roundOf(tx, context, found.id, skipped);
     const round = { ok: true as const, household, player: found.name, skipped };
@@ -220,8 +221,9 @@ export async function answerFirstRound(
   const easier = harder === first ? second : first;
   const { householdId } = context;
   return inHousehold(context.db, householdId, async (tx): Promise<AnswerFirstRoundResult> => {
+    const { actor } = await holdHousehold(tx, context);
     // One answer at a time, so that one sent twice counts once.
-    const found = await playerOf(tx, context, member, { lock: true });
+    const found = await playerOf(tx, actor, member, { lock: true });
     if (!found.ok) return found;
     const { tasks, estimates, answers, next } = await roundOf(tx, context, found.id);
     if (!next) return { ok: true };
