@@ -85,6 +85,7 @@ for (const javaScriptEnabled of [true, false]) {
       expect(((kept[0]?.expires ?? 0) - Date.now() / 1000) / (24 * 60 * 60)).toBeCloseTo(365, 1);
 
       await page.getByLabel('E-mailadres').fill(account.email);
+      await page.getByRole('button', { name: 'Verdergaan' }).click();
       await page.getByLabel('Wachtwoord').fill(account.password);
       await page.getByRole('button', { name: 'Inloggen', exact: true }).click();
       // The account is in English: so is every page once signed in.

@@ -1,8 +1,31 @@
 import { readFileSync } from 'node:fs';
+import type { Page } from '@playwright/test';
 import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 
 // The app runs, and an error gets a page of its own that says nothing of the error itself
 // (ADR-0017 §3), signed out too.
+
+/** What gives an error page its look: of the page, its card, its texts and its button. */
+const lookOf = (page: Page) =>
+  page.evaluate(() =>
+    ['body', 'main', 'h1', 'main p', 'main a'].map((selector) => {
+      const elements = [...document.querySelectorAll(selector)];
+      const shown = elements.find((element) => element.checkVisibility());
+      if (!shown) return selector;
+      const { x, y, width, height } = shown.getBoundingClientRect();
+      const style = getComputedStyle(shown);
+      const { color, backgroundColor, borderRadius } = style;
+      const { fontFamily, fontSize, fontWeight, lineHeight } = style;
+      const box = selector === 'body' || selector === 'h1' ? {} : { x, y, width, height };
+      const border = style.borderTopWidth === '0px' ? 'none' : style.borderTopColor;
+      // Without the empty shadows that Tailwind puts before its own.
+      const shadow = style.boxShadow.replaceAll('rgba(0, 0, 0, 0) 0px 0px 0px 0px, ', '');
+      return {
+        ...{ selector, box, color, backgroundColor, borderRadius, border, shadow },
+        ...{ fontFamily, fontSize, fontWeight, lineHeight },
+      };
+    }),
+  );
 
 test('an unknown address shows the error page, in English and accessible', async ({
   page,
@@ -79,6 +102,10 @@ test('an error before any page can be drawn has one too', async ({
   const heading = page.getByRole('heading', { level: 1 });
   await expect(heading).toHaveText('You can’t open this page');
   await expectAccessible(page, 'not found');
+  // It looks like the app's own, although it has a stylesheet of its own.
+  const plain = await lookOf(page);
+  await page.goto('/no-such-page');
+  expect(await lookOf(page)).toEqual(plain);
 
   const html = readFileSync(new URL('../src/error.html', import.meta.url), 'utf8');
   for (const [status, title] of [
