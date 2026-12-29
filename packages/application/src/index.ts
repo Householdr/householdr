@@ -69,6 +69,7 @@ export {
   restoreHousehold,
   type ClosedHousehold,
 } from './households/restore-household';
+export { viewMember } from './households/view-member';
 export { stepDown, stepDownOptions } from './households/step-down';
 export { correctAsAgreed, correctProfile, profileToCorrect } from './households/correct-profile';
 export {

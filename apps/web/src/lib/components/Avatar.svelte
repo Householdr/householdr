@@ -10,7 +10,7 @@
 <span
   aria-hidden="true"
   class={[
-    'flex size-10 shrink-0 items-center justify-center rounded-full border border-transparent text-sm font-semibold',
+    'flex size-10 shrink-0 items-center justify-center rounded-full border border-transparent text-sm font-semibold print:border-foreground print:bg-transparent print:text-foreground',
     own ? 'bg-primary text-primary-foreground' : 'bg-accent text-accent-foreground',
   ]}
 >

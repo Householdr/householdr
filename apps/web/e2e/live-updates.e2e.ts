@@ -114,9 +114,11 @@ test('a plan shows what another member does, as it happens', async ({
     // A head marks a task of Alex's done: Alex's page shows it, their focus and what they look at as they were.
     await signIn(page, account, `/households/${id}`);
     await openLive(page, `/households/${id}/plan`);
-    // What opens the list of the member below, Robin.
-    const below = other.getByRole('main').locator('summary').last();
+    // What Alex may do with their other task, which is below this one.
+    await expect(alexs).toContainText(['Dishes', 'Vacuum']);
+    const below = itemOf(other, 'Vacuum').locator('summary').first();
     await below.focus();
+    await expect(below).toBeFocused();
     // Where it is on the screen: the page above it gets shorter, as a done task has less to offer.
     const place = () => below.evaluate((row) => Math.round(row.getBoundingClientRect().top));
     const before = await place();
@@ -136,6 +138,8 @@ test('a plan shows what another member does, as it happens', async ({
     await expect(said(page)).toBeEmpty();
 
     // The head gives Alex's other task to themselves: only that the plan changed is said.
+    const stays = itemOf(other, 'Dishes').getByRole('checkbox');
+    await stays.focus();
     const vacuum = itemOf(page, 'Vacuum');
     await toggleChoices(vacuum);
     await vacuum.getByText('Move to someone else').click();
@@ -143,7 +147,7 @@ test('a plan shows what another member does, as it happens', async ({
     await vacuum.getByRole('button', { name: /^Move: Vacuum/ }).click();
     await expect(alexs).toHaveCount(1);
     await expect(said(other)).toHaveText('The plan changed.');
-    await expect(below).toBeFocused();
+    await expect(stays).toBeFocused();
     await expectKept(other);
     await expectAccessible(other, 'a plan that followed changes');
   } finally {
@@ -655,9 +659,7 @@ test('a page follows what changes again once something dragged on it is let go',
   await signInAndSettle(page, account, id);
   await openLive(page, `/households/${id}/plan`);
   // Sent by the test, as Safari's engine sends no `pointercancel` or `pointerup` around a drag.
-  const link = page
-    .getByRole('navigation', { name: 'Main menu' })
-    .getByRole('link', { name: 'Household' });
+  const link = page.getByRole('banner').getByRole('link', { name: 'Householdr' });
   await link.dispatchEvent('pointerdown');
   await link.dispatchEvent('dragstart');
   await accounts.publishThisWeek(id);
@@ -780,6 +782,47 @@ test('a choice someone has open stays open, and the plan follows once they close
   } finally {
     await device.close();
   }
+});
+
+test('a part that the address leads to stays closed once its reader closed it', async ({
+  page,
+  browser,
+  accounts,
+  account,
+}, testInfo) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  const alex = { email: `${testInfo.testId}-alex@example.org`, password: account.password };
+  await accounts.add(alex);
+  await accounts.addMember(alex.email, id, 'Alex', 'head');
+  await accounts.addSecondFactor(alex.email);
+  await accounts.setShare(id, alex.email, 0);
+  await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
+  await accounts.addTask(id, { name: 'Vacuum', duration: 30, frequency: 'weekly' });
+  await accounts.publishThisWeek(id);
+  await signInAndSettle(page, account, id);
+  const first = page.waitForEvent('requestfinished', isLoad);
+  await openLive(page, `/households/${id}/plan`);
+  await first;
+
+  // The address leads into what is folded in Robin's own task.
+  const dishes = itemOf(page, 'Dishes');
+  const choice = dishes.getByText('Done together, or by someone else?');
+  await expect(choice).toBeHidden();
+  const place = (await choice.getAttribute('id')) ?? '';
+  await page.goto(`/households/${id}/plan#${place}`);
+  await expect(choice).toBeVisible();
+
+  await toggleChoices(dishes);
+  await expect(choice).toBeHidden();
+  await page.evaluate(() => {
+    scrollTo(0, 0);
+  });
+  await page.mouse.move(0, 0);
+  await takeVacuum(browser, alex, id);
+  await expect(itemsOf(page, 'Robin (you)')).toHaveCount(1);
+  await expect(choice).toBeHidden();
+  expect(await page.evaluate(() => scrollY)).toBe(0);
 });
 
 test('a change between loading the page and following it isn’t missed', async ({

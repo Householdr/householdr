@@ -35,7 +35,7 @@
   });
 </script>
 
-<li class="flex flex-wrap items-start gap-x-3">
+<li data-row class="@container/row flex flex-wrap items-start gap-x-3">
   <div class="flex min-w-0 flex-1 basis-48 items-start gap-3">
     {#if before}<div class="flex min-h-14 items-center">{@render before()}</div>{/if}
     <details

@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { calendarDays } from '../src/lib/intl';
-import { addOn, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 
 // One-off tasks: every member with an account adds them on the tasks page, and changes or removes
 // those they added until they are done (ADR-0004 §4, ADR-0006 §3, clarifications).
@@ -149,7 +149,11 @@ test('the plan leads to adding a one-off task for this week (ADR-0006 §3)', asy
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   await signIn(page, account, `/households/${id}`);
   await page.goto(`/households/${id}/plan`);
-  await addOn(page, 'Add a one-off task for this week');
+  // Without a plan it is all there is to add, so the button leads straight there (ADR-0049 §1).
+  await page
+    .getByRole('main')
+    .getByRole('link', { name: 'Add a one-off task for this week' })
+    .click();
   await expect(page).toHaveURL(`/households/${id}/tasks#add-one-off`);
   await expect(adding(page).getByLabel('When')).toHaveValue(/^\d{4}-\d{2}-\d{2}$/);
 });

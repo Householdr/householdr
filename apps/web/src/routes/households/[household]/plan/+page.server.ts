@@ -76,7 +76,7 @@ const weekData = (plan: WeekPlan | null, approval: boolean) => {
     task: nameOf(i.task),
     date: i.date.toString(),
     anyDay: i.anyDay,
-    forToday: i.forToday,
+    forToday: i.place.in === 'today',
     over: i.over,
     // A task at set times shows its window, as epoch milliseconds (ADR-0004 §4, ADR-0018 §3).
     window:
