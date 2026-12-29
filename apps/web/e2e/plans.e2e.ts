@@ -199,7 +199,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(week.getByText(/^This is a draft/)).toBeVisible();
       if (javaScriptEnabled) {
         // Under Alex, with the choice closed again (UI-7).
-        await expect(alexs.locator('summary')).toBeFocused();
+        await expect(alexs.locator('summary').first()).toBeFocused();
         await expect(alexs.getByRole('group', { name: 'Who does it?' })).toBeHidden();
         await expectAccessible(page, 'moved');
       }
@@ -234,7 +234,7 @@ for (const javaScriptEnabled of [true, false]) {
         'A head took it away from everyone.',
       );
       if (javaScriptEnabled) {
-        await expect(nobodys.locator('summary')).toBeFocused();
+        await expect(nobodys.locator('summary').first()).toBeFocused();
         await expectAccessible(page, 'taken away from everyone');
       }
 

@@ -10,6 +10,12 @@ export const unfold = async (list: Locator) => {
   await expect(list.getByRole('list')).toBeVisible();
 };
 
+/** Opens the reader's own tasks of `list` that were done before the plan was opened, and gives those. */
+export const openDone = async (list: Locator) => {
+  await list.getByText('Done', { exact: true }).click();
+  return list.getByRole('list', { name: 'Done' }).getByRole('listitem');
+};
+
 /**
  * Opens or closes `task`, for why it went to whoever has it and what else can be done with it. What
  * opens it has no role of its own either.

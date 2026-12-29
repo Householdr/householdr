@@ -48,19 +48,18 @@
   } = $props();
 
   const { key } = $derived(item);
-  // Whether each choice is open: when it has something to say, and as its reader leaves it. Only a
-  // change of the first closes or opens it for them, not every load of the plan (ADR-0019 §4).
-  const choiceProblem = $derived(Boolean(item.complete?.problem));
-  let choosing = $derived(choiceProblem);
-  const moveWarning = $derived(Boolean(item.move?.warning));
-  let moving = $derived(moveWarning);
   const { complete, move, swap } = $derived(item);
+  const hasChoices = $derived(Boolean(complete ?? move ?? swap));
+  // Whether each choice is open: when it has something to say, and as its reader leaves it. Only a
+  // change of the first closes or opens it for them, not every load of the plan (ADR-0019 §4). Once
+  // done its choices are gone, so all are closed again when that is undone.
+  const choiceProblem = $derived(Boolean(complete?.problem));
+  let choosing = $derived(hasChoices && choiceProblem);
+  const moveWarning = $derived(Boolean(move?.warning));
+  let moving = $derived(hasChoices && moveWarning);
   /** Whether it has anything to open: alone, a task has neither a reason nor a choice. */
-  const opens = $derived(
-    Boolean((item.why && !whyInSight) || (submit && (complete ?? move ?? swap))),
-  );
-  // Once done its choices are gone, so it is closed again when that is undone.
-  let opened = $derived(choiceProblem || moveWarning);
+  const opens = $derived(Boolean((item.why && !whyInSight) || (submit && hasChoices)));
+  let opened = $derived(hasChoices && (choiceProblem || moveWarning));
   /** What its choices share, so that opening one closes the others; not while one has a problem. */
   const oneAtATime = $derived(choiceProblem || moveWarning ? undefined : `${key}-choice`);
   /** What opens them. */
@@ -74,7 +73,7 @@
   const afterSwap = $derived([`${key}-offered`, ...choices]);
 </script>
 
-<li data-row class="@container/row flex items-start gap-x-2">
+<li data-row class="@container/row flex flex-wrap items-start gap-x-2">
   {#if item.check && submit}
     {@const check = item.check}
     <form
@@ -127,7 +126,8 @@
     </form>
   {/if}
 
-  <div class="flex min-w-0 grow flex-col">
+  <!-- Below the box with large text on a phone, as the text needs the room (UI-16). -->
+  <div class="flex min-w-0 flex-1 flex-col @max-[14rem]/row:basis-full">
     {#if opens}
       <details bind:open={opened} data-list class="group/opening">
         <summary
@@ -147,7 +147,7 @@
               {item.why}
             </p>
           {/if}
-          {#if submit && (complete ?? move ?? swap)}
+          {#if submit && hasChoices}
             <div class="flex flex-col print:hidden">{@render folded(submit)}</div>
           {/if}
         </div>
@@ -196,6 +196,7 @@
     {#if item.today}
       <strong class="rounded-sm border px-1.5 text-foreground">{m['past.today']()}</strong>
     {/if}
+    {#if item.when && item.points}<span aria-hidden="true">·</span>{/if}
     {#if item.points}<span>{item.points}</span>{/if}
   </span>
 {/snippet}

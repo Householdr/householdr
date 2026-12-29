@@ -1,6 +1,6 @@
 import type { Page, TestInfo } from '@playwright/test';
 import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
-import { toggleChoices, unfold } from './plan';
+import { openDone, toggleChoices, unfold } from './plan';
 
 // Marking the tasks of this week's published plan done, and undoing it (ADR-0006 §4): one tap for
 // one's own, a choice of who did it for anything else, the day for others and the time for those
@@ -264,10 +264,9 @@ test('a member’s own task done by someone else shows ticked, and they may not 
   try {
     const other = await theirs.newPage();
     await signIn(other, alex, `/households/${id}`);
-    const own = (await thisWeek(other, id))
-      .getByRole('region', { name: 'Alex (you)' })
-      .getByRole('listitem')
-      .first();
+    const own = await openDone(
+      (await thisWeek(other, id)).getByRole('region', { name: 'Alex (you)' }),
+    );
     await expect(own).toContainText(new RegExp(`Done today by Robin\\.`));
     const box = own.getByRole('checkbox', { name: /^Done: Dishes, / });
     await expect(box).toBeChecked();
@@ -309,7 +308,7 @@ test('what next week’s draft takes over is still this week’s to do, and done
   await expect(carried).not.toContainText(/\d+ points?/);
   await expect(carried.getByRole('checkbox', { name: /^Done: Windows, / })).toBeChecked();
   await expect(next.getByRole('listitem').filter({ hasText: 'Dishes' }).first()).toContainText(
-    'Points',
+    /\d+ points?/,
   );
   await expectAccessible(page, 'carried over and done');
 });
@@ -322,9 +321,12 @@ test('a task done earlier this week names its day, as the plan opens from a link
   const { id } = await household(accounts, account.email, testInfo, account.password);
   await signIn(page, account, `/households/${id}`);
   const week = await thisWeek(page, id);
-  const own = week.getByRole('region', { name: 'Robin (you)' }).getByRole('listitem').first();
-  await own.getByRole('checkbox', { name: /^Done: Dishes, / }).click();
-  await expect(own).toContainText('Done today');
+  const robins = week.getByRole('region', { name: 'Robin (you)' });
+  await robins
+    .getByRole('checkbox', { name: /^Done: Dishes, / })
+    .first()
+    .click();
+  await expect(robins).toContainText('Done today');
   await page.goto(`/households/${id}`);
   // Early in a week it has no such day, so the plan's data says so of today (TEST-2).
   let changed = 0;
@@ -338,12 +340,12 @@ test('a task done earlier this week names its day, as the plan opens from a link
   });
   await thisWeek(page, id);
   expect(changed).toBeGreaterThan(0);
-  await expect(own).toContainText(/Done on [A-Z][a-z]+day at /);
+  await expect(await openDone(robins)).toContainText(/Done on [A-Z][a-z]+day at /);
   // A longer week can have the weekday twice, so from seven days ago it has its date (ADR-0006 §1).
   when = 'last-week';
   await page.goto(`/households/${id}`);
   await thisWeek(page, id);
-  await expect(own).toContainText(/Done on [A-Z][a-z]+day, \d+ [A-Z][a-z]+ at /);
+  await expect(await openDone(robins)).toContainText(/Done on [A-Z][a-z]+day, \d+ [A-Z][a-z]+ at /);
   // The plan loads once more as its live updates start: that answer is still on its way here.
   await page.unrouteAll({ behavior: 'wait' });
 });

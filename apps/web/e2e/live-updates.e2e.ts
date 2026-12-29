@@ -119,7 +119,12 @@ test('a plan shows what another member does, as it happens', async ({
     const below = itemOf(other, 'Vacuum').locator('summary').first();
     await below.focus();
     await expect(below).toBeFocused();
-    // Where it is on the screen: the page above it gets shorter, as a done task has less to offer.
+    // Where it is on the screen, scrolled to so that the other task, which changes, is above it.
+    const size = other.viewportSize();
+    await other.setViewportSize({ width: size?.width ?? 0, height: 160 });
+    await below.evaluate((row) => {
+      row.scrollIntoView({ block: 'start' });
+    });
     const place = () => below.evaluate((row) => Math.round(row.getBoundingClientRect().top));
     const before = await place();
     await unfoldThisWeek(page, 'Alex');
@@ -134,6 +139,7 @@ test('a plan shows what another member does, as it happens', async ({
     await expect(said(other)).toHaveText('Dishes: done by you.');
     await expect(below).toBeFocused();
     expect(await place()).toBe(before);
+    if (size) await other.setViewportSize(size);
     // Whoever did it hears it from the page itself, not a second time.
     await expect(said(page)).toBeEmpty();
 

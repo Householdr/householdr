@@ -9,6 +9,7 @@ import {
   fullDay,
   listOf,
   nearDays,
+  onSameDay,
   timeOf,
   weekDay,
   weekdayOn,
@@ -492,11 +493,12 @@ export function usePlan(
     /** What a task's second line says of when it is, by where it stands for the reader. */
     const whenOf = (row: ItemData, place: PlaceData | null): Pick<ShownItem, 'when' | 'by'> => {
       if (row.window) {
-        const from = dayTime(row.window.start, timeZone, locale);
-        return {
-          when: m['plan.times']({ from, to: dayTime(row.window.end, timeZone, locale) }),
-          by: null,
-        };
+        const { start, end } = row.window;
+        // No more days than it needs: once on one day, and none where the group says it is today.
+        const oneDay = onSameDay(start, end, timeZone);
+        const from = (oneDay && place?.in === 'today' ? timeOf : dayTime)(start, timeZone, locale);
+        const to = (oneDay ? timeOf : dayTime)(end, timeZone, locale);
+        return { when: m['plan.times']({ from, to }), by: null };
       }
       if (place?.in === 'today') return { when: null, by: null };
       if (place?.in === 'can wait' && place.by) {

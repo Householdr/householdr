@@ -55,6 +55,7 @@ test.describe('a draft with Robin, a head, and Alex', () => {
     const robins = tasksOf(page, 'Robin (you)');
     await expect(robins).toHaveCount(1);
     if (isMobile) {
+      await toggleChoices(robins);
       await expect(robins.getByText('Move to someone else')).toBeVisible();
       await expect(handles(page)).toHaveCount(0);
       await expect(hint(page)).toBeHidden();
@@ -90,12 +91,13 @@ test.describe('a draft with Robin, a head, and Alex', () => {
     await expect(alexs).toContainText('A head gave it to Alex.');
     await expect(listOf(page, 'Alex')).toHaveCSS('outline-style', 'none');
     // As after moving it with the form (UI-7).
-    await expect(alexs.locator('summary')).toBeFocused();
+    await expect(alexs.locator('summary').first()).toBeFocused();
     expect(sent).toHaveLength(1);
 
     // Once published, nothing is dragged; the form still moves it (ADR-0006 §3).
     await nextWeek(page).getByRole('button', { name: 'Publish now' }).click();
     await expect(nextWeek(page).getByRole('status')).toContainText('The plan is published');
+    await toggleChoices(alexs);
     await expect(alexs.getByText('Move to someone else')).toBeVisible();
     await expect(handles(page)).toHaveCount(0);
     await expect(hint(page)).toHaveCount(0);
@@ -161,7 +163,7 @@ test.describe('a draft with Robin, a head, and Alex', () => {
     // It opens for the task that takes the focus there (UI-7).
     await expect(tasksOf(page, 'Alex')).toHaveCount(2);
     const vacuum = tasksOf(page, 'Alex').filter({ hasText: 'Vacuum' });
-    await expect(vacuum.locator('summary')).toBeFocused();
+    await expect(vacuum.locator('summary').first()).toBeFocused();
   });
 
   test('is warned about a task that is never theirs, as by the form (ADR-0001 §7)', async ({

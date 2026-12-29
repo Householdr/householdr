@@ -2427,7 +2427,7 @@
     "needsReview": ["nl"]
   },
   "plan.this-week": {
-    "note": "Heading of this week's plan. {days} is the week's first and last day, such as “12–18 October 2026”.",
+    "note": "Heading of this week's plan. {days} is the week's first and last day, such as “12–18 October”.",
     "needsReview": ["nl"]
   },
   "plan.next-week": {
@@ -2483,7 +2483,7 @@
     "needsReview": ["nl"]
   },
   "plan.list-tasks": {
-    "note": "Next to a member's name in a draft, above their tasks, which may be folded: how many they have.",
+    "note": "Below a member's name in a draft: how many tasks they have. Also below plan.group-done: how many are done.",
     "needsReview": ["nl"]
   },
   "plan.list-done": {
@@ -2495,7 +2495,7 @@
     "needsReview": ["nl"]
   },
   "plan.unassigned-done": {
-    "note": "Below plan.unassigned-intro, for heads, while such a task can be marked done: whoever presses {done} (plan.done-button) is the one it counts for (ADR-0002 §1).",
+    "note": "Below plan.unassigned-intro, for heads, while such a task can be marked done: whoever ticks it off is the one it counts for (ADR-0002 §1).",
     "needsReview": ["nl"]
   },
   "plan.unassigned-intro": {
@@ -2767,7 +2767,7 @@
     "needsReview": ["nl"]
   },
   "plan.done-label": {
-    "note": "What screen readers call the box on the reader's own task, ticked or not: it starts with plan.done-button, then names the task and its day (weekday, day and month).",
+    "note": "What screen readers call the box on the reader's own task, ticked or not: the word for done, then the task and its day (weekday, day and month).",
     "needsReview": ["nl"]
   },
   "plan.done-with-others": {
@@ -4391,7 +4391,7 @@
     "needsReview": ["nl"]
   },
   "plan.times": {
-    "note": "The plan page: a task's set times; {from} and {to} are a weekday and a time, such as 'Tuesday 18:00'.",
+    "note": "The plan page: a task's set times; {from} and {to} are a time, such as '18:00', with the weekday before {from} for a day other than today, and before both when they are on different days.",
     "needsReview": ["nl"]
   },
   "plan.add-one-off": {

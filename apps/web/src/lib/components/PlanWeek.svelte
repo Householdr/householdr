@@ -126,7 +126,12 @@
       <form method="POST" action="?/redraft" use:enhance={publish} class="flex flex-col gap-3">
         <p id="{week.id}-joined" class="wrap-break-word">{week.redraft.said}</p>
         <input type="hidden" name="week" value={week.redraft.week} />
-        <Button type="submit" variant="outline" class="w-full" aria-describedby="{week.id}-joined">
+        <Button
+          type="submit"
+          variant="outline"
+          class="wide-on-phone"
+          aria-describedby="{week.id}-joined"
+        >
           {alone ? m['plan.replan']() : m['plan.redraft']()}
         </Button>
       </form>
@@ -143,7 +148,9 @@
     <form method="POST" action="?/publish" use:enhance={publish}>
       <input type="hidden" name="week" value={week.publish.week} />
       <input type="hidden" name="version" value={week.publish.version} />
-      <Button type="submit" class="w-full" aria-describedby={week.id}>{m['plan.publish']()}</Button>
+      <Button type="submit" class="wide-on-phone" aria-describedby={week.id}>
+        {m['plan.publish']()}
+      </Button>
     </form>
   {/if}
   <p role="status" class={['wrap-break-word empty:hidden', quiet && 'sr-only']}>{status}</p>

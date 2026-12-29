@@ -80,8 +80,8 @@ for (const javaScriptEnabled of [true, false]) {
       await undo.click();
       await expect(alexs).toContainText('0 of 2 done');
       await expect(alexs.getByRole('listitem')).toHaveCount(2);
-      // The choices are folded together again, which the focus is on.
-      await expect(task.getByText('Someone did it?', { exact: true })).toBeHidden();
+      // The form is folded again; the focus is on what opens the task.
+      await expect(task.getByRole('group', { name: 'Who did it?' })).toBeHidden();
       if (javaScriptEnabled) await expect(task.locator('summary').first()).toBeFocused();
     });
   });
@@ -339,7 +339,7 @@ test('a head goes to next week’s draft from the top, and sees what nobody has 
   await expect(link).toHaveCount(0);
 });
 
-test('the lists are below each other on a phone, and side by side in a wide window', async ({
+test('the lists are below each other on a phone, and side by side where there is room', async ({
   page,
   accounts,
   account,
@@ -356,13 +356,13 @@ test('the lists are below each other on a phone, and side by side in a wide wind
     [1920, 1080],
   ] as const) {
     await page.setViewportSize({ width, height });
-    const beside = width >= 1024;
+    const beside = width > 320;
     const [robins, alexs] = [await list(/^Robin/), await list(/^Alex/)];
     if (!robins || !alexs) throw new Error('Not both lists');
     expect(alexs.x >= robins.x + robins.width, `beside at ${String(width)}`).toBe(beside);
     expect(alexs.y >= robins.y + robins.height, `below at ${String(width)}`).toBe(!beside);
     expect(await sideways(page)).toBe(0);
-    if (beside) {
+    if (width >= 1024) {
       const menu = await page.getByRole('navigation', { name: 'Main menu' }).boundingBox();
       expect((menu?.x ?? 0) + (menu?.width ?? Infinity)).toBeLessThanOrEqual(robins.x);
     }
