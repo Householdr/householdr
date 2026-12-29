@@ -266,7 +266,10 @@ describe('the day’s reminders in the morning e-mail (ADR-0014 §5, clarificati
   it('starts with the next morning, never in the middle of a day', async () => {
     const { h, context } = await household();
     goTo(h, '2026-10-09T07:30');
-    await emails(h, { ...context, flags: settableFlags({ reminders: false }) });
+    const off = { ...context, flags: settableFlags({ reminders: false }) };
+    await emails(h, off);
+    goTo(h, '2026-10-12T07:30');
+    expect(await emails(h, off)).toEqual(new Map());
     // Reminders are switched on on Monday at noon.
     goTo(h, '2026-10-12T12:00');
     expect(await emails(h, context)).toEqual(new Map());
@@ -591,6 +594,8 @@ describe('the day’s reminders in the morning e-mail (ADR-0014 §5, clarificati
       // The nightly clean-up, at 03:41 UTC.
       goTo(h, '2026-10-13T05:41');
       await forgetListedReminders({ ...context, flags: settableFlags(off) });
+      goTo(h, '2026-10-13T07:30');
+      expect(await emails(h, { ...context, flags: settableFlags(off) })).toEqual(new Map());
       goTo(h, '2026-10-13T12:00');
       expect(await emails(h, context)).toEqual(new Map());
       goTo(h, '2026-10-14T07:30');

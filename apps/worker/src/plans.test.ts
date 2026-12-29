@@ -134,8 +134,7 @@ describe('the plans’ jobs (ADR-0006 §2, ADR-0008 §10)', () => {
       mailer: recordingMailer(),
       push: null,
       origin: 'https://householdr.example.org',
-      // The reminders of the same tick would fail for the same households, and say so instead.
-      flags: settableFlags({ reminders: false }),
+      flags: settableFlags(),
     });
     try {
       await queue.drain('plan-tick');
@@ -144,10 +143,16 @@ describe('the plans’ jobs (ADR-0006 §2, ADR-0008 §10)', () => {
       await queue.drain('plan-draft');
       expect(await nextWeek(three.head)).toBe('draft');
       const failed = (await queue.findJobs('plan-tick')).filter(({ state }) => state === 'failed');
-      // The job keeps no more than that it failed; the log says how many households did.
+      // The job keeps no more than that it failed. The log names each household whose plans did, and
+      // says how many the tick's last part, the daily overviews, failed for: the same.
       expect(failed.map(({ output }) => output)).toContainEqual({ name: 'JobFailed' });
-      expect(written.mock.calls.map(([line]) => String(line))).toContainEqual(
-        expect.stringMatching(/"message":"plan-steps\.failed: 2 of .*"event":"job\.failed"/),
+      const lines = written.mock.calls.map(([line]) => String(line));
+      const plansFailed = lines.filter((line) => line.includes('"event":"plan-steps.failed"'));
+      for (const { householdId } of [one, two]) {
+        expect(plansFailed).toContainEqual(expect.stringContaining(householdId));
+      }
+      expect(lines).toContainEqual(
+        expect.stringMatching(/"message":"overviews\.failed: 2 of .*"event":"job\.failed"/),
       );
     } finally {
       written.mockRestore();

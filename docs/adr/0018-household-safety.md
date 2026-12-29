@@ -238,6 +238,12 @@ Entries say who did what to whom, never a value hidden from the reader: no share
 > about no one member and isn't logged, nor are the constraints that go when a member leaves or is
 > removed. The entry at Start lists for whom constraints were set.
 
+> **Clarification (2026-12-28):** the household's other settings are logged when a head changes them
+> too: **when plans are drafted and published**
+> ([ADR-0006](0006-plan-lifecycle-and-completion.md) §2) and the **rebalance rate**
+> ([ADR-0002](0002-balance-ledger.md) §3). Like the name and the time zone, the entry says which
+> setting changed, never to what: "Robin changed when the household's plans are made".
+
 The log can't be edited or deleted by anyone in the household, and is kept as long as the ledger.
 Members notice what is done in their name; disputes have a record.
 

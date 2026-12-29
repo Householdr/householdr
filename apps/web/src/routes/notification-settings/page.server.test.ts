@@ -93,7 +93,15 @@ describe('the notification settings page (ADR-0014 §3)', () => {
         version: 0,
       },
       // No reminders, as `on` leaves their switch out.
-      offered: ['plan.published', 'plan.changed', 'swaps', 'plan.drafted', 'head', 'came-of-age'],
+      offered: [
+        'plan.published',
+        'daily-overview',
+        'plan.changed',
+        'swaps',
+        'plan.drafted',
+        'head',
+        'came-of-age',
+      ],
       // No push on an instance without a VAPID key (ADR-0014 §7, clarification).
       shares: false,
       needsAddress: false,
@@ -121,7 +129,15 @@ describe('the notification settings page (ADR-0014 §3)', () => {
         weekSummary: false,
         version: 2,
       },
-      offered: ['plan.published', 'plan.changed', 'swaps', 'plan.drafted', 'head', 'came-of-age'],
+      offered: [
+        'plan.published',
+        'daily-overview',
+        'plan.changed',
+        'swaps',
+        'plan.drafted',
+        'head',
+        'came-of-age',
+      ],
       shares: false,
       needsAddress: false,
       push: null,
@@ -146,20 +162,6 @@ describe('the notification settings page (ADR-0014 §3)', () => {
       offered: [
         'plan.published',
         'reminders',
-        'plan.changed',
-        'swaps',
-        'plan.drafted',
-        'head',
-        'came-of-age',
-      ],
-    });
-  });
-
-  it('offers the daily overview once it is released (CODE-20)', async () => {
-    const locals = { flags: { ...on, 'daily-overview': true }, session: await signedIn() };
-    expect(await opened(locals)).toMatchObject({
-      offered: [
-        'plan.published',
         'daily-overview',
         'plan.changed',
         'swaps',
@@ -183,6 +185,7 @@ describe('the notification settings page (ADR-0014 §3)', () => {
     expect(await opened(locals)).toMatchObject({
       offered: [
         'plan.published',
+        'daily-overview',
         'plan.changed',
         'swaps',
         'plan.drafted',

@@ -19,9 +19,9 @@ const flags = {
   'children-accounts': true,
   'calendar-address': true,
   'access-keys': true,
-  'daily-overview': true,
   'choose-language': true,
   'choose-theme': true,
+  'plan-settings': true,
 };
 
 /** The pages of no household, and those that need no account's own state to show. */
