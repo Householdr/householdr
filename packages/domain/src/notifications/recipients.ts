@@ -8,7 +8,7 @@ import type { Role } from '../permissions/household';
  * adult head as they left, a head proposed an adult as head, a child's profile became an adult's,
  * which ends its guardianship (ADR-0029), a child turned 18 (ADR-0010 §7), a head started deleting
  * the household or restored it (ADR-0012 §6), what a child did waits for a head's approval (ADR-0006
- * §4), or fixed tasks of a member's are due soon.
+ * §4), fixed tasks of a member's are due soon, or a member has tasks today.
  */
 export type NotificationKind =
   | 'plan.drafted'
@@ -26,7 +26,8 @@ export type NotificationKind =
   | 'deletion.started'
   | 'deletion.restored'
   | 'completion.waiting'
-  | 'reminder.due';
+  | 'reminder.due'
+  | 'daily.overview';
 
 /** A member of the household, as notifications see them. */
 export interface Notifiable {

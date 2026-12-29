@@ -124,8 +124,11 @@ export async function deliverMorningEmail(
       morningEmail({ ...prepared, culture }, job.household, context.origin),
     );
   } catch (error) {
-    const { taken, listed, summaries } = prepared;
-    await morningEmailFailed(delivery(context), { ...job, taken, listed, summaries });
+    const { taken, listed, overview, summaries } = prepared;
+    await morningEmailFailed(delivery(context), {
+      ...job,
+      ...{ taken, listed, overview, summaries },
+    });
     throw error;
   }
 }

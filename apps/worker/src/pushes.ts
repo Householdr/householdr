@@ -125,6 +125,10 @@ const accountMessages = {
   'child-take-over-ended': [m['push.child-take-over-ended'], '/children'],
   'take-over-started': [m['push.take-over-started'], '/security#take-over'],
   'take-over-ended': [m['push.take-over-ended'], '/security'],
+  'child-take-over-checking': [m['push.child-take-over-checking'], '/children'],
+  'child-take-over-goes-ahead': [m['push.child-take-over-goes-ahead'], '/children'],
+  'take-over-checking': [m['push.take-over-checking'], '/security#take-over'],
+  'take-over-goes-ahead': [m['push.take-over-goes-ahead'], '/security#take-over'],
 } as const;
 
 /**
