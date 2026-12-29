@@ -9,7 +9,7 @@
    * An account's ten new recovery codes, shown this once, to copy, download or print (ADR-0030 §1),
    * under a heading of `level`, which takes the focus when they appear in a page already open.
    * `next`, if any, goes on, also without saving them, and loads its page anew: who is signed in
-   * may have changed.
+   * may have changed. While they show, the bar offers no other language, which would take them away.
    */
   let {
     codes,
@@ -33,6 +33,7 @@
 <svelte:element
   this={`h${String(level)}`}
   {id}
+  data-shown-once
   tabindex="-1"
   {@attach focus}
   class={level === 1 ? 'text-2xl font-semibold' : 'text-lg font-semibold'}
