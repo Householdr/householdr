@@ -257,6 +257,15 @@ describe('the daily overview (ADR-0014 §2, clarification)', () => {
     await giveDay(h, week, null);
     expect(await tickedAt(h, context, '2026-10-12T07:30')).toEqual([[h.robin, 2]]);
   });
+
+  it('counts a task that lost its member today from tomorrow on', async () => {
+    const { h, context } = await household();
+    for (const day of ['2026-10-15', '2026-10-16']) await giveDay(h, day, null);
+    goTo(h, '2026-10-15T07:00');
+    expect(await leaveHousehold(h.adult, { shownAs: 'name' })).toEqual({ ok: true });
+    expect(await tickedAt(h, context, '2026-10-15T07:30')).toEqual([]);
+    expect(await tickedAt(h, context, '2026-10-16T07:30')).toEqual([[h.robin, 1]]);
+  });
 });
 
 describe('its push (ADR-0014 §3, §4, clarifications)', () => {
