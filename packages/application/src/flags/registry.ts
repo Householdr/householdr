@@ -112,6 +112,13 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
+  'do-ahead': {
+    kind: 'release',
+    description:
+      'Marking a task’s next time done before its week, on a page the plan leads to (ADR-0002 §4, clarification).',
+    owner: 'Jens',
+    expires: '2027-03-31',
+  },
   'daily-overview': {
     kind: 'release',
     description:

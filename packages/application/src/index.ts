@@ -147,6 +147,7 @@ export {
 } from './households/membership';
 export { approveCompletion, setApproval } from './completions/approval';
 export { viewApprovals } from './completions/view-approvals';
+export { completeAhead, viewAhead } from './completions/complete-ahead';
 export { completeOccurrence } from './completions/complete-occurrence';
 export { undoCompletion } from './completions/undo-completion';
 export { livesAlone } from './households/household-of-one';
