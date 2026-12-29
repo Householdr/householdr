@@ -7,15 +7,26 @@ import {
   type Flags,
   type NewHouseholdField,
 } from '@householdr/application';
+import type { Transaction } from '@householdr/db';
 import * as v from 'valibot';
 import type { Cookie } from './cookies';
+import { passwordLengthProblem, type PasswordProblem } from './new-password';
 import {
   createAccountWithPasskey,
   signUpPasskeyOptions,
   type PasskeySignUpContext,
 } from './passkey-sign-up';
+import { createAccountWithPassword, type PasswordSignUpContext } from './password-sign-up';
 import type { Client } from './sign-in';
 import { signUpLinkAddress } from './sign-up';
+import {
+  giveTwoFactor,
+  openSignUpSetup,
+  signUpCode,
+  signUpSetup,
+  type SignUpSetup,
+} from './sign-up-two-factor';
+import { offersTwoFactor } from './two-factor';
 
 /** What creating a household with its head's account needs from the app. */
 export type HouseholdSignUpContext = PasskeySignUpContext & {
@@ -117,18 +128,102 @@ export async function createHouseholdWithPasskey(
     account,
     input,
     client,
+    startHousehold(context, fields.household),
+  );
+}
+
+/** Creates `household` with the new account as its head, in the account's transaction. */
+const startHousehold =
+  ({ flags }: Pick<HouseholdSignUpContext, 'flags'>, household: unknown) =>
+  async (tx: Transaction, accountId: string) => {
+    const created = await createHousehold(
+      {
+        db: tx,
+        // Its passkey is its two factors, or its password with the app's codes (ADR-0010 §3).
+        actor: { account: accountId, twoFactor: true },
+        account: await accountOf(tx, accountId),
+        flags,
+      },
+      household,
+    );
+    if (!created.ok) throw new Error(`No household was created: ${created.error}.`);
+  };
+
+/**
+ * What the first step shows to set up an authenticator app, for whoever chooses a password: a head
+ * needs two-factor with it (ADR-0010 §3). Null where the instance doesn't offer that, or the
+ * sign-up link of `token` doesn't work: then there is no password to choose.
+ */
+export async function householdTwoFactorSetup(
+  context: HouseholdSignUpContext,
+  token: string | undefined,
+): Promise<SignUpSetup | null> {
+  const email = await signUpLinkAddress(context, token);
+  if (!token || !email || !(await offersTwoFactor(context))) return null;
+  return signUpSetup(context.auth, token, email);
+}
+
+type CreateHouseholdWithPasswordResult =
+  | Exclude<CreateHouseholdWithPasskeyResult, { error: 'invalid' | 'failed' }>
+  /**
+   * What isn't valid: the fields, the password (ADR-0010 §2) and the app's code. With the setup to
+   * try again with: the same one, or a new one if the form's wasn't made for this link.
+   */
+  | {
+      ok: false;
+      error: 'invalid';
+      fields: HouseholdSignUpField[];
+      password: PasswordProblem | undefined;
+      code: 'incorrect' | 'setup-gone' | undefined;
+      setup: SignUpSetup;
+    }
+  /** Too many tries with this link this hour (ADR-0017 §5, clarification), with the same setup. */
+  | { ok: false; error: 'wait'; setup: SignUpSetup }
+  /** The instance doesn't offer two-factor, which a head with a password needs (ADR-0021 §5). */
+  | { ok: false; error: 'not-offered' };
+
+/**
+ * The same with a password and two-factor instead of a passkey (ADR-0007 §2, ADR-0010 §3): the
+ * account, both its factors and the household in one transaction. `input` has the fields, the
+ * `password`, the `sealed` secret of `householdTwoFactorSetup` and a `code` from the app set up with
+ * it. Whoever sends it was shown that secret, so there is nothing to guess and wrong codes aren't
+ * counted; the code is looked at before the password is checked and hashed.
+ */
+export async function createHouseholdWithPassword(
+  context: HouseholdSignUpContext & PasswordSignUpContext,
+  token: string | undefined,
+  input: { password?: unknown; sealed?: unknown; code?: unknown; [field: string]: unknown },
+  client: Client,
+): Promise<CreateHouseholdWithPasswordResult> {
+  const email = await signUpLinkAddress(context, token);
+  if (!token || !email) return { ok: false, error: 'expired' };
+  if (!(await offersTwoFactor(context))) return { ok: false, error: 'not-offered' };
+  const secret = await openSignUpSetup(context.auth, token, input.sealed);
+  const code = secret && (await signUpCode(context, secret, input.code));
+  const fields = parsedFields(context, input);
+  const password = typeof input.password === 'string' ? input.password : '';
+  const refused = async (problem: PasswordProblem | undefined) => ({
+    ...({ ok: false, error: 'invalid', password: problem } as const),
+    fields: fields.ok ? [] : fields.invalid,
+    code: code ? undefined : secret ? ('incorrect' as const) : ('setup-gone' as const),
+    setup: await signUpSetup(context.auth, token, email, secret ?? undefined),
+  });
+  const length = passwordLengthProblem(password);
+  if (!fields.ok || length || !secret || !code) return refused(length);
+  const account = { name: fields.household.headName, culture: fields.culture };
+  const start = startHousehold(context, fields.household);
+  const created = await createAccountWithPassword(
+    context,
+    token,
+    account,
+    password,
+    client,
     async (tx, accountId) => {
-      const created = await createHousehold(
-        {
-          db: tx,
-          // Its passkey is its two factors (ADR-0010 §3).
-          actor: { account: accountId, twoFactor: true },
-          account: await accountOf(tx, accountId),
-          flags: context.flags,
-        },
-        fields.household,
-      );
-      if (!created.ok) throw new Error(`No household was created: ${created.error}.`);
+      await giveTwoFactor(context, tx, accountId, { secret, code });
+      await start(tx, accountId);
     },
   );
+  if (created.ok || created.error === 'expired') return created;
+  if (created.error === 'breached') return refused('breached');
+  return { ...created, setup: await signUpSetup(context.auth, token, email, secret) };
 }

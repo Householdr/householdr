@@ -38,13 +38,14 @@ export const refusedFields = (invalid: readonly SetupField[]) =>
     .map((id) => ({ id, problem: setupProblems[id]() }));
 
 /** What the form starts with, such as what was entered when it was refused (UI-10). */
-interface Entered {
+export interface Entered {
   name: string;
   country: string;
   timeZone: string;
   language: string;
   weekStartDay: string;
   headName: string;
+  headLanguage: string;
   adult: boolean;
   terms: boolean;
 }
