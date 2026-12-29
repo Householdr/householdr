@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { recipients, type Notifiable } from './recipients';
+import { recipients, toldInstead, type Notifiable } from './recipients';
 
 // Who hears of what (ADR-0014 §2, ADR-0006 §5, clarifications). Invented members (TEST-8).
 
@@ -118,5 +118,29 @@ describe('recipients (ADR-0014 §2)', () => {
     const assigned = new Set(['jo']);
     expect(recipients({ kind: 'plan.published', assigned }, household, undefined)).toEqual([]);
     expect(recipients({ kind: 'swap.accepted', from: 'robin' }, household, 'robin')).toEqual([]);
+  });
+});
+
+describe('toldInstead (ADR-0014 §2, clarification)', () => {
+  const head = { id: 'head', role: 'head', hasAccount: true } as const;
+  const parent = { id: 'parent', role: 'adult', hasAccount: true } as const;
+  const child = { id: 'child', role: 'child', hasAccount: false } as const;
+  const without = { hasAccount: false };
+
+  it('gives the guardians with an account, whether they are heads or not', () => {
+    const everyone = [head, parent, child];
+    expect(toldInstead(everyone, new Set(['parent']))).toEqual(['parent']);
+    expect(toldInstead(everyone, new Set(['parent', 'head']))).toEqual(['head', 'parent']);
+  });
+
+  it('gives the heads with an account if no guardian there has one', () => {
+    const other = { ...head, id: 'other', ...without };
+    const everyone = [head, other, parent, child];
+    expect(toldInstead(everyone, new Set())).toEqual(['head']);
+    expect(toldInstead(everyone, new Set(['elsewhere']))).toEqual(['head']);
+    expect(toldInstead([head, { ...parent, ...without }, child], new Set(['parent']))).toEqual([
+      'head',
+    ]);
+    expect(toldInstead([other, parent, child], new Set())).toEqual([]);
   });
 });

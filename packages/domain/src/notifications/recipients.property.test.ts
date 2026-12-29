@@ -1,7 +1,6 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { recipients, type Notifiable, type NotificationEvent } from './recipients';
-import { toldInstead } from './reminders';
+import { recipients, toldInstead, type Notifiable, type NotificationEvent } from './recipients';
 
 // Invariants of who hears of what, over generated households and events (TEST-1, ADR-0014 §2).
 

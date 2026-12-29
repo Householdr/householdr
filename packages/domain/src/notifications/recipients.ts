@@ -1,5 +1,4 @@
 import type { Role } from '../permissions/household';
-import { toldInstead } from './reminders';
 
 /**
  * What a notification says happened, from the rows of the catalogue the app sends so far (ADR-0014
@@ -80,6 +79,23 @@ export type NotificationEvent =
       /** The members who were the profile's guardians. */
       guardians: ReadonlySet<string>;
     };
+
+/**
+ * Who gets the reminders of a member without an account, and what is offered to them, in their place
+ * (ADR-0014 §2, clarification; ADR-0047 §2): their
+ * `guardians` in the household who have an account, or its heads who do if there are none. A
+ * suspended account counts as one: nothing is sent to it, and nobody else notices.
+ */
+export function toldInstead(
+  members: readonly { id: string; role: Role; hasAccount: boolean }[],
+  guardians: ReadonlySet<string>,
+): string[] {
+  const reachable = members.filter(({ hasAccount }) => hasAccount);
+  const theirs = reachable.filter(({ id }) => guardians.has(id));
+  return (theirs.length > 0 ? theirs : reachable.filter(({ role }) => role === 'head')).map(
+    ({ id }) => id,
+  );
+}
 
 /**
  * The members told about `event` (ADR-0014 §2, ADR-0006 §5, clarifications): heads for a draft

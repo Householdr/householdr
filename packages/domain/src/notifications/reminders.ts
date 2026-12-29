@@ -1,5 +1,4 @@
 import { householdDate } from '../households/date';
-import type { Role } from '../permissions/household';
 import { isAway, type AwayPeriod } from '../schedules/since-last-done';
 import type { QuietHours } from './preferences';
 import { isTooLate, pushTime, reminderTime } from './timing';
@@ -50,23 +49,6 @@ interface RemindedThrough {
   to: readonly string[];
   /** When the member's own last "I can't today", said for them, ends or ended, if any. */
   cannotUntil: Temporal.Instant | null;
-}
-
-/**
- * Who gets the reminders of a member without an account, and what is offered to them, in their place
- * (ADR-0014 §2, clarification; ADR-0047 §2): their
- * `guardians` in the household who have an account, or its heads who do if there are none. A
- * suspended account counts as one: nothing is sent to it, and nobody else notices.
- */
-export function toldInstead(
-  members: readonly { id: string; role: Role; hasAccount: boolean }[],
-  guardians: ReadonlySet<string>,
-): string[] {
-  const reachable = members.filter(({ hasAccount }) => hasAccount);
-  const theirs = reachable.filter(({ id }) => guardians.has(id));
-  return (theirs.length > 0 ? theirs : reachable.filter(({ role }) => role === 'head')).map(
-    ({ id }) => id,
-  );
 }
 
 /** What a household's reminders depend on. */
