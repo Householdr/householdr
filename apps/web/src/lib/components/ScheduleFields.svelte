@@ -208,7 +208,7 @@
         <div class="flex flex-col gap-2">
           <Label for={ruleField(i, 'day')}>{m['schedule.weekday']()}</Label>
           <NativeSelect
-            class="w-fit"
+            class="w-fit!"
             id={ruleField(i, 'day')}
             name={ruleField(i, 'day')}
             value={rule.day}
@@ -273,7 +273,7 @@
                 <div class="flex flex-col gap-2">
                   <Label for={ruleField(i, end.month)}>{end.monthLabel()}</Label>
                   <NativeSelect
-                    class="w-fit"
+                    class="w-fit!"
                     id={ruleField(i, end.month)}
                     name={ruleField(i, end.month)}
                     value={rule[end.month]}

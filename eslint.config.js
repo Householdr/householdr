@@ -207,11 +207,11 @@ export const boundaries = defineConfig(
 /**
  * A class given to a component stands beside its own, and which of the two wins is up to the style
  * sheet's order: one that replaces its own has to be important (UI-3). A button and a label have no
- * width of their own, and a select's classes are out of reach.
+ * width of their own.
  */
 export const replacedClasses = [
   { component: '/^(Button|Label)$/', sizes: '(m(in|ax)-)?h|m(in|ax)-w' },
-  { component: 'Input', sizes: '(m(in|ax)-)?[hw]' },
+  { component: '/^(Input|NativeSelect)$/', sizes: '(m(in|ax)-)?[hw]' },
 ].flatMap(({ component, sizes }) => {
   const given = `SvelteElement[name.name=${component}] > SvelteStartTag > SvelteAttribute[key.name='class']`;
   const own = `/(^|[\\s:])(${sizes}|size|p[belrstxy]?|gap|text|font|leading|wrap|bg|border|rounded)-[^\\s!]+(\\s|$)/`;

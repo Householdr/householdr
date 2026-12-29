@@ -95,6 +95,7 @@ describe('classes that replace a component’s own (UI-3)', () => {
   it.each([
     '<Input class="w-24" />',
     '<Input class="mt-2 sm:w-24" />',
+    '<NativeSelect class="w-fit" />',
     '<Button class="px-0 underline">Go</Button>',
     `<Button class={[big && 'text-lg']}>Go</Button>`,
     '<Button class={classes}>Go</Button>',
@@ -106,7 +107,7 @@ describe('classes that replace a component’s own (UI-3)', () => {
   it.each([
     '<Input class="w-24!" />',
     '<Button class="mt-2 w-full self-start">Go</Button>',
-    '<NativeSelect class="w-fit" />',
+    '<NativeSelect class="w-fit!" />',
     '<input class="w-24" />',
   ])('%s is accepted', async (code) => {
     expect(await ruleIds('apps/web/src/x.svelte', code)).toEqual([]);
