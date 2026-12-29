@@ -20,6 +20,8 @@
     () => data,
     () => params.household,
   );
+  /** Whether this step of setting up can be finished, which is then the page's main button. */
+  const continues = $derived(data.setup && data.tasks.length > 0);
   /** After a task is removed on its own page, or added from the catalogue, which lead back here. */
   const status = $derived.by(() => {
     if (data.removed) return m['tasks.removed']();
@@ -41,12 +43,12 @@
       <Button href={resolve('/households/[household]/tasks/areas', params)} variant="outline">
         {m['tasks.areas']()}
       </Button>
-      <Add choices={list.choices} />
+      <Add choices={list.choices} variant={continues ? 'outline' : 'default'} />
     {/snippet}
   </PageHeader>
 
-  {#if data.setup && data.tasks.length > 0}
-    <SetupContinue step={4} household={params.household} beside />
+  {#if continues}
+    <SetupContinue step={4} household={params.household} />
   {/if}
 
   {#if list.searchable}
