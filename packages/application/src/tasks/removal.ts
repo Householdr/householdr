@@ -57,9 +57,7 @@ export async function removeClaimed(
 /**
  * Takes task `taskId`'s occurrences nobody did yet out of the drafts, and out of the published plans
  * whose week isn't over on `today`: this week's, and any published early (ADR-0001 §1,
- * clarification). A draft that changes moves on to a new version, so a head publishes it as it is
- * now (ADR-0019 §5). Those no plan holds any more go; one an earlier week's plan still holds stays
- * in it, as it was.
+ * clarification). One an earlier week's plan still holds stays in it, as it was.
  */
 async function unplan(tx: Transaction, taskId: string, today: Temporal.PlainDate, by: string) {
   // Locked, as completing one locks it, so one done meanwhile keeps its place in the plan.
@@ -69,21 +67,28 @@ async function unplan(tx: Transaction, taskId: string, today: Temporal.PlainDate
     .where(and(eq(occurrences.taskId, taskId), eq(occurrences.status, 'open')))
     .for('update');
   if (open.length === 0) return;
-  const ids = open.map(({ id }) => id);
+  const left = await tx
+    .select({ id: plans.id })
+    .from(plans)
+    .where(or(eq(plans.status, 'draft'), gt(plans.weekEnd, today.toString())));
+  await takeOut(
+    tx,
+    open.map(({ id }) => id),
+    left.map(({ id }) => id),
+    by,
+  );
+}
+
+/**
+ * Takes the open occurrences `ids`, which the transaction has locked, out of the plans `from`. A draft
+ * that changes moves on to a new version, so a head publishes it as it is now (ADR-0019 §5). Open
+ * pages hear that member `by` changed them (ADR-0019 §1). Those no plan holds any more go.
+ */
+export async function takeOut(tx: Transaction, ids: string[], from: string[], by: string) {
+  if (ids.length === 0) return;
   const dropped = await tx
     .delete(assignments)
-    .where(
-      and(
-        inArray(assignments.occurrenceId, ids),
-        inArray(
-          assignments.planId,
-          tx
-            .select({ id: plans.id })
-            .from(plans)
-            .where(or(eq(plans.status, 'draft'), gt(plans.weekEnd, today.toString()))),
-        ),
-      ),
-    )
+    .where(and(inArray(assignments.occurrenceId, ids), inArray(assignments.planId, from)))
     .returning({ planId: assignments.planId });
   if (dropped.length > 0) {
     const changed = [...new Set(dropped.map(({ planId }) => planId))];

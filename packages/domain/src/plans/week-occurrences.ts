@@ -351,7 +351,8 @@ function within(w: Window, week: Window) {
   return compare(week.start, w.start) <= 0 && compare(w.end, week.end) <= 0;
 }
 
-function clip(w: Window, week: Window): Window {
+/** The part of an occurrence's window `w` that is in `week` (ADR-0004 §4). */
+export function clip(w: Window, week: Window): Window {
   return {
     start: compare(w.start, week.start) < 0 ? week.start : w.start,
     end: compare(w.end, week.end) > 0 ? week.end : w.end,

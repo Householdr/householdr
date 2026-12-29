@@ -150,8 +150,14 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(changed).toBeVisible();
       if (javaScriptEnabled) await expectAccessible(page, 'a draft made before');
       await page.getByRole('link', { name: 'Go to the plan' }).click();
-      await page.getByRole('button', { name: 'Draft it again' }).click();
+      // Said there as well, beside the button that does it.
+      const redraft = page.getByRole('button', { name: 'Draft it again' });
+      await expect(redraft).toHaveAccessibleDescription(/^Days away changed after the draft for /);
+      await expect(changed).toBeVisible();
+      if (javaScriptEnabled) await expectAccessible(page, 'a draft made before, in the plan');
+      await redraft.click();
       await expect(page.getByText('The draft is made again')).toBeVisible();
+      await expect(changed).toHaveCount(0);
       await page.goto(`/households/${id}/availability`);
       await expect(changed).toHaveCount(0);
     });

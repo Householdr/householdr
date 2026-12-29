@@ -10,6 +10,7 @@ import {
 } from '@householdr/db';
 import {
   allocate,
+  clip,
   goneDays,
   householdDate,
   occurrenceId,
@@ -42,10 +43,10 @@ interface Plan {
  * point, so no assignment already made changes. It goes by the task's rules and each member's
  * burden, and by who has or did what it is linked to, as re-allocating does (ADR-0001 §7,
  * clarification); what the plan carried over but was done before its week is no work of it (ADR-0002
- * §2, clarification). The occurrence is stored with its window, which lies within the plan's week,
- * unless another plan holds it already. A draft that changes moves on to a new version, so a head
- * publishes it as it is now (ADR-0019 §5). Gives the change for the member it goes to, if any: in a
- * published plan, its caller tells them (ADR-0014 §2, clarification).
+ * §2, clarification). The occurrence is stored with its own window, unless another plan holds it
+ * already; the plan has the part of that in its week. A draft that changes moves on to a new
+ * version, so a head publishes it as it is now (ADR-0019 §5). Gives the change for the member it
+ * goes to, if any: in a published plan, its caller tells them (ADR-0014 §2, clarification).
  */
 export async function allocateInto(
   tx: Transaction,
@@ -75,6 +76,13 @@ export async function allocateInto(
     start: Temporal.PlainDate.from(plan.weekStart),
     end: Temporal.PlainDate.from(plan.weekEnd),
   };
+  const inWeek = {
+    ...occurrence,
+    window: clip(occurrence.window, {
+      start: week.start.toZonedDateTime(calendar.timeZone),
+      end: week.end.toZonedDateTime(calendar.timeZone),
+    }),
+  };
   const only = await onlyMemberOf(tx);
   const isLeft = placedWith === null && only === undefined;
   // Shares and availability count over the days at home still to come, as when drafting.
@@ -92,10 +100,7 @@ export async function allocateInto(
     loads.set(memberId, (loads.get(memberId) ?? 0) + cost);
   }
   const rules = await rulesByTask(tx, only);
-  const links = await earlierLinks(tx, week.start, calendar.timeZone, rules, [
-    ...planned,
-    occurrence,
-  ]);
+  const links = await earlierLinks(tx, week.start, calendar.timeZone, rules, [...planned, inWeek]);
   const allocation = allocate({
     week: week.start,
     calendar,
@@ -113,9 +118,8 @@ export async function allocateInto(
       ? []
       : [
           {
-            ...occurrence,
-            window:
-              windowLeft(occurrence.days ?? occurrence.window, now, calendar) ?? occurrence.window,
+            ...inWeek,
+            window: windowLeft(inWeek.days ?? inWeek.window, now, calendar) ?? inWeek.window,
           },
         ],
     preAssigned: new Map(
@@ -125,8 +129,8 @@ export async function allocateInto(
     partners: await linkPartners(tx, rules, planned, new Set([occurrence.id]), links.pairedAmong),
   });
   const window = {
-    windowStart: new Date(occurrence.window.start.epochMilliseconds),
-    windowEnd: new Date(occurrence.window.end.epochMilliseconds),
+    windowStart: new Date(inWeek.window.start.epochMilliseconds),
+    windowEnd: new Date(inWeek.window.end.epochMilliseconds),
   };
   const occurrenceRow = await store(tx, householdId, occurrence);
   const [assigned] = allocation.assignments;

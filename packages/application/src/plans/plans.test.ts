@@ -1,6 +1,7 @@
 import { awayPeriods, members, type Database } from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { addAbsence } from '../availability/absences';
 import { completeOccurrence } from '../completions/complete-occurrence';
 import { addAdult } from '../households/add-adult';
 import { endMembership } from '../households/end-membership';
@@ -823,6 +824,29 @@ describe('viewPlan (ADR-0006 §2, ADR-0007 §5)', () => {
     // Drafted again by Robin: it includes Sam now.
     await drafted(head);
     expect(await shown()).toEqual([]);
+  });
+
+  it('tells heads that days away changed after a draft, until it is drafted again (ADR-0005 §2)', async () => {
+    const h = await household();
+    await chores(h);
+    await drafted(h.scheduler);
+    const head = { ...h.head, member: { ...h.head.member, twoFactor: true } };
+    const shown = async (context = head) => {
+      const result = await viewPlan(context);
+      return result.ok ? result.nextWeek?.awayChanged : result.error;
+    };
+    expect(await shown()).toBe(false);
+    const days = { member: h.adult.member.id, firstDay: week1, lastDay: week1 };
+    expect(await addAbsence(h.adult, days)).toMatchObject({ ok: true });
+    expect(await shown()).toBe(true);
+    // Only heads see drafts, and so what changed after one.
+    expect(await shown(h.adult)).toBeUndefined();
+    await drafted(head);
+    expect(await shown()).toBe(false);
+    // Once published, it can't be drafted again.
+    expect(await addAbsence(h.adult, days)).toMatchObject({ ok: true });
+    await publishPlan(h.scheduler, { week: week1 });
+    expect(await shown()).toBe(false);
   });
 
   it('tells someone who joined after a published plan was drafted that theirs is the next (ADR-0005 §4)', async () => {

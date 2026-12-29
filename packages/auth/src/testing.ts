@@ -439,6 +439,54 @@ export async function testAccounts(url: string, totpKey?: string) {
         tx.update(tasks).set({ once: '2026-01-05', deadline: null }).where(eq(tasks.name, name)),
       );
     },
+    /**
+     * Has the one-off task `name`, in this week's plan of household `householdId`, be one of last week
+     * that this week carries over.
+     */
+    carryOverOneOff: async (householdId: string, name: string) => {
+      await inHousehold(db, householdId, async (tx) => {
+        const [held] = await tx
+          .select({ occurrence: occurrences, week: plans })
+          .from(assignments)
+          .innerJoin(plans, eq(plans.id, assignments.planId))
+          .innerJoin(occurrences, eq(occurrences.id, assignments.occurrenceId))
+          .innerJoin(tasks, eq(tasks.id, occurrences.taskId))
+          .where(eq(tasks.name, name));
+        if (!held?.occurrence.date) throw new Error('No such one-off in a plan');
+        const { occurrence, week } = held;
+        const earlier = (day: string) =>
+          Temporal.PlainDate.from(day).subtract({ days: 7 }).toString();
+        const once = earlier(held.occurrence.date);
+        const window = {
+          windowStart: sql`${occurrence.windowStart}::timestamptz - interval '7 days'`,
+          windowEnd: sql`${occurrence.windowEnd}::timestamptz - interval '7 days'`,
+        };
+        const [last] = await tx
+          .insert(plans)
+          .values({
+            householdId,
+            weekStart: earlier(week.weekStart),
+            weekEnd: week.weekStart,
+            status: 'published',
+            draftedAt: week.draftedAt,
+            publishedAt: week.publishedAt,
+          })
+          .returning({ id: plans.id });
+        if (!last) throw new Error('No plan was written.');
+        await tx.update(tasks).set({ once, deadline: null }).where(eq(tasks.id, occurrence.taskId));
+        await tx
+          .update(occurrences)
+          .set({ date: once, ...window })
+          .where(eq(occurrences.id, occurrence.id));
+        await tx.insert(assignments).values({
+          householdId,
+          planId: last.id,
+          occurrenceId: occurrence.id,
+          ...window,
+          unassignedCause: 'nobody eligible',
+        });
+      });
+    },
     /** Has the set times of task `name` in the plans of household `householdId` end once they began. */
     letTimesPass: async (householdId: string, name: string) => {
       await inHousehold(db, householdId, (tx) =>

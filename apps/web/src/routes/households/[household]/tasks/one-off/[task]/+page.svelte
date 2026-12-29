@@ -7,6 +7,7 @@
   import { Button } from '#lib/components/ui/button/index.js';
   import { enhance } from '#lib/enhance.js';
   import { m } from '#lib/paraglide/messages.js';
+  import { oneOffMoved } from '#lib/one-off-added.js';
   import { oneOffFieldId, oneOffProblems } from '#lib/task-words.js';
   import type { PageProps } from './$types';
 
@@ -22,6 +23,9 @@
   const refused = $derived(
     invalid.map((field) => ({ id: oneOffFieldId(field), problem: problems[field]() })),
   );
+
+  /** It closed as missed, now or before, so there is no form left. */
+  const closed = $derived(data.closed || form?.closed);
 
   /** What the form shows: what was sent when saving didn't work, the one-off as saved otherwise. */
   const values = $derived(
@@ -59,30 +63,40 @@
     {/if}
   {/key}
 
-  <p role="status" class="empty:hidden">{form?.saved ? m['task.saved']() : ''}</p>
+  <p role="status" class="wrap-break-word empty:hidden">
+    {#if closed}
+      {form?.saved ? m['task.saved-closed']() : m['task.closed']()}
+    {:else if form?.moved}
+      {oneOffMoved(form.moved, { you: data.you, alone: data.alone, locale: data.locale })}
+    {:else if form?.saved}
+      {m['task.saved']()}
+    {/if}
+  </p>
 
-  <form method="POST" action="?/save" use:enhance={save} class="flex flex-col gap-4">
-    <input type="hidden" name="version" value={values.version} />
-    <OneOffFields
-      {values}
-      {invalid}
-      {problems}
-      dates={data.dates}
-      startingOnMiss={data.oneOff.onMiss}
-    />
-    <Button type="submit" class="w-full">{m['task.save']()}</Button>
-  </form>
+  {#if !closed}
+    <form method="POST" action="?/save" use:enhance={save} class="flex flex-col gap-4">
+      <input type="hidden" name="version" value={values.version} />
+      <OneOffFields
+        {values}
+        {invalid}
+        {problems}
+        dates={data.dates}
+        startingOnMiss={data.oneOff.onMiss}
+      />
+      <Button type="submit" class="w-full">{m['task.save']()}</Button>
+    </form>
 
-  <Button
-    href={resolve('/households/[household]/tasks/one-off/[task]/remove', {
-      household: params.household,
-      task: data.oneOff.id,
-    })}
-    variant="outline"
-    class="self-start"
-  >
-    {m['task.remove']()}
-  </Button>
+    <Button
+      href={resolve('/households/[household]/tasks/one-off/[task]/remove', {
+        household: params.household,
+        task: data.oneOff.id,
+      })}
+      variant="outline"
+      class="self-start"
+    >
+      {m['task.remove']()}
+    </Button>
+  {/if}
 
   <a
     href={resolve('/households/[household]/tasks', params)}

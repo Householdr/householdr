@@ -1,43 +1,18 @@
-import { inHousehold, members, plans, tasks, type Transaction } from '@householdr/db';
-import {
-  awayThroughout,
-  can,
-  householdDate,
-  occurrenceId,
-  oneOffOccurrence,
-  planWeek,
-  windowDays,
-  type Absence,
-  type PlanWeek,
-} from '@householdr/domain';
-import { eq } from 'drizzle-orm';
+import { inHousehold, tasks } from '@householdr/db';
+import { can, householdDate } from '@householdr/domain';
 import * as v from 'valibot';
-import { onlyMemberOf } from '../households/household-of-one';
 import type { HouseholdContext } from '../households/membership';
-import { notifyPlanChanged } from '../notifications/notify';
-import { allocateInto } from '../plans/allocate-into';
-import { awayIn, planningOf, type Planning } from '../plans/planning';
+import { planningOf } from '../plans/planning';
 import { oneOffInput, refusedOneOffFields, type OneOffField } from './one-off-fields';
+import { placeOneOff, type PlacedOneOff } from './place-one-off';
 import { logOneOff } from './stored-one-off';
 
-/**
- * Where a one-off just added is: in a published plan, with who has it, if anyone; in one that isn't
- * published yet, whose draft only heads see (ADR-0006 §2); or nowhere yet.
- */
-export type OneOffPlace =
-  | { in: 'published'; member: { id: string; name: string } | null }
-  | { in: 'later' }
-  | { in: 'none' };
-
 type AddOneOffResult =
-  | {
+  | ({
       ok: true;
       taskId: string;
       name: string;
-      /** The days it can still be done on, both included. */
-      days: Absence;
-      place: OneOffPlace;
-    }
+    } & PlacedOneOff)
   /** A profile without an account never acts for itself (ADR-0018 §4). */
   | { ok: false; error: 'not-allowed' }
   /** The fields that aren't valid, in the form's order. */
@@ -47,10 +22,8 @@ type AddOneOffResult =
  * Adds a one-off task (ADR-0004 §4), by any member with an account, children included (ADR-0006
  * §3, clarification): on its one date, flexible within that date's week, or up to its deadline if
  * it has one, rolling over or lapsing as chosen (ADR-0002 §2, clarification). The activity log
- * names it (ADR-0018 §5, clarification). When its week has a plan already, a draft or published,
- * it is allocated into that plan on its own, without touching what is assigned there (ADR-0006
- * §3); otherwise the week's draft plans it. One that floats up to a deadline in a later week is
- * left to the drafts, which place it in a quiet week or the last one (ADR-0004 §4, clarification).
+ * names it (ADR-0018 §5, clarification). It goes into a plan already made, or is left to the drafts
+ * (`placeOneOff`).
  */
 export async function addOneOff(
   context: HouseholdContext,
@@ -84,69 +57,14 @@ export async function addOneOff(
       .returning({ id: tasks.id });
     if (!task) throw new Error('No task was written.');
     await logOneOff(tx, context, 'one-off.added', name);
-    const week = planWeek(date, calendar);
-    const [plan] = await tx
-      .select({
-        id: plans.id,
-        weekStart: plans.weekStart,
-        weekEnd: plans.weekEnd,
-        status: plans.status,
-      })
-      .from(plans)
-      .where(eq(plans.weekStart, week.start.toString()));
-    const own = oneOffOccurrence(date, deadline, calendar);
-    const withinWeek =
-      Temporal.ZonedDateTime.compare(own.window.end, week.end.toZonedDateTime(calendar.timeZone)) <=
-      0;
-    const span = windowDays(own.window);
-    const days = {
-      from: Temporal.PlainDate.compare(span.start, today) < 0 ? today : span.start,
-      to: span.end.subtract({ days: 1 }),
-    };
-    const added = { ok: true as const, taskId: task.id, name, days };
-    if (!plan || !withinWeek) {
-      const comes = await comesLater(tx, planning, span, today);
-      return { ...added, place: comes ? { in: 'later' } : { in: 'none' } };
-    }
-    const change = await allocateInto(
-      tx,
-      { householdId, planning, plan, now, actor: context.member.id },
-      { id: occurrenceId(task.id, date), task: task.id, date, window: own.window },
-      { id: task.id, duration },
-    );
-    if (plan.status === 'draft') return { ...added, place: { in: 'later' } };
-    if (!change) return { ...added, place: { in: 'published', member: null } };
-    await notifyPlanChanged(tx, householdId, now, context.member.id, {
-      week: week.start,
-      changes: [change],
+    const placing = { householdId, planning, now, actor: context.member.id };
+    const placed = await placeOneOff(tx, placing, {
+      id: task.id,
+      duration,
+      date,
+      deadline,
+      onMiss,
     });
-    const [member] = await tx
-      .select({ id: members.id, name: members.name })
-      .from(members)
-      .where(eq(members.id, change.member));
-    if (!member) throw new Error('Who has the task is gone.');
-    return { ...added, place: { in: 'published', member } };
+    return { ok: true, taskId: task.id, name, ...placed };
   });
-}
-
-/**
- * Whether a draft still to be made plans a one-off that can be done on the days `span`: that of the
- * last week it can be in, at the latest (ADR-0004 §4, clarification), unless the household is away
- * for all of them (ADR-0005 §5, clarification).
- */
-async function comesLater(
-  tx: Transaction,
-  { calendar, firstWeek }: Planning,
-  span: PlanWeek,
-  today: Temporal.PlainDate,
-) {
-  const last = planWeek(span.end.subtract({ days: 1 }), calendar);
-  if (!firstWeek || Temporal.PlainDate.compare(last.start, firstWeek) < 0) return false;
-  if (Temporal.PlainDate.compare(last.start, today) <= 0) return false;
-  const [made] = await tx
-    .select({ id: plans.id })
-    .from(plans)
-    .where(eq(plans.weekStart, last.start.toString()));
-  if (made) return false;
-  return !awayThroughout(span, await awayIn(tx, span, await onlyMemberOf(tx)));
 }

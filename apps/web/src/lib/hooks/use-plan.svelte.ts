@@ -116,6 +116,8 @@ export interface WeekData {
   unassigned: (ItemData & { cause: UnassignedCause })[];
   /** For heads, while it is a draft: who joined after it was made. */
   joinedSince: { id: string; name: string }[];
+  /** And whether days away in its week changed after it was made, never whose (ADR-0005 §2). */
+  awayChanged: boolean;
   youJoinedSince: boolean;
   alsoDone: ExtraData[];
 }
@@ -389,6 +391,28 @@ export function usePlan(
       : null;
   };
 
+  /** Why a head may want to draft `week` again, or else what that does, in words. */
+  const whyRedraft = ({ start, last, joinedSince, awayChanged }: WeekData) => {
+    const { locale, alone } = data();
+    const days = calendarDays(start, last, locale);
+    if (alone) {
+      return awayChanged
+        ? [m['availability.draft-before-alone']({ days })]
+        : [m['plan.replan-intro']()];
+    }
+    const names = listOf(
+      joinedSince.map(({ name }) => name),
+      locale,
+    );
+    const why = [
+      ...(joinedSince.length > 0
+        ? [m['plan.joined-since']({ count: joinedSince.length, names })]
+        : []),
+      ...(awayChanged ? [m['availability.draft-before']({ days })] : []),
+    ];
+    return why.length > 0 ? why : [m['plan.redraft-intro']()];
+  };
+
   const shown = (
     week: WeekData,
     id: string,
@@ -548,21 +572,12 @@ export function usePlan(
           : null,
       publish: draft && mayPublish && !alone ? { week: week.start, version: week.version } : null,
       // Heads re-run the allocator on a draft at any time, keeping what they moved (ADR-0006 §2);
-      // above all once someone joined after it was made (ADR-0002 §1, clarification).
+      // above all once someone joined after it was made (ADR-0002 §1, clarification) or days away
+      // changed (ADR-0005 §2).
       redraft:
         draft && mayPublish
           ? {
-              said: alone
-                ? m['plan.replan-intro']()
-                : week.joinedSince.length > 0
-                  ? m['plan.joined-since']({
-                      count: week.joinedSince.length,
-                      names: listOf(
-                        week.joinedSince.map(({ name }) => name),
-                        locale,
-                      ),
-                    })
-                  : m['plan.redraft-intro'](),
+              said: whyRedraft(week).join(' '),
               week: week.start,
             }
           : null,

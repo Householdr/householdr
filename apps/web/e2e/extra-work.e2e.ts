@@ -29,6 +29,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page.getByRole('status')).toHaveText(/^It’s logged\./);
       // The next one starts with the reader ticked again.
       await expect(page.getByRole('checkbox', { name: 'Robin (you)' })).toBeChecked();
+      await expect(page.getByRole('combobox', { name: 'Which task?' })).toHaveValue('');
       // A form opened anew is other work.
       await page.goto(`/households/${id}/plan/extra`);
       await page.getByRole('checkbox', { name: 'Robin (you)' }).uncheck();

@@ -1,6 +1,7 @@
 import {
   absences,
   assignments,
+  availabilityPatterns,
   occurrences,
   plans,
   scheduleDate,
@@ -12,6 +13,7 @@ import { and, asc, eq, gt, inArray, lte } from 'drizzle-orm';
 import { ownDaysIn } from '../plans/own-days';
 import type { Planning } from '../plans/planning';
 import { taskNameOf, type TaskName } from '../tasks/task-name';
+import { storedPattern } from './stored-pattern';
 
 // Days away count from the next draft: plans already made stay as they are (ADR-0005 §2). So whoever
 // changes them hears which those are.
@@ -57,14 +59,21 @@ export async function plansAround(
     .from(plans)
     .where(and(eq(plans.status, 'published'), touched))
     .orderBy(asc(plans.weekStart));
-  if (published.length === 0) return undefined;
+  const [first] = published;
+  if (!first) return undefined;
   if (memberId === undefined) return { stays: [] };
   const away = await tx
     .select({ from: absences.firstDay, to: absences.lastDay })
     .from(absences)
     .where(eq(absences.memberId, memberId));
-  // Only their days away: why else they can't isn't what changed.
+  const patterns = await tx
+    .select()
+    .from(availabilityPatterns)
+    .where(eq(availabilityPatterns.memberId, memberId));
+  // Whoever adds the days sees the pattern too: the member, or a head for a child or a profile without
+  // an account (ADR-0005 §2, clarification).
   const availability = {
+    patterns: patterns.map((row) => storedPattern(row, Temporal.PlainDate.from(first.weekStart))),
     absences: away.map(({ from, to }) => ({
       from: Temporal.PlainDate.from(from),
       to: Temporal.PlainDate.from(to),
