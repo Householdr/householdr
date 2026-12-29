@@ -277,7 +277,9 @@ test('nothing takes the plan away silently while a task waits', async ({
     asked.push(dialog.message());
     void dialog.dismiss();
   });
-  const back = page.getByRole('link', { name: 'Back to Ash Lane' });
+  const back = page
+    .getByRole('navigation', { name: 'Main menu' })
+    .getByRole('link', { name: 'Household' });
   await back.click();
   await expect.poll(() => asked).toEqual([expect.stringContaining('isn’t all sent yet')]);
   await expect(itemOf(page, 'Dishes')).toContainText(waits);
