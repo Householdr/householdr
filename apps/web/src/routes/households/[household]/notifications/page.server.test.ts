@@ -181,7 +181,7 @@ describe('the notifications page (ADR-0014 §7, clarification)', () => {
     await publishPlan(scheduler, { week: '2026-10-12' });
     // Friday 16 October 2026, 07:30 in Brussels.
     clock.advance(clock.now().until(Temporal.Instant.from('2026-10-16T05:30:00Z')));
-    await writeDueOverviews({ db, clock, pushOffered: false, logger: recordingLogger() });
+    await writeDueOverviews({ db, clock, logger: recordingLogger() });
     const loaded = await opened({ flags: {}, membership: head });
     if (typeof loaded !== 'object') throw new Error('Not shown');
     const about = loaded.notifications.find((one) => one.about.kind === 'daily.overview')?.about;
