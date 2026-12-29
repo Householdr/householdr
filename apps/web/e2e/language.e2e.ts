@@ -224,8 +224,8 @@ for (const [locale, language, own, ...others] of [
       });
       await page.goto('/sign-in');
       const first = scripts.size;
-      await page.getByRole('main').locator('a[href^="/forgot-password"]').click();
-      await expect(page).toHaveURL(/\/forgot-password/);
+      await page.getByRole('main').locator('a[href^="/sign-in/device"]').click();
+      await expect(page).toHaveURL(/\/sign-in\/device/);
       expect(scripts.size).toBeGreaterThan(first);
       expect(
         [...scripts.keys()].filter((at) => !at.startsWith(`/_app/immutable/${language}/`)),
