@@ -81,7 +81,10 @@ test('a field with an error shows whether it has the focus (UI-7)', async ({
     await page.keyboard.press('Tab');
     const { kinds, without } = await page.evaluate(() => {
       const controls = "main :is([data-slot='input'], [data-slot='native-select'])";
-      const found = [...document.querySelectorAll<HTMLInputElement | HTMLSelectElement>(controls)];
+      for (const folded of document.querySelectorAll('details')) folded.open = true;
+      const found = [
+        ...document.querySelectorAll<HTMLInputElement | HTMLSelectElement>(controls),
+      ].filter((control) => control.checkVisibility());
       const ring = document.createElement('i');
       ring.style.color = 'var(--ring)';
       document.body.append(ring);
@@ -89,7 +92,6 @@ test('a field with an error shows whether it has the focus (UI-7)', async ({
       ring.remove();
       const hasRing = (control: HTMLElement) =>
         getComputedStyle(control).boxShadow.includes(`${colour} 0px 0px 0px 3px`);
-      for (const folded of document.querySelectorAll('details')) folded.open = true;
       const without = found.filter((control) => {
         control.setAttribute('aria-invalid', 'true');
         control.style.transition = 'none';
