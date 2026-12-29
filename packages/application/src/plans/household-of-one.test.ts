@@ -1,4 +1,5 @@
 import {
+  assignments,
   ledgerEntries,
   members,
   notifications,
@@ -19,6 +20,7 @@ import { startHousehold } from '../households/start-household';
 import { balancesOf } from '../ledger/balances';
 import { settlePlanWeek } from '../ledger/settle-plan-week';
 import { queueDueReminders, remindersOf } from '../notifications/reminders';
+import { addTask } from '../tasks/add-task';
 import { listTasks } from '../tasks/list-tasks';
 import { recordingLogger, settableFlags } from '../testing';
 import { draftPlan } from './draft-plan';
@@ -253,6 +255,43 @@ describe('what counts for the only member (ADR-0036 §2)', () => {
     };
     expect(await reminded(true)).toEqual([{ member: 'Robin' }]);
     expect(await reminded(false)).toEqual([]);
+  });
+
+  it('reminds of a task that lost its member today from tomorrow on', async () => {
+    const h = await household();
+    // From 05:00, so the reminder comes the evening before, at 21:29, ahead of quiet hours.
+    const early = async (name: string, day: string) => {
+      const added = await addTask(h.head, {
+        ...{ name, duration: 10, frequency: 'weekly', start: day, onMiss: 'lapse', when: 'set' },
+        ...{ fromDay: 0, fromTime: '05:00', toDay: 0, toTime: '06:00' },
+      });
+      if (!added.ok) throw new Error(`Not added: ${added.error}`);
+      for (const member of [h.robin, h.alex]) await neverFor(h, added.taskId, member);
+    };
+    await early('Bins', '2026-10-13');
+    await early('Paper', '2026-10-14');
+    await published(h, week1);
+    const reminded = async () => {
+      await queueDueReminders({
+        ...{ db, clock: h.clock, flags: settableFlags({ reminders: true }) },
+        ...{ pushOffered: false, queue: idleQueue, logger: recordingLogger() },
+      });
+      const rows = await h.inIt((tx) =>
+        tx
+          .select({ reminded: notifications.reminded })
+          .from(notifications)
+          .where(eq(notifications.kind, 'reminder.due')),
+      );
+      return rows.length;
+    };
+    h.on('2026-10-12');
+    h.clock.advance({ hours: 11, minutes: 45 });
+    expect(await leaveHousehold(h.adult, { shownAs: 'name' })).toMatchObject({ ok: true });
+    expect(await reminded()).toBe(0);
+    const left = await h.inIt((tx) => tx.select({ on: assignments.unlistedOn }).from(assignments));
+    expect(left).toEqual([{ on: '2026-10-12' }, { on: '2026-10-12' }]);
+    h.clock.advance({ hours: 23, minutes: 44 });
+    expect(await reminded()).toBe(1);
   });
 });
 
