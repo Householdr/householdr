@@ -288,6 +288,19 @@ main :is([data-slot='button'], [data-slot='input'], [data-slot='native-select-wr
   main:not(:has(.card)) {
     @apply card;
   }
+  /*
+   * An empty choice has the colours of the other fields (ADR-0049 §9): the browser's own is a grey of
+   * its own in dark. A chosen one is the browser's, with `accent-primary`, as is every one where the
+   * reader's own colours are used, and on paper.
+   */
+  @media not print and (forced-colors: none) {
+    input:is([type='checkbox'], [type='radio']):not(:checked) {
+      @apply appearance-none rounded-sm border border-input bg-transparent aria-invalid:border-destructive dark:bg-input/30;
+    }
+    input[type='radio']:not(:checked) {
+      border-radius: 50%;
+    }
+  }
   /* The system's own fonts: nothing to download, and familiar on every device. */
   html {
     @apply font-sans;
