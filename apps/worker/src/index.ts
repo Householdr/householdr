@@ -25,6 +25,7 @@ import {
   jobQueue,
   logQueueErrors,
   makeGrownChildrenAdults,
+  writeDueOverviews,
   type Jobs,
 } from '@householdr/application';
 import {
@@ -37,11 +38,14 @@ import {
   deleteInactiveAccounts,
   deleteOldDeviceRequests,
   deleteOldSuspensions,
+  deleteOldTakeOverChecks,
   finishTakeOvers,
   forgetOldBrowsers,
   deleteOldAccountEmails,
   instanceOrigin,
+  logOpenChecks,
   sessionSecret,
+  tellOfChecks,
 } from '@householdr/auth';
 import { deliverAccountEmail, type DeliveryContext } from './account-emails';
 import { serveHealth } from './health';
@@ -63,6 +67,7 @@ import {
   tickReminders,
   type PushesContext,
 } from './pushes';
+import { mailOperator } from './take-over-report';
 import { templateNames } from './template-names';
 import { deliverSameDayEmail, tickSameDayEmails } from './same-day-emails';
 
@@ -204,6 +209,7 @@ export async function workQueues(context: WorkerContext) {
       () => deleteExpiredSecurityRecords(context),
       () => forgetOldBrowsers(context),
       () => deleteOldSuspensions(context),
+      () => deleteOldTakeOverChecks(context),
     );
   });
   // Like the other deletions, behind no flag (ADR-0012 §5).
@@ -270,7 +276,17 @@ export async function workQueues(context: WorkerContext) {
   );
   // Behind no flag: what a child was told would happen does.
   await queue.work<Jobs['take-overs']>('take-overs', () =>
-    finishTakeOvers({ ...context, queue, logger: stdoutLogger() }),
+    runEach(
+      () => finishTakeOvers({ ...context, queue, logger: stdoutLogger() }),
+      () =>
+        tellOfChecks({
+          ...{ ...context, queue, logger: stdoutLogger() },
+          tellOperator: (account) => mailOperator(context, account),
+        }),
+    ),
+  );
+  await queue.work<Jobs['take-over-checks']>('take-over-checks', () =>
+    logOpenChecks({ db: context.db, logger: stdoutLogger() }),
   );
   // Like the other deletions, behind no flag (ADR-0012 §5).
   await queue.work<Jobs['expired-pushes']>('expired-pushes', () => forgetSentPushes(context));
@@ -306,7 +322,10 @@ export async function workQueues(context: WorkerContext) {
       await tickPlans(work);
     } finally {
       // Whatever came of the plans: a reminder missed can't always come later (ADR-0014 §4).
-      await tickReminders(work);
+      await runEach(
+        () => tickReminders(work),
+        () => writeDueOverviews(work),
+      );
     }
   });
   await queue.work<Jobs['plan-draft']>('plan-draft', promptly, async (jobs) => {

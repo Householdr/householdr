@@ -135,6 +135,7 @@ export {
   type ReminderKind,
   type ReminderPush,
 } from './notifications/reminders';
+export { isOverviewTime, overviewOf, type OverviewTask } from './notifications/daily-overview';
 export { mayNeedSameDay, sameDayTasks } from './notifications/same-day';
 export { leadsTo, type NotificationPage } from './notifications/leads-to';
 export {

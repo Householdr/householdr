@@ -91,6 +91,7 @@ const prepared: PreparedEmail = {
   ],
   taken: ['n-1', 'n-2'],
   listed: [],
+  overview: false,
   unsubscribe: 'a-token',
 };
 
@@ -157,6 +158,17 @@ describe('morningEmail (ADR-0014 §5–§6, clarifications)', () => {
     );
     expect(html).toContain('&lt;i&gt;Dishes&lt;/i&gt; &amp; pans');
     expect(html).not.toContain('<i>');
+  });
+
+  it('says how many tasks the day has, in the reader’s language (§2, clarification)', () => {
+    const line = (count: number, culture: string) => {
+      const notifications = [{ kind: 'daily.overview' as const, count }];
+      const { text } = morningEmail({ ...prepared, notifications, culture }, 'h-1', origin);
+      return text.split('\n').find((said) => said.startsWith('- '));
+    };
+    expect(line(1, 'en-BE')).toBe('- 1 task for you today.');
+    expect(line(3, 'en-BE')).toBe('- 3 tasks for you today.');
+    expect(line(3, 'nl-BE')).toBe('- 3 taken voor jou vandaag.');
   });
 
   it('says a changed plan and a swap that no longer applies, cutting the task’s name', () => {
@@ -374,6 +386,49 @@ describe('the morning e-mails’ jobs (ADR-0014 §5, §7)', () => {
     },
     30_000,
   );
+
+  it('has the daily overview again after an e-mail that failed (§2)', async () => {
+    const clock = settableClock(Temporal.Instant.from('2026-10-08T08:00:00Z'));
+    const flags = settableFlags({ 'daily-overview': true });
+    const { email } = await household(test.context.db, clock);
+    const { rowCount } = await test.context.db.$client.query(
+      `insert into auth.notification_preferences
+         (account_id, channels, quiet_start, quiet_end, email_fallback, version)
+       select id, '{"daily-overview": "email"}', '21:30', '07:30', false, 1
+       from auth.accounts where email = $1`,
+      [email],
+    );
+    expect(rowCount).toBe(1);
+    let isDown = true;
+    const { sent, send } = recordingMailer();
+    const mailer = {
+      send: (mail: Parameters<typeof send>[0]) =>
+        isDown ? Promise.reject(new Error('The SMTP server is down.')) : send(mail),
+    };
+    const queue = await workQueues({ ...test.context, clock, flags, push: null, origin, mailer });
+    const tick = async () => {
+      await queue.drain('email-tick');
+      await queue.send('email-tick', {});
+      await queue.drain('email-tick');
+      await queue.drain('morning-email');
+    };
+    try {
+      await tick();
+      // Monday 12 October 2026, 07:30 in Brussels.
+      clock.advance(clock.now().until(Temporal.Instant.from('2026-10-12T05:30:00Z')));
+      await tick();
+      expect(sent.filter(({ to }) => to === email)).toEqual([]);
+      isDown = false;
+      clock.advance({ minutes: 5 });
+      await tick();
+      await tick();
+      const texts = sent.filter(({ to }) => to === email).map(({ text }) => text);
+      expect(texts).toHaveLength(1);
+      expect(texts[0]).toContain('- 1 task for you today.');
+    } finally {
+      await queue.stop({ graceful: false });
+    }
+  }, 30_000);
 
   it('list the day’s reminders, and give them back when the e-mail fails', async () => {
     const clock = settableClock(Temporal.Instant.from('2026-10-08T08:00:00Z'));

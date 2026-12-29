@@ -65,6 +65,44 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(fallback(page)).not.toBeChecked();
     });
 
+    test('a member turns the daily overview on, at a time of theirs (ADR-0014 §2)', async ({
+      page,
+      context,
+      baseURL,
+      accounts,
+      account,
+    }) => {
+      await forceFlags(context, baseURL, { ...flags, 'daily-overview': true });
+      const id = await accounts.addHousehold(account.email, 'Ash Lane');
+      await signIn(page, account, `/households/${id}`);
+      await page.goto('/notification-settings');
+      const overview = page.getByLabel('Daily overview', { exact: true });
+      const time = page.getByLabel('Time of the daily overview');
+      await expect(overview).toHaveValue('app');
+      await expect(time).toHaveValue('07:30');
+      if (javaScriptEnabled) await expectAccessible(page, 'the daily overview');
+
+      await overview.selectOption({ label: 'Push' });
+      await time.fill('06:45');
+      await page.getByRole('button', { name: 'Save the settings' }).click();
+      await expect(page.getByRole('status').first()).toHaveText('The settings are saved.');
+      await page.reload();
+      await expect(overview).toHaveValue('push');
+      await expect(time).toHaveValue('06:45');
+
+      // Switched off, it isn't offered, and what they chose is kept.
+      await forceFlags(context, baseURL, { ...flags, 'daily-overview': false });
+      await page.reload();
+      await expect(published(page)).toBeVisible();
+      await expect(time).toBeHidden();
+      await page.getByRole('button', { name: 'Save the settings' }).click();
+      await expect(page.getByRole('status').first()).toHaveText('The settings are saved.');
+      await forceFlags(context, baseURL, { ...flags, 'daily-overview': true });
+      await page.reload();
+      await expect(overview).toHaveValue('push');
+      await expect(time).toHaveValue('06:45');
+    });
+
     test('quiet hours that end when they start are refused, and the choices kept', async ({
       page,
       accounts,
