@@ -119,11 +119,15 @@ export const actions = {
     return { revoked: true };
   },
   // A head withdraws the proposal the page showed, whichever head made it (ADR-0010 §3, clarification).
-  withdrawHeadProposal: async ({ locals, request }) => {
+  withdrawHeadProposal: async ({ locals, params, request }) => {
     const context = await memberContext(locals);
     const proposal = (await request.formData()).get('proposal');
     const result = await withdrawHeadProposal(context, { proposal });
     if (!result.ok) error(403);
+    // Someone who had accepted meanwhile is a head, whose page has nothing for another head, and
+    // someone who left has none.
+    const shown = await viewMember(context, { member: params.member });
+    if (!shown.ok) redirect(303, `/households/${params.household}?answered`);
     return { withdrawn: true };
   },
 } satisfies Actions;

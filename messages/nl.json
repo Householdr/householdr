@@ -2227,7 +2227,7 @@
   "step-down.submit": "Stoppen als hoofd",
   "step-down.ask": "Vragen om hoofd te worden",
   "security.confirm-intro-head": "Iemand vragen om hoofd te worden en zelf stoppen als hoofd kunnen alleen als je in de laatste 10 minuten bent ingelogd. Bevestig hier dat jij het bent en ga dan terug naar je huishouden.",
-  "security.confirmed-head": "Bevestigd. De komende 10 minuten kun je iemand vragen om hoofd te worden of stoppen als hoofd zonder opnieuw te bevestigen. Ga daarvoor terug naar je huishouden.",
+  "security.confirmed-head": "Bevestigd. De komende 10 minuten kun je iemand vragen om hoofd te worden of stoppen als hoofd zonder opnieuw te bevestigen. Ga daarvoor terug naar die pagina.",
   "notifications.head-proposed": "Je bent gevraagd om hoofd van het huishouden te worden.",
   "activity.member-promoted": [
     {
@@ -2294,9 +2294,9 @@
   "unlink.now": "Koppel dit account meteen los. Daarna kun je opnieuw iemand uitnodigen voor het profiel van {name}.",
   "unlink.child": "Koppel dit account meteen los. Daarna kan een ouder of voogd van {name} die hoofd is, bij het profiel van {name} het juiste account koppelen, of dit account opnieuw. Heeft {name} geen ander account, dan maakt een apparaat goedkeuren voor {name} een nieuw account. De ouders of voogden van {name} kunnen een account dat niet meer wordt gebruikt verwijderen op de pagina “Je kinderen”.",
   "unlink.submit": "Dit account loskoppelen",
-  "unlink.back": "Terug naar het huishouden",
+  "unlink.back": "Terug naar {name}",
   "security.confirm-intro-unlink": "Het account van een lid loskoppelen of het lid opnieuw uitnodigen kan alleen als je in de laatste 10 minuten bent ingelogd. Bevestig hier dat jij het bent en ga dan terug om dat te doen.",
-  "security.confirmed-unlink": "Bevestigd. De komende 10 minuten kun je het account van een lid loskoppelen of het lid opnieuw uitnodigen zonder opnieuw te bevestigen. Ga daarvoor terug naar je huishouden.",
+  "security.confirmed-unlink": "Bevestigd. De komende 10 minuten kun je het account van een lid loskoppelen of het lid opnieuw uitnodigen zonder opnieuw te bevestigen. Ga daarvoor terug naar die pagina.",
   "email.account-unlinked.subject": "Je Householdr-account is losgekoppeld van een huishouden",
   "email.account-unlinked.done": "Een hoofd van een huishouden heeft je account net losgekoppeld van je profiel daar, of iemand is er lid geworden met een ander account, via een nieuwe uitnodiging voor dat profiel. Je ziet dat huishouden niet meer. Je account, je andere huishoudens en de kinderen van wie je ouder of voogd bent, blijven zoals ze zijn.",
   "email.account-unlinked.not-you": "Had je dit niet verwacht? Vraag het aan een hoofd van dat huishouden. Die kan je opnieuw uitnodigen.",

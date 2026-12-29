@@ -111,7 +111,7 @@ describe('correcting a profile (ADR-0012 §6)', () => {
     expect(await opened(locals, robin)).toEqual({
       household: 'Ash Lane',
       member: {
-        ...{ name: 'Robin', role: 'head', email: null, askedAsHead: false },
+        ...{ name: 'Robin', role: 'head', account: null, askedAsHead: false },
         ...{ invitable: false, invitationDaysLeft: null },
       },
       correction: {
@@ -377,7 +377,7 @@ describe('a member’s page (ADR-0049 §6)', () => {
     const adult = { ...locals.membership.member, role: 'adult' };
     const asAdult = { ...locals, membership: { householdId, member: adult } };
     expect(await opened(asAdult, robin)).toMatchObject({
-      member: { email: null, askedAsHead: false, invitable: false, invitationDaysLeft: null },
+      member: { account: null, askedAsHead: false, invitable: false, invitationDaysLeft: null },
       ...{ headProposal: null, proposable: false, removable: false, account: null },
     });
   });

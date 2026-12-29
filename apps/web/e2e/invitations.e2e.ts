@@ -225,14 +225,14 @@ for (const javaScriptEnabled of [true, false]) {
 
       const again = page.getByRole('button', { name: 'Make a new link for Kim' });
       await again.click();
-      await expect(
-        page.getByText('That profile can’t be invited any more. It may have joined already.'),
-      ).toBeVisible();
+      const refused = page.getByRole('region', { name: 'No link was made' });
+      await expect(refused).toContainText(
+        'That profile can’t be invited any more. It may have joined already.',
+      );
+      await expect(refused).toBeFocused();
       await expect(again).toHaveCount(0);
-      await expect(page.getByRole('main')).toContainText(sam.email);
-      if (javaScriptEnabled) {
-        await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
-      }
+      // Who joined, so that the head notices the wrong person (ADR-0010 §5).
+      await expect(page.getByText(`Joined as Robin, ${sam.email}`)).toBeVisible();
       await invitee.context().close();
     });
 

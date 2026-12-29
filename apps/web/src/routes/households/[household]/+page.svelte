@@ -26,7 +26,7 @@
   import user from '#lib/icons/user.js';
   import usersThree from '#lib/icons/users-three.js';
   import { dayAndTime, weekDay } from '#lib/intl.js';
-  import { memberDetail } from '#lib/member-detail.js';
+  import { memberRow } from '#lib/member-detail.js';
   import { m } from '#lib/paraglide/messages.js';
   import { setupStepCount } from '@householdr/domain';
   import type { PageProps } from './$types';
@@ -314,7 +314,7 @@
         <Row
           href={member.openable ? page : undefined}
           text={member.id === data.you ? m['household.you']({ name }) : name}
-          detail={memberDetail(member)}
+          detail={memberRow(member)}
           person={{ name, own: member.id === data.you }}
           beside={member.invitable && member.invitationDaysLeft === null ? invite : undefined}
         />

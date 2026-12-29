@@ -2227,7 +2227,7 @@
   "step-down.submit": "Step down",
   "step-down.ask": "Ask them to become head",
   "security.confirm-intro-head": "Asking someone to become head and stepping down as head ask for a sign-in in the last 10 minutes. Confirm it’s you here, then go back to your household.",
-  "security.confirmed-head": "Confirmed. For the next 10 minutes, you can ask someone to become head or step down without confirming again. Go back to your household to do that.",
+  "security.confirmed-head": "Confirmed. For the next 10 minutes, you can ask someone to become head or step down without confirming again. Go back to that page to do that.",
   "notifications.head-proposed": "You were asked to become head of the household.",
   "activity.member-promoted": [
     {
@@ -2294,9 +2294,9 @@
   "unlink.now": "Unlink this account at once. You can then invite someone to {name}’s profile again.",
   "unlink.child": "Unlink this account at once. A head who is {name}’s parent or guardian can then link the right account on {name}’s profile, or this one again. If {name} has no other account, approving a device for {name} makes a new one. {name}’s parents or guardians can delete an account that is no longer used on the page “Your children”.",
   "unlink.submit": "Unlink this account",
-  "unlink.back": "Back to the household",
+  "unlink.back": "Back to {name}",
   "security.confirm-intro-unlink": "Unlinking a member’s account and inviting them again ask for a sign-in in the last 10 minutes. Confirm it’s you here, then go back and do that.",
-  "security.confirmed-unlink": "Confirmed. For the next 10 minutes, you can unlink a member’s account or invite them again without confirming again. Go back to your household to do that.",
+  "security.confirmed-unlink": "Confirmed. For the next 10 minutes, you can unlink a member’s account or invite them again without confirming again. Go back to that page to do that.",
   "email.account-unlinked.subject": "Your Householdr account was unlinked from a household",
   "email.account-unlinked.done": "A head of a household just unlinked your account from your profile there, or another account joined with a new invitation to it. You no longer see that household. Your account, your other households and the children you are a guardian of stay as they are.",
   "email.account-unlinked.not-you": "Didn’t you expect this? Ask a head of that household. They can invite you again.",

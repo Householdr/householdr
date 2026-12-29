@@ -2,7 +2,7 @@ import type { HouseholdMember } from '@householdr/application';
 import { daysUntil } from './recovery-wait.js';
 
 /**
- * What a line about a member shows (`memberDetail`), in a row and on their page, and nothing else of
+ * What a line about a member shows (`memberRow`, `memberIntro`), and nothing else of
  * what the use case knows (SEC-11).
  */
 export const memberInShort = (
@@ -11,7 +11,7 @@ export const memberInShort = (
 ) => ({
   name,
   role,
-  email: account?.email ?? null,
+  account: account && { name: account.name, email: account.email },
   askedAsHead: headProposal !== null,
   invitable,
   invitationDaysLeft: invitationExpiresAt && daysUntil(now, invitationExpiresAt),
