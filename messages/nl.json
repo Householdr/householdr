@@ -1772,10 +1772,30 @@
   "change-email.continue": "Verder naar Householdr",
   "change-email.settings": "Instellingen van je e-mailadres",
   "account.change-email": "Je e-mailadres wijzigen",
-  "profile.page-title": "{name} corrigeren · {household} · Householdr",
-  "profile.own-page-title": "Je naam in {household} · Householdr",
-  "profile.title": "Het profiel van {name} corrigeren",
   "profile.own-title": "Je naam in {household}",
+  "member.page-title": "{name} · {household} · Householdr",
+  "member.detail": "{role} · {detail}",
+  "member.no-account": "nog geen account",
+  "member.asked-as-head": "gevraagd om hoofd te worden",
+  "member.link-out": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "uitnodiging werkt nog {count} dag",
+        "countPlural=other": "uitnodiging werkt nog {count} dagen"
+      }
+    }
+  ],
+  "member.invite": "Uitnodigen",
+  "member.invitation": "Uitnodiging",
+  "member.profile": "Profiel",
+  "member.account": "Account van {name}",
+  "member.account-invitable": "Loskoppelen of opnieuw uitnodigen",
+  "member.account-unlink": "Loskoppelen",
+  "member.remove-detail": "Wat die deed, blijft in de geschiedenis",
+  "member.delete-detail": "Ook wat in het profiel staat, wordt gewist",
+  "member.consent-age": "{name} is oud genoeg om zelf akkoord te gaan met een account, dus een ouder of voogd kan dat niet meer voor {name} doen. Nodig {name} uit: met die link maakt {name} een eigen account.",
   "profile.own-hint": "{household} toont je met deze naam. De naam van je account en je naam in andere huishoudens blijven zoals ze zijn.",
   "profile.role": "Rol",
   "profile.invalid-role": "Kies of het lid volwassen of een kind is.",
@@ -1791,8 +1811,6 @@
   "profile.logged": "Iedereen in het huishouden ziet in het activiteitenlogboek dat je dit profiel hebt gecorrigeerd, niet wat je hebt gewijzigd.",
   "profile.save": "Bewaren",
   "profile.saved": "De wijzigingen zijn bewaard.",
-  "household.correct": "Het profiel van {name} corrigeren",
-  "household.correct-own": "Je naam corrigeren",
   "activity.profile-corrected": [
     {
       "declarations": ["input who", "input actor", "input subject"],
@@ -2206,7 +2224,7 @@
   "step-down.submit": "Stoppen als hoofd",
   "step-down.ask": "Vragen om hoofd te worden",
   "security.confirm-intro-head": "Iemand vragen om hoofd te worden en zelf stoppen als hoofd kunnen alleen als je in de laatste 10 minuten bent ingelogd. Bevestig hier dat jij het bent en ga dan terug naar je huishouden.",
-  "security.confirmed-head": "Bevestigd. De komende 10 minuten kun je iemand vragen om hoofd te worden of stoppen als hoofd zonder opnieuw te bevestigen. Ga daarvoor terug naar je huishouden.",
+  "security.confirmed-head": "Bevestigd. De komende 10 minuten kun je iemand vragen om hoofd te worden of stoppen als hoofd zonder opnieuw te bevestigen. Ga daarvoor terug naar die pagina.",
   "notifications.head-proposed": "Je bent gevraagd om hoofd van het huishouden te worden.",
   "activity.member-promoted": [
     {
@@ -2253,7 +2271,6 @@
       }
     }
   ],
-  "household.account": "Account van {name}: loskoppelen of opnieuw uitnodigen",
   "household.unlinked": "Het account is losgekoppeld. Het profiel blijft in het huishouden.",
   "unlink.page-title": "Account van {name} · {household} · Householdr",
   "unlink.title": "Account van {name}",
@@ -2274,9 +2291,9 @@
   "unlink.now": "Koppel dit account meteen los. Daarna kun je opnieuw iemand uitnodigen voor het profiel van {name}.",
   "unlink.child": "Koppel dit account meteen los. Daarna kan een ouder of voogd van {name} die hoofd is, bij het profiel van {name} het juiste account koppelen, of dit account opnieuw. Heeft {name} geen ander account, dan maakt een apparaat goedkeuren voor {name} een nieuw account. De ouders of voogden van {name} kunnen een account dat niet meer wordt gebruikt verwijderen op de pagina “Je kinderen”.",
   "unlink.submit": "Dit account loskoppelen",
-  "unlink.back": "Terug naar het huishouden",
+  "unlink.back": "Terug naar {name}",
   "security.confirm-intro-unlink": "Het account van een lid loskoppelen of het lid opnieuw uitnodigen kan alleen als je in de laatste 10 minuten bent ingelogd. Bevestig hier dat jij het bent en ga dan terug om dat te doen.",
-  "security.confirmed-unlink": "Bevestigd. De komende 10 minuten kun je het account van een lid loskoppelen of het lid opnieuw uitnodigen zonder opnieuw te bevestigen. Ga daarvoor terug naar je huishouden.",
+  "security.confirmed-unlink": "Bevestigd. De komende 10 minuten kun je het account van een lid loskoppelen of het lid opnieuw uitnodigen zonder opnieuw te bevestigen. Ga daarvoor terug naar die pagina.",
   "email.account-unlinked.subject": "Je Householdr-account is losgekoppeld van een huishouden",
   "email.account-unlinked.done": "Een hoofd van een huishouden heeft je account net losgekoppeld van je profiel daar, of iemand is er lid geworden met een ander account, via een nieuwe uitnodiging voor dat profiel. Je ziet dat huishouden niet meer. Je account, je andere huishoudens en de kinderen van wie je ouder of voogd bent, blijven zoals ze zijn.",
   "email.account-unlinked.not-you": "Had je dit niet verwacht? Vraag het aan een hoofd van dat huishouden. Die kan je opnieuw uitnodigen.",
@@ -2383,7 +2400,7 @@
   "how-it-works.child-managed": "Je ouder of voogd beheert je account. Die ziet welke apparaten je gebruikt en kiest welke meldingen je krijgt. Ben je oud genoeg, dan kun je het account van jezelf maken.",
   "how-it-works.child-install": "Wil je herinneringen? Vraag een volwassene om Householdr op je beginscherm te zetten.",
   "approve-device.no-consent": "Vink het vakje aan om akkoord te gaan met een apparaat en een eigen account voor het kind. Anders kan het apparaat niet worden goedgekeurd.",
-  "child.consent-age": "{name} is oud genoeg om zelf akkoord te gaan met een account, dus een ouder of voogd kan dat niet meer voor {name} doen. Nodig {name} uit op de pagina van je huishouden: met die link maakt {name} een eigen account.",
+  "child.consent-age": "{name} is oud genoeg om zelf akkoord te gaan met een account, dus een ouder of voogd kan dat niet meer voor {name} doen. Nodig {name} uit op de pagina van {name} in je huishouden: met die link maakt {name} een eigen account.",
   "approve-device.childs": "Dit apparaat vroeg om een ouder, om een kind te laten inloggen. Alleen een ouder of voogd van dat kind in Householdr kan het goedkeuren. Is het je eigen apparaat? Kies er dan “Inloggen met een ander apparaat” op.",
   "approve-device.shared": "Kinderen gebruiken dit apparaat al. Kinderen op hetzelfde apparaat kunnen daar elkaars account openen.",
   "approve-device.others": "Kinderen gebruiken dit apparaat al, en je kunt het niet voor nog een kind goedkeuren. Vraag het aan iemand die ouder of voogd is van al die kinderen. Of laat die kinderen eerst uitloggen op het apparaat dat ze gebruiken, elk op de eigen beveiligingspagina.",

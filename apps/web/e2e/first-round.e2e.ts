@@ -1,6 +1,6 @@
 import type { testAccounts } from '@householdr/auth/testing';
 import type { Page } from '@playwright/test';
-import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { expect, expectAccessible, forceFlags, openMember, signIn, test } from './fixtures';
 
 // The first round of the comparison game, offered on the household's page once it has started
 // (ADR-0007 §4).
@@ -80,6 +80,7 @@ test('fits a narrow screen with large text (UI-16)', async ({ page, accounts, ac
   const id = await household(accounts, account.email);
   await accounts.addChild(id, 'Maximiliana-Alexandrina', '2018-05-01', account.email);
   await signIn(page, account, `/households/${id}`);
+  await openMember(page, 'Maximiliana-Alexandrina');
   const handOver = await page
     .getByRole('link', { name: /which tasks are hard/ })
     .getAttribute('href');
@@ -112,6 +113,8 @@ for (const javaScriptEnabled of [true, false]) {
       const start = page.getByRole('link', { name: 'Ask Mia which tasks are hard' });
       const main = page.getByRole('main');
 
+      await openMember(page, 'Mia');
+      const profile = page.url();
       await start.click();
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('Hand the device to Mia');
       if (javaScriptEnabled) await expectAccessible(page, 'handing over');
@@ -141,21 +144,21 @@ for (const javaScriptEnabled of [true, false]) {
       if (javaScriptEnabled) await expectAccessible(page, 'giving it back');
 
       await page.getByRole('link', { name: 'I have the device back' }).click();
-      await expect(page).toHaveURL(`/households/${id}`);
+      await expect(page).toHaveURL(profile);
       await expect(page.getByText('Has answered the first questions')).toBeVisible();
       await expect(start).toHaveCount(0);
-      // The head's own round is still theirs to do.
-      await expect(offerOn(page)).toBeVisible();
-
       // Going back shows no question again, let alone an answer. Without JavaScript the browser may
       // show pages it kept, which never said what was answered.
       if (javaScriptEnabled) {
         const reloaded = page.waitForResponse(/\/comparisons\/__data\.json/);
         await page.goBack();
         await reloaded;
-        await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ash Lane');
+        await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mia');
         await expect(pairOn(page)).toHaveCount(0);
       }
+      // The head's own round is still theirs to do.
+      await page.goto(`/households/${id}`);
+      await expect(offerOn(page)).toBeVisible();
     });
   });
 }
