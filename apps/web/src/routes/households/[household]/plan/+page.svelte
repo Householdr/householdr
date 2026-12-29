@@ -48,9 +48,10 @@
   afterNavigate(({ from, to }) => {
     if (from?.url.pathname !== to?.url.pathname) above = aboveNow();
   });
-  // The reader published the draft themselves.
+  // The reader published next week's draft themselves.
   $effect(() => {
-    if (form?.published) above = { ...untrack(() => above), nextDraft: undefined };
+    if (form?.published && form.week === data.nextWeek?.start)
+      above = { ...untrack(() => above), nextDraft: undefined };
   });
   /** Each week's heading, which takes the focus once publishing takes its button with it. */
   const headings = $state<Record<string, HTMLElement | undefined>>({});

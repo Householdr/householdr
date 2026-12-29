@@ -54,14 +54,11 @@
   let kept = untrack(() => item);
   let keptOpened = false;
   /**
-   * What is below its two lines: of the item as it is, or as it was before someone else marked it done,
-   * undid it or approved it. That is hidden then, and only keeps its room.
+   * What is below its two lines: of the item as it is, or as it was before someone else marked it done
+   * or undid it. That is hidden then, and only keeps its room.
    */
   const below = $derived.by(() => {
-    const doneChanged = Boolean(kept.done) !== Boolean(item.done);
-    const others = doneChanged
-      ? !item.byReader && !kept.waiting
-      : kept.done?.waits !== item.done?.waits;
+    const others = Boolean(kept.done) !== Boolean(item.done) && !item.byReader && !kept.waiting;
     const inSight = opened || (kept.mine && kept.done?.waits);
     if (!others || !inSight || opened !== keptOpened) {
       kept = item;
@@ -70,6 +67,15 @@
     return kept;
   });
   const held = $derived(below === item ? undefined : 'invisible');
+  let hasWaited = false;
+  let waitedOpened = false;
+  /** Whether a head approved it since, so that the line that it waits only keeps its room, as above. */
+  const approved = $derived.by(() => {
+    if (opened !== waitedOpened || (!item.done && item.byReader)) hasWaited = false;
+    waitedOpened = opened;
+    if (item.done?.waits) hasWaited = true;
+    return hasWaited && below.done !== null && !below.done.waits;
+  });
   const { complete, move, swap } = $derived(below);
   const hasChoices = $derived(Boolean(complete ?? move ?? swap));
   // Whether each choice is open: when it has something to say, and as its reader leaves it. Only a
@@ -190,7 +196,7 @@
               {:else if below.done?.loggedBy}
                 <p>{below.done.loggedBy}</p>
               {/if}
-              {#if below.done?.waits && !item.mine}{@render waits()}{/if}
+              {#if (below.done?.waits || approved) && !item.mine}{@render waits()}{/if}
             </div>
           {/if}
           {#if item.why && !whyInSight}
@@ -240,7 +246,7 @@
       </div>
     {/if}
 
-    {#if (whyInSight && below.why) || (below.over && !opens) || (below.done?.waits && item.mine) || below.waiting || below.feedback || below.offered}
+    {#if (whyInSight && below.why) || (below.over && !opens) || ((below.done?.waits || approved) && item.mine) || below.waiting || below.feedback || below.offered}
       <div class="flex flex-col gap-1 pb-3">{@render inSight()}</div>
     {/if}
   </div>
@@ -290,9 +296,9 @@
 
 {#snippet waits()}
   <!-- Only for the child who did it, and heads who can approve it (ADR-0006 §4). -->
-  {#if held}
-    <!-- Only its room, as someone just approved it. -->
-    <p class="text-sm before:content-[attr(data-text)]" data-text={m['plan.waits']()}></p>
+  {#if held || approved}
+    <!-- Only its room, as it says so no longer. -->
+    <p class="invisible text-sm before:content-[attr(data-text)]" data-text={m['plan.waits']()}></p>
   {:else}
     <p class="text-sm wrap-break-word">{m['plan.waits']()}</p>
   {/if}
@@ -323,7 +329,9 @@
     <p class="text-sm wrap-break-word">{below.over}</p>
   {/if}
 
-  {#if below.done?.waits && item.mine}<div class={held}>{@render waits()}</div>{/if}
+  {#if (below.done?.waits || approved) && item.mine}
+    {@render waits()}
+  {/if}
 
   {#if below.waiting}
     <p class="font-medium wrap-break-word">{below.waiting.said}</p>

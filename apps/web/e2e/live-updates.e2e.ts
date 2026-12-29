@@ -291,13 +291,14 @@ for (const [size, frequency] of [
       await other.goto(`/households/${id}/plan`);
       const box = itemsOf(other, 'Kim (you)').first().getByRole('checkbox');
       await box.click();
-      await expect(kims).toContainText('1 waits for approval');
+      await expect(kims).toContainText(/\b1 of \d+ done/);
       expect(await top()).toBe(before);
       await expect(row).toHaveCount(0);
 
       // Once the plan is opened again it is there, and stays when nothing waits any more.
       await open();
       await expect(row).toBeInViewport();
+      await expect(kims).toContainText('1 waits for approval');
       const lower = await top();
       await box.click();
       await expect(kims).not.toContainText('waits for approval');
@@ -308,6 +309,112 @@ for (const [size, frequency] of [
     }
   });
 }
+
+test('approving what a child did takes away only that it waits (UI-12)', async ({
+  page,
+  browser,
+  baseURL,
+  context,
+  accounts,
+  account,
+}, testInfo) => {
+  test.slow();
+  const approval = { ...flags, 'child-approval': true };
+  await forceFlags(context, baseURL, approval);
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  const [kim, alex] = ['kim', 'alex'].map((name) => ({
+    email: `${testInfo.testId}-${name}@example.org`,
+    password: account.password,
+  }));
+  if (!kim || !alex) throw new Error('No one to sign in');
+  await accounts.add(kim);
+  await accounts.addMember(kim.email, id, 'Kim', 'child');
+  await accounts.add(alex);
+  await accounts.addMember(alex.email, id, 'Alex', 'head');
+  await accounts.addSecondFactor(alex.email);
+  await accounts.setShare(id, account.email, 0);
+  await accounts.setShare(id, alex.email, 0);
+  for (const name of ['Bins', 'Dishes', 'Vacuum']) {
+    await accounts.addTask(id, { name, duration: 20, frequency: 'weekly' });
+  }
+  await accounts.publishThisWeek(id);
+  await signIn(page, account, `/households/${id}`);
+  await page.goto(`/households/${id}/approvals`);
+  await page.getByRole('button', { name: 'Turn on approval for Kim' }).click();
+  await expect(page.getByRole('status')).toHaveText('Approval is on for Kim.');
+
+  const waits = 'This counts once a head approves it.';
+  const topOf = (on: Page) =>
+    itemOf(on, 'Vacuum').evaluate((row) => Math.round(row.getBoundingClientRect().top));
+  const [kims, alexs] = [
+    await deviceOf(browser, 'kim', approval),
+    await deviceOf(browser, 'alex', approval),
+  ];
+  try {
+    // Kim did one with Robin, and is asked how hard another was, which half of the times are.
+    const child = await kims.newPage();
+    await signIn(child, kim, `/households/${id}`);
+    await openLive(child, `/households/${id}/plan`);
+    const together = itemOf(child, 'Bins');
+    await toggleChoices(together);
+    await together.getByText('Done together, or by someone else?').click();
+    await together.getByRole('checkbox', { name: 'Robin' }).check();
+    await together.getByRole('button', { name: /^Mark as done: / }).click();
+    await expect(together).toContainText(waits);
+    const dishes = itemOf(child, 'Dishes');
+    const box = dishes.getByRole('checkbox', { name: /^Done: Dishes, / });
+    const question = child.getByRole('group', { name: 'How hard was “Dishes” this time?' });
+    await expect(async () => {
+      if (await box.isChecked()) await box.click();
+      await expect(box).not.toBeChecked();
+      await box.click();
+      await expect(box).toBeChecked();
+      await expect(question).toBeVisible({ timeout: 500 });
+    }).toPass({ timeout: 60_000, intervals: [0] });
+
+    const other = await alexs.newPage();
+    await signIn(other, alex, `/households/${id}`);
+    await openLive(other, `/households/${id}/plan`);
+    await unfoldThisWeek(other, 'Kim');
+    const seen = itemOf(other, 'Bins');
+    await toggleChoices(seen);
+    const undo = seen.getByRole('button', { name: /^Undo: / });
+    await expect(undo).toBeVisible();
+    await expect(seen.getByText(waits)).toBeVisible();
+    const tops = [await topOf(child), await topOf(other)];
+
+    // Robin approves both. Open plans show it once something else is done.
+    await page.goto(`/households/${id}/approvals`);
+    const list = page.getByRole('list', { name: 'Waiting for approval' });
+    for (const left of [1, 0]) {
+      await list
+        .getByRole('button', { name: /^Approve: / })
+        .first()
+        .click();
+      await expect(list.getByRole('listitem')).toHaveCount(left);
+    }
+    await page.goto(`/households/${id}/plan`);
+    await unfoldThisWeek(page, 'Kim');
+    const last = itemOf(page, 'Vacuum');
+    await toggleChoices(last);
+    await last.getByText('Someone did it?').click();
+    await last.getByRole('button', { name: /^Mark as done: / }).click();
+
+    await expect(itemOf(child, 'Vacuum')).toContainText('Logged by Robin.');
+    await expect(child.getByText(waits)).toHaveCount(0);
+    await expect(question).toBeVisible();
+    await expect(itemOf(other, 'Vacuum')).toContainText('Done today by Kim.');
+    await expect(other.getByText(waits)).toHaveCount(0);
+    await expect(undo).toBeVisible();
+    await expect(seen.getByText('Logged by Kim.')).toBeVisible();
+    await expect(seen.getByText('Any day this week').filter({ visible: true })).toHaveCount(1);
+    expect([await topOf(child), await topOf(other)]).toEqual(tops);
+  } finally {
+    await kims.close();
+    await alexs.close();
+  }
+});
 
 test('a form being filled in is never replaced: a message offers to load the page', async ({
   page,
