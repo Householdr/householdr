@@ -16,13 +16,13 @@ import { and, eq, gt, gte, inArray, isNotNull, isNull, lte, or, sql } from 'driz
 import { eachHousehold } from '../households/each-household';
 import { onlyMemberOf } from '../households/household-of-one';
 import { awayPeriodsOf, planningOf } from '../plans/planning';
-import type { Clock, Flags, Logger } from '../ports';
+import type { Clock, Logger } from '../ports';
 import type { HouseholdsContext } from '../households/context';
 import { cannot } from './cannot';
 import { overviewTimeOf } from './preferences';
 
-/** What the daily overviews need: the database, the time, the flags and where errors are logged. */
-type OverviewsContext = HouseholdsContext & { clock: Clock; flags: Flags; logger: Logger };
+/** What the daily overviews need: the database, the time and where errors are logged. */
+type OverviewsContext = HouseholdsContext & { clock: Clock; logger: Logger };
 
 const asDate = (instant: Temporal.Instant) => new Date(instant.epochMilliseconds);
 const asInstant = (date: Date) => Temporal.Instant.fromEpochMilliseconds(date.getTime());
@@ -30,14 +30,13 @@ const asInstant = (date: Date) => Temporal.Instant.fromEpochMilliseconds(date.ge
 /**
  * What each of `who` has to do today, as the daily overview counts it (ADR-0014 §2, clarification):
  * the open occurrences they have in the published plan of this week that are for today, by member. In
- * a household of one, what nobody has is its member's to do (ADR-0036 §2).
- * For an e-mail, without what came to them today without notice, as nothing e-mails them that
- * (§2, clarification of what a leave moves).
+ * a household of one, what nobody has is its member's to do (ADR-0036 §2). What came to them today
+ * without notice counts from the next day on (§2, clarification).
  */
 async function tasksToday(
   tx: Transaction,
   who: readonly string[],
-  { now, byEmail = false }: { now: Temporal.Instant; byEmail?: boolean },
+  now: Temporal.Instant,
 ): Promise<Map<string, string[]>> {
   const [household] = await tx.select({ timeZone: households.timeZone }).from(households);
   if (!household) throw new Error('The household is gone.');
@@ -67,7 +66,7 @@ async function tasksToday(
           ? or(theirs, isNull(assignments.memberId))
           : theirs,
         eq(occurrences.status, 'open'),
-        byEmail ? sql`${assignments.unlistedOn} is distinct from ${today.toString()}` : undefined,
+        sql`${assignments.unlistedOn} is distinct from ${today.toString()}`,
       ),
     );
   if (rows.length === 0) return new Map();
@@ -87,18 +86,18 @@ async function tasksToday(
 }
 
 /**
- * The tasks an overview tells `member` of outside their list, by push or, with `byEmail`, in the
- * morning e-mail, as `tasksToday` counts them. None while they can't ("I can't today", ADR-0005 §3),
- * as with a reminder (ADR-0014 §2, clarification); alone, that holds nothing back, as it doesn't in
- * the plan (ADR-0036 §2).
+ * The tasks an overview tells `member` of outside their list, by push or in the morning e-mail, as
+ * `tasksToday` counts them. None while they can't ("I can't today", ADR-0005 §3), as with a reminder
+ * (ADR-0014 §2, clarification); alone, that holds nothing back, as it doesn't in the plan (ADR-0036
+ * §2).
  */
 export async function tasksToTell(
   tx: Transaction,
   member: string,
-  { now, byEmail }: { now: Temporal.Instant; byEmail?: boolean },
+  now: Temporal.Instant,
 ): Promise<string[]> {
   if ((await cannot(tx, member, now)) && (await onlyMemberOf(tx)) !== member) return [];
-  return (await tasksToday(tx, [member], { now, byEmail })).get(member) ?? [];
+  return (await tasksToday(tx, [member], now)).get(member) ?? [];
 }
 
 /**
@@ -125,21 +124,19 @@ async function overviewsDue(tx: Transaction, now: Temporal.Instant) {
     .map(({ member }) => member)
     .filter((member) => !had.some((one) => one.member === member));
   if (without.length === 0) return new Map<string, string[]>();
-  return tasksToday(tx, without, { now });
+  return tasksToday(tx, without, now);
 }
 
 /**
- * Writes the daily overviews that come now, in each household they are released for (ADR-0014 §2,
- * clarification; ADR-0015 §3; CODE-20): each member's own, once a day, at the time they chose. It is in their
- * list; whether it is pushed is decided as for any notification, and the morning e-mail counts for
- * itself, as it can come first (§5, clarification). One household's error doesn't keep the others'
- * from coming (`eachHousehold`).
+ * Writes the daily overviews that come now, household by household (ADR-0014 §2, clarification): each
+ * member's own, once a day, at the time they chose. It is in their list, in place of the one before;
+ * whether it is pushed is decided as for any notification, and the morning e-mail counts for itself,
+ * as it can come first (§5, clarification). One household's error doesn't keep the others' from
+ * coming (`eachHousehold`).
  */
 export async function writeDueOverviews(context: OverviewsContext) {
-  const started = await startedHouseholds(context.db);
-  const released = started.filter((household) => context.flags.isOn('daily-overview', household));
   const failure = { logger: context.logger, event: 'overviews.failed' };
-  await eachHousehold(released, failure, (householdId) =>
+  await eachHousehold(await startedHouseholds(context.db), failure, (householdId) =>
     inHousehold(context.db, householdId, async (tx) => {
       if ((await overviewsDue(tx, context.clock.now())).size === 0) return;
       // Read again under the lock, so that another worker's tick never writes one twice (CODE-19).
@@ -147,6 +144,15 @@ export async function writeDueOverviews(context: OverviewsContext) {
       const now = context.clock.now();
       const due = await overviewsDue(tx, now);
       if (due.size === 0) return;
+      // A member's list keeps their newest alone.
+      await tx
+        .delete(notifications)
+        .where(
+          and(
+            eq(notifications.kind, 'daily.overview'),
+            inArray(notifications.memberId, [...due.keys()]),
+          ),
+        );
       await tx.insert(notifications).values(
         Array.from(due, ([memberId, counted]) => ({
           householdId,
@@ -177,5 +183,5 @@ export async function overviewNow(
   now: Temporal.Instant,
 ): Promise<string[]> {
   if (!householdDate(notifiedAt, timeZone).equals(householdDate(now, timeZone))) return [];
-  return tasksToTell(tx, member, { now });
+  return tasksToTell(tx, member, now);
 }

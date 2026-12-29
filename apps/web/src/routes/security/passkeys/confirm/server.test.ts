@@ -53,8 +53,8 @@ const on = {
   'calendar-address': false,
   'access-keys': false,
   'choose-language': false,
-  'daily-overview': false,
   'choose-theme': false,
+  'plan-settings': false,
 };
 let next = 0;
 
