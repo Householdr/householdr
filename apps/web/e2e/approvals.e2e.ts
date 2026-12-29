@@ -162,6 +162,48 @@ test('a head who is just too late is told so, and sees what waits now', async ({
   await expectAccessible(page, 'approving what was undone');
 });
 
+test('a child’s open plan follows what a head decides (ADR-0019 §1)', async ({
+  page,
+  browser,
+  accounts,
+  account,
+}, testInfo) => {
+  const { id, kim } = await household(accounts, account, testInfo);
+  await signIn(page, account, `/households/${id}`);
+  await page.goto(`/households/${id}/approvals`);
+  await page.getByRole('button', { name: 'Turn on approval for Kim' }).click();
+  await expect(page.getByRole('status')).toHaveText('Approval is on for Kim.');
+
+  const kims = await deviceOf(browser, 'kim', { flags });
+  try {
+    const child = await kims.newPage();
+    await signIn(child, kim, `/households/${id}`);
+    const stream = child.waitForResponse((response) => response.url().endsWith('/live'));
+    await child.goto(`/households/${id}/plan`);
+    expect((await stream).status()).toBe(200);
+    for (const task of ['Dishes', 'Laundry']) {
+      await own(child, task)
+        .getByRole('checkbox', { name: /^Done: / })
+        .click();
+      await expect(own(child, task)).toContainText('This counts once a head approves it.');
+    }
+
+    await page.goto(`/households/${id}/approvals`);
+    await page.getByRole('button', { name: /^Approve: Dishes, / }).click();
+    await expect(page.getByRole('status')).toHaveText('Approved. It counts now.');
+    const waits = child.getByText('This counts once a head approves it.');
+    await expect(waits.filter({ visible: true })).toHaveCount(1);
+    await expect(own(child, 'Laundry')).toContainText('This counts once a head approves it.');
+
+    await page.getByRole('button', { name: /^Not done: Laundry, / }).click();
+    await expect(
+      own(child, 'Laundry').getByRole('checkbox', { name: /^Done: / }),
+    ).not.toBeChecked();
+  } finally {
+    await kims.close();
+  }
+});
+
 test('approving fits 320 px, also with text at 200% (UI-16), with the keyboard alone (UI-7)', async ({
   page,
   browser,

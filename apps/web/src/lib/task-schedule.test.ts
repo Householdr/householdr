@@ -1,11 +1,14 @@
 import type { Repeat } from '@householdr/application';
+import { advancedSchedule } from '@householdr/domain';
 import { describe, expect, it } from 'vitest';
 import {
   calendarValues,
   newRule,
+  ruleField,
   scheduleFields,
   scheduleSoFar,
   scheduleValues,
+  sentSchedule,
 } from './task-schedule';
 
 // The advanced editor's fields, from and to the schedule they show (ADR-0004 §3).
@@ -111,5 +114,20 @@ describe('the advanced editor’s fields (ADR-0004 §3)', () => {
       extraDates: ['2026-12-24'],
       exceptionDates: [],
     });
+  });
+});
+
+describe('the rules a form sends', () => {
+  const formWith = (rules: number) => {
+    const form = new FormData();
+    for (let i = 0; i < rules; i++) form.set(ruleField(i, 'kind'), 'year');
+    return form;
+  };
+
+  it('are read up to one more than a schedule may have, so that too many are still refused', () => {
+    expect(sentSchedule(formWith(advancedSchedule.rules)).rules).toHaveLength(
+      advancedSchedule.rules,
+    );
+    expect(sentSchedule(formWith(20)).rules).toHaveLength(advancedSchedule.rules + 1);
   });
 });

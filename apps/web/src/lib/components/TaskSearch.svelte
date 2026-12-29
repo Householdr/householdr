@@ -3,7 +3,7 @@
   import { Input } from '#lib/components/ui/input/index.js';
   import { Label } from '#lib/components/ui/label/index.js';
   import { m } from '#lib/paraglide/messages.js';
-  import { foundId, searchId } from '#lib/search.js';
+  import { foundId, searchId, searchLength } from '#lib/search.js';
 
   /**
    * The field that searches a list of tasks, inside the form that sends it without scripts, and how
@@ -30,6 +30,7 @@
       type="search"
       autocomplete="off"
       enterkeyhint="search"
+      maxlength={searchLength}
       bind:value={search}
       class="flex-[1_1_10rem]"
     />
