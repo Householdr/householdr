@@ -20,6 +20,16 @@ describe('error.html', () => {
     );
   });
 
+  it('has the app’s logo, as a file, in its colours of both themes (ADR-0048 §1)', () => {
+    const drawn = read('lib/components/Logo.svelte');
+    const file = read('../static/logo.svg');
+    const parts = (svg: string) =>
+      svg.match(/ d="[^"]+"| [xy][12]="[^"]+"| \w+="(?:matrix|translate)[^"]+"/g);
+    const colours = (svg: string) => new Set(svg.match(/#[0-9a-f]{6}/g));
+    expect(parts(file)).toEqual(parts(drawn.replace(/\s+/g, ' ')));
+    expect(colours(file)).toEqual(colours(drawn));
+  });
+
   it('takes only the status from the error', () => {
     expect(html.match(/%sveltekit[^%]*%/g)).toEqual(['%sveltekit.status%']);
   });
