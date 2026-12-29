@@ -1,5 +1,13 @@
 import type { TestInfo } from '@playwright/test';
-import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import {
+  deviceOf,
+  expect,
+  expectAccessible,
+  forceFlags,
+  openMember,
+  signIn,
+  test,
+} from './fixtures';
 
 // A head asks a member to become head, who accepts, and a head steps down (ADR-0010 §3, ADR-0018
 // §4, with their clarifications).
@@ -36,11 +44,12 @@ for (const javaScriptEnabled of [true, false]) {
     }, testInfo) => {
       const { id, alex } = await household(accounts, account, testInfo);
       await signIn(page, account, `/households/${id}`);
+      await openMember(page, 'Alex');
       await page.getByRole('link', { name: 'Propose Alex as head' }).click();
       await expect(page).toHaveTitle('Propose Alex as head · Ash Lane · Householdr');
       if (javaScriptEnabled) await expectAccessible(page, 'proposing');
       await page.getByRole('button', { name: 'Ask Alex' }).click();
-      await expect(page).toHaveURL(`/households/${id}?proposed`);
+      await expect(page).toHaveURL(new RegExp(`/households/${id}/members/[^/]+\\?proposed$`));
       await expect(page.getByText('Asked to become head. Waiting for their answer.')).toBeVisible();
       if (javaScriptEnabled) await expectAccessible(page, 'asked');
 
@@ -95,6 +104,10 @@ test('the last head steps down for a successor, and can withdraw the question', 
   await page.getByRole('button', { name: 'Ask them to become head' }).click();
   await expect(page).toHaveURL(`/households/${id}?proposed`);
 
+  await expect(page.getByRole('list', { name: 'Members', exact: true })).toContainText(
+    'asked to become head',
+  );
+  await openMember(page, 'Alex');
   await expect(page.getByText('Asked to become head. Waiting for their answer.')).toBeVisible();
   await expect(
     page.getByText('The head who asked them steps down as head once they accept.'),
@@ -114,6 +127,7 @@ test('after an old sign-in, the head confirms it’s them first', async ({
   const { id } = await household(accounts, account, testInfo);
   await signIn(page, account, `/households/${id}`);
   await accounts.signedInLongAgo(account.email);
+  await openMember(page, 'Alex');
   await page.getByRole('link', { name: 'Propose Alex as head' }).click();
   await expect(page.getByRole('button', { name: 'Ask Alex' })).toHaveCount(0);
   await page.getByRole('link', { name: 'Confirm it’s you' }).click();

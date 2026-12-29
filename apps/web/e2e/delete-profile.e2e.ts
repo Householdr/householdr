@@ -1,4 +1,4 @@
-import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { expect, expectAccessible, forceFlags, openMember, signIn, test } from './fixtures';
 
 // A head deletes the profile of a member without an account, after a recent sign-in (ADR-0012 §6,
 // ADR-0010 §6).
@@ -36,7 +36,7 @@ for (const javaScriptEnabled of [true, false]) {
       await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'daily' });
       await accounts.publishThisWeek(id);
       await signIn(page, account, `/households/${id}`);
-      await page.getByRole('link', { name: 'Correct Sam’s profile' }).click();
+      await openMember(page, 'Sam');
       await page.getByRole('link', { name: 'Delete Sam’s profile' }).click();
       await expect(page).toHaveURL(new RegExp(`/households/${id}/members/[^/]+/delete$`));
       await expect(page).toHaveTitle('Delete Sam’s profile · Ash Lane · Householdr');
@@ -64,6 +64,7 @@ for (const javaScriptEnabled of [true, false]) {
         await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'daily' });
         await accounts.publishThisWeek(id);
         await signIn(page, account, `/households/${id}`);
+        await openMember(page, 'Sam');
         await page.getByRole('link', { name: 'Remove Sam' }).click();
         await page.getByRole('button', { name: 'Remove Sam' }).click();
         await expect(page).toHaveURL(`/households/${id}?removed`);
@@ -103,7 +104,7 @@ test('after an old sign-in, the head confirms it’s them first', async ({
   const id = await household(accounts, account.email);
   await signIn(page, account, `/households/${id}`);
   await accounts.signedInLongAgo(account.email);
-  await page.getByRole('link', { name: 'Correct Sam’s profile' }).click();
+  await openMember(page, 'Sam');
   await page.getByRole('link', { name: 'Delete Sam’s profile' }).click();
   await expect(page.getByRole('link', { name: 'Confirm it’s you' })).toHaveAttribute(
     'href',
@@ -140,8 +141,8 @@ test('a head neither corrects nor deletes a child’s profile while another guar
   await accounts.addMember(alex.email, id, 'Alex');
   await accounts.addChild(id, 'Kim', '2016-03-01', alex.email);
   await signIn(page, account, `/households/${id}`);
-  await page.getByRole('link', { name: 'Correct Kim’s profile' }).click();
-  await expect(page).toHaveTitle('Correct Kim · Ash Lane · Householdr');
+  await openMember(page, 'Kim');
+  await expect(page).toHaveTitle('Kim · Ash Lane · Householdr');
   await page.getByRole('textbox', { name: 'Name' }).fill('Kimi');
   await page.getByRole('button', { name: 'Save' }).click();
   const say = 'Someone else with parental responsibility for Kim has a say in this';
