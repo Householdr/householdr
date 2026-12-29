@@ -83,7 +83,6 @@ const on = {
   walkthrough: false,
   'children-accounts': false,
   'child-approval': false,
-  'offline-completions': false,
   'live-updates': true,
   'calendar-address': false,
   'choose-language': false,

@@ -17,7 +17,6 @@ const flags = {
   'push-notifications': true,
   'child-approval': true,
   'children-accounts': true,
-  'offline-completions': true,
   'calendar-address': true,
   'daily-overview': true,
   'choose-language': true,

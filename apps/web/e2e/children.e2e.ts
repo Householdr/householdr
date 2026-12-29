@@ -102,7 +102,7 @@ test('signing a child’s device out is never held back, unlike removing its pas
   accounts,
   account,
 }) => {
-  await forceFlags(context, baseURL, { ...flags, 'offline-completions': true });
+  await forceFlags(context, baseURL, flags);
   await accounts.addSecondFactor(account.email);
   await accounts.addChildAccount(account.email, ['Firefox']);
   await signIn(page, account, '/');

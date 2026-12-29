@@ -15,7 +15,7 @@ import { unfold } from './plan';
 // clarification).
 
 const flags = {
-  ...{ 'sign-in': true, onboarding: true, passkeys: true, 'offline-completions': true },
+  ...{ 'sign-in': true, onboarding: true, passkeys: true },
   'children-accounts': true,
 };
 

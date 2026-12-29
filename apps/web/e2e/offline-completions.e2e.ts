@@ -4,7 +4,7 @@ import { toggleChoices, unfold } from './plan';
 
 // Tasks marked done without a connection wait in the open page, and are sent later (ADR-0019 §7).
 
-const flags = { 'sign-in': true, onboarding: true, 'offline-completions': true };
+const flags = { 'sign-in': true, onboarding: true };
 
 test.beforeEach(async ({ context, baseURL }) => {
   await forceFlags(context, baseURL, flags);
@@ -711,25 +711,6 @@ test('live updates load the plan only once nothing waits to be sent any more', a
   await expect(itemOf(page, 'Vacuum')).toContainText(/Done today .*by you/);
 });
 
-test('while the feature is off, nothing is kept', async ({
-  page,
-  context,
-  baseURL,
-  accounts,
-  account,
-}) => {
-  await forceFlags(context, baseURL, { ...flags, 'offline-completions': false });
-  await accounts.addSecondFactor(account.email);
-  const id = await accounts.addHousehold(account.email, 'Ash Lane');
-  await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
-  await accounts.publishThisWeek(id);
-  await signIn(page, account, `/households/${id}`);
-  await open(page, `/households/${id}/plan`);
-  await context.setOffline(true);
-  await box(page, 'Dishes').click();
-  await expect(page.getByText(waits)).toHaveCount(0);
-});
-
 test('any other form says that there is no connection, and keeps what was entered', async ({
   page,
   context,
@@ -789,10 +770,9 @@ test('any other form says that there is no connection, and keeps what was entere
   await expect(name).toHaveValue('Elm Lane');
 });
 
-test('signing out is never held back, and forms are sent as ever without the feature', async ({
+test('signing out is never held back without a connection', async ({
   page,
   context,
-  baseURL,
   accounts,
   account,
 }) => {
@@ -808,12 +788,6 @@ test('signing out is never held back, and forms are sent as ever without the fea
   await page.getByLabel('Household name').press('Enter');
   await expect(said).toBeVisible();
 
-  await forceFlags(context, baseURL, { ...flags, 'offline-completions': false });
-  await page.reload();
-  await page.getByLabel('Household name').press('Enter');
-  await expect(page.getByRole('status')).toHaveText('The settings are saved.');
-
-  await forceFlags(context, baseURL, flags);
   // Gone with the page it was about, as links still work here.
   await page.goto(`/households/${id}/settings`);
   await page.getByLabel('Household name').press('Enter');
