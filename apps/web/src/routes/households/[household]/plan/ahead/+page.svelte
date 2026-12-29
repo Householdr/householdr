@@ -74,7 +74,7 @@
                 type="checkbox"
                 name="doer"
                 value={person.id}
-                checked={person.checked}
+                defaultChecked={person.checked}
                 class="size-5 shrink-0 accent-primary"
               />
               <span class="min-w-0 wrap-break-word">{person.name}</span>
