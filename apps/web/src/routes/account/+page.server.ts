@@ -83,8 +83,8 @@ export const load = (async ({ cookies, locals, url }) => {
     // Their language and country, behind its flag (ADR-0016 §2, CODE-20).
     culture: locals.flags['choose-language'] ? partsOf(culture) : null,
     cultureSaved: url.searchParams.get('language') === 'saved',
-    // Light or dark on this browser, behind its flag (ADR-0011 §3, CODE-20).
-    theme: locals.flags['choose-theme'] ? themeOf({ cookies, locals }) : null,
+    // Light or dark on this browser (ADR-0011 §3).
+    theme: themeOf(cookies),
     themeSaved: url.searchParams.get('theme') === 'saved',
     waitDays: await recoveryWaitDays(locals),
     dataExport: await dataExport(locals),
@@ -147,7 +147,6 @@ export const actions = {
   // Chooses light, dark or the device's own setting for this browser (ADR-0011 §3). Its page comes
   // anew, in that theme.
   theme: async ({ cookies, locals, request }) => {
-    if (!locals.flags['choose-theme']) error(404);
     await accountContext(locals);
     const theme = themeFrom((await request.formData()).get('theme'));
     if (!theme) error(400);

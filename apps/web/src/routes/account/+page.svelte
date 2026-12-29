@@ -97,9 +97,7 @@
     />
   {/if}
 
-  {#if data.theme}
-    <ThemeChoice current={data.theme} saved={data.themeSaved && !form} />
-  {/if}
+  <ThemeChoice current={data.theme} saved={data.themeSaved && !form} />
 
   {#if former.households.length > 0 || former.problem}
     <section aria-labelledby="former-title" class="flex flex-col gap-4">
