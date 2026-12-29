@@ -105,13 +105,6 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
-  'extra-work': {
-    kind: 'release',
-    description:
-      'Logging work on a task that no plan had, on a page the plan leads to (ADR-0002 §4, clarification).',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
   'choose-theme': {
     kind: 'release',
     description:

@@ -20,7 +20,6 @@ const flags = {
   'calendar-address': true,
   'access-keys': true,
   'choose-language': true,
-  'extra-work': true,
   'choose-theme': true,
   'plan-settings': true,
 };

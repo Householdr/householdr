@@ -231,7 +231,7 @@
   {/if}
 
   <!-- Work that no plan has, which only counts beside someone else (ADR-0036 §2). -->
-  {#if data.flags['extra-work'] && plan.weeks.length > 0 && !data.alone}
+  {#if plan.weeks.length > 0 && !data.alone}
     <a
       href={resolve('/households/[household]/plan/extra', params)}
       class="flex min-h-11 items-center self-start underline underline-offset-4"
