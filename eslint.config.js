@@ -53,6 +53,21 @@ export const boundaries = defineConfig(
     },
   },
   {
+    files: ['apps/worker/src/**'],
+    ignores: ['**/*.test.ts', 'apps/worker/src/mail.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            ":matches(ObjectExpression > Property:matches([key.name='html'], [key.value='html']), AssignmentExpression > MemberExpression.left[property.name='html'])",
+          message:
+            'Write every e-mail with `mail()`: one layout, one place that escapes (ADR-0014 §6).',
+        },
+      ],
+    },
+  },
+  {
     files: ['packages/{application,auth,db}/**'],
     rules: {
       'no-restricted-syntax': [
