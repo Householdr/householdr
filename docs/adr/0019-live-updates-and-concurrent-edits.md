@@ -148,7 +148,9 @@ completions go through the rules of §6.
 >   API, a calendar's address and a link with a token are never answered by it.
 > - **Who has it:** every browser that opened the app once and can, as every page registers our
 >   service worker now ([ADR-0014](0014-notifications-and-reminders.md) §7, clarification). Each
->   release, and another language, replaces the worker and what it keeps.
+>   release, and another language, replaces the worker and what it keeps, but only once no page of the
+>   app is open any more, as sooner would cut off a page on its way. Until then this page stays in the
+>   language it was in.
 > - **An open page stays:** when a page that follows changes loads again (§3) and finds no connection, it
 >   stays as it is, with what waits on it. It loads once more when its stream is back, when it hears of
 >   a change, or a minute later. With live updates switched off, an open page behaves as before.

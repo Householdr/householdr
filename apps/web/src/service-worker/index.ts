@@ -21,8 +21,8 @@ worker.addEventListener('install', (event) => {
     (file) => new Request(file, { cache: 'reload', redirect: 'error' }),
   );
   event.waitUntil(caches.open(kept).then((cache) => cache.addAll(files)));
-  // It holds nothing an open page depends on, so it needn't wait until the one before it is unused.
-  void worker.skipWaiting();
+  // It waits until no page uses the one before it, as browsers do by themselves: taking over sooner
+  // (`skipWaiting`) stops that one, and cuts off a page that is on its way through it.
 });
 
 worker.addEventListener('activate', (event) => {

@@ -13,7 +13,6 @@ it('keeps the files themselves: never an older copy, nor where they would redire
     location: { href: 'https://app.example/service-worker.js?language=nl' },
     addEventListener: (type: string, listener: (event: unknown) => void) =>
       listeners.set(type, listener),
-    skipWaiting: vi.fn(),
   });
   vi.stubGlobal('caches', { open: vi.fn().mockResolvedValue({ addAll }) });
   // Node's own takes no address without an origin.

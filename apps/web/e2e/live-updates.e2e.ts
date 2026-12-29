@@ -673,7 +673,10 @@ test('a page follows changes after its load was lost and its reader went to anot
   accounts,
   account,
 }) => {
+  await accounts.addSecondFactor(account.email);
   const id = await openEmptyPlan(page, accounts, account);
+  await accounts.publishThisWeek(id);
+  await expect(itemOf(page, 'Dishes')).toBeVisible();
   const found = await loseLoads(page);
   const failed = lostLoad(page);
   await page.goto(`/households/${id}/plan?from=elsewhere`);
@@ -683,9 +686,10 @@ test('a page follows changes after its load was lost and its reader went to anot
   // The same page without the query, so its stream stays the same one.
   await page.getByRole('link', { name: 'Plan', exact: true }).click();
   await expect(page).toHaveURL(`/households/${id}/plan`);
-  await expect(noPlan(page)).toBeVisible();
-  await accounts.publishThisWeek(id);
-  await expect(itemOf(page, 'Dishes')).toBeVisible();
+  const next = page.getByRole('heading', { name: 'Next week' });
+  await expect(next).toHaveCount(0);
+  await accounts.draftNextWeek(id);
+  await expect(next).toBeVisible();
   await expectKept(page);
 });
 

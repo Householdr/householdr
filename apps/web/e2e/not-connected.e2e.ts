@@ -23,6 +23,15 @@ const ready = (page: Page) =>
     }
   });
 
+/** The language of the service worker that runs, and of the one that waits to take its place. */
+const workers = (page: Page) =>
+  page.evaluate(async () => {
+    const registration = await navigator.serviceWorker.getRegistration();
+    const language = (worker?: ServiceWorker | null) =>
+      worker ? new URL(worker.scriptURL).searchParams.get('language') : null;
+    return { active: language(registration?.active), waiting: language(registration?.waiting) };
+  });
+
 /** The address of everything the browser keeps for the site in Cache Storage. */
 const kept = (page: Page) =>
   page.evaluate(async () => {
@@ -103,7 +112,7 @@ test('it fits 320 px, also with text at 200% (UI-16)', async ({ page, context })
   }
 });
 
-test('it is in the language of the app, also after choosing another', async ({
+test('it is in the language of the app, and in another once the app was closed', async ({
   page,
   context,
   account,
@@ -114,17 +123,26 @@ test('it is in the language of the app, also after choosing another', async ({
   await page.getByLabel('Your language').selectOption({ label: 'Nederlands' });
   await page.getByRole('button', { name: 'Save your language and country' }).click();
   await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
-  // Another worker takes the place of the one before it, and of what that one kept.
-  await expect
-    .poll(() => kept(page))
-    .toEqual(['/not-connected.nl.html', '/error.css', '/logo.svg']);
-  await ready(page);
+  // Another worker waits while a page is open: taking over would cut off a page on its way through the
+  // one before it, such as the next one here.
+  await expect.poll(() => workers(page)).toEqual({ active: 'en', waiting: 'nl' });
+  await page.goto('/how-it-works');
+  expect(await workers(page)).toEqual({ active: 'en', waiting: 'nl' });
 
+  // With the app closed it takes the place of the other, and of what that one kept.
+  await page.close();
+  const again = await context.newPage();
+  await again.goto('/account');
+  await expect.poll(() => workers(again)).toEqual({ active: 'nl', waiting: null });
+  await expect
+    .poll(() => kept(again))
+    .toEqual(['/not-connected.nl.html', '/error.css', '/logo.svg']);
+  await again.goto('/account');
   await context.setOffline(true);
-  await open(page);
-  await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Je hebt geen verbinding');
-  await expectAccessible(page, 'no connection, in Dutch');
+  await open(again);
+  await expect(again.locator('html')).toHaveAttribute('lang', 'nl');
+  await expect(again.getByRole('heading', { level: 1 })).toHaveText('Je hebt geen verbinding');
+  await expectAccessible(again, 'no connection, in Dutch');
 });
 
 test('a task marked done on the open plan still waits there and is sent', async ({

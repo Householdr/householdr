@@ -1,7 +1,7 @@
 /**
  * Registers our service worker, which shows push and the page for when there is no connection. Its
- * address names the language of the page it is registered from, so the page it keeps is in that one;
- * another language replaces the worker, and push goes on.
+ * address names the language of the page it is registered from, so the page it keeps is in that one.
+ * Another language replaces the worker once no page is open any more, and push goes on.
  */
 export const registerServiceWorker = () =>
   navigator.serviceWorker.register(
