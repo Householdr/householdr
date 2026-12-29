@@ -16,7 +16,7 @@
 
 <p role="status" class="empty:hidden">{saved ? m['theme.saved']() : ''}</p>
 <!-- Sent as a whole page, which comes back in the theme chosen. -->
-<form method="POST" action="?/theme" class="flex flex-col gap-4">
+<form method="POST" action="?/theme" class="flex flex-col gap-4 print:hidden">
   <fieldset aria-describedby="theme-cookie" class="flex min-w-0 flex-col">
     <legend class="mb-1 text-sm font-medium">{m['theme.choose']()}</legend>
     {#each themes as theme (theme)}

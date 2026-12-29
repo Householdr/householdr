@@ -185,7 +185,8 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(
         page.getByRole('status').filter({ hasText: 'you can make an address' }),
       ).toBeVisible();
-      await page.goto('/account/calendar');
+      await page.getByRole('link', { name: 'Back to your account' }).first().click();
+      await expect(page).toHaveURL('/account/calendar');
       await make.click();
       await expect(section.getByLabel('The address of your calendar')).toBeVisible();
     });

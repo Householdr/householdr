@@ -97,8 +97,9 @@ for (const javaScriptEnabled of [true, false]) {
         ).toHaveText(
           'Confirmed. For the next 10 minutes, you can ask for a copy of your data and download it without confirming again. Go back to your account to do that.',
         );
-        await page.goto('/account');
-        await openRow(page, 'Your data');
+        // It comes back with the row open.
+        await page.getByRole('link', { name: 'Back to your account' }).first().click();
+        await expect(page).toHaveURL('/account?data');
       };
 
       // The sign-in grows old while the page is open: asking leads to confirming.

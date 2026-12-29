@@ -1,5 +1,5 @@
 import type { Page, TestInfo } from '@playwright/test';
-import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { expect, expectAccessible, forceFlags, signIn, test, typeSignIn } from './fixtures';
 
 // Someone deletes their own account, from the account page, after reading what it does to each of
 // their households (ADR-0010 §10, ADR-0012 §6, clarifications).
@@ -60,8 +60,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page).toHaveURL('/sign-in?account=deleted');
       await expect(page.getByRole('status')).toHaveText('Your account is deleted.');
       if (javaScriptEnabled) await expectAccessible(page, 'deleted');
-      await page.getByLabel('E-mail address').fill(account.email);
-      await page.getByLabel('Password').fill(account.password);
+      await typeSignIn(page, account);
       await page.getByRole('button', { name: 'Sign in', exact: true }).click();
       await expect(page.getByRole('region', { name: 'Signing in didn’t work' })).toContainText(
         'The e-mail address or the password is incorrect.',

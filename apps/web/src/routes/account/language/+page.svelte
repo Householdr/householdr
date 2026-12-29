@@ -3,6 +3,7 @@
   import CultureChoice from '#lib/components/CultureChoice.svelte';
   import PageHeader from '#lib/components/PageHeader.svelte';
   import { m } from '#lib/paraglide/messages.js';
+  import { trailStart } from '#lib/sections.js';
   import type { PageProps } from './$types';
 
   let { data, form }: PageProps = $props();
@@ -15,7 +16,7 @@
 <main class="page">
   <PageHeader
     title={m['account.culture-title']()}
-    trail={[{ href: resolve('/account'), text: m['account.title']() }]}
+    trail={[trailStart(data.trailFrom), { href: resolve('/account'), text: m['account.title']() }]}
   />
   <CultureChoice
     culture={data.culture}

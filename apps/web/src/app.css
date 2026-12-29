@@ -220,7 +220,7 @@ main:has(.card) {
 
 /* A page with a `PageHeader` and cards: every one has the same width (ADR-0049 §9). */
 @utility page {
-  @apply mx-auto flex w-full max-w-3xl flex-col gap-4;
+  @apply mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 pt-6 pb-12;
 }
 
 /* The full width on a phone, and its own in a wider window, at the start (ADR-0049 §9). */

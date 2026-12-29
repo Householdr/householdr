@@ -108,7 +108,7 @@ test('the menu closes on the next page and when someone presses elsewhere', asyn
   accounts,
   account,
 }) => {
-  await forceFlags(context, baseURL, flags);
+  await forceFlags(context, baseURL, { ...flags, 'choose-language': true });
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   await signIn(page, account, `/households/${id}`);
@@ -125,6 +125,12 @@ test('the menu closes on the next page and when someone presses elsewhere', asyn
   await openBarMenu(page);
   await bar.getByRole('link', { name: 'Security' }).click();
   await expect(page).toHaveURL('/security');
+  await expect(button).toBeHidden();
+  // Also for a place on the page someone is on.
+  await page.goto('/account');
+  await openBarMenu(page);
+  await bar.getByRole('link', { name: 'Language' }).click();
+  await expect(page).toHaveURL('/account#culture-title');
   await expect(button).toBeHidden();
   await bar.getByRole('link', { name: 'Householdr' }).click();
   await expect(page).toHaveURL(`/households/${id}`);

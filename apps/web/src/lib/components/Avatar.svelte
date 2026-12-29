@@ -1,14 +1,10 @@
 <script lang="ts">
   import { initialsOf } from '#lib/initials.js';
+  import type { Person } from '#lib/links.js';
   import { getLocale } from '#lib/paraglide/runtime.js';
 
-  interface Props {
-    name: string;
-    /** Whether it is the reader themselves, who stands out among others. */
-    own?: boolean;
-  }
   /** Someone's initials in a round, always with their name beside it or read out (ADR-0049 §9). */
-  let { name, own = false }: Props = $props();
+  let { name, own = false }: Person = $props();
 </script>
 
 <span

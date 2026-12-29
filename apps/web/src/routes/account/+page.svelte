@@ -26,6 +26,7 @@
   import userCircle from '#lib/icons/user-circle.js';
   import { countryName, languageName, nearDays } from '#lib/intl.js';
   import { m } from '#lib/paraglide/messages.js';
+  import { trailStart } from '#lib/sections.js';
   import { themeNames } from '#lib/theme-names.js';
   import type { PageProps } from './$types';
 
@@ -36,6 +37,8 @@
   const name = $derived(form?.conflict ?? data.details.name);
   /** Why the name wasn't accepted, next to its field (UI-10). */
   const problem = $derived(form?.invalid ? m['account.name-invalid']() : undefined);
+  /** Whether the page came anew after saving the name. */
+  const nameSaved = $derived(data.nameSaved && !form);
   /** What the copy of their data is at, in the row that opens to it. */
   const copies = {
     none: m['account.data-detail'],
@@ -50,7 +53,7 @@
 </svelte:head>
 
 <main class="page">
-  <PageHeader title={m['account.title']()} />
+  <PageHeader title={m['account.title']()} trail={[trailStart(data.trailFrom)]} />
 
   <!-- A new summary for every attempt, so it takes the focus again. The row it is about is open. -->
   {#key form}
@@ -75,17 +78,22 @@
         text={m['account.name']()}
         detail={name}
         icon={userCircle}
-        heading
-        open={Boolean(form?.saved ?? form?.values)}
+        heading={2}
+        open={nameSaved || form?.values !== undefined}
       >
-        <p role="status" class="empty:hidden">{form?.saved ? m['account.saved']() : ''}</p>
+        <p role="status" class="empty:hidden">{nameSaved ? m['account.saved']() : ''}</p>
         {#if form?.conflict}
           <!-- To compare with what is still in the form. -->
           <p class="rounded-lg bg-muted p-4 wrap-break-word">
             {m['account.name-now']({ name })}
           </p>
         {/if}
-        <form method="POST" action="?/name" use:enhance class="flex max-w-md flex-col gap-4">
+        <form
+          method="POST"
+          action="?/name"
+          use:enhance
+          class="flex max-w-md flex-col gap-4 print:hidden"
+        >
           <input type="hidden" name="version" value={values.version} />
           <div class="flex flex-col gap-2">
             <Label for="name">{m['account.name']()}</Label>
@@ -132,7 +140,7 @@
         text={m['theme.title']()}
         detail={themeNames[data.theme]()}
         icon={moon}
-        heading
+        heading={2}
         open={data.themeSaved && !form}
       >
         <ThemeChoice current={data.theme} saved={data.themeSaved && !form} />
@@ -174,7 +182,7 @@
           text={m['account.data-title']()}
           detail={copies[data.dataExport.state]()}
           icon={downloadSimple}
-          heading
+          heading={2}
           open={data.dataOpen ||
             data.dataExport.state === 'ready' ||
             form?.exportLater !== undefined}
@@ -206,7 +214,7 @@
               </Button>
             {/if}
             {#if data.dataExport.state === 'none' || data.dataExport.state === 'downloaded'}
-              <form method="POST" action="?/export" use:enhance class="flex flex-col">
+              <form method="POST" action="?/export" use:enhance class="flex flex-col print:hidden">
                 <Button type="submit" variant="outline" class="wide-on-phone">
                   {data.dataExport.state === 'none'
                     ? m['account.data-ask']()

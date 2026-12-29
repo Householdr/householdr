@@ -11,6 +11,7 @@
   import TopBar from '#lib/components/TopBar.svelte';
   import { useHydrationMark } from '#lib/hooks/use-hydration-mark.svelte.js';
   import { useLanguage } from '#lib/hooks/use-language.svelte.js';
+  import { useLinkedSection } from '#lib/hooks/use-linked-section.svelte.js';
   import { useMenu } from '#lib/hooks/use-menu.svelte.js';
   import { useOfflineForms } from '#lib/hooks/use-offline-forms.svelte.js';
   import { usePageTransitions } from '#lib/hooks/use-page-transitions.svelte.js';
@@ -22,6 +23,7 @@
   usePageTransitions();
   useHydrationMark();
   useLanguage();
+  useLinkedSection();
   const forms = useOfflineForms();
   const menu = useMenu();
   // Signed out, a language is chosen on the page itself, which then comes back in it (ADR-0016 §2).

@@ -7,6 +7,7 @@
   import { enhance } from '#lib/enhance.js';
   import { useFormerHouseholds } from '#lib/hooks/use-former-households.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
+  import { trailStart } from '#lib/sections.js';
   import type { PageProps } from './$types';
 
   let { data, form }: PageProps = $props();
@@ -23,7 +24,7 @@
 <main class="page">
   <PageHeader
     title={m['account.former-title']()}
-    trail={[{ href: resolve('/account'), text: m['account.title']() }]}
+    trail={[trailStart(data.trailFrom), { href: resolve('/account'), text: m['account.title']() }]}
   />
   <Card>
     {#key form}

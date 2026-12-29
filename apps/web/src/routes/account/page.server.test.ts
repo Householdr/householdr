@@ -140,6 +140,7 @@ describe('the account page (ADR-0012 §6)', () => {
     expect(await opened(locals)).toEqual({
       details: { name: 'Robin', email, version: 1 },
       culture: null,
+      nameSaved: false,
       theme: 'system',
       themeSaved: false,
       dataExport: { state: 'none', confirm: false },
@@ -151,10 +152,14 @@ describe('the account page (ADR-0012 §6)', () => {
       privacy: null,
       accessibility: null,
     });
-    expect(await named(locals, { name: 'Robin Peeters', version: '1' })).toEqual({ saved: true });
+    expect(await named(locals, { name: 'Robin Peeters', version: '1' })).toBe(
+      '/account?name=saved',
+    );
+    expect(await opened(locals, '?name=saved')).toMatchObject({ nameSaved: true });
     expect(await opened(locals)).toEqual({
       details: { name: 'Robin Peeters', email, version: 2 },
       culture: null,
+      nameSaved: false,
       theme: 'system',
       themeSaved: false,
       dataExport: { state: 'none', confirm: false },
