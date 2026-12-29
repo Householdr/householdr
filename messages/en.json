@@ -2153,7 +2153,6 @@
   "approve-device.approved-title": "Device approved",
   "approve-device.approved": "The new device signs in within a few seconds. We’ve also sent you an e-mail about it.",
   "approve-device.child-approved": "The device signs in within a few seconds, and shows the child’s name.",
-  "approve-device.devices": "See all signed-in devices",
   "signed-in.page-title": "You’re signed in · Householdr",
   "signed-in.title": "You’re signed in",
   "signed-in.account": "This device is signed in to the account of {email}.",

@@ -1,11 +1,12 @@
 <script lang="ts">
+  import { resolve } from '$app/paths';
   import Card from '#lib/components/Card.svelte';
   import PageHeader from '#lib/components/PageHeader.svelte';
   import ComparisonPair from '#lib/components/ComparisonPair.svelte';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
+  import { Button } from '#lib/components/ui/button/index.js';
   import { useComparisons } from '#lib/hooks/use-comparisons.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
-  import { sectionLink } from '#lib/sections.js';
   import type { PageProps } from './$types';
 
   let { data, form, params }: PageProps = $props();
@@ -17,10 +18,8 @@
 </svelte:head>
 
 <main class="page">
-  <PageHeader
-    title={m['comparisons.title']()}
-    trail={[sectionLink('household', params.household)]}
-  />
+  <!-- It goes step by step, so it has neither a menu nor a breadcrumb (ADR-0049 §2). -->
+  <PageHeader title={m['comparisons.title']()} />
   <Card>
     <p>{m['comparisons.why']()}</p>
 
@@ -63,4 +62,11 @@
       <p>{m['comparisons.none']()}</p>
     {/if}
   </Card>
+  <Button
+    href={resolve('/households/[household]', params)}
+    variant="outline"
+    class="wide-on-phone self-start"
+  >
+    {m['comparisons.back']({ household: data.household })}
+  </Button>
 </main>

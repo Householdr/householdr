@@ -56,10 +56,12 @@
 
   {#if data.confirm}
     <!-- Both need a recent sign-in (ADR-0010 §6); the security page says so. -->
-    <p>{m['remove.confirm']()}</p>
-    <Button href={resolve('/security?confirm=unlink-account')} class="wide-on-phone">
-      {m['remove.confirm-link']()}
-    </Button>
+    <Card>
+      <p>{m['remove.confirm']()}</p>
+      <Button href={resolve('/security?confirm=unlink-account')} class="wide-on-phone">
+        {m['remove.confirm-link']()}
+      </Button>
+    </Card>
   {:else}
     {#if data.invitable}
       <Card as="section" aria-labelledby="again">

@@ -80,6 +80,10 @@ for (const javaScriptEnabled of [true, false]) {
         await expect(page.getByText('Sam')).toHaveCount(0);
         await expect(page.getByText('Everyone in the household')).toHaveCount(alone ? 0 : 1);
         if (javaScriptEnabled) await expectAccessible(page, 'a former member’s');
+        // Cancelling leads to where the breadcrumb does: the list they were on.
+        await page.getByRole('link', { name: 'Cancel' }).click();
+        await expect(page).toHaveURL(lists);
+        await former.getByRole('link', { name: title }).click();
         await page.getByRole('button', { name: title }).click();
 
         await expect(page).toHaveURL(`${lists}?deleted`);

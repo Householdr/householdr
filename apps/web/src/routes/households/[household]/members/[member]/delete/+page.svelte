@@ -11,6 +11,10 @@
   import type { PageProps } from './$types';
 
   let { data, form, params }: PageProps = $props();
+  /** Where the reader came from: a former member stands on the balances only. */
+  const above = $derived(
+    sectionLink(data.name === null && !data.alone ? 'balances' : 'household', params.household),
+  );
   /** What the page says: a former member isn't named (ADR-0018 §2, clarification). */
   const words = $derived.by(() => {
     const { name, household } = data;
@@ -44,12 +48,7 @@
 </svelte:head>
 
 <main class="page">
-  <PageHeader
-    title={words.title}
-    trail={[
-      sectionLink(data.name === null && !data.alone ? 'balances' : 'household', params.household),
-    ]}
-  />
+  <PageHeader title={words.title} trail={[above]} />
 
   <!-- A new summary for every attempt, so it takes the focus again. -->
   {#key form}
@@ -101,11 +100,7 @@
           <Button type="submit" variant="destructive" class="wide-on-phone">
             {words.title}
           </Button>
-          <Button
-            href={resolve('/households/[household]', { household: params.household })}
-            variant="outline"
-            class="wide-on-phone"
-          >
+          <Button href={above.href} variant="outline" class="wide-on-phone">
             {m['cancel']()}
           </Button>
         </div>

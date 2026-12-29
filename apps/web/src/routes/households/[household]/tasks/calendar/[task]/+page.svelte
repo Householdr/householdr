@@ -35,7 +35,8 @@
   <PageHeader
     title={m['calendar.task-title']({ task: data.task.name })}
     trail={[
-      sectionLink('tasks', params.household),
+      // While setting up, the tasks aren't a step of it.
+      ...(data.setup ? [] : [sectionLink('tasks', params.household)]),
       {
         href: resolve('/households/[household]/tasks/calendar', { household: params.household }),
         text: m['calendar.title'](),

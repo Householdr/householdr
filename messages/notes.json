@@ -6178,10 +6178,6 @@
     "note": "After a guardian approved a child's device. To check that it is signed in as the right child.",
     "needsReview": ["nl"]
   },
-  "approve-device.devices": {
-    "note": "Link to the security page, where any device can be signed out.",
-    "needsReview": ["nl"]
-  },
   "signed-in.page-title": {
     "note": "Page title on a device right after another one approved it.",
     "needsReview": ["nl"]
