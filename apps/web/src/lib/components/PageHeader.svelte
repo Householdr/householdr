@@ -10,13 +10,15 @@
     trail?: readonly Crumb[];
     /** What introduces the page, in one sentence at most. */
     intro?: string;
+    /** What became of what was just sent, such as that it is saved, for a page that can say so. */
+    status?: string;
     /** Whoever the page is about. */
     person?: Person;
     /** At most one main button, and at most one other. */
     actions?: Snippet;
   }
   /** What every page starts with, above its cards (ADR-0049 §1, §2). */
-  let { title, trail = [], intro, person, actions }: Props = $props();
+  let { title, trail = [], intro, status, person, actions }: Props = $props();
 </script>
 
 <header class="flex flex-col gap-2 px-1">
@@ -33,5 +35,9 @@
       <div class="flex flex-wrap gap-2">{@render actions()}</div>
     {/if}
   </div>
+  <!-- In place while it is empty, so that it is announced (UI-12). -->
+  {#if status !== undefined}
+    <p role="status" class="wrap-break-word empty:hidden">{status}</p>
+  {/if}
   {#if intro}<p>{intro}</p>{/if}
 </header>

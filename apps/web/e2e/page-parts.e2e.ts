@@ -74,6 +74,18 @@ test('the breadcrumb has the page itself last, and one step up on a phone', asyn
   await expect(trail.getByRole('link')).toHaveText(['Household']);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(trail.getByRole('listitem')).toHaveText([/^\s*Household\s*$/]);
+
+  // A card with one row is about as high as a row, which is a target of its own (UI-8).
+  for (const width of [390, 1024]) {
+    await page.setViewportSize({ width, height: 800 });
+    const row = page.getByRole('link', { name: 'Delete the household' });
+    const [inner, card] = await Promise.all([
+      row.boundingBox(),
+      page.locator('.card').filter({ has: row }).boundingBox(),
+    ]);
+    expect(inner?.height).toBeGreaterThanOrEqual(44);
+    expect((card?.height ?? 0) - (inner?.height ?? 0)).toBeLessThanOrEqual(12);
+  }
 });
 
 test('Add works with the keyboard and fits 320 px at 200% (UI-7, UI-16)', async ({
