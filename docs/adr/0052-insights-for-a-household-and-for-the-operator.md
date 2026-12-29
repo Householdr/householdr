@@ -1,0 +1,188 @@
+# ADR-0052: Insights for a household, and for the operator
+
+- **Status:** Draft
+- **Date:** 2026-12-29
+- **Deciders:** Jens
+- **Related:** [ADR-0003](0003-burden-estimation.md) §5, §6 (private answers),
+  [ADR-0006](0006-plan-lifecycle-and-completion.md) §5 (a miss is never broadcast),
+  [ADR-0013](0013-monetisation.md) (Free and Plus, a draft),
+  [ADR-0018](0018-household-safety.md) §7 (what is never built),
+  [ADR-0021](0021-self-hosted-edition.md) §5 (self-hosted instances),
+  [ADR-0034](0034-no-household-average.md) (no household average),
+  [ADR-0040](0040-fair-over-many-weeks.md) (balances)
+- **Supersedes**, once accepted:
+  - in [ADR-0012](0012-privacy-and-data-protection.md) §1, that usage figures come only from product
+    events (§3); and in §2, for what §3 counts, the purpose and legal basis of household, membership
+    and chore records (§5)
+  - in [ADR-0015](0015-feature-flags-and-experiments.md) §8, what "Help improve Householdr" switches
+    off: the figures of §3 too (§5)
+
+## Context
+
+Two groups want to see more than one week's plan:
+
+- A **household** wants to know where its time goes.
+- The **operator**, who runs an instance, wants to know whether people keep using it, whether plans are
+  followed, and whether the ready-made tasks fit, by country and by kind of task.
+
+Earlier decisions set the limits. How hard someone finds a task is theirs alone (ADR-0003 §5,
+ADR-0034). There are no rankings of members (ADR-0018 §7), and nobody is told what someone else missed
+(ADR-0006 §5). The operator has no screen with household content (ADR-0012 §3).
+
+Many households have two members. There, a total for the household gives the other person away: take
+off your own part, and theirs is left.
+
+## Decision
+
+### 1. For a household: where the time goes
+
+A page **Insights** shows how much housework was **planned**, in hours and minutes:
+
+- **per week**, for the last 12 finished weeks that had a published plan;
+- **per area**, over those weeks;
+- **the tasks that take the most time**, over those weeks, up to ten.
+
+It adds up the minutes set for each task that the published plans gave to someone. It uses the minutes
+as they are set now, so changing a task's minutes changes earlier weeks too. The page says so.
+
+**Everyone in the household sees it**, children included, as they see the plan and the tasks. It is there
+in a household of one too. Bars always come with their value as text
+([ADR-0011](0011-accessibility-and-responsive-baseline.md)).
+
+### 2. What the household page leaves out
+
+The same rule holds for every household, whatever its size:
+
+| Left out | Why |
+|---|---|
+| Anything per member | It would become a ranking. The balance stays the only measure |
+| How much was done, or not done | In a household of two, whoever did all of theirs knows the rest is the other's |
+| Tasks that are often left undone | They point at whoever usually has them |
+| Points | They hold how hard each member finds a task |
+| Swaps | With two members, both know who gave the task away |
+| Extra work and work done ahead | They say what someone did, not what the work is |
+
+So the page says what the **work** is, not how well anyone did it. In a household of two, someone can
+still work out how much time was planned for the other. The plan shows that already: every member sees
+who has which task, and each task's minutes.
+
+### 3. For the operator: figures over all households
+
+The operator's commands (ADR-0018 §8) get one more: **`figures`**. It counts the last finished calendar
+month, in UTC, or whole plan weeks that ended in it:
+
+| Figure | What it says |
+|---|---|
+| Active households | In how many households two or more adults completed something |
+| Staying power | Of the households whose 8th week after their first plan week ended in the month, the share where an adult completed something in that week |
+| Plans followed | The share of planned tasks that were done |
+| Changed by hand | The share of planned tasks that were swapped, or that a head gave to someone |
+| **Per country** | Active households, plans followed, and minutes planned per week |
+| **Per ready-made task** | The share of households that have it, the minutes they set, how often it is planned, and the share done |
+| **Per area of the catalogue** | Minutes planned per week, and the share done |
+
+- **Each household counts once.** Its own figure is worked out first, and the command prints the middle
+  one (the median), so a large household doesn't outweigh the others.
+- **Only ready-made tasks** are named, by their name in the catalogue, also where a household renamed its
+  copy. A household's own tasks and areas are never named. Their minutes count only in the totals.
+- **What is given to a child, or done by one, counts nowhere**, also when an adult did it with them.
+- **Closed and paused households** aren't counted, nor those in setup.
+
+Two limits are printed with the figures:
+
+- Deleted households are gone, so staying power comes out **higher than it is**. Keeping a record of who
+  left would mend that, and isn't worth it.
+- *Changed by hand* includes changes to a draft: afterwards, they look the same as changes to a
+  published plan.
+
+**How hard people find tasks isn't in it**, not even as an average. The app promises that those answers
+are for the person's own plans. ADR-0003 §6 asks for a separate yes and a privacy review first.
+
+No product event is needed for any of this. Those of ADR-0015 §8 stay decided, and aren't built until
+there is a question that these figures can't answer.
+
+### 4. No figure about a few households
+
+- A figure is printed only when it rests on **at least 10 households**. Otherwise it says "too few
+  households".
+- Numbers of households are rounded down to a multiple of 5, shares to 5%, and minutes to 5. A share
+  under 10% or over 90% is printed as just that, so none says "nobody" or "everybody".
+- A report splits by **one** thing at a time: never one task in one country.
+- It is always the last finished month. The command takes no dates, no country and no household, so
+  nobody can ask for two reports that differ by one household.
+
+Rounding makes it hard, not impossible, to learn something from a report run again after one household
+left. So a report is for the operator, and isn't published without a new decision.
+
+The command reads one household at a time, keeps that household's figures only in memory, and prints and
+logs nothing about it. Nothing is stored.
+
+### 5. The switch, and the legal basis
+
+- **"Help improve Householdr"** in the household settings is the opt-out for the figures of §3. It is
+  **on** until a head switches it off, as ADR-0015 §8 decided. Off means the household is in no figure
+  from the next report on. As nothing is stored, there is nothing to delete.
+- The activity log says that it was changed, as for other settings (ADR-0018 §5). It doesn't affect the
+  household's own Insights page.
+- Someone who **isn't a head** can ask a head, or object by writing to the operator (ADR-0012 §6).
+  Their part can't be taken out alone, so the operator then switches it off for the household, with a
+  command. After that, only the operator can switch it on again.
+- **Purpose and basis.** Household, membership and chore records are also used to make these figures, on
+  the basis of **legitimate interest** (f): knowing whether the app works, with totals only and an
+  opt-out. For everything else, their basis stays as it is.
+- The day a household was last opened is **not** used: it is kept only for deleting inactive ones
+  (ADR-0012 §2).
+- The **privacy policy** says all this, and members are told in *What's new*
+  ([ADR-0032](0032-whats-new-ships-with-the-app.md)), **before** the first report is made.
+
+### 6. A command, not an admin account
+
+The app has no account that can see over all households. Whoever can run commands on the server is the
+operator, and that is how it stays. A page would need such an account: a new way in, and something new to
+steal. If a page is wanted later, it gets its own ADR.
+
+On a **self-hosted** instance the command is for that instance's own operator. Nothing is sent to us
+(ADR-0021 §5).
+
+### 7. Release
+
+The household page and the operator's figures each have their own release flag. The `figures` command
+refuses to run until the switch of §5 is released to everyone, so nobody is counted who couldn't opt out.
+
+Whether Insights is part of Free or Plus is decided with ADR-0013. That draft lists statistics per member
+under Plus; those aren't built.
+
+## Alternatives considered
+
+- **Show what was done only from three members on.** Whoever did all of theirs still learns about the
+  other two, and the page would change when someone moves out.
+- **Let each member see their own statistics.** They have their balance. More would invite comparing.
+- **Product events for the operator's figures.** They would store again what plans and completions
+  already say.
+- **A minimum of 5 households.** Figures come sooner, but the first ones would be about the few households
+  the operator knows best.
+- **An admin page in the app.** See §6.
+- **Off until a head switches it on.** The kindest default, but few would, and those few wouldn't be
+  typical.
+
+## Consequences
+
+- With fewer than 10 households, the operator sees no figures. Asking them says more.
+- One new setting per household, whether it helps improve Householdr and whether the operator switched it
+  off, and no other new data. It joins the data inventory (ADR-0012 §2) and goes with the household.
+- On acceptance, the superseded ADRs' status lines say so, and `docs/self-hosting.md` explains the
+  command.
+- The legitimate interest has to be weighed in writing before the first report, as for the others.
+
+## Open questions
+
+1. **May the household page show only how much time the housework takes, and not how much got done?**
+   With two people at home, "80% done" tells you what your partner didn't do.
+   *Advice: yes, only the time.*
+2. **May we count over all households, without a head first having to say yes?** You see only totals, and
+   only when at least 10 households are behind a number. What children do isn't counted, nor how hard
+   people find a task. A head can switch it off. During the private beta you would see few or no numbers.
+   *Advice: yes.*
+3. **Is a list you ask for on the server enough, instead of a page in the app for administrators?** A page
+   needs an account that can look across all households, and that account could be stolen.
+   *Advice: yes, start with the list.*
