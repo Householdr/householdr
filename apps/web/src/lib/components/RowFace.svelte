@@ -29,7 +29,8 @@
 </script>
 
 {#if person}
-  <Avatar {...person} />
+  <!-- They only repeat the name, which needs the room with large text on a phone (UI-16). -->
+  <span class="shrink-0 @max-[14rem]/row:hidden"><Avatar {...person} /></span>
 {:else if icon}
   <Icon path={icon} class={destructive ? 'size-5 text-destructive' : 'size-5 text-link'} />
 {/if}

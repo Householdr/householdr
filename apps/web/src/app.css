@@ -156,6 +156,23 @@ main:has(.card) {
   }
 }
 
+/*
+ * Rows have room of their own, so at the start and end of a card they need little of the card's: a
+ * card with one row is about as high as the row. Outside the layers, as it goes before the utilities.
+ */
+.card {
+  --row-pull: -0.75rem;
+  @media (width >= 40rem) {
+    --row-pull: -1.25rem;
+  }
+}
+.card > .rows:first-child:has(> [data-row]:first-child) {
+  margin-block-start: var(--row-pull);
+}
+.card > .rows:last-child:has(> [data-row]:last-child) {
+  margin-block-end: var(--row-pull);
+}
+
 /* What someone reads, fills in or presses stays as wide as reads well (ADR-0049 §9). */
 main p {
   max-inline-size: min(100%, 40rem);
@@ -270,6 +287,19 @@ main :is([data-slot='button'], [data-slot='input'], [data-slot='native-select-wr
    */
   main:not(:has(.card)) {
     @apply card;
+  }
+  /*
+   * An empty choice has the colours of the other fields (ADR-0049 §9): the browser's own is a grey of
+   * its own in dark. A chosen one is the browser's, with `accent-primary`, as is every one where the
+   * reader's own colours are used, and on paper.
+   */
+  @media not print and (forced-colors: none) {
+    input:is([type='checkbox'], [type='radio']):not(:checked) {
+      @apply appearance-none rounded-sm border border-input bg-transparent aria-invalid:border-destructive dark:bg-input/30;
+    }
+    input[type='radio']:not(:checked) {
+      border-radius: 50%;
+    }
   }
   /* The system's own fonts: nothing to download, and familiar on every device. */
   html {

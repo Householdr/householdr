@@ -25,7 +25,7 @@
     groups: readonly TaskGroup[];
     shown: (id: string) => boolean;
     when: string;
-    /** All about the task with an id. */
+    /** What a task's row doesn't say yet, by the task's id. */
     details: Snippet<[string]>;
   } = $props();
 
@@ -147,6 +147,8 @@
             {@const detail = [row.when, row.howLong, row.due].filter(Boolean).join(' · ')}
             {#if row.href}
               <Row text={row.name} {detail} href={row.href} />
+            {:else if !row.more}
+              <Row text={row.name} {detail} />
             {:else}
               <OpeningRow text={row.name} {detail}>{@render details(row.id)}</OpeningRow>
             {/if}
