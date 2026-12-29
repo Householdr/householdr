@@ -25,7 +25,7 @@
 {/snippet}
 
 <!-- What is beside it goes below where there is no room, as at 200% on a phone (UI-16). -->
-<li data-row class="relative flex flex-wrap items-center gap-x-3">
+<li data-row class="@container/row relative flex flex-wrap items-center gap-x-3">
   {#if href}
     <!-- The link reaches over the whole row, with what is beside it on top, so the arrow is last. -->
     <a {href} class={['group/row rounded-md', shape, beside && 'after:absolute after:inset-0']}>
