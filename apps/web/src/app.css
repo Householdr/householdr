@@ -156,21 +156,20 @@ main:has(.card) {
   }
 }
 
-/*
- * Beside the menu every page has the same width (ADR-0048 §3), and what someone fills in or presses
- * stays as wide as reads well.
- */
+/* What someone reads, fills in or presses stays as wide as reads well (ADR-0049 §9). */
+main p {
+  max-inline-size: min(100%, 40rem);
+}
+main :is([data-slot='button'], [data-slot='input'], [data-slot='native-select-wrapper']) {
+  max-inline-size: min(100%, 28rem);
+}
+
+/* Beside the menu every page has the same width (ADR-0048 §3). */
 [data-beside-menu] {
   @variant beside {
     & > *,
     & main > * {
       max-inline-size: none;
-    }
-    & main p {
-      max-inline-size: 40rem;
-    }
-    & main :is([data-slot='button'], [data-slot='input'], [data-slot='native-select-wrapper']) {
-      max-inline-size: 28rem;
     }
   }
 }
@@ -220,7 +219,7 @@ main:has(.card) {
 
 /* A page with a `PageHeader` and cards: every one has the same width (ADR-0049 §9). */
 @utility page {
-  @apply mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 pt-6 pb-12;
+  @apply mx-auto flex w-full max-w-3xl flex-col gap-4;
 }
 
 /* The full width on a phone, and its own in a wider window, at the start (ADR-0049 §9). */
