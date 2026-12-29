@@ -166,4 +166,11 @@
       </section>
     {/each}
   {/if}
+
+  <a
+    href={resolve('/households/[household]', params)}
+    class="flex min-h-11 items-center self-start underline underline-offset-4"
+  >
+    {m['settings.back']()}
+  </a>
 </main>

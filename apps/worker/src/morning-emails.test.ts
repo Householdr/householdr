@@ -342,8 +342,8 @@ describe('morningEmail (ADR-0014 §5–§6, clarifications)', () => {
 describe('the morning e-mails’ jobs (ADR-0014 §5, §7)', () => {
   it.each([
     // Another household's flag says nothing about theirs (ADR-0015 §3).
-    { on: 'another', said: '- Your plan for 12–18 October 2026 is published.' },
-    { on: 'theirs', said: '- Je planning voor 12–18 oktober 2026 is gepubliceerd.' },
+    { on: 'another', said: '- Your plan for 12–18 October 2026 is ready.' },
+    { on: 'theirs', said: '- Je planning voor 12–18 oktober 2026 staat klaar.' },
   ])(
     'send a member’s e-mail as their quiet hours end, once: $said',
     async ({ on, said }) => {

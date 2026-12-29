@@ -110,6 +110,7 @@ export interface WeekData {
   unassigned: (ItemData & { cause: UnassignedCause })[];
   /** For heads, while it is a draft: who joined after it was made. */
   joinedSince: { id: string; name: string }[];
+  youJoinedSince: boolean;
   alsoDone: ExtraData[];
 }
 
@@ -243,6 +244,8 @@ export interface ShownMember {
   waits: string | null;
   /** Whether their list is open to begin with: the reader's, and one a form was just sent from. */
   startsOpen: boolean;
+  /** What it says instead of a list, when they have no task. */
+  nothing: string;
   items: ShownItem[];
 }
 
@@ -575,6 +578,8 @@ export function usePlan(
             member.assignments.some((a) =>
               last?.assignment ? a.id === last.assignment : a.occurrence === last?.occurrence,
             ),
+          // Someone new has their first plan with the next one made (ADR-0005 §4).
+          nothing: yours && week.youJoinedSince ? m['plan.nothing-yet']() : m['plan.nothing'](),
           items: member.assignments.map((a) => ({
             ...item(a, member.id, member.actsFor),
             points:

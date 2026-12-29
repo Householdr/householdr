@@ -131,6 +131,11 @@ describe('pushContent (ADR-0014 §6, clarification)', () => {
       body: 'Your plan for 12–18 October 2026 is published.',
       path: '/households/h-1/plan',
     });
+    // Alone, nobody else sees it (ADR-0036 §2).
+    const alone = { kind: 'plan.published', week, alone: true } as const;
+    expect(pushContent({ ...push, about: alone }, 'h-1').body).toBe(
+      'Your plan for 12–18 October 2026 is ready.',
+    );
     // Where heads approve, without a number, a task or a child's name (§2, clarification).
     expect(pushContent({ ...push, about: { kind: 'completion.waiting' } }, 'h-1')).toEqual({
       title: 'Ash Lane',

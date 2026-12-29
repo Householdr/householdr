@@ -44,9 +44,9 @@ export function useNotifications(
           days: calendarDays(about.week.first, about.week.last, locale),
         });
       case 'plan.published':
-        return m['notifications.plan-published']({
-          days: calendarDays(about.week.first, about.week.last, locale),
-        });
+        return (
+          about.alone ? m['notifications.plan-published-alone'] : m['notifications.plan-published']
+        )({ days: calendarDays(about.week.first, about.week.last, locale) });
       case 'plan.changed':
         // It may count tasks of two weeks, so it names neither (ADR-0014 §4, clarification).
         return m['notifications.plan-changed']({ count: about.count });

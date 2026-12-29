@@ -690,6 +690,29 @@ describe('viewPlan (ADR-0006 §2, ADR-0007 §5)', () => {
     expect(await shown()).toEqual([]);
   });
 
+  it('tells someone who joined after a published plan was drafted that theirs is the next (ADR-0005 §4)', async () => {
+    const h = await household();
+    await chores(h);
+    await drafted(h.scheduler);
+    // Sam is added an hour after the draft was made.
+    h.clock.advance({ hours: 1 });
+    const added = await addAdult(
+      { ...h.head, member: { ...h.head.member, twoFactor: true } },
+      { name: 'Sam' },
+    );
+    if (!added.ok) throw new Error('Not added');
+    const sam = { ...h.head, member: { ...h.head.member, id: added.memberId } };
+    const shown = async (context: typeof h.head) => {
+      const result = await viewPlan(context);
+      return result.ok ? result.nextWeek?.youJoinedSince : result.error;
+    };
+    // Not while it is a draft, which can still be made again with Sam in it.
+    expect(await shown(sam)).toBe(false);
+    await publishPlan(h.scheduler, { week: week1 });
+    expect(await shown(sam)).toBe(true);
+    expect(await shown(h.head)).toBe(false);
+  });
+
   it('shows other members no draft, but the published plan (ADR-0006 §2, clarification)', async () => {
     const h = await household();
     await chores(h);
