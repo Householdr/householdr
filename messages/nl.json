@@ -1124,8 +1124,12 @@
     }
   ],
   "notifications.daily-overview-first-by": "Je dagoverzicht: {count} taken, de eerste uiterlijk {day}.",
-  "notifications.daily-overview-and-by": "Je dagoverzicht: {count} voor die dag, en nog {later} uiterlijk {day}.",
-  "notifications.daily-overview-and-first-by": "Je dagoverzicht: {count} voor die dag, en nog {later}, de eerste uiterlijk {day}.",
+  "notifications.daily-overview-and-by": "Je dagoverzicht: {count} voor {that}, en nog {later} uiterlijk {day}.",
+  "notifications.daily-overview-and-first-by": "Je dagoverzicht: {count} voor {that}, en nog {later}, de eerste uiterlijk {day}.",
+  "notifications.today": "vandaag",
+  "notifications.that-day": "die dag",
+  "notifications.end-of-today": "vandaag",
+  "notifications.end-of-that-day": "die dag",
   "notifications.daily-overview-today": [
     {
       "declarations": ["input count", "local countPlural = count: plural"],

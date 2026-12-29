@@ -180,7 +180,7 @@ describe('morningEmail (ADR-0014 §5–§6, clarifications)', () => {
     expect(line(3, 'nl-BE')).toBe('- Vandaag 3 taken voor jou.');
     // What can wait, and by when (ADR-0046).
     const by = Temporal.PlainDate.from('2026-10-18');
-    const one = { count: 1, by, all: true, near: true };
+    const one = { count: 1, by, all: true, said: 'weekday' as const };
     const more = { ...one, count: 3 };
     const differing = { ...more, all: false };
     expect(line(2, 'en-BE', more)).toBe('- 2 for you today, 3 to do by Sunday.');
@@ -195,8 +195,12 @@ describe('morningEmail (ADR-0014 §5–§6, clarifications)', () => {
     expect(line(2, 'nl-BE', differing)).toBe(
       '- Vandaag 2 voor jou, en nog 3, de eerste uiterlijk zondag.',
     );
+    // On the last day itself, a weekday could be read as a week from now.
+    const last = { ...more, said: 'today' as const };
+    expect(line(0, 'en-BE', last)).toBe('- 3 tasks for you to do by the end of today.');
+    expect(line(0, 'nl-BE', last)).toBe('- 3 taken voor jou, uiterlijk vandaag.');
     // With its date, when it is a week away or more.
-    expect(line(0, 'en-BE', { ...more, near: false })).toMatch(/by Sunday,? 18 October\.$/);
+    expect(line(0, 'en-BE', { ...more, said: 'date' })).toMatch(/by Sunday,? 18 October\.$/);
   });
 
   it('says a changed plan and a swap that no longer applies, cutting the task’s name', () => {

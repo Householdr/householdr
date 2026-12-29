@@ -27,9 +27,13 @@ to do it by.** For example "2 for you today, 3 to do by Sunday".
 - **What can wait** is each other open task of the member that can be done today and stays open until a
   last day. It is there every day until it is done. It covers the tasks for any day of the week, those
   carried over from an earlier week, and a one-off task with a deadline on the days other than its own.
+- **After a deadline**, a one-off that rolls over is still to do ([ADR-0002](0002-balance-ledger.md) §2),
+  so it stays, until the last day of the plan's week. One that lapses doesn't, as its moment has passed.
+  Nor does a task at set times whose time is over, until it is carried over into the next week.
 - **The day to do it by** is the last day of the task's window in the plan: usually the last of the
   week, or its deadline. If the last days differ, the overview says the first of them ("3 tasks for you
-  to do, the first by Thursday"). It names the weekday, with the date if that is a week away or more.
+  to do, the first by Thursday"). It names the weekday, with the date if that is a week away or more. On
+  that last day itself it says "by the end of today".
 - It **comes** on a day with only tasks that can wait, too.
 - A task that comes **several times a week** still counts on its own day only
   ([ADR-0038](0038-tasks-that-come-several-times-a-week.md) §3).

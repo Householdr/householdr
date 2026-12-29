@@ -185,7 +185,7 @@ describe('the notifications page (ADR-0014 §7, clarification)', () => {
     const loaded = await opened({ flags: {}, membership: head });
     if (typeof loaded !== 'object') throw new Error('Not shown');
     const about = loaded.notifications.find((one) => one.about.kind === 'daily.overview')?.about;
-    expect(about).toMatchObject({ later: { by: '2026-10-18', all: true, near: true } });
+    expect(about).toMatchObject({ later: { by: '2026-10-18', all: true, said: 'weekday' } });
   });
 
   it('shows a reminder of a task that follows its template by it, for the page to say (ADR-0016 §6)', async () => {

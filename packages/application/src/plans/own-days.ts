@@ -67,23 +67,27 @@ export function isForAnyDay(
 /**
  * When an occurrence of the plan of `week` counts in a daily overview (ADR-0014 §2, clarification,
  * ADR-0046): apart from today's when any day will do (`isForAnyDay`), and otherwise at its set times
- * or on its day. A one-off with a deadline has a day, and can be done until that deadline too.
+ * or on its day. A one-off with a deadline has a day, and can be done until that deadline too, and
+ * after it if it rolls over.
  */
 export function overviewTimes(
-  occurrence: Parameters<typeof isForAnyDay>[0],
+  occurrence: Parameters<typeof isForAnyDay>[0] & { onMiss: 'roll over' | 'lapse' },
   week: PlanWeek,
   timeZone: string,
   daysOf: Awaited<ReturnType<typeof ownDaysIn>>,
 ): Omit<OverviewTask, 'id'> {
-  const { task, timing, windowStart, windowEnd } = occurrence;
+  const { task, timing, onMiss, windowStart, windowEnd } = occurrence;
   const instant = (at: Date) => Temporal.Instant.fromEpochMilliseconds(at.getTime());
   const date = Temporal.PlainDate.from(occurrence.date);
   const anyDay = isForAnyDay(occurrence, week, timeZone, daysOf);
   const setTimes = timing === 'fixed' && !anyDay;
+  const waits = !setTimes && !daysOf({ task, date });
   return {
     window: { start: instant(windowStart), end: instant(windowEnd) },
     setTimes,
     date: anyDay ? null : date,
-    waits: !setTimes && !daysOf({ task, date }),
+    waits,
+    rollsUntil:
+      waits && onMiss === 'roll over' ? week.end.toZonedDateTime({ timeZone }).toInstant() : null,
   };
 }

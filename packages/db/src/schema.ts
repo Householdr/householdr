@@ -1789,10 +1789,15 @@ export const notifications = pgTable(
     reminded: uuid().array(),
     /**
      * For a daily overview, what else the member had to do as it came, if anything (ADR-0046): how
-     * much, the last day to do the first of it, whether that goes for all of it, and whether its
-     * weekday alone said which day it was.
+     * much, the last day to do the first of it, whether that goes for all of it, and how it says that
+     * day: “today” is the day it came.
      */
-    later: jsonb().$type<{ count: number; by: string; all: boolean; near: boolean }>(),
+    later: jsonb().$type<{
+      count: number;
+      by: string;
+      all: boolean;
+      said: 'today' | 'weekday' | 'date';
+    }>(),
     /**
      * For a notice that a member is no longer in the household, that member, whom it names as the
      * household's history does when it is read; none once their profile is deleted, when it says

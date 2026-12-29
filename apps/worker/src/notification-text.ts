@@ -123,7 +123,11 @@ export function sentence(about: NotificationAbout, culture: string, most = Infin
     case 'daily.overview': {
       const { count, later } = about;
       if (!later) return m['notifications.daily-overview-today']({ count }, say);
-      const day = later.near ? weekdayOf(later.by, culture) : dayName(later.by, culture);
+      const day = {
+        today: () => m['notifications.end-of-today']({}, say),
+        weekday: () => weekdayOf(later.by, culture),
+        date: () => dayName(later.by, culture),
+      }[later.said]();
       if (count === 0) {
         const alone = { count: later.count, day };
         return later.all

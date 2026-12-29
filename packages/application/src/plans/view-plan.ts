@@ -302,6 +302,7 @@ export async function viewPlan(context: HouseholdContext): Promise<ViewPlanResul
               name: tasks.name,
               template: tasks.template,
               timing: tasks.timing,
+              onMiss: tasks.onMiss,
             })
             .from(assignments)
             .innerJoin(occurrences, eq(occurrences.id, assignments.occurrenceId))

@@ -33,17 +33,17 @@ describe('overviewOf (ADR-0014 §2, clarification, ADR-0046)', () => {
   const week = { start: at('2026-10-12T00:00'), end: at('2026-10-19T00:00') };
   /** One that belongs to its day alone, as one that comes every day. */
   const on = (id: string, date: string): OverviewTask => ({
-    ...{ id, window: week, setTimes: false, waits: false },
+    ...{ id, window: week, setTimes: false, waits: false, rollsUntil: null },
     date: Temporal.PlainDate.from(date),
   });
   const fixed = (id: string, start: string, end: string): OverviewTask => ({
-    ...{ id, setTimes: true, waits: false },
+    ...{ id, setTimes: true, waits: false, rollsUntil: null },
     date: Temporal.PlainDate.from('2026-10-01'),
     window: { start: at(start), end: at(end) },
   });
   /** One for any day until `end`, planned for `date` if it has a day. */
   const until = (id: string, end: string, date?: string): OverviewTask => ({
-    ...{ id, setTimes: false, waits: true },
+    ...{ id, setTimes: false, waits: true, rollsUntil: null },
     window: { start: week.start, end: at(end) },
     date: date === undefined ? null : Temporal.PlainDate.from(date),
   });
@@ -91,7 +91,7 @@ describe('overviewOf (ADR-0014 §2, clarification, ADR-0046)', () => {
       until('two', '2026-10-19T00:00'),
     ];
     expect(counted(tasks)).toEqual(['today']);
-    expect(later(tasks)).toEqual({ count: 2, by: '2026-10-18', all: true, near: true });
+    expect(later(tasks)).toEqual({ count: 2, by: '2026-10-18', all: true, said: 'weekday' });
   });
 
   it('says the first of several last days, and leaves out what is over', () => {
@@ -101,8 +101,10 @@ describe('overviewOf (ADR-0014 §2, clarification, ADR-0046)', () => {
         until('until Thursday', '2026-10-16T00:00'),
         until('until yesterday', '2026-10-13T00:00'),
       ]),
-    ).toEqual({ count: 2, by: '2026-10-15', all: false, near: true });
-    expect(later([until('until today', '2026-10-14T00:00')])).toMatchObject({ by: '2026-10-13' });
+    ).toEqual({ count: 2, by: '2026-10-15', all: false, said: 'weekday' });
+    expect(later([until('until today', '2026-10-14T00:00')])).toMatchObject({
+      ...{ by: '2026-10-13', said: 'today' },
+    });
   });
 
   it('counts one with a day and a deadline once: today on its day, and apart on the others', () => {
@@ -115,9 +117,22 @@ describe('overviewOf (ADR-0014 §2, clarification, ADR-0046)', () => {
     }
   });
 
+  it('keeps one that rolls over until its week ends once its deadline has passed (ADR-0002 §2)', () => {
+    const parcel = (end: string) => ({
+      ...until('parcel', end, '2026-10-12'),
+      rollsUntil: week.end,
+    });
+    expect(later([parcel('2026-10-14T00:00')])).toMatchObject({ by: '2026-10-13' });
+    // Yesterday was its last day.
+    expect(later([parcel('2026-10-13T00:00')])).toEqual({
+      ...{ count: 1, by: '2026-10-18', all: true, said: 'weekday' },
+    });
+    expect(later([until('lapsing', '2026-10-13T00:00', '2026-10-12')])).toBeNull();
+  });
+
   it('says when a weekday alone isn’t enough, as in a longer week (ADR-0006 §1)', () => {
-    expect(later([until('near', '2026-10-20T00:00')])).toMatchObject({ near: true });
-    expect(later([until('far', '2026-10-21T00:00')])).toMatchObject({ near: false });
+    expect(later([until('near', '2026-10-20T00:00')])).toMatchObject({ said: 'weekday' });
+    expect(later([until('far', '2026-10-21T00:00')])).toMatchObject({ said: 'date' });
   });
 
   it('counts nothing on a day the household is away', () => {

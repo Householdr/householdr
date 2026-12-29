@@ -278,7 +278,7 @@ const vacuum =
   (h: PlannedHousehold) =>
     h.task('Vacuum', 30, 'weekly', date);
 /** What `later` says of `count` tasks, all to be done by `by`. */
-const allBy = <Day>(by: Day, count = 1) => ({ count, by, all: true, near: true });
+const allBy = <Day>(by: Day, count = 1, said = 'weekday') => ({ count, by, all: true, said });
 const sunday = Temporal.PlainDate.from('2026-10-18');
 
 describe('what can wait (ADR-0046)', () => {
@@ -299,13 +299,13 @@ describe('what can wait (ADR-0046)', () => {
 
   it('is told apart every day until it is done, and not on its hidden date', async () => {
     const { h, context } = await household(vacuum());
-    for (const [day, count] of [
-      ['2026-10-12', 2],
-      ['2026-10-14', 2],
-      ['2026-10-18', 1],
+    for (const [day, count, said] of [
+      ['2026-10-12', 2, 'weekday'],
+      ['2026-10-14', 2, 'weekday'],
+      ['2026-10-18', 1, 'today'],
     ] as const) {
       expect(await toldAt(h, context, `${day}T07:30`)).toEqual({
-        ...{ kind: 'daily.overview', count, later: allBy('2026-10-18') },
+        ...{ kind: 'daily.overview', count, later: allBy('2026-10-18', 1, said) },
       });
     }
   });
@@ -323,21 +323,26 @@ describe('what can wait (ADR-0046)', () => {
     expect(await overviews(h)).toEqual([[h.robin, 0]]);
   });
 
-  it('says the first last day when a deadline comes sooner', async () => {
-    const { h, context } = await household(async (one) => {
-      await vacuum()(one);
-      await one.oneOff('Post the parcel', 10, '2026-10-12', { deadline: '2026-10-15' });
-    });
-    const later = { ...allBy('2026-10-15', 2), all: false };
-    // On Monday the parcel is for today, as the plan shows it.
-    expect(await toldAt(h, context, '2026-10-12T07:30')).toMatchObject({
-      ...{ count: 3, later: allBy('2026-10-18') },
-    });
-    expect(await toldAt(h, context, '2026-10-13T07:30')).toMatchObject({ count: 2, later });
-    // Its time is over on Friday.
-    expect(await toldAt(h, context, '2026-10-16T07:30')).toMatchObject({
-      ...{ count: 1, later: allBy('2026-10-18') },
-    });
+  it('says the first last day when a deadline comes sooner, and keeps what rolls over after it', async () => {
+    for (const [onMiss, after] of [
+      ['roll over', 2],
+      ['lapse', 1],
+    ] as const) {
+      const { h, context } = await household(async (one) => {
+        await vacuum()(one);
+        await one.oneOff('Post the parcel', 10, '2026-10-12', { deadline: '2026-10-15', onMiss });
+      });
+      const later = { ...allBy('2026-10-15', 2), all: false };
+      // On Monday the parcel is for today, as the plan shows it.
+      expect(await toldAt(h, context, '2026-10-12T07:30')).toMatchObject({
+        ...{ count: 3, later: allBy('2026-10-18') },
+      });
+      expect(await toldAt(h, context, '2026-10-13T07:30')).toMatchObject({ count: 2, later });
+      // On Friday its deadline has passed: it is still to do, unless it lapses (ADR-0002 §2).
+      expect(await toldAt(h, context, '2026-10-16T07:30')).toMatchObject({
+        ...{ count: 1, later: allBy('2026-10-18', after) },
+      });
+    }
   });
 
   it('has what is carried over from an earlier week, also one at set times (ADR-0004 §4)', async () => {

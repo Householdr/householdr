@@ -1124,8 +1124,12 @@
     }
   ],
   "notifications.daily-overview-first-by": "Your daily overview: {count} tasks to do, the first by {day}.",
-  "notifications.daily-overview-and-by": "Your daily overview: {count} for that day, {later} to do by {day}.",
-  "notifications.daily-overview-and-first-by": "Your daily overview: {count} for that day, {later} more to do, the first by {day}.",
+  "notifications.daily-overview-and-by": "Your daily overview: {count} for {that}, {later} to do by {day}.",
+  "notifications.daily-overview-and-first-by": "Your daily overview: {count} for {that}, {later} more to do, the first by {day}.",
+  "notifications.today": "today",
+  "notifications.that-day": "that day",
+  "notifications.end-of-today": "the end of today",
+  "notifications.end-of-that-day": "the end of that day",
   "notifications.daily-overview-today": [
     {
       "declarations": ["input count", "local countPlural = count: plural"],

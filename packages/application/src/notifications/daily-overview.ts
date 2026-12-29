@@ -58,6 +58,7 @@ async function counts(
       member: assignments.memberId,
       task: occurrences.taskId,
       timing: tasks.timing,
+      onMiss: tasks.onMiss,
       date: scheduleDate,
       windowStart: assignments.windowStart,
       windowEnd: assignments.windowEnd,
