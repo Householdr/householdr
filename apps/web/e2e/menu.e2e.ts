@@ -109,9 +109,9 @@ test('is at the bottom of a phone, beside a wide page, and scrolls with a low on
       await toEnd();
       expect((await boxOf(page)).bottom, `${where}, at its end`).toBeCloseTo(size.height, 0);
       // It covers nothing at the end of the page.
-      const signOut = await page.getByRole('button', { name: 'Sign out' }).boundingBox();
-      if (!signOut) throw new Error('No button');
-      expect(signOut.y + signOut.height, where).toBeLessThanOrEqual((await boxOf(page)).y);
+      const last = await page.getByRole('main').getByRole('link').last().boundingBox();
+      if (!last) throw new Error('No link');
+      expect(last.y + last.height, where).toBeLessThanOrEqual((await boxOf(page)).y);
       await expectAccessible(page, where);
     }
     for (const size of low) {

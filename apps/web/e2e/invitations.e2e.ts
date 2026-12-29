@@ -4,6 +4,7 @@ import {
   expect,
   expectAccessible,
   forceFlags,
+  openBarMenu,
   signIn,
   test,
   withAuthenticator,
@@ -583,7 +584,7 @@ test('the password fits in Dutch too', async ({ page, browser, accounts, account
   const inDutch = { ...flags, 'choose-language': true };
   await forceFlags(invitee.context(), baseURL, inDutch);
   await invitee.goto('/sign-in');
-  await invitee.getByRole('button', { name: 'Nederlands' }).click();
+  await (await openBarMenu(invitee)).getByRole('button', { name: 'Nederlands' }).click();
   await expect(invitee.locator('html')).toHaveAttribute('lang', 'nl');
   await invitee.goto('/invitation');
   await invitee.getByRole('button', { name: 'Liever een wachtwoord gebruiken' }).click();

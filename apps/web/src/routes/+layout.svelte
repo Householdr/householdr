@@ -26,7 +26,7 @@
   const menu = useMenu();
   // Signed out, a language is chosen on the page itself, which then comes back in it (ADR-0016 §2).
   const languageAction = $derived(
-    data.languageFrom === null
+    data.languageFrom === null || page.error
       ? undefined
       : onTheWayBack(`${resolve('/language')}?from=${data.languageFrom}`, page.url),
   );
@@ -43,8 +43,9 @@
 
 <!-- As high as the window, so that the menu is at the bottom of a short page too. -->
 <div class={[menu.household && 'flex min-h-dvh flex-col']}>
+  <!-- An error page leads to the start page, with no more than the logo above it. -->
   <TopBar
-    person={data.person}
+    person={page.error ? null : data.person}
     childrenStay={data.childrenStay}
     language={data.language}
     {languageAction}

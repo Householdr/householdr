@@ -1,6 +1,16 @@
-import { expect, expectAccessible, forceFlags, signIn, signInWithForm, test } from './fixtures';
+import {
+  expect,
+  expectAccessible,
+  forceFlags,
+  openBarMenu,
+  signIn,
+  signInWithForm,
+  signOut,
+  test,
+} from './fixtures';
 
-// Every page that needs a sign-in ends with a button to sign out (ADR-0010 §6, clarification).
+// Every page that needs a sign-in has a menu in the bar at the top, to sign out among others (ADR-0048
+// §2).
 
 const flags = { 'sign-in': true, onboarding: true, walkthrough: true };
 
@@ -33,7 +43,7 @@ for (const javaScriptEnabled of [true, false]) {
         for (const path of paths) {
           await signIn(page, account, `/households/${id}`);
           await page.goto(path.replace('[household]', id));
-          await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+          await signOut(page);
           await expect(page).toHaveURL('/sign-in');
           await page.goto(`/households/${id}`);
           await expect(page).toHaveURL(`/sign-in?next=/households/${id}`);
@@ -43,7 +53,55 @@ for (const javaScriptEnabled of [true, false]) {
   });
 }
 
-test('the button is the last thing the keyboard reaches, and fits 320 px at 200% (UI-7, UI-16)', async ({
+test('the menu works with the keyboard, and fits 320 px at 200% (UI-7, UI-16)', async ({
+  page,
+  context,
+  baseURL,
+  accounts,
+  account,
+}) => {
+  await forceFlags(context, baseURL, { ...flags, 'choose-language': true });
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await signIn(page, account, `/households/${id}`);
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
+  const bar = page.getByRole('banner');
+  const opener = bar.locator('summary');
+  const button = bar.getByRole('button', { name: 'Sign out' });
+  // The logo leads to the start page, and the menu comes after it.
+  await bar.getByRole('link', { name: 'Householdr' }).focus();
+  await page.keyboard.press('Tab');
+  await expect(opener).toBeFocused();
+  await expect(opener).toHaveAccessibleName('Menu of Robin');
+  await page.keyboard.press('Enter');
+  for (const name of ['Your account', 'Security', 'How it works', 'Language']) {
+    await page.keyboard.press('Tab');
+    await expect(bar.getByRole('link', { name, exact: true })).toBeFocused();
+  }
+  await page.keyboard.press('Tab');
+  await expect(button).toBeFocused();
+  await expect(button).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  await expectAccessible(page, 'the open menu');
+
+  // Escape leads back to what opened it, and going on past its end closes it.
+  await page.keyboard.press('Escape');
+  await expect(button).toBeHidden();
+  await expect(opener).toBeFocused();
+  await page.keyboard.press('Enter');
+  await button.focus();
+  await page.keyboard.press('Tab');
+  await expect(button).toBeHidden();
+
+  await opener.focus();
+  await page.keyboard.press('Enter');
+  await button.focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL('/sign-in');
+});
+
+test('the menu closes on the next page and when someone presses elsewhere', async ({
   page,
   context,
   baseURL,
@@ -54,41 +112,23 @@ test('the button is the last thing the keyboard reaches, and fits 320 px at 200%
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   await signIn(page, account, `/households/${id}`);
-  const signOut = page.getByRole('button', { name: 'Sign out' });
-  await page.setViewportSize({ width: 320, height: 640 });
-  await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
-  await page.getByRole('main').getByRole('link').last().focus();
-  await page.keyboard.press('Tab');
-  await expect(signOut).toBeFocused();
-  await expect(signOut).toBeInViewport({ ratio: 1 });
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
-  await expectAccessible(page, 'a household page');
-  await page.keyboard.press('Enter');
-  await expect(page).toHaveURL('/sign-in');
+  const bar = page.getByRole('banner');
+  const button = bar.getByRole('button', { name: 'Sign out' });
+  // Opening it moves nothing on the page.
+  const heading = page.getByRole('heading', { level: 1 });
+  const before = await heading.boundingBox();
+  await openBarMenu(page);
+  await expect(button).toBeVisible();
+  expect(await heading.boundingBox()).toEqual(before);
+  await page.mouse.click(5, 600);
+  await expect(button).toBeHidden();
+  await openBarMenu(page);
+  await bar.getByRole('link', { name: 'Security' }).click();
+  await expect(page).toHaveURL('/security');
+  await expect(button).toBeHidden();
+  await bar.getByRole('link', { name: 'Householdr' }).click();
+  await expect(page).toHaveURL(`/households/${id}`);
 });
-
-for (const width of [390, 844, 1280]) {
-  test(`the button starts where the page does, at ${String(width)} px wide`, async ({
-    page,
-    context,
-    baseURL,
-    accounts,
-    account,
-  }) => {
-    await forceFlags(context, baseURL, flags);
-    await accounts.addSecondFactor(account.email);
-    const id = await accounts.addHousehold(account.email, 'Ash Lane');
-    await signIn(page, account, `/households/${id}`);
-    await page.setViewportSize({ width, height: 800 });
-    // The second has the narrow column.
-    for (const path of ['', '/settings']) {
-      await page.goto(`/households/${id}${path}`);
-      const heading = await page.getByRole('heading', { level: 1 }).boundingBox();
-      const button = await page.getByRole('button', { name: 'Sign out' }).boundingBox();
-      expect(button?.x, path).toBe(heading?.x);
-    }
-  });
-}
 
 test('comes and goes with the pages, without loading them anew', async ({
   page,
@@ -100,23 +140,23 @@ test('comes and goes with the pages, without loading them anew', async ({
   await forceFlags(context, baseURL, flags);
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
-  const signOut = page.getByRole('button', { name: 'Sign out', exact: true });
+  const menu = page.getByRole('banner').locator('summary');
   await signInWithForm(page, account, `/households/${id}`);
-  await expect(signOut).toHaveCount(1);
+  await expect(menu).toHaveCount(1);
 
   // Pages that anyone may open aren't about the account signed in.
   for (const path of ['/sign-in', '/forgot-password', '/recovery-code', '/sign-up']) {
     await page.goto(path);
     await expect(page.getByRole('main')).toBeVisible();
-    await expect(signOut, path).toHaveCount(0);
+    await expect(menu, path).toHaveCount(0);
   }
   // The page a new device gets has its own, and an error page leads to the start page.
   await page.goto('/signed-in');
   await expect(page.getByRole('main').getByRole('button', { name: 'Sign out' })).toBeVisible();
-  await expect(signOut).toHaveCount(1);
+  await expect(menu).toHaveCount(0);
   for (const path of ['/no-such-page', `/households/${id}/tasks/${id}`]) {
     await page.goto(path);
     await expect(page.getByRole('link', { name: 'Go to the start page' })).toBeVisible();
-    await expect(signOut, path).toHaveCount(0);
+    await expect(menu, path).toHaveCount(0);
   }
 });

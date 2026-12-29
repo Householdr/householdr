@@ -154,9 +154,12 @@ main:has(.card) {
   }
 }
 
-/* It stays where it is while the pages change. */
+/* They stay where they are while the pages change. */
 [data-menu] {
   view-transition-name: menu;
+}
+[data-bar] {
+  view-transition-name: bar;
 }
 
 @theme inline {

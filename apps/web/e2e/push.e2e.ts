@@ -1,6 +1,6 @@
 import { createECDH, randomBytes } from 'node:crypto';
 import type { Page } from '@playwright/test';
-import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { expect, expectAccessible, forceFlags, signIn, signOut, test } from './fixtures';
 
 // Push on a device, from the notification settings page (ADR-0014 §7, clarification): turned on
 // with the browser's permission, saved with the account and this device's session, and turned off
@@ -203,7 +203,7 @@ test('push on this device is off for another account signed in on it later', asy
   await expect(section(page).getByRole('status')).toHaveText('Push is on for this device.');
   // Signing out ends the session, and push with it (ADR-0018 §2).
   await page.goto('/security');
-  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await signOut(page);
 
   await signIn(page, other, `/households/${theirs}`);
   await page.goto('/notification-settings');
