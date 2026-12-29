@@ -30,8 +30,8 @@
   let row: HTMLDetailsElement;
   $effect(() => {
     // Every answer is another object, so this runs again for each.
-    const { form } = page;
-    if (open && form !== undefined) row.open = true;
+    const answer: unknown = page.form;
+    if (open && answer !== undefined) row.open = true;
   });
 </script>
 
