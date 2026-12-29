@@ -156,7 +156,12 @@ async function figures(
   }
   const { figuresSince: since, flags = defaultFlags } = context;
   const result = await operatorFigures({ ...context, flags }, { since });
-  return result.ok ? { ok: true, lines: figureLines(result) } : refused(`Refused: ${result.error}`);
+  if (result.ok) return { ok: true, lines: figureLines(result) };
+  return refused(
+    result.error === 'failed'
+      ? `Failed: a household couldn’t be read (${result.kind}), so there is no report.`
+      : `Refused: ${result.error}`,
+  );
 }
 
 /** Leaves a household out of the figures, or counts it again, as someone in it objects (ADR-0052 §5). */

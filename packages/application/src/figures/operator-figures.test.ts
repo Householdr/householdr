@@ -7,6 +7,7 @@ import {
   notifications,
   plans,
   suspensions,
+  swaps,
   tasks,
   type Database,
   type JobQueue,
@@ -16,10 +17,13 @@ import { eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { completeOccurrence } from '../completions/complete-occurrence';
 import { makeGrownAdultsIn } from '../households/coming-of-age';
+import { emptyProfile } from '../households/empty-profile';
 import { suspendInHouseholds } from '../households/suspension';
 import { draftPlan } from '../plans/draft-plan';
+import { planningOf } from '../plans/planning';
 import { publishPlan } from '../plans/publish-plan';
 import { closeHouseholds, plannedHousehold, type PlannedHousehold } from '../plans/testing';
+import { shareColumns } from '../shares/member-share';
 import { catalogueArea, followTemplate, settableClock, settableFlags } from '../testing';
 import { helpImprove, leaveOutOfFigures } from './help-improve';
 import { operatorFigures } from './operator-figures';
@@ -246,6 +250,47 @@ describe('what children do (ADR-0052 §3)', () => {
     });
   });
 
+  it('counts nowhere once their profile is deleted, which leaves an adult’s record', async () => {
+    await makeAll(10, {
+      then: async (h) => {
+        await h.inIt((tx) => tx.update(assignments).set({ memberId: h.alex }));
+        await asChild(h);
+        await h.inIt(async (tx) => {
+          const leftAt = new Date(h.clock.now().epochMilliseconds);
+          await tx.update(members).set({ leftAt, accountId: null }).where(eq(members.id, h.alex));
+          const [row] = await tx.select(shareColumns).from(members).where(eq(members.id, h.alex));
+          if (!row) throw new Error('No child');
+          const planning = await planningOf(tx, { lock: true });
+          const { householdId } = h;
+          await emptyProfile(tx, { householdId, planning, now: h.clock.now() }, row);
+        });
+      },
+    });
+    expect(await figures()).toMatchObject({ active: null, done: null, areas: [] });
+  });
+
+  it.each(['offered', 'accepted'] as const)('counts nowhere in a swap they %s', async (did) => {
+    await makeAll(10, {
+      then: async (h) => {
+        await h.inIt(async (tx) => {
+          const at = new Date(h.clock.now().epochMilliseconds);
+          await tx.update(assignments).set({ memberId: h.robin, reason: 'swapped' });
+          const given = await tx.select({ id: assignments.id }).from(assignments);
+          const [fromMember, toMember] = did === 'offered' ? [h.alex, h.robin] : [h.robin, h.alex];
+          const { householdId } = h;
+          await tx.insert(swaps).values(
+            given.map(({ id }) => ({
+              ...{ householdId, fromMember, toMember, give: id },
+              ...{ status: 'accepted' as const, proposedAt: at, answeredAt: at },
+            })),
+          );
+        });
+        await asChild(h);
+      },
+    });
+    expect(await figures()).toMatchObject({ done: null, byHand: null, areas: [] });
+  });
+
   it('counts from the next full month after they turned 18', async () => {
     const [h] = await makeAll(10);
     if (!h) throw new Error('No household');
@@ -358,7 +403,7 @@ describe('when there is no report', () => {
   it('is when a household can’t be read, without saying which, and nothing is logged', async () => {
     const [h] = await makeAll(1, { started: '2026-08-17' });
     await h?.inIt((tx) => tx.update(households).set({ timeZone: 'Nowhere/Land' }));
-    expect(await report()).toEqual({ ok: false, error: 'failed' });
+    expect(await report()).toEqual({ ok: false, error: 'failed', kind: 'RangeError' });
     expect(await madeJobs()).toEqual([]);
   });
 });

@@ -11,6 +11,7 @@ import {
   plans,
   queueJob,
   startedHouseholds,
+  swaps,
   tasks,
   type Database,
   type JobQueue,
@@ -48,8 +49,8 @@ type FiguresResult =
   | { ok: false; error: 'no-day' }
   /** The last finished month began before people knew. */
   | { ok: false; error: 'too-early' }
-  /** A household couldn't be read, so there is no report; never which one (§4). */
-  | { ok: false; error: 'failed' };
+  /** A household couldn't be read, so there is no report: the kind of error, never which one (§4). */
+  | { ok: false; error: 'failed'; kind: string };
 
 /**
  * The operator's figures over all households, for the last finished calendar month in UTC (ADR-0052
@@ -75,14 +76,27 @@ export async function operatorFigures(
     try {
       const one = await inHousehold(db, id, (tx) => householdFigures(tx, id, period));
       if (one) counted.push(one);
-    } catch {
-      // What went wrong may hold the household's id, so it isn't passed on.
-      return { ok: false, error: 'failed' };
+    } catch (error) {
+      return { ok: false, error: 'failed', kind: kindOf(error) };
     }
   }
   const month = period.start.toPlainYearMonth();
   await db.transaction((tx) => queueJob(queue, tx, 'figures-made', { month: month.toString() }));
   return { ok: true, month, figures: figuresOver(counted) };
+}
+
+const postgresCode = /^[0-9A-Z]{5}$/;
+
+/**
+ * What kind of error it is: PostgreSQL's code, or else its class. Its message, or its cause's, may
+ * hold a household's id, so neither is passed on (ADR-0052 §4).
+ */
+function kindOf(error: unknown): string {
+  let at = error;
+  while (at instanceof Error && at.cause instanceof Error) at = at.cause;
+  if (!(at instanceof Error)) return 'unknown';
+  const code = 'code' in at && typeof at.code === 'string' ? at.code : '';
+  return postgresCode.test(code) ? code : at.constructor.name;
 }
 
 /** `text` as a date, or null for one that doesn't exist, such as 30 February. */
@@ -164,7 +178,7 @@ async function householdFigures(
 
 /**
  * What the published plans in `weeks` gave to an adult first, each occurrence once (ADR-0052 §3):
- * nothing that was given to a child, or done by one, in whichever week.
+ * nothing that was given to a child, swapped with one or done by one, in whichever week.
  */
 async function plannedWork(tx: Transaction, weeks: ReadonlySet<string>) {
   if (weeks.size === 0) return [];
@@ -174,6 +188,7 @@ async function plannedWork(tx: Transaction, weeks: ReadonlySet<string>) {
     .where(inArray(assignments.planId, [...weeks]));
   const given = await tx
     .select({
+      assignment: assignments.id,
       occurrence: assignments.occurrenceId,
       plan: assignments.planId,
       role: members.role,
@@ -195,10 +210,11 @@ async function plannedWork(tx: Transaction, weeks: ReadonlySet<string>) {
     .where(and(eq(plans.status, 'published'), inArray(assignments.occurrenceId, inWeeks)))
     .orderBy(asc(plans.weekStart));
   const byChildren = await completedByChildren(tx);
+  const swapped = await swappedWithChildren(tx);
   return [...Map.groupBy(given, ({ occurrence }) => occurrence).values()].flatMap((all) => {
     const [first] = all;
     if (!first || !weeks.has(first.plan)) return [];
-    if (all.some(({ role }) => role === 'child')) return [];
+    if (all.some(({ role, assignment }) => role === 'child' || swapped.has(assignment))) return [];
     if (first.completion !== null && byChildren.has(first.completion)) return [];
     const work: PlannedWork = {
       template: first.template,
@@ -209,6 +225,16 @@ async function plannedWork(tx: Transaction, weeks: ReadonlySet<string>) {
     };
     return { taskId: first.taskId, work };
   });
+}
+
+/** The assignments that a child gave or took in a swap, whoever has them now. */
+async function swappedWithChildren(tx: Transaction): Promise<ReadonlySet<string>> {
+  const rows = await tx
+    .selectDistinct({ give: swaps.give, take: swaps.take })
+    .from(swaps)
+    .innerJoin(members, or(eq(members.id, swaps.fromMember), eq(members.id, swaps.toMember)))
+    .where(and(eq(swaps.status, 'accepted'), eq(members.role, 'child')));
+  return new Set(rows.flatMap(({ give, take }) => (take === null ? give : [give, take])));
 }
 
 /** The completions that credit a child, also with an adult. */

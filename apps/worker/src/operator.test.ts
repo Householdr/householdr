@@ -538,6 +538,20 @@ describe('the operator’s figures (ADR-0052)', () => {
     expect(lines.filter((line) => line === '- any other: too few households')).toHaveLength(2);
   });
 
+  it('names the kind of error when a household can’t be read, and no household (§4)', async () => {
+    const { household } = await head();
+    await inHousehold(
+      household,
+      "update households set first_plan_week = '2026-10-12', time_zone = 'Nowhere/Land'",
+      [],
+    );
+    await expect(made('figures')).resolves.toEqual({
+      ok: false,
+      lines: ['Failed: a household couldn’t be read (RangeError), so there is no report.'],
+    });
+    await inHousehold(household, "update households set time_zone = 'Europe/Brussels'", []);
+  });
+
   it('leaves a household out and counts it again, once confirmed (§5)', async () => {
     const { household } = await head();
     const nothing = 'Nothing has changed. Add --confirm to do it.';

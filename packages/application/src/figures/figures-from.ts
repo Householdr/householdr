@@ -6,7 +6,8 @@ export const nextMonth = (now: Temporal.Instant) =>
 
 /**
  * Has the household of `tx` count in the operator's figures from the next full month only: as it is
- * switched on again, or as someone in it is no longer a child, which the app keeps no date of
+ * switched on again, or as someone in it is no longer a child, or their record isn't a child's any
+ * more, which the app keeps no date of
  * (ADR-0052 §3, §5).
  */
 export async function countFromNextMonth(tx: Transaction, now: Temporal.Instant) {
