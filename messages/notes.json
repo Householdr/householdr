@@ -9242,6 +9242,22 @@
     "note": "What screen readers say for sign-in.change. Keep the word of that button in it.",
     "needsReview": ["nl"]
   },
+  "not-connected.page-title": {
+    "note": "Browser tab title of the page shown when the app is opened or reloaded without a connection. Householdr is the product name, not translated. Written out in apps/web/static/not-connected.*.html, which can’t use messages: change it there too.",
+    "needsReview": ["nl"]
+  },
+  "not-connected.title": {
+    "note": "Heading of that page. Written out in apps/web/static/not-connected.*.html: change it there too.",
+    "needsReview": ["nl"]
+  },
+  "not-connected.text": {
+    "note": "Under that heading. It also shows when the person is online but the server can’t be reached. Written out in apps/web/static/not-connected.*.html: change it there too.",
+    "needsReview": ["nl"]
+  },
+  "not-connected.again": {
+    "note": "Button on that page, a link to the same address. Written out in apps/web/static/not-connected.*.html: change it there too.",
+    "needsReview": ["nl"]
+  },
   "account.culture-title": {
     "note": "Heading of the page where the account's language and country are chosen, and the row on the account page that leads there.",
     "needsReview": ["nl"]

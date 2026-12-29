@@ -1,6 +1,6 @@
 /*
- * The style of src/error.html, which has none of the app's own: it looks like `+error.svelte`, with
- * the colours of `app.css`, in the device's theme (ADR-0048).
+ * The style of src/error.html and of static/not-connected.*.html, which have none of the app's own:
+ * they look like `+error.svelte`, with the colours of `app.css`, in the device's theme (ADR-0048).
  */
 
 :root {

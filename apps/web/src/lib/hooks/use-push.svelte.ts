@@ -1,3 +1,5 @@
+import { registerServiceWorker } from '#lib/register-service-worker.js';
+
 /**
  * Where push stands on this device: not known before JavaScript runs, not possible in this
  * browser, blocked by the person, off, on, or failed to turn on.
@@ -42,8 +44,8 @@ const end = async (subscription: PushSubscription) => {
 
 /**
  * Push on this device (ADR-0014 §7, clarification; ADR-0008 §7): whether it is on, and turning it
- * on or off. Only turning it on asks the browser's permission, from the person's own press. The
- * service worker is registered then, not before. A browser subscription this session doesn't hold,
+ * on or off. Only turning it on asks the browser's permission, from the person's own press. A
+ * browser subscription this session doesn't hold,
  * such as another account's, counts as off, and so does one made with another key than the instance's,
  * which turning it on replaces.
  */
@@ -88,10 +90,7 @@ export function usePush(push: () => Push | null) {
         state = permission === 'denied' ? 'blocked' : 'off';
         return;
       }
-      const registration = await navigator.serviceWorker.register('/service-worker.js', {
-        // The dev server serves it as a module; a build bundles it as a classic script.
-        type: import.meta.env.DEV ? 'module' : 'classic',
-      });
+      const registration = await registerServiceWorker();
       await navigator.serviceWorker.ready;
       const existing = await registration.pushManager.getSubscription();
       const usable = existing && madeWith(existing, publicKey) ? existing : null;
