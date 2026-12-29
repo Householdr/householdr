@@ -5058,10 +5058,6 @@
     "note": "Link to the e-mail address section of the security page, when the link no longer works or the address got an account: where to ask for a new link. Like the unsubscribe page's link to its settings.",
     "needsReview": ["nl"]
   },
-  "account.change-email": {
-    "note": "Link on the account page, next to the address, to the security page's e-mail address section.",
-    "needsReview": ["nl"]
-  },
   "profile.own-title": {
     "note": "Heading on the reader's own page above the form that corrects their own name in the household {household}.",
     "needsReview": ["nl"]
@@ -6332,6 +6328,10 @@
   },
   "security.back-to-account": {
     "note": "Button after confirming it’s you, back to the account page, for downloading data or deleting the account.",
+    "needsReview": ["nl"]
+  },
+  "security.back-to-calendar": {
+    "note": "Button after confirming it’s you, back to the page of own-calendar.title, to make its address.",
     "needsReview": ["nl"]
   },
   "security.back-to-device": {
@@ -7883,11 +7883,11 @@
     "needsReview": ["nl"]
   },
   "leave.calendar": {
-    "note": "On the page to leave a household, only for someone with a calendar address. Keep it calm and neutral: others may see the screen.",
+    "note": "On the page to leave a household, only for someone with a calendar address. Keep it calm and neutral: others may see the screen. “Your calendar” is own-calendar.title, the page the link after it leads to.",
     "needsReview": ["nl"]
   },
   "leave.calendar-link": {
-    "note": "Link under that, to the account page.",
+    "note": "Link under that, to the page of own-calendar.title in the account.",
     "needsReview": ["nl"]
   },
   "email.calendar-address-made.subject": {
@@ -7899,11 +7899,11 @@
     "needsReview": ["nl"]
   },
   "email.calendar-address-made.not-you": {
-    "note": "For someone who didn't make it. “End the address” is the button of own-calendar.end. A link to the account page follows.",
+    "note": "For someone who didn't make it. “End the address” is the button of own-calendar.end, on the page of own-calendar.title. A link to that page follows.",
     "needsReview": ["nl"]
   },
   "email.calendar-address-made.action": {
-    "note": "The link to the account page, in that e-mail.",
+    "note": "The link to the page of own-calendar.title, in that e-mail.",
     "needsReview": ["nl"]
   },
   "email.calendar-address-made.account": {
@@ -9248,6 +9248,70 @@
   },
   "sign-in.change-email": {
     "note": "What screen readers say for sign-in.change. Keep the word of that button in it.",
+    "needsReview": ["nl"]
+  },
+  "account.culture-title": {
+    "note": "Heading of the page where the account's language and country are chosen, and the row on the account page that leads there.",
+    "needsReview": ["nl"]
+  },
+  "account.culture-page-title": {
+    "note": "Browser title of that page.",
+    "needsReview": ["nl"]
+  },
+  "account.culture-now": {
+    "note": "Second line of that row: what they are now, such as “English, Belgium”.",
+    "needsReview": ["nl"]
+  },
+  "account.security-detail": {
+    "note": "Second line of the row on the account page that leads to the security page.",
+    "needsReview": ["nl"]
+  },
+  "account.data-detail": {
+    "note": "Second line of the row “Your data” on the account page, which opens.",
+    "needsReview": ["nl"]
+  },
+  "account.data-detail-preparing": {
+    "note": "The same line while the copy is being made.",
+    "needsReview": ["nl"]
+  },
+  "account.data-detail-ready": {
+    "note": "The same line once the copy can be downloaded.",
+    "needsReview": ["nl"]
+  },
+  "account.former-page-title": {
+    "note": "Browser title of the page with the households the account has left.",
+    "needsReview": ["nl"]
+  },
+  "account.former-none": {
+    "note": "On that page, when there is nothing to choose, such as once those households were deleted.",
+    "needsReview": ["nl"]
+  },
+  "own-calendar.page-title": {
+    "note": "Browser title of the page about the private address of someone’s own calendar.",
+    "needsReview": ["nl"]
+  },
+  "own-calendar.none": {
+    "note": "Second line of the row “Your calendar” on the account page.",
+    "needsReview": ["nl"]
+  },
+  "own-calendar.made": {
+    "note": "The same line when there is an address. {day} is a date, such as 9 October.",
+    "needsReview": ["nl"]
+  },
+  "privacy.row": {
+    "note": "Row on the account page; its second line says that it opens in a new tab.",
+    "needsReview": ["nl"]
+  },
+  "accessibility.row": {
+    "note": "Row on the account page; its second line says that it opens in a new tab.",
+    "needsReview": ["nl"]
+  },
+  "link.new-tab": {
+    "note": "Second line of a row that leads to another site.",
+    "needsReview": ["nl"]
+  },
+  "account.former-count": {
+    "note": "Second line of the row “Households you were in before” on the account page.",
     "needsReview": ["nl"]
   }
 }

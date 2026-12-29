@@ -249,11 +249,12 @@
         href: resolve('/security#access-keys'),
         text: m['access-keys.notice-link'](),
       };
-    if (
-      data.confirmFor === 'data-export' ||
-      data.confirmFor === 'calendar-address' ||
-      data.confirmFor === 'delete-account'
-    )
+    if (data.confirmFor === 'calendar-address')
+      return { href: resolve('/account/calendar'), text: m['security.back-to-calendar']() };
+    // With the row of their data open.
+    if (data.confirmFor === 'data-export')
+      return { href: resolve('/account?data'), text: m['security.back-to-account']() };
+    if (data.confirmFor === 'delete-account')
       return { href: resolve('/account'), text: m['security.back-to-account']() };
     return { href: resolve('/'), text: m['notification-settings.back']() };
   });

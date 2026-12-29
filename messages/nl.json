@@ -1822,7 +1822,6 @@
   "change-email.other-account": "Deze link hoort bij een ander account dan dat waarop je bent ingelogd, dus er is niets veranderd. Log in op dat account en open de link dan opnieuw.",
   "change-email.continue": "Verder naar Householdr",
   "change-email.settings": "Instellingen van je e-mailadres",
-  "account.change-email": "Je e-mailadres wijzigen",
   "profile.own-title": "Je naam in {household}",
   "member.page-title": "{name} · {household} · Householdr",
   "member.detail": "{role} · {detail}",
@@ -2238,6 +2237,7 @@
   "security.confirmed-device": "Bevestigd. De komende 10 minuten kun je een apparaat goedkeuren zonder opnieuw te bevestigen.",
   "security.back-to-device": "Terug naar het nieuwe apparaat",
   "security.back-to-account": "Terug naar je account",
+  "security.back-to-calendar": "Terug naar je agenda",
   "household.propose-head": "{name} voorstellen als hoofd",
   "household.head-proposed": "Gevraagd om hoofd te worden. Het antwoord komt nog.",
   "household.head-proposed-steps-down": "Het hoofd dat dit vroeg, is geen hoofd meer zodra dit lid accepteert.",
@@ -2743,14 +2743,14 @@
   "own-calendar.ended": "Het adres is beëindigd. Je kunt de agenda ook uit je agenda-app verwijderen.",
   "own-calendar.failed": "Er is geen adres gemaakt",
   "own-calendar.later": "Je hebt in korte tijd meerdere adressen gemaakt. Probeer het later opnieuw.",
-  "security.confirm-intro-calendar": "Een adres voor je agenda maken kan alleen als je in de laatste 10 minuten bent ingelogd. Bevestig hier dat jij het bent en ga dan terug naar je account.",
-  "security.confirmed-calendar": "Bevestigd. De komende 10 minuten kun je een adres voor je agenda maken zonder opnieuw te bevestigen. Ga daarvoor terug naar je account.",
-  "leave.calendar": "Je agenda heeft een privéadres. De taken van dit huishouden verdwijnen eruit, maar wie het adres heeft, blijft je taken zien in je andere huishoudens, en in huishoudens waar je later lid van wordt. Je kunt het beëindigen op de pagina van je account.",
-  "leave.calendar-link": "Naar je account",
+  "security.confirm-intro-calendar": "Een adres voor je agenda maken kan alleen als je in de laatste 10 minuten bent ingelogd. Bevestig hier dat jij het bent en ga dan terug naar je agenda.",
+  "security.confirmed-calendar": "Bevestigd. De komende 10 minuten kun je een adres voor je agenda maken zonder opnieuw te bevestigen. Ga daarvoor terug naar je agenda.",
+  "leave.calendar": "Je agenda heeft een privéadres. De taken van dit huishouden verdwijnen eruit, maar wie het adres heeft, blijft je taken zien in je andere huishoudens, en in huishoudens waar je later lid van wordt. Je kunt het beëindigen op de pagina “Je agenda” in je account.",
+  "leave.calendar-link": "Naar je agenda",
   "email.calendar-address-made.subject": "Er is een adres gemaakt voor je Householdr-agenda",
   "email.calendar-address-made.done": "Er is net een privéadres voor een agenda gemaakt in je Householdr-account. Wie het heeft, kan je taken van deze en volgende week lezen.",
-  "email.calendar-address-made.not-you": "Was jij het niet? Kies dan “Het adres beëindigen” op de pagina van je account. Vanaf dan kan niemand je taken er nog mee lezen.",
-  "email.calendar-address-made.action": "Naar je account",
+  "email.calendar-address-made.not-you": "Was jij het niet? Kies dan “Het adres beëindigen” op de pagina “Je agenda” in je account. Vanaf dan kan niemand je taken er nog mee lezen.",
+  "email.calendar-address-made.action": "Naar je agenda",
   "email.calendar-address-made.account": "Misschien is iemand anders ook ingelogd op je account. Wijzig op de beveiligingspagina je wachtwoord als je er een hebt, verwijder passkeys die je niet herkent en kies “Uitloggen op alle andere apparaten”.",
   "email.access-key-made.subject": "Er is een toegangssleutel gemaakt in je Householdr-account",
   "email.access-key-made.done": "Er is net een toegangssleutel gemaakt in je Householdr-account. Een tool die hem heeft, kan je taken van deze en volgende week lezen. Als de sleutel dat toestaat, kan de tool ze ook afvinken.",
@@ -3167,5 +3167,30 @@
   "way-in.later": "Je hebt dit in korte tijd vaak geprobeerd. Probeer het later opnieuw.",
   "sign-in.continue": "Verdergaan",
   "sign-in.change": "Wijzigen",
-  "sign-in.change-email": "Het e-mailadres wijzigen"
+  "sign-in.change-email": "Het e-mailadres wijzigen",
+  "account.culture-title": "Taal en land",
+  "account.culture-page-title": "Taal en land · Householdr",
+  "account.culture-now": "{language}, {country}",
+  "account.security-detail": "Hoe je inlogt, en je apparaten",
+  "account.data-detail": "Krijg een kopie van alles wat we over je bewaren",
+  "account.data-detail-preparing": "Je kopie wordt gemaakt",
+  "account.data-detail-ready": "Je kopie is klaar om te downloaden",
+  "account.former-page-title": "Huishoudens waar je eerder lid van was · Householdr",
+  "account.former-none": "Geen enkel huishouden dat je verlaten hebt, toont je nog in zijn geschiedenis.",
+  "own-calendar.page-title": "Je agenda · Householdr",
+  "own-calendar.none": "Nog geen adres",
+  "own-calendar.made": "Adres gemaakt op {day}",
+  "privacy.row": "Het privacybeleid lezen",
+  "accessibility.row": "De toegankelijkheidsverklaring lezen",
+  "link.new-tab": "Opent in een nieuw tabblad",
+  "account.former-count": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} huishouden",
+        "countPlural=other": "{count} huishoudens"
+      }
+    }
+  ]
 }

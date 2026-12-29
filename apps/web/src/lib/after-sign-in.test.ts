@@ -9,7 +9,10 @@ const ownPages = [
   `${household}/plan`,
   `${household}/tasks/one-off/6a1d2c3b-0f4e-4a5b-9c6d-7e8f9a0b1c2d/remove`,
   '/account',
+  '/account/calendar',
   '/account/delete',
+  '/account/former-households',
+  '/account/language',
   '/security',
   '/notification-settings',
 ];
