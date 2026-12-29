@@ -23,7 +23,8 @@ for (const javaScriptEnabled of [true, false]) {
       await accounts.addProfile(id, 'Kim');
       await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'daily' });
       await accounts.publishThisWeek(id);
-      await signIn(page, account, `/households/${id}/plan`);
+      await signIn(page, account, `/households/${id}`);
+      await page.goto(`/households/${id}/plan`);
       await expect(page.getByRole('navigation', breadcrumb)).toHaveCount(0);
       await addOn(page, 'Log extra work');
       await expect(page).toHaveURL(`/households/${id}/plan/extra`);
@@ -61,7 +62,8 @@ test('the breadcrumb has the page itself last, and one step up on a phone', asyn
   account,
 }) => {
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
-  await signIn(page, account, `/households/${id}/settings`);
+  await signIn(page, account, `/households/${id}`);
+  await page.goto(`/households/${id}/settings`);
   const trail = page.getByRole('navigation', breadcrumb);
   await page.setViewportSize({ width: 1024, height: 768 });
   await expect(trail.getByRole('listitem')).toHaveText([
@@ -84,7 +86,8 @@ test('Add works with the keyboard and fits 320 px at 200% (UI-7, UI-16)', async 
   await accounts.addProfile(id, 'Kim');
   await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'daily' });
   await accounts.publishThisWeek(id);
-  await signIn(page, account, `/households/${id}/plan`);
+  await signIn(page, account, `/households/${id}`);
+  await page.goto(`/households/${id}/plan`);
   await page.setViewportSize({ width: 320, height: 640 });
   await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
   const main = page.getByRole('main');
