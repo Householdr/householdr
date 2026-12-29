@@ -281,7 +281,7 @@ test.describe('with a password and an authenticator app instead (ADR-0007 §2, A
       await page.getByRole('button', { name: 'Nederlands' }).click();
       await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
       await page.goto('/sign-up/household');
-      await page.getByRole('button', { name: 'Liever een wachtwoord' }).click();
+      await page.getByRole('button', { name: 'Liever een wachtwoord gebruiken' }).click();
       await expect(page.getByLabel('Kies een wachtwoord')).toBeFocused();
       await expectAccessible(page, 'a password instead, in Dutch');
       await expectFits(page);
