@@ -121,10 +121,31 @@ test('coming back from another page starts at the e-mail address, and stays ther
   await expect(page).toHaveURL('/sign-in');
   await addressOn(page).pressSequentially(account.email);
   await expect(addressOn(page)).toHaveValue(account.email);
+  await expect(addressOn(page)).toBeFocused();
   await expect(page.getByLabel('Password')).toHaveCount(0);
   await typeSignIn(page, account);
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL('/security');
+});
+
+test('after a reload at the password, the browser’s Back leads to the e-mail address', async ({
+  page,
+  context,
+  baseURL,
+  account,
+}) => {
+  await forceFlags(context, baseURL, { 'sign-in': true });
+  await page.goto('/sign-in');
+  await typeSignIn(page, account);
+  await page.reload();
+  await expect(page.getByLabel('Password')).toHaveCount(0);
+  await expect(addressOn(page)).toHaveValue('');
+  await typeSignIn(page, account);
+  await page.goBack();
+  await expect(page.getByLabel('Password')).toHaveCount(0);
+  await expect(addressOn(page)).toBeEditable();
+  await expect(addressOn(page)).toBeFocused();
+  await expect(addressOn(page)).toHaveValue(account.email);
 });
 
 test('going forward again is about the e-mail address that was tried', async ({
@@ -142,6 +163,7 @@ test('going forward again is about the e-mail address that was tried', async ({
   await expect(summary).toBeVisible();
   await page.goBack();
   await expect(summary).toHaveCount(0);
+  await expect(addressOn(page)).toBeFocused();
   await addressOn(page).fill(account.email);
   await page.goForward();
   await expect(summary).toBeVisible();

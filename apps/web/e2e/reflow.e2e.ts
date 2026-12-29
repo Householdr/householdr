@@ -28,6 +28,20 @@ const pages = ['/', '/account', '/security', '/notification-settings', '/how-it-
 /** A page whichever household, member or task it is of. */
 const kindOf = (path: string) => path.replaceAll(/[0-9a-f-]{36}/g, '…');
 
+/** What is on the page now, `name`, doesn't scroll sideways, and its links are easy to tap. */
+async function expectFits(page: Page, name: string) {
+  for (const size of ['100%', '200%']) {
+    const { scrollWidth, clientWidth } = await page.evaluate((fontSize) => {
+      for (const details of document.querySelectorAll('details')) details.open = true;
+      const root = document.documentElement;
+      root.style.fontSize = fontSize;
+      return { scrollWidth: root.scrollWidth, clientWidth: root.clientWidth };
+    }, size);
+    expect.soft(scrollWidth, `${name}, text at ${size}`).toBe(clientWidth);
+    expect.soft(await lowLinks(page), `${name}, links at ${size}`).toEqual([]);
+  }
+}
+
 /**
  * Opens every kind of page that `from` and the pages they link to lead to, once each, at 320 px and
  * in `locale`, where their links are easy to tap too, and returns which.
@@ -45,16 +59,7 @@ async function expectAllFit(page: Page, locale: string, from: string[]) {
     // Where a link by e-mail leads, once its token is out of the address.
     seen.add(kindOf(new URL(page.url()).pathname));
     await expect(page.locator('html')).toHaveAttribute('lang', locale);
-    for (const size of ['100%', '200%']) {
-      const { scrollWidth, clientWidth } = await page.evaluate((fontSize) => {
-        for (const details of document.querySelectorAll('details')) details.open = true;
-        const root = document.documentElement;
-        root.style.fontSize = fontSize;
-        return { scrollWidth: root.scrollWidth, clientWidth: root.clientWidth };
-      }, size);
-      expect.soft(scrollWidth, `${kindOf(path)}, text at ${size}`).toBe(clientWidth);
-      expect.soft(await lowLinks(page), `${kindOf(path)}, links at ${size}`).toEqual([]);
-    }
+    await expectFits(page, kindOf(path));
     const links = await page
       .locator('a[href^="/"]:not([download])')
       .evaluateAll((all) => all.map((link) => (link as HTMLAnchorElement).pathname));
@@ -154,5 +159,12 @@ for (const [language, locale] of [
       expect([...seen]).toContain(path);
     for (const path of ['/sign-in/device', '/forgot-password', '/recovery-code'])
       expect([...seen]).toContain(path);
+
+    // No link leads to the second step of signing in (ADR-0048).
+    await page.goto('/sign-in');
+    await page.getByRole('textbox').fill(account.email);
+    await page.keyboard.press('Enter');
+    await expect(page.locator('input[type=password]')).toBeFocused();
+    await expectFits(page, '/sign-in, the password');
   });
 }

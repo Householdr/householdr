@@ -25,8 +25,8 @@ declare global {
       menu?: boolean;
     }
     interface PageState {
-      /** The step of signing in that this entry of the browser's history is at (ADR-0048). */
-      signInStep?: 'email' | 'password';
+      /** The step of signing in that this entry of the browser's history is at, and of which visit. */
+      signIn?: { visit: number; step: 'email' | 'password' };
     }
   }
 }

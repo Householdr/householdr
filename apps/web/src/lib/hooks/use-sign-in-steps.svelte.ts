@@ -27,15 +27,20 @@ export function useSignInSteps<Given extends Answer>(answer: () => Given | null 
   /** An answer from before the last step, which says nothing about this one. */
   let old = $state.raw<Given | null>();
 
-  // A page that was reloaded, or came back, starts without the address.
-  const step = $derived(email ? (page.state.signInStep ?? first?.step ?? 'email') : 'email');
+  /**
+   * Tells the steps taken here from those the browser's history still has from before the page was
+   * reloaded, or left and come back to: it starts without the address then, so those are over.
+   */
+  const visit = Date.now();
+  const taken = $derived(page.state.signIn?.visit === visit ? page.state.signIn.step : null);
+  const step = $derived(taken ?? first?.step ?? 'email');
 
   async function go(next: Answer['step']) {
     moved = true;
     old = answer() ?? null;
     // The same page: only the browser's history gets another entry.
     const here = onTheWayBack(resolve('/sign-in'), page.url);
-    await goto(here, { state: { signInStep: next }, shallow: true });
+    await goto(here, { state: { signIn: { visit, step: next } }, shallow: true });
   }
 
   const toPassword: SubmitFunction = async ({ cancel, formData }) => {
