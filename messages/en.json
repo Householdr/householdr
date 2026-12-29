@@ -2254,6 +2254,7 @@
   "setup.optional": "You can leave this step as it is, and change it later.",
   "delete-former.page-title": "Delete a former member’s profile · {household} · Householdr",
   "delete-former.title": "Delete this former member’s profile",
+  "delete-former.one-of": "Delete this former member’s profile ({place} of {count})",
   "delete-former.intro": "Their name and everything else still on their profile is deleted. This can’t be undone.",
   "delete-former.history": "What they did and their balance stay in the household’s history without their name, as “Former member”, because the others’ balances depend on it.",
   "delete-former.history-alone": "What they did and their balance stay in the household’s history without their name, as “Former member”.",

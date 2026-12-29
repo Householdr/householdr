@@ -338,6 +338,9 @@
                     member: member.deletes,
                   })}
                   variant="outline"
+                  aria-label={data.former.length > 1
+                    ? m['delete-former.one-of']({ place: place + 1, count: data.former.length })
+                    : undefined}
                 >
                   {m['delete-former.title']()}
                 </Button>

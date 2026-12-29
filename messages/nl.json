@@ -2254,6 +2254,7 @@
   "setup.optional": "Je kunt deze stap laten zoals die is, en die later aanpassen.",
   "delete-former.page-title": "Het profiel van een voormalig lid verwijderen · {household} · Householdr",
   "delete-former.title": "Het profiel van dit voormalige lid verwijderen",
+  "delete-former.one-of": "Het profiel van dit voormalige lid verwijderen ({place} van {count})",
   "delete-former.intro": "De naam en al het andere dat nog op het profiel staat, worden gewist. Dat kun je niet ongedaan maken.",
   "delete-former.history": "Wat er gedaan is en het saldo blijven zonder naam in de geschiedenis van het huishouden, als “Voormalig lid”, omdat het saldo van de anderen ervan afhangt.",
   "delete-former.history-alone": "Wat er gedaan is en het saldo blijven zonder naam in de geschiedenis van het huishouden, als “Voormalig lid”.",

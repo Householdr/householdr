@@ -6558,6 +6558,10 @@
     "note": "Link at a former member's balance, and the heading and button of the page it leads to. Never a name.",
     "needsReview": ["nl"]
   },
+  "delete-former.one-of": {
+    "note": "Accessible name of the button delete-former.title where a list has several former members, so that a screen reader's list of buttons tells them apart: {place} is the row's place in that list of {count}. It starts with the same words as the button (WCAG 2.5.3), and says nothing about who it was.",
+    "needsReview": ["nl"]
+  },
   "delete-former.intro": {
     "note": "What deleting a former member's profile does.",
     "needsReview": ["nl"]
