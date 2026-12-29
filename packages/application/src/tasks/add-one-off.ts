@@ -47,10 +47,10 @@ type AddOneOffResult =
  * Adds a one-off task (ADR-0004 §4), by any member with an account, children included (ADR-0006
  * §3, clarification): on its one date, flexible within that date's week, or up to its deadline if
  * it has one, rolling over or lapsing as chosen (ADR-0002 §2, clarification). The activity log
- * names it (ADR-0018 §5, clarification). When its week has a plan already, a draft or published,
- * it is allocated into that plan on its own, without touching what is assigned there (ADR-0006
- * §3); otherwise the week's draft plans it. One that floats up to a deadline in a later week is
- * left to the drafts, which place it in a quiet week or the last one (ADR-0004 §4, clarification).
+ * names it (ADR-0018 §5, clarification). When the last week it can be in has a plan already, a draft
+ * or published, it is allocated into that plan on its own, without touching what is assigned there
+ * (ADR-0006 §3); otherwise the drafts still to come place it, in a quiet week or the last one
+ * (ADR-0004 §4, clarification).
  */
 export async function addOneOff(
   context: HouseholdContext,
@@ -84,29 +84,16 @@ export async function addOneOff(
       .returning({ id: tasks.id });
     if (!task) throw new Error('No task was written.');
     await logOneOff(tx, context, 'one-off.added', name);
-    const week = planWeek(date, calendar);
-    const [plan] = await tx
-      .select({
-        id: plans.id,
-        weekStart: plans.weekStart,
-        weekEnd: plans.weekEnd,
-        status: plans.status,
-      })
-      .from(plans)
-      .where(eq(plans.weekStart, week.start.toString()));
     const own = oneOffOccurrence(date, deadline, calendar);
-    const withinWeek =
-      Temporal.ZonedDateTime.compare(own.window.end, week.end.toZonedDateTime(calendar.timeZone)) <=
-      0;
     const span = windowDays(own.window);
     const days = {
       from: Temporal.PlainDate.compare(span.start, today) < 0 ? today : span.start,
       to: span.end.subtract({ days: 1 }),
     };
     const added = { ok: true as const, taskId: task.id, name, days };
-    if (!plan || !withinWeek) {
-      const comes = await comesLater(tx, planning, span, today);
-      return { ...added, place: comes ? { in: 'later' } : { in: 'none' } };
+    const plan = await lastPlan(tx, planning, span, today);
+    if (plan === 'to come' || plan === undefined) {
+      return { ...added, place: { in: plan ? 'later' : 'none' } };
     }
     const change = await allocateInto(
       tx,
@@ -117,7 +104,7 @@ export async function addOneOff(
     if (plan.status === 'draft') return { ...added, place: { in: 'later' } };
     if (!change) return { ...added, place: { in: 'published', member: null } };
     await notifyPlanChanged(tx, householdId, now, context.member.id, {
-      week: week.start,
+      week: Temporal.PlainDate.from(plan.weekStart),
       changes: [change],
     });
     const [member] = await tx
@@ -130,23 +117,39 @@ export async function addOneOff(
 }
 
 /**
- * Whether a draft still to be made plans a one-off that can be done on the days `span`: that of the
- * last week it can be in, at the latest (ADR-0004 §4, clarification), unless the household is away
- * for all of them (ADR-0005 §5, clarification).
+ * The plan of the last week a one-off that can be done on the days `span` can be in, as that is where
+ * it goes at the latest (ADR-0004 §4, clarification): the one made already, or one still to come.
+ * A week the household is away for entirely gets none, so the week before it is the last. There is
+ * none either if the household is away for all of `span` (ADR-0005 §5, clarification).
  */
-async function comesLater(
+async function lastPlan(
   tx: Transaction,
   { calendar, firstWeek }: Planning,
   span: PlanWeek,
   today: Temporal.PlainDate,
 ) {
-  const last = planWeek(span.end.subtract({ days: 1 }), calendar);
-  if (!firstWeek || Temporal.PlainDate.compare(last.start, firstWeek) < 0) return false;
-  if (Temporal.PlainDate.compare(last.start, today) <= 0) return false;
-  const [made] = await tx
-    .select({ id: plans.id })
-    .from(plans)
-    .where(eq(plans.weekStart, last.start.toString()));
-  if (made) return false;
-  return !awayThroughout(span, await awayIn(tx, span, await onlyMemberOf(tx)));
+  const only = await onlyMemberOf(tx);
+  let { end } = span;
+  while (Temporal.PlainDate.compare(end, span.start) > 0) {
+    const week = planWeek(end.subtract({ days: 1 }), calendar);
+    const [made] = await tx
+      .select({
+        id: plans.id,
+        weekStart: plans.weekStart,
+        weekEnd: plans.weekEnd,
+        status: plans.status,
+      })
+      .from(plans)
+      .where(eq(plans.weekStart, week.start.toString()));
+    if (made) return made;
+    if (!firstWeek || Temporal.PlainDate.compare(week.start, firstWeek) < 0) return undefined;
+    if (
+      Temporal.PlainDate.compare(week.start, today) > 0 &&
+      !awayThroughout(week, await awayIn(tx, week, only))
+    ) {
+      return awayThroughout(span, await awayIn(tx, span, only)) ? undefined : 'to come';
+    }
+    end = week.start;
+  }
+  return undefined;
 }

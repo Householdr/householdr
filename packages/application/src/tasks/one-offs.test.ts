@@ -1,4 +1,4 @@
-import { activityLog, assignments, tasks, type Database } from '@householdr/db';
+import { activityLog, assignments, notifications, tasks, type Database } from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
 import { eq, inArray, isNotNull } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -691,5 +691,64 @@ describe('a one-off added once its week has a plan (ADR-0006 §3)', () => {
     // One whose deadline is in its own week is this week's.
     await added(h.adult, { ...shelf, name: 'Post the parcel', deadline: '2026-10-16' });
     expect((await given(h))?.filter((row) => row.startsWith('Post the parcel'))).toHaveLength(1);
+  });
+
+  const week2 = '2026-10-19';
+  /** One that can wait until Tuesday of next week. */
+  const waits = { ...shelf, deadline: '2026-10-20' };
+  const shelfIn = async (h: PlannedHousehold, week: string) =>
+    (await h.plan(week))?.rows.filter((row) => row.task === 'Fix the shelf') ?? [];
+
+  it('is allocated into the plan of its last week, once that is made, on its own (ADR-0004 §4)', async () => {
+    for (const status of ['draft', 'published']) {
+      const h = await published();
+      await h.absent(h.alex, week2, '2026-10-25');
+      await draftPlan(h.scheduler, { week: week2 });
+      if (status === 'published') await publishPlan(h.scheduler, { week: week2 });
+      const before = (await h.plan(week2))?.rows;
+      const result = await addOneOff(h.adult, waits);
+      expect(result).toMatchObject({
+        place: status === 'draft' ? { in: 'later' } : { in: 'published', member: { id: h.robin } },
+      });
+      expect(await shelfIn(h, week1)).toEqual([]);
+      expect(await shelfIn(h, week2)).toMatchObject([{ date: '2026-10-14', member: 'Robin' }]);
+      const after = (await h.plan(week2))?.rows;
+      expect(after?.filter((row) => row.task !== 'Fix the shelf')).toEqual(before);
+      // Whoever has it in a published plan hears of it, about that week.
+      expect(
+        await h.inIt((tx) =>
+          tx
+            .select({ member: notifications.memberId, week: notifications.week })
+            .from(notifications)
+            .where(eq(notifications.kind, 'plan.changed')),
+        ),
+      ).toEqual(status === 'draft' ? [] : [{ member: h.robin, week: week2 }]);
+      // Its own window is stored: up to the end of its deadline.
+      expect((await h.occurrences()).find((o) => o.task === 'Fix the shelf')).toMatchObject({
+        windowEnd: new Date('2026-10-20T22:00:00Z'),
+      });
+    }
+  });
+
+  it('goes to who can do it in that week, or stays there with nobody', async () => {
+    const h = await published();
+    // Everyone is here this week.
+    await h.absent(h.alex, week2, '2026-10-25');
+    await draftPlan(h.scheduler, { week: week2 });
+    await publishPlan(h.scheduler, { week: week2 });
+    await added(h.adult, waits);
+    expect(await shelfIn(h, week2)).toMatchObject([{ member: 'Robin' }]);
+    await h.absent(h.robin, week2, '2026-10-25');
+    await added(h.adult, waits);
+    const members = (await shelfIn(h, week2)).map(({ member }) => member);
+    expect(new Set(members)).toEqual(new Set(['Robin', null]));
+  });
+
+  it('is in this week’s plan if the household is away for every week after it (ADR-0005 §5)', async () => {
+    const h = await published();
+    await h.away(week2, '2026-10-25');
+    const result = await addOneOff(h.adult, { ...waits, onMiss: 'lapse' });
+    expect(result).toMatchObject({ place: { in: 'published' } });
+    expect(await shelfIn(h, week1)).toHaveLength(1);
   });
 });

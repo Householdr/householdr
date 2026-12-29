@@ -190,6 +190,7 @@ export {
   averageWeeklyMinutes,
   awayThroughout,
   goneDays,
+  clip,
   occurrenceId,
   weekOccurrences,
   windowDays,
