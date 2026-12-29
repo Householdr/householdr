@@ -9,6 +9,7 @@ import {
   signIn,
   signInWithForm,
   test,
+  typeSignIn,
   withAuthenticator,
 } from './fixtures';
 import { forgetMail, mailTo, resetLink } from './mail';
@@ -67,8 +68,7 @@ async function signOut(page: Page) {
 /** The sign-in page's password step, which goes on to the code step for two-factor. */
 async function password(page: Page, { email, password }: { email: string; password: string }) {
   await page.goto('/sign-in');
-  await page.getByLabel('E-mail address').fill(email);
-  await page.getByLabel('Password').fill(password);
+  await typeSignIn(page, { email, password });
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL('/sign-in/two-factor');
 }
@@ -280,8 +280,7 @@ for (const javaScriptEnabled of [true, false]) {
       const fromLink = async () => {
         await page.goto('/approve-device/ABCD-EFGH');
         await expect(page).toHaveURL('/sign-in?next=approve-device');
-        await page.getByLabel('E-mail address').fill(account.email);
-        await page.getByLabel('Password').fill(account.password);
+        await typeSignIn(page, account);
         await signInButton.click();
         await expect(page).toHaveURL('/sign-in/two-factor?next=approve-device');
       };

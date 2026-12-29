@@ -1,5 +1,12 @@
 import { text } from 'node:stream/consumers';
-import { expect, expectAccessible, forceFlags, test, withAuthenticator } from './fixtures';
+import {
+  expect,
+  expectAccessible,
+  forceFlags,
+  test,
+  typeSignIn,
+  withAuthenticator,
+} from './fixtures';
 import { privacyUrl, termsUrl } from './global-setup';
 import { subjectsTo } from './mail';
 import { create, fillIn, household, openSignUpLink, passRecoveryCodes } from './sign-up';
@@ -274,8 +281,7 @@ test.describe('with a password and an authenticator app instead (ADR-0007 §2, A
       // Signed out, the password asks for a code from the app.
       await page.getByRole('contentinfo').getByRole('button', { name: 'Sign out' }).click();
       await expect(page).toHaveURL('/sign-in');
-      await page.getByLabel('E-mail address').fill(email);
-      await page.getByLabel('Password').fill(password);
+      await typeSignIn(page, { email, password });
       await page.getByRole('button', { name: 'Sign in', exact: true }).click();
       await expect(page).toHaveURL('/sign-in/two-factor');
     });

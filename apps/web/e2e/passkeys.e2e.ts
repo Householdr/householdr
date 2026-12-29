@@ -7,6 +7,7 @@ import {
   forceFlags,
   signInWithForm,
   test,
+  typeSignIn,
   withAuthenticator,
 } from './fixtures';
 import { forgetMail, mailTo } from './mail';
@@ -168,8 +169,7 @@ test('says when a passkey doesn’t sign in, and keeps the password', async ({
   await expect(summary).toHaveText(/An older passkey on your device may no longer work\./);
   await expect(summary).toBeFocused();
   await expectAccessible(page, 'passkey refused');
-  await page.getByLabel('E-mail address').fill(account.email);
-  await page.getByLabel('Password').fill(account.password);
+  await typeSignIn(page, account);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL('/security');
 });

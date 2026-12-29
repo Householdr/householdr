@@ -24,6 +24,10 @@ declare global {
       /** Whether a household's pages have a menu (ADR-0011 §2, clarification). */
       menu?: boolean;
     }
+    interface PageState {
+      /** The step of signing in that this entry of the browser's history is at (ADR-0048). */
+      signInStep?: 'email' | 'password';
+    }
   }
 }
 

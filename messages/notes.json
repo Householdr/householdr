@@ -38,8 +38,8 @@
     "note": "Button that signs in with a passkey, shown first where the browser supports passkeys (ADR-0011 §6).",
     "needsReview": ["nl"]
   },
-  "sign-in.or-password": {
-    "note": "Leads from the passkey button to the e-mail and password form below it.",
+  "sign-in.or-email": {
+    "note": "Between the passkey button and the e-mail field on the sign-in page; the password comes at the next step.",
     "needsReview": ["nl"]
   },
   "sign-in.passkey-failed": {
@@ -8980,6 +8980,18 @@
   },
   "way-in.later": {
     "note": "When creating an account with a password was tried too often from one link.",
+    "needsReview": ["nl"]
+  },
+  "sign-in.continue": {
+    "note": "The button of the sign-in page's first step, after the e-mail address.",
+    "needsReview": ["nl"]
+  },
+  "sign-in.change": {
+    "note": "Button next to the e-mail address at the sign-in page's password step; goes back to the address. Screen readers get sign-in.change-email instead.",
+    "needsReview": ["nl"]
+  },
+  "sign-in.change-email": {
+    "note": "What screen readers say for sign-in.change. Keep the word of that button in it.",
     "needsReview": ["nl"]
   }
 }
