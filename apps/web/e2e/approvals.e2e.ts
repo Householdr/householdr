@@ -212,7 +212,7 @@ test('open pages follow an approval: the child’s plan and another head’s lis
     if (!isMobile) await waiting.filter({ hasText: 'Laundry' }).getByRole('button').first().hover();
     await other.getByRole('button', { name: /^Approve: Dishes, / }).click();
     await expect(other.getByRole('status')).toHaveText('Approved. It counts now.');
-    await expect(own(child, 'Dishes')).not.toContainText('This counts once a head approves it.');
+    await expect(child.getByText('This counts once a head approves it.')).toHaveCount(1);
     await expect(own(child, 'Laundry')).toContainText('This counts once a head approves it.');
     if (!isMobile) {
       await expect(page.getByRole('button', { name: 'Load again' })).toBeVisible();
