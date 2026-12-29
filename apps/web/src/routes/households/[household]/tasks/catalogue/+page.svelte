@@ -21,6 +21,20 @@
     () => data.locale,
     () => tasks,
   );
+  /** What explains the questions and the tasks: alone, about their own home (ADR-0036 §2). */
+  const intros = $derived.by(() => {
+    if (data.choosing) {
+      return data.alone
+        ? {
+            home: m['home.intro-choosing-alone'](),
+            chores: m['catalogue.intro-choosing-alone'](),
+          }
+        : { home: m['home.intro-choosing'](), chores: m['catalogue.intro-choosing']() };
+    }
+    return data.alone
+      ? { home: m['home.intro-alone'](), chores: m['catalogue.intro-alone']() }
+      : { home: m['home.intro'](), chores: m['catalogue.intro']() };
+  });
   /** Step 3 until the questions are answered or skipped, which the address says (ADR-0007 §2). */
   const step = $derived(data.answered ? 4 : 3);
   /** The page with the questions skipped: answered as they stand, which leads to the tasks. */
@@ -63,8 +77,8 @@
     <!-- Step 3, which can be skipped, and is asked again when adding tasks later (ADR-0007 §2). -->
     <section aria-labelledby="home" class="flex flex-col gap-4">
       <h2 id="home" class="text-lg font-semibold">{m['home.questions-title']()}</h2>
-      <p>{data.choosing ? m['home.intro-choosing']() : m['home.intro']()}</p>
-      <HomeQuestions home={data.home} show="#choices" />
+      <p>{intros.home}</p>
+      <HomeQuestions home={data.home} alone={data.alone} show="#choices" />
       {#if data.setup && data.choosing && step === 3}
         <a
           href={skipped}
@@ -80,7 +94,7 @@
     <h2 id="choices" tabindex="-1" class="scroll-mt-4 text-lg font-semibold">
       {m['catalogue.choices']()}
     </h2>
-    <p>{data.choosing ? m['catalogue.intro-choosing']() : m['catalogue.intro']()}</p>
+    <p>{intros.chores}</p>
     {#if !data.choosing}
       <p class="text-sm text-muted-foreground">{m['catalogue.left-out']()}</p>
     {/if}

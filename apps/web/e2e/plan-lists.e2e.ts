@@ -318,3 +318,21 @@ test('printed, the plan shows everyone’s tasks', async ({ page, accounts, acco
   for (const task of await alexs.all()) await expect(task).toBeVisible();
   await expect(alexs.first().getByText('Someone else?')).toBeHidden();
 });
+
+test('someone who joined during the week reads that the next plan is their first (ADR-0005 §4)', async ({
+  page,
+  accounts,
+  account,
+}, testInfo) => {
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
+  await accounts.publishThisWeek(id);
+  const alex = { email: `${testInfo.testId}-alex@example.org`, password: account.password };
+  await accounts.add(alex);
+  await accounts.addMember(alex.email, id, 'Alex');
+  await signIn(page, alex, `/households/${id}`);
+  await page.goto(`/households/${id}/plan`);
+  await expect(thisWeek(page).getByRole('region', { name: 'Alex (you)' })).toContainText(
+    'Nothing this week. You join in from the next plan that’s made.',
+  );
+});

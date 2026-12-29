@@ -168,6 +168,7 @@ describe('a household’s plan page (ADR-0006 §2)', () => {
         ],
         unassigned: [],
         joinedSince: [],
+        youJoinedSince: false,
         alsoDone: [],
       },
       mayPublish: true,

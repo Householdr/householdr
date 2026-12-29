@@ -41,7 +41,9 @@
   <p>
     {data.alone ? m['household-deletion.intro-alone']() : m['household-deletion.intro']()}
   </p>
-  <p>{m['household-deletion.after']()}</p>
+  <p>
+    {data.alone ? m['household-deletion.after-alone']() : m['household-deletion.after']()}
+  </p>
   <p class="font-medium wrap-break-word">{deletion.when}</p>
 
   {#if !data.agreed}

@@ -33,9 +33,14 @@
 
   <!-- The last adult with an account is warned that leaving closes the household (ADR-0018 §2). -->
   {#if leave.closes}
-    <p class="font-medium">{m['leave.last-adult']()}</p>
+    <p class="font-medium">
+      {data.alone ? m['leave.last-adult-alone']() : m['leave.last-adult']()}
+    </p>
   {/if}
-  <p>{leave.intro}</p>
+  <!-- Alone, there is nobody to tell (ADR-0036 §2). -->
+  {#if !(data.alone && leave.closes)}
+    <p>{leave.intro}</p>
+  {/if}
   <!-- Neither holds once the household is closed: no one is left to take work over or invite. -->
   {#if !leave.closes && !leave.agreed}
     <p>{m['leave.history']()}</p>

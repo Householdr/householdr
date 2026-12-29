@@ -66,7 +66,9 @@ export function sentence(about: NotificationAbout, culture: string, most = Infin
     case 'plan.drafted':
       return m['notifications.plan-drafted']({ days: days(about.week) }, say);
     case 'plan.published':
-      return m['notifications.plan-published']({ days: days(about.week) }, say);
+      return about.alone
+        ? m['notifications.plan-published-alone']({ days: days(about.week) }, say)
+        : m['notifications.plan-published']({ days: days(about.week) }, say);
     case 'plan.changed':
       // It may count tasks of two weeks, so it names neither (§4, clarification).
       return m['notifications.plan-changed']({ count: about.count }, say);

@@ -242,6 +242,37 @@ test('someone alone plans time away in one list, with the household’s from bef
   await expect(page.getByRole('list', { name: 'The whole household' })).toHaveCount(0);
 });
 
+test('someone alone reads nothing of others when setting up or leaving (§2)', async ({
+  page,
+  accounts,
+  account,
+}) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await signIn(page, account, `/households/${id}`);
+  await expect(page.getByText('If you live alone, just continue.')).toBeVisible();
+  const stepDown = page.getByRole('link', { name: 'Step down as head' });
+  const leave = page.getByRole('link', { name: 'Leave the household' });
+  await expect(leave).toBeVisible();
+  await expect(stepDown).toHaveCount(0);
+
+  await leave.click();
+  await expect(
+    page.getByText('You’re the only member of this household, so leaving closes it'),
+  ).toBeVisible();
+  await expect(page.getByRole('main')).not.toContainText(/other members|only adult/);
+  await expectFits(page);
+  await expectAccessible(page, 'leaving, alone');
+
+  // With someone else, it is said as in any household (§5).
+  await accounts.addProfile(id, 'Kim');
+  await page.reload();
+  await expect(page.getByText('You’re the only adult with an account')).toBeVisible();
+  await page.getByRole('link', { name: 'Back to the household' }).click();
+  await expect(stepDown).toBeVisible();
+  await expect(page.getByText('If you live alone')).toHaveCount(0);
+});
+
 test('someone alone plans time away without two factors too (§2, TEST-4)', async ({
   page,
   accounts,
@@ -253,6 +284,8 @@ test('someone alone plans time away without two factors too (§2, TEST-4)', asyn
   await planAway(page, 'Plan days away', 10, 12);
   await page.getByRole('button', { name: 'Remove' }).click();
   await expect(page.getByText('No days away planned.')).toBeVisible();
+  await page.getByRole('link', { name: 'Back to the household' }).click();
+  await expect(page).toHaveURL(`/households/${id}`);
 });
 
 test('someone alone reads nothing of others when deleting the household or sorting areas (§2)', async ({
@@ -266,7 +299,10 @@ test('someone alone reads nothing of others when deleting the household or sorti
   await page.goto(`/households/${id}/delete`);
   await expect(page.getByRole('button', { name: 'Delete the household' })).toBeVisible();
   await expect(page.getByText('Your own account stays.')).toBeVisible();
-  await expect(page.getByRole('main')).not.toContainText(/every member|other heads|Other members/);
+  await expect(page.getByText('For 14 days after that, you can restore it')).toBeVisible();
+  await expect(page.getByRole('main')).not.toContainText(
+    /every member|its heads|other heads|Other members/,
+  );
   await expectAccessible(page, 'deleting the household, alone');
   await page.goto(`/households/${id}/tasks/areas`);
   await expect(page.getByText('Areas group the tasks')).toBeVisible();

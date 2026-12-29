@@ -167,6 +167,11 @@ export interface WeekPlan {
    */
   joinedSince: { id: string; name: string }[];
   /**
+   * Whether the member viewing joined after it was drafted, once it is published: their first plan
+   * is the next one made (ADR-0005 §4).
+   */
+  youJoinedSince: boolean;
+  /**
    * What was done in this week without being in its plan, a task of a later week done ahead or
    * extra work, the latest day first (ADR-0002 §4, clarification).
    */
@@ -489,6 +494,8 @@ export async function viewPlan(context: HouseholdContext): Promise<ViewPlanResul
                 .filter((person) => person.leftAt === null && person.joinedAt > plan.draftedAt)
                 .map(({ id, name }) => ({ id, name }))
             : [],
+        youJoinedSince:
+          plan.status === 'published' && personOf(context.member.id).joinedAt > plan.draftedAt,
         alsoDone:
           plan !== thisWeeks
             ? []
