@@ -214,6 +214,10 @@ export interface ShownItem {
   } | null;
   /** Whether it is the reader's own. */
   mine: boolean;
+  /** Whether it is, and someone else marked it done, which then stands where who did it would. */
+  loggedByOther: boolean;
+  /** Whether it is done, or open again, by the reader's last form. */
+  byReader: boolean;
   /** Whether it is open to begin with: the last form marked it done there, and undoing it is there. */
   startsOpen: boolean;
   /** Whether the reader may move it, also while it is marked done and so isn't offered to be. */
@@ -611,6 +615,11 @@ export function usePlan(
               }
             : null,
         mine: own,
+        loggedByOther:
+          own && Boolean(row.completion?.loggedBy) && row.completion?.loggedBy?.id !== you,
+        byReader:
+          last?.occurrence === row.occurrence &&
+          Boolean(row.completion ? last.completed : last.undone),
         startsOpen: !check && last?.completed === true && last.occurrence === row.occurrence,
         mayMove: row.move !== null,
         // Marked done, sent or not, it isn't offered to anyone else, so sending it folds nothing away.

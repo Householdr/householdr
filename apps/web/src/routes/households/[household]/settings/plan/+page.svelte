@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Card from '#lib/components/Card.svelte';
+  import PageHeader from '#lib/components/PageHeader.svelte';
   import { resolve } from '$app/paths';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
@@ -8,6 +10,7 @@
   import { enhance } from '#lib/enhance.js';
   import { usePlanSettings } from '#lib/hooks/use-plan-settings.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
+  import { sectionLink } from '#lib/sections.js';
   import type { PageProps } from './$types';
 
   let { data, form, params }: PageProps = $props();
@@ -22,8 +25,18 @@
   <title>{m['plan-settings.page-title']()}</title>
 </svelte:head>
 
-<main class="mx-auto flex w-full max-w-sm flex-col gap-6 px-4 py-12">
-  <h1 class="text-2xl font-semibold">{m['plan-settings.title']()}</h1>
+<main class="page">
+  <PageHeader
+    title={m['plan-settings.title']()}
+    trail={[
+      sectionLink('household', params.household),
+      {
+        href: resolve('/households/[household]/settings', { household: params.household }),
+        text: m['settings.title'](),
+      },
+    ]}
+    status={form?.saved ? m['settings.saved']() : ''}
+  />
 
   <!-- A new summary for every attempt, so it takes the focus again. -->
   {#key form}
@@ -59,55 +72,48 @@
     {/if}
   {/key}
 
-  <p role="status" class="empty:hidden">{form?.saved ? m['settings.saved']() : ''}</p>
-
-  <!-- Not reset once saved: it would lose the values that stayed the same. -->
-  <form
-    method="POST"
-    action="?/save"
-    use:enhance={() =>
-      ({ update }) =>
-        update({ reset: false })}
-    class="flex flex-col gap-4"
-  >
-    <input type="hidden" name="version" value={values.version} />
-    {#if settings.fixedDay}
-      <p>{settings.fixedDay}</p>
-    {/if}
-    {#each settings.choices as { field, label, options, problem, hint } (field)}
-      {@const isRefused = refused.some((choice) => choice.field === field)}
-      <div class="flex flex-col gap-2">
-        <Label for={field}>{label}</Label>
-        <NativeSelect
-          id={field}
-          name={field}
-          required
-          value={String(values[field] ?? '')}
-          aria-invalid={isRefused || undefined}
-          aria-describedby={[hint && `${field}-hint`, isRefused && `${field}-problem`]
-            .filter(Boolean)
-            .join(' ') || undefined}
-        >
-          {#each options as option (option.value)}
-            <NativeSelectOption value={option.value}>{option.words}</NativeSelectOption>
-          {/each}
-        </NativeSelect>
-        {#if hint}
-          <p id="{field}-hint" class="text-sm text-muted-foreground">{hint}</p>
-        {/if}
-        <FieldProblem id="{field}-problem" problem={isRefused ? problem : undefined} />
-      </div>
-    {/each}
-    <p class="text-sm text-muted-foreground">
-      {data.alone ? m['settings.logged-alone']() : m['settings.logged']()}
-    </p>
-    <Button type="submit" class="w-full">{m['settings.save']()}</Button>
-  </form>
-
-  <a
-    href={resolve('/households/[household]/settings', params)}
-    class="flex min-h-11 items-center self-start underline underline-offset-4"
-  >
-    {m['plan-settings.back']()}
-  </a>
+  <Card>
+    <!-- Not reset once saved: it would lose the values that stayed the same. -->
+    <form
+      method="POST"
+      action="?/save"
+      use:enhance={() =>
+        ({ update }) =>
+          update({ reset: false })}
+      class="flex flex-col gap-4"
+    >
+      <input type="hidden" name="version" value={values.version} />
+      {#if settings.fixedDay}
+        <p>{settings.fixedDay}</p>
+      {/if}
+      {#each settings.choices as { field, label, options, problem, hint } (field)}
+        {@const isRefused = refused.some((choice) => choice.field === field)}
+        <div class="flex flex-col gap-2">
+          <Label for={field}>{label}</Label>
+          <NativeSelect
+            id={field}
+            name={field}
+            required
+            value={String(values[field] ?? '')}
+            aria-invalid={isRefused || undefined}
+            aria-describedby={[hint && `${field}-hint`, isRefused && `${field}-problem`]
+              .filter(Boolean)
+              .join(' ') || undefined}
+          >
+            {#each options as option (option.value)}
+              <NativeSelectOption value={option.value}>{option.words}</NativeSelectOption>
+            {/each}
+          </NativeSelect>
+          {#if hint}
+            <p id="{field}-hint" class="text-sm text-muted-foreground">{hint}</p>
+          {/if}
+          <FieldProblem id="{field}-problem" problem={isRefused ? problem : undefined} />
+        </div>
+      {/each}
+      <p class="text-sm text-muted-foreground">
+        {data.alone ? m['settings.logged-alone']() : m['settings.logged']()}
+      </p>
+      <Button type="submit" class="wide-on-phone">{m['settings.save']()}</Button>
+    </form>
+  </Card>
 </main>

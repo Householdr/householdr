@@ -4,15 +4,18 @@ import { page } from '$app/state';
 import { tick } from 'svelte';
 import { completionsSaid, weekTurned } from '#lib/completions-said.js';
 import { keepEntered } from '#lib/entered.js';
-import { keepPlace, letRowGo } from '#lib/keep-place.js';
+import { loadLost } from '#lib/keep-open-page.js';
 import { m } from '#lib/paraglide/messages.js';
 import type { ChangeType } from '@householdr/application';
 
 /**
- * How long a hidden page keeps its stream, one that was refused waits, and the pages open at midnight
- * take to load again between them, in milliseconds.
+ * How long a hidden page keeps its stream, one that was refused waits, as does a load that was lost
+ * again, and the pages open at midnight take to load again between them, in milliseconds.
  */
 const minute = 60_000;
+
+/** How soon a load that was lost is tried again the first time, in milliseconds. */
+const soon = 3000;
 
 /** How soon to look again whether a page that is in use is free, in milliseconds. */
 const lookAgain = 1000;
@@ -84,8 +87,8 @@ async function refusal(url: string): Promise<'gone' | 'off' | 'busy'> {
  * the page shows, by its data's `live`, or the household's day turned, by its `nextDayIn`. It waits
  * while a form is being filled in, is on its way or didn't go through, a choice is open, a task
  * marked done still waits to be sent, a finger or button is down, something is dragged, or the
- * pointer is on a list that may get another order; `waiting` then says so. It never moves the focus,
- * nor what the reader looks at (`keepPlace`). `said` tells what others changed, for the live region.
+ * pointer is on a list that may get another order; `waiting` then says so. It never moves the focus
+ * or the scroll position. `said` tells what others changed, for the live region.
  */
 export function useLiveUpdates(household: () => string) {
   let waiting = $state(false);
@@ -120,17 +123,6 @@ export function useLiveUpdates(household: () => string) {
     sent = undefined;
   });
 
-  /** Whether the page loads again now, and what then puts its rows back where they were. */
-  let following = false;
-  let putBackPlace: (() => void) | undefined;
-  // Once what it loaded is there, just before the page shows it: the reader may scroll until then.
-  let shows: unknown;
-  $effect.pre(() => {
-    const isNew = page.data !== shows;
-    shows = page.data;
-    if (isNew && following) putBackPlace ??= keepPlace();
-  });
-
   /** Has the open page load again, as another day began in the household. */
   let dayTurned = () => {};
 
@@ -144,6 +136,10 @@ export function useLiveUpdates(household: () => string) {
     /** Whether the server answered that the reader may no longer open the page. */
     let gone = false;
     let hiddenAt = 0;
+    /** Until when a page whose last load was lost waits, unless it hears from the server first. */
+    let lostUntil = 0;
+    /** How many loads were lost since the last one that came through. */
+    let lost = 0;
     let reconnecting: ReturnType<typeof setTimeout> | undefined;
     let closing: ReturnType<typeof setTimeout> | undefined;
     let looking: ReturnType<typeof setTimeout> | undefined;
@@ -170,8 +166,8 @@ export function useLiveUpdates(household: () => string) {
     /**
      * Whether the page just heard from the server. Without that it stays as it is, as `refreshAll`
      * puts an error in its place when it fails; the stream loads everything again once it is back.
-     * A server that keeps the stream open but can't load the page, or a connection lost during a load,
-     * still ends on an error page, as going to any page would.
+     * It stays as well when the connection goes during a load (`keepOpenPage`). A server that keeps the
+     * stream open but can't load the page still ends on an error page, as going to any page would.
      */
     const inTouch = () => navigator.onLine && (gone || source?.readyState === EventSource.OPEN);
 
@@ -181,17 +177,17 @@ export function useLiveUpdates(household: () => string) {
       said = '';
       const during = keepEntered();
       entered = during;
-      following = true;
-      try {
-        await refreshAll();
-        await tick();
-      } finally {
-        following = false;
-        putBackPlace?.();
-        putBackPlace = undefined;
-      }
+      const lostBefore = lost;
+      await refreshAll();
+      await tick();
       // The reader went to another page meanwhile, which has nothing to put back or to say.
       if (entered !== during) return;
+      if (lost > lostBefore) {
+        // The page is as it was, so what is worth saying is said once a load came through.
+        changed({ reorders: true, others: true, own: true, said: worth });
+        return;
+      }
+      lost = 0;
       during.putBack();
       keepFocus(path);
       // Of a plan, only that it changed: never what moved, why, or whose doing it was.
@@ -203,7 +199,7 @@ export function useLiveUpdates(household: () => string) {
       clearTimeout(looking);
       // A load may end after its page was left.
       if (!changes || loading || listening.signal.aborted) return;
-      if (!inTouch() || inUse(changes)) {
+      if (!inTouch() || Date.now() < lostUntil || inUse(changes)) {
         looking = setTimeout(() => {
           // Their own change needs no word, except in a form: they may have made it elsewhere.
           waiting =
@@ -249,6 +245,7 @@ export function useLiveUpdates(household: () => string) {
     };
 
     const hear = ({ type, data }: MessageEvent<string>) => {
+      lostUntil = 0;
       if (!page.data.live?.includes(type as ChangeType)) return;
       const others = data !== 'yours';
       changed({
@@ -282,6 +279,7 @@ export function useLiveUpdates(household: () => string) {
       gone = false;
       source = new EventSource(url);
       source.onopen = () => {
+        lostUntil = 0;
         // Whatever was announced while there was no stream is lost, so everything loads again (§3).
         // So it does the first time, for the moment since the page itself loaded: nobody is using
         // that page yet, so it holds nothing back for that but a form.
@@ -317,6 +315,14 @@ export function useLiveUpdates(household: () => string) {
         connect();
       }
     });
+    // A load that found no connection, whoever asked for it, left the page as it was. While the browser
+    // still thinks there is one, trying again at once would only fail again.
+    listen(loadLost, () => {
+      lost += 1;
+      if (inTouch()) lostUntil = Date.now() + (lost === 1 ? soon : minute);
+      const unheard = { completion: false, plan: false };
+      changed({ reorders: true, others: true, own: true, said: unheard });
+    });
     listen('input', ({ target }) => {
       entered.note(target);
       const form = target instanceof Element ? target.closest('form') : null;
@@ -329,9 +335,6 @@ export function useLiveUpdates(household: () => string) {
     listen('reset', ({ target }) => {
       edited = edited.filter((form) => form !== target);
       entered.forget(target);
-    });
-    listen('toggle', ({ target }) => {
-      letRowGo(target);
     });
     listen('pointerdown', () => (pressed = true));
     for (const type of ['pointerup', 'pointercancel']) {

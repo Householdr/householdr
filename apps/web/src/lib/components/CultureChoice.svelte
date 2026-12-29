@@ -12,8 +12,6 @@
     culture: Culture;
     /** The version the choice is made from (ADR-0019 §5). */
     version: number;
-    /** Whether the page came anew after saving one. */
-    saved: boolean;
     /** What wasn't saved, and, when another device changed it first, what it is now. */
     refused:
       | { language: string | undefined; country: string | undefined; now: Culture | null }
@@ -21,8 +19,8 @@
     /** The locale names are written in: the page's language, the account's conventions. */
     locale: string;
   }
-  // The language and the country someone reads the app in, on their account page (ADR-0016 §2).
-  let { culture, version, saved, refused, locale }: Props = $props();
+  // The language and the country someone reads the app in (ADR-0016 §2).
+  let { culture, version, refused, locale }: Props = $props();
   const choice = useCultureChoice(() => locale);
   const shown = $derived({
     language: refused?.language ?? culture.language ?? 'en',
@@ -30,8 +28,7 @@
   });
 </script>
 
-<Card as="section" aria-labelledby="culture-title">
-  <h2 id="culture-title" class="text-lg font-semibold">{m['language.title']()}</h2>
+<Card>
   {#if refused}
     <ErrorSummary
       heading={m['account.language-failed']()}
@@ -42,9 +39,8 @@
       <p class="rounded-lg bg-muted p-4 wrap-break-word">{choice.said(refused.now)}</p>
     {/if}
   {/if}
-  <p role="status" class="empty:hidden">{saved ? m['account.language-saved']() : ''}</p>
   <!-- Sent as a whole page, which comes back in the language chosen. -->
-  <form method="POST" action="?/culture" class="flex flex-col gap-4">
+  <form method="POST" class="flex flex-col gap-4">
     <input type="hidden" name="version" value={version} />
     <div class="flex flex-col gap-2">
       <Label for="language">{m['household-setup.your-language']()}</Label>
@@ -81,6 +77,6 @@
         {m['account.country-hint']()}
       </p>
     </div>
-    <Button type="submit">{m['account.save-language']()}</Button>
+    <Button type="submit" class="wide-on-phone">{m['account.save-language']()}</Button>
   </form>
 </Card>

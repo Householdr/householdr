@@ -1,4 +1,4 @@
-import { addOn, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { addOn, expect, expectAccessible, forceFlags, signIn, stepUp, test } from './fixtures';
 
 // Work that no plan had (ADR-0002 §4, clarification): logged from the plan, on a page of its own, and
 // taken back from this week's plan.
@@ -46,7 +46,7 @@ for (const javaScriptEnabled of [true, false]) {
       await log.click();
       await expect(page.getByRole('status')).toHaveText(/^It’s logged\./);
 
-      await page.getByRole('link', { name: 'Back to the plan' }).click();
+      await stepUp(page, 'Plan');
       const week = page.getByRole('region', { name: /^This week: / });
       const also = week.getByRole('region', { name: 'Also done' });
       // The latest first.

@@ -7,6 +7,8 @@
 
   interface Props {
     title: string;
+    /** The title's, for a list that has it as its name. */
+    id?: string;
     /** The pages above this one: none for the four of the menu, or a page that goes step by step. */
     trail?: readonly Crumb[];
     /** What introduces the page, in one sentence at most. */
@@ -19,7 +21,7 @@
     actions?: Snippet;
   }
   /** What every page starts with, above its cards (ADR-0049 §1, §2). */
-  let { title, trail = [], intro, status, person, actions }: Props = $props();
+  let { title, id, trail = [], intro, status, person, actions }: Props = $props();
 </script>
 
 <header class="flex flex-col gap-2 px-1">
@@ -30,7 +32,7 @@
   <div class="relative flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
     <div class="flex min-w-0 items-center gap-3">
       {#if person}<Avatar {...person} />{/if}
-      <h1 class="min-w-0 text-2xl font-semibold">{title}</h1>
+      <h1 {id} class="min-w-0 text-2xl font-semibold wrap-break-word">{title}</h1>
     </div>
     {#if actions}
       <div class="flex flex-wrap gap-2 print:hidden">{@render actions()}</div>

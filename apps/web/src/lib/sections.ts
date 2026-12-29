@@ -22,6 +22,12 @@ export function sectionLink(section: Section, household: string) {
   return links[section];
 }
 
+/** The breadcrumb of a page below the page of the member `name`. */
+export const memberTrail = (params: { household: string; member: string }, name: string) => [
+  sectionLink('household', params.household),
+  { href: resolve('/households/[household]/members/[member]', params), text: name },
+];
+
 /**
  * Where a breadcrumb outside a household starts, from the layout's `trailFrom`: the reader's household,
  * or their households, unless they have one.

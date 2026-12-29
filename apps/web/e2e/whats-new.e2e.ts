@@ -1,6 +1,6 @@
 import type { BrowserContext } from '@playwright/test';
 import { testWhatsNewCookie, type TestWhatsNewEntry } from '../src/lib/server/forced-whats-new';
-import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { expect, expectAccessible, forceFlags, signIn, stepUp, test } from './fixtures';
 
 // What's new in the app, for adults, with a marker until they open it (ADR-0032), with entries of
 // the test's own.
@@ -43,7 +43,10 @@ for (const javaScriptEnabled of [true, false]) {
       await release(context, baseURL, [first]);
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
       await signIn(page, account, `/households/${id}`);
-      const unread = page.getByRole('link', { name: 'What’s new (not read yet)', exact: true });
+      const unread = page.getByRole('link', {
+        name: 'What’s new New since you last looked',
+        exact: true,
+      });
       const read = page.getByRole('link', { name: 'What’s new', exact: true });
       await expect(unread).toBeVisible();
       if (javaScriptEnabled) {
@@ -62,7 +65,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page.getByText('It does one thing.')).toBeVisible();
       if (javaScriptEnabled) await expectAccessible(page, 'what is new');
 
-      await page.getByRole('link', { name: 'Back to your households' }).click();
+      await stepUp(page, 'Household');
       await expect(page).toHaveURL(`/households/${id}`);
       await expect(read).toBeVisible();
       await expect(unread).toHaveCount(0);
@@ -93,7 +96,7 @@ test('a child has neither the link nor the page', async ({
   await accounts.add(sam);
   await accounts.addMember(sam.email, id, 'Sam', 'child');
   await signIn(page, sam, `/households/${id}`);
-  await expect(page.getByRole('link', { name: 'Your account' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Activity' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'What’s new' })).toHaveCount(0);
   expect((await page.goto('/whats-new'))?.status()).toBe(404);
 });
@@ -105,7 +108,7 @@ test('without entries there is neither the link nor the page', async ({
 }) => {
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   await signIn(page, account, `/households/${id}`);
-  await expect(page.getByRole('link', { name: 'Your account' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Activity' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'What’s new' })).toHaveCount(0);
   expect((await page.goto('/whats-new'))?.status()).toBe(404);
 });

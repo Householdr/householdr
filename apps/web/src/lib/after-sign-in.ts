@@ -15,7 +15,7 @@ const isNamed = (next: string): next is Named => Object.hasOwn(back, next);
  * site, whatever a browser makes of it.
  */
 const ownPage =
-  /^\/(?:households\/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}(?:\/[\da-z-]+)*|account(?:\/delete)?|security|notification-settings)$/;
+  /^\/(?:households\/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}(?:\/[\da-z-]+)*|account(?:\/(?:calendar|delete|former-households|language))?|security|notification-settings)$/;
 const isOwnPage = (path: string): path is ResolvedPathname => ownPage.test(path);
 
 type Address = { searchParams: Pick<URLSearchParams, 'get'> };

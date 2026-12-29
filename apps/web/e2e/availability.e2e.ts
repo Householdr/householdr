@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { calendarDay, calendarDays } from '../src/lib/intl';
-import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { addAdult, deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 
 // Who is away when: members plan their days away, heads plan them for profiles without an
 // account, and everyone else sees only the dates (ADR-0005 §2, ADR-0018 §3–§4).
@@ -208,10 +208,7 @@ for (const javaScriptEnabled of [true, false]) {
 
       // The head adds Sam, who has no account, and plans Sam's days away (ADR-0018 §4).
       await signIn(page, account, `/households/${id}`);
-      const form = page.getByRole('region', { name: 'Add an adult' });
-      await form.getByLabel('Name').fill('Sam');
-      await form.getByRole('button', { name: 'Add', exact: true }).click();
-      await expect(page.getByRole('status')).toContainText('Sam is added.');
+      await addAdult(page, 'Sam');
       await openAvailability(page, id);
       const regions = page.getByRole('region');
       await expect(regions.getByRole('heading', { level: 2 })).toHaveText([
@@ -230,7 +227,8 @@ for (const javaScriptEnabled of [true, false]) {
       await sam.getByLabel('Last day').fill(last);
       await sam.getByRole('button', { name: 'Add' }).click();
       await expect(sam.getByRole('status')).toHaveText('The days away are added.');
-      await expect(sam.getByRole('listitem')).toHaveText([shown(first, last)]);
+      const dates = sam.getByRole('list', { name: 'Sam' }).getByRole('listitem');
+      await expect(dates).toHaveText([shown(first, last)]);
       // And the whole household is away for a weekend (ADR-0005 §5).
       const household = page.getByRole('region', { name: 'The whole household' });
       const [together, back] = [fromToday(20), fromToday(22)];

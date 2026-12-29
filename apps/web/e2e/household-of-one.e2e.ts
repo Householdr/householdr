@@ -6,6 +6,7 @@ import {
   openMember,
   openSetting,
   signIn,
+  stepUp,
   test,
 } from './fixtures';
 
@@ -142,7 +143,7 @@ test('the pages of someone alone leave out what is about dividing, until someone
   const dividing = ['Balances', 'Shares', 'What’s hard for you'];
   for (const name of dividing) await expect(page.getByRole('link', { name })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'What’s hard for you' })).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: 'Add an adult' })).toBeVisible();
+  await expect(page.getByRole('main').locator('summary').filter({ hasText: 'Add' })).toBeVisible();
   await expectFits(page);
   await expectAccessible(page, 'the household, alone');
   // An address kept from before leads to the household.
@@ -298,7 +299,7 @@ test('someone alone reads nothing of others when setting up or leaving (§2)', a
   await accounts.addProfile(id, 'Kim');
   await page.reload();
   await expect(page.getByText('You’re the only adult with an account')).toBeVisible();
-  await page.getByRole('link', { name: 'Back to the household' }).click();
+  await stepUp(page, 'Household');
   await expect(stepDown).toBeVisible();
   await expect(page.getByText('If you live alone')).toHaveCount(0);
 });
@@ -314,7 +315,7 @@ test('someone alone plans time away without two factors too (§2, TEST-4)', asyn
   await planAway(page, 'Plan days away', 10, 12);
   await page.getByRole('button', { name: 'Remove' }).click();
   await expect(page.getByText('No days away planned.')).toBeVisible();
-  await page.getByRole('link', { name: 'Back to the household' }).click();
+  await stepUp(page, 'Household');
   await expect(page).toHaveURL(`/households/${id}`);
 });
 
@@ -337,4 +338,32 @@ test('someone alone reads nothing of others when deleting the household or sorti
   await page.goto(`/households/${id}/tasks/areas`);
   await expect(page.getByText('Areas group the tasks')).toBeVisible();
   await expect(page.getByRole('main')).not.toContainText('who does what');
+});
+
+test('someone alone tells the buttons to delete former members’ profiles apart (UI-7)', async ({
+  page,
+  accounts,
+  account,
+}) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  for (const name of ['Kim', 'Sam']) await accounts.addProfile(id, name);
+  // Started, so their records stay for the household's history.
+  await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'daily' });
+  await accounts.publishThisWeek(id);
+  await signIn(page, account, `/households/${id}`);
+  for (const name of ['Kim', 'Sam']) {
+    await openMember(page, name);
+    await page.getByRole('link', { name: `Remove ${name}` }).click();
+    await page.getByRole('button', { name: `Remove ${name}` }).click();
+    await expect(page).toHaveURL(`/households/${id}?removed`);
+  }
+  const former = page.getByRole('region', { name: 'Former members' });
+  for (const place of ['1 of 2', '2 of 2']) {
+    const name = `Delete this former member’s profile (${place})`;
+    await expect(former.getByRole('link', { name, exact: true })).toBeVisible();
+  }
+  // Nothing says who they were (ADR-0018 §2).
+  await expect(former).not.toContainText(/Kim|Sam/);
+  await expectAccessible(page, 'two former members');
 });

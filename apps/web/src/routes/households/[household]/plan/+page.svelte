@@ -1,5 +1,6 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
+  import { afterNavigate } from '$app/navigation';
   import { page } from '$app/state';
   import { signInFor } from '#lib/after-sign-in.js';
   import Add from '#lib/components/Add.svelte';
@@ -21,6 +22,7 @@
   import { usePlan } from '#lib/hooks/use-plan.svelte.js';
   import { useTaskDrag } from '#lib/hooks/use-task-drag.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
+  import { untrack } from 'svelte';
   import type { PageProps } from './$types';
 
   let { data, form, params }: PageProps = $props();
@@ -31,6 +33,25 @@
     useOfflineCompletions(() => data),
   );
   const drag = useTaskDrag();
+
+  /**
+   * What is above the lists for a while only, as it is now. Once the plan is open nothing comes or goes
+   * there with what someone else does, so that no task moves under a finger (UI-12); but swaps do, as
+   * they wait for an answer.
+   */
+  const aboveNow = () => ({
+    waits: data.mayPublish && plan.waits,
+    nextDraft: plan.nextDraft,
+    runOut: data.runOut,
+  });
+  let above = $state.raw(untrack(aboveNow));
+  afterNavigate(({ from, to }) => {
+    if (from?.url.pathname !== to?.url.pathname) above = aboveNow();
+  });
+  // The reader published the draft themselves.
+  $effect(() => {
+    if (form?.published) above = { ...untrack(() => above), nextDraft: undefined };
+  });
   /** Each week's heading, which takes the focus once publishing takes its button with it. */
   const headings = $state<Record<string, HTMLElement | undefined>>({});
 
@@ -106,7 +127,7 @@
     {/snippet}
   </PageHeader>
 
-  {#if data.mayChangeChild || (data.mayPublish && plan.waits) || plan.nextDraft}
+  {#if data.mayChangeChild || above.waits || above.nextDraft}
     <!-- What waits for the reader, and what children who share a device do every day (ADR-0049 §8). -->
     <Card>
       <ul class="rows">
@@ -114,14 +135,14 @@
           <Row href={resolve('/change-child')} text={m['change-child.title']()} icon={usersThree} />
         {/if}
         <!-- For a head who can approve what children did, while some of it waits (ADR-0006 §4). -->
-        {#if data.mayPublish && plan.waits}
+        {#if above.waits}
           <Row
             href={resolve('/households/[household]/approvals', params)}
             text={m['approvals.title']()}
             icon={listChecks}
           />
         {/if}
-        {#if plan.nextDraft}
+        {#if above.nextDraft}
           <Row
             href={resolve('/households/[household]/plan#next-week', params)}
             text={m['plan.next-draft']()}
@@ -171,8 +192,8 @@
     {/if}
   {/key}
 
-  {#if data.runOut.length > 0}
-    <DatesRunOut runOut={data.runOut} household={params.household} locale={data.locale} />
+  {#if above.runOut.length > 0}
+    <DatesRunOut runOut={above.runOut} household={params.household} locale={data.locale} />
   {/if}
 
   <!-- Swaps waiting for an answer, with what each does to the reader's own balance (ADR-0002 §5). -->

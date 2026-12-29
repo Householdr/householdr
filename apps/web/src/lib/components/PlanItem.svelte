@@ -21,9 +21,9 @@
    * it. It opens in place for why it went to whoever has it (ADR-0007 §5) and for what else can be done
    * with it, one form at a time (ADR-0049 §3): choosing who did it (ADR-0006 §4), giving it to someone
    * else, for a head (ADR-0006 §2–§3), and offering it in a swap (ADR-0002 §5). Once done, who did it
-   * takes the place of when it was, so it stays as high as it was: whoever marks it done moves nothing
-   * under someone else's finger (UI-12). What else someone has to know stays in sight under it, such as
-   * that it isn't sent yet. In a draft, a head can drag it by its dots too.
+   * takes the place of when it was, and what someone else changes keeps its room until the reader opens
+   * or closes the task, so that it moves nothing under their finger (UI-12). What else someone has to
+   * know stays in sight under it, such as that it isn't sent yet. In a draft, a head can drag it by its dots too.
    */
   let {
     item,
@@ -50,7 +50,26 @@
   } = $props();
 
   const { key } = $derived(item);
-  const { complete, move, swap } = $derived(item);
+  /** The item whose choices and lines are there, and whether it was open then. */
+  let kept = untrack(() => item);
+  let keptOpened = false;
+  /**
+   * What is below its two lines: of the item as it is, or as it was before someone else marked it done,
+   * undid it or approved it. That is hidden then, and only keeps its room.
+   */
+  const below = $derived.by(() => {
+    const doneChanged = Boolean(kept.done) !== Boolean(item.done);
+    const others = doneChanged
+      ? !item.byReader && !kept.waiting
+      : kept.done?.waits !== item.done?.waits;
+    if (!others || opened !== keptOpened) {
+      kept = item;
+      keptOpened = opened;
+    }
+    return kept;
+  });
+  const held = $derived(below === item ? undefined : 'invisible');
+  const { complete, move, swap } = $derived(below);
   const hasChoices = $derived(Boolean(complete ?? move ?? swap));
   // Whether each choice is open: when it has something to say, and as its reader leaves it. Only a
   // change of the first closes or opens it for them, not every load of the plan (ADR-0019 §4). Once
@@ -60,14 +79,21 @@
   const moveWarning = $derived(Boolean(move?.warning));
   let moving = $derived(hasChoices && moveWarning);
   /** Whether undoing it is a button of its own, as its box doesn't do it. */
-  const undo = $derived(item.check || !submit ? null : item.done?.undo);
+  const undo = $derived(below.check || !submit ? null : below.done?.undo);
   /** Whether it has anything to open: alone, a task has neither a reason nor a choice. */
   const opens = $derived(
-    Boolean((item.why && !whyInSight) || (submit && hasChoices) || undo || item.done?.loggedBy),
+    [item, below].some(
+      ({ why, done, check, complete, move, swap }) =>
+        (why && !whyInSight) ||
+        done?.loggedBy ||
+        (submit && (complete ?? move ?? swap ?? (!check && done?.undo))),
+    ),
   );
   // Never closed by its being done, which someone else may do while it is read.
   const startsOpen = untrack(() => item.startsOpen);
-  let opened = $derived(startsOpen || choiceProblem || moveWarning);
+  let opened = $derived(
+    startsOpen || Boolean(item.complete?.problem) || Boolean(item.move?.warning),
+  );
   /** What says who did it, as one text. */
   const doneText = $derived(
     item.done && `${item.done.said.before}${item.done.said.day.said}${item.done.said.after}`,
@@ -146,21 +172,25 @@
           id="{key}-choices"
           class="group/row flex min-h-14 cursor-pointer list-none items-center gap-3 rounded-md py-2 [&::-webkit-details-marker]:hidden"
         >
-          <RowFace text={item.task} detail={item.done ? room : detail} />
+          <RowFace text={item.task} detail={line} />
           <Icon
             path={caretDown}
             class="size-4 text-muted-foreground group-open/opening:rotate-180"
           />
         </summary>
         <div class="flex flex-col gap-1 pb-3">
-          {#if item.done && (item.when || item.points)}
-            <p class="text-sm text-muted-foreground">{@render detail()}</p>
-          {/if}
-          {#if item.done?.loggedBy}
-            <p class="text-sm wrap-break-word text-muted-foreground">{item.done.loggedBy}</p>
-          {/if}
-          {#if item.done?.waits && !item.mine}
-            {@render waits()}
+          {#if below.done || below.over}
+            <div
+              class={['flex flex-col gap-1 text-sm wrap-break-word text-muted-foreground', held]}
+            >
+              {@render detail()}
+              {#if below.done && below.loggedByOther}
+                <p>{@render said(below.done)}</p>
+              {:else if below.done?.loggedBy}
+                <p>{below.done.loggedBy}</p>
+              {/if}
+              {#if below.done?.waits && !item.mine}{@render waits()}{/if}
+            </div>
           {/if}
           {#if item.why && !whyInSight}
             <p class="text-sm wrap-break-word">
@@ -169,14 +199,14 @@
             </p>
           {/if}
           {#if submit && hasChoices}
-            <div class="flex flex-col print:hidden">{@render folded(submit)}</div>
+            <div class={['flex flex-col print:hidden', held]}>{@render folded(submit)}</div>
           {/if}
           {#if undo && submit}
             <form
               method="POST"
               action="?/undo"
               use:enhance={submit(...afterUndo)}
-              class="print:hidden"
+              class={['print:hidden', held]}
             >
               <input type="hidden" name="occurrence" value={item.occurrence} />
               <input type="hidden" name="completion" value={undo.completion} />
@@ -187,7 +217,7 @@
           {/if}
         </div>
       </details>
-      {#if item.done}
+      {#if item.done && !item.loggedByOther}
         <!-- Over the room for it in what opens the task, in which its day couldn't be a button. -->
         <div
           class="pointer-events-none absolute inset-x-0 top-0 flex min-h-14 items-center gap-3 py-2"
@@ -209,7 +239,7 @@
       </div>
     {/if}
 
-    {#if (whyInSight && item.why) || item.over || (item.done?.waits && item.mine) || item.waiting || item.feedback || item.offered}
+    {#if (whyInSight && below.why) || (below.over && !opens) || (below.done?.waits && item.mine) || below.waiting || below.feedback || below.offered}
       <div class="flex flex-col gap-1 pb-3">{@render inSight()}</div>
     {/if}
   </div>
@@ -242,14 +272,29 @@
   {#if item.done}<span class="text-foreground">{@render said(item.done)}</span>{/if}
 {/snippet}
 
-<!-- As much room as what says who did it needs, which stands over it. -->
-{#snippet room()}
-  <span class="invisible before:content-[attr(data-text)]" data-text={doneText}></span>
+<!-- What it says in one line. When it is stays under what takes its place, so that has as much room. -->
+{#snippet line()}
+  <span class="grid *:col-start-1 *:row-start-1">
+    <span class={['min-h-5', (item.done || item.over) && 'invisible']}>{@render detail()}</span>
+    {#if item.done && item.loggedByOther}
+      <span class="text-foreground">{item.done.loggedBy}</span>
+    {:else if item.done}
+      <!-- As much room as what says who did it needs, which stands over it. -->
+      <span class="invisible before:content-[attr(data-text)]" data-text={doneText}></span>
+    {:else if item.over}
+      <span class="text-foreground">{item.over}</span>
+    {/if}
+  </span>
 {/snippet}
 
 {#snippet waits()}
   <!-- Only for the child who did it, and heads who can approve it (ADR-0006 §4). -->
-  <p class="text-sm wrap-break-word">{m['plan.waits']()}</p>
+  {#if held}
+    <!-- Only its room, as someone just approved it. -->
+    <p class="text-sm before:content-[attr(data-text)]" data-text={m['plan.waits']()}></p>
+  {:else}
+    <p class="text-sm wrap-break-word">{m['plan.waits']()}</p>
+  {/if}
 {/snippet}
 
 {#snippet detail()}
@@ -267,27 +312,27 @@
 {/snippet}
 
 {#snippet inSight()}
-  {#if whyInSight && item.why}
+  {#if whyInSight && below.why}
     <p class="text-sm wrap-break-word">
       <span class="sr-only">{m['plan.why']()}</span>
-      {item.why}
+      {below.why}
     </p>
   {/if}
-  {#if item.over}
-    <p class="text-sm wrap-break-word">{item.over}</p>
+  {#if below.over && !opens}
+    <p class="text-sm wrap-break-word">{below.over}</p>
   {/if}
 
-  {#if item.done?.waits && item.mine}{@render waits()}{/if}
+  {#if below.done?.waits && item.mine}<div class={held}>{@render waits()}</div>{/if}
 
-  {#if item.waiting}
-    <p class="font-medium wrap-break-word">{item.waiting.said}</p>
-    {#if item.waiting.undo}
+  {#if below.waiting}
+    <p class="font-medium wrap-break-word">{below.waiting.said}</p>
+    {#if below.waiting.undo}
       <Button
         id="{key}-undo"
         type="button"
         variant="outline"
         class="self-start"
-        aria-label={item.waiting.undo}
+        aria-label={below.waiting.undo}
         onclick={() => takeBack(item.occurrence, ...afterUndo, `${key}-undo`, `${key}-done`)}
       >
         {m['plan.undo']()}
@@ -295,11 +340,15 @@
     {/if}
   {/if}
 
-  {#if item.feedback && submit}
-    {@const { completion, question } = item.feedback}
+  {#if below.feedback && submit}
+    {@const { completion, question } = below.feedback}
     <!-- Optional, and only right after doing it: it is gone once the page is opened again
          (ADR-0003 §3b). -->
-    <div role="group" aria-labelledby="{key}-feedback" class="flex flex-col gap-2 print:hidden">
+    <div
+      role="group"
+      aria-labelledby="{key}-feedback"
+      class={['flex flex-col gap-2 print:hidden', held]}
+    >
       <p id="{key}-feedback" class="font-medium wrap-break-word">{question}</p>
       <p class="text-sm text-muted-foreground">{m['plan.feedback-private']()}</p>
       <form
@@ -335,8 +384,10 @@
     </div>
   {/if}
 
-  {#if item.offered}
-    <p id="{key}-offered" tabindex="-1" class="font-medium wrap-break-word">{item.offered}</p>
+  {#if below.offered}
+    <p id="{key}-offered" tabindex="-1" class={['font-medium wrap-break-word', held]}>
+      {below.offered}
+    </p>
   {/if}
 {/snippet}
 

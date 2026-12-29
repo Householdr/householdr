@@ -30,6 +30,10 @@ missing in a language.
   them too.
 - **Adults read them on one page**, newest first, linked from their household's page. A small "new"
   marker, with words for screen readers, stands at the link until they open the page.
+
+  > **Clarification (2026-12-29):** the marker is a line of words under the link, the same for everyone,
+  > as the links on the household's page are rows ([ADR-0049](0049-one-place-for-each-kind-of-link.md) §1).
+
 - **The account keeps the number of the newest entry it has seen**, set when the page is opened. A new
   account starts at the newest entry there is, so old news is never new to it.
 - **Without entries there is nothing**: no link, no marker, no page. So it needs no release flag, an

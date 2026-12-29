@@ -171,7 +171,7 @@
       <Card as="section" aria-labelledby="{week.id}-unassigned" class="gap-2">
         <h3 id="{week.id}-unassigned" class="font-semibold">{m['plan.unassigned']()}</h3>
         <p class="text-sm">{week.unassignedIntro}</p>
-        {#if week.unassigned.some(({ check }) => check?.action === 'complete')}
+        {#if week.unassigned.some(({ check }) => check)}
           <p class="text-sm">{m['plan.unassigned-done']()}</p>
         {/if}
         <ul aria-labelledby="{week.id}-unassigned" class="rows">

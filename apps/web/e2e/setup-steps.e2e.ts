@@ -52,6 +52,17 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page).toHaveURL(/\/tasks\/calendar\?added=\d+$/);
       await step(5);
       if (javaScriptEnabled) await expectAccessible(page, 'step 5');
+      // A task's own days lead back to this step only, not out of the steps (ADR-0049 §2).
+      const trail = page.getByRole('navigation', { name: 'Breadcrumb' });
+      await expect(trail).toHaveCount(0);
+      await page
+        .getByRole('link', { name: /^Set the days / })
+        .first()
+        .click();
+      await expect(trail.getByRole('link')).toHaveText(['Set the collection days']);
+      await trail.getByRole('link').click();
+      await at('/tasks/calendar');
+      await step(5);
       await goOn(page);
 
       await at('/shares');

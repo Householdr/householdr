@@ -1,4 +1,4 @@
-import type { TestAccount } from '@householdr/auth/testing';
+import type { TestAccount, testAccounts } from '@householdr/auth/testing';
 import type { Browser, Page, Request, Route } from '@playwright/test';
 import { testWhatsNewCookie } from '../src/lib/server/forced-whats-new';
 import {
@@ -212,7 +212,8 @@ test('a tap lands on the task it was meant for, whatever someone else does meanw
     await toggleChoices(task);
     await task.getByText('Someone did it?').click();
     await task.getByRole('button', { name: /^Mark as done: / }).click();
-    await expect(rows.first()).toContainText(/Done today .*by you/);
+    // That someone else says so is what the reader sees at once (ADR-0002).
+    await expect(rows.first().getByText('Logged by Alex.')).toBeVisible();
   } finally {
     await device.close();
   }
@@ -220,77 +221,93 @@ test('a tap lands on the task it was meant for, whatever someone else does meanw
   expect(await tops()).toEqual(before);
   // Who reads the reason goes on reading it.
   await expect(reason).toBeVisible();
+  await expect(rows.first().getByText('Done together, or by someone else?')).toBeHidden();
 
   const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
   await (isMobile ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
   await expect(itemOf(page, bottom).getByRole('checkbox')).toBeChecked();
   await expect(page.getByRole('checkbox', { name: /^Done: /, checked: true })).toHaveCount(2);
+  // Closed and opened again, it says all of it.
+  await toggleChoices(rows.first());
+  await toggleChoices(rows.first());
+  await expect(rows.first().getByText(/^Done today at .* by you\.$/)).toBeVisible();
 });
 
-test('what comes above the lists, and goes again, moves no task (UI-12)', async ({
-  page,
-  browser,
-  baseURL,
-  context,
-  accounts,
-  account,
-}, testInfo) => {
-  const approval = { ...flags, 'child-approval': true };
-  await forceFlags(context, baseURL, approval);
-  await accounts.addSecondFactor(account.email);
-  const id = await accounts.addHousehold(account.email, 'Ash Lane');
-  const kim = { email: `${testInfo.testId}-kim@example.org`, password: account.password };
-  await accounts.add(kim);
-  await accounts.addMember(kim.email, id, 'Kim', 'child');
-  for (const name of ['Bins', 'Dishes', 'Vacuum', 'Windows']) {
-    await accounts.addTask(id, { name, duration: 20, frequency: 'daily' });
-  }
-  await accounts.publishThisWeek(id);
-  await signIn(page, account, `/households/${id}`);
-  await page.goto(`/households/${id}/approvals`);
-  await page.getByRole('button', { name: 'Turn on approval for Kim' }).click();
-  await expect(page.getByRole('status')).toHaveText('Approval is on for Kim.');
+for (const [size, frequency] of [
+  ['longer than the window', 'daily'],
+  ['that fits the window', 'weekly'],
+] as const) {
+  test(`nothing comes or goes above the lists while a plan ${size} is open (UI-12)`, async ({
+    page,
+    browser,
+    baseURL,
+    context,
+    accounts,
+    account,
+    isMobile,
+  }, testInfo) => {
+    const approval = { ...flags, 'child-approval': true };
+    await forceFlags(context, baseURL, approval);
+    await accounts.addSecondFactor(account.email);
+    const id = await accounts.addHousehold(account.email, 'Ash Lane');
+    const kim = { email: `${testInfo.testId}-kim@example.org`, password: account.password };
+    await accounts.add(kim);
+    await accounts.addMember(kim.email, id, 'Kim', 'child');
+    for (const name of ['Bins', 'Dishes', 'Vacuum', 'Windows']) {
+      await accounts.addTask(id, { name, duration: 20, frequency });
+    }
+    await accounts.publishThisWeek(id);
+    await signIn(page, account, `/households/${id}`);
+    await page.goto(`/households/${id}/approvals`);
+    await page.getByRole('button', { name: 'Turn on approval for Kim' }).click();
+    await expect(page.getByRole('status')).toHaveText('Approval is on for Kim.');
 
-  const open = async () => {
-    const first = page.waitForEvent('requestfinished', isLoad);
-    await openLive(page, `/households/${id}/plan`);
-    await first;
-    await settled(page);
-  };
-  await open();
-  const row = page.getByRole('main').getByRole('link', { name: 'Approval of children’s tasks' });
-  await expect(row).toHaveCount(0);
-  const task = itemsOf(page, 'Robin (you)').first();
-  const top = () => task.evaluate((element) => Math.round(element.getBoundingClientRect().top));
-  const before = await top();
-
-  const device = await deviceOf(browser, 'kim', approval);
-  try {
-    const other = await device.newPage();
-    await signIn(other, kim, `/households/${id}`);
-    await other.goto(`/households/${id}/plan`);
-    const box = itemsOf(other, 'Kim (you)').first().getByRole('checkbox');
-    await box.click();
-    await expect(row).toHaveCount(1);
-    await settled(page);
-    expect(await top()).toBe(before);
-
-    // Opened with it, at the very top, where nothing can be scrolled back.
+    const open = async () => {
+      const first = page.waitForEvent('requestfinished', isLoad);
+      await openLive(page, `/households/${id}/plan`);
+      await first;
+      await settled(page);
+      // The browser goes back to where the page was scrolled to when it opens the same one.
+      await page.evaluate(() => {
+        scrollTo({ top: 0, behavior: 'instant' });
+      });
+    };
     await open();
-    // The browser goes back to where the page was scrolled to when it opens the same one.
-    await page.evaluate(() => {
-      scrollTo({ top: 0, behavior: 'instant' });
-    });
-    await expect(row).toBeInViewport();
-    const lower = await top();
-    await box.click();
+    if (!isMobile) {
+      const fits = await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight);
+      expect(fits).toBe(frequency === 'weekly');
+    }
+    const row = page.getByRole('main').getByRole('link', { name: 'Approval of children’s tasks' });
     await expect(row).toHaveCount(0);
-    await settled(page);
-    expect(await top()).toBe(lower);
-  } finally {
-    await device.close();
-  }
-});
+    const task = itemsOf(page, 'Robin (you)').first();
+    const top = () => task.evaluate((element) => Math.round(element.getBoundingClientRect().top));
+    const before = await top();
+    const kims = page.getByRole('region', { name: 'Kim' });
+
+    const device = await deviceOf(browser, 'kim', approval);
+    try {
+      const other = await device.newPage();
+      await signIn(other, kim, `/households/${id}`);
+      await other.goto(`/households/${id}/plan`);
+      const box = itemsOf(other, 'Kim (you)').first().getByRole('checkbox');
+      await box.click();
+      await expect(kims).toContainText('1 waits for approval');
+      expect(await top()).toBe(before);
+      await expect(row).toHaveCount(0);
+
+      // Once the plan is opened again it is there, and stays when nothing waits any more.
+      await open();
+      await expect(row).toBeInViewport();
+      const lower = await top();
+      await box.click();
+      await expect(kims).not.toContainText('waits for approval');
+      expect(await top()).toBe(lower);
+      await expect(row).toBeVisible();
+    } finally {
+      await device.close();
+    }
+  });
+}
 
 test('a form being filled in is never replaced: a message offers to load the page', async ({
   page,
@@ -590,33 +607,27 @@ test('what was entered while the page loaded again doesn’t come back once its 
   await expect(name).toHaveValue('Elm Lane');
 });
 
-test('someone who was added during a slow load doesn’t come back into the emptied form', async ({
+test('someone who was added doesn’t come back into the emptied form after a slow load', async ({
   page,
   accounts,
   account,
 }) => {
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
-  // Two loads, answered in turn: the one after opening the page, and the one after adding someone.
-  const answers: (() => void)[] = [];
   await signInAndSettle(page, account, id);
-  await page.route('**/__data.json*', async (route) => {
-    await new Promise<void>((resolve) => answers.push(resolve));
-    await route.continue();
-  });
-  await page.reload();
-  await expect.poll(() => answers.length).toBe(1);
-  const add = page.locator('form[action="?/addAdult"]');
+  await page.goto(`/households/${id}/members/new/adult`);
+  const { loading, answer } = await holdLoad(page);
+  const add = page.getByRole('main').locator('form');
   const name = add.getByLabel('Name');
   await name.fill('Sam');
   await add.getByRole('button').click();
-  await expect.poll(() => answers.length).toBe(2);
-  const first = page.waitForEvent('requestfinished', isLoad);
-  answers[0]?.();
-  await first;
-  await settled(page);
+  // The load after adding, which is still under way.
+  await loading;
   await expect(name).toHaveValue('');
-  answers[1]?.();
+  const loaded = page.waitForEvent('requestfinished', isLoad);
+  answer((route) => route.continue());
+  await loaded;
+  await settled(page);
   await expect(page.getByRole('status').filter({ hasText: 'Sam' })).toBeVisible();
   await expect(name).toHaveValue('');
 });
@@ -747,6 +758,164 @@ test('a page without a connection stays as it is, and loads again once it is bac
   await context.setOffline(false);
   await expect(itemsOf(page, 'Robin (you)')).toHaveCount(1);
   await expectKept(page);
+});
+
+/** Has every load of an open page find no connection, though the browser thinks there is one, until it is ended. */
+const loseLoads = async (page: Page) => {
+  const lose = (route: Route) => route.abort('internetdisconnected');
+  await page.route('**/__data.json*', lose);
+  return () => page.unroute('**/__data.json*', lose);
+};
+const lostLoad = (page: Page) => page.waitForEvent('requestfailed', isLoad);
+
+type Accounts = Awaited<ReturnType<typeof testAccounts>>;
+
+/** Opens the empty plan of a household with two tasks, once it has loaded again on its stream. */
+const openEmptyPlan = async (page: Page, accounts: Accounts, account: TestAccount) => {
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
+  await accounts.addTask(id, { name: 'Vacuum', duration: 30, frequency: 'weekly' });
+  await signInAndSettle(page, account, id);
+  const first = page.waitForEvent('requestfinished', isLoad);
+  await openLive(page, `/households/${id}/plan`);
+  await first;
+  await settled(page);
+  await mark(page);
+  return id;
+};
+const noPlan = (page: Page) => page.getByText('There’s no plan to show yet.');
+
+test('a load that is lost is done again a few seconds later, and then each minute', async ({
+  page,
+  accounts,
+  account,
+}) => {
+  await page.clock.install();
+  const id = await openEmptyPlan(page, accounts, account);
+  let loads = 0;
+  page.on('request', (request) => (loads += isLoad(request) ? 1 : 0));
+  const found = await loseLoads(page);
+  const failed = lostLoad(page);
+  await accounts.publishThisWeek(id);
+  await failed;
+  await settled(page);
+  expect(loads).toBe(1);
+  const failedAgain = lostLoad(page);
+  await page.clock.runFor(5000);
+  await failedAgain;
+  await found();
+  await page.clock.runFor(50_000);
+  await settled(page);
+  expect(loads).toBe(2);
+  await expect(noPlan(page)).toBeVisible();
+  // Nothing is said of a plan that isn't there yet.
+  await expect(said(page)).toBeEmpty();
+  await page.clock.runFor(15_000);
+  await expect(itemOf(page, 'Dishes')).toBeVisible();
+  await expect(said(page)).toHaveText('The plan changed.');
+  await expectKept(page);
+});
+
+test('settings that were saved show soon when the load after it was lost, and save again', async ({
+  page,
+  accounts,
+  account,
+}) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await openEmptyPlan(page, accounts, account);
+  // Until then a household has no settings yet, only its setup.
+  await accounts.publishThisWeek(id);
+  await expect(itemOf(page, 'Dishes')).toBeVisible();
+  const first = page.waitForEvent('requestfinished', isLoad);
+  await openLive(page, `/households/${id}/settings`);
+  await first;
+  await settled(page);
+  await mark(page);
+  const name = page.getByLabel('Household name');
+  const save = page.getByRole('button', { name: 'Save the settings' });
+  const found = await loseLoads(page);
+  const failed = lostLoad(page);
+  await name.fill('Elm Lane');
+  await save.click();
+  await failed;
+  await expect(page.getByRole('status')).toHaveText('The settings are saved.');
+  await settled(page);
+  const loaded = page.waitForEvent('requestfinished', isLoad);
+  await found();
+  await loaded;
+  await expect(name).toHaveValue('Elm Lane');
+
+  // By whoever saved them a moment ago, from the settings as they are now.
+  await name.fill('Oak Lane');
+  const answered = page.waitForResponse((response) => response.request().method() === 'POST');
+  await save.click();
+  await (await answered).finished();
+  await expect(page.getByRole('status')).toHaveText('The settings are saved.');
+  await page.reload();
+  await expect(name).toHaveValue('Oak Lane');
+});
+
+test('a page follows changes after its load was lost and its reader went to another address of it', async ({
+  page,
+  accounts,
+  account,
+}) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await openEmptyPlan(page, accounts, account);
+  await accounts.publishThisWeek(id);
+  await expect(itemOf(page, 'Dishes')).toBeVisible();
+  const found = await loseLoads(page);
+  const failed = lostLoad(page);
+  await page.goto(`/households/${id}/plan?from=elsewhere`);
+  await mark(page);
+  await failed;
+  await found();
+  // The same page without the query, so its stream stays the same one.
+  await page.getByRole('link', { name: 'Plan', exact: true }).click();
+  await expect(page).toHaveURL(`/households/${id}/plan`);
+  const next = page.getByRole('heading', { name: 'Next week' });
+  await expect(next).toHaveCount(0);
+  await accounts.draftNextWeek(id);
+  await expect(next).toBeVisible();
+  await expectKept(page);
+});
+
+test('a form whose page can’t load again doesn’t get stuck, and the page follows later', async ({
+  page,
+  accounts,
+  account,
+}) => {
+  const id = await openEmptyPlan(page, accounts, account);
+  await accounts.publishThisWeek(id);
+  await expect(itemOf(page, 'Dishes')).toBeVisible();
+  const box = (task: string) =>
+    page.getByRole('checkbox', { name: new RegExp(`: ${task}, `) }).first();
+  const found = await loseLoads(page);
+  const failed = lostLoad(page);
+  await box('Dishes').click();
+  await failed;
+  await settled(page);
+  await expectKept(page);
+  await found();
+  await box('Vacuum').click();
+  await expect(itemOf(page, 'Vacuum')).toContainText('Done today');
+  await expect(itemOf(page, 'Dishes')).toContainText('Done today');
+  await expectKept(page);
+});
+
+test('an error of the server while a page loads again is shown, as ever', async ({
+  page,
+  accounts,
+  account,
+}) => {
+  const id = await openEmptyPlan(page, accounts, account);
+  await page.route(
+    '**/__data.json*',
+    (route) => route.fulfill({ status: 500, json: { message: 'Internal Error' } }),
+    { times: 1 },
+  );
+  await accounts.publishThisWeek(id);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Something went wrong');
 });
 
 test('the bar stays under a mouse that goes from the list to it', async ({
@@ -1039,7 +1208,7 @@ test('what didn’t change on a page stays as it is, focus and all, when the res
   await accounts.addMember(alex.email, id, 'Alex', 'head');
   await accounts.addSecondFactor(alex.email);
   await signIn(page, account, `/households/${id}`);
-  const link = page.getByRole('link', { name: 'What’s new (not read yet)' });
+  const link = page.getByRole('link', { name: 'What’s new New since you last looked' });
   await link.focus();
   await link.evaluate((element) => {
     // Anything taken out of the link or put in it, even for a moment, is counted.
