@@ -88,7 +88,6 @@ const on = {
   'live-updates': true,
   'calendar-address': false,
   'access-keys': false,
-  'unassign-in-draft': false,
   'choose-language': false,
   'daily-overview': false,
   'choose-theme': false,

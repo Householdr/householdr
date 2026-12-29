@@ -209,10 +209,7 @@ for (const javaScriptEnabled of [true, false]) {
       page,
       accounts,
       account,
-      context,
-      baseURL,
     }, testInfo) => {
-      await forceFlags(context, baseURL, { ...flags, 'unassign-in-draft': true });
       await accounts.addSecondFactor(account.email);
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
       const alex = { email: `${testInfo.testId}-alex@example.org`, password: account.password };

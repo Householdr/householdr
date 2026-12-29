@@ -18,7 +18,6 @@ const flags = {
   'child-approval': true,
   'children-accounts': true,
   'offline-completions': true,
-  'unassign-in-draft': true,
   'calendar-address': true,
   'access-keys': true,
   'daily-overview': true,
