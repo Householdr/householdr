@@ -128,7 +128,7 @@ describe('correcting a profile (ADR-0012 §6)', () => {
       accountToLink: false,
       device: null,
       firstRound: null,
-      ...{ proposed: false, unlinked: false, linked: false },
+      ...{ unlinked: false, linked: false },
     });
     expect(await sent(locals, robin, { name: 'Rob', version: '1' })).toEqual({ saved: true });
     expect(await opened(locals, robin)).toMatchObject({
@@ -368,7 +368,6 @@ describe('a member’s page (ADR-0049 §6)', () => {
 
   it('says what was just done on a page that led back to it', async () => {
     const { locals, sam } = await founded();
-    expect(await opened(locals, sam, '?proposed')).toMatchObject({ proposed: true });
     expect(await opened(locals, sam, '?unlinked')).toMatchObject({ unlinked: true });
     expect(await opened(locals, sam, '?linked')).toMatchObject({ linked: true });
   });

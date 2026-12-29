@@ -42,7 +42,6 @@
     if (form?.notInvited === 'later') return m['household.invite-later']();
     if (form?.notInvited) return m['household.not-invitable']();
     if (form) return '';
-    if (data.proposed) return m['household.head-asked']();
     if (data.unlinked) return m['household.unlinked']();
     return data.linked ? m['household.linked']() : '';
   });
