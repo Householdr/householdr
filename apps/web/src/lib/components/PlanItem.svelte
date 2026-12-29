@@ -362,7 +362,7 @@
             id="{key}-move-anyway"
             type="submit"
             variant="outline"
-            class="h-auto min-h-11 w-full wrap-anywhere whitespace-normal"
+            class="w-full"
             aria-label={warning.label}
             aria-describedby="{key}-move-warning"
           >

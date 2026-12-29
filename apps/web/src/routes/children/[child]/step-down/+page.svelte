@@ -56,7 +56,7 @@
     {/if}
   {:else}
     <form method="POST" use:enhance={submit}>
-      <Button type="submit" variant="destructive" class="h-auto min-h-11 w-full">
+      <Button type="submit" variant="destructive" class="w-full">
         <span class="min-w-0 whitespace-normal">{m['stop-guarding.submit']()}</span>
       </Button>
     </form>
