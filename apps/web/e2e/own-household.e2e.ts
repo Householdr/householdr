@@ -1,5 +1,13 @@
 import { totpCode } from '@householdr/auth/testing';
-import { expect, expectAccessible, forceFlags, openBarMenu, signIn, test } from './fixtures';
+import {
+  expect,
+  expectAccessible,
+  forceFlags,
+  openBarMenu,
+  signIn,
+  stepUp,
+  test,
+} from './fixtures';
 import { household } from './sign-up';
 
 // Someone with an account starts a household, such as after leaving another (ADR-0018 §4) or next to
@@ -106,7 +114,7 @@ for (const javaScriptEnabled of [true, false]) {
 
       // From one to the other, through the list of both.
       await (await openBarMenu(page)).getByRole('link', { name: 'Your account' }).click();
-      await page.getByRole('link', { name: 'Back to your households' }).click();
+      await stepUp(page, 'Your households');
       await expect(page).toHaveURL('/');
       const both = page.getByRole('listitem');
       await expect(both).toHaveCount(2);

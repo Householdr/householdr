@@ -1,7 +1,7 @@
 import type { Page, TestInfo } from '@playwright/test';
 import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 
-// The households an account has left, on its own page, where the person changes how the history of
+// The households an account has left, on a page of their own, where the person changes how the history of
 // each shows them (ADR-0018 §2, clarifications).
 
 const flags = {
@@ -15,7 +15,7 @@ test.beforeEach(async ({ context, baseURL }) => {
 
 /**
  * `household`, whose head is the test's account, with this week's plan published, and Alex, who just
- * left it on `page`, shown as "Former member", and is on the account page.
+ * left it on `page`, shown as "Former member", and is on the page about the households they left.
  */
 const left = async (
   page: Page,
@@ -36,11 +36,12 @@ const left = async (
   await page.getByRole('button', { name: 'Leave the household' }).click();
   await expect(page).toHaveURL('/?left');
   await page.goto('/account');
+  await page.getByRole('link', { name: 'Households you were in before 1 household' }).click();
+  await expect(page).toHaveURL('/account/former-households');
   return { id, alex };
 };
 
-const sectionOf = (page: Page) =>
-  page.getByRole('region', { name: 'Households you were in before' });
+const sectionOf = (page: Page) => page.getByRole('main');
 const choiceIn = (page: Page) =>
   sectionOf(page).getByRole('group', { name: 'How should the history of Ash Lane show you?' });
 const asFormer = (page: Page) => choiceIn(page).getByRole('radio', { name: 'As “Former member”' });
@@ -67,14 +68,14 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(status).toHaveText('The history of Ash Lane shows you under your name.');
       await expect(asName(page)).toBeChecked();
       if (javaScriptEnabled) {
-        // The button stays, and the focus with it (UI-7).
+        // The focus goes to what became of it, in the page's header (UI-12).
+        await expect(status).toBeFocused();
         const button = sectionOf(page).getByRole('button', { name: 'Save for Ash Lane' });
-        await expect(button).toBeFocused();
         await expect(button).toHaveAccessibleDescription(/^You were in it until /);
         await expectAccessible(page, 'a choice saved');
       }
       // Opened again, not reloaded: without JavaScript a reload would send the form again.
-      await page.goto('/account');
+      await page.goto('/account/former-households');
       await expect(asName(page)).toBeChecked();
 
       await asFormer(page).check();
@@ -97,7 +98,7 @@ for (const javaScriptEnabled of [true, false]) {
       try {
         const other = await device.newPage();
         await signIn(other, alex, '/');
-        await other.goto('/account');
+        await other.goto('/account/former-households');
         await asName(other).check();
         await save(other);
         await expect(sectionOf(other).getByRole('status')).toHaveText(
@@ -121,7 +122,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(sectionOf(page).getByRole('status')).toHaveText(
         'The history of Ash Lane shows you as “Former member”.',
       );
-      await page.goto('/account');
+      await page.goto('/account/former-households');
       await expect(asFormer(page)).toBeChecked();
     });
 
@@ -149,7 +150,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(sectionOf(page).getByRole('status')).toHaveText(
         'The history of Ash Lane shows you under your name.',
       );
-      await page.goto('/account');
+      await page.goto('/account/former-households');
       await expect(asName(page)).toBeChecked();
     });
   });
