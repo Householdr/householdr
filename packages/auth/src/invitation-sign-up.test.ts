@@ -7,17 +7,28 @@ import {
   revokeInvitation,
   type Flags,
 } from '@householdr/application';
-import { settableFlags } from '@householdr/application/testing';
-import { accounts, inHousehold, members, passkeys, sessions } from '@householdr/db';
+import { recordingLogger, settableFlags } from '@householdr/application/testing';
+import {
+  accounts,
+  credentials,
+  inHousehold,
+  members,
+  passkeys,
+  recoveryCodes,
+  securityRecords,
+  sessions,
+} from '@householdr/db';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Cookie } from './cookies';
 import {
   invitationPasskeyOptions,
   joinWithPasskey,
+  joinWithPassword,
   type InvitationSignUpContext,
 } from './invitation-sign-up';
 import { currentSession, sessionCookie } from './sessions';
+import { signInWithPassword } from './sign-in';
 import { signUpLinkAddress } from './sign-up';
 import {
   createTestAccount,
@@ -342,5 +353,159 @@ describe('joining with a new account (ADR-0010 §1, §5)', () => {
       ),
     ).toEqual({ ok: false, error: 'failed' });
     expect(await accountAt(email)).toBeNull();
+  });
+});
+
+describe('joining with a password instead (ADR-0010 §1, §2)', () => {
+  const password = 'six wet geese cross slowly';
+  const logger = recordingLogger();
+  const joinWith = (
+    signUpToken: string | undefined,
+    invitationToken: string | undefined,
+    input: Record<string, unknown> = {},
+    changed: Partial<Parameters<typeof joinWithPassword>[0]> = {},
+  ) =>
+    joinWithPassword(
+      { ...context, logger, ...changed },
+      signUpToken,
+      invitationToken,
+      { ...fields, password, ...input },
+      { ...client, browser: 'sams-browser' },
+    );
+
+  it('creates the account, its password, codes and session, and links it to the profile', async () => {
+    const { heads, kim, invitation } = await household();
+    const email = newAddress();
+    const token = await signUpLinkTo(context, email);
+    const joined = await joinWith(token, invitation);
+    if (!joined.ok) throw new Error(`Not joined: ${joined.error}`);
+    expect(joined.householdId).toBe(heads.householdId);
+    expect(new Set(joined.recoveryCodes).size).toBe(10);
+    const account = await accountAt(email);
+    expect(account).toMatchObject({
+      ...{ name: 'Sam', emailVerified: true, culture: 'en-BE', whatsNewSeen: 3 },
+      ...{ termsVersion: '2026-10-01', termsAcceptedAt: new Date('2026-10-08T08:00:00Z') },
+    });
+    const id = account?.id ?? '';
+    const { db } = test.context;
+    const [profile] = await inHousehold(db, heads.householdId, (tx) =>
+      tx.select().from(members).where(eq(members.id, kim)),
+    );
+    expect(profile).toMatchObject({ name: 'Kim', accountId: id });
+    expect(await db.$count(recoveryCodes, eq(recoveryCodes.accountId, id))).toBe(10);
+    expect(await db.$count(passkeys, eq(passkeys.userId, id))).toBe(0);
+    const [stored] = await db.select().from(credentials).where(eq(credentials.userId, id));
+    expect(stored?.password).not.toContain(password);
+
+    // Signed in, on a device named like any other, and recorded once.
+    const cookie = joined.cookies.find(({ name }) => name === sessionCookie);
+    if (!cookie) throw new Error('No session cookie');
+    const { session } = await currentSession(test.context.auth, headersWith(cookie));
+    expect(session).toMatchObject({ accountId: id, managed: false, approved: false });
+    expect(await db.select().from(sessions).where(eq(sessions.userId, id))).toEqual([
+      expect.objectContaining({ browser: 'Firefox', system: 'Linux', ipAddress: null }),
+    ]);
+    expect(await db.$count(securityRecords, eq(securityRecords.accountId, id))).toBe(1);
+    // The password signs in from then on.
+    const again = { ...test.context, queue };
+    expect(await signInWithPassword(again, { email, password }, client)).toMatchObject({
+      ok: true,
+    });
+  });
+
+  it('gives a child an account of their own, which may have a password (ADR-0010 §5, §7)', async () => {
+    const { heads } = await household();
+    const consentText = { text: 'I agree.', language: 'en' };
+    await addChild(
+      { ...heads, consentText },
+      { name: 'Mia', birthDate: '2010-10-08', consent: true },
+    );
+    const [mia] = await inHousehold(test.context.db, heads.householdId, (tx) =>
+      tx.select().from(members).where(eq(members.role, 'child')),
+    );
+    const link = await invite({ ...heads, children: true }, { member: mia?.id });
+    if (!link.ok) throw new Error('No link');
+    const email = newAddress();
+    const token = await signUpLinkTo(context, email);
+    expect(await joinWith(token, link.token)).toEqual({ ok: false, error: 'invitation' });
+    expect(await joinWith(token, link.token, {}, { children: true })).toMatchObject({ ok: true });
+    expect(await accountAt(email)).toMatchObject({ managed: false, birthDate: '2010-10-08' });
+  });
+
+  it('says everything that isn’t valid at once, and creates nothing', async () => {
+    const { invitation } = await household();
+    const email = newAddress();
+    const token = await signUpLinkTo(context, email);
+    const invalid = { ok: false, error: 'invalid' };
+    expect(
+      await joinWith(token, invitation, { name: ' ', terms: false, password: 'short' }),
+    ).toEqual({ ...invalid, fields: ['name', 'terms'], password: 'too-short' });
+    expect(await joinWith(token, invitation, { password: 'x'.repeat(129) })).toEqual({
+      ...{ ...invalid, fields: [], password: 'too-long' },
+    });
+    // The list that comes with the app, then the one of known breaches (§2, clarifications).
+    expect(await joinWith(token, invitation, { password: 'password1234' })).toEqual({
+      ...{ ...invalid, fields: [], password: 'breached' },
+    });
+    const checkBreach = () => Promise.resolve('breached' as const);
+    expect(await joinWith(token, invitation, {}, { checkBreach })).toEqual({
+      ...{ ...invalid, fields: [], password: 'breached' },
+    });
+    expect(await accountAt(email)).toBeNull();
+    expect(await signUpLinkAddress(context, token)).toBe(email);
+    // An outage never blocks signing up, and is noted.
+    const outage = { checkBreach: () => Promise.resolve('unknown' as const) };
+    expect(await joinWith(token, invitation, {}, outage)).toMatchObject({ ok: true });
+    expect(logger.lines).toHaveLength(1);
+  });
+
+  it('has no password checked for someone without both links', async () => {
+    const { invitation } = await household();
+    const checked: string[] = [];
+    const checkBreach = (typed: string) => {
+      checked.push(typed);
+      return Promise.resolve('not-breached' as const);
+    };
+    const token = await signUpLinkTo(context, newAddress());
+    const expired = { ok: false, error: 'expired' };
+    expect(await joinWith(undefined, invitation, {}, { checkBreach })).toEqual(expired);
+    expect(await joinWith('not-a-link', invitation, {}, { checkBreach })).toEqual(expired);
+    expect(await joinWith(token, 'x'.repeat(43), {}, { checkBreach })).toEqual({
+      ok: false,
+      error: 'invitation',
+    });
+    expect(checked).toEqual([]);
+  });
+
+  it('answers an address that got an account since as a link that no longer works', async () => {
+    const { invitation } = await household();
+    const email = newAddress();
+    const token = await signUpLinkTo(context, email);
+    await createTestAccount(test.context.auth, { email, password });
+    expect(await joinWith(token, invitation)).toEqual({ ok: false, error: 'expired' });
+  });
+
+  it('uses each link once, also in two tabs at the same moment', async () => {
+    const first = await household();
+    const email = newAddress();
+    const token = await signUpLinkTo(context, email);
+    const same = await Promise.all([
+      joinWith(token, first.invitation),
+      joinWith(token, first.invitation),
+    ]);
+    expect(same.filter(({ ok }) => ok)).toHaveLength(1);
+    const id = (await accountAt(email))?.id ?? '';
+    expect(await test.context.db.$count(sessions, eq(sessions.userId, id))).toBe(1);
+
+    const { invitation } = await household();
+    const addresses = [newAddress(), newAddress()];
+    const tokens = await Promise.all(addresses.map((to) => signUpLinkTo(context, to)));
+    const two = await Promise.all(tokens.map((each) => joinWith(each, invitation)));
+    expect(two.filter(({ ok }) => !ok)).toEqual([{ ok: false, error: 'invitation' }]);
+    const made = await Promise.all(addresses.map(accountAt));
+    expect(made.filter(Boolean)).toHaveLength(1);
+    // Whoever came second can still use their own confirmed address.
+    const unused = tokens[two.findIndex(({ ok }) => !ok)];
+    expect(await signUpLinkAddress(context, unused)).not.toBeNull();
   });
 });

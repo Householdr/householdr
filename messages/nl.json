@@ -396,7 +396,7 @@
   "invitation.your-language": "Je taal",
   "invitation.passkey": "Je logt in met een passkey: je vingerafdruk, je gezicht of de schermvergrendeling van je apparaat, zonder iets te typen.",
   "invitation.join-with-passkey": "Mijn account aanmaken met een passkey en lid worden",
-  "invitation.unsupported": "Om een account aan te maken heb je een passkey nodig, en die kan deze browser niet maken. Open de links opnieuw in een recente browser, met JavaScript aan.",
+  "invitation.join-with-password": "Mijn account aanmaken met een wachtwoord en lid worden",
   "invitation.check": "Kijk deze na en probeer het opnieuw:",
   "invitation.not-created": "Er is niets aangemaakt. Probeer het opnieuw en sta de passkey toe als je apparaat erom vraagt.",
   "invitation.sign-up-expired": "De link die je e-mailadres bevestigde, is verlopen of al gebruikt.",
@@ -2965,5 +2965,10 @@
   "plan-settings.week-start-hint": "Met een andere dag duurt een van de volgende weken 4 tot 10 dagen. Deze week blijft zoals ze is.",
   "plan-settings.odd-week": "De week van {week} heeft {days} dagen, zodat de weken daarna op deze dag kunnen beginnen.",
   "plan-settings.week-start-fixed": "Weken beginnen op {day}. De week van {week} heeft daarvoor {days} dagen. Je kunt deze dag opnieuw wijzigen vanaf {from}, als die week voorbij is.",
-  "plan-settings.invalid-week-start": "De dag waarop weken beginnen kan pas opnieuw wijzigen als de week met een andere lengte voorbij is."
+  "plan-settings.invalid-week-start": "De dag waarop weken beginnen kan pas opnieuw wijzigen als de week met een andere lengte voorbij is.",
+  "way-in.password-instead": "Liever een wachtwoord",
+  "way-in.passkey-instead": "Liever een passkey",
+  "way-in.password-intro": "Je logt in met je e-mailadres en een wachtwoord.",
+  "way-in.password": "Kies een wachtwoord",
+  "way-in.no-script": "In deze browser staat JavaScript uit, en een passkey heeft dat nodig. Kies daarom een wachtwoord. Een passkey kun je later toevoegen, op de beveiligingspagina."
 }

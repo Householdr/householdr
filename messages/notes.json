@@ -1246,8 +1246,8 @@
     "note": "Button that creates the account with a passkey and joins the household.",
     "needsReview": ["nl"]
   },
-  "invitation.unsupported": {
-    "note": "Shown instead of the button where the browser can't make a passkey or JavaScript is off.",
+  "invitation.join-with-password": {
+    "note": "Button. Creates the account with the password typed and joins the household.",
     "needsReview": ["nl"]
   },
   "invitation.check": {
@@ -8772,6 +8772,26 @@
   },
   "plan-settings.invalid-week-start": {
     "note": "Problem with the day weeks start on: it was saved just after the plan of plan-settings.odd-week was published.",
+    "needsReview": ["nl"]
+  },
+  "way-in.password-instead": {
+    "note": "Quiet button under the button that creates an account with a passkey. Shows a password field in its place.",
+    "needsReview": ["nl"]
+  },
+  "way-in.passkey-instead": {
+    "note": "Quiet button that goes back from a password to a passkey.",
+    "needsReview": ["nl"]
+  },
+  "way-in.password-intro": {
+    "note": "Above the field for the password of a new account.",
+    "needsReview": ["nl"]
+  },
+  "way-in.password": {
+    "note": "Label of that field.",
+    "needsReview": ["nl"]
+  },
+  "way-in.no-script": {
+    "note": "Shown only with JavaScript off, when creating an account.",
     "needsReview": ["nl"]
   }
 }

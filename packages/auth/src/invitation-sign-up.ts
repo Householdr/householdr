@@ -6,7 +6,7 @@ import {
   type Flags,
   type InvitationContext,
 } from '@householdr/application';
-import type { JobQueue } from '@householdr/db';
+import type { JobQueue, Transaction } from '@householdr/db';
 import * as v from 'valibot';
 import type { Cookie } from './cookies';
 import {
@@ -15,6 +15,8 @@ import {
   signUpPasskeyOptions,
   type PasskeySignUpContext,
 } from './passkey-sign-up';
+import { passwordLengthProblem, type PasswordProblem } from './new-password';
+import { createAccountWithPassword, type PasswordSignUpContext } from './password-sign-up';
 import type { Client } from './sign-in';
 import { signUpLinkAddress } from './sign-up';
 
@@ -112,30 +114,79 @@ export async function joinWithPasskey(
   const invitation = await openInvitation(context, invitationToken);
   if (!invitation) return { ok: false, error: 'invitation' };
   const account = { name: parsed.name, culture: `${parsed.language}-${invitation.country}` };
+  return joining(context, invitationToken, (accept) =>
+    createAccountWithPasskey(context, signUpToken, headers, account, input, client, accept),
+  );
+}
+
+/**
+ * Accepts the invitation of `invitationToken` in the transaction in which `create` makes the account,
+ * and says which household was joined, or that the invitation stopped working meanwhile.
+ */
+async function joining<Refused extends { ok: false }>(
+  context: InvitationSignUpContext,
+  invitationToken: string | undefined,
+  create: (
+    accept: (tx: Transaction, accountId: string) => Promise<void>,
+  ) => Promise<{ ok: true; cookies: Cookie[]; recoveryCodes: string[] } | Refused>,
+) {
   // Set by the callback below, which accepts the invitation in the account's transaction.
   const joined = { householdId: null as string | null, invitationGone: false };
-  const created = await createAccountWithPasskey(
-    context,
-    signUpToken,
-    headers,
-    account,
-    input,
-    client,
-    async (tx, accountId) => {
-      const accepted = await acceptInvitation({ ...context, db: tx }, accountId, invitationToken, {
-        created: true,
-      });
-      if (!accepted.ok) {
-        joined.invitationGone = true;
-        throw new NotCreated('expired');
-      }
-      joined.householdId = accepted.householdId;
-    },
-  );
+  const created = await create(async (tx, accountId) => {
+    const accepted = await acceptInvitation({ ...context, db: tx }, accountId, invitationToken, {
+      created: true,
+    });
+    if (!accepted.ok) {
+      joined.invitationGone = true;
+      throw new NotCreated('expired');
+    }
+    joined.householdId = accepted.householdId;
+  });
   if (!created.ok) {
-    return joined.invitationGone ? { ok: false, error: 'invitation' } : created;
+    return joined.invitationGone ? ({ ok: false, error: 'invitation' } as const) : created;
   }
   if (!joined.householdId) throw new Error('Joined no household.');
   const { cookies, recoveryCodes } = created;
-  return { ok: true, cookies, householdId: joined.householdId, recoveryCodes };
+  return { ok: true, cookies, householdId: joined.householdId, recoveryCodes } as const;
+}
+
+type JoinWithPasswordResult =
+  | Exclude<JoinWithPasskeyResult, { error: 'invalid' | 'failed' }>
+  /** The fields that aren't valid, and why the password isn't, if it isn't (ADR-0010 §2). */
+  | {
+      ok: false;
+      error: 'invalid';
+      fields: InvitationSignUpField[];
+      password: PasswordProblem | undefined;
+    };
+
+/**
+ * The same with a password instead of a passkey (ADR-0010 §1): the account, its password and the
+ * membership in one transaction. Whether both links work is known before the password is looked at,
+ * so only someone who holds them has it checked and hashed.
+ */
+export async function joinWithPassword(
+  context: InvitationSignUpContext & PasswordSignUpContext,
+  signUpToken: string | undefined,
+  invitationToken: string | undefined,
+  input: { password?: unknown; [field: string]: unknown },
+  client: Client,
+): Promise<JoinWithPasswordResult> {
+  if (!(await signUpLinkAddress(context, signUpToken))) return { ok: false, error: 'expired' };
+  const invitation = await openInvitation(context, invitationToken);
+  if (!invitation) return { ok: false, error: 'invitation' };
+  const parsed = parsedFields(context, input);
+  const password = typeof input.password === 'string' ? input.password : '';
+  const length = passwordLengthProblem(password);
+  if (!parsed.ok || length) {
+    const fields = parsed.ok ? [] : parsed.invalid;
+    return { ok: false, error: 'invalid', fields, password: length };
+  }
+  const account = { name: parsed.name, culture: `${parsed.language}-${invitation.country}` };
+  const joined = await joining(context, invitationToken, (accept) =>
+    createAccountWithPassword(context, signUpToken, account, password, client, accept),
+  );
+  return !joined.ok && joined.error === 'breached'
+    ? { ok: false, error: 'invalid', fields: [], password: 'breached' }
+    : joined;
 }

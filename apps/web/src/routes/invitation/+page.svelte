@@ -10,9 +10,14 @@
   import { m } from '#lib/paraglide/messages.js';
   import type { PageProps } from './$types';
 
-  let { data, form }: PageProps = $props();
-  /** Once someone joined with a new account: its recovery codes come first (ADR-0030 §1). */
-  let joined = $state.raw<Joined>();
+  let { data, form: sent }: PageProps = $props();
+  const form = $derived(sent && 'error' in sent ? sent : undefined);
+  /** What creating an account was refused for, sent without JavaScript. */
+  const refused = $derived(sent && 'refused' in sent ? sent.refused : undefined);
+  // Once someone joined with a new account: its recovery codes come first (ADR-0030 §1). Sent without
+  // JavaScript, the page starts with them.
+  // svelte-ignore state_referenced_locally
+  let joined = $state.raw<Joined | undefined>(sent && 'joined' in sent ? sent.joined : undefined);
 
   /** Why joining didn't work, in words (CODE-13); an expired link shows as such instead. */
   const problem = $derived.by(() => {
@@ -87,10 +92,24 @@
         language={data.signUp.language}
         terms={data.signUp.terms}
         privacy={data.signUp.privacy}
+        twoFactorOffered={data.signUp.twoFactorOffered}
+        {refused}
         onjoined={(as: Joined) => {
           joined = as;
         }}
       />
+    {:else if refused}
+      <!-- The link that confirmed the address stopped working: a new one starts again. -->
+      <ErrorSummary
+        heading={m['invitation.failed']()}
+        message={m['invitation.sign-up-expired']()}
+      />
+      <a
+        href={resolve('/sign-up')}
+        class="flex min-h-11 items-center self-start underline underline-offset-4"
+      >
+        {m['invitation.ask-again']()}
+      </a>
     {:else}
       <p>{m['invitation.sign-in-first']()}</p>
       <a
