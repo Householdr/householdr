@@ -265,7 +265,8 @@ messages, re-engagement nudges ("we miss you"), and promotional **push** notific
 >   hours, has it in the list only.
 > - In the **morning e-mail** it is one line, counted as that e-mail is made, whatever time was chosen.
 >   Fixed tasks are in that count and in the day's reminders (§5): the one says how many, the other when.
->   It leaves out what no e-mail may tell that day (clarification of 2026-12-22: work that a leave moves).
+> - Work that a leave moves counts from the next day on, in the list, the push and the e-mail
+>   (clarification of 2026-12-22).
 > - While its member **can't** ("I can't today", [ADR-0005](0005-membership-and-availability.md) §3) as
 >   the push or the e-mail would go out, neither has it, as with a reminder (§4, §5), and none makes up
 >   for it later that day. It is in their list.

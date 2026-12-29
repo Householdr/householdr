@@ -30,14 +30,13 @@ const asInstant = (date: Date) => Temporal.Instant.fromEpochMilliseconds(date.ge
 /**
  * What each of `who` has to do today, as the daily overview counts it (ADR-0014 §2, clarification):
  * the open occurrences they have in the published plan of this week that are for today, by member. In
- * a household of one, what nobody has is its member's to do (ADR-0036 §2).
- * For an e-mail, without what came to them today without notice, as nothing e-mails them that
- * (§2, clarification of what a leave moves).
+ * a household of one, what nobody has is its member's to do (ADR-0036 §2). What came to them today
+ * without notice counts from the next day on (§2, clarification).
  */
 async function tasksToday(
   tx: Transaction,
   who: readonly string[],
-  { now, byEmail = false }: { now: Temporal.Instant; byEmail?: boolean },
+  now: Temporal.Instant,
 ): Promise<Map<string, string[]>> {
   const [household] = await tx.select({ timeZone: households.timeZone }).from(households);
   if (!household) throw new Error('The household is gone.');
@@ -67,7 +66,7 @@ async function tasksToday(
           ? or(theirs, isNull(assignments.memberId))
           : theirs,
         eq(occurrences.status, 'open'),
-        byEmail ? sql`${assignments.unlistedOn} is distinct from ${today.toString()}` : undefined,
+        sql`${assignments.unlistedOn} is distinct from ${today.toString()}`,
       ),
     );
   if (rows.length === 0) return new Map();
@@ -87,18 +86,17 @@ async function tasksToday(
 }
 
 /**
- * The tasks an overview tells `member` of outside their list, by push or, with `byEmail`, in the
- * morning e-mail, as `tasksToday` counts them. None while they can't ("I can't today", ADR-0005 §3),
+ * The tasks an overview tells `member` of outside their list, by push or in the morning e-mail, as `tasksToday` counts them. None while they can't ("I can't today", ADR-0005 §3),
  * as with a reminder (ADR-0014 §2, clarification); alone, that holds nothing back, as it doesn't in
  * the plan (ADR-0036 §2).
  */
 export async function tasksToTell(
   tx: Transaction,
   member: string,
-  { now, byEmail }: { now: Temporal.Instant; byEmail?: boolean },
+  now: Temporal.Instant,
 ): Promise<string[]> {
   if ((await cannot(tx, member, now)) && (await onlyMemberOf(tx)) !== member) return [];
-  return (await tasksToday(tx, [member], { now, byEmail })).get(member) ?? [];
+  return (await tasksToday(tx, [member], now)).get(member) ?? [];
 }
 
 /**
@@ -125,7 +123,7 @@ async function overviewsDue(tx: Transaction, now: Temporal.Instant) {
     .map(({ member }) => member)
     .filter((member) => !had.some((one) => one.member === member));
   if (without.length === 0) return new Map<string, string[]>();
-  return tasksToday(tx, without, { now });
+  return tasksToday(tx, without, now);
 }
 
 /**
@@ -183,5 +181,5 @@ export async function overviewNow(
   now: Temporal.Instant,
 ): Promise<string[]> {
   if (!householdDate(notifiedAt, timeZone).equals(householdDate(now, timeZone))) return [];
-  return tasksToTell(tx, member, { now });
+  return tasksToTell(tx, member, now);
 }

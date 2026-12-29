@@ -479,7 +479,7 @@ describe('in the morning e-mail (ADR-0014 §5, clarification)', () => {
     ]);
   });
 
-  it('leaves out what a leave moved that day (ADR-0018 §8)', async () => {
+  it('leaves out what a leave moved that day, as the list does (ADR-0018 §8)', async () => {
     const { h, context } = await household();
     await choose(h, 'email');
     await h.share(h.alex, 100);
@@ -495,8 +495,7 @@ describe('in the morning e-mail (ADR-0014 §5, clarification)', () => {
     );
     expect(dishes).toEqual({ member: h.robin, unlistedOn: '2026-10-15' });
     expect(await emailNow(h, context)).toBeNull();
-    // Their list, which nobody else sees, has it.
     await writeDueOverviews(context);
-    expect(await overviews(h)).toEqual([[h.robin, 1]]);
+    expect(await overviews(h)).toEqual([]);
   });
 });

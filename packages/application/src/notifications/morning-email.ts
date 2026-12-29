@@ -465,9 +465,7 @@ export async function prepareMorningEmail(
     const summaries = account.suspended ? [] : taken;
     // Counted now, as its own time may be later (§2, §5, clarifications).
     const overview =
-      lists && isEmailed('daily.overview')
-        ? await tasksToTell(tx, job.member, { now, byEmail: true })
-        : [];
+      lists && isEmailed('daily.overview') ? await tasksToTell(tx, job.member, now) : [];
     const count = overview.length;
     const nothing =
       told.length === 0 && reminders.length === 0 && summaries.length === 0 && count === 0;
