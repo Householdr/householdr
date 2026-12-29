@@ -98,13 +98,6 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
-  'unassign-in-draft': {
-    kind: 'release',
-    description:
-      'A head takes a task of a draft plan away from everyone, with the form that moves it (ADR-0006 §2).',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
   'choose-language': {
     kind: 'release',
     description:
@@ -123,6 +116,13 @@ export const flags = {
     kind: 'release',
     description:
       'Logging work on a task that no plan had, on a page the plan leads to (ADR-0002 §4, clarification).',
+    owner: 'Jens',
+    expires: '2027-03-31',
+  },
+  'daily-overview': {
+    kind: 'release',
+    description:
+      'Telling each member once a day, at a time they choose, how many tasks they have that day (ADR-0014 §2, clarifications): in the list, by push or in the morning e-mail as they chose, with its category and its time on the settings page.',
     owner: 'Jens',
     expires: '2027-03-31',
   },

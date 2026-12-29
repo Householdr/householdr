@@ -13,7 +13,6 @@ import {
   queueJob,
   swaps,
   tasks,
-  unavailabilities,
   type JobQueue,
   type Transaction,
   scheduleDate,
@@ -29,7 +28,7 @@ import {
   type NotificationKind,
   type Window,
 } from '@householdr/domain';
-import { and, asc, eq, gt, inArray, isNotNull, isNull, lte } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, isNull, lte } from 'drizzle-orm';
 import { aboutEach, closedQuestions, type NotificationAbout, type TaskWindow } from './about';
 import { eachHousehold } from '../households/each-household';
 import { onlyMemberOf } from '../households/household-of-one';
@@ -42,6 +41,7 @@ import type { MorningEmailContext } from './morning-email';
 import { savedOf } from './preferences';
 import { isReleased } from './released';
 import { newUnsubscribeToken } from './unsubscribe';
+import { cannot } from './cannot';
 import { giveBackSummaries, takeSummaries, type WeekSummary } from './week-summary';
 import { workingPush } from './working-push';
 
@@ -186,22 +186,6 @@ async function tasksOf(
           ? { start: asInstant(start), end: asInstant(end) }
           : null,
     }));
-}
-
-/** Whether member `memberId` can't at `now` ("I can't today", ADR-0005 §3). */
-async function cannot(tx: Transaction, memberId: string, now: Temporal.Instant) {
-  const rows = await tx
-    .select({ id: unavailabilities.id })
-    .from(unavailabilities)
-    .where(
-      and(
-        eq(unavailabilities.memberId, memberId),
-        lte(unavailabilities.startsAt, asDate(now)),
-        gt(unavailabilities.endsAt, asDate(now)),
-      ),
-    )
-    .limit(1);
-  return rows.length > 0;
 }
 
 /**

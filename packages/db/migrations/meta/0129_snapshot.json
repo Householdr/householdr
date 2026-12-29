@@ -1,5 +1,5 @@
 {
-  "id": "ee99b149-5969-436a-a88f-fe94d7366264",
+  "id": "b0167de8-bc67-4892-ac4c-b506356ac985",
   "prevId": "ff81e4d2-a052-4d48-87eb-404077f0b0df",
   "version": "7",
   "dialect": "postgresql",
@@ -2715,7 +2715,7 @@
       "checkConstraints": {
         "notifications_kind": {
           "name": "notifications_kind",
-          "value": "\"notifications\".\"kind\" in ('plan.drafted', 'plan.published', 'plan.changed', 'swap.proposed', 'swap.accepted', 'swap.declined', 'swap.closed', 'membership.ended', 'head.named', 'head.proposed', 'guardianship.ended', 'member.came-of-age', 'deletion.started', 'deletion.restored', 'completion.waiting', 'reminder.due')"
+          "value": "\"notifications\".\"kind\" in ('plan.drafted', 'plan.published', 'plan.changed', 'swap.proposed', 'swap.accepted', 'swap.declined', 'swap.closed', 'membership.ended', 'head.named', 'head.proposed', 'guardianship.ended', 'member.came-of-age', 'deletion.started', 'deletion.restored', 'completion.waiting', 'reminder.due', 'daily.overview')"
         },
         "notifications_week": {
           "name": "notifications_week",
@@ -2731,7 +2731,7 @@
         },
         "notifications_reminded": {
           "name": "notifications_reminded",
-          "value": "(\"notifications\".\"kind\" = 'reminder.due') = (\"notifications\".\"reminded\" is not null)"
+          "value": "(\"notifications\".\"kind\" in ('reminder.due', 'daily.overview')) = (\"notifications\".\"reminded\" is not null)"
         },
         "notifications_given": {
           "name": "notifications_given",
@@ -2775,7 +2775,7 @@
           "name": "date",
           "type": "date",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "window_start": {
           "name": "window_start",
@@ -3008,10 +3008,6 @@
         "occurrences_status": {
           "name": "occurrences_status",
           "value": "\"occurrences\".\"status\" in ('open', 'done', 'missed', 'away')"
-        },
-        "occurrences_extra": {
-          "name": "occurrences_extra",
-          "value": "\"occurrences\".\"date\" is not null or \"occurrences\".\"status\" = 'done'"
         },
         "occurrences_closed": {
           "name": "occurrences_closed",
@@ -5616,6 +5612,13 @@
           "primaryKey": false,
           "notNull": true
         },
+        "overview_at": {
+          "name": "overview_at",
+          "type": "time",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'07:30'"
+        },
         "email_fallback": {
           "name": "email_fallback",
           "type": "boolean",
@@ -5658,7 +5661,7 @@
       "checkConstraints": {
         "notification_preferences_channels": {
           "name": "notification_preferences_channels",
-          "value": "jsonb_typeof(\"auth\".\"notification_preferences\".\"channels\") = 'object'\n        and \"auth\".\"notification_preferences\".\"channels\" - array['plan.published', 'reminders', 'plan.changed', 'swaps', 'plan.drafted', 'approvals', 'head', 'came-of-age'] = '{}'::jsonb\n        and not jsonb_path_exists(\"auth\".\"notification_preferences\".\"channels\", '$.* ? (!(@ == \"push-and-email\" || @ == \"push\" || @ == \"email\" || @ == \"app\"))')"
+          "value": "jsonb_typeof(\"auth\".\"notification_preferences\".\"channels\") = 'object'\n        and \"auth\".\"notification_preferences\".\"channels\" - array['plan.published', 'reminders', 'daily-overview', 'plan.changed', 'swaps', 'plan.drafted', 'approvals', 'head', 'came-of-age'] = '{}'::jsonb\n        and not jsonb_path_exists(\"auth\".\"notification_preferences\".\"channels\", '$.* ? (!(@ == \"push-and-email\" || @ == \"push\" || @ == \"email\" || @ == \"app\"))')"
         },
         "notification_preferences_quiet_hours": {
           "name": "notification_preferences_quiet_hours",

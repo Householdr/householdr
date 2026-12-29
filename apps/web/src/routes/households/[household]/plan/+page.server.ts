@@ -221,7 +221,7 @@ export const actions = {
     // Which week's: a task carried over is in this week's plan and in next week's draft.
     const assignment = field(form, 'assignment');
     const member = field(form, 'member');
-    const nobody = locals.flags['unassign-in-draft'] && member === 'nobody';
+    const nobody = member === 'nobody';
     const result = await moveAssignment(context, {
       assignment,
       version: Number(form.get('version')),
