@@ -269,17 +269,19 @@ messages, re-engagement nudges ("we miss you"), and promotional **push** notific
 >   hours, has it in the list only.
 > - In the **morning e-mail** it is one line, counted as that e-mail is made, whatever time was chosen.
 >   Fixed tasks are in that count and in the day's reminders (§5): the one says how many, the other when.
-> - Work that a leave moves counts from the next day on, in the list, the push and the e-mail
->   (clarification of 2026-12-22).
+>   It leaves out what no e-mail may tell that day (clarification of 2026-12-22: work that a leave moves).
 > - While its member **can't** ("I can't today", [ADR-0005](0005-membership-and-availability.md) §3) as
 >   the push or the e-mail would go out, neither has it, as with a reminder (§4, §5), and none makes up
 >   for it later that day. It is in their list.
 > - For someone who lives alone it also counts what nobody has, which their plan shows as theirs
 >   ([ADR-0036](0036-a-household-of-one.md) §2).
-> - A member's **list** keeps only their newest one of a household: today's replaces an earlier one, so
->   that they crowd nothing else out.
 > - Each household has its own, so a member of two gets two. It goes to members with an account only,
 >   and nobody gets someone else's.
+
+> **Clarification (2026-12-29):** of the **daily overviews** of a household, a member's list keeps only
+> the newest: today's replaces an earlier one, so that they crowd nothing else out. Work that a leave
+> moves (clarification of 2026-12-22) counts from the next day on, in the list and the push too, and not
+> only in the morning e-mail.
 
 ### 3. Preferences
 
