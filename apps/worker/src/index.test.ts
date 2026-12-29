@@ -154,6 +154,8 @@ it('logs an error of the queue (CODE-3)', async () => {
     origin: 'https://householdr.example.org',
     flags: settableFlags({}),
   });
+  // Until the queue's worker has looked once: while it still starts, it can miss that it is asked to.
+  await queue.drain('push-tick');
   let report: (line: string) => void = () => {};
   const reported = new Promise<string>((resolve) => (report = resolve));
   vi.spyOn(process.stdout, 'write').mockImplementation((line) => {
