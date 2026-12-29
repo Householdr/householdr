@@ -1,5 +1,14 @@
-import type { BrowserContext } from '@playwright/test';
-import { expect, expectAccessible, forceFlags, openBarMenu, signIn, test } from './fixtures';
+import type { BrowserContext, Page } from '@playwright/test';
+import {
+  expect,
+  expectAccessible,
+  forceFlags,
+  openBarMenu,
+  signIn,
+  test,
+  withAuthenticator,
+} from './fixtures';
+import { create, fillIn, openSignUpLink } from './sign-up';
 
 // Reading the app in Dutch (ADR-0016 §1, §2): the account's language, and before signing in the one
 // chosen on this browser, or else the browser's own.
@@ -20,6 +29,25 @@ const languageCookies = async (context: BrowserContext) =>
 
 test.beforeEach(async ({ context, baseURL }) => {
   await forceFlags(context, baseURL, flags);
+});
+
+/** What opens the choice of a language, or whoever is signed in's own menu, in the bar at the top. */
+const barMenu = (page: Page) => page.getByRole('banner').locator('summary');
+
+test('offers no other language while the codes of a new account show', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await forceFlags(context, baseURL, { ...flags, passkeys: true });
+  await withAuthenticator(page);
+  await openSignUpLink(page);
+  await expect(barMenu(page)).toBeVisible();
+  await fillIn(page);
+  await create(page).click();
+  // They show only this once (ADR-0030 §1), and another language would load the page anew.
+  await expect(page.getByRole('list', { name: 'Your recovery codes' })).toBeVisible();
+  await expect(barMenu(page)).toBeHidden();
 });
 
 for (const javaScriptEnabled of [true, false]) {
@@ -100,6 +128,27 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page).toHaveURL('/account');
       await expect(page.locator('html')).toHaveAttribute('lang', 'en');
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your account');
+    });
+
+    test('offers no other language while the codes of a recovery show', async ({
+      page,
+      context,
+      baseURL,
+      accounts,
+      account,
+    }) => {
+      await forceFlags(context, baseURL, { ...flags, 'password-reset': true });
+      const code = await accounts.leaveOneRecoveryCode(account.email);
+      await page.goto('/recovery-code');
+      await page.getByLabel('E-mail address').fill(account.email);
+      await page.getByLabel('Recovery code').fill(code);
+      await page.getByRole('button', { name: 'Continue' }).click();
+      await expect(page).toHaveURL('/reset-password');
+      await expect(barMenu(page)).toBeVisible();
+      await page.getByLabel('New password').fill(`a new password for ${account.email}`);
+      await page.getByRole('button', { name: 'Save the new password' }).click();
+      await expect(page.getByRole('list', { name: 'Your recovery codes' })).toBeVisible();
+      await expect(barMenu(page)).toBeHidden();
     });
 
     test('comes back to the page it was chosen on', async ({ page }) => {

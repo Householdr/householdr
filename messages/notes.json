@@ -2843,7 +2843,7 @@
     "needsReview": ["nl"]
   },
   "plan.no-answer": {
-    "note": "Below plan.unsure-title, when undoing a task, or taking back one that was marked done, got no answer from the server, as over a bad connection or while it is down. It isn't sent again by itself, and the message goes once the plan loaded again.",
+    "note": "Below plan.unsure-title, when undoing a task, or taking back one that was marked done, got no answer from the server, as over a bad connection or while it is down. It isn't sent again by itself, and the message goes once the plan shows that it was undone after all.",
     "needsReview": ["nl"]
   },
   "plan.signed-out": {
