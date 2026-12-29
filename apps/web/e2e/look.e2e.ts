@@ -65,3 +65,45 @@ test('a page with several parts has a card for each, on the narrowest screen too
   await page.goto(`/households/${id}/settings`);
   expect(await cardsOf(page), 'a page about one thing').toBe(1);
 });
+
+test('a field with an error shows whether it has the focus (UI-7)', async ({
+  page,
+  accounts,
+  account,
+}) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await signIn(page, account, `/households/${id}`);
+  await page.goto(`/households/${id}/tasks`);
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+    // A select shows its ring only to someone who uses the keyboard.
+    await page.keyboard.press('Tab');
+    const { kinds, without } = await page.evaluate(() => {
+      const controls = "main :is([data-slot='input'], [data-slot='native-select'])";
+      const found = [...document.querySelectorAll<HTMLInputElement | HTMLSelectElement>(controls)];
+      const ring = document.createElement('i');
+      ring.style.color = 'var(--ring)';
+      document.body.append(ring);
+      const colour = getComputedStyle(ring).color;
+      ring.remove();
+      const hasRing = (control: HTMLElement) =>
+        getComputedStyle(control).boxShadow.includes(`${colour} 0px 0px 0px 3px`);
+      for (const folded of document.querySelectorAll('details')) folded.open = true;
+      const without = found.filter((control) => {
+        control.setAttribute('aria-invalid', 'true');
+        control.style.transition = 'none';
+        document.querySelector<HTMLElement>(':focus')?.blur();
+        const before = hasRing(control);
+        control.focus();
+        return before || !hasRing(control);
+      });
+      return {
+        kinds: [...new Set(found.map((control) => control.type))],
+        without: without.map(({ id }) => id),
+      };
+    });
+    expect(kinds).toEqual(expect.arrayContaining(['text', 'date', 'select-one']));
+    expect(without, colorScheme).toEqual([]);
+  }
+});
