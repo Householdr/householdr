@@ -20,12 +20,17 @@
     'flex min-h-14 min-w-0 flex-1 basis-48 items-center gap-3 py-2 text-card-foreground';
 </script>
 
+{#snippet arrow()}
+  <Icon path={caretRight} class="size-4 text-muted-foreground rtl:-scale-x-100" />
+{/snippet}
+
 <!-- What is beside it goes below where there is no room, as at 200% on a phone (UI-16). -->
-<li data-row class="flex flex-wrap items-center gap-x-3">
+<li data-row class="relative flex flex-wrap items-center gap-x-3">
   {#if href}
-    <a {href} class={['group/row rounded-md', shape]}>
+    <!-- The link reaches over the whole row, with what is beside it on top, so the arrow is last. -->
+    <a {href} class={['group/row rounded-md', shape, beside && 'after:absolute after:inset-0']}>
       <RowFace {...face} />
-      <Icon path={caretRight} class="size-4 text-muted-foreground rtl:-scale-x-100" />
+      {#if !beside}{@render arrow()}{/if}
     </a>
   {:else if site}
     <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- not a page of the app -->
@@ -36,5 +41,10 @@
   {:else}
     <div class={shape}><RowFace {...face} /></div>
   {/if}
-  {#if beside}<div class="flex min-h-14 items-center">{@render beside()}</div>{/if}
+  {#if beside}
+    <div class="ms-auto flex min-h-14 items-center gap-3">
+      <div class="relative">{@render beside()}</div>
+      {#if href}{@render arrow()}{/if}
+    </div>
+  {/if}
 </li>
