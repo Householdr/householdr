@@ -49,11 +49,11 @@ export interface Random {
 
 /**
  * Whether a flag of the registry is on (ADR-0015 §3, §4): from Flipt in the app, at the registry's
- * safe defaults without it, as a test sets it in tests (TEST-9). Flags are evaluated for everyone
- * until households exist in the app (ADR-0015 §3, clarification).
+ * safe defaults without it, as a test sets it in tests (TEST-9). For household `household`, or where
+ * there is none, such as on the account's pages, for everyone (ADR-0015 §3, clarifications).
  */
 export interface Flags {
-  isOn: (flag: FlagKey) => boolean;
+  isOn: (flag: FlagKey, household?: string) => boolean;
 }
 
 /** A browser's push subscription, as saved (ADR-0014 §7, clarification): where and for whom. */

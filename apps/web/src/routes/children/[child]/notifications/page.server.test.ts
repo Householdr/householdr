@@ -84,7 +84,7 @@ describe('a child’s notifications, for their guardian', () => {
     expect(await given(load, robin, child)).toMatchObject({
       ...{ name: 'Mia', preferences: { 'plan.published': 'app', emailFallback: false } },
       // Never what only heads get.
-      offered: ['plan.published', 'plan.changed', 'swaps'],
+      offered: ['plan.published', 'daily-overview', 'plan.changed', 'swaps'],
     });
     expect(await given(actions.save, robin, child, form)).toEqual({ saved: true });
     expect(await given(load, robin, child)).toMatchObject({

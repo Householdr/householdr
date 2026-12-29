@@ -42,6 +42,7 @@ import {
   notInArray,
   sql,
 } from 'drizzle-orm';
+import { flagsFor } from '../flags/values';
 import { eachHousehold } from '../households/each-household';
 import { planningOf } from '../plans/planning';
 import type { Clock, Logger } from '../ports';
@@ -86,11 +87,11 @@ const asDate = (instant: Temporal.Instant) => new Date(instant.epochMilliseconds
 const asInstant = (date: Date) => Temporal.Instant.fromEpochMilliseconds(date.getTime());
 
 /**
- * Whether morning e-mails say what the day has, its reminders or the daily overview: while they aren't
- * switched off, nor both of those (ADR-0015 §4).
+ * Whether morning e-mails say what the day has, its reminders and the daily overview: while they
+ * aren't switched off (ADR-0015 §4).
  */
 export const listsTheDay = ({ flags }: Pick<MorningEmailContext, 'flags'>) =>
-  flags.isOn('morning-email') && (flags.isOn('reminders') || flags.isOn('daily-overview'));
+  flags.isOn('morning-email');
 
 /** A member with an account, whose first list of the day's reminders isn't planned yet. */
 const isUnplanned = and(isNotNull(members.accountId), isNull(members.remindersEmailAfter));
@@ -186,7 +187,7 @@ export async function queueDueEmails(
         const comes = emailTime(readyAt(kind, asInstant(at)), saved.quietHours, zone.timeZone);
         if (Temporal.Instant.compare(comes, now) <= 0) due.add(member);
       }
-      if (listsTheDay(context)) {
+      if (listsTheDay({ flags: flagsFor(context.flags, household) })) {
         const [unplanned] = await tx
           .select({ id: members.id })
           .from(members)
@@ -465,9 +466,7 @@ export async function prepareMorningEmail(
     const summaries = account.suspended ? [] : taken;
     // Counted now, as its own time may be later (§2, §5, clarifications).
     const overview =
-      lists && context.flags.isOn('daily-overview') && isEmailed('daily.overview')
-        ? await tasksToTell(tx, job.member, { now, byEmail: true })
-        : [];
+      lists && isEmailed('daily.overview') ? await tasksToTell(tx, job.member, now) : [];
     const count = overview.length;
     const nothing =
       told.length === 0 && reminders.length === 0 && summaries.length === 0 && count === 0;

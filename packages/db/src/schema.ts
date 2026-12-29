@@ -234,8 +234,8 @@ export const members = pgTable(
     /**
      * From when their next morning e-mail may list the day's reminders and have the daily overview
      * (ADR-0014 §5, clarification): the start of the day after the last was decided, or a few minutes
-     * on if it failed; none until the first is planned, nor while neither is released. Never when one
-     * was sent (ADR-0012 §2).
+     * on if it failed; none until the first is planned, nor while morning e-mails are switched off.
+     * Never when one was sent (ADR-0012 §2).
      */
     remindersEmailAfter: timestamp({ withTimezone: true }),
     /**

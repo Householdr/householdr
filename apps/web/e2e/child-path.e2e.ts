@@ -183,7 +183,7 @@ test('a child of two parents, from the first device to an account of their own',
   }
   for (const parent of [page, theirs]) {
     await parent.goto('/children');
-    await expect(parent.getByText('None of your children has a device')).toBeVisible();
+    await expect(parent.getByText('You don’t manage a child’s account here now')).toBeVisible();
   }
   await second.close();
   await tablet.close();

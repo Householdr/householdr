@@ -181,6 +181,11 @@ messages, re-engagement nudges ("we miss you"), and promotional **push** notific
 > that the offer no longer applies, and gives no reason, whatever closed it. This replaces "one of its
 > tasks changed" above, which isn't true of every swap that closes.
 
+> **Clarification (2026-12-29):** a waiting swap closes as soon as one of its tasks is done or changes
+> hands, and nobody is told ([ADR-0002](0002-balance-ledger.md) §5, clarification). So *your swap
+> answered* no longer comes because one of its occurrences changed before it was accepted. It still
+> comes when accepting another swap closes it, and in the cases of the two clarifications above.
+
 > **Clarification (2026-12-23):** while the operator has **suspended** an account
 > ([ADR-0018](0018-household-safety.md) §8, clarification), nothing is sent to it, by push or by
 > e-mail, and what was waiting to be sent is dropped. That is an exception to the rows marked **No**,
@@ -277,6 +282,11 @@ messages, re-engagement nudges ("we miss you"), and promotional **push** notific
 >   ([ADR-0036](0036-a-household-of-one.md) §2).
 > - Each household has its own, so a member of two gets two. It goes to members with an account only,
 >   and nobody gets someone else's.
+
+> **Clarification (2026-12-29):** of the **daily overviews** of a household, a member's list keeps only
+> the newest: today's replaces an earlier one, so that they crowd nothing else out. Work that a leave
+> moves (clarification of 2026-12-22) counts from the next day on, in the list and the push too, and not
+> only in the morning e-mail.
 
 ### 3. Preferences
 

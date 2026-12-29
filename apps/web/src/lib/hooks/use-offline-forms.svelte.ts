@@ -1,5 +1,4 @@
 import { afterNavigate } from '$app/navigation';
-import { page } from '$app/state';
 import type { Attachment } from 'svelte/attachments';
 
 /** A form that wasn't sent, as there is no connection. */
@@ -38,7 +37,7 @@ export function useOfflineForms() {
     window.addEventListener(
       'submit',
       (event) => {
-        if (navigator.onLine || !page.data.flags['offline-completions']) return;
+        if (navigator.onLine) return;
         const { target: form, submitter } = event;
         if (!(form instanceof HTMLFormElement)) return;
         // By attribute, as a field named `method` hides the form's own.

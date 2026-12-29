@@ -78,13 +78,6 @@ export const flags = {
       'Reminders of fixed tasks to whoever has them, or to the guardians or heads of someone without an account, as their window opens and 1 hour before it closes, around quiet hours (ADR-0014 §2, §4, §7, clarifications), in the list and by push, with their category on the settings page. With morning-email, the morning e-mail lists the day’s for whoever gets them by e-mail (§5). While it is off, none is written, those written before and the category aren’t shown, and a push queued or held until then is dropped for good. A reminder due meanwhile comes once the switch is on again, if its task’s window is still open.',
     owner: 'Jens',
   },
-  'offline-completions': {
-    kind: 'release',
-    description:
-      'Marking tasks done on the open plan while there is no connection: they are kept in that page’s memory and sent once there is one (ADR-0019 §7, clarification). Every other form then says that it wasn’t sent, and keeps what was entered.',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
   'live-updates': {
     kind: 'kill-switch',
     description:
@@ -109,20 +102,6 @@ export const flags = {
     kind: 'release',
     description:
       'Reading the app in Dutch: choosing a language and country on the account page, or a language on the sign-in page, and pages in the account’s language or, before signing in, the browser’s (ADR-0016 §1, §2). On only for an instance that invites its households, as a trial, until no message needs review any more (§4, clarification).',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
-  'do-ahead': {
-    kind: 'release',
-    description:
-      'Marking a task’s next time done before its week, on a page the plan leads to (ADR-0002 §4, clarification).',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
-  'daily-overview': {
-    kind: 'release',
-    description:
-      'Telling each member once a day, at a time they choose, how many tasks they have that day (ADR-0014 §2, clarifications): in the list, by push or in the morning e-mail as they chose, with its category and its time on the settings page.',
     owner: 'Jens',
     expires: '2027-03-31',
   },
