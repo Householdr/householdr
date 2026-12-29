@@ -228,7 +228,7 @@ describe('who can have a key (ADR-0025 §3)', () => {
     expect(await works(secret)).toBe(true);
     const child = await addTestChild(context.db, created.householdId);
     const session = {
-      ...{ id: crypto.randomUUID(), accountId: child, culture: 'en-BE' },
+      ...{ id: crypto.randomUUID(), accountId: child, name: 'Robin', culture: 'en-BE' },
       ...{ managed: true, approved: true },
     };
     expect(await accessKeysOf(context, session)).toBeNull();
