@@ -143,7 +143,7 @@ for (const javaScriptEnabled of [true, false]) {
       const { id, alex } = await household(accounts, account, testInfo);
       await signIn(page, alex, `/households/${id}`);
       await page.goto(`/households/${id}/leave`);
-      const warning = page.getByText('You live alone here, so leaving closes the household');
+      const warning = page.getByText('You’re the only member of this household');
       await expect(warning).toHaveCount(0);
       const device = await deviceOf(browser, 'head', flags, { javaScriptEnabled });
       try {

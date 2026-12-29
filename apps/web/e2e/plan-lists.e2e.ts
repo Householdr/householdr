@@ -333,6 +333,6 @@ test('someone who joined during the week reads that the next plan is their first
   await signIn(page, alex, `/households/${id}`);
   await page.goto(`/households/${id}/plan`);
   await expect(thisWeek(page).getByRole('region', { name: 'Alex (you)' })).toContainText(
-    'Nothing this week. You join in from the next plan.',
+    'Nothing this week. You join in from the next plan that’s made.',
   );
 });

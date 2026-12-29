@@ -441,7 +441,7 @@
   "activity.page-title": "Activity · Householdr",
   "activity.title": "Activity",
   "activity.intro": "What was done that affects others in the household. Everyone in the household sees it, and nobody can change or delete it.",
-  "activity.intro-alone": "What changed in your household, such as a chore that was added. Nobody can change or delete this.",
+  "activity.intro-alone": "What changed in your household, such as a one-off task you added. Nobody can change or delete this.",
   "activity.none": "Nothing yet.",
   "activity.former-member": "A former member",
   "activity.household-name": [
@@ -712,7 +712,7 @@
   "plan.points-label": "Points",
   "plan.why": "Why",
   "plan.nothing": "Nothing this week.",
-  "plan.nothing-yet": "Nothing this week. You join in from the next plan.",
+  "plan.nothing-yet": "Nothing this week. You join in from the next plan that’s made.",
   "plan.list-waits": [
     {
       "declarations": ["input count", "local countPlural = count: plural"],
@@ -1198,7 +1198,7 @@
   "leave.failed": "You’re still in the household",
   "leave.invalid": "Choose how the household’s history shows you.",
   "leave.last-adult": "You’re the only adult with an account in the household, so leaving closes it: nobody can open it any more, nothing is planned for it, and it is deleted 14 days later. You can’t undo this. Children’s accounts stay as they are.",
-  "leave.last-adult-alone": "You live alone here, so leaving closes the household: nobody can open it any more, and it is deleted 14 days later. You can’t undo this.",
+  "leave.last-adult-alone": "You’re the only member of this household, so leaving closes it: nobody can open it any more, and it is deleted 14 days later. You can’t undo this.",
   "leave.successor-gone": "The member you chose can’t become head any more. Choose again.",
   "leave.changed": "The household changed since you opened this page, and so did what happens when you leave. This page is up to date again. Check it, then leave if you still want to.",
   "leave.last-head": "You’re the household’s last head, so someone else becomes head the moment you leave.",

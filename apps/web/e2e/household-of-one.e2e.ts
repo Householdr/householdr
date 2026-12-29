@@ -258,7 +258,7 @@ test('someone alone reads nothing of others when setting up or leaving (§2)', a
 
   await leave.click();
   await expect(
-    page.getByText('You live alone here, so leaving closes the household'),
+    page.getByText('You’re the only member of this household, so leaving closes it'),
   ).toBeVisible();
   await expect(page.getByRole('main')).not.toContainText(/other members|only adult/);
   await expectFits(page);

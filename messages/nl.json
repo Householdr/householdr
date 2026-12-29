@@ -441,7 +441,7 @@
   "activity.page-title": "Activiteit · Householdr",
   "activity.title": "Activiteit",
   "activity.intro": "Wat er gedaan is dat anderen in het huishouden raakt. Iedereen in het huishouden ziet het, en niemand kan het wijzigen of wissen.",
-  "activity.intro-alone": "Wat er in je huishouden veranderd is, zoals een taak die erbij kwam. Niemand kan dit wijzigen of wissen.",
+  "activity.intro-alone": "Wat er in je huishouden veranderd is, zoals een eenmalige taak die je toevoegde. Niemand kan dit wijzigen of wissen.",
   "activity.none": "Nog niets.",
   "activity.former-member": "Een voormalig lid",
   "activity.household-name": [
@@ -712,7 +712,7 @@
   "plan.points-label": "Punten",
   "plan.why": "Waarom",
   "plan.nothing": "Niets deze week.",
-  "plan.nothing-yet": "Niets deze week. Je doet mee vanaf de volgende planning.",
+  "plan.nothing-yet": "Niets deze week. Je doet mee vanaf de volgende planning die gemaakt wordt.",
   "plan.list-waits": [
     {
       "declarations": ["input count", "local countPlural = count: plural"],
@@ -1198,7 +1198,7 @@
   "leave.failed": "Je bent nog lid van het huishouden",
   "leave.invalid": "Kies hoe de geschiedenis van het huishouden je toont.",
   "leave.last-adult": "Je bent de enige volwassene met een account in het huishouden, dus als je vertrekt, wordt het gesloten: niemand kan het nog openen, er wordt niets meer voor gepland, en 14 dagen later wordt het verwijderd. Dit kun je niet ongedaan maken. De accounts van kinderen blijven zoals ze zijn.",
-  "leave.last-adult-alone": "Je woont hier alleen, dus als je vertrekt, wordt het huishouden gesloten: niemand kan het nog openen, en 14 dagen later wordt het verwijderd. Dit kun je niet ongedaan maken.",
+  "leave.last-adult-alone": "Je bent het enige lid van dit huishouden, dus als je vertrekt, wordt het gesloten: niemand kan het nog openen, en 14 dagen later wordt het verwijderd. Dit kun je niet ongedaan maken.",
   "leave.successor-gone": "Wie je koos, kan geen hoofd meer worden. Kies opnieuw.",
   "leave.changed": "Het huishouden is veranderd sinds je deze pagina opende, en dus ook wat er gebeurt als je vertrekt. Deze pagina klopt nu weer. Kijk het na en vertrek als je dat nog wilt.",
   "leave.last-head": "Je bent het laatste hoofd van het huishouden, dus iemand anders wordt hoofd zodra je vertrekt.",
