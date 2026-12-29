@@ -72,7 +72,7 @@ So the page says what the **work** is, not how well anyone did it. In a househol
 still work out how much time was planned for the other. The plan showed them that in the week itself:
 every member sees who has which task, and each task's minutes. The plan page shows only this week and
 the next, so this page starts with the week the reader joined in, and adds nothing they couldn't see
-then.
+then. Whoever joined after some of its weeks reads that it shows the weeks since they joined.
 
 One trace of what was done can't be taken out: a task that counts from when it was last done comes back
 later when it waits, and work done ahead isn't planned any more. So it is planned a little less. That
@@ -102,7 +102,9 @@ month, in UTC, or whole plan weeks that ended in it:
   minutes count only in the totals, as do those of one-off tasks.
 - **A task that was removed** counts for the weeks it was planned in.
 - **What is given to a child, or done by one, counts nowhere**, also when an adult did it with them. The
-  app doesn't keep when someone turned 18, so their household then counts from the next full month.
+  app doesn't keep when someone turned 18, so their household then counts from the next full month. Who
+  has the work in the end decides: a child's work that an adult took over is the adult's. That a
+  household *has* a ready-made task counts whoever does it, as it says nothing of anyone.
 - **Closed and paused households** aren't counted, nor those in setup.
 
 Two limits are printed with the figures:
@@ -154,7 +156,10 @@ logs nothing about it, also when it fails halfway. No report is stored.
   command. Only the operator can undo that. The app **doesn't show** that it happened, nor does the
   activity log: in a household of two, that would tell who objected. So the text beside the switch says,
   in every household and in the same words, that the operator can leave a household out too, and that
-  the app doesn't show it.
+  the app never shows whether that happened.
+- The card and the privacy policy promise the same, in the same words: figures over all households
+  together, **"never which household a figure comes from"**. Not "never a figure about your household":
+  a middle figure is one household's own (§4).
 - **Purpose and basis.** Household, membership and chore records are also used to make these figures, on
   the basis of **legitimate interest** (f): knowing whether the app works, with only shares and middle
   figures over at least 10 households, and an opt-out. For everything else, their basis stays as it is.
