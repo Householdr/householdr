@@ -169,6 +169,8 @@ type ViewPlanResult =
       /** The household's name, and the time zone its times are in. */
       household: string;
       timeZone: string;
+      /** When the household's next day begins, and with it a week at times: this is older then. */
+      nextDay: Temporal.ZonedDateTime;
       /** The plans of this plan week and the next that the member viewing may see. */
       thisWeek: WeekPlan | null;
       nextWeek: WeekPlan | null;
@@ -447,6 +449,7 @@ export async function viewPlan(context: HouseholdContext): Promise<ViewPlanResul
       ok: true as const,
       household: household.name,
       timeZone,
+      nextDay: today.add({ days: 1 }).toZonedDateTime({ timeZone }),
       thisWeek: weekPlan(current.start),
       nextWeek: weekPlan(next.start),
       mayPublish,

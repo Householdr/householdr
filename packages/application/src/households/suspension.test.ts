@@ -101,7 +101,8 @@ const log = (h: PlannedHousehold) =>
         actor: activityLog.actorId,
         subject: activityLog.subjectId,
       })
-      .from(activityLog),
+      .from(activityLog)
+      .orderBy(activityLog.id),
   );
 
 const invite = (h: PlannedHousehold) =>

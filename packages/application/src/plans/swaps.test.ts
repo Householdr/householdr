@@ -4,8 +4,10 @@ import {
   assignments,
   comparisons,
   members,
+  notifications,
   occurrences,
   plans,
+  swaps,
   taskConstraints,
   tasks,
   type Database,
@@ -61,7 +63,8 @@ const assigned = async (h: PlannedHousehold) => {
   const rows = await h.inIt((tx) =>
     tx
       .select({ id: assignments.id, member: assignments.memberId, reason: assignments.reason })
-      .from(assignments),
+      .from(assignments)
+      .orderBy(assignments.id),
   );
   const of = (member: string) => rows.filter((row) => row.member === member);
   return { robin: of(h.robin), alex: of(h.alex) };
@@ -112,14 +115,14 @@ const exclude = async (h: PlannedHousehold, assignment: string, memberId: string
   );
 };
 
-/** Everything a swap could change, or tell someone of, as stored. */
+/** Everything a swap could change, or tell someone of, as stored: in one order, to compare it. */
 const everything = (h: PlannedHousehold) =>
   h.inIt(async (tx) => ({
-    swaps: await tx.query.swaps.findMany(),
-    assignments: await tx.query.assignments.findMany(),
-    plans: await tx.query.plans.findMany(),
-    notifications: await tx.query.notifications.findMany(),
-    activity: await tx.query.activityLog.findMany(),
+    swaps: await tx.select().from(swaps).orderBy(swaps.id),
+    assignments: await tx.select().from(assignments).orderBy(assignments.id),
+    plans: await tx.select().from(plans).orderBy(plans.id),
+    notifications: await tx.select().from(notifications).orderBy(notifications.id),
+    activity: await tx.select().from(activityLog).orderBy(activityLog.id),
   }));
 
 describe('swaps (ADR-0002 §5)', () => {
