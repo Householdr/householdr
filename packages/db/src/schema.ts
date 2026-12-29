@@ -1318,8 +1318,11 @@ export const occurrences = pgTable(
       .notNull()
       .references(() => households.id, { onDelete: 'cascade' }),
     taskId: uuid().notNull(),
-    /** Its schedule date, in the household's time zone. */
-    date: date().notNull(),
+    /**
+     * Its schedule date, in the household's time zone. None for extra work, which no schedule or plan
+     * has and is stored as it is done (ADR-0002 §4): so it never counts among a task's dates.
+     */
+    date: date(),
     windowStart: timestamp({ withTimezone: true }).notNull(),
     windowEnd: timestamp({ withTimezone: true }).notNull(),
     status: text().$type<OccurrenceStatus>().notNull().default('open'),
@@ -1379,6 +1382,7 @@ export const occurrences = pgTable(
     check('occurrences_window', sql`${t.windowStart} < ${t.windowEnd}`),
     check('occurrences_settled_reminders', sql`${t.settledReminders} <@ array['start', 'nudge']`),
     check('occurrences_status', sql`${t.status} in ('open', 'done', 'missed', 'away')`),
+    check('occurrences_extra', sql`${t.date} is not null or ${t.status} = 'done'`),
     // A closed one names the plan that closed it; an open or done one may name the plan that will.
     check(
       'occurrences_closed',
@@ -1386,6 +1390,9 @@ export const occurrences = pgTable(
     ),
   ],
 );
+
+/** The schedule date of an occurrence that can't be extra work, such as an open one or a plan's. */
+export const scheduleDate = sql<string>`${occurrences.date}`.mapWith(occurrences.date);
 
 /**
  * An occurrence in a plan (ADR-0001 §1, §7): given to a member, with the points it costs them and

@@ -678,7 +678,7 @@ describe('the guard (ADR-0017 §2)', () => {
 
     it('leads from what is only about dividing to the household of one, until someone joins (ADR-0036 §2)', async () => {
       const { locals, household, member } = await founder();
-      const dividing = ['balances', 'balances/[member]', 'shares', 'comparisons'].map(
+      const dividing = ['balances', 'balances/[member]', 'shares', 'comparisons', 'plan/extra'].map(
         (page) => `${route}/${page}`,
       );
       for (const page of [...dividing, `${route}/comparisons/first`]) {

@@ -15,6 +15,7 @@ import {
   tasks,
   type JobQueue,
   type Transaction,
+  scheduleDate,
 } from '@householdr/db';
 import {
   channelsFor,
@@ -151,7 +152,7 @@ async function tasksOf(
     .select({
       id: assignments.id,
       task: occurrences.taskId,
-      date: occurrences.date,
+      date: scheduleDate,
       member: assignments.memberId,
       version: assignments.version,
       name: tasks.name,

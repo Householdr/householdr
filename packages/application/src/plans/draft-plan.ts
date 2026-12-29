@@ -8,6 +8,7 @@ import {
   schedules,
   tasks,
   type Transaction,
+  scheduleDate,
 } from '@householdr/db';
 import {
   allocate,
@@ -26,7 +27,21 @@ import {
   type Schedule,
   type Window,
 } from '@householdr/domain';
-import { and, desc, eq, gt, gte, inArray, isNull, lt, lte, notExists, or, sql } from 'drizzle-orm';
+import {
+  and,
+  desc,
+  eq,
+  gt,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  lte,
+  notExists,
+  or,
+  sql,
+} from 'drizzle-orm';
 import * as v from 'valibot';
 import { householdBurdens } from '../burdens/household-burdens';
 import { onlyMemberOf } from '../households/household-of-one';
@@ -216,7 +231,7 @@ async function undoDraft(tx: Transaction, planId: string) {
  */
 async function headAssigned(tx: Transaction, planId: string) {
   const rows = await tx
-    .select({ task: occurrences.taskId, date: occurrences.date, member: assignments.memberId })
+    .select({ task: occurrences.taskId, date: scheduleDate, member: assignments.memberId })
     .from(assignments)
     .innerJoin(occurrences, eq(occurrences.id, assignments.occurrenceId))
     .where(
@@ -494,7 +509,7 @@ async function storeOccurrences(
       // One a closed earlier plan holds stays as it is.
       setWhere: inArray(occurrences.status, ['open', 'away']),
     })
-    .returning({ id: occurrences.id, taskId: occurrences.taskId, date: occurrences.date });
+    .returning({ id: occurrences.id, taskId: occurrences.taskId, date: scheduleDate });
   if (rows.length !== list.length) throw new Error('An occurrence of this week is closed already.');
   return new Map(
     rows.map((row) => [occurrenceId(row.taskId, Temporal.PlainDate.from(row.date)), row.id]),
@@ -638,11 +653,13 @@ function clocksFrom(household: readonly HouseholdTask[]) {
 async function doneAhead(tx: Transaction, week: PlanWeek, timeZone: string) {
   const start = week.start.toZonedDateTime({ timeZone });
   const rows = await tx
-    .select({ taskId: occurrences.taskId, date: occurrences.date })
+    .select({ taskId: occurrences.taskId, date: scheduleDate })
     .from(occurrences)
     .where(
       and(
         eq(occurrences.status, 'done'),
+        // Extra work has none, and is no occurrence of any week (ADR-0002 §4).
+        isNotNull(occurrences.date),
         or(
           gte(occurrences.date, week.start.toString()),
           gt(occurrences.windowEnd, new Date(start.epochMilliseconds)),
@@ -680,7 +697,7 @@ async function earlierOccurrences(tx: Transaction, week: PlanWeek, timeZone: str
     .select({
       id: occurrences.id,
       taskId: occurrences.taskId,
-      date: occurrences.date,
+      date: scheduleDate,
       windowStart: occurrences.windowStart,
       windowEnd: occurrences.windowEnd,
     })
@@ -688,7 +705,7 @@ async function earlierOccurrences(tx: Transaction, week: PlanWeek, timeZone: str
     .innerJoin(tasks, eq(tasks.id, occurrences.taskId))
     .where(and(eq(occurrences.status, 'open'), eq(tasks.removed, false), inEarlierPlans));
   const placed = await tx
-    .select({ taskId: occurrences.taskId, date: occurrences.date })
+    .select({ taskId: occurrences.taskId, date: scheduleDate })
     .from(occurrences)
     .where(
       and(

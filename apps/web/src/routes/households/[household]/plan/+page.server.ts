@@ -109,7 +109,7 @@ const weekData = (plan: WeekPlan | null, approval: boolean) => {
     alsoDone: plan.alsoDone.map(({ occurrence, task, date, completion }) => ({
       occurrence,
       task: nameOf(task),
-      date: date.toString(),
+      date: date?.toString() ?? null,
       completion: completionData(completion, approval),
     })),
   };

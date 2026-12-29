@@ -164,7 +164,8 @@ a point whether it was planned or extra, so the balance stays a measure of effor
 > - Neither is for someone the task is `excluded` for or who is under its minimum age, as with a
 >   pick-up.
 > - A task counted from when it was last done has no extra: doing it ahead resets its clock
->   ([ADR-0004](0004-recurrence-schedules.md) §8). In a household of one, extra isn't offered
+>   ([ADR-0004](0004-recurrence-schedules.md) §8). Nor has a one-off task, which is done once. In a
+>   household of one, extra isn't offered
 >   ([ADR-0036](0036-a-household-of-one.md) §2).
 
 ### 5. Swaps

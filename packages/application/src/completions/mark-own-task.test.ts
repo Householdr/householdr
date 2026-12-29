@@ -16,6 +16,7 @@ import { publishPlan } from '../plans/publish-plan';
 import { plannedHousehold } from '../plans/testing';
 import { completeAhead } from './complete-ahead';
 import { completeOccurrence } from './complete-occurrence';
+import { logExtra } from './log-extra';
 import { markOwnTask, unmarkOwnTask } from './mark-own-task';
 
 // Marking one's own tasks done and undoing it from one's own tools (ADR-0025 §1, §2), on a real
@@ -161,6 +162,23 @@ describe('markOwnTask and unmarkOwnTask (ADR-0025 §1)', () => {
     expect(await completeAhead(h.adult, ahead)).toMatchObject({ ok: true });
     expect([await done(), await h.mark(h.alexs, id)]).toEqual([true, { ok: true }]);
     expect([await h.unmark(h.alexs, id), await done()]).toEqual([{ ok: true }, false]);
+  });
+
+  it('leave extra work to the app, as no plan has it (ADR-0002 §4)', async () => {
+    const h = await household();
+    const before = await ownTasks(h.context, h.alexs);
+    const [planned] = await h.inIt((tx) => tx.select().from(occurrences));
+    const extra = crypto.randomUUID();
+    const logged = await logExtra(h.adult, { id: extra, task: planned?.taskId });
+    if (!logged.ok) throw new Error(logged.error);
+    expect(await ownTasks(h.context, h.alexs)).toEqual(before);
+    for (const id of [extra, logged.completionId]) {
+      expect([await h.mark(h.alexs, id), await h.unmark(h.alexs, id)]).toEqual([
+        notFound,
+        notFound,
+      ]);
+    }
+    expect(await h.stored()).toHaveLength(1);
   });
 
   it('find nothing in a household that closed', async () => {
