@@ -784,6 +784,47 @@ test('a choice someone has open stays open, and the plan follows once they close
   }
 });
 
+test('a part that the address leads to stays closed once its reader closed it', async ({
+  page,
+  browser,
+  accounts,
+  account,
+}, testInfo) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  const alex = { email: `${testInfo.testId}-alex@example.org`, password: account.password };
+  await accounts.add(alex);
+  await accounts.addMember(alex.email, id, 'Alex', 'head');
+  await accounts.addSecondFactor(alex.email);
+  await accounts.setShare(id, alex.email, 0);
+  await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
+  await accounts.addTask(id, { name: 'Vacuum', duration: 30, frequency: 'weekly' });
+  await accounts.publishThisWeek(id);
+  await signInAndSettle(page, account, id);
+  const first = page.waitForEvent('requestfinished', isLoad);
+  await openLive(page, `/households/${id}/plan`);
+  await first;
+
+  // The address leads into what is folded in Robin's own task.
+  const dishes = itemOf(page, 'Dishes');
+  const choice = dishes.getByText('Done together, or by someone else?');
+  await expect(choice).toBeHidden();
+  const place = (await choice.getAttribute('id')) ?? '';
+  await page.goto(`/households/${id}/plan#${place}`);
+  await expect(choice).toBeVisible();
+
+  await toggleChoices(dishes);
+  await expect(choice).toBeHidden();
+  await page.evaluate(() => {
+    scrollTo(0, 0);
+  });
+  await page.mouse.move(0, 0);
+  await takeVacuum(browser, alex, id);
+  await expect(itemsOf(page, 'Robin (you)')).toHaveCount(1);
+  await expect(choice).toBeHidden();
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+});
+
 test('a change between loading the page and following it isn’t missed', async ({
   page,
   accounts,
