@@ -95,12 +95,12 @@ No locks, and no simultaneous co-editing of the same field: neither is needed fo
 
 ### 6. Things that can't conflict, and the ones that resolve themselves
 
-| Situation                                                                           | Resolution                                                                                                                                                                             |
-| ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **The same completion sent twice** (a double tap, an offline queue replaying)       | Every completion carries an idempotency key; the second is ignored ([ADR-0008](0008-tech-stack.md) §7)                                                                                 |
-| **Two members complete the same occurrence** at about the same time                 | The first is recorded. The second sees "Alex already did this" and can add themselves as having **done it together** ([ADR-0006](0006-plan-lifecycle-and-completion.md) §4), or cancel |
-| **A swap is accepted after one of its occurrences changed** (completed, reassigned) | The swap no longer applies: it is closed with the reason, and both members are told                                                                                                    |
-| **Ledger entries, activity log**                                                    | Append-only; nothing to overwrite                                                                                                                                                      |
+| Situation | Resolution |
+|---|---|
+| **The same completion sent twice** (a double tap, an offline queue replaying) | Every completion carries an idempotency key; the second is ignored ([ADR-0008](0008-tech-stack.md) §7) |
+| **Two members complete the same occurrence** at about the same time | The first is recorded. The second sees "Alex already did this" and can add themselves as having **done it together** ([ADR-0006](0006-plan-lifecycle-and-completion.md) §4), or cancel |
+| **A swap is accepted after one of its occurrences changed** (completed, reassigned) | The swap no longer applies: it is closed with the reason, and both members are told |
+| **Ledger entries, activity log** | Append-only; nothing to overwrite |
 
 > **Clarification (2026-12-23):** a swap can also close, as it is accepted, when none of its
 > occurrences changed: because one of its tasks may no longer go to its proposer
@@ -137,8 +137,8 @@ completions go through the rules of §6.
 > page asks first, as before leaving it.
 
 > **Clarification (2026-12-29):** opening or reloading a page of the app without a connection shows
-> **a page of our own** instead of the browser's: the logo, that there is no connection, and _Try
-> again_, a link to the same address. Viewing the plan offline still isn't part of it.
+> **a page of our own** instead of the browser's: the logo, that there is no connection, and *Try
+> again*, a link to the same address. Viewing the plan offline still isn't part of it.
 >
 > - **What is kept for it:** that page in the language of the app, its style and the logo, in the
 >   browser's Cache Storage. They are the same for everyone: nothing of a household, an account or
@@ -153,7 +153,8 @@ completions go through the rules of §6.
 >   language it was in.
 > - **An open page stays:** when a page that follows changes loads again (§3) and finds no connection, it
 >   stays as it is, with what waits on it. It loads once more when its stream is back, when it hears of
->   a change, or a minute later. With live updates switched off, an open page behaves as before.
+>   a change, or else a few seconds later and then each minute. With live updates switched off, an open
+>   page behaves as before.
 
 ## Alternatives considered
 

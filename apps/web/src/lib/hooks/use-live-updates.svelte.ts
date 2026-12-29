@@ -9,10 +9,13 @@ import { m } from '#lib/paraglide/messages.js';
 import type { ChangeType } from '@householdr/application';
 
 /**
- * How long a hidden page keeps its stream, one that was refused waits, as does a load that was lost,
- * and the pages open at midnight take to load again between them, in milliseconds.
+ * How long a hidden page keeps its stream, one that was refused waits, as does a load that was lost
+ * again, and the pages open at midnight take to load again between them, in milliseconds.
  */
 const minute = 60_000;
+
+/** How soon a load that was lost is tried again the first time, in milliseconds. */
+const soon = 3000;
 
 /** How soon to look again whether a page that is in use is free, in milliseconds. */
 const lookAgain = 1000;
@@ -135,6 +138,8 @@ export function useLiveUpdates(household: () => string) {
     let hiddenAt = 0;
     /** Until when a page whose last load was lost waits, unless it hears from the server first. */
     let lostUntil = 0;
+    /** How many loads were lost since the last one that came through. */
+    let lost = 0;
     let reconnecting: ReturnType<typeof setTimeout> | undefined;
     let closing: ReturnType<typeof setTimeout> | undefined;
     let looking: ReturnType<typeof setTimeout> | undefined;
@@ -172,10 +177,17 @@ export function useLiveUpdates(household: () => string) {
       said = '';
       const during = keepEntered();
       entered = during;
+      const lostBefore = lost;
       await refreshAll();
       await tick();
       // The reader went to another page meanwhile, which has nothing to put back or to say.
       if (entered !== during) return;
+      if (lost > lostBefore) {
+        // The page is as it was, so what is worth saying is said once a load came through.
+        changed({ reorders: true, others: true, own: true, said: worth });
+        return;
+      }
+      lost = 0;
       during.putBack();
       keepFocus(path);
       // Of a plan, only that it changed: never what moved, why, or whose doing it was.
@@ -306,7 +318,8 @@ export function useLiveUpdates(household: () => string) {
     // A load that found no connection, whoever asked for it, left the page as it was. While the browser
     // still thinks there is one, trying again at once would only fail again.
     listen(loadLost, () => {
-      if (inTouch()) lostUntil = Date.now() + minute;
+      lost += 1;
+      if (inTouch()) lostUntil = Date.now() + (lost === 1 ? soon : minute);
       const unheard = { completion: false, plan: false };
       changed({ reorders: true, others: true, own: true, said: unheard });
     });

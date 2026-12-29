@@ -14,6 +14,6 @@ export const init: ClientInit = () => {
     return isLocale(lang) ? lang : baseLocale;
   });
   window.fetch = keepOpenPage(window.fetch.bind(window), () =>
-    page.data.flags['live-updates'] && page.data.live && !page.error ? page.url : null,
+    !page.error && page.data.flags['live-updates'] && page.data.live ? page.url : null,
   );
 };

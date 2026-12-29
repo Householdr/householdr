@@ -639,7 +639,7 @@ const openEmptyPlan = async (page: Page, accounts: Accounts, account: TestAccoun
 };
 const noPlan = (page: Page) => page.getByText('There’s no plan to show yet.');
 
-test('a load that is lost is done again a minute later, and not before', async ({
+test('a load that is lost is done again a few seconds later, and then each minute', async ({
   page,
   accounts,
   account,
@@ -652,14 +652,57 @@ test('a load that is lost is done again a minute later, and not before', async (
   const failed = lostLoad(page);
   await accounts.publishThisWeek(id);
   await failed;
+  await settled(page);
+  expect(loads).toBe(1);
+  const failedAgain = lostLoad(page);
+  await page.clock.runFor(5000);
+  await failedAgain;
   await found();
   await page.clock.runFor(50_000);
   await settled(page);
-  expect(loads).toBe(1);
+  expect(loads).toBe(2);
   await expect(noPlan(page)).toBeVisible();
+  // Nothing is said of a plan that isn't there yet.
+  await expect(said(page)).toBeEmpty();
   await page.clock.runFor(15_000);
   await expect(itemOf(page, 'Dishes')).toBeVisible();
+  await expect(said(page)).toHaveText('The plan changed.');
   await expectKept(page);
+});
+
+test('settings that were saved show soon when the load after it was lost, and save again', async ({
+  page,
+  accounts,
+  account,
+}) => {
+  const id = await openEmptyPlan(page, accounts, account);
+  const first = page.waitForEvent('requestfinished', isLoad);
+  await openLive(page, `/households/${id}/settings`);
+  await first;
+  await settled(page);
+  await mark(page);
+  const name = page.getByLabel('Household name');
+  const save = page.getByRole('button', { name: 'Save the settings' });
+  const found = await loseLoads(page);
+  const failed = lostLoad(page);
+  await name.fill('Elm Lane');
+  await save.click();
+  await failed;
+  await expect(page.getByRole('status')).toHaveText('The settings are saved.');
+  await settled(page);
+  const loaded = page.waitForEvent('requestfinished', isLoad);
+  await found();
+  await loaded;
+  await expect(name).toHaveValue('Elm Lane');
+
+  // By whoever saved them a moment ago, from the settings as they are now.
+  await name.fill('Oak Lane');
+  const answered = page.waitForResponse((response) => response.request().method() === 'POST');
+  await save.click();
+  await (await answered).finished();
+  await expect(page.getByRole('status')).toHaveText('The settings are saved.');
+  await page.reload();
+  await expect(name).toHaveValue('Oak Lane');
 });
 
 test('a page follows changes after its load was lost and its reader went to another address of it', async ({
