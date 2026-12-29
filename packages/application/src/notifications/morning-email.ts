@@ -42,6 +42,7 @@ import {
   notInArray,
   sql,
 } from 'drizzle-orm';
+import { flagsFor } from '../flags/values';
 import { eachHousehold } from '../households/each-household';
 import { planningOf } from '../plans/planning';
 import type { Clock, Logger } from '../ports';
@@ -53,6 +54,7 @@ import {
   type NotificationAbout,
   type ReminderWindow,
 } from './about';
+import { tasksToTell } from './daily-overview';
 import { quietHoursOf, savedOf, type SavedPreferences } from './preferences';
 import { remindersOf, unlist } from './reminders';
 import { isReleased } from './released';
@@ -84,9 +86,12 @@ const retryAfter = Temporal.Duration.from({ minutes: 5 });
 const asDate = (instant: Temporal.Instant) => new Date(instant.epochMilliseconds);
 const asInstant = (date: Date) => Temporal.Instant.fromEpochMilliseconds(date.getTime());
 
-/** Whether morning e-mails list the day's reminders: while neither is switched off (ADR-0015 §4). */
-export const listsReminders = ({ flags }: Pick<MorningEmailContext, 'flags'>) =>
-  flags.isOn('morning-email') && flags.isOn('reminders');
+/**
+ * Whether morning e-mails say what the day has, its reminders or the daily overview: while they aren't
+ * switched off, nor both of those (ADR-0015 §4).
+ */
+export const listsTheDay = ({ flags }: Pick<MorningEmailContext, 'flags'>) =>
+  flags.isOn('morning-email') && (flags.isOn('reminders') || flags.isOn('daily-overview'));
 
 /** A member with an account, whose first list of the day's reminders isn't planned yet. */
 const isUnplanned = and(isNotNull(members.accountId), isNull(members.remindersEmailAfter));
@@ -182,7 +187,7 @@ export async function queueDueEmails(
         const comes = emailTime(readyAt(kind, asInstant(at)), saved.quietHours, zone.timeZone);
         if (Temporal.Instant.compare(comes, now) <= 0) due.add(member);
       }
-      if (listsReminders(context)) {
+      if (listsTheDay({ flags: flagsFor(context.flags, household) })) {
         const [unplanned] = await tx
           .select({ id: members.id })
           .from(members)
@@ -216,12 +221,14 @@ export interface PreparedEmail {
   reminders: ReminderWindow[];
   /** What they have to do in each plan just published, if they chose the summary (§2). */
   summaries: WeekSummary[];
-  /** What each notification is about, in the order they came. */
+  /** What each notification is about, in the order they came, after the daily overview. */
   notifications: NotificationAbout[];
   /** The notifications it takes, to give back if sending it fails. */
   taken: string[];
   /** The occurrences of `reminders`, to give back too. */
   listed: string[];
+  /** Whether it has the daily overview, to give back too. */
+  overview: boolean;
   /** Its unsubscribe link's token, made for this e-mail (ADR-0014 §6, clarification). */
   unsubscribe: string;
 }
@@ -327,7 +334,8 @@ async function takeReminders(
  * every fixed task of theirs, or of someone whose reminders they get (§2, clarification), whose first
  * reminder is due before the next one, once each, but none due while they can't (§5, clarifications).
  * For a member who chose it, it has a summary of their week in place of the notification that its
- * plan is published (§2, clarification). What it takes is taken off the notifications first, so a job
+ * plan is published (§2, clarification). For a member who gets the daily overview by e-mail, it says
+ * how many tasks they have today. What it takes is taken off the notifications first, so a job
  * that runs again never sends it twice (ADR-0014 §7); there is none while it is switched off
  * (ADR-0015 §4).
  */
@@ -338,7 +346,7 @@ export async function prepareMorningEmail(
   return inHousehold(context.db, job.household, async (tx) => {
     // Held while the day's tasks are read, so that none changes hands meanwhile: whatever moves one
     // in a published plan takes it too.
-    if (listsReminders(context)) await planningOf(tx, { lock: true });
+    if (listsTheDay(context)) await planningOf(tx, { lock: true });
     const now = context.clock.now();
     const [member] = await tx
       .select({
@@ -394,7 +402,7 @@ export async function prepareMorningEmail(
       .for('update', { of: notifications });
     const preferences = await savedOf(tx, member.account);
     const morning = { now, quiet: preferences.quietHours, timeZone: member.timeZone };
-    const lists = listsReminders(context) && (await claimList(tx, job.member, morning));
+    const lists = listsTheDay(context) && (await claimList(tx, job.member, morning));
     const due = rows.filter(
       ({ kind, at }) =>
         Temporal.Instant.compare(
@@ -449,14 +457,21 @@ export async function prepareMorningEmail(
         isReleased(kind, context.flags) &&
         isEmailed(kind),
     );
-    const planned = lists ? await remindersOf(tx, now) : null;
+    const planned = lists && context.flags.isOn('reminders') ? await remindersOf(tx, now) : null;
     if (planned) await forgetLost(tx, job.member, planned);
     const reminders =
       planned && isEmailed('reminder.due')
         ? await takeReminders(tx, job.member, planned, morning)
         : [];
     const summaries = account.suspended ? [] : taken;
-    const nothing = told.length === 0 && reminders.length === 0 && summaries.length === 0;
+    // Counted now, as its own time may be later (§2, §5, clarifications).
+    const overview =
+      lists && context.flags.isOn('daily-overview') && isEmailed('daily.overview')
+        ? await tasksToTell(tx, job.member, { now, byEmail: true })
+        : [];
+    const count = overview.length;
+    const nothing =
+      told.length === 0 && reminders.length === 0 && summaries.length === 0 && count === 0;
     if (to === null || nothing) return null;
     // The summary says that the plan is published, so nothing else does.
     const summarised = new Set(summaries.map(({ week }) => week.first.toString()));
@@ -471,9 +486,13 @@ export async function prepareMorningEmail(
       day: now.toZonedDateTimeISO(member.timeZone).toPlainDate(),
       reminders: reminders.map(({ task }) => task),
       summaries,
-      notifications: (await aboutEach(tx, said, now)).map(({ about }) => about),
+      notifications: [
+        ...(count > 0 ? [{ kind: 'daily.overview' as const, count }] : []),
+        ...(await aboutEach(tx, said, now)).map(({ about }) => about),
+      ],
       taken: told.map(({ id }) => id),
       listed: reminders.map(({ id }) => id),
+      overview: count > 0,
       unsubscribe: await newUnsubscribeToken(tx, member.account, now),
     };
   });
@@ -487,18 +506,20 @@ export async function prepareMorningEmail(
  */
 export async function morningEmailFailed(
   context: MorningEmailContext,
-  job: MorningEmailJob & Pick<PreparedEmail, 'taken' | 'listed' | 'summaries'>,
+  job: MorningEmailJob & Pick<PreparedEmail, 'taken' | 'listed' | 'overview' | 'summaries'>,
 ) {
   await inHousehold(context.db, job.household, async (tx) => {
     if (job.listed.length > 0) await planningOf(tx, { lock: true });
     const later = context.clock.now().add(retryAfter);
     const again = asDate(later);
     await giveBackSummaries(tx, job.member, job.summaries, later);
-    if (job.listed.length > 0) {
+    if (job.listed.length > 0 || job.overview) {
       await tx
         .update(members)
         .set({ remindersEmailAfter: again })
         .where(eq(members.id, job.member));
+    }
+    if (job.listed.length > 0) {
       await unlist(tx, job.member, inArray(occurrences.id, [...job.listed]));
     }
     if (job.taken.length === 0) return;

@@ -8,11 +8,12 @@ import {
 } from '@householdr/db';
 import { householdDate } from '@householdr/domain';
 import { isNotNull, lt, lte } from 'drizzle-orm';
+import { flagsFor } from '../flags/values';
 import type { HouseholdsContext } from '../households/context';
 import { eachHousehold } from '../households/each-household';
 import { planningOf } from '../plans/planning';
 import type { Clock, Logger } from '../ports';
-import { listsReminders, type MorningEmailContext } from './morning-email';
+import { listsTheDay, type MorningEmailContext } from './morning-email';
 import { forgetTold } from './reminders';
 
 /** How long an in-app notification is kept (ADR-0014 §7, ADR-0012 §5). */
@@ -63,7 +64,7 @@ export async function forgetListedReminders(
         .set({ weekSummaryOf: null, weekSummaryRetryAfter: null })
         // A plan it is too late for by now, whatever came of it.
         .where(lte(members.weekSummaryOf, new Date(now.subtract({ hours: 24 }).epochMilliseconds)));
-      if (listsReminders(context)) return;
+      if (listsTheDay({ flags: flagsFor(context.flags, householdId) })) return;
       await tx
         .update(members)
         .set({ remindersEmailAfter: null })
