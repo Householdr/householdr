@@ -8,6 +8,7 @@
   import ChildrenHere from '#lib/components/ChildrenHere.svelte';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import LanguageChoice from '#lib/components/LanguageChoice.svelte';
+  import Logo from '#lib/components/Logo.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { Input } from '#lib/components/ui/input/index.js';
   import { Label } from '#lib/components/ui/label/index.js';
@@ -50,6 +51,7 @@
 </svelte:head>
 
 <main class="mx-auto flex w-full max-w-sm flex-col gap-6 px-4 py-12">
+  <Logo shape="under" class="h-28 self-center" />
   <h1 class="text-2xl font-semibold">{m['sign-in.title']()}</h1>
 
   {#if data.passwordChanged && !form}
@@ -71,7 +73,7 @@
 
   {#if data.children.length > 0}
     <!-- Whoever holds the device sees these names (ADR-0010 §7, clarification). -->
-    <section aria-labelledby="children-here" class="flex flex-col gap-3 rounded-lg border p-4">
+    <section aria-labelledby="children-here" class="flex flex-col gap-3 rounded-lg bg-muted p-4">
       <h2 id="children-here" class="font-semibold">{m['change-child.title']()}</h2>
       <ChildrenHere resting={data.children} />
     </section>

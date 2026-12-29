@@ -1,10 +1,9 @@
 @import 'tailwindcss';
 
 /*
- * The design tokens (ADR-0008 §5): shadcn-svelte's neutral palette for now, with a brand palette to
- * replace the values later. Four values missed the contrast ADR-0011 §4 asks for and differ from
- * shadcn's: `--muted-foreground`, `--input` and `--ring` in light, `--input` in dark.
- * `app-css.test.ts` checks every pair in every theme.
+ * The design tokens (ADR-0008 §5): shadcn-svelte's names with the colours of the logo (ADR-0048 §1),
+ * navy and teal, on a tinted page with lighter cards. `app-css.test.ts` checks the contrast of every
+ * pair in every theme (ADR-0011 §4), and that the browser's own bar, in `app.html`, matches.
  */
 
 /*
@@ -27,26 +26,28 @@
 :root {
   /* What the browser draws itself follows the theme too: a date's picker button, checkboxes. */
   color-scheme: light dark;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
+  --background: oklch(0.972 0.006 225);
+  --foreground: oklch(0.24 0.035 245);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
+  --card-foreground: oklch(0.24 0.035 245);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.5 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.24 0.035 245);
+  --primary: oklch(0.3405 0.0785 250);
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.6605 0.1035 203);
+  --secondary-foreground: oklch(0.23 0.04 230);
+  --muted: oklch(0.955 0.01 225);
+  --muted-foreground: oklch(0.47 0.03 240);
+  --accent: oklch(0.94 0.025 205);
+  --accent-foreground: oklch(0.3405 0.0785 250);
+  /* Links, in the logo's teal: darker than `--secondary`, which has too little contrast for text. */
+  --link: oklch(0.5 0.09 226);
   /* Dark enough for its button's tint too, and within sRGB (ADR-0011 §4). */
-  --destructive: oklch(0.5 0.2 27.325);
+  --destructive: oklch(0.475 0.19 27.325);
   /* Decorative lines; the borders of controls use `--input`. */
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.6 0 0);
-  --ring: oklch(0.556 0 0);
+  --border: oklch(0.895 0.013 225);
+  --input: oklch(0.58 0.025 235);
+  --ring: oklch(0.55 0.1 220);
   --radius: 0.625rem;
 }
 
@@ -61,24 +62,25 @@
 
 :root {
   @variant dark {
-    --background: oklch(0.145 0 0);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.205 0 0);
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.205 0 0);
-    --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.922 0 0);
-    --primary-foreground: oklch(0.205 0 0);
-    --secondary: oklch(0.269 0 0);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
-    --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.269 0 0);
-    --accent-foreground: oklch(0.985 0 0);
-    --destructive: oklch(0.704 0.191 22.216);
-    --border: oklch(1 0 0 / 10%);
-    --input: oklch(0.5 0 0);
-    --ring: oklch(0.556 0 0);
+    --background: oklch(0.185 0.018 235);
+    --foreground: oklch(0.96 0.008 220);
+    --card: oklch(0.235 0.022 235);
+    --card-foreground: oklch(0.96 0.008 220);
+    --popover: oklch(0.235 0.022 235);
+    --popover-foreground: oklch(0.96 0.008 220);
+    --primary: oklch(0.7575 0.103 201);
+    --primary-foreground: oklch(0.23 0.04 230);
+    --secondary: oklch(0.5 0.09 226);
+    --secondary-foreground: oklch(1 0 0);
+    --muted: oklch(0.29 0.024 235);
+    --muted-foreground: oklch(0.76 0.02 225);
+    --accent: oklch(0.32 0.035 220);
+    --accent-foreground: oklch(0.96 0.008 220);
+    --link: oklch(0.8 0.09 205);
+    --destructive: oklch(0.76 0.13 22.2);
+    --border: oklch(0.36 0.025 235);
+    --input: oklch(0.57 0.03 230);
+    --ring: oklch(0.7 0.1 203);
   }
 }
 
@@ -129,12 +131,36 @@ html:has([data-live-waiting], [data-not-sent]) {
   }
 }
 
+/*
+ * Room around the card a page is, or around its cards. Outside the layers, as it goes before the
+ * widths and padding pages set themselves.
+ */
+main:not(:has(.card)) {
+  inline-size: calc(100% - 1rem);
+  margin-block: 1rem 2rem;
+  padding-block: 1.5rem;
+}
+main:has(.card) {
+  padding-inline: 0.5rem;
+  padding-block: 1.5rem;
+}
+@media (width >= 40rem) {
+  main:not(:has(.card)) {
+    margin-block: 2rem;
+    padding: 2rem 1.5rem;
+  }
+  main:has(.card) {
+    padding-block: 2rem;
+  }
+}
+
 /* It stays where it is while the pages change. */
 [data-menu] {
   view-transition-name: menu;
 }
 
 @theme inline {
+  --color-link: var(--link);
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
@@ -162,6 +188,25 @@ html:has([data-live-waiting], [data-not-sent]) {
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+/* The card itself; `Card.svelte` gives it its padding. */
+@utility card {
+  @apply rounded-xl border bg-card text-card-foreground shadow-sm;
+}
+
+/* A list in a card: lines between its items, which reach as far as the rest of the card. */
+@utility rows {
+  @apply flex flex-col divide-y;
+  & > li {
+    padding-inline: 0;
+  }
+  & > li:first-child {
+    padding-block-start: 0;
+  }
+  & > li:last-child {
+    padding-block-end: 0;
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring;
@@ -181,6 +226,16 @@ html:has([data-live-waiting], [data-not-sent]) {
   a,
   label {
     @apply wrap-anywhere;
+  }
+  a {
+    @apply text-link;
+  }
+  /*
+   * A page is one card on the tinted page (ADR-0048 §3). A page with cards of its own
+   * (`Card.svelte`) has none around them, as a card is never inside a card.
+   */
+  main:not(:has(.card)) {
+    @apply card;
   }
   /* The system's own fonts: nothing to download, and familiar on every device. */
   html {

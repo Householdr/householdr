@@ -101,7 +101,7 @@
 
 <!-- Only the days: never a reason, a place or anything else (ADR-0018 §3). -->
 {#if periods.length > 0}
-  <ul aria-labelledby="away-{owner}" class="flex flex-col divide-y rounded-lg border">
+  <ul aria-labelledby="away-{owner}" class="rows">
     {#each periods as period (period.id)}
       {@const removal = period.removal === undefined ? mayManage && actions : period.removal}
       <li class="flex flex-wrap items-center justify-between gap-3 p-4">

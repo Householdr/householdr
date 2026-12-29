@@ -2,6 +2,7 @@
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import { signInFor } from '#lib/after-sign-in.js';
+  import Card from '#lib/components/Card.svelte';
   import DatesRunOut from '#lib/components/DatesRunOut.svelte';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import PlanWeek from '#lib/components/PlanWeek.svelte';
@@ -75,7 +76,7 @@
   {/if}
 
   {#if plan.weeks.length === 0}
-    <p>{m['plan.none']()}</p>
+    <Card><p>{m['plan.none']()}</p></Card>
   {/if}
 
   <!-- What became of tasks marked done without a connection (ADR-0019 §7). -->
@@ -147,53 +148,55 @@
         {/if}
       {/key}
       {#if plan.swaps.length > 0}
-        <ul aria-labelledby="swaps" class="flex flex-col divide-y rounded-lg border">
-          {#each plan.swaps as swap (swap.id)}
-            <li class="flex flex-col gap-2 p-4">
-              <p id="swap-{swap.id}" class="font-medium wrap-break-word">{swap.said}</p>
-              {#if swap.balance}
-                <p class="text-sm wrap-break-word">{swap.balance}</p>
-              {/if}
-              {#if swap.mayAnswer}
-                <form
-                  method="POST"
-                  action="?/answer"
-                  use:enhance={plan.answer}
-                  class="flex flex-wrap gap-3"
-                >
-                  <input type="hidden" name="swap" value={swap.id} />
-                  <Button
-                    type="submit"
-                    name="answer"
-                    value="accept"
-                    aria-describedby="swap-{swap.id}"
+        <Card>
+          <ul aria-labelledby="swaps" class="rows">
+            {#each plan.swaps as swap (swap.id)}
+              <li class="flex flex-col gap-2 p-4">
+                <p id="swap-{swap.id}" class="font-medium wrap-break-word">{swap.said}</p>
+                {#if swap.balance}
+                  <p class="text-sm wrap-break-word">{swap.balance}</p>
+                {/if}
+                {#if swap.mayAnswer}
+                  <form
+                    method="POST"
+                    action="?/answer"
+                    use:enhance={plan.answer}
+                    class="flex flex-wrap gap-3"
                   >
-                    {m['plan.swap-accept']()}
-                  </Button>
-                  <Button
-                    type="submit"
-                    name="answer"
-                    value="decline"
-                    variant="outline"
-                    aria-describedby="swap-{swap.id}"
-                  >
-                    {m['plan.swap-decline']()}
-                  </Button>
-                </form>
-              {:else}
-                <p class="text-sm wrap-break-word text-muted-foreground">{swap.waiting}</p>
-              {/if}
-              {#if swap.mayWithdraw}
-                <form method="POST" action="?/withdraw" use:enhance={plan.answer}>
-                  <input type="hidden" name="swap" value={swap.id} />
-                  <Button type="submit" variant="outline" aria-describedby="swap-{swap.id}">
-                    {m['plan.swap-withdraw']()}
-                  </Button>
-                </form>
-              {/if}
-            </li>
-          {/each}
-        </ul>
+                    <input type="hidden" name="swap" value={swap.id} />
+                    <Button
+                      type="submit"
+                      name="answer"
+                      value="accept"
+                      aria-describedby="swap-{swap.id}"
+                    >
+                      {m['plan.swap-accept']()}
+                    </Button>
+                    <Button
+                      type="submit"
+                      name="answer"
+                      value="decline"
+                      variant="outline"
+                      aria-describedby="swap-{swap.id}"
+                    >
+                      {m['plan.swap-decline']()}
+                    </Button>
+                  </form>
+                {:else}
+                  <p class="text-sm wrap-break-word text-muted-foreground">{swap.waiting}</p>
+                {/if}
+                {#if swap.mayWithdraw}
+                  <form method="POST" action="?/withdraw" use:enhance={plan.answer}>
+                    <input type="hidden" name="swap" value={swap.id} />
+                    <Button type="submit" variant="outline" aria-describedby="swap-{swap.id}">
+                      {m['plan.swap-withdraw']()}
+                    </Button>
+                  </form>
+                {/if}
+              </li>
+            {/each}
+          </ul>
+        </Card>
       {/if}
     </section>
   {/if}

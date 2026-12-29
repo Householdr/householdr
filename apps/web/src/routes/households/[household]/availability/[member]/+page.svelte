@@ -70,7 +70,7 @@
     {/if}
   {/key}
 
-  <section aria-labelledby="now" class="flex flex-col gap-2 rounded-lg border p-4">
+  <section aria-labelledby="now" class="flex flex-col gap-2 rounded-lg bg-muted p-4">
     <h2 id="now" class="font-semibold">{m['pattern.now']()}</h2>
     {#if data.current}
       <TimesHere pattern={data.current.pattern} next={data.current.next} locale={data.locale} />

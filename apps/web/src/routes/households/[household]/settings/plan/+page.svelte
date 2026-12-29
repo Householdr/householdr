@@ -36,7 +36,7 @@
           : m['settings.conflict-someone']()}
       />
       <!-- The settings as they are now, to compare with what is still in the form (ADR-0019 §5). -->
-      <section aria-labelledby="current" class="flex flex-col gap-2 rounded-lg border p-4">
+      <section aria-labelledby="current" class="flex flex-col gap-2 rounded-lg bg-muted p-4">
         <h2 id="current" class="font-semibold">{m['settings.current']()}</h2>
         <dl class="flex flex-col gap-2 text-sm">
           {#each settings.choices as choice (choice.field)}

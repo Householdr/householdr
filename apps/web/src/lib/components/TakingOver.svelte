@@ -10,7 +10,7 @@
 
 <aside
   aria-label={m['take-over.title']()}
-  class="mx-auto mt-4 flex w-[calc(100%-2rem)] max-w-lg flex-col rounded-lg border px-4 pt-4"
+  class="mx-auto mt-4 flex w-[calc(100%-2rem)] max-w-lg flex-col rounded-lg border bg-card px-4 pt-4"
 >
   <p>
     {state === 'checking'

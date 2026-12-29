@@ -40,7 +40,7 @@
   {m['recovery-codes.title']()}
 </svelte:element>
 <p>{m['recovery-codes.intro']()}</p>
-<ul aria-labelledby={id} class="flex flex-wrap gap-x-6 gap-y-2 rounded-lg border p-4 font-mono">
+<ul aria-labelledby={id} class="flex flex-wrap gap-x-6 gap-y-2 rounded-lg bg-muted p-4 font-mono">
   {#each codes as code (code)}
     <li>{code}</li>
   {/each}

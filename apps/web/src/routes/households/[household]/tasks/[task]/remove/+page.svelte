@@ -26,7 +26,7 @@
   {#key form}
     {#if form?.conflict}
       <ErrorSummary heading={m['task.remove-failed']()} message={m['task.remove-conflict']()} />
-      <section aria-labelledby="current" class="flex flex-col gap-2 rounded-lg border p-4">
+      <section aria-labelledby="current" class="flex flex-col gap-2 rounded-lg bg-muted p-4">
         <h2 id="current" class="font-semibold">{m['task.current']()}</h2>
         <TaskDetails task={form.conflict.current} full alone={data.alone} locale={data.locale} />
       </section>

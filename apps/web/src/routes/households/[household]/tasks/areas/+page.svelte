@@ -64,13 +64,13 @@
   {#if data.areas.length === 0}
     <p>{m['areas.none']()}</p>
   {:else if !data.mayChange}
-    <ul aria-labelledby="areas" class="flex flex-col divide-y rounded-lg border">
+    <ul aria-labelledby="areas" class="rows">
       {#each data.areas as area (area.id)}
         <li class="p-4 wrap-break-word">{area.name}</li>
       {/each}
     </ul>
   {:else}
-    <ul aria-labelledby="areas" class="flex flex-col divide-y rounded-lg border">
+    <ul aria-labelledby="areas" class="rows">
       {#each data.areas as area (area.id)}
         {@const id = `area-${area.id}`}
         <li class="flex flex-col gap-3 p-4">

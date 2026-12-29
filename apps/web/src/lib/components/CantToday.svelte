@@ -57,12 +57,7 @@
 {/if}
 
 {#if mayManage}
-  <form
-    method="POST"
-    action="?/unavailable"
-    use:enhance
-    class="flex flex-col gap-4 rounded-lg border p-4"
-  >
+  <form method="POST" action="?/unavailable" use:enhance class="flex flex-col gap-4 border-t pt-4">
     <fieldset class="flex min-w-0 flex-col gap-4">
       <legend class="mb-2 font-semibold">{m['availability.cant-legend']()}</legend>
       <p>{m['availability.cant-intro']()}</p>

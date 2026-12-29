@@ -1,5 +1,6 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
+  import Card from '#lib/components/Card.svelte';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { Input } from '#lib/components/ui/input/index.js';
@@ -30,7 +31,7 @@
   const clipboard = useCopy();
 </script>
 
-<section aria-labelledby="calendar-title" class="flex flex-col gap-4">
+<Card as="section" aria-labelledby="calendar-title">
   <h2 id="calendar-title" class="text-lg font-semibold">{m['own-calendar.title']()}</h2>
   <!-- A new summary for every attempt, so it takes the focus again. -->
   {#key sent}
@@ -105,4 +106,4 @@
       </Button>
     </form>
   {/if}
-</section>
+</Card>

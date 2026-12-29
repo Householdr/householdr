@@ -166,7 +166,7 @@
     </p>
   {/if}
 
-  <ul aria-label={m['shares.title']()} class="flex flex-col divide-y rounded-lg border">
+  <ul aria-label={m['shares.title']()} class="rows">
     {#each data.shares as loaded (loaded.id)}
       <!-- After a conflict, the share as it is now, which the form saves from (ADR-0019 §5). -->
       {@const share = form?.conflict?.id === loaded.id ? form.conflict : loaded}
