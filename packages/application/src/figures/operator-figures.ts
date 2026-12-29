@@ -112,6 +112,7 @@ async function householdFigures(
       country: households.country,
       timeZone: households.timeZone,
       firstPlanWeek: households.firstPlanWeek,
+      from: households.figuresFrom,
     })
     .from(households)
     .where(
@@ -125,7 +126,9 @@ async function householdFigures(
     );
   // It may have closed or been paused since it was listed.
   if (!household?.firstPlanWeek || (await householdPaused(tx, id))) return undefined;
-  const counts = await countsFrom(tx, period);
+  // The first day a plan week can begin on to count: after people knew, and once it counts again.
+  const told = period.known.add({ days: 1 }).toString();
+  const counts = household.from && household.from > told ? household.from : told;
   const weeks = await tx
     .select({ id: plans.id })
     .from(plans)
@@ -157,13 +160,6 @@ async function householdFigures(
       planned.map(({ taskId }) => taskId),
     ),
   };
-}
-
-/** The first day a plan week can begin on to count: after people knew, and once it counts again. */
-async function countsFrom(tx: Transaction, { known }: Period): Promise<string> {
-  const [household] = await tx.select({ from: households.figuresFrom }).from(households);
-  const told = known.add({ days: 1 }).toString();
-  return household?.from && household.from > told ? household.from : told;
 }
 
 /**
