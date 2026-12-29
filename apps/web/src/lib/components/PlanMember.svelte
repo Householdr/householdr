@@ -3,7 +3,6 @@
   import { snapshot } from '$app/navigation';
   import PlanItem from '#lib/components/PlanItem.svelte';
   import type { ShownItem, ShownMember } from '#lib/hooks/use-plan.svelte.js';
-  import { m } from '#lib/paraglide/messages.js';
   import { untrack } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
 
@@ -64,6 +63,6 @@
 {:else}
   <div class="flex flex-wrap items-baseline gap-x-2 px-4 py-2.5">
     <h3 {id} class="min-w-0 font-semibold wrap-break-word">{member.heading}</h3>
-    <p class="text-sm text-muted-foreground">{m['plan.nothing']()}</p>
+    <p class="text-sm text-muted-foreground">{member.nothing}</p>
   </div>
 {/if}

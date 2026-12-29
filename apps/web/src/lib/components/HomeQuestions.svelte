@@ -10,7 +10,16 @@
    * answers load the page anew, with scripts as without (PRIN-5), so they preselect from scratch;
    * the same ones again leave the page as it is.
    */
-  let { home, show }: { home: readonly HomeFeature[]; show: `#${string}` } = $props();
+  let {
+    home,
+    alone,
+    show,
+  }: {
+    home: readonly HomeFeature[];
+    /** Whether the household has one member, who is asked about their own home (ADR-0036 §2). */
+    alone: boolean;
+    show: `#${string}`;
+  } = $props();
 
   const words = {
     garden: m['home.garden'],
@@ -24,7 +33,9 @@
 <form method="GET" action={show} data-sveltekit-reload class="flex flex-col gap-4">
   <input type="hidden" name="home" value="" />
   <fieldset class="flex min-w-0 flex-col">
-    <legend class="mb-1 font-medium">{m['home.question']()}</legend>
+    <legend class="mb-1 font-medium">
+      {alone ? m['home.question-alone']() : m['home.question']()}
+    </legend>
     {#each homeFeatures as feature (feature)}
       <label class="flex min-h-11 items-center gap-3">
         <input

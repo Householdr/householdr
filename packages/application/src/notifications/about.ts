@@ -17,6 +17,7 @@ import { and, eq, inArray } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { headsToAgree } from '../households/closing';
 import { shownName } from '../households/former-members';
+import { onlyMemberOf } from '../households/household-of-one';
 import { taskNameOf, type TaskName } from '../tasks/task-name';
 
 /** The first and the last day of a plan's week. */
@@ -50,10 +51,12 @@ export type ReminderWindow = TaskWindow & { member?: string };
  * approval, which the page it leads to shows. A reminder names the reader's tasks to do, soonest
  * due first, and by when: none if they were removed since; and, if they aren't the reader's own, the
  * member without an account whose they are, as the household shows them (§2, clarification). The
- * daily overview says how many tasks they have that day.
+ * daily overview says how many tasks they have that day. A published plan says so when the reader
+ * lives alone, as nobody else sees it then (ADR-0036 §2).
  */
 export type NotificationAbout<Day = Temporal.PlainDate, Time = Temporal.PlainDateTime> =
-  | { kind: 'plan.drafted' | 'plan.published'; week: PlanDays<Day> }
+  | { kind: 'plan.drafted'; week: PlanDays<Day> }
+  | { kind: 'plan.published'; week: PlanDays<Day>; alone?: true }
   | { kind: 'plan.changed'; week: PlanDays<Day>; count: number }
   | (SwapAbout<Day> & { kind: 'swap.proposed'; applies: boolean })
   | (SwapAbout<Day> & { kind: 'swap.accepted' | 'swap.declined' })
@@ -317,12 +320,15 @@ export async function aboutEach<Row extends Stored>(
     kind === 'reminder.due' ? (reminded ?? []) : [],
   );
   const taskOf = await remindedTasks(tx, [...new Set(named)]);
+  const alone =
+    rows.some(({ kind }) => kind === 'plan.published') && (await onlyMemberOf(tx)) !== undefined;
   return rows.map((row) => {
     const { kind } = row;
     switch (kind) {
       case 'plan.drafted':
-      case 'plan.published':
         return { ...row, about: { kind, week: daysOf(row) } };
+      case 'plan.published':
+        return { ...row, about: { kind, week: daysOf(row), ...(alone && { alone }) } };
       case 'plan.changed':
         return { ...row, about: { kind, week: daysOf(row), count: row.changed?.length ?? 0 } };
       case 'membership.ended':

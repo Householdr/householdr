@@ -255,6 +255,7 @@ test('the last adult with an account is told that leaving closes the household',
   account,
 }) => {
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await accounts.addProfile(id, 'Kim');
   await signIn(page, account, `/households/${id}`);
   await page.goto(`/households/${id}/leave`);
   await expect(
