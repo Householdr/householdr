@@ -1,6 +1,12 @@
 import { buildDataExport, createHousehold, type JobQueue } from '@householdr/application';
 import { currentSession, signInWithPassword } from '@householdr/auth';
-import { createTestAccount, testSignInContext, startTestQueue } from '@householdr/auth/testing';
+import { managedTestAccount } from '@householdr/application/testing';
+import {
+  createTestAccount,
+  startTestQueue,
+  testSessionOf,
+  testSignInContext,
+} from '@householdr/auth/testing';
 import { isActionFailure, isHttpError, isRedirect } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { actions, load } from './+page.server';
@@ -12,7 +18,7 @@ import { GET } from './export/+server';
 let test: Awaited<ReturnType<typeof testSignInContext>>;
 let queue: JobQueue;
 vi.mock('#lib/server/auth.js', () => ({
-  authContext: () => Promise.resolve({ ...test.context, queue }),
+  authContext: () => Promise.resolve({ ...test.context, queue, terms: null }),
 }));
 beforeAll(async () => {
   test = await testSignInContext();
@@ -23,7 +29,7 @@ afterAll(async () => {
   await test.close();
 });
 
-const on = { 'sign-in': true };
+const on = { 'sign-in': true, onboarding: false };
 
 /** A signed-in account of its own, and its address. */
 const signedIn = async () => {
@@ -192,6 +198,7 @@ describe('the account page (ADR-0012 §6)', () => {
       calendar: null,
       waitDays: null,
       formerHouseholds: [],
+      mayStart: false,
       privacy: null,
       accessibility: null,
     });
@@ -206,6 +213,7 @@ describe('the account page (ADR-0012 §6)', () => {
       calendar: null,
       waitDays: null,
       formerHouseholds: [],
+      mayStart: false,
       privacy: null,
       accessibility: null,
     });
@@ -220,6 +228,16 @@ describe('the account page (ADR-0012 §6)', () => {
       accessibility: 'https://householdr.example.org/accessibility',
     });
     vi.unstubAllEnvs();
+  });
+
+  it('links to starting a household, not for a child, nor while the flag is off (ADR-0010 §1, CODE-20)', async () => {
+    const { db, auth } = test.context;
+    const { session } = await signedIn();
+    const flags = { ...on, onboarding: true };
+    expect(await opened({ flags, session })).toMatchObject({ mayStart: true });
+    expect(await opened({ flags: on, session })).toMatchObject({ mayStart: false });
+    const child = await testSessionOf(auth, await managedTestAccount(db));
+    expect(await opened({ flags, session: child.session })).toMatchObject({ mayStart: false });
   });
 
   it('keeps what was typed when the name is refused', async () => {
