@@ -1,5 +1,13 @@
 import type { Page } from '@playwright/test';
-import { expect, expectAccessible, forceFlags, openMember, signIn, test } from './fixtures';
+import {
+  expect,
+  expectAccessible,
+  forceFlags,
+  openMember,
+  openSetting,
+  signIn,
+  test,
+} from './fixtures';
 
 // A household of one (ADR-0036): its pages leave out what is only about dividing, until someone
 // joins.
@@ -160,7 +168,7 @@ test('a task saved by someone alone keeps how hard it is and who it is for (§2)
   const openTask = async (name: string) => {
     await page.goto(`/households/${id}/tasks`);
     await page.getByRole('link', { name, exact: true }).click();
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Edit the task');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
   };
   const save = async () => {
     await page.getByRole('button', { name: 'Save the task' }).click();
@@ -173,7 +181,9 @@ test('a task saved by someone alone keeps how hard it is and who it is for (§2)
   await accounts.addProfile(id, 'Kim');
   await signIn(page, account, `/households/${id}`);
   await openTask('Vacuum');
+  await openSetting(page, 'How hard it is for your household');
   await hard.fill('1.5');
+  await openSetting(page, 'Who does it');
   await who.getByLabel('Robin').selectOption('Never theirs');
   await save();
 
@@ -188,7 +198,9 @@ test('a task saved by someone alone keeps how hard it is and who it is for (§2)
 
   await accounts.addProfile(id, 'Kim');
   await openTask('Vacuum the stairs');
-  await expect(hard).toHaveValue('1.5');
+  // As the account's conventions write it.
+  await expect(hard).toHaveValue('1,5');
+  await openSetting(page, 'Who does it');
   await expect(who.getByLabel('Robin')).toHaveValue('excluded');
 });
 

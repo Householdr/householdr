@@ -183,6 +183,17 @@ describe('a task’s page (ADR-0001 §2)', () => {
     });
   });
 
+  it('refuses an age that isn’t a whole number, never reading it as no age (ADR-0049 §10)', async () => {
+    const { membership, taskId } = await founded();
+    for (const minimumAge of ['twelve', '12,5', '0']) {
+      const refused = await saved({ membership }, taskId, { ...vacuum, version: '1', minimumAge });
+      expect(isActionFailure(refused) && refused).toMatchObject({
+        status: 400,
+        data: { invalid: ['minimumAge'], values: { minimumAge } },
+      });
+    }
+  });
+
   it('saves set times, shows them, and goes back to any time that week (ADR-0004 §4)', async () => {
     const { membership, taskId } = await founded();
     const set = {
@@ -355,15 +366,26 @@ describe('how hard a task is for the household, on its page (ADR-0003 §3c)', ()
       saved: true,
     });
     expect(await opened(locals, taskId)).toMatchObject({ task: { burden: 1.5, version: 2 } });
-    const refused = await saved(locals, taskId, { ...vacuum, version: '2', burden: '' });
-    expect(isActionFailure(refused) && refused).toMatchObject({
-      status: 400,
-      data: { invalid: ['burden'], values: { burden: '' } },
-    });
+    for (const burden of ['', 'abc', '1,1,1']) {
+      const refused = await saved(locals, taskId, { ...vacuum, version: '2', burden });
+      expect(isActionFailure(refused) && refused).toMatchObject({
+        status: 400,
+        data: { invalid: ['burden'], values: { burden } },
+      });
+    }
     const late = await saved(locals, taskId, { ...vacuum, version: '1', burden: '3' });
     expect(isActionFailure(late) && late).toMatchObject({
       status: 409,
       data: { conflict: { current: { burden: 1.5 } }, values: { burden: '3' } },
     });
+  });
+
+  it('takes a comma too, as the reader may write it', async () => {
+    const { membership, taskId } = await founded();
+    const locals = { membership };
+    expect(await saved(locals, taskId, { ...vacuum, version: '1', burden: '1,1' })).toEqual({
+      saved: true,
+    });
+    expect(await opened(locals, taskId)).toMatchObject({ task: { burden: 1.1 } });
   });
 });

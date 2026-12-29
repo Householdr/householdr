@@ -2,7 +2,7 @@ import { addTask, listTasks } from '@householdr/application';
 import { error, fail } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
 import { changedSchedule, scheduleFields, sentSchedule } from '#lib/task-schedule.js';
-import { windowInput } from '#lib/task-window.js';
+import { sentWindow, windowInput } from '#lib/task-window.js';
 import { areaNameText, byName, nameOf } from '#lib/template-names.js';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -51,11 +51,7 @@ export const actions = {
       everyUnit: text(form, 'everyUnit'),
       start: text(form, 'start'),
       onMiss: text(form, 'onMiss'),
-      when: text(form, 'when'),
-      fromDay: text(form, 'fromDay'),
-      fromTime: text(form, 'fromTime'),
-      toDay: text(form, 'toDay'),
-      toTime: text(form, 'toTime'),
+      ...sentWindow(form),
       areaId: text(form, 'areaId'),
       sharedWith: text(form, 'sharedWith'),
       ownDates: text(form, 'ownDates'),

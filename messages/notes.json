@@ -1802,10 +1802,6 @@
     "note": "Browser tab title of the page that changes a task. {task} is the task's name, {household} the household's; Householdr is the product name, not translated.",
     "needsReview": ["nl"]
   },
-  "task.title": {
-    "note": "Heading of the page where a head changes a task: its name, minutes, frequency, first time and what happens if it isn't done.",
-    "needsReview": ["nl"]
-  },
   "task.save": {
     "note": "Button that saves the changes to the task.",
     "needsReview": ["nl"]
@@ -1844,10 +1840,6 @@
   },
   "task.remove": {
     "note": "Link from the page that changes a task to the page that asks to confirm removing it.",
-    "needsReview": ["nl"]
-  },
-  "task.back": {
-    "note": "Link from a task's page back to the household's task list.",
     "needsReview": ["nl"]
   },
   "task.remove-page-title": {
@@ -4208,6 +4200,50 @@
   },
   "task.who-hint": {
     "note": "Who does a task, on the task's page, which only heads see (ADR-0001 §3). Hint under the legend. A task goes to someone else when it is swapped, picked up or moved. “Never theirs” is the text of 'task.constraint-excluded'.",
+    "needsReview": ["nl"]
+  },
+  "task.when-first": {
+    "note": "What the folded setting 'When it's done' is set to on a task's page. {when} is tasks.when-week or tasks.window-words; {day} is the first time, such as '28 November'.",
+    "needsReview": ["nl"]
+  },
+  "task.first-on": {
+    "note": "As task.when-first, for a task counted from when it was last done, which has only a first time.",
+    "needsReview": ["nl"]
+  },
+  "task.who-everyone": {
+    "note": "What the folded setting 'Who does it' is set to on a task's page: anyone can get it. The parts below can follow, after commas.",
+    "needsReview": ["nl"]
+  },
+  "task.who-always": {
+    "note": "As task.who-everyone, for a task that always goes to {members}, one name or a list.",
+    "needsReview": ["nl"]
+  },
+  "task.who-age": {
+    "note": "Follows task.who-everyone or task.who-always after a comma: the minimum age.",
+    "needsReview": ["nl"]
+  },
+  "task.who-younger": {
+    "note": "Follows task.who-age after a comma: children, one name or a list, who may do it though they are younger.",
+    "needsReview": ["nl"]
+  },
+  "task.who-never": {
+    "note": "Follows task.who-everyone after a comma: members, one name or a list, who never get it.",
+    "needsReview": ["nl"]
+  },
+  "task.who-next": {
+    "note": "Last after a comma: whoever does this task also does {task} next.",
+    "needsReview": ["nl"]
+  },
+  "task.burden-average": {
+    "note": "What the folded setting 'How hard it is for your household' is set to on a task's page. {factor} is 1.",
+    "needsReview": ["nl"]
+  },
+  "task.burden-harder": {
+    "note": "As task.burden-average, for a {factor} above 1, such as 1.5.",
+    "needsReview": ["nl"]
+  },
+  "task.burden-easier": {
+    "note": "As task.burden-average, for a {factor} below 1, such as 0.5.",
     "needsReview": ["nl"]
   },
   "task.no-reason": {
