@@ -223,7 +223,7 @@
     </section>
   {/if}
 
-  {#if data.flags.onboarding}
+  {#if data.mayStart}
     <a
       href={resolve('/households/new')}
       class="flex min-h-11 items-center self-start underline underline-offset-4"
