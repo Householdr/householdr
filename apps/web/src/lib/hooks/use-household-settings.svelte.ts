@@ -32,6 +32,9 @@ export function useHouseholdSettings(
     chosen.timeZone = loadedZone;
   });
 
+  /** What “Help improve Householdr” was switched to on this page, until the settings are saved. */
+  let helping = $state<boolean>();
+
   const collator = new Intl.Collator(locale);
   const countryOptions = countries
     .map((code) => ({ code, name: countryName(code, locale) }))
@@ -58,9 +61,13 @@ export function useHouseholdSettings(
     },
     /** What just changed, in words; nothing for a refusal, which the page shows by itself. */
     status: (sent: Sent) => {
-      if (sent?.saved) return m['settings.saved']();
-      if (sent?.helping === undefined) return '';
-      return sent.helping ? m['help-improve.switched-on']() : m['help-improve.switched-off']();
+      const switchedTo = helping ?? sent?.helping;
+      if (switchedTo === undefined) return sent?.saved ? m['settings.saved']() : '';
+      return switchedTo ? m['help-improve.switched-on']() : m['help-improve.switched-off']();
+    },
+    /** Says what the switch was set to, or nothing any more. */
+    switched: (on: boolean | undefined) => {
+      helping = on;
     },
     /** A country's name, in the reader's language. */
     countryName: (code: string) => countryName(code, locale),

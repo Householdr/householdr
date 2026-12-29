@@ -37,6 +37,11 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page.getByRole('status')).toHaveText(
         'Switched on: your household can count from next month.',
       );
+      if (javaScriptEnabled) {
+        await page.getByRole('button', { name: 'Save the settings' }).click();
+        await expect(page.getByRole('status')).toHaveText('The settings are saved.');
+        await expect(name).toHaveValue('Birch Court');
+      }
       await page.goto(`/households/${id}/activity`);
       await expect(
         page.getByText('You changed whether the household helps improve Householdr.'),
