@@ -1,4 +1,5 @@
 import { applyAction, type ActionResult, type SubmitFunction } from '$app/forms';
+import { page } from '$app/state';
 import { tick, untrack } from 'svelte';
 import { SvelteSet } from 'svelte/reactivity';
 import { balancePoints } from '#lib/balance-points.js';
@@ -211,6 +212,10 @@ export interface ShownItem {
     /** Why the choice wasn't accepted, which opens it. */
     problem: string | null;
   } | null;
+  /** Whether it is the reader's own. */
+  mine: boolean;
+  /** Whether it is open to begin with: the last form marked it done there, and undoing it is there. */
+  startsOpen: boolean;
   /** Whether the reader may move it, also while it is marked done and so isn't offered to be. */
   mayMove: boolean;
   /**
@@ -287,13 +292,17 @@ export interface ShownMember {
 
 /** The reader's own tasks in a week's plan, in the groups the page shows (ADR-0049 §3). */
 export interface ShownOwn extends ShownMember {
-  /** That all is done; none while something is open. */
-  allDone: string | null;
   /** What is open or was just done, by when it is: in next week's plan one list without a heading. */
   groups: { id: string; heading: string | null; items: ShownItem[] }[];
   /** What was done before the page was opened. */
   done: ShownItem[];
 }
+
+/**
+ * What says in the address whose question was skipped, by its occurrence, where that opens the plan
+ * again: without JavaScript.
+ */
+export const skippedName = 'skipped';
 
 /** Every member's list in a week as the page shows it, the reader's own first. */
 const listsOf = ({ own, others }: ShownWeek) => (own ? [own, ...others] : others);
@@ -378,6 +387,17 @@ export function usePlan(
   outcome: () => ItemOutcome | null | undefined,
   offline: OfflineCompletions,
 ) {
+  /**
+   * The occurrence that the form that opened this page was about, without JavaScript: marked done,
+   * with the answer how it was, or with that question skipped.
+   */
+  const justDone = untrack(() => {
+    const last = outcome();
+    return last?.completed || last?.answeredFeedback
+      ? last.occurrence
+      : (page.url.searchParams.get(skippedName) ?? undefined);
+  });
+
   /** The completion whose question the reader skipped, which nothing else knows (ADR-0003 §3b). */
   let skipped = $state<string | null>(null);
 
@@ -466,11 +486,8 @@ export function usePlan(
   const doneBefore = new SvelteSet(
     untrack(() => {
       const { thisWeek, you } = data();
-      // Without JavaScript the page is opened again by the very form that marked one done.
-      const last = outcome();
-      const sent = last?.completed || last?.answeredFeedback ? last.occurrence : undefined;
       return ownIn(thisWeek, you)
-        .filter(({ completion, occurrence }) => completion && occurrence !== sent)
+        .filter(({ completion, occurrence }) => completion && occurrence !== justDone)
         .map(({ occurrence }) => occurrence);
     }),
   );
@@ -593,6 +610,8 @@ export function usePlan(
                 problem: choiceProblem(row.occurrence),
               }
             : null,
+        mine: own,
+        startsOpen: !check && last?.completed === true && last.occurrence === row.occurrence,
         mayMove: row.move !== null,
         // Marked done, sent or not, it isn't offered to anyone else, so sending it folds nothing away.
         move:
@@ -673,7 +692,9 @@ export function usePlan(
         waits: waiting > 0 ? m['plan.list-waits']({ count: waiting }) : null,
         // Without JavaScript the page is another one after each form, which shows what it did.
         startsOpen: member.assignments.some((a) =>
-          last?.assignment ? a.id === last.assignment : a.occurrence === last?.occurrence,
+          last?.assignment
+            ? a.id === last.assignment
+            : a.occurrence === (last?.occurrence ?? justDone),
         ),
         // Someone new has their first plan with the next one made (ADR-0005 §4).
         nothing: !yours
@@ -723,7 +744,8 @@ export function usePlan(
         base.items.every((i) => i.done !== null || i.waiting?.sent);
       return {
         ...base,
-        allDone: allDone ? m['plan.all-done']() : null,
+        // Beside how many are done, so that it moves nothing when someone else does the last one.
+        progress: allDone ? `${base.progress}. ${m['plan.all-done']()}` : base.progress,
         groups: groups.filter(({ items }) => items.length > 0),
         done,
       };

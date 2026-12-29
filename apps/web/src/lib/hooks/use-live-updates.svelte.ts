@@ -4,6 +4,7 @@ import { page } from '$app/state';
 import { tick } from 'svelte';
 import { completionsSaid, weekTurned } from '#lib/completions-said.js';
 import { keepEntered } from '#lib/entered.js';
+import { keepPlace, letRowGo } from '#lib/keep-place.js';
 import { m } from '#lib/paraglide/messages.js';
 import type { ChangeType } from '@householdr/application';
 
@@ -83,8 +84,8 @@ async function refusal(url: string): Promise<'gone' | 'off' | 'busy'> {
  * the page shows, by its data's `live`, or the household's day turned, by its `nextDayIn`. It waits
  * while a form is being filled in, is on its way or didn't go through, a choice is open, a task
  * marked done still waits to be sent, a finger or button is down, something is dragged, or the
- * pointer is on a list that may get another order; `waiting` then says so. It never moves the focus
- * or the scroll position. `said` tells what others changed, for the live region.
+ * pointer is on a list that may get another order; `waiting` then says so. It never moves the focus,
+ * nor what the reader looks at (`keepPlace`). `said` tells what others changed, for the live region.
  */
 export function useLiveUpdates(household: () => string) {
   let waiting = $state(false);
@@ -117,6 +118,17 @@ export function useLiveUpdates(household: () => string) {
     edited = [];
     entered = keepEntered();
     sent = undefined;
+  });
+
+  /** Whether the page loads again now, and what then puts its rows back where they were. */
+  let following = false;
+  let putBackPlace: (() => void) | undefined;
+  // Once what it loaded is there, just before the page shows it: the reader may scroll until then.
+  let shows: unknown;
+  $effect.pre(() => {
+    const isNew = page.data !== shows;
+    shows = page.data;
+    if (isNew && following) putBackPlace ??= keepPlace();
   });
 
   /** Has the open page load again, as another day began in the household. */
@@ -169,8 +181,15 @@ export function useLiveUpdates(household: () => string) {
       said = '';
       const during = keepEntered();
       entered = during;
-      await refreshAll();
-      await tick();
+      following = true;
+      try {
+        await refreshAll();
+        await tick();
+      } finally {
+        following = false;
+        putBackPlace?.();
+        putBackPlace = undefined;
+      }
       // The reader went to another page meanwhile, which has nothing to put back or to say.
       if (entered !== during) return;
       during.putBack();
@@ -310,6 +329,9 @@ export function useLiveUpdates(household: () => string) {
     listen('reset', ({ target }) => {
       edited = edited.filter((form) => form !== target);
       entered.forget(target);
+    });
+    listen('toggle', ({ target }) => {
+      letRowGo(target);
     });
     listen('pointerdown', () => (pressed = true));
     for (const type of ['pointerup', 'pointercancel']) {

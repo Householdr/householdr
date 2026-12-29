@@ -8,10 +8,11 @@
   import PastDay from '#lib/components/PastDay.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { enhance } from '#lib/enhance.js';
-  import type { ShownItem } from '#lib/hooks/use-plan.svelte.js';
+  import { skippedName, type ShownItem } from '#lib/hooks/use-plan.svelte.js';
   import caretDown from '#lib/icons/caret-down.js';
   import caretRight from '#lib/icons/caret-right.js';
   import { m } from '#lib/paraglide/messages.js';
+  import { untrack } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
 
   /**
@@ -19,9 +20,10 @@
    * reader. The reader's own has a box in front that ticks it done with one tap, or unticks it to undo
    * it. It opens in place for why it went to whoever has it (ADR-0007 §5) and for what else can be done
    * with it, one form at a time (ADR-0049 §3): choosing who did it (ADR-0006 §4), giving it to someone
-   * else, for a head (ADR-0006 §2–§3), and offering it in a swap (ADR-0002 §5). What someone has to
-   * know stays in sight under it, such as who did it, or that it isn't sent yet. In a draft, a head can
-   * drag it by its dots too.
+   * else, for a head (ADR-0006 §2–§3), and offering it in a swap (ADR-0002 §5). Once done, who did it
+   * takes the place of when it was, so it stays as high as it was: whoever marks it done moves nothing
+   * under someone else's finger (UI-12). What else someone has to know stays in sight under it, such as
+   * that it isn't sent yet. In a draft, a head can drag it by its dots too.
    */
   let {
     item,
@@ -57,15 +59,25 @@
   let choosing = $derived(hasChoices && choiceProblem);
   const moveWarning = $derived(Boolean(move?.warning));
   let moving = $derived(hasChoices && moveWarning);
+  /** Whether undoing it is a button of its own, as its box doesn't do it. */
+  const undo = $derived(item.check || !submit ? null : item.done?.undo);
   /** Whether it has anything to open: alone, a task has neither a reason nor a choice. */
-  const opens = $derived(Boolean((item.why && !whyInSight) || (submit && hasChoices)));
-  let opened = $derived(hasChoices && (choiceProblem || moveWarning));
+  const opens = $derived(
+    Boolean((item.why && !whyInSight) || (submit && hasChoices) || undo || item.done?.loggedBy),
+  );
+  // Never closed by its being done, which someone else may do while it is read.
+  const startsOpen = untrack(() => item.startsOpen);
+  let opened = $derived(startsOpen || choiceProblem || moveWarning);
+  /** What says who did it, as one text. */
+  const doneText = $derived(
+    item.done && `${item.done.said.before}${item.done.said.day.said}${item.done.said.after}`,
+  );
   /** What its choices share, so that opening one closes the others; not while one has a problem. */
   const oneAtATime = $derived(choiceProblem || moveWarning ? undefined : `${key}-choice`);
   /** What opens them. */
   const choices = $derived([`${key}-choices`]);
-  /** Once it is done: the box, Undo, or what says who did it. Once undone: the box, or the choices. */
-  const afterDone = $derived([`${key}-check`, `${key}-undo`, `${key}-done`]);
+  /** Once it is done: the box, Undo, or the task. Once undone: the box, or the choices. */
+  const afterDone = $derived([`${key}-check`, `${key}-undo`, ...choices, `${key}-done`]);
   const afterUndo = $derived([`${key}-check`, ...choices]);
   /** Once moved, it is under its new member, with the choices closed again. */
   const afterMove = $derived(choices);
@@ -127,20 +139,29 @@
   {/if}
 
   <!-- Below the box with large text on a phone, as the text needs the room (UI-16). -->
-  <div class="flex min-w-0 flex-1 flex-col @max-[14rem]/row:basis-full">
+  <div class="relative flex min-w-0 flex-1 flex-col @max-[14rem]/row:basis-full">
     {#if opens}
       <details bind:open={opened} data-list class="group/opening">
         <summary
           id="{key}-choices"
           class="group/row flex min-h-14 cursor-pointer list-none items-center gap-3 rounded-md py-2 [&::-webkit-details-marker]:hidden"
         >
-          {@render face()}
+          <RowFace text={item.task} detail={item.done ? room : detail} />
           <Icon
             path={caretDown}
             class="size-4 text-muted-foreground group-open/opening:rotate-180"
           />
         </summary>
         <div class="flex flex-col gap-1 pb-3">
+          {#if item.done && (item.when || item.points)}
+            <p class="text-sm text-muted-foreground">{@render detail()}</p>
+          {/if}
+          {#if item.done?.loggedBy}
+            <p class="text-sm wrap-break-word text-muted-foreground">{item.done.loggedBy}</p>
+          {/if}
+          {#if item.done?.waits && !item.mine}
+            {@render waits()}
+          {/if}
           {#if item.why && !whyInSight}
             <p class="text-sm wrap-break-word">
               <span class="sr-only">{m['plan.why']()}</span>
@@ -150,13 +171,45 @@
           {#if submit && hasChoices}
             <div class="flex flex-col print:hidden">{@render folded(submit)}</div>
           {/if}
+          {#if undo && submit}
+            <form
+              method="POST"
+              action="?/undo"
+              use:enhance={submit(...afterUndo)}
+              class="print:hidden"
+            >
+              <input type="hidden" name="occurrence" value={item.occurrence} />
+              <input type="hidden" name="completion" value={undo.completion} />
+              <Button id="{key}-undo" type="submit" variant="outline" aria-label={undo.label}>
+                {m['plan.undo']()}
+              </Button>
+            </form>
+          {/if}
         </div>
       </details>
+      {#if item.done}
+        <!-- Over the room for it in what opens the task, in which its day couldn't be a button. -->
+        <div
+          class="pointer-events-none absolute inset-x-0 top-0 flex min-h-14 items-center gap-3 py-2"
+        >
+          <div class="flex min-w-0 grow flex-col wrap-anywhere">
+            <span class="invisible before:content-[attr(data-text)]" data-text={item.task}></span>
+            <p class="text-sm">{@render said(item.done)}</p>
+          </div>
+          <span class="size-4 shrink-0"></span>
+        </div>
+      {/if}
     {:else}
-      <div class="flex min-h-14 items-center py-2">{@render face()}</div>
+      <div
+        id="{key}-done"
+        tabindex="-1"
+        class="flex min-h-14 items-center rounded-md py-2 focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-hidden"
+      >
+        <RowFace text={item.task} detail={item.done ? doneHere : detail} />
+      </div>
     {/if}
 
-    {#if (whyInSight && item.why) || item.over || item.done || item.waiting || item.feedback || item.offered}
+    {#if (whyInSight && item.why) || item.over || (item.done?.waits && item.mine) || item.waiting || item.feedback || item.offered}
       <div class="flex flex-col gap-1 pb-3">{@render inSight()}</div>
     {/if}
   </div>
@@ -180,11 +233,23 @@
   {/if}
 </li>
 
-{#snippet face()}
-  <RowFace
-    text={item.task}
-    detail={item.by || item.when || item.today || item.points ? detail : undefined}
-  />
+{#snippet said({ said }: NonNullable<ShownItem['done']>)}
+  <!-- The day only for others, the time too for those it credits (ADR-0018 §3). -->
+  {said.before}<span class="pointer-events-auto"><PastDay {...said.day} /></span>{said.after}
+{/snippet}
+
+{#snippet doneHere()}
+  {#if item.done}<span class="text-foreground">{@render said(item.done)}</span>{/if}
+{/snippet}
+
+<!-- As much room as what says who did it needs, which stands over it. -->
+{#snippet room()}
+  <span class="invisible before:content-[attr(data-text)]" data-text={doneText}></span>
+{/snippet}
+
+{#snippet waits()}
+  <!-- Only for the child who did it, and heads who can approve it (ADR-0006 §4). -->
+  <p class="text-sm wrap-break-word">{m['plan.waits']()}</p>
 {/snippet}
 
 {#snippet detail()}
@@ -212,28 +277,7 @@
     <p class="text-sm wrap-break-word">{item.over}</p>
   {/if}
 
-  {#if item.done}
-    <!-- The day only for others, the time too for those it credits (ADR-0018 §3). -->
-    <p id="{key}-done" tabindex="-1" class="text-sm wrap-break-word">
-      {item.done.said.before}<PastDay {...item.done.said.day} />{item.done.said.after}
-    </p>
-    {#if item.done.loggedBy}
-      <p class="text-sm wrap-break-word text-muted-foreground">{item.done.loggedBy}</p>
-    {/if}
-    {#if item.done.waits}
-      <!-- Only for the child who did it, and heads who can approve it (ADR-0006 §4). -->
-      <p class="text-sm wrap-break-word">{m['plan.waits']()}</p>
-    {/if}
-    {#if item.done.undo && !item.check && submit}
-      <form method="POST" action="?/undo" use:enhance={submit(...afterUndo)}>
-        <input type="hidden" name="occurrence" value={item.occurrence} />
-        <input type="hidden" name="completion" value={item.done.undo.completion} />
-        <Button id="{key}-undo" type="submit" variant="outline" aria-label={item.done.undo.label}>
-          {m['plan.undo']()}
-        </Button>
-      </form>
-    {/if}
-  {/if}
+  {#if item.done?.waits && item.mine}{@render waits()}{/if}
 
   {#if item.waiting}
     <p class="font-medium wrap-break-word">{item.waiting.said}</p>
@@ -255,7 +299,7 @@
     {@const { completion, question } = item.feedback}
     <!-- Optional, and only right after doing it: it is gone once the page is opened again
          (ADR-0003 §3b). -->
-    <div role="group" aria-labelledby="{key}-feedback" class="flex flex-col gap-2">
+    <div role="group" aria-labelledby="{key}-feedback" class="flex flex-col gap-2 print:hidden">
       <p id="{key}-feedback" class="font-medium wrap-break-word">{question}</p>
       <p class="text-sm text-muted-foreground">{m['plan.feedback-private']()}</p>
       <form
@@ -285,6 +329,7 @@
           skipFeedback(completion, ...afterDone);
         }}
       >
+        <input type="hidden" name={skippedName} value={item.occurrence} />
         <Button type="submit" variant="ghost">{m['plan.feedback-skip']()}</Button>
       </form>
     </div>

@@ -4419,7 +4419,7 @@
     "needsReview": ["nl"]
   },
   "plan.add-one-off": {
-    "note": "Link on the plan page to the tasks page's form for a one-off task, which starts on today (ADR-0006 §3, clarification).",
+    "note": "Link on the plan page to the page to add a one-off task, whose form starts on today (ADR-0006 §3, clarification).",
     "needsReview": ["nl"]
   },
   "activity.one-off-added": {

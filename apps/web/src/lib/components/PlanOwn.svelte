@@ -49,11 +49,6 @@
   </ul>
 {/each}
 
-<!-- Below them, as the last one just ticked stays where it is. -->
-{#if own.allDone}
-  <p class="py-3 font-medium">{own.allDone}</p>
-{/if}
-
 {#if own.done.length > 0}
   <details data-list class="group/done mt-3 border-t">
     <summary

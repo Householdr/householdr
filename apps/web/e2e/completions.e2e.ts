@@ -158,6 +158,7 @@ for (const javaScriptEnabled of [true, false]) {
         const seen = robins.getByRole('listitem').first();
         await expect(seen).toContainText(new RegExp(`Done today at ${time} by you and Robin\\.`));
         await expect(seen).toContainText('Logged by Robin.');
+        await toggleChoices(seen);
         await expect(seen.getByRole('button', { name: /^Undo: Dishes, / })).toBeVisible();
         // Who did what to whom, never a value (ADR-0018 §5).
         await other.goto(`/households/${id}/activity`);

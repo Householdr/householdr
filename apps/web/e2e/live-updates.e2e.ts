@@ -119,12 +119,7 @@ test('a plan shows what another member does, as it happens', async ({
     const below = itemOf(other, 'Vacuum').locator('summary').first();
     await below.focus();
     await expect(below).toBeFocused();
-    // Where it is on the screen, scrolled to so that the other task, which changes, is above it.
-    const size = other.viewportSize();
-    await other.setViewportSize({ width: size?.width ?? 0, height: 96 });
-    await below.evaluate((row) => {
-      row.scrollIntoView({ block: 'start' });
-    });
+    // Where it is on the screen: the task above it stays as high as it was.
     const place = () => below.evaluate((row) => Math.round(row.getBoundingClientRect().top));
     const before = await place();
     await unfoldThisWeek(page, 'Alex');
@@ -139,7 +134,6 @@ test('a plan shows what another member does, as it happens', async ({
     await expect(said(other)).toHaveText('Dishes: done by you.');
     await expect(below).toBeFocused();
     expect(await place()).toBe(before);
-    if (size) await other.setViewportSize(size);
     // Whoever did it hears it from the page itself, not a second time.
     await expect(said(page)).toBeEmpty();
 
@@ -156,6 +150,135 @@ test('a plan shows what another member does, as it happens', async ({
     await expect(stays).toBeFocused();
     await expectKept(other);
     await expectAccessible(other, 'a plan that followed changes');
+  } finally {
+    await device.close();
+  }
+});
+
+test('a tap lands on the task it was meant for, whatever someone else does meanwhile (UI-12)', async ({
+  page,
+  browser,
+  accounts,
+  account,
+  isMobile,
+}, testInfo) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  const alex = { email: `${testInfo.testId}-alex@example.org`, password: account.password };
+  await accounts.add(alex);
+  await accounts.addMember(alex.email, id, 'Alex', 'head');
+  await accounts.addSecondFactor(alex.email);
+  await accounts.setShare(id, alex.email, 0);
+  for (const name of ['Bins', 'Dishes', 'Vacuum']) {
+    await accounts.addTask(id, { name, duration: 20, frequency: 'weekly' });
+  }
+  await accounts.publishThisWeek(id);
+  await signInAndSettle(page, account, id);
+  const first = page.waitForEvent('requestfinished', isLoad);
+  await openLive(page, `/households/${id}/plan`);
+  await first;
+  await settled(page);
+
+  const rows = itemsOf(page, 'Robin (you)');
+  await expect(rows).toHaveCount(3);
+  const names = await rows.locator('summary[id$="-choices"]').allInnerTexts();
+  const [top = '', , bottom = ''] = names.map((text) => text.split('\n')[0] ?? '');
+  // At the top of the page, with the reason of the first one open to be read.
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+  await toggleChoices(rows.first());
+  const reason = rows.first().getByText('You were the only one who could do it then.');
+  await expect(reason).toBeVisible();
+  const tops = () =>
+    rows.evaluateAll((all) => all.map((row) => Math.round(row.getBoundingClientRect().top)));
+  const before = await tops();
+  const box = await rows.last().getByRole('checkbox').boundingBox();
+  if (!box) throw new Error('No box to tick');
+
+  const device = await deviceOf(browser, 'alex', flags);
+  try {
+    const other = await device.newPage();
+    await signIn(other, alex, `/households/${id}`);
+    await other.goto(`/households/${id}/plan`);
+    await unfoldThisWeek(other, 'Robin');
+    const task = itemOf(other, top);
+    await toggleChoices(task);
+    await task.getByText('Someone did it?').click();
+    await task.getByRole('button', { name: /^Mark as done: / }).click();
+    await expect(rows.first()).toContainText(/Done today .*by you/);
+  } finally {
+    await device.close();
+  }
+  await settled(page);
+  expect(await tops()).toEqual(before);
+  // Who reads the reason goes on reading it.
+  await expect(reason).toBeVisible();
+
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  await (isMobile ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
+  await expect(itemOf(page, bottom).getByRole('checkbox')).toBeChecked();
+  await expect(page.getByRole('checkbox', { name: /^Done: /, checked: true })).toHaveCount(2);
+});
+
+test('what comes above the lists, and goes again, moves no task (UI-12)', async ({
+  page,
+  browser,
+  baseURL,
+  context,
+  accounts,
+  account,
+}, testInfo) => {
+  const approval = { ...flags, 'child-approval': true };
+  await forceFlags(context, baseURL, approval);
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  const kim = { email: `${testInfo.testId}-kim@example.org`, password: account.password };
+  await accounts.add(kim);
+  await accounts.addMember(kim.email, id, 'Kim', 'child');
+  for (const name of ['Bins', 'Dishes', 'Vacuum', 'Windows']) {
+    await accounts.addTask(id, { name, duration: 20, frequency: 'daily' });
+  }
+  await accounts.publishThisWeek(id);
+  await signIn(page, account, `/households/${id}`);
+  await page.goto(`/households/${id}/approvals`);
+  await page.getByRole('button', { name: 'Turn on approval for Kim' }).click();
+  await expect(page.getByRole('status')).toHaveText('Approval is on for Kim.');
+
+  const open = async () => {
+    const first = page.waitForEvent('requestfinished', isLoad);
+    await openLive(page, `/households/${id}/plan`);
+    await first;
+    await settled(page);
+  };
+  await open();
+  const row = page.getByRole('main').getByRole('link', { name: 'Approval of children’s tasks' });
+  await expect(row).toHaveCount(0);
+  const task = itemsOf(page, 'Robin (you)').first();
+  const top = () => task.evaluate((element) => Math.round(element.getBoundingClientRect().top));
+  const before = await top();
+
+  const device = await deviceOf(browser, 'kim', approval);
+  try {
+    const other = await device.newPage();
+    await signIn(other, kim, `/households/${id}`);
+    await other.goto(`/households/${id}/plan`);
+    const box = itemsOf(other, 'Kim (you)').first().getByRole('checkbox');
+    await box.click();
+    await expect(row).toHaveCount(1);
+    await settled(page);
+    expect(await top()).toBe(before);
+
+    // Opened with it, at the very top, where nothing can be scrolled back.
+    await open();
+    // The browser goes back to where the page was scrolled to when it opens the same one.
+    await page.evaluate(() => {
+      scrollTo({ top: 0, behavior: 'instant' });
+    });
+    await expect(row).toBeInViewport();
+    const lower = await top();
+    await box.click();
+    await expect(row).toHaveCount(0);
+    await settled(page);
+    expect(await top()).toBe(lower);
   } finally {
     await device.close();
   }

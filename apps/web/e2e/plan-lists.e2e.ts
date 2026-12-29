@@ -112,7 +112,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(box).toBeChecked();
       await expect(kims).toContainText('1 of 1 done');
       await expect(kims.getByRole('listitem')).toContainText(
-        /Done today .*by Kim\..*Logged by you/s,
+        /Logged by you.*Done today .*by Kim\./s,
       );
       if (javaScriptEnabled) await expect(box).toBeFocused();
       await box.click();
@@ -409,6 +409,12 @@ test('printed, the plan shows everyone’s tasks', async ({ page, accounts, acco
     await expect(task.getByText(/^Why/)).toBeVisible();
   }
   await expect(alexs.first().getByText('Someone did it?')).toBeHidden();
+  await expect(
+    page
+      .getByRole('main')
+      .locator('summary')
+      .filter({ hasText: /^\s*Add\s*$/ }),
+  ).toBeHidden();
 });
 
 test('someone who joined during the week reads that the next plan is their first (ADR-0005 §4)', async ({
