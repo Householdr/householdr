@@ -1,10 +1,12 @@
 import {
   accountNamed,
+  agesTooHigh,
   canForGuarded,
   pushToAccount,
   takeOverDay,
   takeOverTime,
   tellGuardian,
+  type AgeAsked,
   type Clock,
   type Logger,
 } from '@householdr/application';
@@ -186,27 +188,33 @@ export interface OpenCheck {
   day: string;
   /** Until when the operator can decide, or null when they found that it was the child. */
   until: Temporal.Instant | null;
+  /** What each of the child's households asks, if one asks a higher age than they have (§5). */
+  ages: AgeAsked[];
 }
 
 /** Every one that was reported and isn't done, the oldest first (ADR-0043 §3). */
-export async function openChecks({ db }: { db: Database }): Promise<OpenCheck[]> {
+export async function openChecks({
+  db,
+  clock,
+}: Pick<CheckContext, 'db' | 'clock'>): Promise<OpenCheck[]> {
   const open = await db
     .select()
     .from(takeOvers)
     .where(isNotNull(takeOvers.reportedAt))
     .orderBy(asc(takeOvers.reportedAt));
-  return open.flatMap(({ accountId, startedAt, reportedAt, approvedAt }) =>
-    reportedAt
-      ? [
-          {
-            account: accountId,
-            reported: asInstant(reportedAt),
-            day: takeOverDay(asInstant(startedAt)),
-            until: approvedAt ? null : asInstant(reportedAt).add(checkTime),
-          },
-        ]
-      : [],
-  );
+  const checks: OpenCheck[] = [];
+  for (const { accountId, startedAt, reportedAt, approvedAt } of open) {
+    if (!reportedAt) continue;
+    checks.push({
+      account: accountId,
+      reported: asInstant(reportedAt),
+      day: takeOverDay(asInstant(startedAt)),
+      until: approvedAt ? null : asInstant(reportedAt).add(checkTime),
+      // After a yes, no household's age matters any more.
+      ages: approvedAt ? [] : await agesTooHigh({ db, clock }, accountId),
+    });
+  }
+  return checks;
 }
 
 /** What the operator's decision takes (CODE-12): for a yes, the address that the child named. */
@@ -223,6 +231,8 @@ export type TakeOverDecided =
       outcome: 'goes-ahead' | 'done' | 'ended' | 'deleted';
       /** The day the 7 days are over, as `YYYY-MM-DD`. */
       day: string;
+      /** For a yes: what each household asks, if one asks a higher age than the child has (§5). */
+      ages: AgeAsked[];
     }
   /** Not one account named, a decision, a case number and, for a yes only, an address. */
   | { ok: false; error: 'invalid' }
@@ -320,13 +330,14 @@ async function decide(
   const day = takeOverDay(asInstant(open.startedAt));
   if (decided.decision === 'no') {
     return (await end(tx, context, accountId))
-      ? { ok: true, accountId, outcome: 'ended', day }
+      ? { ok: true, accountId, outcome: 'ended', day, ages: [] }
       : { ok: false, error: 'not-open' };
   }
   if (!open.reportedAt) return { ok: false, error: 'not-reported' };
   if (open.approvedAt) return { ok: false, error: 'approved-already' };
   if (open.lapsed) return { ok: false, error: 'lapsed' };
   if (open.email !== decided.address) return { ok: false, error: 'other-address' };
+  const ages = await agesTooHigh({ db: tx, clock }, accountId);
   const now = clock.now();
   await tx
     .update(takeOvers)
@@ -334,11 +345,11 @@ async function decide(
     .where(eq(takeOvers.accountId, accountId));
   // Then it is done at once, and everyone is told that instead.
   if (Temporal.Instant.compare(over, now) <= 0) {
-    return { ok: true, accountId, outcome: 'done', day };
+    return { ok: true, accountId, outcome: 'done', day, ages };
   }
   const to = { accountId, guardians, email: open.email };
   await tellAll(tx, context.queue, to, 'goes-ahead', now);
-  return { ok: true, accountId, outcome: 'goes-ahead', day };
+  return { ok: true, accountId, outcome: 'goes-ahead', day, ages };
 }
 
 /** How long a decision stays in the operator's log (ADR-0043 §6). */

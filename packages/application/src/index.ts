@@ -174,6 +174,7 @@ export { recoveryWait, recoveryWaitTime, type RecoveryWaits } from './accounts/r
 export { accountNamed, isAccountNamed } from './accounts/named-account';
 export { accountOf, canForGuarded, canForOwnAccount } from './accounts/account';
 export {
+  agesTooHigh,
   endGuardianship,
   guardiansOf,
   lockHouseholdsOf,
@@ -184,6 +185,7 @@ export {
   takeOverEnded,
   takeOverStarted,
   takeOverTime,
+  type AgeAsked,
   type OpenTakeOver,
   type TakingOver,
 } from './accounts/take-over';
