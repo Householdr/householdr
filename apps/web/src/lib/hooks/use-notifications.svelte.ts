@@ -67,6 +67,16 @@ export function useNotifications(
         const member = about.member ?? m['activity.former-member']();
         const give = nameOf(about.give);
         const take = about.take && nameOf(about.take);
+        // To someone without an account, whom the reader answers for (ADR-0047 §2).
+        if (about.to !== undefined) {
+          const to = about.to ?? m['activity.former-member']();
+          if (about.answered)
+            return m['notifications.swap-proposed-answered-to']({ member, to, give });
+          if (!about.applies) return m['notifications.swap-proposed-void-to']({ member, to, give });
+          return take === null
+            ? m['notifications.swap-hand-off-to']({ member, to, give })
+            : m['notifications.swap-trade-to']({ member, to, give, take });
+        }
         // A closed one says so, never why (ADR-0019 §6).
         if (!about.applies) return m['notifications.swap-proposed-void']({ member, give });
         return take === null

@@ -1,6 +1,7 @@
 import {
   accountGuardians,
   accounts,
+  accountSuspended,
   activityLog,
   guardianRequests,
   members,
@@ -8,7 +9,8 @@ import {
   type Database,
   type Transaction,
 } from '@householdr/db';
-import { and, asc, eq, gte, ne, notExists, or, sql } from 'drizzle-orm';
+import { isAdultOn } from '@householdr/domain';
+import { and, asc, eq, gte, isNull, ne, not, notExists, or, sql } from 'drizzle-orm';
 import { alias, union } from 'drizzle-orm/pg-core';
 
 /**
@@ -31,6 +33,50 @@ export async function childrenGuardedBy(tx: Transaction, guardian: string): Prom
       .where(eq(members.id, guardian)),
   );
   return new Set(rows.map(({ id }) => id));
+}
+
+/** The members of the household who guard child profile `member`. */
+export async function guardiansOf(tx: Transaction, member: string): Promise<Set<string>> {
+  const guardians = await tx
+    .select({ id: members.id })
+    .from(profileGuardians)
+    .innerJoin(members, eq(members.accountId, profileGuardians.accountId))
+    .where(eq(profileGuardians.memberId, member));
+  return new Set(guardians.map(({ id }) => id));
+}
+
+/**
+ * The children without an account whose swap offers member `guardian` may answer on `today` as their
+ * guardian, by id (ADR-0047 §1): read as it is now, so the right is gone the moment they step down as
+ * guardian, leave the household or are suspended, or the child turns 18 or gets an account.
+ */
+export async function childrenAnsweredFor(
+  tx: Transaction,
+  guardian: string,
+  today: Temporal.PlainDate,
+): Promise<Set<string>> {
+  const child = alias(members, 'child');
+  const rows = await tx
+    .select({ id: child.id, birthDate: child.birthDate })
+    .from(profileGuardians)
+    .innerJoin(child, eq(child.id, profileGuardians.memberId))
+    .innerJoin(members, eq(members.accountId, profileGuardians.accountId))
+    .where(
+      and(
+        eq(members.id, guardian),
+        eq(child.role, 'child'),
+        isNull(child.accountId),
+        not(accountSuspended(members.accountId)),
+      ),
+    );
+  return new Set(
+    rows
+      // The job that makes them an adult may still have to run.
+      .filter(
+        ({ birthDate }) => !birthDate || !isAdultOn(Temporal.PlainDate.from(birthDate), today),
+      )
+      .map(({ id }) => id),
+  );
 }
 
 /**

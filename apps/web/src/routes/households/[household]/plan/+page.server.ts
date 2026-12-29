@@ -290,7 +290,7 @@ export const actions = {
     });
   },
 
-  // Accepts or declines a swap proposed to the member, or to a profile a head acts for.
+  // Accepts or declines a swap proposed to the member, or to a profile a head or guardian answers for.
   answer: async ({ locals, request }) => {
     const context = await householdContext(locals);
     const form = await request.formData();

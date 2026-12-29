@@ -177,6 +177,21 @@ describe('pushContent (ADR-0014 §6, clarification)', () => {
     expect(said({ ...proposed, take: { name: 'Laundry' }, applies: false })).toBe(
       'Alex offered you Vacuum, but the offer no longer applies.',
     );
+    // To someone without an account, to whom the reader answers for (ADR-0047 §2).
+    const toSam = { ...proposed, to: 'Sam' };
+    expect(said(toSam)).toBe('Alex offers Sam: Vacuum, for nothing in return.');
+    expect(said({ ...toSam, take: { name: 'Laundry' } })).toBe(
+      'Alex offers Sam: Vacuum, for Laundry.',
+    );
+    expect(said({ ...toSam, answered: true })).toBe(
+      'Alex offered Sam: Vacuum. That has been answered.',
+    );
+    expect(said({ ...toSam, applies: false })).toBe(
+      'Alex offered Sam: Vacuum, but the offer no longer applies.',
+    );
+    expect(pushContent({ ...push, about: toSam, culture: 'nl-BE' }, 'h-1').body).toBe(
+      'Alex biedt Sam aan: Vacuum, zonder iets terug te vragen.',
+    );
     expect(said({ kind: 'swap.accepted', ...swap })).toBe('Alex accepted your offer of Vacuum.');
     expect(said({ kind: 'swap.declined', ...swap, member: null })).toBe(
       'A former member declined your offer of Vacuum.',

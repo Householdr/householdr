@@ -15,6 +15,7 @@ import { can, householdDate, swapEffect, wholePoints, type Member } from '@house
 import { and, eq, getTableColumns, gt, inArray, or } from 'drizzle-orm';
 import * as v from 'valibot';
 import { isCurrentMember } from '../households/former-members';
+import { childrenAnsweredFor, guardiansOf } from '../households/guardians';
 import type { HouseholdContext } from '../households/membership';
 import { balancesOf } from '../ledger/balances';
 import { householdBurdens } from '../burdens/household-burdens';
@@ -87,7 +88,10 @@ async function swappable(tx: Transaction, ids: string[], today: Temporal.PlainDa
   );
 }
 
-/** Logs a head acting on a swap for a profile without an account (ADR-0002 §5, clarification). */
+/**
+ * Logs a head, or a guardian answering, who acts on a swap for a profile without an account (ADR-0002
+ * §5, clarification; ADR-0047 §1).
+ */
 async function logForProfile(
   tx: Transaction,
   context: HouseholdContext,
@@ -122,7 +126,8 @@ type ProposeSwapResult =
 /**
  * Proposes a swap (ADR-0002 §5): an open occurrence of member `from`'s, in a published plan whose
  * week isn't over, to member `to`, for an open occurrence of theirs in the same plan (a trade) or
- * nothing (a hand-off). `to` accepts or declines it, and is told (ADR-0014 §2, clarification). A
+ * nothing (a hand-off). `to` accepts or declines it, and is told (ADR-0014 §2, clarification), or for
+ * a profile without an account, who can answer for them (ADR-0047 §2). A
  * head proposing for a profile without an account is logged (ADR-0018 §5). It holds the
  * household's planning lock, as leaving does, so that a member leaving at the same moment leaves
  * first and isn't offered a swap that would wait for them (ADR-0019 §6). It refuses a task whose
@@ -181,7 +186,7 @@ export async function proposeSwap(
         : { ok: false, error: 'already-proposed' };
     }
     await notify(tx, context.householdId, context.clock.now(), context.member.id, {
-      event: { kind: 'swap.proposed', to },
+      event: { kind: 'swap.proposed', to, guardians: await guardiansOf(tx, to) },
       week: Temporal.PlainDate.from(given.weekStart),
       swap: added.id,
     });
@@ -202,7 +207,10 @@ async function waitingSwap(tx: Transaction, swapId: string) {
 
 type AnswerSwapResult =
   | { ok: true }
-  /** Only the member it is proposed to, or a head for a profile without an account. */
+  /**
+   * Only the member it is proposed to, or for a profile without an account a head, or a child's
+   * guardian (ADR-0047 §1).
+   */
   | { ok: false; error: 'not-allowed' }
   | { ok: false; error: 'invalid' }
   /** No swap waiting for an answer with that id in the household: answered or withdrawn already, say. */
@@ -222,8 +230,8 @@ type AnswerSwapResult =
  * whose week ended becomes void instead and tells nobody, as one closes whose occurrence is done or
  * changes hands (`closeOffersOf`; §5, clarifications). Any other waiting swap with an occurrence that
  * accepting moved becomes void too, and tells its proposer that it no longer applies, never why
- * (ADR-0019 §6; ADR-0014 §2, clarification). A head answering for a profile without an account is
- * logged (ADR-0018 §5).
+ * (ADR-0019 §6; ADR-0014 §2, clarification). A head answering for a profile without an account, or a
+ * guardian for their child's, is logged (ADR-0018 §5, ADR-0047 §1).
  *
  * A task's rules count too, and only heads see constraints (ADR-0002 §5, clarification). When they
  * keep `give` from the member accepting, that member is told and nothing changes, so the proposer
@@ -243,10 +251,19 @@ export async function answerSwap(
     const swap = await waitingSwap(tx, swapId);
     if (!swap) return { ok: false, error: 'not-found' };
     const answerer = await memberOf(tx, swap.toMember);
-    if (!answerer || !can(context.member, { action: 'swaps.act', member: answerer })) {
+    const now = context.clock.now();
+    const today = householdDate(now, calendar.timeZone);
+    const guarded = await childrenAnsweredFor(tx, context.member.id, today);
+    if (
+      !answerer ||
+      !can(context.member, {
+        action: 'swaps.answer',
+        member: answerer,
+        guardian: guarded.has(answerer.id),
+      })
+    ) {
       return { ok: false, error: 'not-allowed' };
     }
-    const now = context.clock.now();
     const at = new Date(now.epochMilliseconds);
     const answered = (status: 'accepted' | 'declined' | 'void') =>
       tx.update(swaps).set({ status, answeredAt: at }).where(eq(swaps.id, swap.id));
@@ -278,7 +295,6 @@ export async function answerSwap(
       await logForProfile(tx, context, 'swap.answered', answerer);
       return { ok: true };
     }
-    const today = householdDate(context.clock.now(), calendar.timeZone);
     const found = await swappable(tx, swap.take ? [swap.give, swap.take] : [swap.give], today);
     const given = found.get(swap.give);
     const taken = swap.take ? found.get(swap.take) : undefined;
@@ -394,11 +410,14 @@ export interface PendingSwap {
   take: string | null;
   /**
    * The balance of the member viewing now, and once they do what they then have, in whole points
-   * (ADR-0002 §5, clarification); none for a head who is only acting for a profile in it. Never
+   * (ADR-0002 §5, clarification); none for who is only acting for a profile in it. Never
    * the other's: with the minutes, it would tell how hard they find a task (ADR-0003 §5).
    */
   balance: { now: number; after: number } | null;
-  /** Whether the member viewing may answer it: the member it is proposed to, or a head for them. */
+  /**
+   * Whether the member viewing may answer it: the member it is proposed to, or a head or their
+   * guardian for them (ADR-0047 §1).
+   */
   mayAnswer: boolean;
   /** Whether they may withdraw it: the member who proposed it, or a head for them. */
   mayWithdraw: boolean;
@@ -463,6 +482,7 @@ export async function pendingSwaps(
         )
     ).map((row) => [row.id, row]),
   );
+  const guarded = await childrenAnsweredFor(tx, viewer.id, today);
   const now = (await balancesOf(tx)).get(viewer.id) ?? 0;
   const burdenOf = await householdBurdens(tx, today);
   /** What an assignment costs the member viewing, in points; nothing for none. */
@@ -484,7 +504,11 @@ export async function pendingSwaps(
     const from = asMember(row.fromMember);
     const to = asMember(row.toMember);
     if (!from || !to) return [];
-    const mayAnswer = can(viewer, { action: 'swaps.act', member: to });
+    const mayAnswer = can(viewer, {
+      action: 'swaps.answer',
+      member: to,
+      guardian: guarded.has(to.id),
+    });
     const mayWithdraw = can(viewer, { action: 'swaps.act', member: from });
     if (!mayAnswer && !mayWithdraw) return [];
     return [
