@@ -2570,10 +2570,6 @@
     "note": "Why nobody has a task, for heads: a head chose Nobody for it in the draft (ADR-0006 §2, clarification).",
     "needsReview": ["nl"]
   },
-  "plan.back": {
-    "note": "Link from the plan back to the household's page. {household} is the household's name.",
-    "needsReview": ["nl"]
-  },
   "plan.points": {
     "note": "The points a task costs the reader (ADR-0001 §5): roughly a minute of average work each.",
     "needsReview": ["nl"]

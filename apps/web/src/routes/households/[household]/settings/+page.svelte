@@ -102,7 +102,7 @@
       use:enhance={() =>
         ({ update }) =>
           update({ reset: false })}
-      class="flex max-w-md flex-col gap-4"
+      class="flex flex-col gap-4"
     >
       <input type="hidden" name="version" value={values.version} />
       <div class="flex flex-col gap-2">

@@ -782,7 +782,6 @@
   "plan.cause.bound-member-not-eligible": "The person it always goes to can’t do it then.",
   "plan.cause.linked-member-not-eligible": "Whoever had the task it goes with can’t do it then.",
   "plan.cause.unassigned-by-head": "A head took it away from everyone.",
-  "plan.back": "Back to {household}",
   "plan.points": [
     {
       "declarations": ["input count", "local countPlural = count: plural"],

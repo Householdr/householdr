@@ -782,7 +782,6 @@
   "plan.cause.bound-member-not-eligible": "Wie het altijd krijgt, kan het dan niet doen.",
   "plan.cause.linked-member-not-eligible": "Wie de taak had waar het bij hoort, kan het dan niet doen.",
   "plan.cause.unassigned-by-head": "Een hoofd haalde het bij iedereen weg.",
-  "plan.back": "Terug naar {household}",
   "plan.points": [
     {
       "declarations": ["input count", "local countPlural = count: plural"],
