@@ -94,22 +94,26 @@
         {/if}
       </BarMenu>
     {:else if languageAction}
-      <BarMenu>
-        {#snippet opener()}
-          <span class="sr-only">{m['language.title']()}:</span>
-          <span class="flex items-center gap-1.5 px-1">
-            {languageName(language)}
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 12 8"
-              class="w-3 fill-none stroke-current stroke-2"
-            >
-              <path d="M1 1.5 6 6.5 11 1.5" />
-            </svg>
-          </span>
-        {/snippet}
-        <LanguageChoice action={languageAction} current={language} />
-      </BarMenu>
+      <!-- Another language loads the page anew, without what it shows only once. The page knows what it
+           shows, also without JavaScript, so it is the page that hides this. -->
+      <div class="in-[body:has([data-shown-once])]:hidden">
+        <BarMenu>
+          {#snippet opener()}
+            <span class="sr-only">{m['language.title']()}:</span>
+            <span class="flex items-center gap-1.5 px-1">
+              {languageName(language)}
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 12 8"
+                class="w-3 fill-none stroke-current stroke-2"
+              >
+                <path d="M1 1.5 6 6.5 11 1.5" />
+              </svg>
+            </span>
+          {/snippet}
+          <LanguageChoice action={languageAction} current={language} />
+        </BarMenu>
+      </div>
     {/if}
   </div>
 </header>
