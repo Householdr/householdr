@@ -458,7 +458,9 @@ and what you saw.
 ### Checking with a child who takes their account over
 
 A child of the consent age can make their account their own, which takes 7 days
-([ADR-0043](adr/0043-taking-an-account-over-takes-7-days.md)). A guardian can report that they don't think
+([ADR-0043](adr/0043-taking-an-account-over-takes-7-days.md)), also once they are 18
+([ADR-0044](adr/0044-taking-an-account-over-takes-7-days-from-18-too.md)). From 18 nobody can report it, but
+you can end it with a **no** as below, if they ask you to. A guardian can report that they don't think
 their child asked for it, and it also counts as a report when the child wouldn't have the consent age in
 a household's new country, or in one they join. The change then waits until you have checked with the
 child. You have **14 days** from the report: without a decision, it ends, and the child can ask again.
