@@ -61,6 +61,7 @@ test('the breadcrumb has the page itself last, and one step up on a phone', asyn
   accounts,
   account,
 }) => {
+  await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   await signIn(page, account, `/households/${id}`);
   await page.goto(`/households/${id}/settings`);

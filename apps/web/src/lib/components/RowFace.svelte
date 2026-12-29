@@ -28,10 +28,13 @@
   let { text, detail, icon, person, heading, destructive = false }: RowFaceProps = $props();
 </script>
 
+<!-- Either only repeats the text, which needs the room with large text on a phone (UI-16). -->
 {#if person}
-  <Avatar {...person} />
+  <span class="shrink-0 @max-[14rem]/row:hidden"><Avatar {...person} /></span>
 {:else if icon}
-  <Icon path={icon} class={destructive ? 'size-5 text-destructive' : 'size-5 text-link'} />
+  <span class="shrink-0 @max-[14rem]/row:hidden">
+    <Icon path={icon} class={destructive ? 'size-5 text-destructive' : 'size-5 text-link'} />
+  </span>
 {/if}
 <!-- A heading can't be in a `<span>`. -->
 <svelte:element this={heading ? 'div' : 'span'} class="flex min-w-0 grow flex-col wrap-anywhere">
