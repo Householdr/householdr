@@ -147,7 +147,14 @@ export const load = (async ({ cookies, locals, url }) => {
     // Signing out all other devices ends its address too (ADR-0041 §2).
     hasCalendar: await hasCalendar(locals),
     // The keys for their own tools; null for a child, or while they are off (ADR-0025 §2, §3).
-    keys: keys && { list: keys, max: maxAccessKeys },
+    keys: keys && {
+      list: keys,
+      max: maxAccessKeys,
+      addresses: {
+        assistant: new URL('/mcp', url.origin).href,
+        tool: new URL('/api/v1', url.origin).href,
+      },
+    },
     passkeys,
     // A managed account's guardians approve its devices (ADR-0010 §7).
     mayApprove,

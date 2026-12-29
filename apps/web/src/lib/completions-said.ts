@@ -12,6 +12,10 @@ interface PlanData {
 
 const showsPlan = (data: object): data is PlanData => 'thisWeek' in data && 'nextWeek' in data;
 
+/** Whether another week is this week since, so that a plan with the same tasks is another one. */
+export const weekTurned = (before: object, after: object) =>
+  showsPlan(before) && showsPlan(after) && before.thisWeek?.start !== after.thisWeek?.start;
+
 /** Every task of the plans in `data`, by the id of its assignment. */
 const tasksOf = ({ thisWeek, nextWeek }: PlanData) =>
   new Map(

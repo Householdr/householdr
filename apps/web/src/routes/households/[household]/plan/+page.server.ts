@@ -125,6 +125,8 @@ export const load = (async ({ locals }) => {
   return {
     household: result.household,
     timeZone: result.timeZone,
+    // How long, as the device's own clock may be wrong.
+    nextDayIn: result.nextDay.epochMilliseconds - context.clock.now().epochMilliseconds,
     thisWeek: weekData(result.thisWeek, approval),
     nextWeek: weekData(result.nextWeek, approval),
     mayPublish: result.mayPublish,

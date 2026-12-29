@@ -640,11 +640,11 @@ describe('deleteProfileByOperator, for whoever objects (ADR-0012 §6, clarificat
     h.inIt(async (tx) => [
       await tx.select().from(members).orderBy(members.id),
       await tx.select().from(assignments).orderBy(assignments.id),
-      await tx.select().from(profileGuardians),
-      await tx.select().from(parentalConsents),
-      await tx.select().from(shareChanges),
-      await tx.select().from(notifications),
-      await tx.select().from(activityLog),
+      await tx.select().from(profileGuardians).orderBy(profileGuardians.id),
+      await tx.select().from(parentalConsents).orderBy(parentalConsents.id),
+      await tx.select().from(shareChanges).orderBy(shareChanges.id),
+      await tx.select().from(notifications).orderBy(notifications.id),
+      await tx.select().from(activityLog).orderBy(activityLog.id),
     ]);
 
   it('leaves of a member the same record as when a head deletes them, and settles the same', async () => {

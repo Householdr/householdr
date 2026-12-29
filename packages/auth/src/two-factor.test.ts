@@ -759,7 +759,8 @@ describe('without TOTP keys (ADR-0010 §2, ADR-0017 §7)', () => {
     test.context.db
       .select({ id: sessions.id })
       .from(sessions)
-      .where(eq(sessions.userId, accountId));
+      .where(eq(sessions.userId, accountId))
+      .orderBy(sessions.id);
 
   it('isn’t offered, and is with them', async () => {
     expect(await offersTwoFactor(context)).toBe(true);

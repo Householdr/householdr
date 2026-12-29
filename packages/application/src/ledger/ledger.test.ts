@@ -344,11 +344,13 @@ describe('settlePlanWeek (ADR-0002 §1, §7)', () => {
     const h = await household();
     await everyoneDoesTheirs(h, { Robin: 2 });
     await settle(h);
-    const once = await h.inIt((tx) => tx.select().from(ledgerEntries));
+    const once = await h.inIt((tx) => tx.select().from(ledgerEntries).orderBy(ledgerEntries.id));
     expect(once).toHaveLength(2);
     h.clock.advance({ hours: 1 });
     expect(await settle(h)).toEqual({ ok: true, settled: true });
-    expect(await h.inIt((tx) => tx.select().from(ledgerEntries))).toEqual(once);
+    expect(await h.inIt((tx) => tx.select().from(ledgerEntries).orderBy(ledgerEntries.id))).toEqual(
+      once,
+    );
   });
 
   it('settles nothing for a week without a published plan', async () => {

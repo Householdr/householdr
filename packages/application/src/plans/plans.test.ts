@@ -655,6 +655,20 @@ describe('viewPlan (ADR-0006 §2, ADR-0007 §5)', () => {
     }
   });
 
+  it('tells when the household’s next day begins, also as the clocks change', async () => {
+    const h = await household();
+    // Saturday 24 October 2026, 23:59 in Brussels, and a minute later: that Sunday has 25 hours.
+    h.clock.advance(h.clock.now().until(Temporal.Instant.from('2026-10-24T21:59:00Z')));
+    const nextDay = async () => {
+      const result = await viewPlan(h.adult);
+      if (!result.ok) throw new Error('Not shown');
+      return result.nextDay.toString();
+    };
+    expect(await nextDay()).toBe('2026-10-25T00:00:00+02:00[Europe/Brussels]');
+    h.clock.advance({ minutes: 1 });
+    expect(await nextDay()).toBe('2026-10-26T00:00:00+01:00[Europe/Brussels]');
+  });
+
   it('tells heads who joined after a draft, until it is drafted again (ADR-0002 §1, clarification)', async () => {
     const h = await household();
     await chores(h);

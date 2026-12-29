@@ -95,6 +95,16 @@ An error has a code, `{ "error": "not-found" }`:
 A tool that asks once a minute stays well below that limit. Your instance's proxy can have a limit of its
 own.
 
+## AI assistants
+
+An assistant doesn't need the requests above: it connects to `https://householdr.example.org/mcp`, an MCP
+server ([ADR-0026](adr/0026-mcp-server.md)) over Streamable HTTP. Choose an assistant that lets you add a
+server of your own and send it a key as a bearer token. It then has three tools: `my_tasks`, and for a key
+that may mark tasks done also `mark_done` and `undo`. Every request counts for the limit above.
+
+Besides the errors above, it answers `403` with `other-origin` to the page of another website, and `400`
+with `one-at-a-time` to several calls in one request.
+
 ## Changes
 
 Within `v1`, fields, codes and requests can be added, so ignore what you don't know. Anything that would

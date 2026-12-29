@@ -855,6 +855,8 @@ test.describe('over a bad connection', () => {
     await sent;
     await page.clock.runFor(16_000);
     await expect(itemOf(page, 'Dishes')).toContainText(waits);
+    // Why isn't known: there may be a connection.
+    await expect(page.getByText(/isn’t marked done yet, as it couldn’t be sent\./)).toBeVisible();
     await expect(box(page, 'Dishes')).toBeChecked();
     // Sent again by itself, it hangs again, and is given up again: it still can be taken back.
     sent = sending();
@@ -920,6 +922,12 @@ test.describe('over a bad connection', () => {
   }) => {
     await page.clock.install();
     await open(page, plan());
+    // The page shows what the server has only once this lets it.
+    const mayLoad = Promise.withResolvers<undefined>();
+    await page.route('**/__data.json*', async (route) => {
+      await mayLoad.promise;
+      await route.fallback();
+    });
     // It gets there, but the answer doesn't.
     const arrived = Promise.withResolvers<undefined>();
     await page.route('**/plan?/complete', async (route) => {
@@ -935,6 +943,13 @@ test.describe('over a bad connection', () => {
     await expect(said).toContainText('No answer came.');
     await expect(said).toBeFocused();
     await expect(page.getByText('Dishes is open again.')).toHaveCount(0);
+
+    // Once the plan shows that it is done after all, there is nothing left to warn of.
+    mayLoad.resolve(undefined);
+    await leaveLists(page);
+    await expect(itemOf(page, 'Dishes')).toContainText('Done today');
+    await expect(said).toHaveCount(0);
+    await expect(page.locator('body')).not.toBeFocused();
   });
 
   test('tapping again while a task is on its way sends nothing more', async ({ page }) => {
@@ -1016,7 +1031,7 @@ test.describe('over a bad connection', () => {
     await context.clearCookies({ name: /session/ });
     await context.setOffline(false);
     await expect(page.getByText(/^You’re signed out, so what you marked done/)).toBeVisible();
-    await expect(page.getByText(/as there’s no connection/)).toHaveCount(0);
+    await expect(page.getByText(/as it couldn’t be sent/)).toHaveCount(0);
     await expect(itemOf(page, 'Dishes')).toContainText(waits);
     await expectAccessible(page, 'signed out while a task waits');
 
