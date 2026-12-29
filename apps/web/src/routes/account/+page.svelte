@@ -2,6 +2,7 @@
   import { resolve } from '$app/paths';
   import AccessibilityLink from '#lib/components/AccessibilityLink.svelte';
   import CalendarAddress from '#lib/components/CalendarAddress.svelte';
+  import Card from '#lib/components/Card.svelte';
   import CultureChoice from '#lib/components/CultureChoice.svelte';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
@@ -39,7 +40,7 @@
     {#if form?.conflict}
       <ErrorSummary heading={m['account.failed']()} message={m['account.conflict']()} />
       <!-- The name as saved now, to compare with what is still in the form (ADR-0019 §5). -->
-      <p class="rounded-lg border p-4 wrap-break-word">
+      <p class="rounded-lg bg-muted p-4 wrap-break-word">
         {m['account.name-now']({ name: form.conflict })}
       </p>
     {:else if problem}
@@ -53,39 +54,41 @@
 
   <p role="status" class="empty:hidden">{form?.saved ? m['account.saved']() : ''}</p>
 
-  <form method="POST" action="?/name" use:enhance class="flex flex-col gap-4">
-    <input type="hidden" name="version" value={values.version} />
-    <div class="flex flex-col gap-2">
-      <Label for="name">{m['account.name']()}</Label>
-      <Input
-        id="name"
-        name="name"
-        autocomplete="name"
-        required
-        maxlength={100}
-        value={values.name}
-        aria-invalid={problem ? true : undefined}
-        aria-describedby={problem ? 'name-hint name-problem' : 'name-hint'}
-      />
-      <p id="name-hint" class="text-sm text-muted-foreground">{m['account.name-hint']()}</p>
-      <FieldProblem id="name-problem" {problem} />
-    </div>
-    <Button type="submit">{m['account.save-name']()}</Button>
-  </form>
+  <Card>
+    <form method="POST" action="?/name" use:enhance class="flex flex-col gap-4">
+      <input type="hidden" name="version" value={values.version} />
+      <div class="flex flex-col gap-2">
+        <Label for="name">{m['account.name']()}</Label>
+        <Input
+          id="name"
+          name="name"
+          autocomplete="name"
+          required
+          maxlength={100}
+          value={values.name}
+          aria-invalid={problem ? true : undefined}
+          aria-describedby={problem ? 'name-hint name-problem' : 'name-hint'}
+        />
+        <p id="name-hint" class="text-sm text-muted-foreground">{m['account.name-hint']()}</p>
+        <FieldProblem id="name-problem" {problem} />
+      </div>
+      <Button type="submit">{m['account.save-name']()}</Button>
+    </form>
 
-  <!-- A managed account has no address of its own (ADR-0010 §7). -->
-  {#if data.details.email !== null}
-    <dl class="flex flex-col gap-1">
-      <dt class="text-sm font-medium">{m['account.email']()}</dt>
-      <dd class="wrap-break-word">{data.details.email}</dd>
-    </dl>
-    <a
-      href={resolve('/security#email')}
-      class="flex min-h-11 items-center self-start underline underline-offset-4"
-    >
-      {m['account.change-email']()}
-    </a>
-  {/if}
+    <!-- A managed account has no address of its own (ADR-0010 §7). -->
+    {#if data.details.email !== null}
+      <dl class="flex flex-col gap-1">
+        <dt class="text-sm font-medium">{m['account.email']()}</dt>
+        <dd class="wrap-break-word">{data.details.email}</dd>
+      </dl>
+      <a
+        href={resolve('/security#email')}
+        class="flex min-h-11 items-center self-start underline underline-offset-4"
+      >
+        {m['account.change-email']()}
+      </a>
+    {/if}
+  </Card>
 
   {#if data.culture}
     <CultureChoice
@@ -100,14 +103,14 @@
   <ThemeChoice current={data.theme} saved={data.themeSaved && !form} />
 
   {#if former.households.length > 0 || former.problem}
-    <section aria-labelledby="former-title" class="flex flex-col gap-4">
+    <Card as="section" aria-labelledby="former-title">
       <h2 id="former-title" class="text-lg font-semibold">{m['account.former-title']()}</h2>
       {#key form}
         {#if former.problem}
           <ErrorSummary heading={m['account.former-failed']()} message={former.problem} />
           <!-- The choice as saved now, to compare with the one still in the form (ADR-0019 §5). -->
           {#if former.now}
-            <p class="rounded-lg border p-4 wrap-break-word">{former.now}</p>
+            <p class="rounded-lg bg-muted p-4 wrap-break-word">{former.now}</p>
           {/if}
         {/if}
       {/key}
@@ -120,7 +123,7 @@
           method="POST"
           action="?/shown"
           use:enhance={former.save}
-          class="flex flex-col gap-4 rounded-lg border p-4"
+          class="flex flex-col gap-4 not-first:border-t not-first:pt-4"
         >
           <input type="hidden" name="household" value={household.householdId} />
           <input type="hidden" name="member" value={household.member} />
@@ -149,17 +152,12 @@
             {/each}
           </fieldset>
           <!-- Described by the day too, which tells two stays in one household apart. -->
-          <Button
-            type="submit"
-            variant="outline"
-            aria-describedby="until-{household.member}"
-            class="h-auto min-h-11 whitespace-normal"
-          >
+          <Button type="submit" variant="outline" aria-describedby="until-{household.member}">
             <span class="min-w-0 wrap-break-word">{household.save}</span>
           </Button>
         </form>
       {/each}
-    </section>
+    </Card>
   {/if}
 
   {#if data.calendar}
@@ -173,7 +171,7 @@
 
   <!-- Not of a managed account, which its guardians run (ADR-0010 §7, ADR-0012 §6). -->
   {#if data.dataExport}
-    <section aria-labelledby="data-title" class="flex flex-col gap-4">
+    <Card as="section" aria-labelledby="data-title">
       <h2 id="data-title" class="text-lg font-semibold">
         {m['account.data-title']()}
       </h2>
@@ -218,7 +216,7 @@
           </form>
         {/if}
       {/if}
-    </section>
+    </Card>
   {/if}
 
   {#if data.mayStart}

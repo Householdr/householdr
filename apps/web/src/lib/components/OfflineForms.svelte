@@ -16,7 +16,7 @@
       <p
         data-not-sent
         {@attach showStopped(stopped)}
-        class="mb-4 rounded-lg border bg-background p-4 text-sm wrap-break-word shadow-lg"
+        class="mb-4 rounded-lg border bg-card p-4 text-sm wrap-break-word shadow-lg"
       >
         {m['offline.not-sent']()}
       </p>

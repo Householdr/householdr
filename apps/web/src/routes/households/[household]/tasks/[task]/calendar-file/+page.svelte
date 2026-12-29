@@ -82,7 +82,7 @@
     {#if form?.conflict}
       <ErrorSummary heading={m['dates-file.failed']()} message={m['dates-file.conflict']()} />
       <!-- The task as it is now, whose dates saving again replaces (ADR-0019 §5). -->
-      <section aria-labelledby="current" class="flex flex-col gap-2 rounded-lg border p-4">
+      <section aria-labelledby="current" class="flex flex-col gap-2 rounded-lg bg-muted p-4">
         <h2 id="current" class="font-semibold">{m['task.current']()}</h2>
         <TaskDetails alone={data.alone} task={form.conflict.current} full locale={data.locale} />
       </section>

@@ -38,7 +38,7 @@
     <AskGuardians linked asked={data.asked} confirm={data.confirm}>
       <form method="POST" use:enhance={submit}>
         <input type="hidden" name="ask" value="yes" />
-        <Button type="submit" class="h-auto min-h-11 w-full">
+        <Button type="submit" class="w-full">
           <span class="min-w-0 whitespace-normal">{m['guardian-requests.ask']()}</span>
         </Button>
       </form>
@@ -81,7 +81,7 @@
         <!-- What this page says deleting does: if that has changed, the page is shown again. -->
         <input type="hidden" name="expected" value={data.expected} />
         <input type="hidden" name="shownAgain" value={form?.shownAgain ?? 0} />
-        <Button type="submit" variant="destructive" class="h-auto min-h-11 w-full">
+        <Button type="submit" variant="destructive" class="w-full">
           <span class="min-w-0 wrap-anywhere whitespace-normal">
             {m['child-deletion.title']({ name })}
           </span>

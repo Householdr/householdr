@@ -128,7 +128,7 @@
         {/each}
         <FieldProblem id="child-problem" problem={missing} />
       </fieldset>
-      <Button type="submit" class="h-auto min-h-11 w-full">
+      <Button type="submit" class="w-full">
         <span class="min-w-0 whitespace-normal">{m['link-account.submit']()}</span>
       </Button>
     </form>

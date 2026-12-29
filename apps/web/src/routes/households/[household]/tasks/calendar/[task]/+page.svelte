@@ -48,7 +48,7 @@
 
   <!-- The task as it is now: the first date it has, which the form may leave to give, and what to
        compare with the form once someone else changed it (ADR-0019 §5). -->
-  <section aria-labelledby="current" class="flex flex-col gap-2 rounded-lg border p-4">
+  <section aria-labelledby="current" class="flex flex-col gap-2 rounded-lg bg-muted p-4">
     <h2 id="current" class="font-semibold">{m['task.current']()}</h2>
     <TaskDetails
       task={form?.conflict?.current ?? data.task}

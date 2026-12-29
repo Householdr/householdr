@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { recipients, type Notifiable } from './recipients';
+import { recipients, toldInstead, type Notifiable } from './recipients';
 
 // Who hears of what (ADR-0014 §2, ADR-0006 §5, clarifications). Invented members (TEST-8).
 
@@ -9,6 +9,7 @@ const alex: Notifiable = { id: 'alex', role: 'adult', hasAccount: true };
 const kim: Notifiable = { id: 'kim', role: 'child', hasAccount: true };
 const jo: Notifiable = { id: 'jo', role: 'adult', hasAccount: false };
 const household = [robin, sam, alex, kim, jo];
+const guardians: ReadonlySet<string> = new Set();
 
 describe('recipients (ADR-0014 §2)', () => {
   it('tells every head that a draft is ready, and nobody else', () => {
@@ -37,10 +38,29 @@ describe('recipients (ADR-0014 §2)', () => {
   });
 
   it('tells the member a swap is proposed to, and its proposer once it is answered', () => {
-    expect(recipients({ kind: 'swap.proposed', to: 'alex' }, household, 'robin')).toEqual(['alex']);
+    expect(
+      recipients({ kind: 'swap.proposed', to: 'alex', guardians }, household, 'robin'),
+    ).toEqual(['alex']);
     for (const kind of ['swap.accepted', 'swap.declined', 'swap.closed'] as const) {
       expect(recipients({ kind, from: 'robin' }, household, 'alex')).toEqual(['robin']);
     }
+  });
+
+  it('tells who answers for someone without an account: guardians here, or else heads (ADR-0047)', () => {
+    const mia: Notifiable = { id: 'mia', role: 'child', hasAccount: false };
+    const all = [...household, mia];
+    const told = (to: string, by: string[], actor = 'kim') =>
+      recipients({ kind: 'swap.proposed', to, guardians: new Set(by) }, all, actor);
+    expect(told('mia', ['alex'])).toEqual(['alex']);
+    expect(told('mia', ['alex', 'robin'])).toEqual(['robin', 'alex']);
+    expect(told('mia', [])).toEqual(['robin', 'sam']);
+    expect(told('mia', ['elsewhere'])).toEqual(['robin', 'sam']);
+    expect(told('jo', [])).toEqual(['robin', 'sam']);
+    // Never who made the offer, nor someone else in their place.
+    expect(told('mia', ['alex'], 'alex')).toEqual([]);
+    expect(told('mia', [], 'robin')).toEqual(['sam']);
+    // A guardian hears nothing of an offer to a child with an account, who answers for themselves.
+    expect(told('kim', ['alex'], 'robin')).toEqual(['kim']);
   });
 
   it('tells every head that a member is no longer in the household, but the one who removed them', () => {
@@ -97,8 +117,30 @@ describe('recipients (ADR-0014 §2)', () => {
     expect(recipients({ kind: 'plan.drafted' }, [head], undefined)).toEqual([]);
     const assigned = new Set(['jo']);
     expect(recipients({ kind: 'plan.published', assigned }, household, undefined)).toEqual([]);
-    // A head proposing for a profile without an account to themselves tells nobody.
-    expect(recipients({ kind: 'swap.proposed', to: 'jo' }, household, 'robin')).toEqual([]);
     expect(recipients({ kind: 'swap.accepted', from: 'robin' }, household, 'robin')).toEqual([]);
+  });
+});
+
+describe('toldInstead (ADR-0014 §2, clarification)', () => {
+  const head = { id: 'head', role: 'head', hasAccount: true } as const;
+  const parent = { id: 'parent', role: 'adult', hasAccount: true } as const;
+  const child = { id: 'child', role: 'child', hasAccount: false } as const;
+  const without = { hasAccount: false };
+
+  it('gives the guardians with an account, whether they are heads or not', () => {
+    const everyone = [head, parent, child];
+    expect(toldInstead(everyone, new Set(['parent']))).toEqual(['parent']);
+    expect(toldInstead(everyone, new Set(['parent', 'head']))).toEqual(['head', 'parent']);
+  });
+
+  it('gives the heads with an account if no guardian there has one', () => {
+    const other = { ...head, id: 'other', ...without };
+    const everyone = [head, other, parent, child];
+    expect(toldInstead(everyone, new Set())).toEqual(['head']);
+    expect(toldInstead(everyone, new Set(['elsewhere']))).toEqual(['head']);
+    expect(toldInstead([head, { ...parent, ...without }, child], new Set(['parent']))).toEqual([
+      'head',
+    ]);
+    expect(toldInstead([other, parent, child], new Set())).toEqual([]);
   });
 });

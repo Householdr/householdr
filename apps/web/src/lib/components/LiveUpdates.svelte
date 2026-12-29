@@ -19,7 +19,7 @@
     class="bottom-(--menu-height) mx-auto w-full max-w-lg px-4 pb-4 roomy:sticky"
   >
     <div
-      class="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-background p-4 shadow-lg"
+      class="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-4 shadow-lg"
     >
       <p class="min-w-0 flex-1 basis-48 text-sm wrap-break-word">{m['live.waiting']()}</p>
       <Button type="button" variant="outline" onclick={load}>{m['live.load']()}</Button>

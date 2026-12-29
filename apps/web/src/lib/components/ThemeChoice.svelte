@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Card from '#lib/components/Card.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { m } from '#lib/paraglide/messages.js';
   import { themes, type Theme } from '#lib/theme.js';
@@ -18,7 +19,7 @@
   } satisfies Record<Theme, () => string>;
 </script>
 
-<section aria-labelledby="theme-title" class="flex flex-col gap-4">
+<Card as="section" aria-labelledby="theme-title">
   <h2 id="theme-title" class="text-lg font-semibold">{m['theme.title']()}</h2>
   <p role="status" class="empty:hidden">{saved ? m['theme.saved']() : ''}</p>
   <!-- Sent as a whole page, which comes back in the theme chosen. -->
@@ -43,4 +44,4 @@
     </fieldset>
     <Button type="submit" variant="outline">{m['theme.save']()}</Button>
   </form>
-</section>
+</Card>

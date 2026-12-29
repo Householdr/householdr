@@ -64,11 +64,13 @@ export function sameDayEmail(
         text: m['email.same-day.plan']({}, say),
         link: `${origin}/households/${householdId}/plan`,
       },
+    ],
+    say.locale,
+    [
       m['email.morning.why']({}, say),
       { text: m['email.morning.settings']({}, say), link: `${origin}/notification-settings` },
       { text: m['email.morning.unsubscribe']({}, say), link: unsubscribe },
     ],
-    say.locale,
   );
   // Not mandatory, so one click turns e-mails off, in the e-mail and its header (ADR-0014 §6).
   return { ...written, unsubscribe };

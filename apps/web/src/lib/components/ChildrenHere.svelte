@@ -18,11 +18,7 @@
       <!-- Without `enhance`, so nothing of the last child's page stays. -->
       <form method="POST" action={resolve('/change-child')}>
         <input type="hidden" name="child" value={id} />
-        <Button
-          type="submit"
-          variant="outline"
-          class="h-auto min-h-11 w-full wrap-anywhere whitespace-normal"
-        >
+        <Button type="submit" variant="outline" class="w-full">
           {m['change-child.open']({ name })}
         </Button>
       </form>

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
+  import Card from '#lib/components/Card.svelte';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
@@ -51,7 +52,7 @@
   );
 </script>
 
-<section aria-labelledby="access-keys" class="flex flex-col gap-4">
+<Card as="section" aria-labelledby="access-keys">
   <h2 id="access-keys" tabindex="-1" class="text-lg font-semibold">{m['access-keys.title']()}</h2>
   <!-- A new summary for every attempt, so it takes the focus again. -->
   {#key sent}
@@ -110,7 +111,7 @@
   </div>
 
   {#if keys.length > 0}
-    <ul aria-labelledby="access-keys" class="flex flex-col divide-y rounded-lg border">
+    <ul aria-labelledby="access-keys" class="rows">
       {#each keys as key (key.id)}
         <li class="flex flex-col items-start gap-3 p-4">
           <div class="w-full wrap-break-word">
@@ -194,4 +195,4 @@
       </Button>
     </form>
   {/if}
-</section>
+</Card>

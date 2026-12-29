@@ -1,5 +1,6 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
+  import Card from '#lib/components/Card.svelte';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import OneOffDetails from '#lib/components/OneOffDetails.svelte';
   import OneOffFields from '#lib/components/OneOffFields.svelte';
@@ -114,26 +115,28 @@
   {#if data.tasks.length === 0}
     <p>{m['tasks.none']()}</p>
   {:else if data.areas.length === 0}
-    <ul aria-labelledby="tasks" class="flex flex-col divide-y rounded-lg border">
-      {#each data.tasks as task (task.id)}
-        <TaskListItem
-          id={task.id}
-          name={task.name}
-          household={params.household}
-          mayChange={data.mayChangeTasks}
-        >
-          <TaskDetails {task} alone={data.alone} locale={data.locale} />
-        </TaskListItem>
-      {/each}
-    </ul>
+    <Card>
+      <ul aria-labelledby="tasks" class="rows">
+        {#each data.tasks as task (task.id)}
+          <TaskListItem
+            id={task.id}
+            name={task.name}
+            household={params.household}
+            mayChange={data.mayChangeTasks}
+          >
+            <TaskDetails {task} alone={data.alone} locale={data.locale} />
+          </TaskListItem>
+        {/each}
+      </ul>
+    </Card>
   {:else}
     {#each groupByArea(data.tasks, data.areas) as group (group.id ?? '')}
       {@const heading = group.id ? `area-${group.id}` : 'no-area'}
-      <section aria-labelledby={heading} class="flex flex-col gap-4">
+      <Card as="section" aria-labelledby={heading}>
         <h2 id={heading} class="text-lg font-semibold wrap-break-word">
           {group.name ?? m['tasks.no-area']()}
         </h2>
-        <ul aria-labelledby={heading} class="flex flex-col divide-y rounded-lg border">
+        <ul aria-labelledby={heading} class="rows">
           {#each group.tasks as task (task.id)}
             <TaskListItem
               id={task.id}
@@ -145,14 +148,14 @@
             </TaskListItem>
           {/each}
         </ul>
-      </section>
+      </Card>
     {/each}
   {/if}
 
   {#if data.oneOffs.length > 0}
-    <section aria-labelledby="one-offs" class="flex flex-col gap-4">
+    <Card as="section" aria-labelledby="one-offs">
       <h2 id="one-offs" class="text-lg font-semibold">{m['tasks.one-offs']()}</h2>
-      <ul aria-labelledby="one-offs" class="flex flex-col divide-y rounded-lg border">
+      <ul aria-labelledby="one-offs" class="rows">
         {#each data.oneOffs as oneOff (oneOff.id)}
           <li class="flex flex-col gap-2 p-4">
             <span class="flex flex-wrap items-baseline gap-x-2">
@@ -180,11 +183,11 @@
           </li>
         {/each}
       </ul>
-    </section>
+    </Card>
   {/if}
 
   {#if data.mayAddOneOffs}
-    <section aria-labelledby="add-one-off" class="flex flex-col gap-4">
+    <Card as="section" aria-labelledby="add-one-off">
       <h2 id="add-one-off" class="text-lg font-semibold">{m['tasks.add-one-off']()}</h2>
       <p>
         {data.alone ? m['tasks.add-one-off-intro-alone']() : m['tasks.add-one-off-intro']()}
@@ -221,11 +224,11 @@
         />
         <Button type="submit" class="w-full">{m['tasks.add-one-off-submit']()}</Button>
       </form>
-    </section>
+    </Card>
   {/if}
 
   {#if data.mayChangeTasks}
-    <section aria-labelledby="add-task" class="flex flex-col gap-4">
+    <Card as="section" aria-labelledby="add-task">
       <h2 id="add-task" class="text-lg font-semibold">{m['tasks.add']()}</h2>
 
       <!-- A new summary for every attempt, so it takes the focus again. -->
@@ -267,7 +270,7 @@
         />
         <Button type="submit" class="w-full">{m['tasks.submit']()}</Button>
       </form>
-    </section>
+    </Card>
   {/if}
 
   <a

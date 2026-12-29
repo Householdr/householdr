@@ -53,6 +53,8 @@ export type NotificationEvent =
       kind: 'swap.proposed';
       /** The member it is proposed to. */
       to: string;
+      /** The members who are their guardians, for a child's profile (ADR-0047 §2). */
+      guardians: ReadonlySet<string>;
     }
   | {
       kind: 'swap.accepted' | 'swap.declined' | 'swap.closed';
@@ -79,9 +81,27 @@ export type NotificationEvent =
     };
 
 /**
+ * Who gets the reminders of a member without an account, and what is offered to them, in their place
+ * (ADR-0014 §2, clarification; ADR-0047 §2): their
+ * `guardians` in the household who have an account, or its heads who do if there are none. A
+ * suspended account counts as one: nothing is sent to it, and nobody else notices.
+ */
+export function toldInstead(
+  members: readonly { id: string; role: Role; hasAccount: boolean }[],
+  guardians: ReadonlySet<string>,
+): string[] {
+  const reachable = members.filter(({ hasAccount }) => hasAccount);
+  const theirs = reachable.filter(({ id }) => guardians.has(id));
+  return (theirs.length > 0 ? theirs : reachable.filter(({ role }) => role === 'head')).map(
+    ({ id }) => id,
+  );
+}
+
+/**
  * The members told about `event` (ADR-0014 §2, ADR-0006 §5, clarifications): heads for a draft
  * ready for review, each member with an occurrence in a published plan, each member whose plan
- * changed, the member a swap is proposed to, the member who proposed it once it is answered or
+ * changed, the member a swap is proposed to, or whoever is told in the place of one without an account
+ * (`toldInstead`, ADR-0047 §2), the member who proposed it once it is answered or
  * closed, heads for a member no longer in the household, its deletion or what waits for approval, the
  * adult named or proposed as head, and the guardians of a child's profile that became an adult's,
  * with the heads if it did by turning 18. Only members with an account, who can read it, and never
@@ -92,6 +112,12 @@ export function recipients(
   members: readonly Notifiable[],
   actor: string | undefined,
 ): string[] {
+  /** Who can answer the swap of `offer`. */
+  const askedOf = (offer: Extract<NotificationEvent, { kind: 'swap.proposed' }>) => {
+    const to = members.find(({ id }) => id === offer.to);
+    if (!to) return [];
+    return to.hasAccount ? [to.id] : toldInstead(members, offer.guardians);
+  };
   const isFor = (member: Notifiable) => {
     switch (event.kind) {
       case 'plan.drafted':
@@ -105,7 +131,7 @@ export function recipients(
       case 'plan.changed':
         return event.changed.has(member.id);
       case 'swap.proposed':
-        return member.id === event.to;
+        return askedOf(event).includes(member.id);
       case 'swap.accepted':
       case 'swap.declined':
       case 'swap.closed':

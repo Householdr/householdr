@@ -166,7 +166,7 @@
     </p>
   {/if}
 
-  <ul aria-label={m['shares.title']()} class="flex flex-col divide-y rounded-lg border">
+  <ul aria-label={m['shares.title']()} class="rows">
     {#each data.shares as loaded (loaded.id)}
       <!-- After a conflict, the share as it is now, which the form saves from (ADR-0019 §5). -->
       {@const share = form?.conflict?.id === loaded.id ? form.conflict : loaded}
@@ -196,7 +196,7 @@
                 max={data.range.max}
                 step={1}
                 required
-                class="w-28"
+                class="w-28!"
                 value={here && form ? form.entered : (share.set ?? '')}
                 aria-invalid={invalid || undefined}
                 aria-describedby={invalid ? `share-hint share-${share.id}-problem` : 'share-hint'}
@@ -319,7 +319,7 @@
                   max={data.range.max}
                   step={1}
                   required
-                  class="w-28"
+                  class="w-28!"
                   value={kept?.percent ?? ''}
                   {...temporaryAttributes(share.id, 'percent', 'share-hint')}
                 />

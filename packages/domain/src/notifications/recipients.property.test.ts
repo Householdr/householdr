@@ -1,6 +1,6 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { recipients, type Notifiable, type NotificationEvent } from './recipients';
+import { recipients, toldInstead, type Notifiable, type NotificationEvent } from './recipients';
 
 // Invariants of who hears of what, over generated households and events (TEST-1, ADR-0014 §2).
 
@@ -19,7 +19,11 @@ const event: fc.Arbitrary<NotificationEvent> = fc.oneof(
   fc
     .subarray(['a', 'b', 'c', 'd', 'e', 'f'])
     .map((ids) => ({ kind: 'plan.changed' as const, changed: new Set(ids) })),
-  id.map((to) => ({ kind: 'swap.proposed' as const, to })),
+  fc.record({
+    kind: fc.constant('swap.proposed' as const),
+    to: id,
+    guardians: fc.subarray(['a', 'b', 'c', 'd', 'e', 'f']).map((ids) => new Set(ids)),
+  }),
   fc.record({
     kind: fc.constantFrom(
       'swap.accepted' as const,
@@ -66,17 +70,19 @@ describe('recipients invariants (ADR-0014 §2, clarification)', () => {
     );
   });
 
-  it('tells about a swap only the one member on the other side of it (ADR-0006 §5)', async () => {
+  it('tells about a swap only the other side of it, or who answers for them (ADR-0006 §5, ADR-0047)', async () => {
     await fc.assert(
       fc.property(event, household, actor, (e, members, by) => {
         const other =
           e.kind === 'swap.proposed'
-            ? e.to
+            ? members.find((m) => m.id === e.to)?.hasAccount === false
+              ? toldInstead(members, e.guardians)
+              : [e.to]
             : e.kind === 'swap.accepted' || e.kind === 'swap.declined' || e.kind === 'swap.closed'
-              ? e.from
+              ? [e.from]
               : undefined;
         if (other === undefined) return;
-        for (const told of recipients(e, members, by)) expect(told).toBe(other);
+        for (const told of recipients(e, members, by)) expect(other).toContain(told);
       }),
     );
   });

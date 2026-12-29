@@ -52,8 +52,10 @@ export type MemberAction =
   | 'completion.approve'
   /** Play the comparison game as them (ADR-0003 §3, ADR-0007 §4). */
   | 'comparison.play'
-  /** Propose, answer and pick up as them (ADR-0002 §4–§5, clarification). */
+  /** Propose, withdraw and pick up as them (ADR-0002 §4–§5, clarification). */
   | 'swaps.act'
+  /** Accept or decline a swap offered to them (ADR-0002 §5, ADR-0047 §1). */
+  | 'swaps.answer'
   /** Log a completion done by them (ADR-0006 §4). */
   | 'completion.log';
 
@@ -187,6 +189,9 @@ function canFor(
       return self || (head && child && profile);
     case 'swaps.act':
       return self || (head && profile);
+    case 'swaps.answer':
+      // A guardian needs two factors for it, as a head does (ADR-0010 §3).
+      return self || (profile && (head || (guardian && child && actor.twoFactor)));
     case 'completion.log':
       return true;
   }
