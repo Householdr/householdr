@@ -414,7 +414,7 @@ describe('moving a task to someone else (ADR-0006 §2–§3)', () => {
     expect(await move({ membership: asAdult(membership) }, fields)).toBe(403);
   });
 
-  it('lets a head take a task of the draft away from everyone, while that is released', async () => {
+  it('lets a head take a task of the draft away from everyone', async () => {
     const membership = await drafted();
     const { db, clock } = test.context;
     const added = await addAdult({ db, clock, ...membership }, { name: 'Alex' });
@@ -433,9 +433,7 @@ describe('moving a task to someone else (ADR-0006 §2–§3)', () => {
     const { id: assignment, occurrence } = item;
     const version = String(item.move.version);
     const fields = { occurrence, assignment, version, member: 'nobody' };
-    expect(await move({ membership }, fields)).toBe(400);
-    const flags = { 'unassign-in-draft': true };
-    expect(await move({ membership, flags }, fields)).toEqual({
+    expect(await move({ membership }, fields)).toEqual({
       occurrence,
       assignment,
       unassigned: true,

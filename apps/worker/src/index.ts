@@ -25,6 +25,7 @@ import {
   jobQueue,
   logQueueErrors,
   makeGrownChildrenAdults,
+  writeDueOverviews,
   type Jobs,
 } from '@householdr/application';
 import {
@@ -319,7 +320,10 @@ export async function workQueues(context: WorkerContext) {
       await tickPlans(work);
     } finally {
       // Whatever came of the plans: a reminder missed can't always come later (ADR-0014 §4).
-      await tickReminders(work);
+      await runEach(
+        () => tickReminders(work),
+        () => writeDueOverviews(work),
+      );
     }
   });
   await queue.work<Jobs['plan-draft']>('plan-draft', promptly, async (jobs) => {

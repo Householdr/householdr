@@ -14,6 +14,7 @@ export type ChannelChoice = (typeof channelChoices)[number];
 export const notificationCategories = [
   'plan.published',
   'reminders',
+  'daily-overview',
   'plan.changed',
   'swaps',
   'plan.drafted',
@@ -50,6 +51,7 @@ export const isChosen = (kind: NotificationKind): kind is ChosenKind => !isFixed
 const categories: Readonly<Record<ChosenKind, NotificationCategory>> = {
   'plan.published': 'plan.published',
   'reminder.due': 'reminders',
+  'daily.overview': 'daily-overview',
   'plan.drafted': 'plan.drafted',
   'plan.changed': 'plan.changed',
   // One row: a swap proposed to you, or your swap answered.
@@ -67,10 +69,11 @@ const categories: Readonly<Record<ChosenKind, NotificationCategory>> = {
 /** The category a notification of `kind` is chosen by. */
 export const categoryOf = (kind: ChosenKind): NotificationCategory => categories[kind];
 
-/** The catalogue's channels, the defaults until a member chooses (ADR-0014 §2, §3): all pushed. */
+/** The catalogue's channels, the defaults until a member chooses (ADR-0014 §2, §3): all pushed, but the overview. */
 const defaultChannels: Readonly<Record<NotificationCategory, ChannelChoice>> = {
   'plan.published': 'push',
   reminders: 'push',
+  'daily-overview': 'app',
   'plan.changed': 'push',
   swaps: 'push',
   'plan.drafted': 'push',
@@ -92,6 +95,8 @@ export interface QuietHours {
 export interface NotificationPreferences {
   channels: Record<NotificationCategory, ChannelChoice>;
   quietHours: QuietHours;
+  /** When the daily overview comes, in the time zone of the household it is from (§2, §4). */
+  overviewAt: Temporal.PlainTime;
   /** Whether what would have been pushed is e-mailed when push doesn't reach the member (§5). */
   emailFallback: boolean;
   /**
@@ -108,6 +113,7 @@ export const defaultPreferences: Readonly<NotificationPreferences> = {
     start: Temporal.PlainTime.from('21:30'),
     end: Temporal.PlainTime.from('07:30'),
   },
+  overviewAt: Temporal.PlainTime.from('07:30'),
   emailFallback: true,
   weekSummarySince: null,
 };
@@ -120,6 +126,7 @@ export const managedPreferences: Readonly<NotificationPreferences> = {
   channels: {
     'plan.published': 'app',
     reminders: 'app',
+    'daily-overview': 'app',
     'plan.changed': 'app',
     swaps: 'app',
     'plan.drafted': 'app',
@@ -128,6 +135,7 @@ export const managedPreferences: Readonly<NotificationPreferences> = {
     'came-of-age': 'app',
   },
   quietHours: defaultPreferences.quietHours,
+  overviewAt: defaultPreferences.overviewAt,
   emailFallback: false,
   weekSummarySince: null,
 };

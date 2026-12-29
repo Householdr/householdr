@@ -1078,6 +1078,26 @@
   "notifications.reminder-of": "{member} has to do: {tasks}.",
   "notifications.reminder-task": "{task} (by {until})",
   "notifications.reminder-more": "{count} more",
+  "notifications.daily-overview": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Your daily overview: {count} task.",
+        "countPlural=other": "Your daily overview: {count} tasks."
+      }
+    }
+  ],
+  "notifications.daily-overview-today": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} task for you today.",
+        "countPlural=other": "{count} tasks for you today."
+      }
+    }
+  ],
   "notifications.reminder-gone": "A reminder of a task that’s been removed since.",
   "email.morning.subject": "{household}: your morning e-mail for {day}",
   "email.morning.reminders": "Your tasks at set times in {household}:",
@@ -1104,6 +1124,10 @@
   "notification-settings.plan-published-who": "For everyone with tasks in it.",
   "notification-settings.reminders": "Reminders of tasks at set times",
   "notification-settings.reminders-who": "For whoever has the task: when it can be started, and again an hour before the time is up. If they have no account, their guardians in the household get it, or else the heads.",
+  "notification-settings.daily-overview": "Daily overview",
+  "notification-settings.daily-overview-who": "For everyone with tasks that day: how many there are.",
+  "notification-settings.overview-at": "Time of the daily overview",
+  "notification-settings.overview-at-hint": "By e-mail, it’s in your morning e-mail, whatever time you choose.",
   "notification-settings.plan-changed": "A change to the plan",
   "notification-settings.plan-changed-who": "For everyone given a task, or whose task a head gives someone else, once the plan is published.",
   "notification-settings.swaps": "Swap offers and answers",
