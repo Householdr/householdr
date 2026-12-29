@@ -93,7 +93,7 @@ export interface Allocation {
 /**
  * Who does what this week (ADR-0001 §7 with its clarifications): head pre-assignments, links from
  * last week and units that go to a linked part's partner first, then bound units, then the rest,
- * most constrained and longest first, each to the eligible member with the lowest relative load, not
+ * most constrained and longest first, spread over the days, each to the eligible member with the lowest relative load, not
  * to one who had it the last two times if someone else can do it (ADR-0040 §1).
  */
 export function allocate(input: AllocationInput): Allocation {
@@ -168,20 +168,43 @@ export function allocate(input: AllocationInput): Allocation {
     }
   }
 
-  // Steps 3 to 6: bound units first, then the rest, each sorted by fewest candidates, then longest.
+  const seed = planWeek(input.week, input.calendar).start.toString();
   const duration = (unit: readonly PlannedOccurrence[]) =>
     unit.reduce((sum, part) => sum + task(part.task).duration, 0);
-  const sorted = (list: PlannedOccurrence[][]) =>
-    list
-      .map((unit) => ({ unit, candidates: candidates(unit), duration: duration(unit) }))
+  // Steps 3 to 6: bound units first, then the rest, each sorted by fewest candidates, then longest.
+  // Those alike in both go one of each day in turn, days and units in an order drawn for the week, so
+  // that whoever has the least to do doesn't get all of the first days' (§7, clarification).
+  const sorted = (list: PlannedOccurrence[][]) => {
+    const turns = new Map<string, number>();
+    return list
+      .map((unit) => {
+        const [first] = unit;
+        const day = first?.date.toString() ?? '';
+        return {
+          unit,
+          candidates: candidates(unit),
+          duration: duration(unit),
+          day,
+          dayDrawn: hash(`${day}|${seed}`),
+          drawn: hash(`${day}|${first?.task ?? ''}|${seed}`),
+        };
+      })
+      .sort((a, b) => a.drawn - b.drawn)
+      .map((item) => {
+        const alike = `${String(item.candidates.length)}|${String(item.duration)}|${item.day}`;
+        const turn = turns.get(alike) ?? 0;
+        turns.set(alike, turn + 1);
+        return { ...item, turn };
+      })
       .sort(
         (a, b) =>
           a.candidates.length - b.candidates.length ||
           b.duration - a.duration ||
-          (order.get(a.unit[0]?.id ?? '') ?? 0) - (order.get(b.unit[0]?.id ?? '') ?? 0),
+          a.turn - b.turn ||
+          a.dayDrawn - b.dayDrawn,
       );
+  };
 
-  const seed = planWeek(input.week, input.calendar).start.toString();
   const score = (unit: readonly PlannedOccurrence[], m: AllocationMember, catchUp: boolean) => {
     let numerator = load.get(m.id) ?? 0;
     for (const part of unit) {
@@ -230,7 +253,8 @@ export function allocate(input: AllocationInput): Allocation {
   return result;
 }
 
-// FNV-1a, so ties go the same way every time for the same week, task and member (step 6).
+// FNV-1a, so ties go the same way every time: for the same week, task and member (step 6), and for the
+// same week, day and task (step 4).
 function hash(text: string) {
   let value = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) {
