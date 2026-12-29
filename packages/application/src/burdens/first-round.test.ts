@@ -258,8 +258,8 @@ describe('a member’s first round (ADR-0007 §4)', () => {
     await withTasks(head, 'Dishes', 'Ironing');
     const told = () =>
       inHousehold(db, head.householdId, async (tx) => [
-        await tx.select().from(notifications),
-        await tx.select().from(activityLog),
+        await tx.select().from(notifications).orderBy(notifications.id),
+        await tx.select().from(activityLog).orderBy(activityLog.id),
       ]);
     const before = await told();
     await answerNext(head);
@@ -418,8 +418,8 @@ describe('a child without an account, on a device a head hands over (ADR-0007 §
     const member = await profile(head);
     const told = () =>
       inHousehold(db, head.householdId, async (tx) => [
-        await tx.select().from(notifications),
-        await tx.select().from(activityLog),
+        await tx.select().from(notifications).orderBy(notifications.id),
+        await tx.select().from(activityLog).orderBy(activityLog.id),
       ]);
     const before = await told();
     await answerFirstRound(head, { member, tasks: [Dishes, Ironing], harder: Ironing });

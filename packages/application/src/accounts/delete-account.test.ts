@@ -167,7 +167,7 @@ describe('deleteAccount (ADR-0010 §10, clarification)', () => {
         at: new Date('2026-10-08T08:00:00Z'),
       }),
     );
-    const logged = await ash.inIt((tx) => tx.select().from(activityLog));
+    const logged = await ash.inIt((tx) => tx.select().from(activityLog).orderBy(activityLog.id));
     expect(await erase(alex, 'name')).toEqual({ ok: true });
     expect(await exists(alex)).toBe(false);
     // One choice of name for all, and no link left to an account.
@@ -189,7 +189,9 @@ describe('deleteAccount (ADR-0010 §10, clarification)', () => {
         { memberId: h.robin, kind: 'membership.ended', pushAfter: null, emailAfter: null },
       ]);
     }
-    expect(await ash.inIt((tx) => tx.select().from(activityLog))).toEqual(logged);
+    expect(await ash.inIt((tx) => tx.select().from(activityLog).orderBy(activityLog.id))).toEqual(
+      logged,
+    );
     // The household's records stay (ADR-0012 §6).
     expect(await birch.inIt((tx) => tx.select().from(ledgerEntries))).toHaveLength(1);
   });
@@ -760,7 +762,7 @@ describe('deleting a child’s account (ADR-0010 §10, clarification, ADR-0033)'
       });
     });
     const plan = (await h.plan(week))?.rows;
-    const logged = await h.inIt((tx) => tx.select().from(activityLog));
+    const logged = await h.inIt((tx) => tx.select().from(activityLog).orderBy(activityLog.id));
     expect(await page(byGuardian(robin, account))).toMatchObject({
       households: [],
       profiles: [{ household: 'Ash Lane', unguarded: false }],
@@ -788,7 +790,9 @@ describe('deleting a child’s account (ADR-0010 §10, clarification, ADR-0033)'
       { memberId: member, childAccountId: null, givenBy: robin, profileDeletedAt: null },
     ]);
     // Not logged, and nobody is told (ADR-0018 §8).
-    expect(await h.inIt((tx) => tx.select().from(activityLog))).toEqual(logged);
+    expect(await h.inIt((tx) => tx.select().from(activityLog).orderBy(activityLog.id))).toEqual(
+      logged,
+    );
     expect(await h.inIt((tx) => tx.select().from(notifications))).toEqual(
       expect.not.arrayContaining([expect.objectContaining({ subjectId: member })]),
     );
