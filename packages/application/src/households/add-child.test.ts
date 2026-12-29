@@ -189,6 +189,7 @@ describe('addChild (ADR-0007 §2, ADR-0010 §9)', () => {
       deletion: null,
       mayStepDown: true,
       needsTwoFactors: false,
+      hasStarted: false,
       firstPlan: null,
     });
   });
