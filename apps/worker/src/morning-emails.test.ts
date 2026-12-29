@@ -170,14 +170,41 @@ describe('morningEmail (ADR-0014 §5–§6, clarifications)', () => {
   });
 
   it('says how many tasks the day has, in the reader’s language (§2, clarification)', () => {
-    const line = (count: number, culture: string) => {
-      const notifications = [{ kind: 'daily.overview' as const, count }];
+    type Later = Extract<
+      PreparedEmail['notifications'][number],
+      { kind: 'daily.overview' }
+    >['later'];
+    const line = (count: number, culture: string, later: Later = null) => {
+      const notifications = [{ kind: 'daily.overview' as const, count, later }];
       const { text } = morningEmail({ ...prepared, notifications, culture }, 'h-1', origin);
       return text.split('\n').find((said) => said.startsWith('- '));
     };
     expect(line(1, 'en-BE')).toBe('- 1 task for you today.');
     expect(line(3, 'en-BE')).toBe('- 3 tasks for you today.');
     expect(line(3, 'nl-BE')).toBe('- Vandaag 3 taken voor jou.');
+    // What can wait, and by when (ADR-0046).
+    const by = Temporal.PlainDate.from('2026-10-18');
+    const one = { count: 1, by, all: true, said: 'weekday' as const };
+    const more = { ...one, count: 3 };
+    const differing = { ...more, all: false };
+    expect(line(2, 'en-BE', more)).toBe('- 2 for you today, 3 to do by Sunday.');
+    expect(line(2, 'nl-BE', more)).toBe('- Vandaag 2 voor jou, en nog 3 uiterlijk zondag.');
+    expect(line(0, 'en-BE', one)).toBe('- 1 task for you to do by Sunday.');
+    expect(line(0, 'nl-BE', one)).toBe('- 1 taak voor jou, uiterlijk zondag.');
+    expect(line(0, 'en-BE', differing)).toBe('- 3 tasks for you to do, the first by Sunday.');
+    expect(line(0, 'nl-BE', differing)).toBe('- 3 taken voor jou, de eerste uiterlijk zondag.');
+    expect(line(2, 'en-BE', differing)).toBe(
+      '- 2 for you today, 3 more to do, the first by Sunday.',
+    );
+    expect(line(2, 'nl-BE', differing)).toBe(
+      '- Vandaag 2 voor jou, en nog 3, de eerste uiterlijk zondag.',
+    );
+    // On the last day itself, a weekday could be read as a week from now.
+    const last = { ...more, said: 'today' as const };
+    expect(line(0, 'en-BE', last)).toBe('- 3 tasks for you to do by the end of today.');
+    expect(line(0, 'nl-BE', last)).toBe('- 3 taken voor jou, uiterlijk vandaag.');
+    // With its date, when it is a week away or more.
+    expect(line(0, 'en-BE', { ...more, said: 'date' })).toMatch(/by Sunday,? 18 October\.$/);
   });
 
   it('says a changed plan and a swap that no longer applies, cutting the task’s name', () => {

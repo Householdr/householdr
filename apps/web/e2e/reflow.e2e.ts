@@ -20,7 +20,6 @@ const flags = {
   'calendar-address': true,
   'access-keys': true,
   'choose-language': true,
-  'choose-theme': true,
 };
 
 /** The pages of no household, and those that need no account's own state to show. */

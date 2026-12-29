@@ -4,7 +4,7 @@ import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 // Someone chooses light or dark themselves on the account page, whatever their device says (ADR-0011
 // §3). The page comes from the server in it, so it never shows the other one first.
 
-const flags = { 'sign-in': true, 'choose-theme': true };
+const flags = { 'sign-in': true };
 const colours = { light: 'oklch(1 0 0)', dark: 'oklch(0.145 0 0)' };
 
 test.beforeEach(async ({ context, baseURL }) => {
@@ -68,7 +68,13 @@ for (const javaScriptEnabled of [true, false]) {
       await expectTheme(page, 'light');
       if (javaScriptEnabled) await expectAccessible(page, 'the account page, always light');
 
+      // It stays on this browser after signing out.
       await page.emulateMedia({ colorScheme: 'dark' });
+      await page.getByRole('button', { name: 'Sign out' }).click();
+      await expect(page).toHaveURL('/sign-in');
+      await expectTheme(page, 'light');
+      await signIn(page, account);
+      await page.goto('/account');
       await choose(page, 'As set on this device');
       await expectTheme(page, 'dark');
       const kept = (await context.cookies()).map(({ name }) => name);

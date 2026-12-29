@@ -129,8 +129,25 @@ export function sentence(about: NotificationAbout, culture: string, most = Infin
       return m['notifications.deletion-started']({}, say);
     case 'completion.waiting':
       return m['notifications.completion-waiting']({}, say);
-    case 'daily.overview':
-      return m['notifications.daily-overview-today']({ count: about.count }, say);
+    case 'daily.overview': {
+      const { count, later } = about;
+      if (!later) return m['notifications.daily-overview-today']({ count }, say);
+      const day = {
+        today: () => m['notifications.end-of-today']({}, say),
+        weekday: () => weekdayOf(later.by, culture),
+        date: () => dayName(later.by, culture),
+      }[later.said]();
+      if (count === 0) {
+        const alone = { count: later.count, day };
+        return later.all
+          ? m['notifications.daily-overview-today-by'](alone, say)
+          : m['notifications.daily-overview-today-first-by'](alone, say);
+      }
+      const both = { count, later: later.count, day };
+      return later.all
+        ? m['notifications.daily-overview-today-and-by'](both, say)
+        : m['notifications.daily-overview-today-and-first-by'](both, say);
+    }
     case 'reminder.due': {
       if (about.tasks.length === 0) return m['notifications.reminder-gone']({}, say);
       const tasks = about.tasks
@@ -214,6 +231,12 @@ export function cutNames(about: NotificationAbout, culture: string): Notificatio
       return { ...about, member: about.member === null ? null : cut(about.member, nameLength) };
   }
 }
+
+/** The weekday of `day` in `locale`, such as “Tuesday”. */
+const weekdayOf = (day: Temporal.PlainDate, locale: string) =>
+  new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: 'UTC' }).format(
+    Date.UTC(day.year, day.month - 1, day.day),
+  );
 
 /** The day `day` in `locale`, such as “Tuesday, 13 October”. */
 const dayName = (day: Temporal.PlainDate, locale: string) =>

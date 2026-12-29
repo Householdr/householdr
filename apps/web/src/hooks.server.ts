@@ -91,7 +91,9 @@ export const localise: Handle = ({ event, resolve }) => {
   return paraglideMiddleware(new Request(event.url, { headers }), ({ locale }) =>
     resolve(event, {
       transformPageChunk: ({ html }) =>
-        html.replace('%paraglide.lang%', locale).replace('%householdr.theme%', themeOf(event)),
+        html
+          .replace('%paraglide.lang%', locale)
+          .replace('%householdr.theme%', themeOf(event.cookies)),
     }),
   );
 };

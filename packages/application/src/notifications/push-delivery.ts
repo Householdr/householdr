@@ -114,7 +114,7 @@ function pushOf(
  * day's reminders: the notification stays in the list. One in quiet hours waits until they end, in
  * the household's time zone. A reminder is checked again (`reminderPush`): it names only what is
  * still to do, also waits while its member can't, and may still go out just into quiet hours if it
- * was due before them. A daily overview counts only what is still to do that day, and doesn't go with
+ * was due before them. A daily overview counts only what is still to do, and doesn't go with
  * nothing left, once the day is over, or while its member can't (`overviewNow`). A push to send is
  * taken off the notification first, so a job that runs again never sends it twice (ADR-0014 §7).
  */
@@ -140,6 +140,7 @@ export async function preparePush(
         swapId: notifications.swapId,
         changed: notifications.changed,
         reminded: notifications.reminded,
+        later: notifications.later,
         subjectId: notifications.subjectId,
         memberId: notifications.memberId,
         pushCounted: notifications.pushCounted,
@@ -197,12 +198,12 @@ export async function preparePush(
             now,
           )
         : pushOf(notifiedAt, preferences.quietHours, row.timeZone, now);
-    // An overview counts what is still to do today.
+    // An overview counts what is still to do.
     const counted =
       push && row.kind === 'daily.overview' && decided.kind === 'send'
         ? await overviewNow(tx, { member: row.memberId, notifiedAt, timeZone: row.timeZone }, now)
-        : null;
-    if (counted?.length === 0) {
+        : undefined;
+    if (counted === null) {
       await noPush(tx, job.notification);
       return null;
     }
@@ -222,7 +223,15 @@ export async function preparePush(
     if (!place) return null;
     const [described] = await aboutEach(
       tx,
-      [{ ...row, reminded: counted ?? decided.occurrences }],
+      [
+        counted
+          ? {
+              ...row,
+              reminded: counted.today,
+              later: counted.later && { ...counted.later, by: counted.later.by.toString() },
+            }
+          : { ...row, reminded: decided.occurrences },
+      ],
       now,
     );
     if (!described) throw new Error('A notification without what it is about.');

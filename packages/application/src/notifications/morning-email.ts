@@ -54,7 +54,7 @@ import {
   type NotificationAbout,
   type ReminderWindow,
 } from './about';
-import { tasksToTell } from './daily-overview';
+import { countToTell } from './daily-overview';
 import { quietHoursOf, savedOf, type SavedPreferences } from './preferences';
 import { remindersOf, unlist } from './reminders';
 import { isReleased } from './released';
@@ -335,7 +335,7 @@ async function takeReminders(
  * reminder is due before the next one, once each, but none due while they can't (§5, clarifications).
  * For a member who chose it, it has a summary of their week in place of the notification that its
  * plan is published (§2, clarification). For a member who gets the daily overview by e-mail, it says
- * how many tasks they have today. What it takes is taken off the notifications first, so a job
+ * how many tasks they have today, and how many can wait and by when (ADR-0046). What it takes is taken off the notifications first, so a job
  * that runs again never sends it twice (ADR-0014 §7); there is none while it is switched off
  * (ADR-0015 §4).
  */
@@ -382,6 +382,7 @@ export async function prepareMorningEmail(
         swapId: notifications.swapId,
         changed: notifications.changed,
         reminded: notifications.reminded,
+        later: notifications.later,
         subjectId: notifications.subjectId,
         memberId: notifications.memberId,
       })
@@ -466,10 +467,9 @@ export async function prepareMorningEmail(
     const summaries = account.suspended ? [] : taken;
     // Counted now, as its own time may be later (§2, §5, clarifications).
     const overview =
-      lists && isEmailed('daily.overview') ? await tasksToTell(tx, job.member, now) : [];
-    const count = overview.length;
+      lists && isEmailed('daily.overview') ? await countToTell(tx, job.member, now) : null;
     const nothing =
-      told.length === 0 && reminders.length === 0 && summaries.length === 0 && count === 0;
+      told.length === 0 && reminders.length === 0 && summaries.length === 0 && !overview;
     if (to === null || nothing) return null;
     // The summary says that the plan is published, so nothing else does.
     const summarised = new Set(summaries.map(({ week }) => week.first.toString()));
@@ -485,12 +485,20 @@ export async function prepareMorningEmail(
       reminders: reminders.map(({ task }) => task),
       summaries,
       notifications: [
-        ...(count > 0 ? [{ kind: 'daily.overview' as const, count }] : []),
+        ...(overview
+          ? [
+              {
+                kind: 'daily.overview' as const,
+                count: overview.today.length,
+                later: overview.later,
+              },
+            ]
+          : []),
         ...(await aboutEach(tx, said, now)).map(({ about }) => about),
       ],
       taken: told.map(({ id }) => id),
       listed: reminders.map(({ id }) => id),
-      overview: count > 0,
+      overview: overview !== null,
       unsubscribe: await newUnsubscribeToken(tx, member.account, now),
     };
   });

@@ -17,6 +17,7 @@ import {
   joinsGathering,
   weekHasBegun,
   type NotificationKind,
+  type OverviewLater,
 } from '@householdr/domain';
 import { and, eq, inArray } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
@@ -58,7 +59,8 @@ export type ReminderWindow = TaskWindow & { member?: string };
  * approval, which the page it leads to shows. A reminder names the reader's tasks to do, soonest
  * due first, and by when: none if they were removed since; and, if they aren't the reader's own, the
  * member without an account whose they are, as the household shows them (§2, clarification). The
- * daily overview says how many tasks they have that day. A published plan says so when the reader
+ * daily overview says how many tasks they have that day, and how many can wait and by when
+ * (ADR-0046). A published plan says so when the reader
  * lives alone, as nobody else sees it then (ADR-0036 §2).
  */
 export type NotificationAbout<Day = Temporal.PlainDate, Time = Temporal.PlainDateTime> =
@@ -80,7 +82,11 @@ export type NotificationAbout<Day = Temporal.PlainDate, Time = Temporal.PlainDat
         | 'deletion.restored'
         | 'completion.waiting';
     }
-  | { kind: 'daily.overview'; count: number }
+  | {
+      kind: 'daily.overview';
+      count: number;
+      later: (Omit<OverviewLater, 'by'> & { by: Day }) | null;
+    }
   | { kind: 'reminder.due'; member?: string | null; tasks: RemindedTask<Time>[] };
 
 /** What a swap's notification is about. */
@@ -100,6 +106,7 @@ interface Stored {
   swapId: string | null;
   changed: string[] | null;
   reminded: string[] | null;
+  later: (Omit<OverviewLater, 'by'> & { by: string }) | null;
   subjectId: string | null;
 }
 
@@ -383,7 +390,14 @@ export async function aboutEach<Row extends Stored>(
       case 'completion.waiting':
         return { ...row, about: { kind } };
       case 'daily.overview':
-        return { ...row, about: { kind, count: row.reminded?.length ?? 0 } };
+        return {
+          ...row,
+          about: {
+            kind,
+            count: row.reminded?.length ?? 0,
+            later: row.later && { ...row.later, by: Temporal.PlainDate.from(row.later.by) },
+          },
+        };
       case 'reminder.due': {
         const named = (row.reminded ?? []).flatMap((id) => taskOf.get(id) ?? []);
         if (row.subjectId === null) return { ...row, about: { kind, tasks: named } };

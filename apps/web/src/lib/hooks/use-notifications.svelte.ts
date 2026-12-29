@@ -1,4 +1,5 @@
 import { calendarDays, dayTime, listOf } from '#lib/intl.js';
+import { overviewSaid } from '#lib/overview-said.js';
 import { m } from '#lib/paraglide/messages.js';
 import { pastDayWords, type PastDayWords } from '#lib/past-day.js';
 import { nameOf } from '#lib/template-names.js';
@@ -37,7 +38,8 @@ export interface ShownNotification {
 export function useNotifications(
   data: () => { locale: string; notifications: NotificationData[] },
 ) {
-  const said = (about: NotificationAbout<string, string>, locale: string) => {
+  const said = ({ about, when }: Pick<NotificationData, 'about' | 'when'>, locale: string) => {
+    const isToday = when === 'today';
     switch (about.kind) {
       case 'plan.drafted':
         return m['notifications.plan-drafted']({
@@ -103,7 +105,7 @@ export function useNotifications(
       case 'completion.waiting':
         return m['notifications.completion-waiting']();
       case 'daily.overview':
-        return m['notifications.daily-overview']({ count: about.count });
+        return overviewSaid(about, { locale, isToday });
       case 'reminder.due': {
         // Their tasks were removed since.
         if (about.tasks.length === 0) return m['notifications.reminder-gone']();
@@ -127,7 +129,7 @@ export function useNotifications(
     const { locale, notifications: list } = data();
     return list.map((notification) => ({
       id: notification.id,
-      said: said(notification.about, locale),
+      said: said(notification, locale),
       day: pastDayWords(notification.when, notification.day, locale),
       leadsTo: leadsTo(notification.about.kind),
     }));
