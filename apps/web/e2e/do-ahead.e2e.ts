@@ -1,4 +1,4 @@
-import { expect, expectAccessible, signIn, test } from './fixtures';
+import { addOn, expect, expectAccessible, signIn, stepUp, test } from './fixtures';
 
 // A task of a later week done now (ADR-0002 §4, clarification): from the plan, on a page of its own,
 // and taken back from this week's plan.
@@ -26,7 +26,7 @@ for (const javaScriptEnabled of [true, false]) {
       await page.goto(`/households/${id}/plan`);
       const week = page.getByRole('region', { name: /^This week: / });
       await expect(week.getByRole('region', { name: 'Also done' })).toHaveCount(0);
-      await page.getByRole('link', { name: 'Do a task ahead' }).click();
+      await addOn(page, 'Do a task ahead');
       await expect(page).toHaveURL(`/households/${id}/plan/ahead`);
       const which = page.getByRole('combobox', { name: 'Which task?' });
       // The dishes are still to do this week, which goes first.
@@ -49,7 +49,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(which.getByRole('option')).toHaveText([/^\s*Choose\s*$/, /^\s*Windows: /]);
       await accessible('do ahead, nothing chosen');
 
-      await page.getByRole('link', { name: 'Back to the plan' }).click();
+      await stepUp(page, 'Plan');
       const also = week.getByRole('region', { name: 'Also done' });
       await expect(also.getByRole('listitem')).toHaveText(/Windows\s+Done today by Kim\./);
       await accessible('the plan, with something done ahead');
@@ -61,7 +61,7 @@ for (const javaScriptEnabled of [true, false]) {
       }
 
       // Once one is marked, the next starts with the reader ticked again.
-      await page.getByRole('link', { name: 'Do a task ahead' }).click();
+      await addOn(page, 'Do a task ahead');
       await page.getByRole('button', { name: 'Mark as done' }).click();
       await expect(page.getByRole('status')).toHaveText(/^It’s marked done\./);
       await expect(page.getByRole('checkbox', { name: 'Robin (you)' })).toBeChecked();
@@ -76,7 +76,7 @@ for (const javaScriptEnabled of [true, false]) {
       await page.getByRole('button', { name: 'Mark as done' }).click();
       await expect(which).toHaveValue('');
       await expect(which.locator(`option[value="${second}"]`)).toHaveCount(0);
-      await page.getByRole('link', { name: 'Back to the plan' }).click();
+      await stepUp(page, 'Plan');
       await expect(also.getByRole('listitem')).toHaveCount(2);
     });
   });

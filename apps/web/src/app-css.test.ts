@@ -72,13 +72,18 @@ const over = (front: [number, number, number], back: [number, number, number], a
     number,
   ];
 
-/** The contrast of `front` on `back`, or on `front` at `tint` over `back` when given. */
-function contrast(theme: Record<string, string>, front: string, back: string, tint?: number) {
+/** The contrast of `front` on `back`, or on a colour at an opacity over `back` when given. */
+function contrast(
+  theme: Record<string, string>,
+  front: string,
+  back: string,
+  tint?: [colour: string, alpha: number],
+) {
   const fore = linear(oklch(theme, front));
   const behind = linear(oklch(theme, back));
   const [lighter, darker] = [
     luminance(fore),
-    luminance(tint === undefined ? behind : over(fore, behind, tint)),
+    luminance(tint ? over(linear(oklch(theme, tint[0])), behind, tint[1]) : behind),
   ].sort((p, q) => q - p) as [number, number];
   return (lighter + 0.05) / (darker + 0.05);
 }
@@ -98,30 +103,17 @@ const text: [string, string][] = [
   ['--link', '--muted'],
   ['--destructive', '--background'],
   ['--destructive', '--card'],
+  ['--destructive-foreground', '--destructive'],
 ];
-/**
- * Text on a tint of its own colour, as the destructive button is, at rest and hovered: the
- * opacities of its classes in components/ui/button, per theme.
- */
-const tinted: Record<'light' | 'dark', [string, string, number][]> = {
-  light: [
-    ['--destructive', '--background', 0.1],
-    ['--destructive', '--background', 0.2],
-    ['--destructive', '--card', 0.1],
-    ['--destructive', '--card', 0.2],
-  ],
-  dark: [
-    ['--destructive', '--background', 0.2],
-    ['--destructive', '--background', 0.25],
-    ['--destructive', '--card', 0.2],
-    ['--destructive', '--card', 0.25],
-  ],
-};
+/** How much of its colour a destructive button keeps while hovered: a class in components/ui/button. */
+const hovered = 0.85;
 const controls: [string, string][] = [
   ['--input', '--background'],
   ['--input', '--card'],
   ['--ring', '--background'],
   ['--ring', '--card'],
+  // What is filled of a balance's bar, on the rest of it (ADR-0049 §5).
+  ['--ring', '--muted'],
 ];
 
 describe('the design tokens (ADR-0011 §4)', () => {
@@ -130,10 +122,10 @@ describe('the design tokens (ADR-0011 §4)', () => {
       for (const [front, back] of text) {
         expect(contrast(theme, front, back), `${front} on ${back}`).toBeGreaterThanOrEqual(4.5);
       }
-      for (const [front, back, tint] of tinted[name.startsWith('dark') ? 'dark' : 'light']) {
+      for (const back of ['--card', '--background']) {
         expect(
-          contrast(theme, front, back, tint),
-          `${front} on ${String(tint)} of it`,
+          contrast(theme, '--destructive-foreground', back, ['--destructive', hovered]),
+          `a hovered destructive button on ${back}`,
         ).toBeGreaterThanOrEqual(4.5);
       }
     });

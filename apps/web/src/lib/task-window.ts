@@ -33,3 +33,18 @@ export function windowInput(
     toTime: values.toTime || undefined,
   };
 }
+
+/** The window fields of a task's form, as it sent them. */
+export function sentWindow(form: FormData) {
+  const text = (field: string) => {
+    const value = form.get(field);
+    return typeof value === 'string' ? value : '';
+  };
+  return {
+    when: text('when'),
+    fromDay: text('fromDay'),
+    fromTime: text('fromTime'),
+    toDay: text('toDay'),
+    toTime: text('toTime'),
+  };
+}

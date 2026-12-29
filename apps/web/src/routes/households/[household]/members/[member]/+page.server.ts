@@ -1,57 +1,61 @@
 import {
-  accountsToLink,
-  childrenToSignIn,
   correctProfile,
-  profileToCorrect,
+  invite,
+  revokeInvitation,
+  viewMember,
+  withdrawHeadProposal,
 } from '@householdr/application';
 import { error, fail, redirect } from '@sveltejs/kit';
 import { m } from '#lib/paraglide/messages.js';
 import { authContext } from '#lib/server/auth.js';
 import { consentIn } from '#lib/server/consent.js';
+import { memberInShort } from '#lib/server/member-in-short.js';
+import { qrCode } from '#lib/server/qr-code.js';
 import type { Actions, PageServerLoad } from './$types';
 
 /**
- * The household's context for the member correcting a profile; the guard has checked that they are
- * one of its members (ADR-0017 §2).
+ * The household's context for the member opening the page; the guard has checked that they are one of
+ * its members (ADR-0017 §2).
  */
-async function correctingContext(locals: App.Locals) {
+async function memberContext(locals: App.Locals) {
   if (!locals.membership) error(404);
   const { db, clock, queue, counterKey } = await authContext();
-  return { db, clock, queue, counterKey, ...locals.membership };
+  const children = locals.flags['children-accounts'];
+  return { db, clock, queue, counterKey, children, ...locals.membership };
 }
 
-/** The profile as it stands, with what whoever opens it may correct (ADR-0012 §6). */
-export const load = (async ({ locals, params }) => {
-  const context = await correctingContext(locals);
-  const result = await profileToCorrect(context, { member: params.member });
+/** All that whoever opens the page may do for the member (ADR-0049 §6), and only what it shows. */
+export const load = (async ({ locals, params, url }) => {
+  const context = await memberContext(locals);
+  const result = await viewMember(context, { member: params.member });
   if (!result.ok) error(result.error === 'not-found' ? 404 : 403);
-  const { household, profile, details, own, deletable } = result;
-  // Whether the other guardians are asked, once released: until then, saving is refused (ADR-0029).
-  const guarded = result.guarded && locals.flags['children-accounts'];
-  // Whether a guardian can set up the child's own device from here (ADR-0010 §7).
-  const { profiles, ofAge } =
-    locals.flags['children-accounts'] && locals.session
-      ? await childrenToSignIn(context, locals.session.accountId)
-      : { profiles: [], ofAge: [] };
-  // Whether they look after an account that can be linked to it instead (§9).
-  const linkable =
-    locals.flags['children-accounts'] &&
-    (await accountsToLink({ ...context, recentSignIn: false }, { member: params.member }));
-  const accountToLink = linkable && linkable.ok && linkable.children.length > 0;
-  const isThisChild = ({ member }: { member: string }) => member === params.member;
-  const deviceToSetUp = profiles.some(isThisChild);
-  // Or why not: from the consent age, nobody makes an account for them (§9).
-  const hasConsentAge = ofAge.some(isThisChild);
+  const { household, member, own, correction, usualDays, invitableAgain, deletable } = result;
+  const { accountToLink, device, firstRound } = result;
   return {
-    ...{ household, profile, details, own, deletable, accountToLink, deviceToSetUp, hasConsentAge },
-    ...{ guarded, asked: result.asked },
+    ...{ household, own, usualDays, deletable, accountToLink, device, firstRound },
+    member: memberInShort(member, context.clock.now()),
+    correction: correction && {
+      profile: correction.profile,
+      details: correction.details,
+      // Only where the other guardians are asked, once released: until then, saving is refused
+      // (ADR-0029).
+      others: correction.guarded && context.children ? { asked: correction.asked } : null,
+    },
+    headProposal: member.headProposal,
+    proposable: member.proposable,
+    removable: member.removable,
+    // What the page about their account offers (ADR-0010 §5, §8).
+    account: member.unlinkable ? { invitable: invitableAgain } : null,
+    // Right after a head unlinked their account (ADR-0010 §5), or linked one (§9).
+    unlinked: url.searchParams.has('unlinked'),
+    linked: url.searchParams.has('linked'),
   };
 }) satisfies PageServerLoad;
 
 /** Whoever asks the other guardians, once released (CODE-20). */
 const asker = (
   locals: App.Locals,
-  { queue, counterKey }: Awaited<ReturnType<typeof correctingContext>>,
+  { queue, counterKey }: Awaited<ReturnType<typeof memberContext>>,
 ) =>
   locals.flags['children-accounts'] && locals.session
     ? { asks: { queue, counterKey, account: locals.session.accountId } }
@@ -62,8 +66,8 @@ const text = (value: FormDataEntryValue | null) => (typeof value === 'string' ? 
 export const actions = {
   // Saves the corrections from the version the form was loaded with (ADR-0019 §5), or asks the
   // child's other guardians to agree to them; the page of what they decide then says so (ADR-0029).
-  default: async ({ locals, params, request }) => {
-    const context = await correctingContext(locals);
+  correct: async ({ locals, params, request }) => {
+    const context = await memberContext(locals);
     const form = await request.formData();
     const { consent, consentText } = consentIn(form, m['profile.child-consent']);
     const values = {
@@ -95,5 +99,34 @@ export const actions = {
       values: { ...values, version: result.current.version },
       current: result.current,
     });
+  },
+  // Makes the profile's invitation link, shown this once (ADR-0010 §5).
+  invite: async ({ locals, params, url }) => {
+    const result = await invite(await memberContext(locals), { member: params.member });
+    if (result.ok) {
+      const link = new URL(`/invitations/${result.token}`, url).href;
+      // Drawn from plain values on the page, for a phone in the same room (ADR-0010 §5).
+      return { link, qr: qrCode(link) };
+    }
+    if (result.error === 'not-allowed') error(403);
+    return fail(result.error === 'later' ? 429 : 404, { notInvited: result.error });
+  },
+  // Revokes the profile's invitation link (ADR-0010 §5).
+  revokeInvitation: async ({ locals, params }) => {
+    const result = await revokeInvitation(await memberContext(locals), { member: params.member });
+    if (!result.ok) error(403);
+    return { revoked: true };
+  },
+  // A head withdraws the proposal the page showed, whichever head made it (ADR-0010 §3, clarification).
+  withdrawHeadProposal: async ({ locals, params, request }) => {
+    const context = await memberContext(locals);
+    const proposal = (await request.formData()).get('proposal');
+    const result = await withdrawHeadProposal(context, { proposal });
+    if (!result.ok) error(403);
+    // Someone who had accepted meanwhile is a head, whose page has nothing for another head, and
+    // someone who left has none.
+    const shown = await viewMember(context, { member: params.member });
+    if (!shown.ok) redirect(303, `/households/${params.household}?answered`);
+    return { withdrawn: true };
   },
 } satisfies Actions;

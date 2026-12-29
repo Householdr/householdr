@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, signIn, test } from './fixtures';
+import { expect, signIn, stepUp, test } from './fixtures';
 
 // Pages slide by depth (ADR-0008 §7, clarification), never under reduced motion (UI-13).
 
@@ -34,7 +34,7 @@ const moved = async (page: Page) => {
 const inAndBack = async (page: Page, id: string) => {
   await page.getByRole('link', { name: 'Activity' }).click();
   await expect(page).toHaveURL(`/households/${id}/activity`);
-  await page.getByRole('link', { name: 'Back to the household' }).click();
+  await stepUp(page, 'Household');
   await expect(page).toHaveURL(`/households/${id}`);
 };
 

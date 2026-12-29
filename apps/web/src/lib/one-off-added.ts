@@ -1,5 +1,5 @@
 import type { OneOffPlace } from '@householdr/application';
-import { calendarDays } from '#lib/intl.js';
+import { nearDays } from '#lib/intl.js';
 import { m } from '#lib/paraglide/messages.js';
 
 /** Who has a one-off just added, or that a plan it comes in isn't published yet, in words. */
@@ -33,12 +33,15 @@ export function oneOffAdded(
   { name, from, to, place }: Placed & { name: string },
   { you, alone, locale }: Reader,
 ) {
-  const added = m['tasks.one-off-added']({ name, days: calendarDays(from, to, locale) });
+  const added = m['tasks.one-off-added']({
+    name,
+    days: nearDays({ first: from, last: to }, locale),
+  });
   return alone ? added : `${added} ${whose(place, you)}`.trimEnd();
 }
 
 /** The same of one that was saved with other days (ADR-0006 §3, clarification). */
 export function oneOffMoved({ from, to, place }: Placed, { you, alone, locale }: Reader) {
-  const moved = m['task.saved-for']({ days: calendarDays(from, to, locale) });
+  const moved = m['task.saved-for']({ days: nearDays({ first: from, last: to }, locale) });
   return alone ? moved : `${moved} ${whose(place, you)}`.trimEnd();
 }

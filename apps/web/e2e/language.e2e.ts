@@ -1,4 +1,4 @@
-import type { BrowserContext } from '@playwright/test';
+import type { BrowserContext, Page } from '@playwright/test';
 import {
   expect,
   expectAccessible,
@@ -9,6 +9,7 @@ import {
   withAuthenticator,
 } from './fixtures';
 import { forgetMail, signUpLink } from './mail';
+import { create, fillIn, openSignUpLink } from './sign-up';
 
 // Reading the app in Dutch (ADR-0016 §1, §2): the account's language, and before signing in the one
 // chosen on this browser, or else the browser's own.
@@ -26,6 +27,20 @@ test.beforeEach(async ({ context, baseURL }) => {
   await forceFlags(context, baseURL, flags);
 });
 
+/** What opens the choice of a language, or whoever is signed in's own menu, in the bar at the top. */
+const barMenu = (page: Page) => page.getByRole('banner').locator('summary');
+
+test('offers no other language while the codes of a new account show', async ({ page }) => {
+  await withAuthenticator(page);
+  await openSignUpLink(page);
+  await expect(barMenu(page)).toBeVisible();
+  await fillIn(page);
+  await create(page).click();
+  // They show only this once (ADR-0030 §1), and another language would load the page anew.
+  await expect(page.getByRole('list', { name: 'Your recovery codes' })).toBeVisible();
+  await expect(barMenu(page)).toBeHidden();
+});
+
 for (const javaScriptEnabled of [true, false]) {
   test.describe(javaScriptEnabled ? 'with JavaScript' : 'without JavaScript (CODE-13)', () => {
     test.use({ javaScriptEnabled });
@@ -38,6 +53,8 @@ for (const javaScriptEnabled of [true, false]) {
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
       await signIn(page, account, `/households/${id}`);
       await page.goto('/account');
+      await page.getByRole('link', { name: 'Language and country English, Belgium' }).click();
+      await expect(page).toHaveURL('/account/language');
       await expect(page.locator('html')).toHaveAttribute('lang', 'en');
       await expect(page.getByLabel('Country')).toHaveValue('BE');
       if (javaScriptEnabled) await expectAccessible(page, 'choosing a language');
@@ -50,12 +67,15 @@ for (const javaScriptEnabled of [true, false]) {
       await page.getByRole('button', { name: 'Save your language and country' }).click();
 
       await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
-      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Je account');
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Taal en land');
       await expect(page.getByRole('status')).toHaveText('Je taal en land zijn bewaard.');
       await expect(page.getByLabel('Land', { exact: true })).toHaveValue('NL');
-      if (javaScriptEnabled) await expectAccessible(page, 'the account page in Dutch');
+      if (javaScriptEnabled) await expectAccessible(page, 'the page in Dutch');
       // What the page's own scripts write is in Dutch too.
-      await page.getByRole('link', { name: 'Terug naar je huishoudens' }).click();
+      await page.getByRole('link', { name: 'Je account' }).click();
+      await expect(
+        page.getByRole('link', { name: 'Taal en land Nederlands, Nederland' }),
+      ).toBeVisible();
       await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
 
       await (await openBarMenu(page)).getByRole('button', { name: 'Uitloggen' }).click();
@@ -120,6 +140,24 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
     });
 
+    test('offers no other language while the codes of a recovery show', async ({
+      page,
+      accounts,
+      account,
+    }) => {
+      const code = await accounts.leaveOneRecoveryCode(account.email);
+      await page.goto('/recovery-code');
+      await page.getByLabel('E-mail address').fill(account.email);
+      await page.getByLabel('Recovery code').fill(code);
+      await page.getByRole('button', { name: 'Continue' }).click();
+      await expect(page).toHaveURL('/reset-password');
+      await expect(barMenu(page)).toBeVisible();
+      await page.getByLabel('New password').fill(`a new password for ${account.email}`);
+      await page.getByRole('button', { name: 'Save the new password' }).click();
+      await expect(page.getByRole('list', { name: 'Your recovery codes' })).toBeVisible();
+      await expect(barMenu(page)).toBeHidden();
+    });
+
     test('comes back to the page it was chosen on', async ({ page }) => {
       await page.goto('/sign-in/device');
       await (await openBarMenu(page)).getByRole('button', { name: 'Nederlands' }).click();
@@ -136,7 +174,7 @@ for (const javaScriptEnabled of [true, false]) {
       await signIn(page, account, '/');
       await page.goto('/households/new');
       await expect(page.getByLabel('Household language')).toHaveValue('en');
-      await page.goto('/account');
+      await page.goto('/account/language');
       await page.getByLabel('Your language').selectOption({ label: 'Nederlands' });
       await page.getByRole('button', { name: 'Save your language and country' }).click();
       await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
@@ -192,7 +230,7 @@ test.describe('a browser in Dutch', () => {
     await page.getByRole('button', { name: 'Het huishouden aanmaken met een passkey' }).click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Je herstelcodes');
     // The account has the language, so it is there on every device.
-    await page.goto('/account');
+    await page.goto('/account/language');
     await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
     await expect(page.getByLabel('Je taal', { exact: true })).toHaveValue('nl');
   });

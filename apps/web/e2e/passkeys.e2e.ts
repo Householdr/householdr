@@ -147,7 +147,7 @@ for (const { what, confirmFor, allowed, back } of [
     confirmFor: 'data-export',
     allowed:
       'ask for a copy of your data and download it without confirming again. Go back to your account to do that.',
-    back: { name: 'Back to your account', url: '/account' },
+    back: { name: 'Back to your account', url: '/account?data' },
   },
 ]) {
   test(`confirms it’s you with a passkey for ${what}, once the sign-in is 10 minutes old`, async ({

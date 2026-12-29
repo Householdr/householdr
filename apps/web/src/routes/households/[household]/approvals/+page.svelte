@@ -1,11 +1,13 @@
 <script lang="ts">
-  import { resolve } from '$app/paths';
+  import Card from '#lib/components/Card.svelte';
+  import PageHeader from '#lib/components/PageHeader.svelte';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import PastDay from '#lib/components/PastDay.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { enhance } from '#lib/enhance.js';
   import { useApprovals } from '#lib/hooks/use-approvals.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
+  import { sectionLink } from '#lib/sections.js';
   import type { PageProps } from './$types';
 
   let { data, form, params }: PageProps = $props();
@@ -19,11 +21,12 @@
   <title>{m['approvals.page-title']()}</title>
 </svelte:head>
 
-<main class="mx-auto flex w-full max-w-lg flex-col gap-6 px-4 py-12">
-  <div class="flex flex-col gap-2">
-    <h1 class="text-2xl font-semibold">{m['approvals.title']()}</h1>
-    <p>{m['approvals.intro']()}</p>
-  </div>
+<main class="page">
+  <PageHeader
+    title={m['approvals.title']()}
+    trail={[sectionLink('household', params.household)]}
+    intro={m['approvals.intro']()}
+  />
 
   <!-- A new summary for every attempt, so it takes the focus again. -->
   {#key form}
@@ -31,9 +34,10 @@
       <ErrorSummary heading={m['approvals.failed']()} message={approvals.problem} />
     {/if}
   {/key}
-  <p role="status" class="wrap-break-word empty:hidden">{approvals.status}</p>
+  <!-- Not the header's, which would take the focus from the list: several are approved in a row (UI-7). -->
+  <p role="status" class="px-1 wrap-break-word empty:hidden">{approvals.status}</p>
 
-  <section aria-labelledby="waiting" class="flex flex-col gap-4">
+  <Card as="section" aria-labelledby="waiting">
     <h2 id="waiting" class="text-lg font-semibold">
       {m['approvals.waiting']()}
     </h2>
@@ -70,9 +74,9 @@
     {:else}
       <p>{m['approvals.none']()}</p>
     {/if}
-  </section>
+  </Card>
 
-  <section aria-labelledby="children" class="flex flex-col gap-4">
+  <Card as="section" aria-labelledby="children">
     <h2 id="children" class="text-lg font-semibold">{m['approvals.children']()}</h2>
     {#if data.children.length > 0}
       <p>{m['approvals.turn-off-hint']()}</p>
@@ -104,12 +108,5 @@
     {:else}
       <p>{m['approvals.no-children']()}</p>
     {/if}
-  </section>
-
-  <a
-    href={resolve('/households/[household]', params)}
-    class="flex min-h-11 items-center self-start underline underline-offset-4"
-  >
-    {m['settings.back']()}
-  </a>
+  </Card>
 </main>

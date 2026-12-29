@@ -228,7 +228,7 @@ describe('addTask (ADR-0001 §1, ADR-0004 §3)', () => {
     expect(await addTask(head, input)).toEqual({
       ok: false,
       error: 'invalid',
-      fields: ['name', 'duration', 'frequency', 'start', 'onMiss'],
+      fields: ['name', 'frequency', 'duration', 'start', 'onMiss'],
     });
     expect(await addTask(head, 'Vacuum')).toEqual({ ok: false, error: 'invalid', fields: [] });
     expect(await stored(head.householdId)).toEqual([]);

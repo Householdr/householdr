@@ -271,7 +271,15 @@ test('the lists are below each other on a phone, and side by side in a wide wind
   await accounts.publishThisWeek(id);
   await signIn(page, account, `/households/${id}`);
   await page.goto(`/households/${id}/plan`);
-  const list = (name: RegExp) => thisWeek(page).getByRole('region', { name }).boundingBox();
+  const lists = thisWeek(page).getByRole('region', { name: /^(Robin|Alex)/ });
+  // Both at one moment: the page still moves a little after the text size changed.
+  const places = () =>
+    lists.evaluateAll((sections) =>
+      sections.map((section) => {
+        const { x, y, width, height } = section.getBoundingClientRect();
+        return { x, y, width, height };
+      }),
+    );
   for (const [width, height] of [
     [320, 640],
     [844, 390],
@@ -280,7 +288,7 @@ test('the lists are below each other on a phone, and side by side in a wide wind
   ] as const) {
     await page.setViewportSize({ width, height });
     const beside = width >= 1024;
-    const [robins, alexs] = [await list(/^Robin/), await list(/^Alex/)];
+    const [robins, alexs] = await places();
     if (!robins || !alexs) throw new Error('Not both lists');
     expect(alexs.x >= robins.x + robins.width, `beside at ${String(width)}`).toBe(beside);
     expect(alexs.y >= robins.y + robins.height, `below at ${String(width)}`).toBe(!beside);

@@ -1,10 +1,13 @@
 import type { Browser, Page } from '@playwright/test';
 import {
+  addAdult,
+  addChild,
   deviceOf,
   expect,
   expectAccessible,
   forceFlags,
   openBarMenu,
+  openMember,
   signIn,
   test,
   typeSignIn,
@@ -40,9 +43,7 @@ async function inviteKim(
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   await signIn(page, account, `/households/${id}`);
-  const form = page.getByRole('region', { name: 'Add an adult' });
-  await form.getByLabel('Name').fill('Kim');
-  await form.getByRole('button', { name: 'Add', exact: true }).click();
+  await addAdult(page, 'Kim');
   await expect(membersOf(page)).toHaveCount(2);
   await page.getByRole('button', { name: 'Invite Kim' }).click();
   const link = page.getByLabel('Invitation link for Kim', { exact: true });
@@ -92,7 +93,7 @@ for (const javaScriptEnabled of [true, false]) {
 
       // The head sees who accepted (ADR-0010 §5); the link is used up.
       await page.goto(`/households/${id}`);
-      await expect(membersOf(page).nth(1)).toContainText(`Joined as Robin, ${sam.email}`);
+      await expect(membersOf(page).nth(1)).toContainText(sam.email);
       await expect(page.getByRole('button', { name: 'Invite Kim' })).toHaveCount(0);
       await invitee.goto(link);
       await expect(
@@ -157,6 +158,8 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(field).not.toHaveValue(first.link);
       const second = await field.inputValue();
       await page.goto(`/households/${first.id}`);
+      await expect(membersOf(page).nth(1)).toContainText('invitation works 7 more days');
+      await openMember(page, 'Kim');
       await expect(
         page.getByText('An invitation link is out. It works for 7 more days.'),
       ).toBeVisible();
@@ -250,6 +253,7 @@ for (const javaScriptEnabled of [true, false]) {
       // Live updates are off, so nothing loads the page in between and shows who joined (ADR-0019 §1).
       await forceFlags(context, baseURL, { 'live-updates': false });
       await page.goto(`/households/${id}`);
+      await openMember(page, 'Kim');
       const sam = { email: `${testInfo.testId}-sam@example.org`, password };
       await accounts.add(sam);
       const invitee = await someoneElse(browser, javaScriptEnabled);
@@ -260,14 +264,14 @@ for (const javaScriptEnabled of [true, false]) {
 
       const again = page.getByRole('button', { name: 'Make a new link for Kim' });
       await again.click();
-      await expect(
-        page.getByText('That profile can’t be invited any more. It may have joined already.'),
-      ).toBeVisible();
+      const refused = page.getByRole('region', { name: 'No link was made' });
+      await expect(refused).toContainText(
+        'That profile can’t be invited any more. It may have joined already.',
+      );
+      await expect(refused).toBeFocused();
       await expect(again).toHaveCount(0);
-      await expect(membersOf(page).nth(1)).toContainText(`Joined as Robin, ${sam.email}`);
-      if (javaScriptEnabled) {
-        await expect(page.getByRole('heading', { name: 'Members', exact: true })).toBeFocused();
-      }
+      // Who joined, so that the head notices the wrong person (ADR-0010 §5).
+      await expect(page.getByText(`Joined as Robin, ${sam.email}`)).toBeVisible();
       await invitee.context().close();
     });
 
@@ -356,7 +360,7 @@ test('someone new creates an account with a passkey from the link, and joins', a
   await expectAccessible(invitee, 'joined');
 
   await page.goto(`/households/${id}`);
-  await expect(membersOf(page).nth(1)).toContainText(`Joined as Sam, ${email}`);
+  await expect(membersOf(page).nth(1)).toContainText(email);
   await invitee.context().close();
 });
 
@@ -373,17 +377,12 @@ test('a child from the consent age joins with an account of their own, and their
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   await signIn(page, account, `/households/${id}`);
-  const form = page.getByRole('region', { name: 'Add a child' });
-  await form.getByLabel('Name').fill('Mia');
   const birthDate = Temporal.Now.plainDateISO().subtract({ years: 16, days: 1 }).toString();
-  await form.getByLabel('Birth date').fill(birthDate);
-  await form.getByRole('checkbox').check();
-  await form.getByRole('button', { name: 'Add', exact: true }).click();
+  await addChild(page, 'Mia', birthDate);
   await expect(membersOf(page)).toHaveCount(2);
   // The profile says how the child gets in (ADR-0010 §5, §9).
-  await page.getByRole('link', { name: 'Correct Mia’s profile' }).click();
-  await expect(page.getByText('Invite Mia on your household’s page')).toBeVisible();
-  await page.goto(`/households/${id}`);
+  await openMember(page, 'Mia');
+  await expect(page.getByText('Invite Mia: with that link')).toBeVisible();
   await page.getByRole('button', { name: 'Invite Mia' }).click();
   const link = await page.getByLabel('Invitation link for Mia', { exact: true }).inputValue();
 

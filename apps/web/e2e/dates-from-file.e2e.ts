@@ -28,8 +28,8 @@ const calendar = (...entries: string[][]) => ({
 
 /** Adds a weekly task and opens its page, on an advanced schedule. */
 async function openTask(page: Page, household: string) {
-  await page.goto(`/households/${household}/tasks`);
-  const form = page.getByRole('region', { name: 'Add a task' });
+  await page.goto(`/households/${household}/tasks/new`);
+  const form = page.getByRole('main');
   await form.getByLabel('What needs doing').fill('Put the PMD bin out');
   await form.getByLabel('How long it takes, in minutes').fill('5');
   await form.getByLabel('How often').selectOption({ label: 'Every week' });
@@ -37,8 +37,9 @@ async function openTask(page: Page, household: string) {
   await expect(form.getByRole('status')).toHaveText('Put the PMD bin out is added.');
   // Nothing to take over for a task that isn't there yet.
   await expect(page.getByRole('link', { name: 'calendar file' })).toHaveCount(0);
-  await page.getByRole('link', { name: 'Edit Put the PMD bin out' }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Edit the task');
+  await page.goto(`/households/${household}/tasks`);
+  await page.getByRole('link', { name: 'Put the PMD bin out' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Put the PMD bin out');
   await page.getByLabel('How often').selectOption({ label: 'Advanced schedule' });
 }
 
@@ -121,9 +122,9 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page.getByRole('status')).toHaveText('The task is saved.');
       await expect(page.getByLabel('How often')).toHaveValue('advanced');
       await page.goto(`/households/${id}/tasks`);
-      await expect(
-        page.getByRole('list', { name: 'Tasks' }).getByRole('listitem').first(),
-      ).toContainText(/How often\s*On 26 dates, up to \d+ \w+ \d{4}/);
+      await expect(page.getByRole('table', { name: 'Tasks' })).toContainText(
+        /On 26 dates, up to \d+ \w+ \d{4}/,
+      );
     });
   });
 }

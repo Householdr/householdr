@@ -108,12 +108,13 @@ for (const javaScriptEnabled of [true, false]) {
 
       await expect(page).toHaveURL(`/households/${id}/tasks?added=3`);
       await expect(page.getByRole('status')).toHaveText('3 tasks are added from the catalogue.');
-      await expect(page.getByRole('list', { name: 'Kitchen' })).toContainText('Cook dinner');
-      await expect(page.getByRole('list', { name: 'Kitchen' })).toContainText('Clean the oven');
-      await expect(page.getByRole('list', { name: 'Living spaces' })).toContainText('Dust');
+      await expect(page.getByRole('rowgroup', { name: 'Kitchen' })).toContainText('Cook dinner');
+      await expect(page.getByRole('rowgroup', { name: 'Kitchen' })).toContainText('Clean the oven');
+      await expect(page.getByRole('rowgroup', { name: 'Living spaces' })).toContainText('Dust');
 
       // Back in the catalogue, from the task list, they aren't offered again.
-      await page.getByRole('link', { name: 'Add tasks from the catalogue' }).click();
+      await page.getByText('Add', { exact: true }).click();
+      await page.getByRole('link', { name: 'From the catalogue' }).click();
       await expect(page).toHaveURL(`/households/${id}/tasks/catalogue`);
       await expect(page.getByText('Tasks already added from the catalogue')).toBeVisible();
       await expect(page.getByRole('checkbox', { name: 'Set and clear the table' })).toBeVisible();
@@ -174,7 +175,8 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page.getByRole('status')).toHaveText('1 task is added from the catalogue.');
 
       // Asked again when adding tasks later: everything is listed until answered, none ticked.
-      await page.getByRole('link', { name: 'Add tasks from the catalogue' }).click();
+      await page.getByText('Add', { exact: true }).click();
+      await page.getByRole('link', { name: 'From the catalogue' }).click();
       await expect(home(page, 'A garden')).not.toBeChecked();
       await expect(task(page, 'Cook dinner')).not.toBeChecked();
       await expect(task(page, 'Weed the garden')).not.toBeChecked();
@@ -240,7 +242,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page.getByText('Add the tasks you ticked first')).toBeVisible();
       await expect(page.getByRole('link', { name: 'Make a task of your own' })).toHaveAttribute(
         'href',
-        `/households/${id}/tasks#add-task`,
+        `/households/${id}/tasks/new`,
       );
       if (javaScriptEnabled) await expectAccessible(page, 'nothing found');
       // Enter searches; it never adds what is ticked.
@@ -258,6 +260,24 @@ for (const javaScriptEnabled of [true, false]) {
       await page.getByRole('button', { name: 'Add the tasks' }).click();
       await expect(page).toHaveURL(`/households/${id}/tasks?added=3`);
       await expect(page.getByRole('status')).toHaveText('3 tasks are added from the catalogue.');
+    });
+
+    test('Enter in a day searches for nothing nobody asked for, and keeps the day', async ({
+      page,
+      accounts,
+      account,
+    }) => {
+      await accounts.addSecondFactor(account.email);
+      const id = await accounts.addHousehold(account.email, 'Ash Lane');
+      await signIn(page, account, `/households/${id}`);
+      await page.goto(`/households/${id}/tasks/catalogue?home=`);
+      const day = today().subtract({ months: 1 }).toString();
+      await lastDone(page, 'Dust').fill(day);
+      await lastDone(page, 'Dust').press('Enter');
+      // Without scripts the page comes back; either way nothing is added.
+      await expect(lastDone(page, 'Dust')).toHaveValue(day);
+      await expect(page).toHaveURL(/\/tasks\/catalogue\?/);
+      if (javaScriptEnabled) await expect(lastDone(page, 'Dust')).toBeFocused();
     });
 
     test('what won’t do is there to see, also when the search hid it (UI-10)', async ({
@@ -413,9 +433,9 @@ for (const javaScriptEnabled of [true, false]) {
       await page.getByRole('button', { name: 'Continue', exact: true }).click();
       await expect(page).toHaveURL(`/households/${id}/shares`);
       await page.goto(`/households/${id}/tasks`);
-      const waste = page.getByRole('list', { name: 'Waste and recycling' });
+      const waste = page.getByRole('rowgroup', { name: 'Waste and recycling' });
       await expect(waste).toContainText(
-        new RegExp(`Put out the general waste\\s*How often\\s*Every week on ${weekday}`),
+        new RegExp(`Put out the general waste\\s*Every week on ${weekday}`),
       );
       await expect(waste).toContainText('Every 2nd and 4th Tuesday of the month');
     });
@@ -520,10 +540,10 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(other.getByRole('status')).toHaveText('1 task is added from the catalogue.');
 
       await page.goto(`/households/${id}/tasks`);
-      await expect(page.getByRole('list', { name: 'Bathroom' }).getByRole('listitem')).toHaveCount(
+      await expect(page.getByRole('rowgroup', { name: 'Bathroom' }).getByRole('link')).toHaveCount(
         1,
       );
-      await expect(page.getByRole('list', { name: 'Outdoor' })).toContainText('Mow the lawn');
+      await expect(page.getByRole('rowgroup', { name: 'Outdoor' })).toContainText('Mow the lawn');
       await laptop.close();
     });
   });
@@ -565,7 +585,8 @@ test('a head without two factors isn’t offered the catalogue, nor let in', asy
   await signIn(page, account, `/households/${id}`);
   await expect(page.getByRole('region', { name: 'Choose the tasks' })).toHaveCount(0);
   await page.goto(`/households/${id}/tasks`);
-  await expect(page.getByRole('link', { name: 'Add tasks from the catalogue' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Add a one-off task' })).toBeVisible();
+  await expect(page.locator('a[href$="/catalogue"]')).toHaveCount(0);
   const response = await page.goto(`/households/${id}/tasks/catalogue`);
   expect(response?.status()).toBe(403);
 });

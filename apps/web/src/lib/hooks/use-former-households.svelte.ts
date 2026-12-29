@@ -1,6 +1,6 @@
 import type { SubmitFunction } from '$app/forms';
 import { refreshAll } from '$app/navigation';
-import { dayText } from '#lib/intl.js';
+import { nearDays } from '#lib/intl.js';
 import { m } from '#lib/paraglide/messages.js';
 import type { FormerHousehold } from '@householdr/application';
 
@@ -21,7 +21,7 @@ const problems = {
 };
 
 /**
- * What the account page needs to list the households the account has left, each with how its
+ * What it takes to list the households the account has left, each with how its
  * history shows the person (ADR-0018 §2, clarifications): the choices, what was sent when it wasn't
  * saved (UI-10), and what the last attempt came to, in words (CODE-13).
  */
@@ -39,7 +39,9 @@ export function useFormerHouseholds(
         member,
         version: former.version,
         legend: m['account.former-legend']({ household }),
-        until: m['account.former-until']({ day: dayText(former.leftOn, data().locale) }),
+        until: m['account.former-until']({
+          day: nearDays({ first: former.leftOn }, data().locale),
+        }),
         save: m['account.former-save']({ household }),
         options: [
           { value: 'former member', label: m['leave.as-former']() },

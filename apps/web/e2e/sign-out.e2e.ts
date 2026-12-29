@@ -121,11 +121,10 @@ test('the menu closes on the next page and when someone presses elsewhere', asyn
   await bar.getByRole('link', { name: 'Security' }).click();
   await expect(page).toHaveURL('/security');
   await expect(button).toBeHidden();
-  // Also for a place on the page someone is on.
   await page.goto('/account');
   await openBarMenu(page);
   await bar.getByRole('link', { name: 'Language' }).click();
-  await expect(page).toHaveURL('/account#culture-title');
+  await expect(page).toHaveURL('/account/language');
   await expect(button).toBeHidden();
   await bar.getByRole('link', { name: 'Householdr' }).click();
   await expect(page).toHaveURL(`/households/${id}`);

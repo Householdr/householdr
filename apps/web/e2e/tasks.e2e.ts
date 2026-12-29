@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, expectAccessible, signIn, test } from './fixtures';
+import { deviceOf, expect, expectAccessible, signIn, test, openSetting } from './fixtures';
 
 // A household's tasks: every member sees them, and heads add custom tasks on a simple frequency
 // (ADR-0001 §1, ADR-0004 §3, ADR-0007 §2).
@@ -7,8 +7,15 @@ import { expect, expectAccessible, signIn, test } from './fixtures';
 const rollOver = { name: 'It moves on to the next week' };
 const lapse = { name: 'It’s dropped: the moment has passed' };
 
-/** The form that adds a task, apart from the one for one-off tasks beside it (ADR-0006 §3). */
-const adding = (page: Page) => page.getByRole('region', { name: 'Add a task' });
+/** The page that adds a task (ADR-0049 §1). */
+const adding = (page: Page) => page.getByRole('main');
+
+/** The tasks in the list: its rows with a task in them. */
+const rows = (page: Page) =>
+  page
+    .getByRole('table', { name: 'Tasks', exact: true })
+    .getByRole('row')
+    .filter({ has: page.getByRole('link') });
 
 for (const javaScriptEnabled of [true, false]) {
   test.describe(javaScriptEnabled ? 'with JavaScript' : 'without JavaScript (CODE-13)', () => {
@@ -27,6 +34,12 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page).toHaveTitle('Tasks · Ash Lane · Householdr');
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tasks');
       await expect(page.getByText('There are no tasks yet.')).toBeVisible();
+      // Its page, behind Add.
+      await page.getByText('Add', { exact: true }).click();
+      if (javaScriptEnabled) await expectAccessible(page, 'what to add');
+      await page.getByRole('link', { name: 'A task of your own' }).click();
+      await expect(page).toHaveURL(`/households/${id}/tasks/new`);
+      await expect(page).toHaveTitle('Add a task · Ash Lane · Householdr');
       // It starts today, in the household's time zone, unless the head picks another day.
       await expect(adding(page).getByLabel('First time')).toHaveValue(/^\d{4}-\d{2}-\d{2}$/);
       await expect(adding(page).getByLabel('How often')).toHaveValue('weekly');
@@ -42,16 +55,25 @@ for (const javaScriptEnabled of [true, false]) {
       await page.getByRole('button', { name: 'Add task' }).click();
 
       await expect(page.getByRole('status')).toHaveText('Put the bins out is added.');
-      await expect(page.getByRole('list', { name: 'Tasks' }).getByRole('listitem')).toHaveText([
-        /^\s*Put the bins out\s*How often\s*Every two weeks\s*How long\s*5 minutes\s*If not done\s*It’s dropped: the moment has passed\s*Edit\s*$/,
-      ]);
       await expect(adding(page).getByLabel('What needs doing')).toHaveValue('');
       await expect(adding(page).getByLabel('How often')).toHaveValue('weekly');
       await expect(onMiss.getByRole('radio', rollOver)).toBeChecked();
       if (javaScriptEnabled) await expectAccessible(page, 'task added');
 
-      await page.getByRole('link', { name: 'Back to Ash Lane' }).click();
-      await expect(page).toHaveURL(`/households/${id}`);
+      await page
+        .getByRole('navigation', { name: 'Breadcrumb' })
+        .getByRole('link', { name: 'Tasks' })
+        .click();
+      await expect(page).toHaveURL(`/households/${id}/tasks`);
+      await expect(rows(page)).toHaveText([
+        /^\s*Put the bins out\s*Every two weeks\s*·\s*5 minutes\s*$/,
+      ]);
+      if (javaScriptEnabled) await expectAccessible(page, 'the list');
+      // The whole row leads to its page, not the name alone.
+      await rows(page).click();
+      await expect(page).toHaveURL(/\/tasks\/[0-9a-f-]{36}$/);
+      await openSetting(page, 'If it isn’t done in time');
+      await expect(page.getByRole('radio', lapse)).toBeChecked();
     });
 
     test('says when a name won’t do, and keeps what was typed', async ({
@@ -62,7 +84,7 @@ for (const javaScriptEnabled of [true, false]) {
       await accounts.addSecondFactor(account.email);
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
       await signIn(page, account, `/households/${id}`);
-      await page.goto(`/households/${id}/tasks`);
+      await page.goto(`/households/${id}/tasks/new`);
       // Spaces get past the browser's check, not the server's (CODE-12).
       await adding(page).getByLabel('What needs doing').fill('   ');
       await adding(page).getByLabel('How long it takes, in minutes').fill('45');
@@ -84,12 +106,130 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(adding(page).getByLabel('How long it takes, in minutes')).toHaveValue('45');
       await expect(adding(page).getByLabel('How often')).toHaveValue('monthly');
       await expect(adding(page).getByRole('radio', lapse)).toBeChecked();
-      await expect(page.getByText('There are no tasks yet.')).toBeVisible();
       if (javaScriptEnabled) await expectAccessible(page, 'name refused');
 
       // The problem leads to its field.
       await summary.getByRole('link').click();
       await expect(name).toBeFocused();
+    });
+
+    test('a list of 15 tasks can be searched, and a shorter one can’t (ADR-0049 §4)', async ({
+      page,
+      accounts,
+      account,
+    }) => {
+      await accounts.addSecondFactor(account.email);
+      const id = await accounts.addHousehold(account.email, 'Ash Lane');
+      const names = Array.from({ length: 12 }, (_, i) => `Chore ${String(i + 1)}`);
+      await accounts.addTasks(account.email, id, ...names, 'Clean the oven', 'Dust');
+      await signIn(page, account, `/households/${id}`);
+      await page.goto(`/households/${id}/tasks`);
+      const field = page.getByRole('searchbox', { name: 'Search the tasks' });
+      const found = page.getByRole('status');
+      await expect(rows(page)).toHaveCount(14);
+      await expect(field).toHaveCount(0);
+
+      // One-off tasks count too.
+      await page.goto(`/households/${id}/tasks/one-off/new`);
+      await adding(page).getByLabel('What needs doing').fill('Fix the oven door');
+      await adding(page).getByLabel('How long it takes, in minutes').fill('30');
+      await adding(page).getByRole('button', { name: 'Add' }).click();
+      await expect(found).toHaveText(/Fix the oven door/);
+      await page.goto(`/households/${id}/tasks`);
+      await expect(found).toHaveText('15 tasks.');
+
+      // Whatever the capitals and accents, in both lists.
+      await field.fill('ÓVEN');
+      if (javaScriptEnabled) {
+        // While typing already.
+        await expect(found).toHaveText('2 of the 15 tasks match “ÓVEN”.');
+        await expect(page).toHaveURL(`/households/${id}/tasks`);
+      }
+      await field.press('Enter');
+      await expect(page).toHaveURL(/\/tasks\?search=[^#]+#found$/);
+      await expect(found).toHaveText('2 of the 15 tasks match “ÓVEN”.');
+      await expect(found).toBeFocused();
+      await expect(field).toHaveValue('ÓVEN');
+      await expect(rows(page)).toHaveText([/Clean the oven/]);
+      await expect(page.getByRole('link', { name: 'Fix the oven door' })).toBeVisible();
+      if (javaScriptEnabled) await expectAccessible(page, 'searched');
+
+      // It is still there on the way back from a task.
+      await page.getByRole('link', { name: 'Clean the oven' }).click();
+      await expect(page).toHaveURL(/\/tasks\/[0-9a-f-]{36}$/);
+      await page.goBack();
+      await expect(field).toHaveValue('ÓVEN');
+      await expect(rows(page)).toHaveCount(1);
+
+      await field.fill('trombone');
+      await field.press('Enter');
+      await expect(found).toHaveText('No task in this list matches “trombone”.');
+      await expect(page.getByRole('table')).toHaveCount(0);
+      if (javaScriptEnabled) await expectAccessible(page, 'nothing found');
+    });
+
+    test('who can’t change a task opens it in the list for the rest of its details (ADR-0049 §4)', async ({
+      page,
+      browser,
+      accounts,
+      account,
+    }, testInfo) => {
+      await accounts.addSecondFactor(account.email);
+      const id = await accounts.addHousehold(account.email, 'Ash Lane');
+      const alex = { email: `${testInfo.testId}-alex@example.org`, password: account.password };
+      await accounts.add(alex);
+      await accounts.addMember(alex.email, id, 'Alex');
+      await signIn(page, account, `/households/${id}`);
+      await page.goto(`/households/${id}/tasks/new`);
+      await adding(page).getByLabel('What needs doing').fill('Put the bins out');
+      await adding(page).getByLabel('How long it takes, in minutes').fill('5');
+      await adding(page).getByRole('radio', lapse).check();
+      await adding(page).getByRole('radio', { name: 'At set times' }).check();
+      await page.getByRole('button', { name: 'Add task' }).click();
+      await expect(page.getByRole('status')).toHaveText('Put the bins out is added.');
+      await adding(page).getByLabel('What needs doing').fill('Bring the bins in');
+      await adding(page).getByLabel('How long it takes, in minutes').fill('5');
+      await adding(page).getByLabel('How often').selectOption('Same dates as another task');
+      await adding(page)
+        .getByLabel('Same dates as', { exact: true })
+        .selectOption('Put the bins out');
+      await page.getByRole('button', { name: 'Add task' }).click();
+      await expect(page.getByRole('status')).toHaveText('Bring the bins in is added.');
+      await page.goto(`/households/${id}/tasks`);
+      await page.getByRole('link', { name: 'Put the bins out' }).click();
+      await openSetting(page, 'Who does it');
+      await page
+        .getByLabel('Whoever does it also does the next')
+        .selectOption({ label: 'Bring the bins in' });
+      await page.getByRole('button', { name: 'Save the task' }).click();
+      await expect(page.getByRole('status')).toHaveText('The task is saved.');
+
+      const theirs = await deviceOf(browser, 'alex', { javaScriptEnabled });
+      try {
+        const other = await theirs.newPage();
+        await signIn(other, alex, `/households/${id}`);
+        await other.goto(`/households/${id}/tasks`);
+        await expect(other.getByRole('table')).toHaveCount(0);
+        const bins = other
+          .getByRole('list', { name: 'Tasks' })
+          .getByRole('listitem')
+          .filter({ hasText: /^\s*Put the bins out/ });
+        await expect(bins.getByRole('link')).toHaveCount(0);
+        await expect(bins.getByText('If not done')).toBeHidden();
+        await bins.locator('summary').click();
+        await expect(bins).toContainText(/If not done\s*It’s dropped: the moment has passed/);
+        await expect(bins).toContainText(
+          /Set times\s*From the day itself at 08:00 to the day itself at 20:00/,
+        );
+        await expect(bins).toContainText(/Same dates as\s*Bring the bins in/);
+        await expect(bins).toContainText(/Same person also does\s*Bring the bins in/);
+        await expect(bins.getByText('If not done')).toBeVisible();
+        // Its row says that already.
+        await expect(bins.getByRole('term').filter({ hasText: 'How' })).toHaveCount(0);
+        if (javaScriptEnabled) await expectAccessible(other, 'a task opened in the list');
+      } finally {
+        await theirs.close();
+      }
     });
   });
 }
@@ -102,7 +242,7 @@ test('a head adds a task counted from when it was last done, which shows how due
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   await signIn(page, account, `/households/${id}`);
-  await page.goto(`/households/${id}/tasks`);
+  await page.goto(`/households/${id}/tasks/new`);
   const onMiss = adding(page).getByRole('group', { name: 'If it isn’t done in time' });
   const every = adding(page).getByRole('group', { name: 'Due again after' });
   // On a frequency, only what happens if it isn't done applies; counted, only the interval.
@@ -124,20 +264,21 @@ test('a head adds a task counted from when it was last done, which shows how due
   await page.getByRole('button', { name: 'Add task' }).click();
 
   await expect(page.getByRole('status')).toHaveText('Clean the oven is added.');
-  const listed = page.getByRole('list', { name: 'Tasks' }).getByRole('listitem');
-  await expect(listed).toHaveText([
-    /^\s*Clean the oven\s*How often\s*About every 6 weeks, counted from when it was last done\s*How due\s*Due today\s*How long\s*40 minutes\s*If not done\s*It moves on to the next week\s*Edit\s*$/,
-  ]);
-  // Never done and due from today: the bar is full, and says so in words too (UI-9).
-  await expect(listed.getByRole('meter', { name: 'How due' })).toHaveAttribute('value', '1');
   // The form starts over on a frequency.
   await expect(adding(page).getByLabel('How often')).toHaveValue('weekly');
   await expect(onMiss).toBeVisible();
   await expect(every).toBeHidden();
   await expectAccessible(page, 'counted task added');
+
+  // Never done and due from today, in words (ADR-0049 §4).
+  await page.goto(`/households/${id}/tasks`);
+  await expect(rows(page)).toHaveText([
+    /^\s*Clean the oven\s*About every 6 weeks\s*·\s*40 minutes\s*Due today\s*$/,
+  ]);
+  await expectAccessible(page, 'how due');
 });
 
-test('a head adds a task at set times, which the list shows in words (ADR-0004 §4)', async ({
+test('a head adds a task at set times, which its page shows (ADR-0004 §4)', async ({
   page,
   accounts,
   account,
@@ -145,7 +286,7 @@ test('a head adds a task at set times, which the list shows in words (ADR-0004 �
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   await signIn(page, account, `/households/${id}`);
-  await page.goto(`/households/${id}/tasks`);
+  await page.goto(`/households/${id}/tasks/new`);
   const form = adding(page);
   const times = form.getByRole('group', { name: 'Set times' });
   // Any time that week, until set times are chosen.
@@ -164,12 +305,44 @@ test('a head adds a task at set times, which the list shows in words (ADR-0004 �
   await page.getByRole('button', { name: 'Add task' }).click();
 
   await expect(form.getByRole('status')).toHaveText('Put the bins out is added.');
-  await expect(page.getByRole('list', { name: 'Tasks' }).getByRole('listitem')).toContainText(
-    'Set times From the day before at 18:00 to the day itself at 07:00',
-  );
   // The form starts over, on any time that week.
   await expect(form.getByRole('radio', { name: 'Any time that week' })).toBeChecked();
   await expect(times).toBeHidden();
+  await page.goto(`/households/${id}/tasks`);
+  await page.getByRole('link', { name: 'Put the bins out' }).click();
+  await openSetting(page, 'When it’s done');
+  await expect(times.getByLabel('Starts on')).toHaveValue('-1');
+  await expect(times.getByLabel('From')).toHaveValue('18:00');
+  await expect(times.getByLabel('Until')).toHaveValue('07:00');
+});
+
+test('on a phone, what became of a form is in view, also the next time (UI-12)', async ({
+  page,
+  accounts,
+  account,
+}) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await signIn(page, account, `/households/${id}`);
+  await page.setViewportSize({ width: 390, height: 600 });
+  await page.goto(`/households/${id}/tasks/new`);
+  const said = page.getByRole('status');
+  const add = page.getByRole('button', { name: 'Add task' });
+  for (const name of ['Dust', 'Vacuum']) {
+    await adding(page).getByLabel('What needs doing').fill(name);
+    await adding(page).getByLabel('How long it takes, in minutes').fill('20');
+    await add.scrollIntoViewIfNeeded();
+    await expect(said).not.toBeInViewport();
+    await add.click();
+    await expect(said).toHaveText(`${name} is added.`);
+    await expect(said).toBeFocused();
+    await expect(said).toBeInViewport({ ratio: 1 });
+  }
+
+  // A page that was just loaded says it without taking the focus.
+  await page.goto(`/households/${id}/tasks?task=removed`);
+  await expect(said).toHaveText('The task is removed.');
+  await expect(said).not.toBeFocused();
 });
 
 test('names every field the server refuses, in the form’s order', async ({
@@ -180,7 +353,7 @@ test('names every field the server refuses, in the form’s order', async ({
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   await signIn(page, account, `/households/${id}`);
-  await page.goto(`/households/${id}/tasks`);
+  await page.goto(`/households/${id}/tasks/new`);
   // The browser's own checks come first (UI-2); the server's are what a browser without them sees.
   await adding(page)
     .locator('form')
@@ -230,11 +403,18 @@ test('adding tasks waits for a second factor (ADR-0010 §3)', async ({
   await signIn(page, account, `/households/${id}`);
   await page.goto(`/households/${id}/tasks`);
   await expect(page.getByText('There are no tasks yet.')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Add a task' })).toHaveCount(0);
+  // With only one-off tasks to add, the button leads straight there.
+  await expect(page.getByText('Add', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Add a one-off task' })).toHaveAttribute(
+    'href',
+    `/households/${id}/tasks/one-off/new`,
+  );
   await expectAccessible(page);
+  expect((await page.goto(`/households/${id}/tasks/new`))?.status()).toBe(403);
   await accounts.addSecondFactor(account.email);
-  await page.reload();
-  await expect(page.getByRole('heading', { name: 'Add a task' })).toBeVisible();
+  await page.goto(`/households/${id}/tasks`);
+  await page.getByText('Add', { exact: true }).click();
+  await expect(page.getByRole('link', { name: 'A task of your own' })).toBeVisible();
 });
 
 test('a household’s tasks are not found for anyone outside it', async ({

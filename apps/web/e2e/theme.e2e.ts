@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, expectAccessible, signIn, signOut, test } from './fixtures';
+import { expect, expectAccessible, openRow, signIn, signOut, test } from './fixtures';
 
 // Someone chooses light or dark themselves on the account page, whatever their device says (ADR-0011
 // §3). The page comes from the server in it, so it never shows the other one first.
@@ -11,6 +11,7 @@ const bars = { light: '#f2f7f9', dark: '#0b141a' };
 const choice = (page: Page) =>
   page.getByRole('group', { name: 'How the app looks on this device' });
 const choose = async (page: Page, name: string) => {
+  await openRow(page, 'Light or dark');
   await choice(page).getByRole('radio', { name }).check();
   await page.getByRole('button', { name: 'Save how it looks' }).click();
   await expect(page.getByText('How the app looks is saved.')).toBeVisible();
@@ -54,6 +55,7 @@ for (const javaScriptEnabled of [true, false]) {
       await page.emulateMedia({ colorScheme: 'light' });
       await signIn(page, account, '/');
       await page.goto('/account');
+      await openRow(page, 'Light or dark');
       await expect(
         choice(page).getByRole('radio', { name: 'As set on this device' }),
       ).toBeChecked();

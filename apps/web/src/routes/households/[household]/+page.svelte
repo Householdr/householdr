@@ -1,23 +1,33 @@
 <script lang="ts">
-  import type { SubmitFunction } from '$app/forms';
   import { resolve } from '$app/paths';
+  import Add from '#lib/components/Add.svelte';
   import Card from '#lib/components/Card.svelte';
-  import ErrorSummary from '#lib/components/ErrorSummary.svelte';
-  import FieldProblem from '#lib/components/FieldProblem.svelte';
-  import InvitationLink from '#lib/components/InvitationLink.svelte';
-  import PassItOn from '#lib/components/PassItOn.svelte';
+  import PageHeader from '#lib/components/PageHeader.svelte';
+  import Row from '#lib/components/Row.svelte';
   import SetupContinue from '#lib/components/SetupContinue.svelte';
   import SetupStep from '#lib/components/SetupStep.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
-  import { Input } from '#lib/components/ui/input/index.js';
-  import { Label } from '#lib/components/ui/label/index.js';
   import { enhance } from '#lib/enhance.js';
   import { useHeadProposals } from '#lib/hooks/use-head-proposals.svelte.js';
+  import airplaneTilt from '#lib/icons/airplane-tilt.js';
+  import barbell from '#lib/icons/barbell.js';
+  import bell from '#lib/icons/bell.js';
+  import calendarCheck from '#lib/icons/calendar-check.js';
+  import chartPieSlice from '#lib/icons/chart-pie-slice.js';
+  import checkCircle from '#lib/icons/check-circle.js';
+  import clockCounterClockwise from '#lib/icons/clock-counter-clockwise.js';
+  import crown from '#lib/icons/crown.js';
+  import gear from '#lib/icons/gear.js';
+  import listChecks from '#lib/icons/list-checks.js';
+  import scales from '#lib/icons/scales.js';
+  import signOut from '#lib/icons/sign-out.js';
+  import sparkle from '#lib/icons/sparkle.js';
+  import student from '#lib/icons/student.js';
+  import user from '#lib/icons/user.js';
+  import usersThree from '#lib/icons/users-three.js';
   import { dayAndTime, weekDay } from '#lib/intl.js';
-  import { memberLink } from '#lib/invitation-words.js';
+  import { memberRow } from '#lib/member-detail.js';
   import { m } from '#lib/paraglide/messages.js';
-  import { getLocale } from '#lib/paraglide/runtime.js';
-  import type { NewChildProblem, Role } from '@householdr/application';
   import { setupStepCount } from '@householdr/domain';
   import type { PageProps } from './$types';
 
@@ -38,33 +48,33 @@
     });
   });
 
-  /** The name of the member `id`, for the messages about their invitation. */
-  const nameOf = (id: string) => data.members.find((member) => member.id === id)?.name ?? '';
-
-  /** That it was just restored, or what the last change to an invitation did, for the status (UI-12). */
-  const invitationStatus = $derived.by(() => {
-    if (data.restored && !form) return m['household.restored']();
-    if (data.removed && !form) return m['household.removed']();
-    if (data.deleted && !form) return m['delete-former.deleted']();
-    if (data.unlinked && !form) return m['household.unlinked']();
-    if (data.linked && !form) return m['household.linked']();
-    if (form?.revoked) return m['household.revoked']({ name: nameOf(form.revoked) });
-    if (form?.notInvited === 'later') return m['household.invite-later']();
-    if (form?.notInvited) return m['household.not-invitable']();
-    return '';
+  /** That it was just restored, or that someone was removed or deleted, for the status (UI-12). */
+  const membersStatus = $derived.by(() => {
+    if (form) return '';
+    if (data.restored) return m['household.restored']();
+    if (data.removed) return m['household.removed']();
+    return data.deleted ? m['delete-former.deleted']() : '';
   });
 
-  // After a refusal the page loads again, as without JavaScript (CODE-13): the member may have joined
-  // in the meantime.
-  const invite: SubmitFunction =
-    () =>
-    ({ update }) =>
-      update({ refreshAll: true });
-
-  const proposals = useHeadProposals(
-    () => ({ ...data, form }),
-    (id) => nameOf(id),
+  /** Whom a head can add, each on a page of its own (ADR-0049 §1). */
+  const choices = $derived(
+    data.mayAddMembers
+      ? [
+          {
+            href: resolve('/households/[household]/members/new/adult', params),
+            text: m['household.add-choice-adult'](),
+            icon: user,
+          },
+          {
+            href: resolve('/households/[household]/members/new/child', params),
+            text: m['household.add-choice-child'](),
+            icon: student,
+          },
+        ]
+      : [],
   );
+
+  const proposals = useHeadProposals(() => ({ ...data, form }));
 
   /** What answering the last head's naming did, or why it didn't (ADR-0018 §2, clarification). */
   const headStatus = $derived.by(() => {
@@ -73,51 +83,24 @@
     if (form?.headProblem === 'only-adult') return m['household.named-head-only']();
     return '';
   });
-
-  /** A role in words. */
-  const roles: Record<Role, () => string> = {
-    head: m['household.head'],
-    adult: m['household.adult'],
-    child: m['household.child'],
-  };
-
-  /** Why the server refused the child's profile, in words, next to the field it is about. */
-  const childProblems: Record<NewChildProblem, { field: string; problem: () => string }> = {
-    name: { field: 'child-name', problem: m['household.invalid-name'] },
-    birthDate: { field: 'birth-date', problem: m['household.invalid-birth-date'] },
-    adult: { field: 'birth-date', problem: m['household.child-is-adult'] },
-    consent: { field: 'consent', problem: m['household.invalid-consent'] },
-  };
-  const refusedChild = $derived(
-    (form?.child?.problems ?? []).map((problem) => ({
-      id: childProblems[problem].field,
-      problem: childProblems[problem].problem(),
-    })),
-  );
-  const childProblemOf = (field: string) => refusedChild.find(({ id }) => id === field)?.problem;
-
-  /** A field's own attributes for its problem, if the server refused it (UI-10). */
-  const childProblemAttributes = (field: string) =>
-    childProblemOf(field) === undefined
-      ? {}
-      : { 'aria-invalid': true, 'aria-describedby': `${field}-problem` };
 </script>
 
 <svelte:head>
   <title>{m['household.page-title']({ name: data.name })}</title>
 </svelte:head>
 
-<main class="mx-auto flex w-full max-w-lg flex-col gap-6 px-4 py-12">
-  <h1 class="text-2xl font-semibold wrap-break-word">{data.name}</h1>
+<main class="page">
+  <PageHeader title={data.name}>
+    {#snippet actions()}<Add {choices} variant={data.setup ? 'outline' : 'default'} />{/snippet}
+  </PageHeader>
 
   {#if data.mayChangeChild}
-    <!-- What children who share a device do every day (ADR-0010 §7, clarification). -->
-    <a
-      href={resolve('/change-child')}
-      class="flex min-h-11 items-center self-start underline underline-offset-4"
-    >
-      {m['change-child.title']()}
-    </a>
+    <!-- What children who share a device do every day (ADR-0010 §7, clarification; ADR-0049 §8). -->
+    <Card>
+      <ul class="rows">
+        <Row href={resolve('/change-child')} text={m['change-child.title']()} icon={usersThree} />
+      </ul>
+    </Card>
   {/if}
 
   <p role="status" class="wrap-break-word empty:hidden">{started}</p>
@@ -133,11 +116,17 @@
         {data.namedHead.mayDecline ? m['household.named-head']() : m['household.named-head-only']()}
       </p>
       <form method="POST" action="?/answerHeadRole" use:enhance class="flex flex-col gap-3">
-        <Button type="submit" name="answer" value="take on" class="w-full">
+        <Button type="submit" name="answer" value="take on" class="wide-on-phone">
           {m['household.take-on']()}
         </Button>
         {#if data.namedHead.mayDecline}
-          <Button type="submit" name="answer" value="decline" variant="outline" class="w-full">
+          <Button
+            type="submit"
+            name="answer"
+            value="decline"
+            variant="outline"
+            class="wide-on-phone"
+          >
             {m['household.decline-head']()}
           </Button>
         {/if}
@@ -178,11 +167,11 @@
         <!-- Which question this page asks: another one since isn't answered by it. -->
         <input type="hidden" name="proposal" value={asked.proposal} />
         {#if !asked.needsTwoFactors}
-          <Button type="submit" name="answer" value="accept" class="w-full">
+          <Button type="submit" name="answer" value="accept" class="wide-on-phone">
             {m['household.accept-head']()}
           </Button>
         {/if}
-        <Button type="submit" name="answer" value="decline" variant="outline" class="w-full">
+        <Button type="submit" name="answer" value="decline" variant="outline" class="wide-on-phone">
           {m['household.decline-head']()}
         </Button>
       </form>
@@ -236,7 +225,10 @@
     <Card as="section" aria-labelledby="first-round">
       <h2 id="first-round" class="text-lg font-semibold">{m['comparisons.title']()}</h2>
       <p>{m['first-round.offer']()}</p>
-      <Button href={resolve('/households/[household]/comparisons/first', params)} class="w-full">
+      <Button
+        href={resolve('/households/[household]/comparisons/first', params)}
+        class="wide-on-phone"
+      >
         {m['first-round.start']()}
       </Button>
       <form
@@ -244,7 +236,9 @@
         action="{resolve('/households/[household]/comparisons/first', params)}?/skip"
         use:enhance
       >
-        <Button type="submit" variant="outline" class="w-full">{m['first-round.skip']()}</Button>
+        <Button type="submit" variant="outline" class="wide-on-phone">
+          {m['first-round.skip']()}
+        </Button>
       </form>
     </Card>
   {/if}
@@ -262,7 +256,7 @@
         <Button
           href={resolve('/households/[household]/setup', params)}
           data-sveltekit-reload
-          class="w-full"
+          class="wide-on-phone"
         >
           {m['setup.resume']()}
         </Button>
@@ -278,7 +272,7 @@
       <Button
         href={resolve('/households/[household]/tasks/catalogue', params)}
         variant="outline"
-        class="w-full"
+        class="wide-on-phone"
       >
         {m['household.tasks-link']()}
       </Button>
@@ -291,7 +285,7 @@
     <Card as="section" aria-labelledby="start">
       <h2 id="start" class="text-lg font-semibold">{m['household.start-title']()}</h2>
       <p>{data.alone ? m['household.start-intro-alone']() : m['household.start-intro']()}</p>
-      <Button href={resolve('/households/[household]/start', params)} class="w-full">
+      <Button href={resolve('/households/[household]/start', params)} class="wide-on-phone">
         {m['household.start']()}
       </Button>
     </Card>
@@ -301,138 +295,29 @@
     <h2 id="members" class="text-lg font-semibold">
       {m['household.members']()}
     </h2>
-    <p role="status" class="wrap-break-word empty:hidden">{invitationStatus}</p>
+    <p role="status" class="wrap-break-word empty:hidden">{membersStatus}</p>
     <ul aria-labelledby="members" class="rows">
       {#each data.members as member (member.id)}
-        <li class="flex flex-col gap-3 p-4">
-          <div class="flex flex-col gap-1">
-            <span class="font-medium wrap-break-word">
-              {member.id === data.you ? m['household.you']({ name: member.name }) : member.name}
-            </span>
-            <span class="text-sm text-muted-foreground">{roles[member.role]()}</span>
-            {#if member.account}
-              <!-- Who accepted the invitation, which heads see (ADR-0010 §5). -->
-              <span class="text-sm wrap-break-word text-muted-foreground">
-                {m['household.joined-as']({
-                  name: member.account.name,
-                  email: member.account.email,
-                })}
-              </span>
-            {/if}
-          </div>
-
-          {#if member.correctable}
-            <a
-              href={resolve('/households/[household]/members/[member]', {
-                household: params.household,
-                member: member.id,
-              })}
-              class="flex min-h-11 items-center self-start underline underline-offset-4"
-            >
-              {member.id === data.you
-                ? m['household.correct-own']()
-                : m['household.correct']({ name: member.name })}
-            </a>
-          {/if}
-
-          <!-- A child without an account plays on this device; heads see only that they did
-               (ADR-0007 §4). -->
-          {#if member.firstRound?.done}
-            <p class="text-sm">{m['first-round.child-done']()}</p>
-          {:else if member.firstRound}
-            <a
-              href={resolve('/households/[household]/members/[member]/comparisons', {
-                household: params.household,
-                member: member.id,
-              })}
-              class="flex min-h-11 items-center self-start underline underline-offset-4"
-            >
-              {m['first-round.child-start']({ name: member.name })}
-            </a>
-          {/if}
-
-          {#if member.proposable}
-            <a
-              href={resolve('/households/[household]/members/[member]/propose', {
-                household: params.household,
-                member: member.id,
-              })}
-              class="flex min-h-11 items-center self-start underline underline-offset-4"
-            >
-              {m['household.propose-head']({ name: member.name })}
-            </a>
-          {/if}
-
-          {#if member.headProposal}
-            <p class="text-sm">{m['household.head-proposed']()}</p>
-            {#if member.headProposal.stepsDown}
-              <p class="text-sm">{m['household.head-proposed-steps-down']()}</p>
-            {/if}
-            <form method="POST" action="?/withdrawHeadProposal" use:enhance>
-              <input type="hidden" name="proposal" value={member.headProposal.id} />
-              <input type="hidden" name="member" value={member.id} />
-              <Button type="submit" variant="outline">
-                {m['household.withdraw-head']({ name: member.name })}
-              </Button>
-            </form>
-          {/if}
-
-          {#if member.unlinkable}
-            <a
-              href={resolve('/households/[household]/members/[member]/account', {
-                household: params.household,
-                member: member.id,
-              })}
-              class="flex min-h-11 items-center self-start underline underline-offset-4"
-            >
-              {m['household.account']({ name: member.name })}
-            </a>
-          {/if}
-
-          {#if member.removable}
-            <a
-              href={resolve('/households/[household]/members/[member]/remove', {
-                household: params.household,
-                member: member.id,
-              })}
-              class="flex min-h-11 items-center self-start underline underline-offset-4"
-            >
-              {m['household.remove']({ name: member.name })}
-            </a>
-          {/if}
-
-          {#if member.invitable}
-            {#if form?.link && form.invited === member.id}
-              <InvitationLink
-                link={form.link}
-                qr={form.qr}
-                words={memberLink({ name: member.name, household: data.name })}
-              />
-            {:else if member.invitationDaysLeft !== null}
-              <p class="text-sm">
-                {m['household.link-out']({ count: member.invitationDaysLeft })}
-              </p>
-            {/if}
-            <div class="flex flex-wrap gap-2">
-              <form method="POST" action="?/invite" use:enhance={invite}>
-                <input type="hidden" name="member" value={member.id} />
-                <Button type="submit" variant="outline">
-                  {member.invitationDaysLeft === null
-                    ? m['household.invite']({ name: member.name })
-                    : m['household.new-link']({ name: member.name })}
-                </Button>
-              </form>
-              {#if member.invitationDaysLeft !== null}
-                <form method="POST" action="?/revokeInvitation" use:enhance>
-                  <input type="hidden" name="member" value={member.id} />
-                  <Button type="submit" variant="ghost">
-                    {m['household.revoke']({ name: member.name })}
-                  </Button>
-                </form>
-              {/if}
-            </div>
-          {/if}
-        </li>
+        {@const page = resolve('/households/[household]/members/[member]', {
+          household: params.household,
+          member: member.id,
+        })}
+        {@const { name } = member}
+        {#snippet invite()}
+          <!-- The link shows on the member's page, so the browser goes there by itself. -->
+          <form method="POST" action="{page}?/invite">
+            <Button type="submit" variant="outline" aria-label={m['household.invite']({ name })}>
+              {m['member.invite']()}
+            </Button>
+          </form>
+        {/snippet}
+        <Row
+          href={member.openable ? page : undefined}
+          text={member.id === data.you ? m['household.you']({ name }) : name}
+          detail={memberRow(member)}
+          person={{ name, own: member.id === data.you }}
+          beside={member.invitable && member.invitationDaysLeft === null ? invite : undefined}
+        />
       {/each}
     </ul>
   </Card>
@@ -444,272 +329,126 @@
       <ul aria-labelledby="former" class="rows">
         <!-- One without a name has no id either. -->
         {#each data.former as member, place (member.id ?? place)}
-          <li class="flex flex-col gap-1 p-4">
-            <span class="font-medium wrap-break-word">
-              {member.name ?? m['balances.former-member']()}
-            </span>
-            {#if member.deletes !== null}
-              <a
-                href={resolve('/households/[household]/members/[member]/delete', {
-                  household: params.household,
-                  member: member.deletes,
-                })}
-                class="flex min-h-11 items-center self-start underline underline-offset-4"
-              >
-                {m['delete-former.title']()}
-              </a>
-            {/if}
-          </li>
+          <Row text={member.name ?? m['balances.former-member']()}>
+            {#snippet beside()}
+              {#if member.deletes !== null}
+                <Button
+                  href={resolve('/households/[household]/members/[member]/delete', {
+                    household: params.household,
+                    member: member.deletes,
+                  })}
+                  variant="outline"
+                  aria-label={data.former.length > 1
+                    ? m['delete-former.one-of']({ place: place + 1, count: data.former.length })
+                    : undefined}
+                >
+                  {m['delete-former.title']()}
+                </Button>
+              {/if}
+            {/snippet}
+          </Row>
         {/each}
       </ul>
     </Card>
   {/if}
 
-  {#if data.mayAddMembers}
-    <Card as="section" aria-labelledby="add-adult">
-      <h2 id="add-adult" class="text-lg font-semibold">{m['household.add-adult']()}</h2>
-      <p>{m['household.add-adult-intro']()}</p>
-
-      <!-- A new summary for every attempt, so it takes the focus again. -->
-      {#key form}
-        {#if form?.invalid}
-          <ErrorSummary
-            heading={m['household.add-failed']()}
-            message={m['household.invalid-name']()}
+  <Card as="nav" aria-label={m['household.more']()}>
+    <!-- Opening What's new is what makes its entries seen, so while some aren't, nothing here is loaded
+         ahead (ADR-0032). -->
+    <ul class="rows" data-sveltekit-preload-data={data.whatsNew === 'unread' ? 'off' : undefined}>
+      <!-- In the menu, on the pages that have one. -->
+      {#if !data.menu}
+        <Row
+          href={resolve('/households/[household]/plan', params)}
+          text={m['plan.title']()}
+          icon={calendarCheck}
+        />
+        {#if !data.alone}
+          <Row
+            href={resolve('/households/[household]/balances', params)}
+            text={m['household.balances']()}
+            icon={scales}
           />
         {/if}
-      {/key}
-
-      <!-- Whoever is added is told by the head, not by us (ADR-0012 §9). -->
-      <p role="status" class="wrap-break-word empty:hidden">
-        {form?.added ? m['household.added']({ name: form.added }) : ''}
-      </p>
-      {#if form?.added}
-        <PassItOn href={data.privacy} name={form.added} />
+        <Row
+          href={resolve('/households/[household]/tasks', params)}
+          text={m['tasks.title']()}
+          icon={listChecks}
+        />
       {/if}
+      <Row
+        href={resolve('/households/[household]/notifications', params)}
+        text={m['household.notifications']()}
+        icon={bell}
+      />
+      <!-- Only for a household with a child that has started: nothing is done before (ADR-0006 §4). -->
+      {#if data.mayApprove}
+        <Row
+          href={resolve('/households/[household]/approvals', params)}
+          text={m['approvals.title']()}
+          icon={checkCircle}
+        />
+      {/if}
+      <Row
+        href={resolve('/households/[household]/availability', params)}
+        text={data.alone ? m['availability.title-alone']() : m['availability.title']()}
+        icon={airplaneTilt}
+      />
+      <!-- Only about dividing (ADR-0036 §2). -->
+      {#if !data.alone}
+        <Row
+          href={resolve('/households/[household]/shares', params)}
+          text={m['household.shares']()}
+          icon={chartPieSlice}
+        />
+        <Row
+          href={resolve('/households/[household]/comparisons', params)}
+          text={m['comparisons.title']()}
+          icon={barbell}
+        />
+      {/if}
+      <Row
+        href={resolve('/households/[household]/activity', params)}
+        text={m['household.activity']()}
+        icon={clockCounterClockwise}
+      />
+      {#if data.mayChangeSettings}
+        <Row
+          href={resolve('/households/[household]/settings', params)}
+          text={m['household.settings']()}
+          icon={gear}
+        />
+      {/if}
+      {#if data.whatsNew}
+        <Row
+          href={resolve('/whats-new')}
+          text={m['whats-new.title']()}
+          detail={data.whatsNew === 'unread' ? m['whats-new.unread']() : undefined}
+          icon={sparkle}
+        />
+      {/if}
+    </ul>
+  </Card>
 
-      <form method="POST" action="?/addAdult" use:enhance class="flex flex-col gap-4">
-        <div class="flex flex-col gap-2">
-          <Label for="name">{m['household.name']()}</Label>
-          <Input
-            id="name"
-            name="name"
-            autocomplete="off"
-            required
-            maxlength={100}
-            aria-invalid={form?.invalid ? 'true' : undefined}
-            value={form?.name ?? ''}
-          />
-        </div>
-        <Button type="submit" class="w-full">{m['household.add']()}</Button>
-      </form>
-    </Card>
-
-    <Card as="section" aria-labelledby="add-child">
-      <h2 id="add-child" class="text-lg font-semibold">{m['household.add-child']()}</h2>
-      <!-- Only someone with parental responsibility adds a child (ADR-0007 §2, ADR-0039 §2). -->
-      <p>{m['household.add-child-intro']()}</p>
-
-      {#key form}
-        {#if form?.child}
-          <ErrorSummary
-            heading={m['household.add-failed']()}
-            message={m['household.check']()}
-            fields={refusedChild}
+  <!-- Alone, there is nobody to take over (ADR-0036 §2). -->
+  {#if (data.mayStepDown && !data.alone) || data.mayLeave}
+    <Card>
+      <ul class="rows">
+        {#if data.mayStepDown && !data.alone}
+          <Row
+            href={resolve('/households/[household]/step-down', params)}
+            text={m['household.step-down']()}
+            icon={crown}
           />
         {/if}
-      {/key}
-
-      <p role="status" class="wrap-break-word empty:hidden">
-        {form?.addedChild ? m['household.child-added']({ name: form.addedChild }) : ''}
-      </p>
-      {#if form?.addedChild}
-        <PassItOn href={data.privacy} name={form.addedChild} />
-      {/if}
-
-      <form method="POST" action="?/addChild" use:enhance class="flex flex-col gap-4">
-        <div class="flex flex-col gap-2">
-          <Label for="child-name">{m['household.name']()}</Label>
-          <Input
-            id="child-name"
-            name="name"
-            autocomplete="off"
-            required
-            maxlength={100}
-            value={form?.child?.name ?? ''}
-            {...childProblemAttributes('child-name')}
+        {#if data.mayLeave}
+          <Row
+            href={resolve('/households/[household]/leave', params)}
+            text={m['household.leave']()}
+            icon={signOut}
           />
-          <FieldProblem id="child-name-problem" problem={childProblemOf('child-name')} />
-        </div>
-        <div class="flex flex-col gap-2">
-          <Label for="birth-date">{m['household.birth-date']()}</Label>
-          <Input
-            id="birth-date"
-            name="birthDate"
-            type="date"
-            required
-            value={form?.child?.birthDate ?? ''}
-            {...childProblemAttributes('birth-date')}
-          />
-          <FieldProblem id="birth-date-problem" problem={childProblemOf('birth-date')} />
-        </div>
-        <div class="flex flex-col gap-1">
-          <!-- Never ticked before the head ticks it (PRIN-14); the label around the box makes the
-               whole sentence its target (UI-8). -->
-          <!-- The language of the sentence, which the consent is kept with (ADR-0010 §9). -->
-          <input type="hidden" name="shown-in" value={getLocale()} />
-          <label class="flex min-h-11 items-start gap-3 py-2">
-            <input
-              id="consent"
-              name="consent"
-              type="checkbox"
-              class="mt-0.5 size-5 shrink-0 accent-primary"
-              required
-              checked={form?.child?.consent ?? false}
-              {...childProblemAttributes('consent')}
-            />
-            {m['household.child-consent']()}
-          </label>
-          <FieldProblem id="consent-problem" problem={childProblemOf('consent')} />
-        </div>
-        <Button type="submit" class="w-full">{m['household.add']()}</Button>
-      </form>
+        {/if}
+      </ul>
     </Card>
   {/if}
-
-  <Card as="nav" aria-label={m['household.more']()} class="flex-row flex-wrap gap-x-6 gap-y-2">
-    <!-- In the menu, on the pages that have one. -->
-    {#if !data.menu}
-      <a
-        href={resolve('/households/[household]/plan', params)}
-        class="flex min-h-11 items-center self-start underline underline-offset-4"
-      >
-        {m['plan.title']()}
-      </a>
-      {#if !data.alone}
-        <a
-          href={resolve('/households/[household]/balances', params)}
-          class="flex min-h-11 items-center self-start underline underline-offset-4"
-        >
-          {m['household.balances']()}
-        </a>
-      {/if}
-      <a
-        href={resolve('/households/[household]/tasks', params)}
-        class="flex min-h-11 items-center self-start underline underline-offset-4"
-      >
-        {m['tasks.title']()}
-      </a>
-    {/if}
-    <a
-      href={resolve('/households/[household]/notifications', params)}
-      class="flex min-h-11 items-center self-start underline underline-offset-4"
-    >
-      {m['household.notifications']()}
-    </a>
-    <!-- Only for a household with a child that has started: nothing is done before (ADR-0006 §4). -->
-    {#if data.mayApprove}
-      <a
-        href={resolve('/households/[household]/approvals', params)}
-        class="flex min-h-11 items-center self-start underline underline-offset-4"
-      >
-        {m['approvals.title']()}
-      </a>
-    {/if}
-    {#if data.mayChangeSettings}
-      <a
-        href={resolve('/households/[household]/settings', params)}
-        class="flex min-h-11 items-center self-start underline underline-offset-4"
-      >
-        {m['household.settings']()}
-      </a>
-    {/if}
-    <a
-      href={resolve('/households/[household]/activity', params)}
-      class="flex min-h-11 items-center self-start underline underline-offset-4"
-    >
-      {m['household.activity']()}
-    </a>
-    <!-- Only about dividing (ADR-0036 §2). -->
-    {#if !data.alone}
-      <a
-        href={resolve('/households/[household]/shares', params)}
-        class="flex min-h-11 items-center self-start underline underline-offset-4"
-      >
-        {m['household.shares']()}
-      </a>
-      <a
-        href={resolve('/households/[household]/comparisons', params)}
-        class="flex min-h-11 items-center self-start underline underline-offset-4"
-      >
-        {m['comparisons.title']()}
-      </a>
-    {/if}
-    <a
-      href={resolve('/households/[household]/availability', params)}
-      class="flex min-h-11 items-center self-start underline underline-offset-4"
-    >
-      {data.alone ? m['availability.title-alone']() : m['availability.title']()}
-    </a>
-    <a
-      href={resolve('/account')}
-      class="flex min-h-11 items-center self-start underline underline-offset-4"
-    >
-      {m['account.title']()}
-    </a>
-    <a
-      href={resolve('/security')}
-      class="flex min-h-11 items-center self-start underline underline-offset-4"
-    >
-      {m['security.title']()}
-    </a>
-    <a
-      href={resolve('/notification-settings')}
-      class="flex min-h-11 items-center self-start underline underline-offset-4"
-    >
-      {m['household.notification-settings']()}
-    </a>
-    <a
-      href={resolve('/how-it-works')}
-      class="flex min-h-11 items-center self-start underline underline-offset-4"
-    >
-      {m['how-it-works.link']()}
-    </a>
-    {#if data.whatsNew}
-      <!-- Opening it is what makes its entries seen, so it isn't loaded ahead (ADR-0032). -->
-      <a
-        href={resolve('/whats-new')}
-        data-sveltekit-preload-data="off"
-        class="flex min-h-11 items-center gap-2 self-start"
-      >
-        <span class="underline underline-offset-4">{m['whats-new.title']()}</span>
-        {#if data.whatsNew === 'unread'}
-          <span
-            aria-hidden="true"
-            class="inline-block shrink-0 rounded-md bg-primary px-2 py-0.5 text-sm font-medium text-primary-foreground"
-          >
-            {m['whats-new.marker']()}
-          </span>
-          <span class="sr-only">{m['whats-new.unread']()}</span>
-        {/if}
-      </a>
-    {/if}
-    <!-- Alone, there is nobody to take over (ADR-0036 §2). -->
-    {#if data.mayStepDown && !data.alone}
-      <a
-        href={resolve('/households/[household]/step-down', params)}
-        class="flex min-h-11 items-center self-start underline underline-offset-4"
-      >
-        {m['household.step-down']()}
-      </a>
-    {/if}
-    {#if data.mayLeave}
-      <a
-        href={resolve('/households/[household]/leave', params)}
-        class="flex min-h-11 items-center self-start underline underline-offset-4"
-      >
-        {m['household.leave']()}
-      </a>
-    {/if}
-  </Card>
 </main>

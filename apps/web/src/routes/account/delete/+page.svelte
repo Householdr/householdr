@@ -81,7 +81,7 @@
     <div class="flex flex-col">
       <p>{m['account-deletion.left-before']()}</p>
       <a
-        href={resolve('/account#former-title')}
+        href={resolve('/account/former-households')}
         class="flex min-h-11 items-center self-start underline underline-offset-4"
       >
         {m['account-deletion.left-before-link']()}

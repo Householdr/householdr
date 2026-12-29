@@ -1,6 +1,6 @@
 import type { testAccounts, TestAccount } from '@householdr/auth/testing';
 import type { Page } from '@playwright/test';
-import { expect, expectAccessible, lowLinks, signIn, test } from './fixtures';
+import { expect, expectAccessible, lowLinks, openMember, signIn, test } from './fixtures';
 
 // The menu of a household's pages (ADR-0011 §2, clarification).
 
@@ -67,10 +67,16 @@ for (const javaScriptEnabled of [true, false]) {
         await expect(current).toHaveText(name);
         await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
       }
-      // A page that the menu doesn't lead to has it as well, with none of its links marked.
-      await page.goto(`/households/${id}/activity`);
-      await expect(links).toHaveCount(4);
-      await expect(current).toHaveCount(0);
+      // The pages below have it as well, with the item they belong to marked (ADR-0049 §2).
+      for (const [name, path] of [
+        ['Household', '/activity'],
+        ['Tasks', '/tasks/areas'],
+      ] as const) {
+        await page.goto(`/households/${id}${path}`);
+        await expect(links).toHaveCount(4);
+        await expect(current).toHaveCount(0);
+        await expect(menuOn(page).locator('[aria-current="true"]')).toHaveText(name);
+      }
       if (javaScriptEnabled) await expectAccessible(page, 'a page with the menu');
     });
   });
@@ -99,12 +105,17 @@ test('is at the bottom of a phone, beside a wide page, and scrolls with a low on
       const where = `${path} at ${String(size.width)} × ${String(size.height)}`;
       await toStart();
       expect((await boxOf(page)).bottom, where).toBeCloseTo(size.height, 0);
-      expect((await boxOf(page)).height, `${where}: one line`).toBeLessThan(60);
+      expect((await boxOf(page)).height, `${where}: one line`).toBeLessThan(72);
       await toEnd();
       expect((await boxOf(page)).bottom, `${where}, at its end`).toBeCloseTo(size.height, 0);
-      // It covers nothing at the end of the page.
-      const last = await page.getByRole('main').getByRole('link').last().boundingBox();
-      if (!last) throw new Error('No link');
+      // It covers nothing at the end of the page, where something to follow or press may be.
+      const last = await page
+        .getByRole('main')
+        .locator('a, button, input, summary')
+        .filter({ visible: true })
+        .last()
+        .boundingBox();
+      if (!last) throw new Error('Nothing to press');
       expect(last.y + last.height, where).toBeLessThanOrEqual((await boxOf(page)).y);
       await expectAccessible(page, where);
     }
@@ -156,7 +167,7 @@ test('never covers what has the focus, also with text at 200% (UI-7, UI-8)', asy
       const bar = standard === 16 || size.width > 640;
       await expect(menuOn(page), where).toHaveCSS('position', bar ? 'sticky' : 'static');
       if (standard === 16) {
-        expect((await boxOf(page)).height, `${where}: one line`).toBeLessThan(60);
+        expect((await boxOf(page)).height, `${where}: one line`).toBeLessThan(72);
       }
       const covered = [];
       let reached = 0;
@@ -194,10 +205,11 @@ test('other bars at the bottom stay above it', async ({
 }, testInfo) => {
   const { id } = await started(accounts, account, testInfo.testId);
   await signIn(page, account, `/households/${id}`);
+  await page.goto(`/households/${id}/members/new/adult`);
   await page.setViewportSize({ width: 390, height: 844 });
   await context.setOffline(true);
-  await page.getByLabel('Name', { exact: true }).first().fill('Kim');
-  await page.getByRole('button', { name: 'Add', exact: true }).first().click();
+  await page.getByLabel('Name', { exact: true }).fill('Kim');
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
   const said = page.getByText(/^There’s no connection, so this wasn’t sent/);
   await expect(said).toBeInViewport({ ratio: 1 });
   const bar = await said.boundingBox();
@@ -237,6 +249,7 @@ test('isn’t on a page that asks something step by step, nor outside a househol
   await signIn(page, account, '/');
   await page.goto(`/households/${id}`);
   await expect(menuOn(page)).toBeVisible();
+  await openMember(page, 'Mia');
   const handOver = await page
     .getByRole('link', { name: 'Ask Mia which tasks are hard' })
     .getAttribute('href');

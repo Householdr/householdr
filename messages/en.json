@@ -353,6 +353,8 @@
   "household.adult": "Adult",
   "household.child": "Child",
   "household.add-adult": "Add an adult",
+  "household.add-adult-page": "Add an adult · {household} · Householdr",
+  "household.add-choice-adult": "An adult",
   "household.add-adult-intro": "Add the other adults who live here, so they share the chores too. Each of them can join with an account of their own later.",
   "household.name": "Name",
   "household.add": "Add",
@@ -416,6 +418,8 @@
   "household.qr-help": "Or let {name} scan this code with their phone’s camera.",
   "household.qr": "QR code of the invitation link for {name}",
   "household.add-child": "Add a child",
+  "household.add-child-page": "Add a child · {household} · Householdr",
+  "household.add-choice-child": "A child",
   "household.add-child-intro": "Only someone with parental responsibility for a child can add them. If you don’t have it, as a step-parent may not, invite one of the child’s parents to add them instead.",
   "household.birth-date": "Birth date",
   "household.child-consent": "I have parental responsibility for this child, and I want to add a profile for them.",
@@ -428,7 +432,6 @@
   "household.settings": "Settings",
   "household.activity": "Activity",
   "household.notifications": "Notifications",
-  "household.notification-settings": "Notification settings",
   "settings.page-title": "Household settings · Householdr",
   "settings.title": "Household settings",
   "settings.country-hint": "The country sets the age from which a child can have an account of their own.",
@@ -530,7 +533,6 @@
   "shares.overlap-days": "Choose days outside {days}.",
   "tasks.title": "Tasks",
   "tasks.page-title": "Tasks · {household} · Householdr",
-  "tasks.back": "Back to {household}",
   "tasks.none": "There are no tasks yet.",
   "tasks.how-often": "How often",
   "tasks.how-long": "How long",
@@ -543,6 +545,20 @@
   "tasks.monthly": "Every month",
   "tasks.tri-monthly": "Every three months",
   "tasks.yearly": "Every year",
+  "tasks.add-catalogue": "From the catalogue",
+  "tasks.add-own": "A task of your own",
+  "tasks.search-all": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "1 task.",
+        "countPlural=other": "{count} tasks."
+      }
+    }
+  ],
+  "tasks.add-single": "A one-off task",
+  "tasks.add-page-title": "Add a task · {household} · Householdr",
   "tasks.add": "Add a task",
   "tasks.name": "What needs doing",
   "tasks.private-hint": "Leave out health and other private information.",
@@ -600,10 +616,8 @@
   "first-round.stop": "Stop",
   "first-round.give-back": "Now give the device back.",
   "first-round.have-back": "I have the device back",
-  "tasks.edit": "Edit",
   "tasks.removed": "The task is removed.",
-  "task.page-title": "Edit {task} · {household} · Householdr",
-  "task.title": "Edit the task",
+  "task.page-title": "{task} · {household} · Householdr",
   "task.save": "Save the task",
   "task.saved": "The task is saved.",
   "task.saved-for": "The task is saved for {days}.",
@@ -614,7 +628,6 @@
   "task.current": "The task now",
   "task.invalid-start": "Keep the day it already has, or choose one from today up to a year from now.",
   "task.remove": "Remove this task",
-  "task.back": "Back to the tasks",
   "task.remove-page-title": "Remove {task} · {household} · Householdr",
   "task.remove-title": "Remove “{task}”?",
   "task.remove-intro": "It goes from the household’s tasks for good. To have it again, add it as a new task.",
@@ -687,7 +700,6 @@
   "pattern.invalid-start": "Choose a date from two weeks ago to two weeks from now.",
   "pattern.invalid-time": "Enter a time.",
   "pattern.invalid-to": "Enter a time that leaves some time away.",
-  "pattern.back": "Who’s away",
   "pattern.days": "Every week on {days}, from {from} to {to}.",
   "pattern.nights": "Every week on {days}, from {from} to {to} the next day.",
   "pattern.whole-days": "Every week on {days}, all day.",
@@ -711,6 +723,11 @@
   "availability.cant-invalid-day": "Choose today or a later day of this week.",
   "bar.menu": "Menu of {name}",
   "bar.links": "Your account and more",
+  "breadcrumb.title": "Breadcrumb",
+  "cancel": "Cancel",
+  "add.title": "Add",
+  "plan.add-ahead-detail": "From a later week",
+  "plan.add-extra-detail": "A task you did once more than planned",
   "menu.title": "Main menu",
   "menu.household": "Household",
   "plan.title": "Plan",
@@ -777,7 +794,6 @@
   "plan.cause.bound-member-not-eligible": "The person it always goes to can’t do it then.",
   "plan.cause.linked-member-not-eligible": "Whoever had the task it goes with can’t do it then.",
   "plan.cause.unassigned-by-head": "A head took it away from everyone.",
-  "plan.back": "Back to {household}",
   "plan.points": [
     {
       "declarations": ["input count", "local countPlural = count: plural"],
@@ -907,12 +923,11 @@
   "household.balances": "Balances",
   "balances.page-title": "Balances · Householdr",
   "balances.title": "Balances",
-  "balances.intro": "A balance compares what someone did with their fair portion of the household’s work, in points. Positive means ahead of their fair portion, negative means behind.",
+  "balances.intro": "Who did more than their fair portion of the work so far, and who did less, in points.",
   "balances.together": "Together, the balances come to zero.",
-  "balances.evening-out": "The next weeks’ plans even balances out: whoever is behind gets a little more to do, whoever is ahead a little less.",
-  "balances.rate-fast": "This household evens them out fast: within two or three weeks.",
-  "balances.rate-normal": "This household evens them out at a normal pace: over about a month.",
-  "balances.rate-slow": "This household evens them out slowly: over a season.",
+  "balances.rate-fast": "The next weeks’ plans even this out by themselves: within two or three weeks in this household.",
+  "balances.rate-normal": "The next weeks’ plans even this out by themselves: over about a month in this household.",
+  "balances.rate-slow": "The next weeks’ plans even this out by themselves: over a season in this household.",
   "balances.points": [
     {
       "declarations": ["input count", "input points", "local countPlural = count: plural"],
@@ -923,6 +938,8 @@
       }
     }
   ],
+  "balances.ahead": "{points} ahead",
+  "balances.behind": "{points} behind",
   "balances.history": "What changed it",
   "balances.when": "When",
   "balances.change": "Change",
@@ -1356,6 +1373,36 @@
       }
     }
   ],
+  "tasks.about-days": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "About every day",
+        "countPlural=other": "About every {count} days"
+      }
+    }
+  ],
+  "tasks.about-weeks": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "About every week",
+        "countPlural=other": "About every {count} weeks"
+      }
+    }
+  ],
+  "tasks.about-months": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "About every month",
+        "countPlural=other": "About every {count} months"
+      }
+    }
+  ],
   "tasks.how-due": "How due",
   "tasks.due-today": "Due today",
   "tasks.due-in": [
@@ -1484,6 +1531,17 @@
   "tasks.invalid-shared-with": "Choose a task on a schedule whose dates it shares.",
   "task.who": "Who does it",
   "task.who-hint": "Only the heads, each member themselves and a child’s parents in the household see what you set for someone. If you change it for someone, the activity log shows everyone that you did, but not the task or what you set. A change counts from the next plan. “Never theirs” and the minimum age also count straight away, when a task in a plan already made goes to someone else.",
+  "task.when-first": "{when}, first on {day}",
+  "task.first-on": "First on {day}",
+  "task.who-everyone": "Everyone",
+  "task.who-always": "Always {members}",
+  "task.who-age": "from {age} years old",
+  "task.who-younger": "also {members} below that age",
+  "task.who-never": "never {members}",
+  "task.who-next": "then also {task}",
+  "task.burden-average": "Average ({factor})",
+  "task.burden-harder": "Harder than average ({factor})",
+  "task.burden-easier": "Easier than average ({factor})",
   "task.no-reason": "Nobody has to say why.",
   "task.minimum-age": "Minimum age, in years",
   "task.minimum-age-hint": "Leave it empty for any age. Children below it don’t get the task, unless you allow it below.",
@@ -1500,7 +1558,7 @@
   "tasks.invalid-linked-to": "Choose another task of the household that isn’t a one-off, or none.",
   "areas.page-title": "Areas · {household} · Householdr",
   "areas.title": "Areas",
-  "areas.intro": "Areas group the tasks, such as the kitchen or the garden. They don’t change who does what.",
+  "areas.intro": "Areas group the tasks, such as the kitchen or the garden, and don’t change who does what.",
   "areas.intro-alone": "Areas group the tasks, such as the kitchen or the garden.",
   "areas.none": "There are no areas yet.",
   "areas.name": "Name",
@@ -1514,7 +1572,6 @@
   "areas.taken": "Another area already has that name.",
   "areas.taken-by": "That name is taken by {area}.",
   "areas.failed": "Saving the area didn’t work",
-  "areas.back": "Back to the tasks",
   "tasks.areas": "Areas",
   "tasks.area": "Area",
   "tasks.no-area": "No area",
@@ -1523,9 +1580,9 @@
   "tasks.one-off-done": "Done",
   "tasks.one-off-week": "In the week of {day}",
   "tasks.one-off-not-planned": "Not planned. It needs a new day.",
+  "tasks.add-one-off-page-title": "Add a one-off task · {household} · Householdr",
   "tasks.add-one-off": "Add a one-off task",
-  "tasks.add-one-off-intro": "For something that needs doing once, such as fixing a shelf. Everyone in the household can add one.",
-  "tasks.add-one-off-intro-alone": "For something that needs doing once, such as fixing a shelf.",
+  "tasks.add-one-off-intro": "For something that needs doing once, such as fixing a shelf.",
   "tasks.one-off-name-hint": "For example, “Fix the shelf”.",
   "tasks.one-off-date": "When",
   "tasks.one-off-date-hint": "It’s planned in the week of this day.",
@@ -1630,7 +1687,6 @@
   "work.already-done": "That task is done already, by {doers}.",
   "work.not-for": "By the task’s settings, it isn’t for {names}.",
   "ahead.not-next": "That task can’t be marked done ahead any more. The list shows what can be now.",
-  "work.back": "Back to the plan",
   "extra.page-title": "Log extra work · Householdr",
   "extra.title": "Log extra work",
   "extra.intro": "Did you do a task once more than planned? Log it here. It counts this week, for whoever did it, and changes nothing in the plan.",
@@ -1769,11 +1825,30 @@
   "change-email.other-account": "This link is for another account than the one you’re signed in to, so nothing changed. Sign in to that account, then open the link again.",
   "change-email.continue": "Continue to Householdr",
   "change-email.settings": "E-mail address settings",
-  "account.change-email": "Change your e-mail address",
-  "profile.page-title": "Correct {name} · {household} · Householdr",
-  "profile.own-page-title": "Your name in {household} · Householdr",
-  "profile.title": "Correct {name}’s profile",
   "profile.own-title": "Your name in {household}",
+  "member.page-title": "{name} · {household} · Householdr",
+  "member.detail": "{role} · {detail}",
+  "member.no-account": "no account yet",
+  "member.asked-as-head": "asked to become head",
+  "member.link-out": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "invitation works {count} more day",
+        "countPlural=other": "invitation works {count} more days"
+      }
+    }
+  ],
+  "member.invite": "Invite",
+  "member.invitation": "Invitation",
+  "member.profile": "Profile",
+  "member.account": "{name}’s account",
+  "member.account-invitable": "Unlink it, or invite them again",
+  "member.account-unlink": "Unlink it",
+  "member.remove-detail": "What they did stays in the history",
+  "member.delete-detail": "What is on their profile is deleted too",
+  "member.consent-age": "{name} is old enough to agree to an account themselves, so a parent or guardian can’t do that for them. Invite {name}: with that link they make an account of their own.",
   "profile.own-hint": "{household} shows you by this name. Your account’s own name, and your name in other households, stay as they are.",
   "profile.role": "Role",
   "profile.invalid-role": "Choose whether they’re an adult or a child.",
@@ -1789,8 +1864,6 @@
   "profile.logged": "Everyone in the household sees in the activity log that you corrected this profile, not what you changed.",
   "profile.save": "Save",
   "profile.saved": "The changes are saved.",
-  "household.correct": "Correct {name}’s profile",
-  "household.correct-own": "Correct your name",
   "activity.profile-corrected": [
     {
       "declarations": ["input who", "input actor", "input subject"],
@@ -1954,7 +2027,6 @@
   ],
   "catalogue.invalid": "Something in the form isn’t right. Reload the page and try again.",
   "catalogue.back": "Back to the tasks",
-  "tasks.from-catalogue": "Add tasks from the catalogue",
   "tasks.added-from-catalogue": [
     {
       "declarations": ["input count", "local countPlural = count: plural"],
@@ -2051,7 +2123,6 @@
   "calendar.window": "Set times, around each of these days: {window}",
   "calendar.save": "Save the days",
   "calendar.failed": "Saving the days didn’t work",
-  "calendar.back": "Back to the collection days",
   "account-deletion.page-title": "Delete your account · Householdr",
   "account-deletion.title": "Delete your account",
   "account-deletion.failed": "Your account isn’t deleted",
@@ -2153,7 +2224,6 @@
   "approve-device.approved-title": "Device approved",
   "approve-device.approved": "The new device signs in within a few seconds. We’ve also sent you an e-mail about it.",
   "approve-device.child-approved": "The device signs in within a few seconds, and shows the child’s name.",
-  "approve-device.devices": "See all signed-in devices",
   "signed-in.page-title": "You’re signed in · Householdr",
   "signed-in.title": "You’re signed in",
   "signed-in.account": "This device is signed in to the account of {email}.",
@@ -2168,6 +2238,7 @@
   "security.confirmed-device": "Confirmed. For the next 10 minutes, you can approve a device without confirming again.",
   "security.back-to-device": "Back to the new device",
   "security.back-to-account": "Back to your account",
+  "security.back-to-calendar": "Back to your calendar",
   "household.propose-head": "Propose {name} as head",
   "household.head-proposed": "Asked to become head. Waiting for their answer.",
   "household.head-proposed-steps-down": "The head who asked them steps down as head once they accept.",
@@ -2204,7 +2275,7 @@
   "step-down.submit": "Step down",
   "step-down.ask": "Ask them to become head",
   "security.confirm-intro-head": "Asking someone to become head and stepping down as head ask for a sign-in in the last 10 minutes. Confirm it’s you here, then go back to your household.",
-  "security.confirmed-head": "Confirmed. For the next 10 minutes, you can ask someone to become head or step down without confirming again. Go back to your household to do that.",
+  "security.confirmed-head": "Confirmed. For the next 10 minutes, you can ask someone to become head or step down without confirming again. Go back to that page to do that.",
   "notifications.head-proposed": "You were asked to become head of the household.",
   "activity.member-promoted": [
     {
@@ -2220,8 +2291,8 @@
   "setup.title": "Setting up",
   "setup.step": "Step {step} of {count}",
   "setup.back": "Back to the previous step",
-  "setup.members": "Add everyone in the household below, then continue.",
-  "setup.members-alone": "If you live alone, just continue. Otherwise, add everyone in the household below first.",
+  "setup.members": "Add everyone who lives here with Add, then continue.",
+  "setup.members-alone": "If you live alone, just continue. Otherwise, first add everyone who lives here with Add.",
   "setup.reached": "The members below are step 2. You’re at step {step} of {count}.",
   "setup.resume": "Continue setting up",
   "setup.continue": "Continue",
@@ -2231,6 +2302,7 @@
   "setup.optional": "You can leave this step as it is, and change it later.",
   "delete-former.page-title": "Delete a former member’s profile · {household} · Householdr",
   "delete-former.title": "Delete this former member’s profile",
+  "delete-former.one-of": "Delete this former member’s profile ({place} of {count})",
   "delete-former.intro": "Their name and everything else still on their profile is deleted. This can’t be undone.",
   "delete-former.history": "What they did and their balance stay in the household’s history without their name, as “Former member”, because the others’ balances depend on it.",
   "delete-former.history-alone": "What they did and their balance stay in the household’s history without their name, as “Former member”.",
@@ -2239,7 +2311,6 @@
   "delete-former.logged": "Everyone in the household sees in the activity log that you deleted a former member’s profile, not whose.",
   "delete-former.logged-alone": "The activity log shows that you deleted a former member’s profile, not whose.",
   "delete-former.guarded": "Someone else with parental responsibility for this former member has a say in this, so you can’t do it yourself. If they’re a head here, they can. Otherwise, ask whoever runs this Householdr: they can help if documents show how things stand.",
-  "delete-former.back": "Back to the balances",
   "delete-former.deleted": "The former member’s profile is deleted.",
   "activity.profile-deleted": [
     {
@@ -2251,7 +2322,6 @@
       }
     }
   ],
-  "household.account": "{name}’s account: unlink or invite again",
   "household.unlinked": "The account is unlinked. The profile stays in the household.",
   "unlink.page-title": "{name}’s account · {household} · Householdr",
   "unlink.title": "{name}’s account",
@@ -2272,9 +2342,8 @@
   "unlink.now": "Unlink this account at once. You can then invite someone to {name}’s profile again.",
   "unlink.child": "Unlink this account at once. A head who is {name}’s parent or guardian can then link the right account on {name}’s profile, or this one again. If {name} has no other account, approving a device for {name} makes a new one. {name}’s parents or guardians can delete an account that is no longer used on the page “Your children”.",
   "unlink.submit": "Unlink this account",
-  "unlink.back": "Back to the household",
   "security.confirm-intro-unlink": "Unlinking a member’s account and inviting them again ask for a sign-in in the last 10 minutes. Confirm it’s you here, then go back and do that.",
-  "security.confirmed-unlink": "Confirmed. For the next 10 minutes, you can unlink a member’s account or invite them again without confirming again. Go back to your household to do that.",
+  "security.confirmed-unlink": "Confirmed. For the next 10 minutes, you can unlink a member’s account or invite them again without confirming again. Go back to that page to do that.",
   "email.account-unlinked.subject": "Your Householdr account was unlinked from a household",
   "email.account-unlinked.done": "A head of a household just unlinked your account from your profile there, or another account joined with a new invitation to it. You no longer see that household. Your account, your other households and the children you are a guardian of stay as they are.",
   "email.account-unlinked.not-you": "Didn’t you expect this? Ask a head of that household. They can invite you again.",
@@ -2381,7 +2450,7 @@
   "how-it-works.child-managed": "Your parent or guardian looks after your account. They see which devices you use, and choose which notifications you get. When you’re old enough, you can make the account your own.",
   "how-it-works.child-install": "Want reminders? Ask a grown-up to put Householdr on your home screen.",
   "approve-device.no-consent": "Tick the box to agree to a device and an account for the child. Without it, the device can’t be approved.",
-  "child.consent-age": "{name} is old enough to agree to an account themselves, so a parent or guardian can’t do that for them. Invite {name} on your household’s page: with that link they make an account of their own.",
+  "child.consent-age": "{name} is old enough to agree to an account themselves, so a parent or guardian can’t do that for them. Invite {name} on their page in your household: with that link they make an account of their own.",
   "approve-device.childs": "This device asked for a parent, to sign in a child. Only a parent or guardian of that child in Householdr can approve it. Is it your own device? Then choose “Sign in with another device” on it.",
   "approve-device.shared": "Children already use this device. Children on the same device can open each other’s account there.",
   "approve-device.others": "Children already use this device, and you can’t approve it for another child. Ask someone who is a parent or guardian of all of them. Or have those children sign out first on the device they use, each on their own Security page.",
@@ -2455,8 +2524,9 @@
   "live.waiting": "This page may have changed. Anything you filled in stays until you load it again.",
   "offline.not-sent": "There’s no connection, so this wasn’t sent. Anything you filled in stays here: send it again once there is one.",
   "live.load": "Load again",
-  "correct-balance.page-title": "Correct {name}’s balance · Householdr",
+  "correct-balance.page-title": "{title} · Householdr",
   "correct-balance.title": "Correct {name}’s balance",
+  "correct-balance.title-own": "Correct your balance",
   "correct-balance.now": "The balance is {points} now.",
   "correct-balance.intro": "A correction changes the balance at once, and the next plans take it into account. It can’t be changed or deleted: put a mistake right with another correction.",
   "correct-balance.direction": "What should change?",
@@ -2483,7 +2553,6 @@
   "correct-balance.seen": "Everyone in the household sees this in the balance’s history, with your name and why.",
   "correct-balance.confirm": "Correct the balance",
   "correct-balance.change": "Change something",
-  "correct-balance.back": "Back to the balances",
   "correct-balance.done": "The balance is corrected.",
   "balances.corrected-by": "Corrected by {name}",
   "balances.corrected-by-you": "Corrected by you",
@@ -2503,8 +2572,7 @@
   ],
   "whats-new.title": "What’s new",
   "whats-new.page-title": "What’s new · Householdr",
-  "whats-new.marker": "New",
-  "whats-new.unread": "(not read yet)",
+  "whats-new.unread": "New since you last looked",
   "settings.delete": "Delete the household",
   "household-deletion.page-title": "Delete {household} · Householdr",
   "household-deletion.title": "Delete {household}",
@@ -2674,14 +2742,14 @@
   "own-calendar.ended": "The address has ended. You can remove the calendar from your calendar app too.",
   "own-calendar.failed": "No address was made",
   "own-calendar.later": "You made several addresses in a short time. Try again later.",
-  "security.confirm-intro-calendar": "Making an address for your calendar asks for a sign-in in the last 10 minutes. Confirm it’s you here, then go back to your account.",
-  "security.confirmed-calendar": "Confirmed. For the next 10 minutes, you can make an address for your calendar without confirming again. Go back to your account to do that.",
-  "leave.calendar": "Your calendar has a private address. This household’s tasks go from it, but whoever has the address keeps seeing your tasks in your other households, and in ones you join later. You can end it on your account page.",
-  "leave.calendar-link": "Go to your account",
+  "security.confirm-intro-calendar": "Making an address for your calendar asks for a sign-in in the last 10 minutes. Confirm it’s you here, then go back to your calendar.",
+  "security.confirmed-calendar": "Confirmed. For the next 10 minutes, you can make an address for your calendar without confirming again. Go back to your calendar to do that.",
+  "leave.calendar": "Your calendar has a private address. This household’s tasks go from it, but whoever has the address keeps seeing your tasks in your other households, and in ones you join later. You can end it on the page “Your calendar” in your account.",
+  "leave.calendar-link": "Go to your calendar",
   "email.calendar-address-made.subject": "An address was made for your Householdr calendar",
   "email.calendar-address-made.done": "A private address for a calendar was just made in your Householdr account. Whoever has it can read your tasks of this week and the next.",
-  "email.calendar-address-made.not-you": "Wasn’t it you? Then choose “End the address” on your account page. From then on, nobody can read your tasks with it.",
-  "email.calendar-address-made.action": "Go to your account",
+  "email.calendar-address-made.not-you": "Wasn’t it you? Then choose “End the address” on the page “Your calendar” in your account. From then on, nobody can read your tasks with it.",
+  "email.calendar-address-made.action": "Go to your calendar",
   "email.calendar-address-made.account": "Someone else may be signed in to your account too. On the security page, change your password if you have one, remove any passkeys you don’t recognise, and sign out all other devices.",
   "email.access-key-made.subject": "An access key was made in your Householdr account",
   "email.access-key-made.done": "An access key was just made in your Householdr account. A tool that has it can read your tasks of this week and the next. If the key allows it, the tool can also mark them as done.",
@@ -3036,7 +3104,6 @@
   "plan-settings.invalid-draft-alone": "Choose when you can see next week’s plan.",
   "plan-settings.invalid-publish": "Choose when everyone sees the plan.",
   "plan-settings.invalid-rebalance": "Choose how fast balances even out.",
-  "plan-settings.back": "Back to the settings",
   "access-keys.title": "Access keys",
   "access-keys.intro": "Let another tool read your own tasks, such as a screen in your kitchen or an AI assistant. You make a key here and paste it in that tool. It then gets your tasks of this week and the next, from every household you’re in.",
   "access-keys.addresses": "Paste one of these addresses in your tool, with the key:",
@@ -3098,5 +3165,30 @@
   "way-in.later": "You tried this many times in a short time. Try again later.",
   "sign-in.continue": "Continue",
   "sign-in.change": "Change",
-  "sign-in.change-email": "Change the e-mail address"
+  "sign-in.change-email": "Change the e-mail address",
+  "account.culture-title": "Language and country",
+  "account.culture-page-title": "Language and country · Householdr",
+  "account.culture-now": "{language}, {country}",
+  "account.security-detail": "How you sign in, and your devices",
+  "account.data-detail": "Get a copy of everything we keep about you",
+  "account.data-detail-preparing": "Your copy is being made",
+  "account.data-detail-ready": "Your copy is ready to download",
+  "account.former-page-title": "Households you were in before · Householdr",
+  "account.former-none": "No household that you left shows you in its history any more.",
+  "own-calendar.page-title": "Your calendar · Householdr",
+  "own-calendar.none": "No address yet",
+  "own-calendar.made": "Address made on {day}",
+  "privacy.row": "Read the privacy policy",
+  "accessibility.row": "Read the accessibility statement",
+  "link.new-tab": "Opens in a new tab",
+  "account.former-count": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} household",
+        "countPlural=other": "{count} households"
+      }
+    }
+  ]
 }

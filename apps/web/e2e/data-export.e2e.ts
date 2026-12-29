@@ -1,10 +1,14 @@
 import { readFile } from 'node:fs/promises';
-import { expect, expectAccessible, signIn, test } from './fixtures';
+import { expect, expectAccessible, openRow, signIn, test } from './fixtures';
+import type { Page } from '@playwright/test';
 import { forgetMail, mailTo } from './mail';
 
 // Download my data on the account's own page (ADR-0012 §6, clarification): asked for, built by the
 // worker, announced by e-mail (ADR-0014 §2) and downloaded while signed in, after a recent sign-in
 // (ADR-0010 §6, clarification).
+
+const rowOf = (page: Page) =>
+  page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Your data' }) });
 
 for (const javaScriptEnabled of [true, false]) {
   test.describe(javaScriptEnabled ? 'with JavaScript' : 'without JavaScript (CODE-13)', () => {
@@ -15,7 +19,8 @@ for (const javaScriptEnabled of [true, false]) {
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
       await signIn(page, account, `/households/${id}`);
       await page.goto('/account');
-      const section = page.getByRole('region', { name: 'Your data' });
+      const section = rowOf(page);
+      await openRow(page, 'Your data');
       if (javaScriptEnabled) await expectAccessible(page, 'the account page with an export');
       await section.getByRole('button', { name: 'Ask for a copy of your data' }).click();
       await expect(section.getByRole('status')).toHaveText(
@@ -30,6 +35,7 @@ for (const javaScriptEnabled of [true, false]) {
       const mail = await mailTo(account.email, 'Your Householdr data is ready to download');
       const link = /https?:\/\/\S+/.exec(mail)?.[0] ?? '';
       expect(new URL(link).pathname).toBe('/account');
+      // Ready, so it is open by itself.
       await page.goto('/account');
       if (javaScriptEnabled) await expectAccessible(page, 'an export that is ready');
       const downloading = page.waitForEvent('download');
@@ -43,6 +49,7 @@ for (const javaScriptEnabled of [true, false]) {
 
       // Once downloaded, a new one can be asked for.
       await page.goto('/account');
+      await openRow(page, 'Your data');
       await section.getByRole('button', { name: 'Ask for a new copy' }).click();
       await expect(section.getByRole('status')).toHaveText(
         'Your copy is being made. You get an e-mail when it’s ready.',
@@ -57,7 +64,7 @@ for (const javaScriptEnabled of [true, false]) {
       await forgetMail(account.email);
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
       await signIn(page, account, `/households/${id}`);
-      const section = page.getByRole('region', { name: 'Your data' });
+      const section = rowOf(page);
       const ask = section.getByRole('button', { name: 'Ask for a copy of your data' });
       const download = section.getByRole('link', { name: 'Download your data' });
       const toConfirm = section.getByText('For this, you need to have confirmed it’s you');
@@ -78,11 +85,14 @@ for (const javaScriptEnabled of [true, false]) {
         ).toHaveText(
           'Confirmed. For the next 10 minutes, you can ask for a copy of your data and download it without confirming again. Go back to your account to do that.',
         );
-        await page.goto('/account');
+        // It comes back with the row open.
+        await page.getByRole('link', { name: 'Back to your account' }).first().click();
+        await expect(page).toHaveURL('/account?data');
       };
 
       // The sign-in grows old while the page is open: asking leads to confirming.
       await page.goto('/account');
+      await openRow(page, 'Your data');
       await expect(ask).toBeVisible();
       await accounts.signedInLongAgo(account.email);
       await ask.click();
@@ -104,7 +114,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(download).toBeVisible();
       await accounts.signedInLongAgo(account.email);
       await download.click();
-      await expect(page).toHaveURL('/account');
+      await expect(page).toHaveURL('/account?data');
       await expect(toConfirm).toBeVisible();
       await expect(download).toHaveCount(0);
       await confirmed();

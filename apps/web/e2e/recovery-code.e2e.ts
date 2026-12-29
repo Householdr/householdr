@@ -3,6 +3,7 @@ import {
   deviceOf,
   expect,
   expectAccessible,
+  openRow,
   signInToSecurity,
   signInWithForm,
   test,
@@ -125,6 +126,7 @@ test('what is risky waits 7 days, and a link from an e-mail undoes it (ADR-0030 
   ] as const;
   for (const [path, text] of pages) {
     await page.goto(path);
+    if (path === '/account') await openRow(page, 'Your data');
     await expect(page.getByText(text)).toBeVisible();
     await expectAccessible(page, path);
   }
@@ -148,6 +150,7 @@ test('what is risky waits 7 days, and a link from an e-mail undoes it (ADR-0030 
   await page.getByRole('link', { name: 'Continue' }).click();
   await signInWithForm(page, { ...account, password: `${password} again` }, `/households/${id}`);
   await page.goto('/account');
+  await openRow(page, 'Your data');
   await expect(page.getByRole('button', { name: 'Ask for a copy of your data' })).toBeVisible();
   await expect(page.getByText(recovered)).toHaveCount(0);
 });

@@ -59,7 +59,7 @@ test('a page with several parts has a card for each, on the narrowest screen too
     expect(await cardsOf(page), path).toBeGreaterThan(0);
     await expectAccessible(page, path);
   }
-  await page.goto(`/households/${id}/settings`);
+  await page.goto(`/households/${id}/leave`);
   expect(await cardsOf(page), 'a page about one thing').toBe(1);
 });
 
@@ -71,7 +71,7 @@ test('a field with an error shows whether it has the focus (UI-7)', async ({
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   await signIn(page, account, `/households/${id}`);
-  await page.goto(`/households/${id}/tasks`);
+  await page.goto(`/households/${id}/tasks/new`);
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme });
     // A select shows its ring only to someone who uses the keyboard.

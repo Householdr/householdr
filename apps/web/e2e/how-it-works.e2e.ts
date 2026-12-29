@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, expectAccessible, signIn, test, withAuthenticator } from './fixtures';
+import { expect, expectAccessible, signIn, test, withAuthenticator, openBarMenu } from './fixtures';
 import { privacyUrl } from './global-setup';
 import { create, fillIn, household, openSignUpLink, passRecoveryCodes } from './sign-up';
 
@@ -60,7 +60,7 @@ for (const javaScriptEnabled of [true, false]) {
       await accounts.add(sam);
       await accounts.addMember(sam.email, id, 'Sam', 'child');
       await signIn(page, sam, `/households/${id}`);
-      await page.getByRole('link', { name: 'How it works' }).click();
+      await (await openBarMenu(page)).getByRole('link', { name: 'How it works' }).click();
       await expect(page).toHaveURL('/how-it-works');
       await expect(page.getByText('Every week there’s a plan')).toBeVisible();
       const points = page.getByText('Nobody gets punished: you catch up later.');

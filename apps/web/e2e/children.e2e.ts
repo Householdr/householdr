@@ -1,4 +1,12 @@
-import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import {
+  deviceOf,
+  expect,
+  expectAccessible,
+  forceFlags,
+  openMember,
+  signIn,
+  test,
+} from './fixtures';
 
 // A guardian's page of their children's devices (ADR-0010 §7, ADR-0018 §6).
 
@@ -370,7 +378,7 @@ for (const javaScriptEnabled of [true, false]) {
       const ask = page.getByRole('button', { name: 'Ask the others to agree' });
       const status = page.getByRole('status').filter({ hasText: /./ });
 
-      await page.getByRole('link', { name: 'Correct Kim’s profile' }).click();
+      await openMember(page, 'Kim');
       await expect(
         page.getByText('Every parent or guardian who decides about this has to agree.'),
       ).toBeVisible();
@@ -402,7 +410,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(theirStatus).toHaveText('The profile is corrected.');
 
       await page.goto(`/households/${id}`);
-      await page.getByRole('link', { name: 'Correct Kimi’s profile' }).click();
+      await openMember(page, 'Kimi');
       await page.getByRole('link', { name: 'Delete Kimi’s profile' }).click();
       await expect(page.getByText('When everyone agrees, Kimi leaves the household')).toBeVisible();
       await expect(page.getByText('leaves Ash Lane at once')).toHaveCount(0);
@@ -410,7 +418,7 @@ for (const javaScriptEnabled of [true, false]) {
       await ask.click();
       await expect(page.getByText('You asked to delete Kimi’s profile.')).toBeVisible();
       await page.goto(`/households/${id}`);
-      await page.getByRole('link', { name: 'Correct Kimi’s profile' }).click();
+      await openMember(page, 'Kimi');
       await expect(page.getByText('already waiting for an answer')).toBeVisible();
       await expect(page.getByRole('link', { name: 'Your children' })).toBeVisible();
       await expect(ask).toHaveCount(0);

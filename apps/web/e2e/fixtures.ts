@@ -206,7 +206,7 @@ const menuAtEnd = (page: Page, atEnd: boolean) =>
 
 /**
  * The links on `page` that are lower than 44 px (UI-8). One within a sentence is left out, as it is
- * as high as its line (WCAG 2.5.8).
+ * as high as its line (WCAG 2.5.8). One that covers a row with its `::after` is as high as that.
  */
 export const lowLinks = (page: Page) =>
   page.locator('a').evaluateAll((all) =>
@@ -214,7 +214,12 @@ export const lowLinks = (page: Page) =>
       .filter((link) => {
         const beside = [...(link.parentNode?.childNodes ?? [])];
         const inSentence = beside.some((node) => node instanceof Text && node.data.trim() !== '');
-        return !inSentence && link.checkVisibility() && link.getBoundingClientRect().height < 44;
+        const cover = getComputedStyle(link, '::after');
+        const height = Math.max(
+          link.getBoundingClientRect().height,
+          cover.position === 'absolute' ? parseFloat(cover.height) || 0 : 0,
+        );
+        return !inSentence && link.checkVisibility() && height < 44;
       })
       .map((link) => link.textContent.trim()),
   );
@@ -230,6 +235,17 @@ async function withColorScheme(page: Page, colorScheme: 'light' | 'dark') {
       if (animation instanceof CSSTransition) animation.finish();
     }
   });
+}
+
+/** The row of a list on `page` that opens in place, by its heading, opened if it wasn't. */
+export async function openRow(page: Page, name: string) {
+  const row = page
+    .getByRole('listitem')
+    .filter({ has: page.getByRole('heading', { name, exact: true }) });
+  const details = row.locator('details');
+  if ((await details.getAttribute('open')) === null) await row.locator('summary').click();
+  await expect(details).toHaveAttribute('open');
+  return row;
 }
 
 /** Forces flags on or off for the requests of `context`, as only the test build allows (ADR-0015 §10). */
@@ -302,11 +318,60 @@ export async function signInToSecurity(page: Page, account: TestAccount) {
   await page.goto('/security');
 }
 
+/** Opens the page of member `name` from the household's page, which `page` shows (ADR-0049 §6). */
+export async function openMember(page: Page, name: string) {
+  const members = page.getByRole('list', { name: 'Members', exact: true });
+  await members.getByRole('link', { name: new RegExp(`^${name}( |$)`) }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(new RegExp(`^${name}( |$)`));
+}
+
 /** Opens the menu at the end of the bar at the top (ADR-0048 §2): the account's, or the language's. */
 export async function openBarMenu(page: Page) {
   const bar = page.getByRole('banner');
   await bar.locator('summary').click();
   return bar;
+}
+
+/** Opens the setting `name` of a task's page, unless it is open (ADR-0049 §4). */
+export async function openSetting(page: Page, name: string) {
+  const setting = page.locator('details').filter({ has: page.getByText(name, { exact: true }) });
+  if (!(await setting.evaluate((row: HTMLDetailsElement) => row.open))) {
+    await setting.locator('summary').click();
+  }
+}
+
+/** Follows the breadcrumb's link `name`, to a page above this one. */
+export const stepUp = (page: Page, name: string) =>
+  page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name }).click();
+
+/** Opens Add beside the page's title, and follows its link `name`. */
+export async function addOn(page: Page, name: string) {
+  const main = page.getByRole('main');
+  await main.locator('summary').filter({ hasText: 'Add' }).first().click();
+  await main.getByRole('link', { name }).click();
+}
+
+/**
+ * Adds an adult called `name` from the household's page, which `page` shows, and goes back there
+ * (ADR-0049 §6).
+ */
+export async function addAdult(page: Page, name: string) {
+  await addOn(page, 'An adult');
+  await page.getByLabel('Name').fill(name);
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(page.getByRole('status').filter({ hasText: `${name} is added.` })).toBeVisible();
+  await stepUp(page, 'Household');
+}
+
+/** As `addAdult`, for a child born on `birthDate`, with the consent of the parent who adds them. */
+export async function addChild(page: Page, name: string, birthDate: string) {
+  await addOn(page, 'A child');
+  await page.getByLabel('Name').fill(name);
+  await page.getByLabel('Birth date').fill(birthDate);
+  await page.getByRole('checkbox', { name: 'I have parental responsibility' }).check();
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(page.getByRole('status').filter({ hasText: `${name} is added.` })).toBeVisible();
+  await stepUp(page, 'Household');
 }
 
 /** The sign-in page, also with a way back. */

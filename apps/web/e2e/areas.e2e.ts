@@ -4,8 +4,8 @@ import { expect, expectAccessible, signIn, test } from './fixtures';
 // A household's areas group its tasks (ADR-0001 §1 with its clarification): heads add, rename and
 // remove them, and give tasks one.
 
-/** The form that adds a task, apart from the one for one-off tasks beside it (ADR-0006 §3). */
-const adding = (page: Page) => page.getByRole('region', { name: 'Add a task' });
+/** The page that adds a task (ADR-0049 §1). */
+const adding = (page: Page) => page.getByRole('main');
 
 for (const javaScriptEnabled of [true, false]) {
   test.describe(javaScriptEnabled ? 'with JavaScript' : 'without JavaScript (CODE-13)', () => {
@@ -36,7 +36,13 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(add.getByText('That name is taken by Kitchen.')).toBeVisible();
       if (javaScriptEnabled) await expectAccessible(page, 'areas');
 
-      await page.getByRole('link', { name: 'Back to the tasks' }).click();
+      // The breadcrumb leads back up.
+      await page
+        .getByRole('navigation', { name: 'Breadcrumb' })
+        .getByRole('link', { name: 'Tasks' })
+        .click();
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tasks');
+      await page.goto(`/households/${id}/tasks/new`);
       const form = adding(page);
       await form.getByLabel('What needs doing').fill('Do the dishes');
       await form.getByLabel('How long it takes, in minutes').fill('20');
@@ -48,8 +54,10 @@ for (const javaScriptEnabled of [true, false]) {
       await page.getByRole('button', { name: 'Add task' }).click();
       await expect(form.getByRole('status')).toHaveText('Pay the bills is added.');
 
-      await expect(page.getByRole('list', { name: 'Kitchen' })).toContainText('Do the dishes');
-      await expect(page.getByRole('list', { name: 'No area' })).toContainText('Pay the bills');
+      await page.goto(`/households/${id}/tasks`);
+      await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Kitchen', 'No area']);
+      await expect(page.getByRole('rowgroup', { name: 'Kitchen' })).toContainText('Do the dishes');
+      await expect(page.getByRole('rowgroup', { name: 'No area' })).toContainText('Pay the bills');
 
       // Removing the area leaves its tasks without one.
       await page.getByRole('link', { name: 'Areas' }).click();
@@ -58,7 +66,7 @@ for (const javaScriptEnabled of [true, false]) {
         'Kitchen is removed. Its tasks have no area now.',
       );
       await page.goto(`/households/${id}/tasks`);
-      await expect(page.getByRole('list', { name: 'Tasks' })).toContainText('Do the dishes');
+      await expect(page.getByRole('table', { name: 'Tasks' })).toContainText('Do the dishes');
     });
   });
 }

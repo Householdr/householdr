@@ -5,13 +5,18 @@ import { onMount } from 'svelte';
  * advanced schedule, what happens if it isn't done and whether it is done at set times, with their
  * window if so; on an advanced schedule, its rules and dates instead of a first time; counted from
  * when it was last done, how long after (ADR-0004 §3, §4, §8). Until the page runs scripts, or
- * without them, all show, and the server takes those that apply. `initial` and `initialWhen` are
- * the choices the form shows; a form that is reset goes back to them. A task that turns to an
+ * without them, all show, and the server takes those that apply. `initial`, `initialWhen` and
+ * `initialOnMiss` are the choices the form shows; a form that is reset goes back to them. A task that turns to an
  * advanced schedule turns to set times too, which that editor starts on (§4, clarification).
  */
-export function useTaskRepeat(initial: () => string, initialWhen: () => string) {
+export function useTaskRepeat(
+  initial: () => string,
+  initialWhen: () => string,
+  initialOnMiss: () => string,
+) {
   let chosen = $state<string>();
   let chosenWhen = $state<string>();
+  let chosenOnMiss = $state<string>();
   let running = $state(false);
   onMount(() => {
     running = true;
@@ -22,6 +27,7 @@ export function useTaskRepeat(initial: () => string, initialWhen: () => string) 
   const when = $derived(
     chosenWhen ?? (advanced && initial() !== 'advanced' ? 'set' : initialWhen()),
   );
+  const onMiss = $derived(chosenOnMiss ?? initialOnMiss());
   const atSetTimes = $derived(!counted && when === 'set');
   return {
     /** Whether the page runs scripts, so a field that doesn't apply can be hidden and left out. */
@@ -44,6 +50,10 @@ export function useTaskRepeat(initial: () => string, initialWhen: () => string) 
     get when() {
       return when;
     },
+    /** What happens if it isn't done, kept while another way to repeat has no such choice. */
+    get onMiss() {
+      return onMiss;
+    },
     /** Whether a window of set times applies (ADR-0004 §4, clarification). */
     get atSetTimes() {
       return atSetTimes;
@@ -51,6 +61,10 @@ export function useTaskRepeat(initial: () => string, initialWhen: () => string) 
     /** Follows the choice of when it is done. */
     chooseWhen: (event: Event) => {
       if (event.currentTarget instanceof HTMLInputElement) chosenWhen = event.currentTarget.value;
+    },
+    /** Follows the choice of what happens if it isn't done. */
+    chooseOnMiss: (event: Event) => {
+      if (event.currentTarget instanceof HTMLInputElement) chosenOnMiss = event.currentTarget.value;
     },
     /** Follows the choice of how often. */
     choose: (event: Event) => {
@@ -61,6 +75,7 @@ export function useTaskRepeat(initial: () => string, initialWhen: () => string) 
       const reset = () => {
         chosen = undefined;
         chosenWhen = undefined;
+        chosenOnMiss = undefined;
       };
       select.form?.addEventListener('reset', reset);
       return () => select.form?.removeEventListener('reset', reset);

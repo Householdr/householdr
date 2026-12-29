@@ -152,7 +152,7 @@ for (const javaScriptEnabled of [true, false]) {
         await expect(seen.getByRole('button', { name: /^Undo: Dishes, / })).toBeVisible();
         // Who did what to whom, never a value (ADR-0018 §5).
         await other.goto(`/households/${id}/activity`);
-        const entry = other.getByRole('main').getByRole('listitem');
+        const entry = other.getByRole('list', { name: 'Activity' }).getByRole('listitem');
         await expect(entry).toHaveCount(1);
         await expect(entry).toContainText('Robin marked a task done for you.');
         await expect(entry).not.toContainText(/\d+ points?|\d{2}:\d{2}/);
@@ -212,7 +212,7 @@ test('of two members marking a task done at once, the second is told who did it 
 
   // It became Alex's work, which the activity log shows (ADR-0018 §5, clarification).
   await page.goto(`/households/${id}/activity`);
-  const entry = page.getByRole('main').getByRole('listitem');
+  const entry = page.getByRole('list', { name: 'Activity' }).getByRole('listitem');
   await expect(entry).toHaveCount(1);
   await expect(entry).toContainText('Alex picked up a task of yours.');
   await expect(entry).not.toContainText(/Dishes|\d+ points?/);

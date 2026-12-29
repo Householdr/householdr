@@ -163,7 +163,10 @@ test('a household they left before is changed on the account page first', async 
   await expect(page.getByRole('radio')).toHaveCount(0);
   await expectAccessible(page, 'in no household');
   await page.getByRole('link', { name: 'See how they show you' }).click();
-  await expect(page.getByRole('region', { name: 'Households you were in before' })).toBeVisible();
+  await expect(page).toHaveURL('/account/former-households');
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Households you were in before' }),
+  ).toBeVisible();
 });
 
 test('isn’t asked how the history shows them when every household closes', async ({

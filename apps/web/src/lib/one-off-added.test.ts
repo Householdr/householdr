@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { oneOffAdded, oneOffMoved } from './one-off-added';
 
 // What the tasks page says of a one-off task just added (ADR-0006 §3, UI-12). Invented data (TEST-8).
@@ -6,9 +6,13 @@ import { oneOffAdded, oneOffMoved } from './one-off-added';
 const shelf = { name: 'Fix the shelf', from: '2026-10-14', to: '2026-10-18' };
 const robin = { id: 'robin', name: 'Robin' };
 const reader = { you: 'robin', alone: false, locale: 'en-BE' };
-const added = 'Fix the shelf is added for 14–18 October 2026.';
+const added = 'Fix the shelf is added for 14–18 October.';
 /** The range's dash and spaces differ between versions of the browser's own data. */
 const plain = (text: string) => text.replace(/\s*–\s*/u, '–');
+
+// Days this near have no year (ADR-0049 §9).
+beforeAll(() => vi.useFakeTimers({ now: new Date('2026-10-08T08:00:00Z') }));
+afterAll(() => vi.useRealTimers());
 
 describe('oneOffAdded', () => {
   it.each([
@@ -29,7 +33,7 @@ describe('oneOffAdded', () => {
 
 describe('oneOffMoved (ADR-0006 §3, clarification)', () => {
   const { from, to } = shelf;
-  const moved = 'The task is saved for 14–18 October 2026.';
+  const moved = 'The task is saved for 14–18 October.';
 
   it.each([
     [{ in: 'published', member: robin }, `${moved} You have it.`],

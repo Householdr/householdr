@@ -1,9 +1,11 @@
 import type { Page } from '@playwright/test';
 import {
+  addChild,
   deviceOf,
   expect,
   expectAccessible,
   forceFlags,
+  openMember,
   signIn,
   signInWithForm,
   test,
@@ -26,14 +28,7 @@ const yearsAgo = (years: number) =>
 const status = (page: Page) => page.getByRole('status').filter({ hasText: /./ });
 
 /** Adds Mia, born nine years ago, to the household `page` shows, with the parent's consent. */
-async function addMia(page: Page) {
-  const form = page.getByRole('region', { name: 'Add a child' });
-  await form.getByLabel('Name').fill('Mia');
-  await form.getByLabel('Birth date').fill(yearsAgo(9));
-  await form.getByRole('checkbox', { name: 'I have parental responsibility' }).check();
-  await form.getByRole('button', { name: 'Add', exact: true }).click();
-  await expect(form.getByRole('status')).toContainText('Mia is added.');
-}
+const addMia = (page: Page) => addChild(page, 'Mia', yearsAgo(9));
 
 /** Mia's first open task in the plan of household `id`, which she says she did. */
 async function doesTask(page: Page, id: string) {
@@ -84,7 +79,7 @@ test('a child of two parents, from the first device to an account of their own',
   await mia.goto('/sign-in/device?child');
   await mia.getByRole('button', { name: 'Show a code' }).click();
   const code = (await mia.getByRole('code').textContent()) ?? '';
-  await page.getByRole('link', { name: 'Correct Mia’s profile' }).click();
+  await openMember(page, 'Mia');
   await page.getByRole('link', { name: 'Set up a device for Mia' }).click();
   await page.getByLabel('Code on the new device').fill(code);
   await page.getByRole('button', { name: 'Continue' }).click();
@@ -115,8 +110,8 @@ test('a child of two parents, from the first device to an account of their own',
   await theirs.getByRole('button', { name: 'Accept' }).click();
   await expect(status(theirs)).toHaveText('You now look after the account too.');
   await theirs.goto(`/households/${elm}`);
-  await theirs.getByRole('link', { name: 'Correct Mia’s profile' }).click();
-  await expect(theirs).toHaveTitle('Correct Mia · Elm Street · Householdr');
+  await openMember(theirs, 'Mia');
+  await expect(theirs).toHaveTitle('Mia · Elm Street · Householdr');
   const profile = theirs.url();
   await theirs.getByRole('link', { name: 'Link an existing account to Mia' }).click();
   await theirs.getByRole('radio', { name: 'Mia' }).check();
@@ -152,8 +147,7 @@ test('a child of two parents, from the first device to an account of their own',
   // Unlinking takes the second household away, and leaves the first.
   await theirs.goto(`${profile}/account`);
   await theirs.getByRole('button', { name: 'Unlink this account' }).click();
-  await expect(theirs).toHaveURL(`/households/${elm}?unlinked`);
-  await expect(theirs.getByRole('list', { name: 'Members' })).toContainText('Mia');
+  await expect(theirs).toHaveURL(`${profile}?unlinked`);
   await theirs.goto(profile);
   await expect(theirs.getByLabel('Birth date')).toHaveValue(corrected);
   await mia.goto('/');

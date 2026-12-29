@@ -1,7 +1,15 @@
 import type { TestAccount } from '@householdr/auth/testing';
 import type { Browser, Page, Request, Route } from '@playwright/test';
 import { testWhatsNewCookie } from '../src/lib/server/forced-whats-new';
-import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import {
+  deviceOf,
+  expect,
+  expectAccessible,
+  forceFlags,
+  openMember,
+  signIn,
+  test,
+} from './fixtures';
 import { toggleChoices, unfold } from './plan';
 
 // Open pages follow what others change, without moving anything under their reader (ADR-0019 §1–§4).
@@ -108,10 +116,13 @@ test('a plan shows what another member does, as it happens', async ({
     // A head marks a task of Alex's done: Alex's page shows it, their focus and what they look at as they were.
     await signIn(page, account, `/households/${id}`);
     await openLive(page, `/households/${id}/plan`);
-    const back = other.getByRole('link', { name: 'Back to Ash Lane' });
-    await back.focus();
+    // What Alex may do with their other task, which is below this one.
+    await expect(alexs).toContainText(['Dishes', 'Vacuum']);
+    const below = itemOf(other, 'Vacuum').locator('summary').first();
+    await below.focus();
+    await expect(below).toBeFocused();
     // Where it is on the screen: the page above it gets shorter, as a done task has less to offer.
-    const place = () => back.evaluate((link) => Math.round(link.getBoundingClientRect().top));
+    const place = () => below.evaluate((row) => Math.round(row.getBoundingClientRect().top));
     const before = await place();
     await unfoldThisWeek(page, 'Alex');
     const dishes = itemOf(page, 'Dishes');
@@ -123,12 +134,14 @@ test('a plan shows what another member does, as it happens', async ({
     await dishes.getByRole('button', { name: /^Mark as done: Dishes, / }).click();
     await expect(alexs.filter({ hasText: 'Dishes' })).toContainText(/Done .*by you/);
     await expect(said(other)).toHaveText('Dishes: done by you.');
-    await expect(back).toBeFocused();
+    await expect(below).toBeFocused();
     expect(await place()).toBe(before);
     // Whoever did it hears it from the page itself, not a second time.
     await expect(said(page)).toBeEmpty();
 
     // The head gives Alex's other task to themselves: only that the plan changed is said.
+    const stays = itemOf(other, 'Dishes').getByRole('checkbox');
+    await stays.focus();
     const vacuum = itemOf(page, 'Vacuum');
     await toggleChoices(vacuum);
     await vacuum.getByText('Move to someone else').click();
@@ -136,7 +149,7 @@ test('a plan shows what another member does, as it happens', async ({
     await vacuum.getByRole('button', { name: /^Move: Vacuum/ }).click();
     await expect(alexs).toHaveCount(1);
     await expect(said(other)).toHaveText('The plan changed.');
-    await expect(back).toBeFocused();
+    await expect(stays).toBeFocused();
     await expectKept(other);
     await expectAccessible(other, 'a plan that followed changes');
   } finally {
@@ -442,33 +455,27 @@ test('what was entered while the page loaded again doesn’t come back once its 
   await expect(name).toHaveValue('Elm Lane');
 });
 
-test('someone who was added during a slow load doesn’t come back into the emptied form', async ({
+test('someone who was added doesn’t come back into the emptied form after a slow load', async ({
   page,
   accounts,
   account,
 }) => {
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
-  // Two loads, answered in turn: the one after opening the page, and the one after adding someone.
-  const answers: (() => void)[] = [];
   await signInAndSettle(page, account, id);
-  await page.route('**/__data.json*', async (route) => {
-    await new Promise<void>((resolve) => answers.push(resolve));
-    await route.continue();
-  });
-  await page.reload();
-  await expect.poll(() => answers.length).toBe(1);
-  const add = page.locator('form[action="?/addAdult"]');
+  await page.goto(`/households/${id}/members/new/adult`);
+  const { loading, answer } = await holdLoad(page);
+  const add = page.getByRole('main').locator('form');
   const name = add.getByLabel('Name');
   await name.fill('Sam');
   await add.getByRole('button').click();
-  await expect.poll(() => answers.length).toBe(2);
-  const first = page.waitForEvent('requestfinished', isLoad);
-  answers[0]?.();
-  await first;
-  await settled(page);
+  // The load after adding, which is still under way.
+  await loading;
   await expect(name).toHaveValue('');
-  answers[1]?.();
+  const loaded = page.waitForEvent('requestfinished', isLoad);
+  answer((route) => route.continue());
+  await loaded;
+  await settled(page);
   await expect(page.getByRole('status').filter({ hasText: 'Sam' })).toBeVisible();
   await expect(name).toHaveValue('');
 });
@@ -648,7 +655,7 @@ test('a page follows what changes again once something dragged on it is let go',
   await signInAndSettle(page, account, id);
   await openLive(page, `/households/${id}/plan`);
   // Sent by the test, as Safari's engine sends no `pointercancel` or `pointerup` around a drag.
-  const link = page.getByRole('link', { name: 'Back to Ash Lane' });
+  const link = page.getByRole('banner').getByRole('link', { name: 'Householdr' });
   await link.dispatchEvent('pointerdown');
   await link.dispatchEvent('dragstart');
   await accounts.publishThisWeek(id);
@@ -773,6 +780,47 @@ test('a choice someone has open stays open, and the plan follows once they close
   }
 });
 
+test('a part that the address leads to stays closed once its reader closed it', async ({
+  page,
+  browser,
+  accounts,
+  account,
+}, testInfo) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  const alex = { email: `${testInfo.testId}-alex@example.org`, password: account.password };
+  await accounts.add(alex);
+  await accounts.addMember(alex.email, id, 'Alex', 'head');
+  await accounts.addSecondFactor(alex.email);
+  await accounts.setShare(id, alex.email, 0);
+  await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
+  await accounts.addTask(id, { name: 'Vacuum', duration: 30, frequency: 'weekly' });
+  await accounts.publishThisWeek(id);
+  await signInAndSettle(page, account, id);
+  const first = page.waitForEvent('requestfinished', isLoad);
+  await openLive(page, `/households/${id}/plan`);
+  await first;
+
+  // The address leads into what is folded in Robin's own task.
+  const dishes = itemOf(page, 'Dishes');
+  const choice = dishes.getByText('Done together, or by someone else?');
+  await expect(choice).toBeHidden();
+  const place = (await choice.getAttribute('id')) ?? '';
+  await page.goto(`/households/${id}/plan#${place}`);
+  await expect(choice).toBeVisible();
+
+  await toggleChoices(dishes);
+  await expect(choice).toBeHidden();
+  await page.evaluate(() => {
+    scrollTo(0, 0);
+  });
+  await page.mouse.move(0, 0);
+  await takeVacuum(browser, alex, id);
+  await expect(itemsOf(page, 'Robin (you)')).toHaveCount(1);
+  await expect(choice).toBeHidden();
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+});
+
 test('a change between loading the page and following it isn’t missed', async ({
   page,
   accounts,
@@ -820,6 +868,7 @@ test('a member who is removed no longer sees the plan they had open', async ({
     await expect(other.getByText('Dishes').first()).toBeVisible();
 
     await signIn(page, account, `/households/${id}`);
+    await openMember(page, 'Alex');
     await page.getByRole('link', { name: 'Remove Alex' }).click();
     await page.getByRole('button', { name: 'Remove Alex' }).click();
     await expect(page).toHaveURL(`/households/${id}?removed`);
@@ -849,7 +898,7 @@ test('what didn’t change on a page stays as it is, focus and all, when the res
   await accounts.addMember(alex.email, id, 'Alex', 'head');
   await accounts.addSecondFactor(alex.email);
   await signIn(page, account, `/households/${id}`);
-  const link = page.getByRole('link', { name: 'What’s new (not read yet)' });
+  const link = page.getByRole('link', { name: 'What’s new New since you last looked' });
   await link.focus();
   await link.evaluate((element) => {
     // Anything taken out of the link or put in it, even for a moment, is counted.

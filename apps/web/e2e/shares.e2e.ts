@@ -1,5 +1,13 @@
 import type { Page } from '@playwright/test';
-import { deviceOf, expect, expectAccessible, signIn, test } from './fixtures';
+import {
+  addAdult,
+  deviceOf,
+  expect,
+  expectAccessible,
+  openSetting,
+  signIn,
+  test,
+} from './fixtures';
 
 // Heads set members' shares (ADR-0001 §4), which only they and the member see (ADR-0018 §4), from
 // the version they saw (ADR-0019 §5); once the household has started, the activity log shows whose
@@ -7,10 +15,7 @@ import { deviceOf, expect, expectAccessible, signIn, test } from './fixtures';
 
 /** Adds Sam's profile on the household page, then opens the shares. */
 const withSam = async (page: Page, id: string) => {
-  const form = page.getByRole('region', { name: 'Add an adult' });
-  await form.getByLabel('Name').fill('Sam');
-  await form.getByRole('button', { name: 'Add', exact: true }).click();
-  await expect(page.getByRole('status')).toContainText('Sam');
+  await addAdult(page, 'Sam');
   await page.getByRole('link', { name: 'Shares' }).click();
   await expect(page).toHaveURL(`/households/${id}/shares`);
   await expect(page).toHaveTitle('Shares · Householdr');
@@ -196,7 +201,21 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(form.getByLabel('First day')).toHaveValue(backwards.firstDay);
       await expect(form.getByLabel('Last day')).toHaveValue(backwards.lastDay);
       await expect(form.getByLabel('Last day')).toHaveAttribute('aria-invalid', 'true');
-      if (javaScriptEnabled) await expectAccessible(page, 'temporary-invalid');
+      if (javaScriptEnabled) {
+        await expectAccessible(page, 'temporary-invalid');
+        // Closed by the reader, its problem's link opens it, and so does the same answer again.
+        const opener = form.locator('summary');
+        await opener.click();
+        await expect(form.getByLabel('Last day')).toBeHidden();
+        await summary.getByRole('link').click();
+        await expect(form.getByLabel('Last day')).toBeFocused();
+        await opener.click();
+        await form.locator('form').evaluate((element) => {
+          if (element instanceof HTMLFormElement) element.requestSubmit();
+        });
+        await expect(summary).toBeFocused();
+        await expect(form.getByLabel('Last day')).toBeVisible();
+      }
 
       const nextWeek = daysAhead(7, 13);
       await addTemporary(page, nextWeek, '50');
@@ -327,7 +346,8 @@ test('a member sees which tasks are always or never theirs, and nobody else’s 
   await signIn(page, account, `/households/${id}`);
   const set = async (task: string, limits: Record<string, string>) => {
     await page.goto(`/households/${id}/tasks`);
-    await page.getByRole('link', { name: `Edit ${task}` }).click();
+    await page.getByRole('link', { name: task, exact: true }).click();
+    await openSetting(page, 'Who does it');
     const who = page.getByRole('group', { name: 'Who does it' });
     for (const [member, label] of Object.entries(limits)) {
       await who.getByLabel(member, { exact: true }).selectOption({ label });

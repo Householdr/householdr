@@ -39,6 +39,7 @@ describe('the layout data', () => {
       locale: 'en',
       person: null,
       handedOver: false,
+      trailFrom: null,
       languageFrom: null,
       mayChangeChild: false,
       childrenStay: false,

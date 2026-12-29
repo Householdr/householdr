@@ -22,7 +22,7 @@ export const GET: RequestHandler = async ({ locals, request }) => {
   const result = await downloadDataExport({ db, clock, account: session.accountId, recentSignIn });
   if (!result.ok) {
     if (result.error === 'not-allowed') error(403);
-    redirect(303, '/account');
+    redirect(303, '/account?data');
   }
   return new Response(result.file, {
     headers: {

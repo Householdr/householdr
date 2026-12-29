@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Card from '#lib/components/Card.svelte';
+  import PageHeader from '#lib/components/PageHeader.svelte';
   import { resolve } from '$app/paths';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import PatternFields from '#lib/components/PatternFields.svelte';
@@ -6,6 +8,7 @@
   import { Button } from '#lib/components/ui/button/index.js';
   import { enhance } from '#lib/enhance.js';
   import { useHomePattern } from '#lib/hooks/use-home-pattern.svelte.js';
+  import { sectionLink } from '#lib/sections.js';
   import { m } from '#lib/paraglide/messages.js';
   import type { PatternField } from '@householdr/application';
   import type { PageProps } from './$types';
@@ -49,13 +52,19 @@
   <title>{m['pattern.page-title']({ title })}</title>
 </svelte:head>
 
-<main class="mx-auto flex w-full max-w-lg flex-col gap-6 px-4 py-12">
-  <div class="flex flex-col gap-2">
-    <h1 class="text-2xl font-semibold wrap-break-word">{title}</h1>
-    <p>{m['pattern.intro']()}</p>
-    <p>{seen}</p>
-  </div>
-  <p role="status" class="empty:hidden">{status}</p>
+<main class="page">
+  <PageHeader
+    {title}
+    trail={[
+      sectionLink('household', params.household),
+      {
+        href: resolve('/households/[household]/availability', params),
+        text: data.alone ? m['availability.title-alone']() : m['availability.title'](),
+      },
+    ]}
+    intro={m['pattern.intro']()}
+    {status}
+  />
 
   <!-- A new summary for every attempt, so it takes the focus again. -->
   {#key form}
@@ -70,8 +79,8 @@
     {/if}
   {/key}
 
-  <section aria-labelledby="now" class="flex flex-col gap-2 rounded-lg bg-muted p-4">
-    <h2 id="now" class="font-semibold">{m['pattern.now']()}</h2>
+  <Card as="section" aria-labelledby="now">
+    <h2 id="now" class="text-lg font-semibold">{m['pattern.now']()}</h2>
     {#if data.current}
       <TimesHere pattern={data.current.pattern} next={data.current.next} locale={data.locale} />
       <form method="POST" action="?/remove" use:enhance={editor.send}>
@@ -81,43 +90,43 @@
     {:else}
       <p>{m['pattern.always']()}</p>
     {/if}
-  </section>
+    <p class="text-sm text-muted-foreground">{seen}</p>
+  </Card>
 
-  <!-- The server checks the fields: the browser would also check those that don't show. -->
-  <form
-    method="POST"
-    action="?/set"
-    novalidate
-    use:enhance={editor.send}
-    oninput={editor.change}
-    class="flex flex-col gap-4"
-  >
-    <input type="hidden" name="loaded" value={data.current?.id ?? ''} />
-    <!-- Made again once the pattern is another, not after a preview, which would lose the focus. -->
-    {#key data.current?.id}
-      <PatternFields {values} {problems} starts={data.starts} locale={data.locale} />
-    {/key}
-    <!-- Sends the form without setting anything. -->
-    <Button type="submit" formaction="?/preview" variant="outline">
-      {m['pattern.preview']()}
-    </Button>
-    <div id="preview" role="status" class="empty:hidden">
-      {#if form?.preview && editor.current}
-        <!-- Without JavaScript the page loads again, and starts here (UI-7). An address with
+  <Card>
+    <!-- The server checks the fields: the browser would also check those that don't show. -->
+    <form
+      method="POST"
+      action="?/set"
+      novalidate
+      use:enhance={editor.send}
+      oninput={editor.change}
+      class="flex flex-col gap-4"
+    >
+      <input type="hidden" name="loaded" value={data.current?.id ?? ''} />
+      <!-- Made again once the pattern is another, not after a preview, which would lose the focus. -->
+      {#key data.current?.id}
+        <PatternFields {values} {problems} starts={data.starts} locale={data.locale} />
+      {/key}
+      <!-- Sends the form without setting anything. -->
+      <Button type="submit" formaction="?/preview" variant="outline">
+        {m['pattern.preview']()}
+      </Button>
+      <div id="preview" role="status" class="empty:hidden">
+        {#if form?.preview && editor.current}
+          <!-- Without JavaScript the page loads again, and starts here (UI-7). An address with
              #preview would keep the focus from the summary when the preview is refused. -->
-        <!-- svelte-ignore a11y_autofocus -->
-        <div tabindex="-1" autofocus class="flex flex-col gap-2">
-          <TimesHere pattern={form.preview.pattern} next={form.preview.next} locale={data.locale} />
-        </div>
-      {/if}
-    </div>
-    <Button type="submit" class="w-full">{m['pattern.set']()}</Button>
-  </form>
-
-  <a
-    href={resolve('/households/[household]/availability', params)}
-    class="flex min-h-11 items-center self-start underline underline-offset-4"
-  >
-    {m['pattern.back']()}
-  </a>
+          <!-- svelte-ignore a11y_autofocus -->
+          <div tabindex="-1" autofocus class="flex flex-col gap-2">
+            <TimesHere
+              pattern={form.preview.pattern}
+              next={form.preview.next}
+              locale={data.locale}
+            />
+          </div>
+        {/if}
+      </div>
+      <Button type="submit" class="wide-on-phone">{m['pattern.set']()}</Button>
+    </form>
+  </Card>
 </main>

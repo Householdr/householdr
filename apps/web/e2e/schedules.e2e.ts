@@ -1,11 +1,18 @@
 import type { Page } from '@playwright/test';
-import { expect, expectAccessible, signIn, test } from './fixtures';
+import { expect, expectAccessible, signIn, test, openSetting } from './fixtures';
 
 // Heads put a task on an advanced schedule of rules and dates, which the list says in words
 // (ADR-0004 §3, clarifications).
 
-/** The form that adds a task, apart from the one for one-off tasks beside it (ADR-0006 §3). */
-const adding = (page: Page) => page.getByRole('region', { name: 'Add a task' });
+/** The page that adds a task (ADR-0049 §1). */
+const adding = (page: Page) => page.getByRole('main');
+
+/** The task `name` in the list. */
+const row = (page: Page, name: string) =>
+  page
+    .getByRole('table', { name: 'Tasks' })
+    .getByRole('row')
+    .filter({ has: page.getByRole('link', { name, exact: true }) });
 
 /** Whether a rule keeps to part of the year. */
 const partlyOn = (page: Page) => page.getByRole('checkbox', { name: 'Only part of the year' });
@@ -26,7 +33,7 @@ for (const javaScriptEnabled of [true, false]) {
       await accounts.addSecondFactor(account.email);
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
       await signIn(page, account, `/households/${id}`);
-      await page.goto(`/households/${id}/tasks`);
+      await page.goto(`/households/${id}/tasks/new`);
       const form = adding(page);
       const rules = form.getByRole('group', { name: 'Rules' });
       if (javaScriptEnabled) await expect(rules).toBeHidden();
@@ -66,28 +73,30 @@ for (const javaScriptEnabled of [true, false]) {
       // Enter saves, rather than pressing one of the editor's buttons.
       await form.getByLabel('What needs doing').press('Enter');
       await expect(form.getByRole('status')).toHaveText('Take the recycling out is added.');
-      const listed = page.getByRole('list', { name: 'Tasks' }).getByRole('listitem');
+      await page.goto(`/households/${id}/tasks`);
+      const listed = row(page, 'Take the recycling out');
       await expect(listed).toContainText(
-        /How often\s*Every 2nd and 4th Tuesday of the month and every Wednesday; not on \d/,
+        /Every 2nd and 4th Tuesday of the month and every Wednesday; not on \d/,
       );
-      // The advanced editor starts on set times, the day itself from 08:00 to 20:00 (ADR-0004 §4).
-      if (javaScriptEnabled) {
-        await expect(listed).toContainText(
-          'Set times From the day itself at 08:00 to the day itself at 20:00',
-        );
-      }
 
       // Its page shows the schedule's fields, and a rule removed is gone once saved.
-      await page.getByRole('link', { name: 'Edit Take the recycling out' }).click();
+      await page.getByRole('link', { name: 'Take the recycling out' }).click();
       await expect(page.getByLabel('How often')).toHaveValue('advanced');
+      // The advanced editor starts on set times, the day itself from 08:00 to 20:00 (ADR-0004 §4).
+      if (javaScriptEnabled) {
+        await openSetting(page, 'When it’s done');
+        const times = page.getByRole('group', { name: 'Set times' });
+        await expect(times.getByLabel('Starts on')).toHaveValue('0');
+        await expect(times.getByLabel('From')).toHaveValue('08:00');
+        await expect(times.getByLabel('Ends on')).toHaveValue('0');
+        await expect(times.getByLabel('Until')).toHaveValue('20:00');
+      }
       await page.getByRole('button', { name: 'Remove rule 2' }).click();
       await expect(page.getByRole('group', { name: 'Rule 2' })).toHaveCount(0);
       await page.getByRole('button', { name: 'Save the task' }).click();
       await expect(page.getByRole('status')).toHaveText('The task is saved.');
       await page.goto(`/households/${id}/tasks`);
-      await expect(listed).toContainText(
-        /How often\s*Every 2nd and 4th Tuesday of the month; not on \d/,
-      );
+      await expect(listed).toContainText(/Every 2nd and 4th Tuesday of the month; not on \d/);
     });
 
     test('a head gives a task the same dates as another, and later dates of its own (ADR-0004 §1)', async ({
@@ -98,7 +107,7 @@ for (const javaScriptEnabled of [true, false]) {
       await accounts.addSecondFactor(account.email);
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
       await signIn(page, account, `/households/${id}`);
-      await page.goto(`/households/${id}/tasks`);
+      await page.goto(`/households/${id}/tasks/new`);
       const form = adding(page);
       // Nothing to share dates with yet.
       await expect(
@@ -119,15 +128,15 @@ for (const javaScriptEnabled of [true, false]) {
       }
       await page.getByRole('button', { name: 'Add task' }).click();
       await expect(form.getByRole('status')).toHaveText('Bring the bins in is added.');
-      const listed = page.getByRole('list', { name: 'Tasks' }).getByRole('listitem');
-      /** The task `name` in the list, by its link, as another may name it too. */
-      const item = (name: string) =>
-        listed.filter({ has: page.getByRole('link', { name: `Edit ${name}` }) });
-      await expect(item('Bring the bins in')).toContainText('Same dates as Put the bins out');
-      await expect(item('Put the bins out')).toContainText('Same dates as Bring the bins in');
+      await page.goto(`/households/${id}/tasks`);
+      await page.getByRole('link', { name: 'Put the bins out' }).click();
+      await expect(
+        page.getByText('Same dates as Bring the bins in. New dates change theirs too.'),
+      ).toBeVisible();
 
       // New dates for it alone leave the other's as they are.
-      await page.getByRole('link', { name: 'Edit Bring the bins in' }).click();
+      await page.goto(`/households/${id}/tasks`);
+      await page.getByRole('link', { name: 'Bring the bins in' }).click();
       await expect(
         page.getByText('Same dates as Put the bins out. New dates change theirs too.'),
       ).toBeVisible();
@@ -140,9 +149,13 @@ for (const javaScriptEnabled of [true, false]) {
       await page.getByRole('button', { name: 'Save the task' }).click();
       await expect(page.getByRole('status')).toHaveText('The task is saved.');
       await page.goto(`/households/${id}/tasks`);
-      await expect(item('Put the bins out')).toContainText('Every week');
-      await expect(item('Bring the bins in')).toContainText('Every two weeks');
-      await expect(listed.filter({ hasText: 'Same dates as' })).toHaveCount(0);
+      await expect(row(page, 'Put the bins out')).toContainText('Every week');
+      await expect(row(page, 'Bring the bins in')).toContainText('Every two weeks');
+      await page.getByRole('link', { name: 'Put the bins out' }).click();
+      await expect(page.getByLabel('What needs doing')).toHaveValue('Put the bins out');
+      await expect(
+        page.getByText('Same dates as Bring the bins in. New dates change theirs too.'),
+      ).toHaveCount(0);
     });
   });
 }
@@ -159,7 +172,7 @@ for (const javaScriptEnabled of [true, false]) {
       await accounts.addSecondFactor(account.email);
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
       await signIn(page, account, `/households/${id}`);
-      await page.goto(`/households/${id}/tasks`);
+      await page.goto(`/households/${id}/tasks/new`);
       const form = adding(page);
       await form.getByLabel('What needs doing').fill('Take the recycling out');
       await form.getByLabel('How long it takes, in minutes').fill('10');
@@ -191,11 +204,12 @@ for (const javaScriptEnabled of [true, false]) {
       }
       await form.getByLabel('What needs doing').press('Enter');
       await expect(form.getByRole('status')).toHaveText('Take the recycling out is added.');
-      const listed = page.getByRole('list', { name: 'Tasks' }).getByRole('listitem');
+      await page.goto(`/households/${id}/tasks`);
+      const listed = row(page, 'Take the recycling out');
       await expect(listed).toContainText('Every Tuesday from September to June');
 
       // Its page shows the part of the year, which goes once unticked.
-      await page.getByRole('link', { name: 'Edit Take the recycling out' }).click();
+      await page.getByRole('link', { name: 'Take the recycling out' }).click();
       await expect(partlyOn(page)).toBeChecked();
       await expect(page.getByLabel('From month')).toHaveValue('9');
       await expect(page.getByLabel('Until day')).toHaveValue('30');
@@ -203,7 +217,7 @@ for (const javaScriptEnabled of [true, false]) {
       await page.getByRole('button', { name: 'Save the task' }).click();
       await expect(page.getByRole('status')).toHaveText('The task is saved.');
       await page.goto(`/households/${id}/tasks`);
-      await expect(listed).toContainText(/How often\s*Every Tuesday\s/);
+      await expect(listed).toContainText(/Every Tuesday\s*·/);
     });
   });
 }
@@ -217,7 +231,7 @@ test('a button longer than a screen of 320 px with text at 200% wraps its text (
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   await signIn(page, account, `/households/${id}`);
   await page.setViewportSize({ width: 320, height: 800 });
-  await page.goto(`/households/${id}/tasks`);
+  await page.goto(`/households/${id}/tasks/new`);
   const form = adding(page);
   await form.getByLabel('How often').selectOption({ label: 'Advanced schedule' });
   await form.getByRole('button', { name: 'Add a date to leave out' }).click();
@@ -248,7 +262,7 @@ test('names the rules when none is complete, and leads to them', async ({
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   await signIn(page, account, `/households/${id}`);
-  await page.goto(`/households/${id}/tasks`);
+  await page.goto(`/households/${id}/tasks/new`);
   const form = adding(page);
   await form.getByLabel('What needs doing').fill('Take the recycling out');
   await form.getByLabel('How long it takes, in minutes').fill('10');
@@ -271,7 +285,7 @@ test('the schedule’s fields fit a screen of 320 px with text at 200% (UI-16)',
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   await signIn(page, account, `/households/${id}`);
   await page.setViewportSize({ width: 320, height: 800 });
-  await page.goto(`/households/${id}/tasks`);
+  await page.goto(`/households/${id}/tasks/new`);
   const form = adding(page);
   await form.getByLabel('How often').selectOption({ label: 'Advanced schedule' });
   // The date field with the least room: in a rule's box, in the page's margins.

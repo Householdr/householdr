@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { deviceOf, expect, expectAccessible, signIn, test } from './fixtures';
+import { deviceOf, expect, expectAccessible, openMember, signIn, test } from './fixtures';
 
 // A member corrects their own name in a household, and a head the profile of a member without an
 // account (ADR-0012 §6), saved from the version the form was loaded with (ADR-0019 §5).
@@ -27,13 +27,13 @@ for (const javaScriptEnabled of [true, false]) {
     }) => {
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
       await signIn(page, account, `/households/${id}`);
-      await page.getByRole('link', { name: 'Correct your name' }).click();
-      await expect(page).toHaveTitle('Your name in Ash Lane · Householdr');
-      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your name in Ash Lane');
+      await openMember(page, 'Robin');
+      await expect(page).toHaveTitle('Robin · Ash Lane · Householdr');
+      await expect(page.getByRole('heading', { name: 'Your name in Ash Lane' })).toBeVisible();
       await expect(page.getByRole('radio')).toHaveCount(0);
       if (javaScriptEnabled) await expectAccessible(page, 'your own name');
 
-      await page.getByLabel('Your name').fill('Rob');
+      await page.getByRole('textbox', { name: 'Your name' }).fill('Rob');
       await page.getByRole('button', { name: 'Save' }).click();
       await saved(page);
       await page.goto(`/households/${id}`);
@@ -50,8 +50,8 @@ for (const javaScriptEnabled of [true, false]) {
       await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'daily' });
       await accounts.publishThisWeek(id);
       await signIn(page, account, `/households/${id}`);
-      await page.getByRole('link', { name: 'Correct Sam’s profile' }).click();
-      await expect(page).toHaveTitle('Correct Sam · Ash Lane · Householdr');
+      await openMember(page, 'Sam');
+      await expect(page).toHaveTitle('Sam · Ash Lane · Householdr');
       await expect(page.getByRole('radio', { name: 'Adult' })).toBeChecked();
       // Only a child has these.
       const birthDate = page.getByLabel('Birth date');
@@ -82,7 +82,7 @@ for (const javaScriptEnabled of [true, false]) {
       await consent.check();
       await page.getByRole('button', { name: 'Save' }).click();
       await saved(page);
-      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Correct Sammy’s profile');
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sammy');
       await expect(page.getByRole('radio', { name: 'Child' })).toBeChecked();
       await expect(birthDate).toHaveValue('2016-03-01');
       await expect(birthDate).toHaveAccessibleDescription(
@@ -123,15 +123,15 @@ test('a profile corrected on another device since is never overwritten (ADR-0019
 }) => {
   const id = await household(accounts, account.email);
   await signIn(page, account, `/households/${id}`);
-  await page.getByRole('link', { name: 'Correct Sam’s profile' }).click();
+  await openMember(page, 'Sam');
 
   const device = await deviceOf(browser, 'other');
   try {
     const other = await device.newPage();
     await signIn(other, account, `/households/${id}`);
-    await other.getByRole('link', { name: 'Correct Sam’s profile' }).click();
+    await openMember(other, 'Sam');
     // The household's page has names to fill in too.
-    await expect(other).toHaveTitle('Correct Sam · Ash Lane · Householdr');
+    await expect(other).toHaveTitle('Sam · Ash Lane · Householdr');
     await other.getByRole('textbox', { name: 'Name' }).fill('Samuel');
     await other.getByRole('button', { name: 'Save' }).click();
     await saved(other);
@@ -147,7 +147,7 @@ test('a profile corrected on another device since is never overwritten (ADR-0019
   await expectAccessible(page, 'a conflict');
   await page.getByRole('button', { name: 'Save' }).click();
   await saved(page);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Correct Sammy’s profile');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sammy');
 });
 
 test('a child’s form can still be saved after another device made them an adult', async ({
@@ -158,7 +158,7 @@ test('a child’s form can still be saved after another device made them an adul
 }) => {
   const id = await household(accounts, account.email);
   await signIn(page, account, `/households/${id}`);
-  await page.getByRole('link', { name: 'Correct Sam’s profile' }).click();
+  await openMember(page, 'Sam');
   const consent = page.getByRole('checkbox', {
     name: 'I have parental responsibility for this child, and I want them to have a child’s profile.',
   });
@@ -175,7 +175,7 @@ test('a child’s form can still be saved after another device made them an adul
   try {
     const other = await device.newPage();
     await signIn(other, account, `/households/${id}`);
-    await other.getByRole('link', { name: 'Correct Sam’s profile' }).click();
+    await openMember(other, 'Sam');
     await other.getByRole('radio', { name: 'Adult' }).check();
     await other.getByRole('button', { name: 'Save' }).click();
     await saved(other);
@@ -204,7 +204,7 @@ test('a child’s form can still be saved after another device made them an adul
   await consent.check();
   await page.getByRole('button', { name: 'Save' }).click();
   await saved(page);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Correct Sammy’s profile');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sammy');
 });
 
 test('a profile corrected before the start is listed when the household starts (ADR-0018 §5)', async ({
@@ -215,8 +215,8 @@ test('a profile corrected before the start is listed when the household starts (
   const id = await household(accounts, account.email);
   await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'daily' });
   await signIn(page, account, `/households/${id}`);
-  await page.getByRole('link', { name: 'Correct Sam’s profile' }).click();
-  await expect(page).toHaveTitle('Correct Sam · Ash Lane · Householdr');
+  await openMember(page, 'Sam');
+  await expect(page).toHaveTitle('Sam · Ash Lane · Householdr');
   await page.getByRole('textbox', { name: 'Name' }).fill('Sammy');
   await page.getByRole('button', { name: 'Save' }).click();
   await saved(page);
@@ -240,7 +240,8 @@ test('a member who isn’t a head corrects only their own name', async ({
   await accounts.add(alex);
   await accounts.addMember(alex.email, id, 'Alex');
   await signIn(page, alex, `/households/${id}`);
-  await expect(page.getByRole('link', { name: /^Correct / })).toHaveText(['Correct your name']);
+  const members = page.getByRole('list', { name: 'Members', exact: true });
+  await expect(members.getByRole('link')).toHaveText([/\(you\)/]);
 });
 
 test('a child who turned 18 is an adult, which the heads and guardians are told (ADR-0010 §7)', async ({
