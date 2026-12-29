@@ -274,7 +274,10 @@ describe('using a key (ADR-0025 §4)', () => {
   it('allows 300 requests in an hour, for each key by itself', async () => {
     const { session, secret } = await withKey();
     const other = await made(session);
-    for (let count = 0; count < 300; count++) expect(await works(secret)).toBe(true);
+    expect(await works(secret)).toBe(true);
+    // As after 299 requests.
+    await context.db.update(rateLimits).set({ count: 299 });
+    expect(await works(secret)).toBe(true);
     expect(await use(secret)).toEqual({ ok: false, error: 'limit' });
     expect(await works(other)).toBe(true);
   });

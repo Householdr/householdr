@@ -166,9 +166,46 @@ export const takeOvers = auth.table(
     termsVersion: text(),
     termsAcceptedAt: timestamp({ withTimezone: true }),
     startedAt: timestamp({ withTimezone: true }).notNull(),
+    /** When it was reported, so the operator checks it with the child (§3); never by whom. */
+    reportedAt: timestamp({ withTimezone: true }),
+    /** When everyone involved was told that it is being checked. */
+    toldAt: timestamp({ withTimezone: true }),
+    /** When the operator was last e-mailed about it. */
+    operatorToldAt: timestamp({ withTimezone: true }),
+    /** When the operator found that it was the child, so that it goes ahead. */
+    approvedAt: timestamp({ withTimezone: true }),
   },
   (t) => [
     check('take_overs_terms', sql`(${t.termsVersion} is null) = (${t.termsAcceptedAt} is null)`),
+    check(
+      'take_overs_reported',
+      sql`${t.reportedAt} is not null or (${t.toldAt} is null and ${t.operatorToldAt} is null and ${t.approvedAt} is null)`,
+    ),
+  ],
+);
+
+/** What the operator finds of a child who takes their account over: it was the child, or not. */
+export const takeOverDecisions = ['yes', 'no'] as const;
+
+export type TakeOverDecision = (typeof takeOverDecisions)[number];
+
+/**
+ * The operator's log of those decisions (ADR-0043 §6): kept for a year. The account's id goes with the
+ * account, the case number stays, as with `suspensions`.
+ */
+export const takeOverChecks = auth.table(
+  'take_over_checks',
+  {
+    id: key(),
+    accountId: uuid().references(() => accounts.id, { onDelete: 'set null' }),
+    decision: text().$type<TakeOverDecision>().notNull(),
+    caseNumber: text().notNull(),
+    decidedAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (t) => [
+    index('take_over_checks_account').on(t.accountId),
+    check('take_over_checks_decision', sql`${t.decision} in ('yes', 'no')`),
+    check('take_over_checks_case_number', sql`${t.caseNumber} ~ '^[A-Za-z0-9-]{1,40}$'`),
   ],
 );
 
@@ -524,6 +561,9 @@ export type AccountEmailKind =
    */
   | 'take-over-started'
   | 'take-over-ended'
+  /** To that address, that it is being checked with the child, or goes ahead after that (§3). */
+  | 'take-over-checking'
+  | 'take-over-goes-ahead'
   | 'took-over'
   /** To a guardian, that a head removed the child from a household (ADR-0010 §10). */
   | 'child-removed'
@@ -542,8 +582,13 @@ export type GuardianEmailKind =
   | 'child-passkey-removed'
   | 'child-new-browser'
   | 'child-unlinked'
-  /** That the child doesn't take their account over any more, without why (ADR-0043 §4). */
-  | 'child-take-over-ended';
+  /**
+   * That the child doesn't take their account over any more, without why, that it is being checked, or
+   * goes ahead after that (ADR-0043 §4).
+   */
+  | 'child-take-over-ended'
+  | 'child-take-over-checking'
+  | 'child-take-over-goes-ahead';
 
 /** The account e-mails with a token link, which `auth.verifications` marks by purpose. */
 export type LinkKind = Extract<AccountEmailKind, 'sign-up' | 'password-reset' | 'email-change'>;
@@ -595,7 +640,7 @@ export const accountEmails = auth.table(
     ),
     check(
       'account_emails_kind',
-      sql`${t.kind} in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'email-change', 'email-changed', 'passkey-added', 'passkey-recovered', 'recovered-with-code', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed', 'account-unlinked', 'data-export-ready', 'device-approved', 'new-browser', 'calendar-address-made', 'access-key-made', 'account-inactive', 'household-inactive', 'child-device-approved', 'child-passkey-added', 'child-passkey-removed', 'child-new-browser', 'child-unlinked', 'child-removed', 'child-took-over', 'child-takes-over', 'child-take-over-ended', 'take-over-started', 'take-over-ended', 'took-over', 'child-inactive', 'guardians-asked', 'guardian-joined', 'guardian-left')`,
+      sql`${t.kind} in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'email-change', 'email-changed', 'passkey-added', 'passkey-recovered', 'recovered-with-code', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed', 'account-unlinked', 'data-export-ready', 'device-approved', 'new-browser', 'calendar-address-made', 'access-key-made', 'account-inactive', 'household-inactive', 'child-device-approved', 'child-passkey-added', 'child-passkey-removed', 'child-new-browser', 'child-unlinked', 'child-removed', 'child-took-over', 'child-takes-over', 'child-take-over-ended', 'child-take-over-checking', 'child-take-over-goes-ahead', 'take-over-started', 'take-over-ended', 'take-over-checking', 'take-over-goes-ahead', 'took-over', 'child-inactive', 'guardians-asked', 'guardian-joined', 'guardian-left')`,
     ),
     // A sign-up's goes to an address, every other one to an account. A change of address is the
     // account's and holds the address it goes to: the new one to confirm, or the previous one to
@@ -603,8 +648,8 @@ export const accountEmails = auth.table(
     check(
       'account_emails_recipient',
       sql`(${t.kind} = 'sign-up' and ${t.accountId} is null and ${t.email} is not null)
-        or (${t.kind} in ('email-change', 'email-changed', 'take-over-started', 'take-over-ended') and ${t.accountId} is not null and ${t.email} is not null)
-        or (${t.kind} not in ('sign-up', 'email-change', 'email-changed', 'take-over-started', 'take-over-ended') and ${t.accountId} is not null and ${t.email} is null)`,
+        or (${t.kind} in ('email-change', 'email-changed', 'take-over-started', 'take-over-ended', 'take-over-checking', 'take-over-goes-ahead') and ${t.accountId} is not null and ${t.email} is not null)
+        or (${t.kind} not in ('sign-up', 'email-change', 'email-changed', 'take-over-started', 'take-over-ended', 'take-over-checking', 'take-over-goes-ahead') and ${t.accountId} is not null and ${t.email} is null)`,
     ),
   ],
 );
@@ -646,6 +691,8 @@ export const notificationPreferences = auth.table(
     /** Quiet hours, from the start up to the end, as times of day (ADR-0014 §4). */
     quietStart: time().notNull(),
     quietEnd: time().notNull(),
+    /** When the daily overview comes, as a time of day (ADR-0014 §2, §4). */
+    overviewAt: time().notNull().default('07:30'),
     emailFallback: boolean().notNull(),
     /** Since when the weekly summary is e-mailed; null while it isn't (ADR-0014 §2). */
     weekSummarySince: timestamp({ withTimezone: true }),
@@ -657,7 +704,7 @@ export const notificationPreferences = auth.table(
     check(
       'notification_preferences_channels',
       sql`jsonb_typeof(${t.channels}) = 'object'
-        and ${t.channels} - array['plan.published', 'reminders', 'plan.changed', 'swaps', 'plan.drafted', 'approvals', 'head', 'came-of-age'] = '{}'::jsonb
+        and ${t.channels} - array['plan.published', 'reminders', 'daily-overview', 'plan.changed', 'swaps', 'plan.drafted', 'approvals', 'head', 'came-of-age'] = '{}'::jsonb
         and not jsonb_path_exists(${t.channels}, '$.* ? (!(@ == "push-and-email" || @ == "push" || @ == "email" || @ == "app"))')`,
     ),
     // Equal times could mean none or all day (ADR-0014 §3, clarification).
@@ -704,8 +751,12 @@ export type AccountPushKind = Extract<
   | 'child-took-over'
   | 'child-takes-over'
   | 'child-take-over-ended'
+  | 'child-take-over-checking'
+  | 'child-take-over-goes-ahead'
   | 'take-over-started'
   | 'take-over-ended'
+  | 'take-over-checking'
+  | 'take-over-goes-ahead'
 >;
 
 /**
@@ -730,7 +781,7 @@ export const accountPushes = auth.table(
     index('account_pushes_account').on(t.accountId),
     check(
       'account_pushes_kind',
-      sql`${t.kind} in ('child-removed', 'child-took-over', 'child-takes-over', 'child-take-over-ended', 'take-over-started', 'take-over-ended')`,
+      sql`${t.kind} in ('child-removed', 'child-took-over', 'child-takes-over', 'child-take-over-ended', 'child-take-over-checking', 'child-take-over-goes-ahead', 'take-over-started', 'take-over-ended', 'take-over-checking', 'take-over-goes-ahead')`,
     ),
   ],
 );

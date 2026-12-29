@@ -53,4 +53,5 @@ export const onTheWayBack = <Step extends string>(step: Step, url: Address) => {
  * Where whoever asks for the page at `path` goes to sign in, with the way back to it. What the rest
  * of its address says, such as that something was just saved, isn't kept.
  */
-export const signInFor = (path: string) => (isOwnPage(path) ? `/sign-in?next=${path}` : '/sign-in');
+export const signInFor = (path: string): '/sign-in' | `/sign-in?next=${string}` =>
+  isOwnPage(path) ? `/sign-in?next=${path}` : '/sign-in';

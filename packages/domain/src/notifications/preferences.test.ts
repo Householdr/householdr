@@ -17,10 +17,11 @@ import {
 const time = (text: string) => Temporal.PlainTime.from(text);
 
 describe('defaultPreferences (ADR-0014 §2–§5)', () => {
-  it('pushes every category, keeps quiet from 21:30 to 07:30, and falls back to e-mail', () => {
+  it('pushes every category but the overview, keeps quiet from 21:30 to 07:30, and falls back to e-mail', () => {
     expect(defaultPreferences.channels).toEqual({
       'plan.published': 'push',
       reminders: 'push',
+      'daily-overview': 'app',
       'plan.changed': 'push',
       swaps: 'push',
       'plan.drafted': 'push',
@@ -32,6 +33,7 @@ describe('defaultPreferences (ADR-0014 §2–§5)', () => {
     expect(defaultPreferences.quietHours.end.toString()).toBe('07:30:00');
     expect(defaultPreferences.emailFallback).toBe(true);
     expect(defaultPreferences.weekSummarySince).toBeNull();
+    expect(defaultPreferences.overviewAt.toString()).toBe('07:30:00');
   });
 });
 
@@ -49,6 +51,7 @@ describe('categoryOf (ADR-0014 §2, §3)', () => {
     expect(categoryOf('member.came-of-age')).toBe('came-of-age');
     expect(categoryOf('completion.waiting')).toBe('approvals');
     expect(categoryOf('reminder.due')).toBe('reminders');
+    expect(categoryOf('daily.overview')).toBe('daily-overview');
   });
 
   it('leaves a member no longer in the household to the catalogue: in the app only (ADR-0018 §8)', () => {
@@ -70,6 +73,7 @@ describe('categoryOf (ADR-0014 §2, §3)', () => {
     expect(notificationCategories).toEqual([
       'plan.published',
       'reminders',
+      'daily-overview',
       'plan.changed',
       'swaps',
       'plan.drafted',
@@ -88,6 +92,7 @@ describe('channelsWith (ADR-0014 §3, clarification)', () => {
     const chosen = {
       'plan.published': 'email',
       reminders: 'push',
+      'daily-overview': 'email',
       'plan.changed': 'push-and-email',
       swaps: 'push',
       'plan.drafted': 'app',
@@ -102,6 +107,7 @@ describe('channelsWith (ADR-0014 §3, clarification)', () => {
     expect(channelsWith({ 'plan.published': 'push-and-email' })).toEqual({
       'plan.published': 'push-and-email',
       reminders: 'push',
+      'daily-overview': 'app',
       'plan.changed': 'push',
       swaps: 'push',
       'plan.drafted': 'push',
@@ -125,7 +131,13 @@ describe('managedPreferences (ADR-0014 §3)', () => {
   });
 
   it('leave out what only heads get', () => {
-    expect(managedCategories).toEqual(['plan.published', 'reminders', 'plan.changed', 'swaps']);
+    expect(managedCategories).toEqual([
+      'plan.published',
+      'reminders',
+      'daily-overview',
+      'plan.changed',
+      'swaps',
+    ]);
   });
 });
 
@@ -148,6 +160,7 @@ describe('withoutEmail (ADR-0014 §6, clarification)', () => {
       channels: {
         'plan.published': 'push-and-email',
         reminders: 'push',
+        'daily-overview': 'email',
         'plan.changed': 'email',
         swaps: 'push',
         'plan.drafted': 'email',
@@ -163,6 +176,7 @@ describe('withoutEmail (ADR-0014 §6, clarification)', () => {
       channels: {
         'plan.published': 'push',
         reminders: 'push',
+        'daily-overview': 'app',
         'plan.changed': 'app',
         swaps: 'push',
         'plan.drafted': 'app',

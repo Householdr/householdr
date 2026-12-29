@@ -40,7 +40,7 @@ describe('the layout data', () => {
       mayChangeChild: false,
       childrenStay: false,
       newKeys: [],
-      ...{ becomesOwnOn: null, becomesOwnNoMore: false },
+      ...{ becomesOwn: null, becomesOwnNoMore: false },
     });
   });
 
@@ -97,8 +97,7 @@ describe('the layout data', () => {
     const child = await managedTestAccount(db);
     const taking = { ...session, accountId: child, managed: true };
     const said = async (route: string, as: object = taking) =>
-      ((await loaded({ flags, session: as }, route)) as { becomesOwnOn: string | null })
-        .becomesOwnOn;
+      ((await loaded({ flags, session: as }, route)) as { becomesOwn: object | null }).becomesOwn;
     expect(await said('/')).toBeNull();
     await db.$client.query(
       `insert into auth.take_overs (account_id, email, started_at)
@@ -106,7 +105,7 @@ describe('the layout data', () => {
       [child],
     );
     for (const route of ['/', '/households/[household]/plan', '/paused'])
-      expect(await said(route), route).toBe('2026-10-15');
+      expect(await said(route), route).toEqual({ day: '2026-10-15', state: 'open' });
     expect(await said('/security')).toBeNull();
     // Only the child themselves, whatever the flags say, as the worker goes on with it too.
     expect(await said('/', session)).toBeNull();

@@ -21,6 +21,7 @@ const pages: Record<NotificationKind, NotificationPage> = {
   'deletion.restored': 'household',
   'completion.waiting': 'approvals',
   'reminder.due': 'plan',
+  'daily.overview': 'plan',
 };
 
 /**

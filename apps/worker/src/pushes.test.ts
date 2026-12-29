@@ -136,6 +136,13 @@ describe('pushContent (ADR-0014 §6, clarification)', () => {
       body: 'Completed tasks are waiting for your approval.',
       path: '/households/h-1/approvals',
     });
+    // Only how many tasks there are, which may show on a lock screen (§2, clarification).
+    const overview = { kind: 'daily.overview' as const, count: 3 };
+    expect(pushContent({ ...push, about: overview }, 'h-1')).toEqual({
+      title: 'Ash Lane',
+      body: '3 tasks for you today.',
+      path: '/households/h-1/plan',
+    });
     // With the conventions of the account's country (ADR-0008 §6, clarification).
     expect(
       pushContent({ ...push, about: { kind: 'plan.drafted', week }, culture: 'en-US' }, 'h-1').body,
@@ -323,6 +330,12 @@ describe('accountPushContent (ADR-0014 §2, clarification)', () => {
       path: '/children',
     });
     expect(said('child-take-over-ended')).toMatchObject({ path: '/children' });
+    // Neither says why (§3).
+    for (const kind of ['take-over-checking', 'take-over-goes-ahead'] as const) {
+      expect(said(kind)).toMatchObject({ path: '/security#take-over' });
+      expect(said(`child-${kind}`)).toMatchObject({ path: '/children' });
+    }
+    expect(said('take-over-checking').body).toContain('being checked with you');
   });
 
   it('says it in the guardian’s language (ADR-0014 §6)', () => {
