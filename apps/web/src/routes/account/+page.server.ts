@@ -20,6 +20,7 @@ import { authContext } from '#lib/server/auth.js';
 import { languageCookie, languageFrom } from '#lib/server/language.js';
 import { privacyPolicy } from '#lib/server/privacy-policy.js';
 import { recoveryWaitDays } from '#lib/server/recovery-wait.js';
+import { linksToStarting } from '#lib/server/starting-household.js';
 import { keepTheme, themeOf } from '#lib/server/theme.js';
 import { themeFrom } from '#lib/theme.js';
 import type { Actions, PageServerLoad } from './$types';
@@ -73,7 +74,8 @@ async function formerHouseholds(locals: App.Locals) {
 }
 
 export const load = (async ({ cookies, locals, url }) => {
-  const result = await accountDetailsOf(await accountContext(locals));
+  const context = await accountContext(locals);
+  const result = await accountDetailsOf(context);
   if (!result.ok) error(403);
   const { culture, ...details } = result.details;
   return {
@@ -88,6 +90,8 @@ export const load = (async ({ cookies, locals, url }) => {
     dataExport: await dataExport(locals),
     calendar: await calendar(locals),
     formerHouseholds: await formerHouseholds(locals),
+    // Behind onboarding's flag, as the page it leads to (CODE-20).
+    mayStart: locals.flags.onboarding && (await linksToStarting(context.account)),
     privacy: privacyPolicy(),
     accessibility: accessibilityStatement(),
   };

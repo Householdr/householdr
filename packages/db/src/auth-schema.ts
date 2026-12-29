@@ -540,6 +540,7 @@ export type AccountEmailKind =
   | 'device-approved'
   | 'new-browser'
   | 'calendar-address-made'
+  | 'access-key-made'
   | 'account-inactive'
   | 'household-inactive'
   /** To a guardian, that a child's managed account isn't used and is deleted (ADR-0033). */
@@ -639,7 +640,7 @@ export const accountEmails = auth.table(
     ),
     check(
       'account_emails_kind',
-      sql`${t.kind} in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'email-change', 'email-changed', 'passkey-added', 'passkey-recovered', 'recovered-with-code', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed', 'account-unlinked', 'data-export-ready', 'device-approved', 'new-browser', 'calendar-address-made', 'account-inactive', 'household-inactive', 'child-device-approved', 'child-passkey-added', 'child-passkey-removed', 'child-new-browser', 'child-unlinked', 'child-removed', 'child-took-over', 'child-takes-over', 'child-take-over-ended', 'child-take-over-checking', 'child-take-over-goes-ahead', 'take-over-started', 'take-over-ended', 'take-over-checking', 'take-over-goes-ahead', 'took-over', 'child-inactive', 'guardians-asked', 'guardian-joined', 'guardian-left')`,
+      sql`${t.kind} in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'email-change', 'email-changed', 'passkey-added', 'passkey-recovered', 'recovered-with-code', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed', 'account-unlinked', 'data-export-ready', 'device-approved', 'new-browser', 'calendar-address-made', 'access-key-made', 'account-inactive', 'household-inactive', 'child-device-approved', 'child-passkey-added', 'child-passkey-removed', 'child-new-browser', 'child-unlinked', 'child-removed', 'child-took-over', 'child-takes-over', 'child-take-over-ended', 'child-take-over-checking', 'child-take-over-goes-ahead', 'take-over-started', 'take-over-ended', 'take-over-checking', 'take-over-goes-ahead', 'took-over', 'child-inactive', 'guardians-asked', 'guardian-joined', 'guardian-left')`,
     ),
     // A sign-up's goes to an address, every other one to an account. A change of address is the
     // account's and holds the address it goes to: the new one to confirm, or the previous one to
@@ -834,6 +835,46 @@ export const calendarAddresses = auth.table('calendar_addresses', {
   /** The day it was made, in UTC. */
   madeOn: date().notNull(),
 });
+
+/**
+ * A key someone made for one of their own tools, which reaches their own tasks (ADR-0025 §2): its
+ * secret's hash, as only the page that made it ever shows it. It works for a year at most, and ends
+ * whenever the account's other devices are all signed out, or its password changes.
+ */
+export const accessKeys = auth.table(
+  'access_keys',
+  {
+    id: key(),
+    accountId: uuid()
+      .notNull()
+      .references(() => accounts.id, { onDelete: 'cascade' }),
+    secretHash: text().notNull().unique('access_keys_secret_hash'),
+    /** What its holder calls it. */
+    name: text().notNull(),
+    /** Whether it may mark tasks done and undo that, besides reading them. */
+    mayMark: boolean().notNull(),
+    /** The day it was made, in UTC. */
+    madeOn: date().notNull(),
+  },
+  (t) => [index('access_keys_account').on(t.accountId)],
+);
+
+/** On which devices the notice that a key was made has been seen (ADR-0025 §2). */
+export const accessKeysSeen = auth.table(
+  'access_keys_seen',
+  {
+    keyId: uuid()
+      .notNull()
+      .references(() => accessKeys.id, { onDelete: 'cascade' }),
+    sessionId: uuid()
+      .notNull()
+      .references(() => sessions.id, { onDelete: 'cascade' }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.keyId, t.sessionId] }),
+    index('access_keys_seen_session').on(t.sessionId),
+  ],
+);
 
 /**
  * An account's export, *Download my data* (ADR-0012 §6, clarification): one at a time, kept 24 hours

@@ -141,6 +141,7 @@ export {
 } from './households/membership';
 export { approveCompletion, setApproval } from './completions/approval';
 export { viewApprovals } from './completions/view-approvals';
+export { completeAhead, viewAhead } from './completions/complete-ahead';
 export { completeOccurrence } from './completions/complete-occurrence';
 export { undoCompletion } from './completions/undo-completion';
 export { livesAlone } from './households/household-of-one';
@@ -174,6 +175,7 @@ export { recoveryWait, recoveryWaitTime, type RecoveryWaits } from './accounts/r
 export { accountNamed, isAccountNamed } from './accounts/named-account';
 export { accountOf, canForGuarded, canForOwnAccount } from './accounts/account';
 export {
+  agesTooHigh,
   endGuardianship,
   guardiansOf,
   lockHouseholdsOf,
@@ -184,6 +186,7 @@ export {
   takeOverEnded,
   takeOverStarted,
   takeOverTime,
+  type AgeAsked,
   type OpenTakeOver,
   type TakingOver,
 } from './accounts/take-over';
@@ -278,6 +281,7 @@ export {
   savePushSubscription,
 } from './notifications/push-subscriptions';
 export { isChildAnywhere } from './calendar/child-account';
+export { ownTasks, type OwnTask } from './plans/own-tasks';
 export { calendarTokenHash, ownCalendar, type CalendarEntry } from './calendar/own-calendar';
 export { closeDueOccurrences } from './plans/closing';
 export { draftPlan } from './plans/draft-plan';

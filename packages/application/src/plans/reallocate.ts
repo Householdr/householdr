@@ -262,7 +262,8 @@ async function reallocateIn(
   if (affected.length === 0 && unassign.length === 0) return new Set();
 
   const loads = new Map<string, number>();
-  for (const row of rows) {
+  // What was done before the plan's week, such as ahead, is no work of it (ADR-0002 §2, §4).
+  for (const row of rows.filter(isWorkOf(plan.id))) {
     if (row.memberId !== null && row.cost !== null) {
       loads.set(row.memberId, (loads.get(row.memberId) ?? 0) + row.cost);
     }

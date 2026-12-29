@@ -133,6 +133,10 @@ current loads of the week as its starting point.
 > done in: its own week's, or the week it was carried over into
 > ([ADR-0002](0002-balance-ledger.md) §2, clarification).
 
+> **Clarification (2026-12-28):** a task of a later week done now, or work that wasn't planned, is
+> completed and undone in the plan week it is done in
+> ([ADR-0002](0002-balance-ledger.md) §4, clarification).
+
 ### 5. Notifications (business rules)
 
 Channels (push, e-mail, …) belong to the notifications ADR; these are the rules for *what* is sent to

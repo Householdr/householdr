@@ -120,6 +120,14 @@ describe('weekOccurrences, due this week (ADR-0001 §7 step 1)', () => {
   });
 });
 
+describe('weekOccurrences, done ahead (ADR-0002 §4, clarification)', () => {
+  it('leaves out what is done already, and nothing else', () => {
+    const done = new Set(['vacuum@2026-10-14', 'fridge@2026-10-01', 'shelf@2026-10-15']);
+    const tasks = [vacuum, bins, fridge, oneOff('shelf', '2026-10-15')];
+    expect(ids({ tasks, done })).toEqual(['bins@2026-10-13']);
+  });
+});
+
 describe('weekOccurrences, "since last done" (ADR-0004 §8)', () => {
   it('plans the one open occurrence in the week it is due, and while it is overdue', () => {
     expect(ids({ tasks: [oven('2026-09-03')] })).toEqual(['oven@2026-10-15']);
@@ -234,6 +242,7 @@ describe('weekOccurrences, household away (ADR-0005 §5, clarification)', () => 
       planned: false,
       occurrences: [],
       missed: [],
+      neverPlanned: [],
       skipped: [],
     });
   });
@@ -404,6 +413,47 @@ describe('weekOccurrences, floating (ADR-0004 §4, clarification)', () => {
     expect(ids({ ...busy, away: [away('2026-10-19', '2026-10-25')] })).toContain(
       'fridge@2026-10-01',
     );
+  });
+
+  it('follows its on-miss policy when it waited for a week that then got no plan (ADR-0005 §5)', () => {
+    // It waited in the week of 12 October for that of the 19th, its last, for which the household
+    // turned out to be away: the week of the 26th is the first with a plan again.
+    const back = (onMiss: PlanTask['onMiss'], input: Partial<WeekInput> = {}) => {
+      const { occurrences, missed, neverPlanned } = plan({
+        week: date('2026-10-26'),
+        tasks: [dishes, { ...fridge, onMiss }, oneOff('paint', '2026-10-27')],
+        plannedUntil: date('2026-10-19'),
+        away: [away('2026-10-19', '2026-10-25')],
+        ...input,
+      });
+      expect(missed).toEqual([]);
+      const planned = occurrences.map((o) => o.id).filter((id) => id.startsWith('fridge'));
+      return { planned, missed: neverPlanned.map((o) => o.id) };
+    };
+    const waited = 'fridge@2026-10-01';
+    expect(back('roll over')).toEqual({ planned: [waited], missed: [] });
+    expect(back('lapse')).toEqual({ planned: [], missed: [waited] });
+    // The next one replaces it, back only in the last week of that one.
+    const later = { week: date('2026-11-23'), away: [away('2026-10-19', '2026-11-22')] };
+    expect(back('roll over', later)).toEqual({
+      planned: ['fridge@2026-11-01'],
+      missed: [waited],
+    });
+    // It replaces an older one, and only one of a task is planned.
+    const older = rolled('fridge@2026-09-01', 'fridge', '2026-09-01');
+    const both = plan({
+      week: date('2026-10-26'),
+      tasks: [dishes, fridge, oneOff('paint', '2026-10-27')],
+      open: [older],
+      placedEarlier: new Set([older.id]),
+      plannedUntil: date('2026-10-19'),
+    });
+    expect(both.occurrences.filter((o) => o.task === 'fridge').map((o) => o.id)).toEqual([waited]);
+    expect(both).toMatchObject({ missed: [older.id], neverPlanned: [] });
+    // One that was planned, or whose whole window got no plan, isn't one of those.
+    const none = { planned: [], missed: [] };
+    expect(back('lapse', { placedEarlier: new Set([waited]) })).toEqual(none);
+    expect(back('lapse', { plannedUntil: date('2026-09-28') })).toEqual(none);
   });
 
   it('fills a week partly away up to the average times its days at home ÷ 7', () => {

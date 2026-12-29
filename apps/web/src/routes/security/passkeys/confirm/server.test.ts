@@ -49,10 +49,11 @@ const on = {
   passkeys: true,
   'two-factor': false,
   walkthrough: false,
-  'offline-completions': false,
   'live-updates': true,
   'calendar-address': false,
+  'access-keys': false,
   'choose-language': false,
+  'do-ahead': false,
   'choose-theme': false,
 };
 let next = 0;

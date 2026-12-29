@@ -10,6 +10,7 @@ import {
   deleteProfileByOperator,
   inviteHeadAgain,
   jobQueue,
+  type AgeAsked,
   type Clock,
   type Database,
   type JobQueue,
@@ -164,9 +165,12 @@ async function takeOver(
       ok: true,
       lines: [
         `Reported, and not done yet: ${String(open.length)}`,
-        ...open.map(({ account: child, reported, day, until }) => {
+        ...open.flatMap(({ account: child, reported, day, until, ages }) => {
           const now = until ? `decide before ${minute(until)}` : 'yes was given';
-          return `- account ${child}: reported ${minute(reported)}, 7 days over on ${day}, ${now}`;
+          return [
+            `- account ${child}: reported ${minute(reported)}, 7 days over on ${day}, ${now}`,
+            ...tooYoung(ages),
+          ];
         }),
       ],
     };
@@ -189,10 +193,23 @@ async function takeOver(
     ok: true,
     lines: [
       `${confirm ? 'Decided' : 'Would decide'}: account ${result.accountId}, ${outcomes[result.outcome]}`,
+      ...tooYoung(result.ages),
       ...(confirm ? [] : ['Nothing has changed. Add --confirm to do it.']),
     ],
   };
 }
+
+/** Why it waits, or also waits, when a household's country asks a higher age (ADR-0043 §5). */
+const tooYoung = (ages: AgeAsked[]) =>
+  ages.length === 0
+    ? []
+    : [
+        '  Younger than the consent age in the country of a household of theirs:',
+        ...ages.map(
+          ({ household, age, reached }) =>
+            `  - household ${household}: from ${String(age)}, ${reached ? 'old enough' : 'the child is younger'}`,
+        ),
+      ];
 
 const minute = (instant: Temporal.Instant) => instant.toString({ smallestUnit: 'minute' });
 
@@ -226,15 +243,18 @@ async function signOutAll(
   { confirm, 'show-name': showName, ...named }: { confirm: boolean; 'show-name': boolean },
 ): Promise<Answer> {
   if (showName || Object.values(named).some((value) => value !== undefined)) return refused(usage);
-  const { sessions, deviceRequests, calendarAddresses } = await signOutEveryone(context, {
-    preview: !confirm,
-  });
+  const { sessions, deviceRequests, calendarAddresses, accessKeys } = await signOutEveryone(
+    context,
+    {
+      preview: !confirm,
+    },
+  );
   return {
     ok: true,
     lines: [
       `${confirm ? 'Signed out' : 'Would sign out'}: everyone`,
       `Sessions: ${String(sessions)}, requests to sign in a new device: ${String(deviceRequests)}`,
-      `Calendar addresses: ${String(calendarAddresses)}`,
+      `Calendar addresses: ${String(calendarAddresses)}, access keys: ${String(accessKeys)}`,
       ...(confirm ? [] : ['Nothing has changed. Add --confirm to do it.']),
     ],
   };

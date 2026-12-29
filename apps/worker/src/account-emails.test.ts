@@ -201,6 +201,9 @@ describe('the e-mails to a child’s guardians (ADR-0014 §2, ADR-0018 §6)', ()
     expect(subject).toBe('Your child is taking over their Householdr account');
     expect(text).toContain('becomes your child’s own on 15 October 2026');
     expect(text).toContain('Ask your child whether they did this');
+    expect(text).toContain(
+      'choose “I don’t think my child asked for this” on the page “Your children”',
+    );
     expect(text).toContain(`Your children:\n${link}`);
   });
 
@@ -1011,6 +1014,22 @@ describe('the account-unlinked e-mail (ADR-0010 §5, ADR-0030 §3)', () => {
     const contact = 'mailto:abuse@example.org';
     const { text } = written({ kind: 'account-unlinked', to: 'sam@example.org' }, contact);
     expect(text).toContain(`Ask for your data:\n${contact}`);
+  });
+});
+
+describe('the e-mail that an access key was made (ADR-0025 §2, ADR-0014 §2)', () => {
+  it('leads to ending it, without the key', () => {
+    const link = 'https://householdr.example.org/security';
+    const mail = written({ kind: 'access-key-made', to: 'robin@example.org', link });
+    expect(mail.subject).toBe('An access key was made in your Householdr account');
+    expect(mail.text).toBe(
+      [
+        'An access key was just made in your Householdr account. A tool that has it can read your tasks of this week and the next. If the key allows it, the tool can also mark them as done.',
+        'Wasn’t it you? Then choose “End this key” on the security page. From then on, nobody can use it.',
+        `Go to the security page:\n${link}`,
+        'Someone else may be signed in to your account too. On the same page, change your password if you have one, remove any passkeys you don’t recognise, and sign out all other devices.',
+      ].join('\n\n'),
+    );
   });
 });
 

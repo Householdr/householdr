@@ -76,6 +76,10 @@ last done" tasks pause. What the member entered for themselves before:
 > entered them, so the newcomer's plan goes on. A household's time away from before stays in the list,
 > to remove.
 
+> **Clarification (2026-12-28):** someone alone can do a task **ahead** of its week, but isn't offered
+> **extra** work, which only counts towards a balance
+> ([ADR-0002](0002-balance-ledger.md) §4, clarification).
+
 Texts on the pages that are left don't speak of "everyone in the household" or of sharing fairly. The
 page on how the app works stays the same for everyone: whoever starts a household reads it before
 anyone could join.

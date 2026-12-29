@@ -73,6 +73,10 @@ No SMS: it costs money per message and needs phone numbers, which we otherwise d
 > **a calendar address was made** ([ADR-0041](0041-your-own-tasks-in-your-calendar.md) §2), to the
 > account's owner. It never holds the address.
 
+> **Clarification (2026-12-28):** and another, with the same channel: **an access key was made**
+> ([ADR-0025](0025-public-api-and-connected-apps.md) §2), to the account's owner, without the key. The app
+> also shows a notice on every device that is signed in, until it was seen there.
+
 The Push and E-mail columns are the **defaults**. For every row marked *Yes*, each member chooses
 how they get it (§3). Rows marked **No** keep their channels: security and account messages always
 reach the person, and a member leaving is shown to heads in the app only, so that leaving stays

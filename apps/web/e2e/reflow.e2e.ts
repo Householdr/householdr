@@ -17,9 +17,10 @@ const flags = {
   'push-notifications': true,
   'child-approval': true,
   'children-accounts': true,
-  'offline-completions': true,
   'calendar-address': true,
+  'access-keys': false,
   'choose-language': true,
+  'do-ahead': true,
   'choose-theme': true,
 };
 
@@ -112,6 +113,7 @@ for (const [language, locale] of [
     expect([...inStarted]).toContain('/households/…/comparisons/first');
     expect([...inStarted]).toContain('/households/…/members/…/comparisons/play');
     expect([...inStarted]).toContain('/households/…/approvals');
+    expect([...inStarted]).toContain('/households/…/plan/ahead');
     expect([...inStarted]).toContain('/children/…/notifications');
     expect([...inStarted]).toContain('/children/…/delete');
     expect([...inStarted]).toContain('/children/…/birth-date');
