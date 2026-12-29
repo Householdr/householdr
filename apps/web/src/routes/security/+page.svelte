@@ -7,6 +7,7 @@
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FactorFields from '#lib/components/FactorFields.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
+  import NewPassword from '#lib/components/NewPassword.svelte';
   import ReportContact from '#lib/components/ReportContact.svelte';
   import QrCode from '#lib/components/QrCode.svelte';
   import RecoveryCodes from '#lib/components/RecoveryCodes.svelte';
@@ -684,28 +685,12 @@
         use:enhance={afterChange(() => passwordHeading)}
         class="flex flex-col gap-4"
       >
-        <!-- What password managers save the new password under; never shown or focused (UI-14). -->
-        <input hidden type="email" autocomplete="username" value={data.password.address} />
-        <div class="flex flex-col gap-2">
-          <Label for="new-password">{m['security.new-password']()}</Label>
-          <Input
-            id="new-password"
-            name="password"
-            type="password"
-            autocomplete="new-password"
-            required
-            minlength={12}
-            maxlength={128}
-            aria-invalid={passwordProblem ? true : undefined}
-            aria-describedby={passwordProblem
-              ? 'new-password-hint new-password-problem'
-              : 'new-password-hint'}
-          />
-          <p id="new-password-hint" class="text-sm text-muted-foreground">
-            {m['reset.hint']()}
-          </p>
-          <FieldProblem id="new-password-problem" problem={passwordProblem} />
-        </div>
+        <NewPassword
+          id="new-password"
+          label={m['security.new-password']()}
+          problem={passwordProblem}
+          email={data.password.address}
+        />
         <FactorFields
           id="password-factor"
           password={data.factor.password}

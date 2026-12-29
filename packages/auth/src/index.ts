@@ -47,6 +47,7 @@ export {
 export {
   invitationPasskeyOptions,
   joinWithPasskey,
+  joinWithPassword,
   type InvitationSignUpContext,
   type InvitationSignUpField,
 } from './invitation-sign-up';

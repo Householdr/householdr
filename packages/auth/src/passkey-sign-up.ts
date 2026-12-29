@@ -17,7 +17,7 @@ export interface Terms {
   version: string;
 }
 
-/** What signing up with a passkey needs from the app. */
+/** What creating an account needs from the app. */
 export interface PasskeySignUpContext extends SignInContext {
   /**
    * Null on an instance without terms, which asks nothing about them, neither of a founding head nor
@@ -81,6 +81,31 @@ export class NotCreated extends Error {
   }
 }
 
+/**
+ * Writes the new account at the confirmed address `email`, with the terms it accepted and when
+ * (ADR-0010 §1, clarifications); false if the address has an account by now.
+ */
+export async function writeAccount(
+  tx: Transaction,
+  { clock, terms, whatsNew }: Pick<PasskeySignUpContext, 'clock' | 'terms' | 'whatsNew'>,
+  { id, email, name, culture }: NewAccount & { id: string; email: string },
+): Promise<boolean> {
+  const written = await tx
+    .insert(accounts)
+    .values({
+      ...{ id, name, email, culture },
+      emailVerified: true,
+      whatsNewSeen: whatsNew,
+      ...(terms && {
+        termsVersion: terms.version,
+        termsAcceptedAt: new Date(clock.now().epochMilliseconds),
+      }),
+    })
+    .onConflictDoNothing({ target: accounts.email })
+    .returning({ id: accounts.id });
+  return written.length > 0;
+}
+
 type CreateAccountResult =
   /** Created and signed in: the new session's cookie, and its recovery codes, shown this once. */
   | { ok: true; cookies: Cookie[]; recoveryCodes: string[] }
@@ -117,10 +142,6 @@ export async function createAccountWithPasskey(
   const { baseURL, secret } = context.auth.options;
   if (typeof baseURL !== 'string' || !secret)
     throw new Error('The library has no base URL or secret.');
-  const termsAccepted = context.terms && {
-    termsVersion: context.terms.version,
-    termsAcceptedAt: new Date(context.clock.now().epochMilliseconds),
-  };
   // The new account's session replaces that of whoever may be signed in on this device.
   const request = challengeHeaders(headers, client);
   try {
@@ -135,20 +156,7 @@ export async function createAccountWithPasskey(
       const inTheMaking: AccountInTheMaking = {
         email: link.value,
         write: async (id) => {
-          const written = await tx
-            .insert(accounts)
-            .values({
-              id,
-              name: account.name,
-              email: link.value,
-              emailVerified: true,
-              culture: account.culture,
-              whatsNewSeen: context.whatsNew,
-              ...termsAccepted,
-            })
-            .onConflictDoNothing({ target: accounts.email })
-            .returning({ id: accounts.id });
-          outcome.taken = written.length === 0;
+          outcome.taken = !(await writeAccount(tx, context, { ...account, id, email: link.value }));
           return !outcome.taken;
         },
       };

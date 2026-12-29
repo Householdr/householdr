@@ -1,6 +1,6 @@
-import { onMount } from 'svelte';
+import type { SubmitFunction } from '$app/forms';
 import { languageName } from '#lib/intl.js';
-import { passkeysSupported } from '#lib/hooks/use-passkeys.svelte.js';
+import { passwordRefusals, useWayIn, type PasswordRefusal } from '#lib/hooks/use-way-in.svelte.js';
 import { answerOf, creationOptionsOf } from '#lib/webauthn-json.js';
 
 /** A field of the new account of someone accepting an invitation, by its endpoints' name. */
@@ -12,33 +12,37 @@ export interface Joined {
   recoveryCodes: string[];
 }
 
+/** Why the account wasn't created with a password, and what was entered, which never is the password. */
+export interface JoinRefusal {
+  error: 'invalid' | 'expired' | 'invitation' | 'wait';
+  fields: JoinField[];
+  password: PasswordRefusal | undefined;
+  values: { name: string; language: string; terms: boolean };
+}
+
 /** The fields in the order the form shows them, which its error summary follows. */
 const order: JoinField[] = ['name', 'language', 'terms'];
 
 /**
- * Fills in the new account of someone accepting an invitation, and creates it with a passkey to
- * join the household (ADR-0010 §1, §5). The name starts as the profile's, which the person can
+ * Fills in the new account of someone accepting an invitation, and creates it with a passkey, or
+ * a password instead, to join the household (ADR-0010 §1, §5). The name starts as the profile's, which the person can
  * change, and the language as `language`, the household's (ADR-0016 §2). The passkey is made with the
- * browser's own WebAuthn (PRIN-4); a browser without it can't create the account, which the page
- * says.
+ * browser's own WebAuthn (PRIN-4). `sent` is what a form sent without JavaScript was refused for.
  */
 export function useInvitationSignUp(
   profile: string,
   { languages, language }: { languages: readonly string[]; language: string },
+  sent: JoinRefusal | undefined,
   joined: (as: Joined) => void,
 ) {
-  const fields = $state({ name: profile, language, terms: false });
-  /** Whether the browser can make the passkey; unknown until the page runs there. */
-  let supported = $state<boolean | null>(null);
+  const fields = $state(sent?.values ?? { name: profile, language, terms: false });
+  const wayIn = useWayIn(sent ? 'password' : 'passkey');
   let busy = $state(false);
-  let outcome = $state<'invalid' | 'expired' | 'invitation' | 'not-created' | null>(null);
-  let invalid = $state<JoinField[]>([]);
+  let outcome = $state<JoinRefusal['error'] | 'not-created' | null>(sent?.error ?? null);
+  let invalid = $state<JoinField[]>(order.filter((field) => sent?.fields.includes(field)));
+  let password = $state(sent?.password);
   // Every refused attempt counts, so its error summary appears, and takes the focus, anew.
   let attempts = $state(0);
-
-  onMount(() => {
-    supported = passkeysSupported();
-  });
 
   const languageOptions = languages.map((code) => ({ code, name: languageName(code) }));
 
@@ -76,6 +80,7 @@ export function useInvitationSignUp(
     busy = true;
     outcome = null;
     invalid = [];
+    password = undefined;
     try {
       const started = await post('/invitation/passkey/options', fields);
       if (!started.ok) {
@@ -105,11 +110,44 @@ export function useInvitationSignUp(
     }
   }
 
+  /**
+   * Sends the form with a password as it is, or makes a passkey first (`join`). Nothing loads again
+   * after it: the page would lead on, past the codes that show only once.
+   */
+  const submit: SubmitFunction<{ joined: Joined }, { refused: JoinRefusal }> = ({ cancel }) => {
+    if (wayIn.way === 'passkey') {
+      cancel();
+      void join();
+      return;
+    }
+    if (busy) {
+      cancel();
+      return;
+    }
+    busy = true;
+    return async ({ result, update }) => {
+      busy = false;
+      if (result.type === 'success' && result.data) {
+        joined(result.data.joined);
+      } else if (result.type === 'failure' && result.data) {
+        const { refused } = result.data;
+        outcome = refused.error;
+        invalid = order.filter((field) => refused.fields.includes(field));
+        password = refused.password;
+        attempts += 1;
+      } else {
+        await update();
+      }
+    };
+  };
+
   return {
     fields,
     languageOptions,
-    get supported() {
-      return supported;
+    wayIn,
+    /** Why the password wasn't taken, in words. */
+    get passwordProblem() {
+      return password && passwordRefusals[password]();
     },
     get outcome() {
       return outcome;
@@ -121,6 +159,6 @@ export function useInvitationSignUp(
     get attempts() {
       return attempts;
     },
-    join,
+    submit,
   };
 }

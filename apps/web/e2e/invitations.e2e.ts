@@ -445,22 +445,151 @@ test('says what a new account needs before a passkey is made', async ({
   await invitee.context().close();
 });
 
-test('says so where the browser can’t make a passkey', async ({
+/** Checks that nothing scrolls sideways at 320 px, also with text at 200% (UI-16). */
+async function expectFits(page: Page) {
+  const before = page.viewportSize();
+  await page.setViewportSize({ width: 320, height: 800 });
+  for (const size of ['200%', '100%']) {
+    const [scroll, client] = await page.evaluate((fontSize) => {
+      const root = document.documentElement;
+      root.style.fontSize = fontSize;
+      return [root.scrollWidth, root.clientWidth];
+    }, size);
+    expect(scroll, `text at ${size}`).toBe(client);
+  }
+  if (before) await page.setViewportSize(before);
+}
+
+/** Opens Kim's link in another browser, with a new address confirmed there. */
+async function newAtKims(
+  browser: Browser,
+  link: string,
+  { javaScriptEnabled = true, passkeys = true } = {},
+) {
+  const invitee = await someoneElse(browser, javaScriptEnabled);
+  if (!passkeys) {
+    await invitee.addInitScript(() => {
+      Object.defineProperty(window, 'PublicKeyCredential', { value: undefined });
+    });
+  }
+  const email = `${test.info().testId}-sam@example.org`;
+  await confirmNewAddress(invitee, link, email);
+  return { invitee, email };
+}
+const joinWithPassword = 'Create my account with a password and join';
+
+test('someone new can use a password instead, and signs in with it (ADR-0010 §1)', async ({
   page,
   browser,
   accounts,
   account,
-}, testInfo) => {
-  const { link } = await inviteKim(page, accounts, account);
-  const invitee = await someoneElse(browser, false);
-  await confirmNewAddress(invitee, link, `${testInfo.testId}-sam@example.org`);
-  // Playwright's text locators skip what is inside <noscript> (TEST-3 exception).
-  await expect(invitee.locator('noscript p')).toHaveText(
-    /Creating an account needs a passkey, which this browser can’t make\./,
-  );
+}) => {
+  const { id, link } = await inviteKim(page, accounts, account);
+  const { invitee, email } = await newAtKims(browser, link);
+  // The passkey comes first; the password is one press away, and the way back too (UI-7).
+  await expect(invitee.getByLabel('Choose a password')).toHaveCount(0);
+  await invitee.getByRole('button', { name: 'Use a password instead' }).press('Enter');
+  const field = invitee.getByLabel('Choose a password');
+  await expect(field).toBeFocused();
+  await expect(field).toHaveAttribute('autocomplete', 'new-password');
+  await invitee.getByRole('button', { name: 'Use a passkey instead' }).press('Enter');
+  await expect(invitee.getByRole('button', { name: 'Use a password instead' })).toBeFocused();
+  await invitee.keyboard.press('Enter');
+  await expectAccessible(invitee, 'a password instead');
+  await expectFits(invitee);
+
+  // Refused, it says why, and everything typed is still there.
+  await invitee.getByLabel('Your name').fill('Sam');
+  await invitee.getByRole('checkbox', { name: 'I accept the terms' }).check();
+  await field.fill('password1234');
+  await invitee.getByRole('button', { name: joinWithPassword }).click();
+  const summary = invitee.getByRole('region', { name: 'Joining didn’t work' });
+  await expect(summary).toBeFocused();
+  await expect(summary.getByRole('link')).toHaveCount(1);
+  await expect(field).toHaveAttribute('aria-invalid', 'true');
+  await expect(invitee.getByLabel('Your name')).toHaveValue('Sam');
+  await expectAccessible(invitee, 'password refused');
+  await expectFits(invitee);
+
+  await field.fill(password);
+  await invitee.getByRole('button', { name: joinWithPassword }).click();
   await expect(
-    invitee.getByRole('button', { name: 'Create my account with a passkey and join' }),
-  ).toHaveCount(0);
+    invitee.getByRole('list', { name: 'Your recovery codes' }).getByRole('listitem'),
+  ).toHaveCount(10);
+  await passRecoveryCodes(invitee);
+  await expect(invitee).toHaveURL(`/households/${id}`);
+  await expect(membersOf(invitee)).toHaveText([/Robin\s*Head/, /Kim \(you\)\s*Adult/]);
+  await invitee.context().close();
+
+  const later = await someoneElse(browser);
+  await signIn(later, { email, password }, `/households/${id}`);
+  await later.context().close();
+});
+
+test('a browser that can’t make a passkey starts with the password', async ({
+  page,
+  browser,
+  accounts,
+  account,
+}) => {
+  const { id, link } = await inviteKim(page, accounts, account);
+  const { invitee } = await newAtKims(browser, link, { passkeys: false });
+  await expect(
+    invitee.getByText('This browser can’t make a passkey. Choose a password instead.'),
+  ).toBeVisible();
+  await expect(invitee.getByRole('button', { name: 'Use a passkey instead' })).toHaveCount(0);
+  await invitee.getByRole('checkbox', { name: 'I accept the terms' }).check();
+  await invitee.getByLabel('Choose a password').fill(password);
+  await invitee.getByRole('button', { name: joinWithPassword }).click();
+  await passRecoveryCodes(invitee);
+  await expect(invitee).toHaveURL(`/households/${id}`);
+  await invitee.context().close();
+});
+
+test('without JavaScript a password is the way in, and works (CODE-13)', async ({
+  page,
+  browser,
+  accounts,
+  account,
+}) => {
+  const { id, link } = await inviteKim(page, accounts, account);
+  const { invitee } = await newAtKims(browser, link, { javaScriptEnabled: false });
+  // Playwright's text locators skip what is inside <noscript> (TEST-3 exception).
+  const why = invitee.locator('noscript p', { hasText: 'This browser has JavaScript turned off' });
+  await expect(why).toBeVisible();
+  await expect(invitee.getByRole('button', { name: /passkey/ })).toHaveCount(0);
+  await expect(invitee.getByRole('button', { name: 'Use a password instead' })).toHaveCount(0);
+  await invitee.getByLabel('Your name').fill('Sam');
+  await invitee.getByRole('checkbox', { name: 'I accept the terms' }).check();
+  await invitee.getByLabel('Choose a password').fill('password1234');
+  await invitee.getByRole('button', { name: joinWithPassword }).click();
+  // What was entered is still there, except the password.
+  await expect(invitee.getByRole('region', { name: 'Joining didn’t work' })).toBeVisible();
+  await expect(invitee.getByLabel('Your name')).toHaveValue('Sam');
+  await expect(invitee.getByRole('checkbox', { name: 'I accept the terms' })).toBeChecked();
+  await expect(invitee.getByLabel('Choose a password')).toHaveValue('');
+  await expect(why).toBeVisible();
+
+  await invitee.getByLabel('Choose a password').fill(password);
+  await invitee.getByRole('button', { name: joinWithPassword }).click();
+  await passRecoveryCodes(invitee);
+  await expect(invitee).toHaveURL(`/households/${id}`);
+  await invitee.context().close();
+});
+
+test('the password fits in Dutch too', async ({ page, browser, accounts, account, baseURL }) => {
+  const { link } = await inviteKim(page, accounts, account);
+  const { invitee } = await newAtKims(browser, link);
+  const inDutch = { ...flags, 'choose-language': true };
+  await forceFlags(invitee.context(), baseURL, inDutch);
+  await invitee.goto('/sign-in');
+  await invitee.getByRole('button', { name: 'Nederlands' }).click();
+  await expect(invitee.locator('html')).toHaveAttribute('lang', 'nl');
+  await invitee.goto('/invitation');
+  await invitee.getByRole('button', { name: 'Liever een wachtwoord gebruiken' }).click();
+  await expect(invitee.getByLabel('Kies een wachtwoord')).toBeFocused();
+  await expectAccessible(invitee, 'a password instead, in Dutch');
+  await expectFits(invitee);
   await invitee.context().close();
 });
 

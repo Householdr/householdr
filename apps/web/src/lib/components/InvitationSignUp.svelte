@@ -3,21 +3,23 @@
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
   import PrivacyLink from '#lib/components/PrivacyLink.svelte';
-  import { Button } from '#lib/components/ui/button/index.js';
+  import WayIn from '#lib/components/WayIn.svelte';
   import { Input } from '#lib/components/ui/input/index.js';
   import { Label } from '#lib/components/ui/label/index.js';
   import { NativeSelect, NativeSelectOption } from '#lib/components/ui/native-select/index.js';
+  import { enhance } from '#lib/enhance.js';
   import {
     useInvitationSignUp,
-    type JoinField,
     type Joined,
+    type JoinField,
+    type JoinRefusal,
   } from '#lib/hooks/use-invitation-sign-up.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
 
   /**
    * Creating an account to join a household through an invitation (ADR-0010 §1, §5): the address
    * the sign-up link confirmed, the person's name and language, the instance's terms and
-   * privacy policy if it has them, and a passkey.
+   * privacy policy if it has them, and a passkey or a password.
    */
   let {
     email,
@@ -26,6 +28,8 @@
     language,
     terms,
     privacy,
+    twoFactorOffered,
+    refused: sent,
     onjoined,
   }: {
     email: string;
@@ -35,11 +39,15 @@
     language: string;
     terms: string | null;
     privacy: string | null;
+    /** Whether a head with a password could do what heads do here (ADR-0037 §1). */
+    twoFactorOffered: boolean;
+    /** What the form sent without JavaScript was refused for. */
+    refused: JoinRefusal | undefined;
     onjoined: (as: Joined) => void;
   } = $props();
   // The profile and the offered languages don't change while the page is open.
   // svelte-ignore state_referenced_locally
-  const join = useInvitationSignUp(profile, { languages, language }, (as) => {
+  const join = useInvitationSignUp(profile, { languages, language }, sent, (as) => {
     onjoined(as);
   });
   const fields = join.fields;
@@ -50,7 +58,10 @@
     language: m['invitation.invalid-language'],
     terms: m['invitation.invalid-terms'],
   };
-  const refused = $derived(join.invalid.map((id) => ({ id, problem: problems[id]() })));
+  const refused = $derived<{ id: string; problem: string }[]>([
+    ...join.invalid.map((id) => ({ id, problem: problems[id]() })),
+    ...(join.passwordProblem ? [{ id: 'password', problem: join.passwordProblem }] : []),
+  ]);
   const problemOf = (field: JoinField) =>
     join.invalid.includes(field) ? problems[field]() : undefined;
 
@@ -62,11 +73,6 @@
       'aria-describedby': refusedHere ? `${field}-problem` : undefined,
     };
   };
-
-  function submit(event: SubmitEvent) {
-    event.preventDefault();
-    void join.join();
-  }
 </script>
 
 {#if join.outcome === 'expired'}
@@ -91,16 +97,19 @@
         message={m['invitation.check']()}
         fields={refused}
       />
+    {:else if join.outcome === 'wait'}
+      <ErrorSummary heading={m['invitation.failed']()} message={m['way-in.later']()} />
     {:else if join.outcome === 'not-created'}
       <ErrorSummary heading={m['invitation.failed']()} message={m['invitation.not-created']()} />
     {/if}
   {/key}
 
-  <form method="POST" onsubmit={submit} class="flex flex-col gap-4">
+  <form method="POST" action="?/create" use:enhance={join.submit} class="flex flex-col gap-4">
     <div class="flex flex-col gap-2">
       <Label for="name">{m['invitation.your-name']()}</Label>
       <Input
         id="name"
+        name="name"
         autocomplete="name"
         required
         maxlength={100}
@@ -113,6 +122,7 @@
       <Label for="language">{m['invitation.your-language']()}</Label>
       <NativeSelect
         id="language"
+        name="language"
         class="w-full"
         required
         bind:value={fields.language}
@@ -133,6 +143,7 @@
         <label class="flex min-h-11 items-center gap-3">
           <input
             id="terms"
+            name="terms"
             type="checkbox"
             class="size-5 shrink-0 accent-primary"
             required
@@ -153,14 +164,13 @@
       </div>
     {/if}
     <PrivacyLink href={privacy} />
-    <p>{m['invitation.passkey']()}</p>
-    <!-- Only a browser that can make the passkey gets the button (PRIN-5); others are told,
-         with JavaScript off as well as without passkeys. -->
-    {#if join.supported}
-      <Button type="submit" class="w-full">{m['invitation.join-with-passkey']()}</Button>
-    {:else if join.supported === false}
-      <p>{m['invitation.unsupported']()}</p>
-    {/if}
-    <noscript><p>{m['invitation.unsupported']()}</p></noscript>
+    <WayIn
+      wayIn={join.wayIn}
+      {email}
+      passkeyLabel={m['invitation.join-with-passkey']()}
+      passwordLabel={m['invitation.join-with-password']()}
+      problem={join.passwordProblem}
+      warning={twoFactorOffered ? undefined : m['security.password-no-two-factor']()}
+    />
   </form>
 {/if}
