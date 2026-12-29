@@ -1,5 +1,6 @@
 import { text } from 'node:stream/consumers';
 import {
+  addAdult,
   expect,
   expectAccessible,
   forceFlags,
@@ -88,7 +89,7 @@ test.describe('with JavaScript and passkeys', () => {
     await expect(page.getByRole('list', { name: 'Members' }).getByRole('listitem')).toHaveText([
       /Robin \(you\)\s*Head/,
     ]);
-    await page.getByRole('link', { name: 'Security', exact: true }).click();
+    await (await openBarMenu(page)).getByRole('link', { name: 'Security' }).click();
     await expect(
       page.getByRole('list', { name: 'Signed-in devices' }).getByRole('listitem'),
     ).toContainText('This device');
@@ -278,7 +279,7 @@ test.describe('with a password and an authenticator app instead (ADR-0007 §2, A
       await passRecoveryCodes(page);
       await expect(page).toHaveURL(household);
       // Nothing waits for a second factor: they can add someone right away.
-      await expect(page.getByRole('region', { name: 'Add an adult' })).toBeVisible();
+      await addAdult(page, 'Kim');
 
       // Signed out, the password asks for a code from the app.
       await signOut(page);

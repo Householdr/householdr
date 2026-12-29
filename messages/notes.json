@@ -1099,7 +1099,15 @@
     "needsReview": ["nl"]
   },
   "household.add-adult": {
-    "note": "Heading of the form on a household's page where a head adds an adult member's profile.",
+    "note": "Heading of the page where a head adds an adult member's profile.",
+    "needsReview": ["nl"]
+  },
+  "household.add-adult-page": {
+    "note": "Browser tab title of the page to add an adult to the household {household}.",
+    "needsReview": ["nl"]
+  },
+  "household.add-choice-adult": {
+    "note": "In the list that Add opens on the household’s page: add.title, then this.",
     "needsReview": ["nl"]
   },
   "household.add-adult-intro": {
@@ -1315,7 +1323,15 @@
     "needsReview": ["nl"]
   },
   "household.add-child": {
-    "note": "Heading of the form on a household's page where a head adds a child's profile (a member under 18).",
+    "note": "Heading of the page where a head adds a child's profile (a member under 18).",
+    "needsReview": ["nl"]
+  },
+  "household.add-child-page": {
+    "note": "Browser tab title of the page to add a child to the household {household}.",
+    "needsReview": ["nl"]
+  },
+  "household.add-choice-child": {
+    "note": "As household.add-choice-adult.",
     "needsReview": ["nl"]
   },
   "household.add-child-intro": {
@@ -1364,10 +1380,6 @@
   },
   "household.notifications": {
     "note": "Link to the member's own notifications from the household (ADR-0014 §7).",
-    "needsReview": ["nl"]
-  },
-  "household.notification-settings": {
-    "note": "Link to the account's own notification settings (ADR-0014 §3), next to the security page's.",
     "needsReview": ["nl"]
   },
   "settings.page-title": {
@@ -6359,7 +6371,7 @@
     "needsReview": ["nl"]
   },
   "household.step-down": {
-    "note": "Link at the bottom of the household's page, for heads: to the page where they step down (ADR-0018 §4).",
+    "note": "Row at the end of the household's page, for heads: to the page where they step down (ADR-0018 §4).",
     "needsReview": ["nl"]
   },
   "household.stepped-down": {
@@ -6523,7 +6535,7 @@
     "needsReview": ["nl"]
   },
   "setup.members": {
-    "note": "On a household's page while its heads set it up: the members and the forms to add them are further down. 'Continue' is setup.continue.",
+    "note": "On a household's page while its heads set it up. 'Add' is the button add.title at the top of that page, 'continue' the button setup.continue.",
     "needsReview": ["nl"]
   },
   "setup.members-alone": {
@@ -6564,6 +6576,10 @@
   },
   "delete-former.title": {
     "note": "Link at a former member's balance, and the heading and button of the page it leads to. Never a name.",
+    "needsReview": ["nl"]
+  },
+  "delete-former.one-of": {
+    "note": "Accessible name of the button delete-former.title where a list has several former members, so that a screen reader's list of buttons tells them apart: {place} is the row's place in that list of {count}. It starts with the same words as the button (WCAG 2.5.3), and says nothing about who it was.",
     "needsReview": ["nl"]
   },
   "delete-former.intro": {
@@ -7382,12 +7398,8 @@
     "note": "Browser title of the page with new features and improvements.",
     "needsReview": ["nl"]
   },
-  "whats-new.marker": {
-    "note": "Small marker next to the link “What’s new” (whats-new.title) while there is an entry they haven't seen. Screen readers get whats-new.unread instead.",
-    "needsReview": ["nl"]
-  },
   "whats-new.unread": {
-    "note": "For screen readers only, right after the link's text “What’s new” (whats-new.title), in place of the marker “New” (whats-new.marker).",
+    "note": "Line under the link “What’s new” (whats-new.title) on the household's page, while there is an entry they haven't seen.",
     "needsReview": ["nl"]
   },
   "settings.delete": {

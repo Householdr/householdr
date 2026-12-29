@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { addAdult, deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 
 // Heads set members' shares (ADR-0001 §4), which only they and the member see (ADR-0018 §4), from
 // the version they saw (ADR-0019 §5); once the household has started, the activity log shows whose
@@ -13,10 +13,7 @@ test.beforeEach(async ({ context, baseURL }) => {
 
 /** Adds Sam's profile on the household page, then opens the shares. */
 const withSam = async (page: Page, id: string) => {
-  const form = page.getByRole('region', { name: 'Add an adult' });
-  await form.getByLabel('Name').fill('Sam');
-  await form.getByRole('button', { name: 'Add', exact: true }).click();
-  await expect(page.getByRole('status')).toContainText('Sam');
+  await addAdult(page, 'Sam');
   await page.getByRole('link', { name: 'Shares' }).click();
   await expect(page).toHaveURL(`/households/${id}/shares`);
   await expect(page).toHaveTitle('Shares · Householdr');

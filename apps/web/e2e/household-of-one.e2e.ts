@@ -134,7 +134,7 @@ test('the pages of someone alone leave out what is about dividing, until someone
   const dividing = ['Balances', 'Shares', 'What’s hard for you'];
   for (const name of dividing) await expect(page.getByRole('link', { name })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'What’s hard for you' })).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: 'Add an adult' })).toBeVisible();
+  await expect(page.getByRole('main').locator('summary').filter({ hasText: 'Add' })).toBeVisible();
   await expectFits(page);
   await expectAccessible(page, 'the household, alone');
   // An address kept from before leads to the household.
@@ -325,4 +325,32 @@ test('someone alone reads nothing of others when deleting the household or sorti
   await page.goto(`/households/${id}/tasks/areas`);
   await expect(page.getByText('Areas group the tasks')).toBeVisible();
   await expect(page.getByRole('main')).not.toContainText('who does what');
+});
+
+test('someone alone tells the buttons to delete former members’ profiles apart (UI-7)', async ({
+  page,
+  accounts,
+  account,
+}) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  for (const name of ['Kim', 'Sam']) await accounts.addProfile(id, name);
+  // Started, so their records stay for the household's history.
+  await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'daily' });
+  await accounts.publishThisWeek(id);
+  await signIn(page, account, `/households/${id}`);
+  for (const name of ['Kim', 'Sam']) {
+    await openMember(page, name);
+    await page.getByRole('link', { name: `Remove ${name}` }).click();
+    await page.getByRole('button', { name: `Remove ${name}` }).click();
+    await expect(page).toHaveURL(`/households/${id}?removed`);
+  }
+  const former = page.getByRole('region', { name: 'Former members' });
+  for (const place of ['1 of 2', '2 of 2']) {
+    const name = `Delete this former member’s profile (${place})`;
+    await expect(former.getByRole('link', { name, exact: true })).toBeVisible();
+  }
+  // Nothing says who they were (ADR-0018 §2).
+  await expect(former).not.toContainText(/Kim|Sam/);
+  await expectAccessible(page, 'two former members');
 });
