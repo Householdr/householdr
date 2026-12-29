@@ -10,7 +10,7 @@ import { openAround } from '#lib/open-around.js';
 export function useLinkedSection() {
   const address = $derived(page.url.href);
   $effect(() => {
-    const target = document.getElementById(decodeURIComponent(new URL(address).hash.slice(1)));
+    const target = document.getElementById(decodeURIComponent(address.split('#')[1] ?? ''));
     if (target && openAround(target)) target.scrollIntoView();
   });
 }

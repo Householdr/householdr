@@ -809,13 +809,15 @@ test('a part that the address leads to stays closed once its reader closed it', 
   const dishes = itemOf(page, 'Dishes');
   const choice = dishes.getByText('Done together, or by someone else?');
   await expect(choice).toBeHidden();
-  const place = await choice.getAttribute('id');
+  const place = (await choice.getAttribute('id')) ?? '';
   await page.goto(`/households/${id}/plan#${place}`);
   await expect(choice).toBeVisible();
 
   await toggleChoices(dishes);
   await expect(choice).toBeHidden();
-  await page.evaluate(() => scrollTo(0, 0));
+  await page.evaluate(() => {
+    scrollTo(0, 0);
+  });
   await page.mouse.move(0, 0);
   await takeVacuum(browser, alex, id);
   await expect(itemsOf(page, 'Robin (you)')).toHaveCount(1);
