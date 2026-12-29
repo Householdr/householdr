@@ -178,3 +178,42 @@ test('says who has a one-off task just added to this week’s plan (ADR-0006 §3
   );
   await expectAccessible(page, 'one-off added to the plan');
 });
+
+test('says that a one-off task closed because its time is over, and has no form left (ADR-0006 §3)', async ({
+  page,
+  accounts,
+  account,
+}) => {
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'daily' });
+  await accounts.publishThisWeek(id);
+  await signIn(page, account, `/households/${id}`);
+  await page.goto(`/households/${id}/tasks`);
+  await adding(page).getByLabel('What needs doing').fill('Fix the shelf');
+  await adding(page).getByLabel('How long it takes, in minutes').fill('30');
+  await page.getByRole('button', { name: 'Add one-off task' }).click();
+  await expect(adding(page).getByRole('status')).toHaveText(/^Fix the shelf is added/);
+  await accounts.carryOverOneOff(id, 'Fix the shelf');
+
+  await page.goto(`/households/${id}/tasks`);
+  await page.getByRole('link', { name: 'Edit Fix the shelf' }).click();
+  await expect(page).toHaveTitle('Edit Fix the shelf · Ash Lane · Householdr');
+  // The same form in another tab, open since before the task closed.
+  const other = await page.context().newPage();
+  await other.goto(page.url());
+  const save = page.getByRole('button', { name: 'Save the task' });
+  await page.getByRole('radio', { name: 'It’s dropped: the moment has passed' }).check();
+  await save.click();
+  await expect(page.getByRole('status')).toHaveText(
+    'The task is saved, but its time is over, so it isn’t planned any more. Add it again if it still has to be done.',
+  );
+  await expect(save).toHaveCount(0);
+  await expectAccessible(page, 'one-off closed');
+
+  await other.getByLabel('When').fill(Temporal.Now.plainDateISO('Europe/Brussels').toString());
+  await other.getByRole('button', { name: 'Save the task' }).click();
+  await expect(other.getByRole('status')).toHaveText(
+    'The time for this task is over, so it isn’t planned any more. Add it again if it still has to be done.',
+  );
+  await expect(other.getByRole('button', { name: 'Save the task' })).toHaveCount(0);
+});

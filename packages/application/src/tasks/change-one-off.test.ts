@@ -17,6 +17,7 @@ import { publishPlan } from '../plans/publish-plan';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
 import { addOneOff } from './add-one-off';
 import { editOneOff } from './edit-one-off';
+import { oneOffToEdit } from './one-off-to-edit';
 
 // What another date or deadline of a one-off does to the plans (ADR-0006 §3, clarification of
 // 2026-12-29), on a real database (TEST-11). Invented data (TEST-8).
@@ -345,7 +346,14 @@ describe('once next week’s plan is made (ADR-0002 §2)', () => {
     const taskId = await added(h);
     await plan(h, week2);
     h.clock.advance({ hours: 5 * 24 });
-    await changed(h, taskId, 1, lapses);
+    expect(await changed(h, taskId, 1, lapses)).toEqual({ ok: true, closed: true });
+    expect(await where(h)).toEqual(['2026-10-14 missed', '', '']);
+
+    // It can't be planned again, so nothing is saved any more.
+    const day = { ...lapses, name: 'Fix it', date: '2026-10-21' };
+    expect(await changed(h, taskId, 2, day)).toEqual({ ok: false, error: 'closed' });
+    const opened = await oneOffToEdit(h.head, { taskId });
+    expect(opened).toMatchObject({ closed: true, oneOff: { name: shelf.name, version: 2 } });
     expect(await where(h)).toEqual(['2026-10-14 missed', '', '']);
   });
 

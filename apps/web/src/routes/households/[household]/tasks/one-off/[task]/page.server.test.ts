@@ -1,5 +1,13 @@
-import { addOneOff, createHousehold, editOneOff, membership } from '@householdr/application';
-import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
+import {
+  addOneOff,
+  createHousehold,
+  draftPlan,
+  editOneOff,
+  membership,
+  publishPlan,
+} from '@householdr/application';
+import { settableClock } from '@householdr/application/testing';
+import { createTestAccount, startTestHousehold, testSignInContext } from '@householdr/auth/testing';
 import { isActionFailure, isHttpError } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { actions, load } from './+page.server';
@@ -8,7 +16,10 @@ import { actions, load } from './+page.server';
 // (TEST-4), against a real database (TEST-11).
 
 let test: Awaited<ReturnType<typeof testSignInContext>>;
-vi.mock('#lib/server/auth.js', () => ({ authContext: () => Promise.resolve(test.context) }));
+let clock: ReturnType<typeof settableClock>;
+vi.mock('#lib/server/auth.js', () => ({
+  authContext: () => Promise.resolve({ ...test.context, clock }),
+}));
 beforeAll(async () => {
   test = await testSignInContext();
 });
@@ -18,9 +29,10 @@ const shelf = { name: 'Fix the shelf', duration: 30, date: '2026-10-14', onMiss:
 
 /**
  * A household in Brussels, its founding head with two factors as the guard leaves them in the
- * request (ADR-0017 §2), and a one-off task Robin added.
+ * request (ADR-0017 §2), and a one-off task Robin added. The clock reads 10:00 on 8 October 2026.
  */
 const founded = async () => {
+  clock = settableClock(Temporal.Instant.from('2026-10-08T08:00:00Z'));
   const accountId = await createTestAccount(test.context.auth, {
     email: `robin-${crypto.randomUUID()}@example.org`,
     password: 'correct horse battery staple',
@@ -42,10 +54,10 @@ const founded = async () => {
     },
   );
   if (!result.ok) throw new Error(`No household: ${result.error}`);
-  const member = await membership(test.context, accountId, result.householdId);
+  const member = await membership({ ...test.context, clock }, accountId, result.householdId);
   if (!member) throw new Error('Not a member');
   const membershipOf = { householdId: result.householdId, member: { ...member, twoFactor: true } };
-  const context = { db: test.context.db, clock: test.context.clock, ...membershipOf };
+  const context = { db: test.context.db, clock, ...membershipOf };
   const task = await addOneOff(context, shelf);
   if (!task.ok) throw new Error(`No task: ${task.error}`);
   return { context, membership: membershipOf, taskId: task.taskId };
@@ -90,11 +102,11 @@ const form = { ...shelf, duration: '30', deadline: '', version: '1' };
 describe('changing a one-off task (ADR-0006 §3, clarification)', () => {
   it('shows the member who added it the one-off as it is now, and the days it can move to', async () => {
     const { membership, taskId } = await founded();
-    // The test clock reads 10:00 on 8 October 2026 in Brussels.
     expect(await opened({ membership }, taskId)).toEqual({
       household: 'Ash Lane',
       you: membership.member.id,
       oneOff: { ...shelf, id: taskId, deadline: '', version: 1 },
+      closed: false,
       dates: { earliest: '2026-10-08', latest: '2027-10-08' },
     });
   });
@@ -145,6 +157,28 @@ describe('changing a one-off task (ADR-0006 §3, clarification)', () => {
         conflict: { current: { name: 'Fix the shelves', deadline: '', version: 2 } },
       },
     });
+  });
+
+  it('says that saving closed it, and saves nothing after that', async () => {
+    const { context, membership, taskId } = await founded();
+    const { db, householdId } = context;
+    await startTestHousehold(db, householdId, '2026-10-12');
+    const scheduler = { db, clock, householdId, member: 'scheduler' as const };
+    for (const week of ['2026-10-12', '2026-10-19']) {
+      await draftPlan(scheduler, { week });
+      await publishPlan(scheduler, { week });
+    }
+    // Monday 19 October: this week carries it over, and dropped now, its time is over.
+    clock.advance({ hours: 11 * 24 });
+    const dropped = { ...form, onMiss: 'lapse' };
+    expect(await saved({ membership }, taskId, dropped)).toEqual({ saved: true, closed: true });
+    const closed = { closed: true, oneOff: { name: shelf.name, version: 2 } };
+    expect(await opened({ membership }, taskId)).toMatchObject(closed);
+
+    const day = { ...dropped, version: '2', name: 'Fix it', date: '2026-10-21' };
+    const late = await saved({ membership }, taskId, day);
+    expect(isActionFailure(late) && late).toMatchObject({ status: 409, data: { closed: true } });
+    expect(await opened({ membership }, taskId)).toMatchObject(closed);
   });
 
   it('is forbidden to another adult, and not found for no one-off of the household (TEST-4)', async () => {

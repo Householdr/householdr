@@ -590,6 +590,7 @@ describe('oneOffToEdit (ADR-0006 §3, clarification)', () => {
         onMiss: 'roll over',
         version: 1,
       },
+      closed: false,
       dates: {
         earliest: Temporal.PlainDate.from('2026-10-08'),
         latest: Temporal.PlainDate.from('2027-10-08'),

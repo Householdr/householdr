@@ -125,11 +125,12 @@ current loads of the week as its starting point.
 >   and whoever had it or gets it in a published plan is told their plan changed.
 > - One that is done, also while it waits for approval, or that closed as missed isn't planned again
 >   ([ADR-0002](0002-balance-ledger.md) §4). If its completion is taken back, it goes where its date and
->   deadline then are.
+>   deadline then are. One that closed as missed can't be changed either: it is added again.
 > - If the plan of a later week is made already, it goes by the one-off as if it had been there then,
 >   also for one just added, and for another choice of what happens if it isn't done in time. Rolling
->   over, or with a deadline in that week, it is carried over into that plan, on its own. Otherwise it
->   closes as missed when that week begins ([ADR-0002](0002-balance-ledger.md) §2).
+>   over, or with a deadline in that week or later, it is carried over into that plan, on its own.
+>   Otherwise it closes as missed when that week begins, or at once if it has begun already
+>   ([ADR-0002](0002-balance-ledger.md) §2).
 > - A swap offer waiting on it goes if it leaves the plan, with its notification, as when a task is
 >   removed, and nobody is told. A completion made offline that arrives after it left is refused, as
 >   for a task that was removed. The plans of weeks gone by keep it as it was.

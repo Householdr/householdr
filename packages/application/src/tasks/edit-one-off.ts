@@ -11,7 +11,9 @@ import { taskReference, version } from './task-fields';
 
 type EditOneOffResult =
   /** Once its date or deadline changed: where it is now, unless it is done or its last day passed. */
-  | { ok: true; placed?: PlacedOneOff }
+  | { ok: true; placed?: PlacedOneOff; closed?: never }
+  /** Saved, and with that closed as missed, as its time is over (ADR-0006 §3, clarification). */
+  | { ok: true; closed: true; placed?: never }
   /**
    * Only the member who added it changes a one-off, until it is done; heads change any, once signed
    * in with two factors (ADR-0006 §3, clarification).
@@ -19,6 +21,8 @@ type EditOneOffResult =
   | { ok: false; error: 'not-allowed' }
   /** The household has no such one-off task, or no longer. */
   | { ok: false; error: 'not-found' }
+  /** It closed as missed before, so it isn't planned again and nothing was saved. */
+  | { ok: false; error: 'closed' }
   /** The fields that aren't valid, in the form's order. */
   | { ok: false; error: 'invalid'; fields: OneOffField[] }
   /** Someone changed it since the form was loaded, so nothing was saved: the task now (ADR-0019 §5). */
@@ -51,10 +55,11 @@ export async function editOneOff(
     };
     const found = await readOneOff(tx, taskId);
     if (!found) return { ok: false, error: 'not-found' };
-    const { oneOff: current, addedBy, done } = found;
+    const { oneOff: current, addedBy, done, closed } = found;
     if (!can(context.member, { action: 'oneOff.edit', addedBy, done })) {
       return { ok: false, error: 'not-allowed' };
     }
+    if (closed) return { ok: false, error: 'closed' };
     const now = context.clock.now();
     const today = householdDate(now, planning.calendar.timeZone);
     const parsed = v.safeParse(oneOffInput(today, current), input);
@@ -97,6 +102,7 @@ export async function editOneOff(
     if (sameDays && next.onMiss === current.onMiss) return { ok: true };
     const placing = { householdId: context.householdId, planning, now, actor: context.member.id };
     const placed = await replanOneOff(tx, placing, { id: taskId, ...next });
+    if ((await readOneOff(tx, taskId))?.closed) return { ok: true, closed: true };
     return { ok: true, ...(placed && !sameDays && { placed }) };
   });
 }

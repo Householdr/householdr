@@ -13,6 +13,8 @@ type OneOffToEditResult =
       oneOff: EditableOneOff;
       /** The days its date picker offers (`changedStartRange`), from today and its own date. */
       dates: { earliest: Temporal.PlainDate; latest: Temporal.PlainDate };
+      /** It closed as missed, so it can't be changed any more (ADR-0006 §3, clarification). */
+      closed: boolean;
     }
   /**
    * Only the member who added it changes a one-off, until it is done; heads change any, once signed
@@ -32,7 +34,7 @@ export async function oneOffToEdit(
   return inHousehold(context.db, context.householdId, async (tx): Promise<OneOffToEditResult> => {
     const found = await readOneOff(tx, target.output.taskId);
     if (!found) return { ok: false, error: 'not-found' };
-    const { oneOff, addedBy, done } = found;
+    const { oneOff, addedBy, done, closed } = found;
     if (!can(context.member, { action: 'oneOff.edit', addedBy, done })) {
       return { ok: false, error: 'not-allowed' };
     }
@@ -46,6 +48,7 @@ export async function oneOffToEdit(
       household: household.name,
       oneOff,
       dates: changedStartRange(today, oneOff.date),
+      closed,
     };
   });
 }

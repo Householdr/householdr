@@ -35,6 +35,8 @@ export const load = (async ({ locals, params }) => {
     you: context.member.id,
     oneOff: shown(result.oneOff),
     dates: { earliest: earliest.toString(), latest: latest.toString() },
+    /** It closed as missed, so there is nothing left to change. */
+    closed: result.closed,
   };
 }) satisfies PageServerLoad;
 
@@ -65,13 +67,16 @@ export const actions = {
       deadline: values.deadline || undefined,
     });
     if (result.ok) {
-      const { placed } = result;
+      const { placed, closed } = result;
+      if (closed) return { saved: true, closed };
       if (!placed) return { saved: true };
       const { days, place } = placed;
       return { saved: true, moved: { from: days.from.toString(), to: days.to.toString(), place } };
     }
     if (result.error === 'not-allowed') error(403);
     if (result.error === 'not-found') error(404);
+    // The page has no form any more, and says why.
+    if (result.error === 'closed') return fail(409, { closed: true });
     // What was typed stays in the form (UI-10).
     if (result.error === 'invalid') return fail(400, { values, invalid: result.fields });
     // Their input stays, at the current version, so saving again keeps it (ADR-0019 §5).

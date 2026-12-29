@@ -606,6 +606,8 @@
   "task.save": "De taak bewaren",
   "task.saved": "De taak is bewaard.",
   "task.saved-for": "De taak is bewaard voor {days}.",
+  "task.saved-closed": "De taak is bewaard, maar de tijd ervoor is voorbij, dus die wordt niet meer ingepland. Voeg de taak opnieuw toe als die nog moet gebeuren.",
+  "task.closed": "De tijd voor deze taak is voorbij, dus die wordt niet meer ingepland. Voeg de taak opnieuw toe als die nog moet gebeuren.",
   "task.failed": "De taak bewaren is niet gelukt",
   "task.conflict": "Deze taak is net gewijzigd, dus je wijzigingen zijn niet bewaard. Ze staan nog in het formulier: vergelijk ze met de taak zoals die nu is en bewaar opnieuw.",
   "task.current": "De taak nu",

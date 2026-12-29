@@ -606,6 +606,8 @@
   "task.save": "Save the task",
   "task.saved": "The task is saved.",
   "task.saved-for": "The task is saved for {days}.",
+  "task.saved-closed": "The task is saved, but its time is over, so it isn’t planned any more. Add it again if it still has to be done.",
+  "task.closed": "The time for this task is over, so it isn’t planned any more. Add it again if it still has to be done.",
   "task.failed": "Saving the task didn’t work",
   "task.conflict": "This task changed a moment ago, so your changes weren’t saved. They’re still in the form: compare them with the task now, then save again.",
   "task.current": "The task now",
