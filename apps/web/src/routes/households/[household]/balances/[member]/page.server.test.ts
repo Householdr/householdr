@@ -81,7 +81,14 @@ const values = { direction: 'up', points: '30', reason: 'agreed' };
 describe('the page where a head corrects a balance (ADR-0002 §7)', () => {
   it('shows the member’s balance, the reasons and the limit', async () => {
     const h = await household();
-    expect(await opened(event(h))).toMatchObject({ name: 'Sam', balance: 0, max: 500 });
+    expect(await opened(event(h))).toMatchObject({
+      name: 'Sam',
+      own: false,
+      balance: 0,
+      max: 500,
+    });
+    const own = { ...event(h), params: { ...event(h).params, member: h.head.member.id } };
+    expect(await opened(own)).toMatchObject({ name: 'Robin', own: true });
   });
 
   it('checks, goes back to the form, and posts once confirmed', async () => {
