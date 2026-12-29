@@ -675,7 +675,11 @@ test('settings that were saved show soon when the load after it was lost, and sa
   accounts,
   account,
 }) => {
+  await accounts.addSecondFactor(account.email);
   const id = await openEmptyPlan(page, accounts, account);
+  // Until then a household has no settings yet, only its setup.
+  await accounts.publishThisWeek(id);
+  await expect(itemOf(page, 'Dishes')).toBeVisible();
   const first = page.waitForEvent('requestfinished', isLoad);
   await openLive(page, `/households/${id}/settings`);
   await first;
