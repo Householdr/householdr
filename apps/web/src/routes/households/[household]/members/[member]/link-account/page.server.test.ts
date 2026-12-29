@@ -80,7 +80,7 @@ const elmStreet = async (session: Session, birthDate = born) => {
   if (!added.ok) throw new Error('No Mia');
   return {
     locals: {
-      flags: { 'children-accounts': true },
+      flags: { onboarding: true, 'children-accounts': true },
       session,
       membership: { householdId, member },
     },
@@ -104,7 +104,8 @@ const given = async (
   for (const [name, value] of Object.entries(fields)) body.set(name, value);
   const request = new Request('https://householdr.example.org/', { method: 'POST', body });
   try {
-    const result = await route({ locals, params, request } as never);
+    const url = new URL(request.url);
+    const result = await route({ locals, params, request, url } as never);
     return isActionFailure(result) ? { status: result.status, data: result.data } : result;
   } catch (thrown) {
     if (isHttpError(thrown)) return thrown.status;
@@ -119,8 +120,8 @@ describe('linking a child’s account to their profile (ADR-0010 §9)', () => {
     const alex = await adult();
     const home = await elmStreet(alex);
     expect(await given(profilePage, home)).toMatchObject({ accountToLink: false });
-    const household = `/households/${home.params.household}`;
-    expect(await given(load, home)).toBe(household);
+    const page = `/households/${home.params.household}/members/${home.params.member}`;
+    expect(await given(load, home)).toBe(page);
     const child = await mia(alex);
     expect(await given(profilePage, home)).toMatchObject({ accountToLink: true });
     expect(await given(load, home)).toEqual({
@@ -129,11 +130,10 @@ describe('linking a child’s account to their profile (ADR-0010 §9)', () => {
         { id: child, name: 'Mia', households: [], guardians: [{ name: 'Robin', me: true }] },
       ],
     });
-    expect(await given(link, home, { child })).toBe(`${household}?linked`);
-    // Going back leads on to the household, and so does sending it again, by way of this page.
-    expect(await given(load, home)).toBe(household);
-    const again = `${household}/members/${home.params.member}/link-account`;
-    expect(await given(link, home, { child })).toBe(again);
+    expect(await given(link, home, { child })).toBe(`${page}?linked`);
+    // Going back leads on to Mia's page, and so does sending it again, by way of this page.
+    expect(await given(load, home)).toBe(page);
+    expect(await given(link, home, { child })).toBe(`${page}/link-account`);
   });
 
   it('tells two children of one name apart by who looks after them', async () => {
@@ -154,7 +154,10 @@ describe('linking a child’s account to their profile (ADR-0010 §9)', () => {
     const home = await elmStreet(alex);
     const child = await mia(alex);
     const { locals, params } = home;
-    const off = { params, locals: { ...locals, flags: { 'children-accounts': false } } };
+    const off = {
+      params,
+      locals: { ...locals, flags: { onboarding: true, 'children-accounts': false } },
+    };
     expect(await given(profilePage, off)).toMatchObject({ accountToLink: false });
     expect(await given(load, off)).toBe(404);
     expect(await given(link, off, { child })).toBe(404);
