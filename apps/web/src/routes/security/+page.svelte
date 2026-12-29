@@ -250,7 +250,7 @@
         text: m['access-keys.notice-link'](),
       };
     if (data.confirmFor === 'calendar-address')
-      return { href: resolve('/account/calendar'), text: m['security.back-to-account']() };
+      return { href: resolve('/account/calendar'), text: m['security.back-to-calendar']() };
     // With the row of their data open.
     if (data.confirmFor === 'data-export')
       return { href: resolve('/account?data'), text: m['security.back-to-account']() };

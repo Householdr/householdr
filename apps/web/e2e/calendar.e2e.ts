@@ -101,8 +101,8 @@ for (const javaScriptEnabled of [true, false]) {
         await expectAccessible(page, 'leaving with an address');
         await expectFits(page);
       }
-      await page.getByRole('link', { name: 'Go to your account' }).click();
-      await page.getByRole('link', { name: /^Your calendar Address made on / }).click();
+      await page.getByRole('link', { name: 'Go to your calendar' }).click();
+      await expect(page).toHaveURL('/account/calendar');
       await expect(field).toHaveCount(0);
 
       await section.getByRole('button', { name: 'End the address' }).click();
@@ -148,8 +148,7 @@ for (const javaScriptEnabled of [true, false]) {
             'An address was made for your Householdr calendar',
           );
           expect(mail).not.toContain('.ics');
-          await page.goto(/Go to your account:\s+(\S+)/.exec(mail)?.[1] ?? '');
-          await page.getByRole('link', { name: /^Your calendar Address made on / }).click();
+          await page.goto(/Go to your calendar:\s+(\S+)/.exec(mail)?.[1] ?? '');
           await page.getByRole('button', { name: 'End the address' }).click();
           await expect(page.getByText('The address has ended.')).toBeVisible();
         } else {
@@ -185,7 +184,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(
         page.getByRole('status').filter({ hasText: 'you can make an address' }),
       ).toBeVisible();
-      await page.getByRole('link', { name: 'Back to your account' }).first().click();
+      await page.getByRole('link', { name: 'Back to your calendar' }).first().click();
       await expect(page).toHaveURL('/account/calendar');
       await make.click();
       await expect(section.getByLabel('The address of your calendar')).toBeVisible();

@@ -6238,6 +6238,10 @@
     "note": "Button after confirming it’s you, back to the account page, for downloading data or deleting the account.",
     "needsReview": ["nl"]
   },
+  "security.back-to-calendar": {
+    "note": "Button after confirming it’s you, back to the page of own-calendar.title, to make its address.",
+    "needsReview": ["nl"]
+  },
   "security.back-to-device": {
     "note": "Button back to approving the device.",
     "needsReview": ["nl"]
@@ -7791,11 +7795,11 @@
     "needsReview": ["nl"]
   },
   "leave.calendar": {
-    "note": "On the page to leave a household, only for someone with a calendar address. Keep it calm and neutral: others may see the screen.",
+    "note": "On the page to leave a household, only for someone with a calendar address. Keep it calm and neutral: others may see the screen. “Your calendar” is own-calendar.title, the page the link after it leads to.",
     "needsReview": ["nl"]
   },
   "leave.calendar-link": {
-    "note": "Link under that, to the account page.",
+    "note": "Link under that, to the page of own-calendar.title in the account.",
     "needsReview": ["nl"]
   },
   "email.calendar-address-made.subject": {
@@ -7807,11 +7811,11 @@
     "needsReview": ["nl"]
   },
   "email.calendar-address-made.not-you": {
-    "note": "For someone who didn't make it. “End the address” is the button of own-calendar.end. A link to the account page follows.",
+    "note": "For someone who didn't make it. “End the address” is the button of own-calendar.end, on the page of own-calendar.title. A link to that page follows.",
     "needsReview": ["nl"]
   },
   "email.calendar-address-made.action": {
-    "note": "The link to the account page, in that e-mail.",
+    "note": "The link to the page of own-calendar.title, in that e-mail.",
     "needsReview": ["nl"]
   },
   "email.calendar-address-made.account": {
