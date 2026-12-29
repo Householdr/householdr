@@ -32,7 +32,8 @@ export function spacing(rule: Rule): Temporal.DurationLike {
  */
 export function addForward(date: Temporal.PlainDate, length: Temporal.DurationLike) {
   const target = date.add(length);
-  const isByMonth = Boolean(length.months ?? length.years);
+  const { months, years } = Temporal.Duration.from(length);
+  const isByMonth = months !== 0 || years !== 0;
   return isByMonth && target.day < date.day ? target.with({ day: 1 }).add({ months: 1 }) : target;
 }
 
