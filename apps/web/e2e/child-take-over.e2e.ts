@@ -347,6 +347,13 @@ test('someone who turned 18 with a managed account gives it an address of their 
   await expectAccessible(theirs, 'confirming it at 18');
   await theirs.getByLabel('I accept the terms').check();
   await theirs.getByRole('button', { name: 'Make it my own' }).click();
+  // The same 7 days as before 18 (ADR-0044), in which they can stop it.
+  await expect(theirs.getByRole('status')).toContainText('It has started.');
+  await theirs.goto('/security');
+  await expect(section.getByRole('button', { name: 'Stop it' })).toBeVisible();
+  await expectAccessible(theirs, 'the security page while it takes 7 days at 18');
+  await accounts.endTakeOverWait(own);
+  await theirs.goto(await takenOverLink(own));
   await expect(theirs).toHaveURL('/reset-password');
   await phone.close();
 });

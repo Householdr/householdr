@@ -116,6 +116,8 @@ export type TakeOverNews = { to: string; culture: string; day: string; link: str
   | {
       /** To the new address, with a link that stops it, for whoever reads that address. */
       kind: 'take-over-started';
+      /** Whether anyone guards the account, who is told too. */
+      guarded: boolean;
     }
   | {
       /** To a guardian, with a link to the page of their children. It names nobody (ADR-0014 §2). */
@@ -478,7 +480,7 @@ function resetEmail(
  * The token of a new reset link for the account with the address `email`, made inside `tx`. It lasts
  * 30 minutes and works once (ADR-0010 §8).
  */
-export async function resetToken(tx: Transaction, auth: Auth, email: string): Promise<string> {
+async function resetToken(tx: Transaction, auth: Auth, email: string): Promise<string> {
   const library = createAuth({ db: tx, ...librarySettings(auth), clearExpired: false });
   const link: Link = { purpose: 'password-reset' };
   await linkInTheMaking.run(link, () => library.api.requestPasswordReset({ body: { email } }));
@@ -616,6 +618,7 @@ function startedEmail(
       .onConflictDoUpdate({ target: verifications.id, set: stored });
     return {
       ...{ kind: 'take-over-started', to: email, culture, day: takeOverDay(started) },
+      guarded: (await guardiansOf(tx, accountId)).length > 0,
       link: `${origin(context.auth)}/stop-take-over/${token}`,
     } as const;
   });
