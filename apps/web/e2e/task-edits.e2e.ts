@@ -97,6 +97,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page.getByLabel('What needs doing')).toHaveValue('Hoover the living room');
       await expect(page.getByLabel('How long it takes, in minutes')).toHaveValue('45');
       await expect(page.getByLabel('How often')).toHaveValue('monthly');
+      await openSetting(page, 'If it isn’t done in time');
       await expect(page.getByRole('radio', lapse)).toBeChecked();
       if (javaScriptEnabled) await expectAccessible(page, 'saved');
 

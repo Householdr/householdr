@@ -191,6 +191,7 @@ test('a task saved by someone alone keeps how hard it is and who it is for (§2)
   await openTask('Vacuum the stairs');
   // As the account's conventions write it.
   await expect(hard).toHaveValue('1,5');
+  await openSetting(page, 'Who does it');
   await expect(who.getByLabel('Robin')).toHaveValue('excluded');
 });
 
