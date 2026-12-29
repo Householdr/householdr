@@ -102,6 +102,12 @@ export const flag: Handle = ({ event, resolve }) => {
   return resolve(event);
 };
 
+/**
+ * The routes that never look at a session: a calendar's address is for whoever has it (ADR-0041), and
+ * the API's take an access key, never cookies (ADR-0025 §4).
+ */
+const withoutSession = new Set(['/calendar/[token].ics', '/api/v1/tasks']);
+
 /** Who the request is signed in as now, from its session cookie. */
 const signedInAs = async ({ cookies, request }: RequestEvent) => {
   const context = await authContext();
@@ -125,11 +131,11 @@ const complete = (request: Request) =>
  * Who the request is signed in as, from its session cookie (ADR-0010 §6, ADR-0023 §2,
  * clarification). Only a request with the cookie needs the database. One with a body, such as a
  * form, waits for it once signed in, so that who is asking is looked up when the request is complete.
- * A calendar's address is for whoever has it: nothing there looks at a session (ADR-0041).
+ * What works without signing in looks at no session either.
  */
 export const authenticate: Handle = async ({ event, resolve }) => {
   event.locals.session = null;
-  const own = event.route.id !== '/calendar/[token].ics';
+  const own = !withoutSession.has(event.route.id ?? '');
   if (own && event.cookies.get(sessionCookie) !== undefined) {
     event.locals.session = await signedInAs(event);
     if (event.locals.session && event.request.body) {
