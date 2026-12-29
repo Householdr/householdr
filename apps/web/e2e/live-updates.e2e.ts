@@ -1,7 +1,15 @@
 import type { TestAccount, testAccounts } from '@householdr/auth/testing';
 import type { Browser, Page, Request, Route } from '@playwright/test';
 import { testWhatsNewCookie } from '../src/lib/server/forced-whats-new';
-import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import {
+  deviceOf,
+  expect,
+  expectAccessible,
+  forceFlags,
+  openMember,
+  signIn,
+  test,
+} from './fixtures';
 import { toggleChoices, unfold } from './plan';
 
 // Open pages follow what others change, without moving anything under their reader (ADR-0019 §1–§4).
@@ -979,6 +987,7 @@ test('a member who is removed no longer sees the plan they had open', async ({
     await expect(other.getByText('Dishes').first()).toBeVisible();
 
     await signIn(page, account, `/households/${id}`);
+    await openMember(page, 'Alex');
     await page.getByRole('link', { name: 'Remove Alex' }).click();
     await page.getByRole('button', { name: 'Remove Alex' }).click();
     await expect(page).toHaveURL(`/households/${id}?removed`);

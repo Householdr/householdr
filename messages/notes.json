@@ -1630,10 +1630,6 @@
     "note": "Browser tab title of the task list. {household} is the household's name; Householdr is the product name, not translated.",
     "needsReview": ["nl"]
   },
-  "tasks.back": {
-    "note": "Link from the task list back to the household's page. {household} is the household's name.",
-    "needsReview": ["nl"]
-  },
   "tasks.none": {
     "note": "Shown instead of the task list while the household has no tasks.",
     "needsReview": ["nl"]
@@ -1682,8 +1678,28 @@
     "note": "A task's frequency, in the list and as a choice when adding or changing a task (ADR-0004 §3).",
     "needsReview": ["nl"]
   },
+  "tasks.add-catalogue": {
+    "note": "First choice under the Add button of the task list: a page with ready-made tasks to choose from. Reads on from 'Add'.",
+    "needsReview": ["nl"]
+  },
+  "tasks.add-own": {
+    "note": "Choice under the Add button of the task list: a page to describe a repeating task yourself. Reads on from 'Add'.",
+    "needsReview": ["nl"]
+  },
+  "tasks.search-all": {
+    "note": "Under the search field of the household's own tasks while nothing is typed: how many there are, one-off tasks included. The field and what it finds use catalogue.search, catalogue.matches and catalogue.no-match.",
+    "needsReview": ["nl"]
+  },
+  "tasks.add-single": {
+    "note": "Choice under the Add button of the task list: a page to add a task that is done once. Reads on from 'Add'.",
+    "needsReview": ["nl"]
+  },
+  "tasks.add-page-title": {
+    "note": "Browser tab title of the page where a head adds a task. {household} is the household's name; Householdr is the product name, not translated.",
+    "needsReview": ["nl"]
+  },
   "tasks.add": {
-    "note": "Heading of the form where a head adds a task of their own to the household.",
+    "note": "Title of the page where a head adds a task of their own to the household.",
     "needsReview": ["nl"]
   },
   "tasks.name": {
@@ -1776,10 +1792,6 @@
   },
   "tasks.invalid-on-miss": {
     "note": "Why adding or saving a task didn't work: neither choice for what happens to a time that isn't done was picked.",
-    "needsReview": ["nl"]
-  },
-  "tasks.edit": {
-    "note": "Link next to each task in the list, for heads, to the page that changes or removes it. Screen readers read it with the task's name after it.",
     "needsReview": ["nl"]
   },
   "tasks.removed": {
@@ -2887,31 +2899,35 @@
     "needsReview": ["nl"]
   },
   "balances.intro": {
-    "note": "Explains a balance (ADR-0002 §1): what someone did compared with their fair portion of the work. Neutral words: being behind is never a fault (UI-24).",
+    "note": "The one sentence that introduces the balances (ADR-0002 §1, ADR-0049 §9): what each member did compared with their fair portion of the work. Neutral words: being behind is never a fault (UI-24).",
     "needsReview": ["nl"]
   },
   "balances.together": {
-    "note": "Right after balances.intro, while it is so (ADR-0040 §2): what one member is ahead, the others are behind, so all balances added up are 0.",
-    "needsReview": ["nl"]
-  },
-  "balances.evening-out": {
-    "note": "Explains catching up (ADR-0002 §3): the coming plans give a bit more to whoever is behind and a bit less to whoever is ahead.",
+    "note": "Right after the sentence on evening out, while it is so (ADR-0040 §2): what one member is ahead, the others are behind, so all balances added up are 0.",
     "needsReview": ["nl"]
   },
   "balances.rate-fast": {
-    "note": "The household's rebalance rate, set by a head (ADR-0002 §3): fast. 'Them' are the balances.",
+    "note": "Under the balances: the coming plans give a bit more to whoever is behind and a bit less to whoever is ahead, at the household's rate, set by a head (ADR-0002 §3): fast. 'This' is who is ahead and who is behind.",
     "needsReview": ["nl"]
   },
   "balances.rate-normal": {
-    "note": "The household's rebalance rate, set by a head (ADR-0002 §3): normal, the default. 'Them' are the balances.",
+    "note": "Under the balances: the coming plans give a bit more to whoever is behind and a bit less to whoever is ahead, at the household's rate, set by a head (ADR-0002 §3): normal, the default. 'This' is who is ahead and who is behind.",
     "needsReview": ["nl"]
   },
   "balances.rate-slow": {
-    "note": "The household's rebalance rate, set by a head (ADR-0002 §3): slow. 'Them' are the balances.",
+    "note": "Under the balances: the coming plans give a bit more to whoever is behind and a bit less to whoever is ahead, at the household's rate, set by a head (ADR-0002 §3): slow. 'This' is who is ahead and who is behind.",
     "needsReview": ["nl"]
   },
   "balances.points": {
-    "note": "A balance, or what one week changed it by, in whole points (ADR-0001 §5). {points} is the number with its sign, such as “+12”, “-30” or “0”; {count} picks the plural.",
+    "note": "What a week or a correction changed a balance by, or a balance itself, in whole points (ADR-0001 §5). {points} is the number with its sign, such as “+12”, “-30” or “0”; {count} picks the plural.",
+    "needsReview": ["nl"]
+  },
+  "balances.ahead": {
+    "note": "A balance above 0, beside the member's name and above a bar (ADR-0049 §5): they did more than their fair portion. {points} is the number with its sign, such as “+146”. Never sounds like a mark.",
+    "needsReview": ["nl"]
+  },
+  "balances.behind": {
+    "note": "The same for a balance below 0: they did less than their fair portion. {points} is such as “-64”. Neutral: being behind is never a fault (UI-24).",
     "needsReview": ["nl"]
   },
   "balances.history": {
@@ -2919,7 +2935,7 @@
     "needsReview": ["nl"]
   },
   "balances.when": {
-    "note": "Column heading: the plan week, such as “12–18 October 2026”, or the day a head corrected the balance, with who and why.",
+    "note": "Column heading: the plan week, such as “12–18 October”, or the day a head corrected the balance, with who and why.",
     "needsReview": ["nl"]
   },
   "balances.change": {
@@ -3842,6 +3858,18 @@
     "note": "As tasks.every-days, in months.",
     "needsReview": ["nl"]
   },
+  "tasks.about-days": {
+    "note": "As tasks.every-days, but in the narrow column of the list of tasks, so without that it's counted from the last time.",
+    "needsReview": ["nl"]
+  },
+  "tasks.about-weeks": {
+    "note": "As tasks.about-days, in weeks.",
+    "needsReview": ["nl"]
+  },
+  "tasks.about-months": {
+    "note": "As tasks.about-days, in months.",
+    "needsReview": ["nl"]
+  },
   "tasks.how-due": {
     "note": "Label in the list of tasks, next to a bar from 'just done' to 'due' and its state in words.",
     "needsReview": ["nl"]
@@ -4294,10 +4322,6 @@
     "note": "A household's areas (ADR-0001 §1). Heading of the summary when adding, renaming or removing an area didn't work.",
     "needsReview": ["nl"]
   },
-  "areas.back": {
-    "note": "A household's areas, rooms or parts of the home that group its tasks (ADR-0001 §1). Link from the areas page back to the tasks.",
-    "needsReview": ["nl"]
-  },
   "tasks.areas": {
     "note": "A household's areas, rooms or parts of the home that group its tasks (ADR-0001 §1). Link from the tasks page to the areas page.",
     "needsReview": ["nl"]
@@ -4330,16 +4354,16 @@
     "note": "Beside “When”, in place of the day, for a one-off task that is in no plan and won't be in one until it gets a new day: the household was away, or its last day passed before a plan was made. Whoever may change it has an Edit button below; others only read this.",
     "needsReview": ["nl"]
   },
+  "tasks.add-one-off-page-title": {
+    "note": "Browser tab title of the page where a member adds a one-off task. {household} is the household's name; Householdr is the product name, not translated.",
+    "needsReview": ["nl"]
+  },
   "tasks.add-one-off": {
-    "note": "Heading of the form that adds a one-off task, which every member with an account sees, children included (ADR-0006 §3).",
+    "note": "Title of the page to add a one-off task, which every member with an account sees, children included (ADR-0006 §3).",
     "needsReview": ["nl"]
   },
   "tasks.add-one-off-intro": {
-    "note": "Under the heading of the one-off form: what a one-off task is for, and that everyone may add one.",
-    "needsReview": ["nl"]
-  },
-  "tasks.add-one-off-intro-alone": {
-    "note": "As tasks.add-one-off-intro, for someone who lives alone (ADR-0036 §2).",
+    "note": "Introduction of the page to add a one-off task, in one sentence: what such a task is for.",
     "needsReview": ["nl"]
   },
   "tasks.one-off-name-hint": {
@@ -5002,20 +5026,64 @@
     "note": "Link on the account page, next to the address, to the security page's e-mail address section.",
     "needsReview": ["nl"]
   },
-  "profile.page-title": {
-    "note": "Browser tab title of the page where a head corrects the profile of {name}, a member of the household {household} (ADR-0012 §6).",
-    "needsReview": ["nl"]
-  },
-  "profile.own-page-title": {
-    "note": "Browser tab title of the page where a member corrects their own name in the household {household} (ADR-0012 §6).",
-    "needsReview": ["nl"]
-  },
-  "profile.title": {
-    "note": "Heading of the page where a head corrects the profile of {name}, a member without an account.",
-    "needsReview": ["nl"]
-  },
   "profile.own-title": {
-    "note": "Heading of the page where a member corrects their own name in the household {household}.",
+    "note": "Heading on the reader's own page above the form that corrects their own name in the household {household}.",
+    "needsReview": ["nl"]
+  },
+  "member.page-title": {
+    "note": "Browser tab title of a member’s page in the household {household} (ADR-0049 §6).",
+    "needsReview": ["nl"]
+  },
+  "member.detail": {
+    "note": "One line under a member’s name: {role} is household.head, adult or child; {detail} an e-mail address, member.no-account, member.asked-as-head or member.link-out.",
+    "needsReview": ["nl"]
+  },
+  "member.no-account": {
+    "note": "After a member’s role, for heads: \"Adult · no account yet\".",
+    "needsReview": ["nl"]
+  },
+  "member.asked-as-head": {
+    "note": "After a member’s role, for heads, while the member hasn’t answered.",
+    "needsReview": ["nl"]
+  },
+  "member.link-out": {
+    "note": "After a member’s role, for heads: an invitation link was made and still works, with the whole days left.",
+    "needsReview": ["nl"]
+  },
+  "member.invite": {
+    "note": "Button beside a member in the list, for heads. Its accessible name is household.invite, which has to contain this word.",
+    "needsReview": ["nl"]
+  },
+  "member.invitation": {
+    "note": "Heading on a member’s page above their invitation link.",
+    "needsReview": ["nl"]
+  },
+  "member.profile": {
+    "note": "Heading on a member’s page above the form that corrects their name, role and birth date.",
+    "needsReview": ["nl"]
+  },
+  "member.account": {
+    "note": "Row on a member’s page, for heads, to the page about their account.",
+    "needsReview": ["nl"]
+  },
+  "member.account-invitable": {
+    "note": "Under member.account: what that page offers (ADR-0010 §5, §8).",
+    "needsReview": ["nl"]
+  },
+  "member.account-unlink": {
+    "note": "As member.account-invitable, for a child whose parents look after the account: nobody is invited again then.",
+    "needsReview": ["nl"]
+  },
+  "member.remove-detail": {
+    "note": "Under \"Remove {name}\" on a member’s page.",
+    "needsReview": ["nl"]
+  },
+  "member.delete-detail": {
+    "note": "Under \"Delete {name}’s profile\" on a member’s page, right below member.remove-detail.",
+    "needsReview": ["nl"]
+  },
+  "member.consent-age": {
+    "note": "As child.consent-age, on the child’s own page, which has the button household.invite.",
     "needsReview": ["nl"]
   },
   "profile.own-hint": {
@@ -5076,14 +5144,6 @@
   },
   "profile.saved": {
     "note": "Status message after correcting a profile or name.",
-    "needsReview": ["nl"]
-  },
-  "household.correct": {
-    "note": "Link, for heads, next to a member on the household's page, to the page that corrects {name}'s profile.",
-    "needsReview": ["nl"]
-  },
-  "household.correct-own": {
-    "note": "Link next to the reader's own name on the household's page, to the page that corrects it.",
     "needsReview": ["nl"]
   },
   "activity.profile-corrected": {
@@ -5626,10 +5686,6 @@
     "note": "Link from the catalogue page to the household's task list.",
     "needsReview": ["nl"]
   },
-  "tasks.from-catalogue": {
-    "note": "Link from the task list, for heads, to the page where they choose common chores from the template catalogue (ADR-0007 §2).",
-    "needsReview": ["nl"]
-  },
   "tasks.added-from-catalogue": {
     "note": "Status on the task list right after a head added chores from the catalogue. {count} is how many.",
     "needsReview": ["nl"]
@@ -5719,7 +5775,7 @@
     "needsReview": ["nl"]
   },
   "catalogue.search": {
-    "note": "Label of the search field above the catalogue's tasks. It finds words in a task's name, description or area.",
+    "note": "Label of the search field above the catalogue's tasks, where it finds words in a task's name, description or area, and above the household's own tasks, where it finds them in a name or area.",
     "needsReview": ["nl"]
   },
   "catalogue.search-submit": {
@@ -6251,7 +6307,7 @@
     "needsReview": ["nl"]
   },
   "household.head-proposed": {
-    "note": "On the household's page, which only heads see: this member was asked to become head and hasn't answered (ADR-0010 §3, clarification).",
+    "note": "On a member's page, for heads: this member was asked to become head and hasn't answered (ADR-0010 §3, clarification).",
     "needsReview": ["nl"]
   },
   "household.head-proposed-steps-down": {
@@ -6554,10 +6610,6 @@
     "note": "Activity log entry: a head deleted the profile of a former member who never had an account. {actor} is a name, or “A former member”. Never whose. {who} picks the wording: 'you' when the reader did it, '*' otherwise.",
     "needsReview": ["nl"]
   },
-  "household.account": {
-    "note": "Link on the household's page, for heads, under a member with an account who isn't a head: to the page that unlinks the account from {name}'s profile or invites them again (ADR-0010 §5, §8).",
-    "needsReview": ["nl"]
-  },
   "household.unlinked": {
     "note": "Status on the household's page right after a head unlinked a member's account.",
     "needsReview": ["nl"]
@@ -6639,7 +6691,7 @@
     "needsReview": ["nl"]
   },
   "unlink.back": {
-    "note": "Link back without changing anything.",
+    "note": "Link back to the page of the member {name}, without changing anything: from asking them to become head, or from their account.",
     "needsReview": ["nl"]
   },
   "security.confirm-intro-unlink": {
@@ -6927,7 +6979,7 @@
     "needsReview": ["nl"]
   },
   "child.consent-age": {
-    "note": "On a child's profile, and where a guardian approves a child's device, for a child who has reached the age from which their country lets them consent themselves (ADR-0010 §9). The invitation is on the household's page (household.invite). {name} is the child's name.",
+    "note": "Where a guardian approves a child's device, for a child who has reached the age from which their country lets them consent themselves (ADR-0010 §9). The invitation is on the child's page (household.invite). {name} is the child's name.",
     "needsReview": ["nl"]
   },
   "approve-device.childs": {
@@ -7187,11 +7239,15 @@
     "needsReview": ["nl"]
   },
   "correct-balance.page-title": {
-    "note": "Browser tab title of the page where a head corrects a member's balance (ADR-0002 §7). Householdr is the product name, not translated.",
+    "note": "Browser tab title of the page where a head corrects a balance (ADR-0002 §7). {title} is that page's heading. Householdr is the product name, not translated.",
     "needsReview": ["nl"]
   },
   "correct-balance.title": {
-    "note": "Link at a member's balance, for heads, and the heading of the page it leads to. {name} is the member, who can be the head themselves.",
+    "note": "Button at a member's balance, for heads, and the heading of the page it leads to. {name} is the member.",
+    "needsReview": ["nl"]
+  },
+  "correct-balance.title-own": {
+    "note": "The same, when the member is the head who reads it.",
     "needsReview": ["nl"]
   },
   "correct-balance.now": {
@@ -7296,10 +7352,6 @@
   },
   "correct-balance.change": {
     "note": "Button back to the form, with what was filled in.",
-    "needsReview": ["nl"]
-  },
-  "correct-balance.back": {
-    "note": "Link back to the page with every member's balance.",
     "needsReview": ["nl"]
   },
   "correct-balance.done": {
@@ -8298,30 +8350,54 @@
     "note": "Title of the page with who looks after a child's account, where they invite another.",
     "needsReview": ["nl"]
   },
-  "co-guardians.title": { "note": "Heading of that page.", "needsReview": ["nl"] },
+  "co-guardians.title": {
+    "note": "Heading of that page.",
+    "needsReview": ["nl"]
+  },
   "co-guardians.together": {
     "note": "What a child's parents or guardians can do together: on the page where they invite another, and for whoever is invited.",
     "needsReview": ["nl"]
   },
-  "co-guardians.invite-title": { "note": "Heading, and the link to it.", "needsReview": ["nl"] },
+  "co-guardians.invite-title": {
+    "note": "Heading, and the link to it.",
+    "needsReview": ["nl"]
+  },
   "co-guardians.invite": {
     "note": "What inviting another parent or guardian does. The account needs what ADR-0037 §1 asks of every guardian.",
     "needsReview": ["nl"]
   },
-  "co-guardians.make": { "note": "Button.", "needsReview": ["nl"] },
+  "co-guardians.make": {
+    "note": "Button.",
+    "needsReview": ["nl"]
+  },
   "co-guardians.make-new": {
     "note": "Button, while a link is out: that one stops working.",
     "needsReview": ["nl"]
   },
-  "co-guardians.revoke": { "note": "Button.", "needsReview": ["nl"] },
+  "co-guardians.revoke": {
+    "note": "Button.",
+    "needsReview": ["nl"]
+  },
   "co-guardians.revoked": {
     "note": "Status message after revoking a link.",
     "needsReview": ["nl"]
   },
-  "co-guardians.failed": { "note": "Heading of an error.", "needsReview": ["nl"] },
-  "co-guardians.later": { "note": "Why no link was made.", "needsReview": ["nl"] },
-  "co-guardians.link": { "note": "Label of the field with the link.", "needsReview": ["nl"] },
-  "co-guardians.link-help": { "note": "Below the link.", "needsReview": ["nl"] },
+  "co-guardians.failed": {
+    "note": "Heading of an error.",
+    "needsReview": ["nl"]
+  },
+  "co-guardians.later": {
+    "note": "Why no link was made.",
+    "needsReview": ["nl"]
+  },
+  "co-guardians.link": {
+    "note": "Label of the field with the link.",
+    "needsReview": ["nl"]
+  },
+  "co-guardians.link-help": {
+    "note": "Below the link.",
+    "needsReview": ["nl"]
+  },
   "co-guardians.share-title": {
     "note": "Title of what is shared with the link. It names nobody.",
     "needsReview": ["nl"]
@@ -8330,23 +8406,38 @@
     "note": "Text shared with the link. It names nobody.",
     "needsReview": ["nl"]
   },
-  "co-guardians.qr-help": { "note": "Above the QR code.", "needsReview": ["nl"] },
-  "co-guardians.qr": { "note": "Name of the QR code for a screen reader.", "needsReview": ["nl"] },
+  "co-guardians.qr-help": {
+    "note": "Above the QR code.",
+    "needsReview": ["nl"]
+  },
+  "co-guardians.qr": {
+    "note": "Name of the QR code for a screen reader.",
+    "needsReview": ["nl"]
+  },
   "guardian-invitation.title": {
     "note": "Heading for whoever is invited as a parent or guardian.",
     "needsReview": ["nl"]
   },
-  "guardian-invitation.intro": { "note": "What the invitation is to.", "needsReview": ["nl"] },
+  "guardian-invitation.intro": {
+    "note": "What the invitation is to.",
+    "needsReview": ["nl"]
+  },
   "guardian-invitation.seen": {
     "note": "What the others learn of whoever accepts, that they can stop again, and what to do if they don’t know who sent the link: the page can’t say who invites them.",
     "needsReview": ["nl"]
   },
-  "guardian-invitation.accept": { "note": "Button.", "needsReview": ["nl"] },
+  "guardian-invitation.accept": {
+    "note": "Button.",
+    "needsReview": ["nl"]
+  },
   "guardian-invitation.accepted": {
     "note": "Status message after accepting.",
     "needsReview": ["nl"]
   },
-  "guardian-invitation.failed": { "note": "Heading of an error.", "needsReview": ["nl"] },
+  "guardian-invitation.failed": {
+    "note": "Heading of an error.",
+    "needsReview": ["nl"]
+  },
   "guardian-invitation.no-consent": {
     "note": "Problem with the box to consent.",
     "needsReview": ["nl"]
@@ -8367,27 +8458,54 @@
     "note": "Heading for someone signed out: it doesn’t name the child.",
     "needsReview": ["nl"]
   },
-  "guardian-invitation.signed-out": { "note": "For someone signed out.", "needsReview": ["nl"] },
+  "guardian-invitation.signed-out": {
+    "note": "For someone signed out.",
+    "needsReview": ["nl"]
+  },
   "guardian-invitation.new-here": {
     "note": "Above the link to create an account.",
     "needsReview": ["nl"]
   },
-  "stop-guarding.page-title": { "note": "Page title.", "needsReview": ["nl"] },
+  "stop-guarding.page-title": {
+    "note": "Page title.",
+    "needsReview": ["nl"]
+  },
   "stop-guarding.title": {
     "note": "Heading. Stepping down as a guardian in Householdr, which says nothing of being a parent.",
     "needsReview": ["nl"]
   },
-  "stop-guarding.goes": { "note": "What stopping does.", "needsReview": ["nl"] },
-  "stop-guarding.stays": { "note": "What stopping leaves.", "needsReview": ["nl"] },
-  "stop-guarding.last": { "note": "Why the last guardian can’t stop.", "needsReview": ["nl"] },
-  "stop-guarding.failed": { "note": "Heading of an error.", "needsReview": ["nl"] },
-  "stop-guarding.submit": { "note": "Button, and the link to the page.", "needsReview": ["nl"] },
-  "stop-guarding.done": { "note": "Status message after stopping.", "needsReview": ["nl"] },
+  "stop-guarding.goes": {
+    "note": "What stopping does.",
+    "needsReview": ["nl"]
+  },
+  "stop-guarding.stays": {
+    "note": "What stopping leaves.",
+    "needsReview": ["nl"]
+  },
+  "stop-guarding.last": {
+    "note": "Why the last guardian can’t stop.",
+    "needsReview": ["nl"]
+  },
+  "stop-guarding.failed": {
+    "note": "Heading of an error.",
+    "needsReview": ["nl"]
+  },
+  "stop-guarding.submit": {
+    "note": "Button, and the link to the page.",
+    "needsReview": ["nl"]
+  },
+  "stop-guarding.done": {
+    "note": "Status message after stopping.",
+    "needsReview": ["nl"]
+  },
   "email.guardian-joined.subject": {
     "note": "Subject of the e-mail to every guardian that someone accepted an invitation. It names nobody.",
     "needsReview": ["nl"]
   },
-  "email.guardian-joined.done": { "note": "What happened.", "needsReview": ["nl"] },
+  "email.guardian-joined.done": {
+    "note": "What happened.",
+    "needsReview": ["nl"]
+  },
   "email.guardian-joined.unknown": {
     "note": "What to do if they don’t know who it is.",
     "needsReview": ["nl"]
@@ -8396,8 +8514,14 @@
     "note": "Subject of the e-mail to every guardian that one stepped down.",
     "needsReview": ["nl"]
   },
-  "email.guardian-left.done": { "note": "What happened.", "needsReview": ["nl"] },
-  "email.guardian-left.again": { "note": "What to do if it wasn’t them.", "needsReview": ["nl"] },
+  "email.guardian-left.done": {
+    "note": "What happened.",
+    "needsReview": ["nl"]
+  },
+  "email.guardian-left.again": {
+    "note": "What to do if it wasn’t them.",
+    "needsReview": ["nl"]
+  },
   "security.confirm-intro-child-request": {
     "note": "On the security page, for a guardian who asks or agrees to something about a child's account.",
     "needsReview": ["nl"]
@@ -8410,7 +8534,10 @@
     "note": "Link on a child’s profile page to link-account.title, for a head who looks after an account that isn’t in this household. It may be a brother’s or sister’s: never say that it is {name}’s.",
     "needsReview": ["nl"]
   },
-  "link-account.page-title": { "note": "Page title.", "needsReview": ["nl"] },
+  "link-account.page-title": {
+    "note": "Page title.",
+    "needsReview": ["nl"]
+  },
   "link-account.title": {
     "note": "Heading of the page where a parent or guardian links a child’s account to the child’s profile in this household. {name} is the name of the profile.",
     "needsReview": ["nl"]
@@ -8435,9 +8562,18 @@
     "note": "Above the accounts to choose from, each with the child’s name and the households they share with the reader.",
     "needsReview": ["nl"]
   },
-  "link-account.submit": { "note": "Button.", "needsReview": ["nl"] },
-  "link-account.failed": { "note": "Heading of an error.", "needsReview": ["nl"] },
-  "link-account.none": { "note": "Problem next to the choice.", "needsReview": ["nl"] },
+  "link-account.submit": {
+    "note": "Button.",
+    "needsReview": ["nl"]
+  },
+  "link-account.failed": {
+    "note": "Heading of an error.",
+    "needsReview": ["nl"]
+  },
+  "link-account.none": {
+    "note": "Problem next to the choice.",
+    "needsReview": ["nl"]
+  },
   "link-account.birth-date": {
     "note": "Why it isn’t linked. A link to the account’s birth date follows; the page also links to the profile.",
     "needsReview": ["nl"]

@@ -5,7 +5,7 @@ import { flushSync, onMount } from 'svelte';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { listOf } from '#lib/intl.js';
 import { m } from '#lib/paraglide/messages.js';
-import { matches } from '#lib/search.js';
+import { foundId, matches, searchId } from '#lib/search.js';
 import { templateName } from '#lib/template-names.js';
 
 /** Why adding from the catalogue didn't go through, from the form action's error code. */
@@ -32,9 +32,6 @@ export const choiceId = (key: TemplateKey) => `template-${key}`;
 
 /** The id of why nothing was added when nothing was ticked, shown above the choices. */
 export const choicesProblemId = 'choices-problem';
-
-/** The id of how many tasks the search finds, where searching leads. */
-export const foundId = 'found';
 
 /** What the hook reads of the catalogue's areas, each with its templates. */
 interface Group {
@@ -232,12 +229,15 @@ export function useTemplateChoices<G extends Group>(
     /**
      * Sends the form once: then, refused, loads the list again, as a page without scripts does, so
      * what the household has meanwhile added is gone from it. A search has been done already, and
-     * only leads to what it found.
+     * only leads to what it found: not from another field, where Enter presses its button too, as
+     * the form's first.
      */
     submit: (({ action, cancel }) => {
       if (action.search.startsWith('?/search')) {
         cancel();
-        document.getElementById(foundId)?.focus();
+        const from = document.activeElement;
+        const elsewhere = from instanceof HTMLInputElement && from.id !== searchId;
+        if (!elsewhere) document.getElementById(foundId)?.focus();
         return;
       }
       busy = true;

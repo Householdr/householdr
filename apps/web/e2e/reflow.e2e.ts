@@ -25,8 +25,12 @@ const flags = {
 /** The pages of no household, and those that need no account's own state to show. */
 const pages = ['/', '/account', '/security', '/notification-settings', '/how-it-works'];
 
-/** A page whichever household, member or task it is of. */
-const kindOf = (path: string) => path.replaceAll(/[0-9a-f-]{36}/g, '…');
+/**
+ * A page whichever household, member or task it is of. What a member's own page has differs by member
+ * (ADR-0049 §6), so each is opened.
+ */
+const kindOf = (path: string) =>
+  /\/members\/[^/]+$/.test(path) ? path : path.replaceAll(/[0-9a-f-]{36}/g, '…');
 
 /** What is on the page now, `name`, doesn't scroll sideways, and its links are easy to tap. */
 async function expectFits(page: Page, name: string) {

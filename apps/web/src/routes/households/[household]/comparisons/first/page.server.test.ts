@@ -10,6 +10,7 @@ import { createTestAccount, startTestHousehold, testSignInContext } from '@house
 import { isActionFailure, isHttpError, isRedirect } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { load as householdPage } from '../../+page.server';
+import { load as memberPage } from '../../members/[member]/+page.server';
 import { load as handOver } from '../../members/[member]/comparisons/+page.server';
 import * as play from '../../members/[member]/comparisons/play/+page.server';
 import { actions, load } from './+page.server';
@@ -214,28 +215,29 @@ describe('the first round of a child without an account (ADR-0007 §4, ADR-0010 
       play.actions.answer(event as unknown as Parameters<typeof play.actions.answer>[0]),
     );
   };
-  /** What the household's page says of Mia's round. */
-  const shown = async (locals: Locals, mia: string) => {
-    const page = await householdPage(
-      eventOf(locals) as unknown as Parameters<typeof householdPage>[0],
+  /** What Mia's page says of their round. */
+  const shown = async (locals: object, mia: string) => {
+    const url = new URL('https://householdr.example.org/');
+    const page = await outcome(() =>
+      memberPage(at(locals, mia, { url }) as unknown as Parameters<typeof memberPage>[0]),
     );
-    return page.members.find(({ id }) => id === mia)?.firstRound;
+    return typeof page === 'number' ? page : (page as { firstRound: unknown }).firstRound;
   };
 
   it('is handed over, played or stopped, and then only shown as done', async () => {
     const { locals, tasks, mia } = await withMia();
-    expect(await shown(locals, mia)).toEqual({ child: mia, done: false });
+    expect(await shown(locals, mia)).toBe('offered');
     expect(await handedOver(locals, mia)).toEqual({ household: 'Ash Lane', player: 'Mia' });
     expect(await played(locals, mia)).toMatchObject({
       round: { player: 'Mia', next: { question: 1 } },
     });
     expect(await played(locals, mia, '?stopped=')).toEqual({ round: null });
-    expect(await shown(locals, mia)).toEqual({ child: mia, done: false });
+    expect(await shown(locals, mia)).toBe('offered');
     expect(await answered(locals, mia, tasks)).toEqual({ answered: true });
     // Nothing of the household or of the answer reaches the child's page.
     expect(await played(locals, mia)).toEqual({ round: null });
-    expect(await shown(locals, mia)).toEqual({ child: mia, done: true });
-    expect(await handedOver(locals, mia)).toBe('/households/x');
+    expect(await shown(locals, mia)).toBe('done');
+    expect(await handedOver(locals, mia)).toBe(`/households/x/members/${mia}`);
   });
 
   it('asks for the device back when nothing is left to ask while the child has it', async () => {
@@ -247,7 +249,7 @@ describe('the first round of a child without an account (ADR-0007 §4, ADR-0010 
     );
     expect(removed).toMatchObject({ ok: true });
     expect(await played(locals, mia)).toEqual({ round: null });
-    expect(await handedOver(locals, mia)).toBe('/households/x');
+    expect(await handedOver(locals, mia)).toBe(`/households/x/members/${mia}`);
   });
 
   it('is for heads only, of a member of theirs', async () => {
@@ -265,6 +267,6 @@ describe('the first round of a child without an account (ADR-0007 §4, ADR-0010 
       expect(await played(who, member)).toBe(status);
       expect(await answered(who, member, tasks)).toBe(status);
     }
-    expect(await shown(adult, mia)).toBeNull();
+    expect(await shown(adult, mia)).toBe(403);
   });
 });

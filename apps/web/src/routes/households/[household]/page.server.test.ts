@@ -102,22 +102,6 @@ const addAdult = async (locals: object, name: string) => {
   }
 };
 
-/** Sends the form of action `name` about member `member`. */
-const aboutMember = async (name: 'invite' | 'revokeInvitation', locals: object, member: string) => {
-  const body = new FormData();
-  body.set('member', member);
-  const url = new URL('https://householdr.example.org/households/x');
-  const request = new Request(url, { method: 'POST', body });
-  try {
-    return await actions[name]({ locals, request, url } as unknown as Parameters<
-      (typeof actions)['invite']
-    >[0]);
-  } catch (thrown) {
-    if (isHttpError(thrown)) return thrown.status;
-    throw thrown;
-  }
-};
-
 /** Sends the form that adds a child, with `fields`; the consent box ticked if it is `on`. */
 const addChild = async (locals: object, fields: Record<string, string>) => {
   const body = new FormData();
@@ -148,15 +132,10 @@ describe('a household’s page (ADR-0007 §1)', () => {
           name: 'Robin',
           role: 'head',
           account: null,
+          askedAsHead: false,
           invitable: false,
           invitationDaysLeft: null,
-          removable: false,
-          correctable: true,
           openable: true,
-          proposable: false,
-          headProposal: null,
-          unlinkable: false,
-          firstRound: null,
         },
       ],
       former: [],
@@ -177,9 +156,8 @@ describe('a household’s page (ADR-0007 §1)', () => {
       started: null,
       removed: false,
       deleted: false,
-      unlinked: false,
-      linked: false,
       proposed: false,
+      answered: false,
       steppedDown: false,
       restored: false,
       you: membership.member.id,
@@ -365,77 +343,30 @@ describe('a household’s page (ADR-0007 §1)', () => {
   });
 });
 
-describe('invitation links on a household’s page (ADR-0010 §5)', () => {
-  /** A head with two factors and Kim's profile. */
-  const withKim = async () => {
+describe('who a household’s page offers to invite (ADR-0010 §5)', () => {
+  it('is a member without an account, unless a link of theirs still works', async () => {
     const membership = withTwoFactor(await founded());
-    const kim = await addProfile({ ...test.context, ...membership }, { name: 'Kim' });
+    const context = { ...test.context, ...membership };
+    const kim = await addProfile(context, { name: 'Kim' });
     if (!kim.ok) throw new Error('No profile');
-    return { locals: { flags: { onboarding: true }, membership }, kim: kim.memberId };
-  };
-
-  it('makes a link to show once, then says for how many days it works', async () => {
-    const { locals, kim } = await withKim();
-    const made = await aboutMember('invite', locals, kim);
-    expect(made).toEqual({
-      invited: kim,
-      link: expect.stringMatching(
-        /^https:\/\/householdr\.example\.org\/invitations\/[\w-]{43}$/,
-      ) as string,
-      // The same link as a QR code, for a phone in the same room.
-      qr: { size: expect.any(Number) as number, path: expect.stringMatching(/^M\d/) as string },
-    });
-    expect(await opened(locals)).toMatchObject({
-      members: [{}, { id: kim, invitable: true, invitationDaysLeft: 7 }],
-    });
+    const locals = { flags: { onboarding: true }, membership };
+    const listed = async () => {
+      const page = await opened(locals);
+      return typeof page === 'object' ? page.members.find(({ id }) => id === kim.memberId) : page;
+    };
+    expect(await listed()).toMatchObject({ invitable: true, invitationDaysLeft: null });
+    await invite(context, { member: kim.memberId });
+    expect(await listed()).toMatchObject({ invitable: true, invitationDaysLeft: 7 });
   });
 
-  it('is for a child of the consent age only while children’s accounts are released (CODE-20)', async () => {
+  it('is a child of the consent age only while children’s accounts are released (CODE-20)', async () => {
     const membership = withTwoFactor(await founded());
     const off = { flags: { onboarding: true, 'children-accounts': false }, membership };
     const on = { flags: { onboarding: true, 'children-accounts': true }, membership };
     // Belgium's age is 13, and the clock says 2026.
     await addChild(off, { ...kim, name: 'Mia', birthDate: '2012-03-01' });
     expect(await opened(off)).toMatchObject({ members: [{}, { invitable: false }] });
-    const page = await opened(on);
-    expect(page).toMatchObject({ members: [{}, { invitable: true }] });
-    const mia = typeof page === 'object' ? (page.members[1]?.id ?? '') : '';
-    expect(isActionFailure(await aboutMember('invite', off, mia))).toBe(true);
-    expect(await aboutMember('invite', on, mia)).toMatchObject({ invited: mia });
-  });
-
-  it('revokes a link, and refuses both to anyone but a head', async () => {
-    const { locals, kim } = await withKim();
-    await aboutMember('invite', locals, kim);
-    expect(await aboutMember('revokeInvitation', locals, kim)).toEqual({ revoked: kim });
-    expect(await opened(locals)).toMatchObject({ members: [{}, { invitationDaysLeft: null }] });
-    const adult = {
-      ...locals,
-      membership: { ...locals.membership, member: { ...locals.membership.member, role: 'adult' } },
-    };
-    expect(await aboutMember('invite', adult, kim)).toBe(403);
-    expect(await aboutMember('revokeInvitation', adult, kim)).toBe(403);
-  });
-
-  it('says when a profile can’t be invited', async () => {
-    const { locals } = await withKim();
-    const refused = await aboutMember('invite', locals, locals.membership.member.id);
-    expect(isActionFailure(refused) && refused).toMatchObject({
-      status: 404,
-      data: { notInvited: 'not-found' },
-    });
-  });
-
-  it('says when the household made too many links within 24 hours (ADR-0017 §5)', async () => {
-    const { locals, kim } = await withKim();
-    for (let link = 0; link < 20; link += 1) {
-      expect(await aboutMember('invite', locals, kim)).toHaveProperty('link');
-    }
-    const refused = await aboutMember('invite', locals, kim);
-    expect(isActionFailure(refused) && refused).toMatchObject({
-      status: 429,
-      data: { notInvited: 'later' },
-    });
+    expect(await opened(on)).toMatchObject({ members: [{}, { invitable: true }] });
   });
 });
 

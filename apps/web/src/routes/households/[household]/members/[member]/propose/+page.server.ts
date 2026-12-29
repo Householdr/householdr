@@ -14,12 +14,12 @@ export const load = (async ({ locals, params }) => {
 }) satisfies PageServerLoad;
 
 export const actions = {
-  // Asks the member, then shows the household, which lists them as asked (ADR-0010 §3).
+  // Asks the member, then shows their page, which says so (ADR-0010 §3).
   default: async ({ locals, params }) => {
     const result = await proposeHead(await signInContext(locals), {
       member: params.member,
     });
-    if (result.ok) redirect(303, `/households/${params.household}?proposed`);
+    if (result.ok) redirect(303, `/households/${params.household}/members/${params.member}`);
     if (result.error === 'not-found') error(404);
     if (result.error === 'not-allowed') error(403);
     // An old sign-in: the page asks to confirm it is them first (ADR-0010 §6).
