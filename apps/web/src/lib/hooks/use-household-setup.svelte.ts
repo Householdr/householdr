@@ -1,30 +1,62 @@
-import { onMount } from 'svelte';
+import type { SubmitFunction } from '$app/forms';
 import { getLocale } from '#lib/paraglide/runtime.js';
-import { useHouseholdFields, type SetupField } from '#lib/hooks/use-household-fields.svelte.js';
-import { passkeysSupported } from '#lib/hooks/use-passkeys.svelte.js';
+import type { AppSetup } from '#lib/app-setup.js';
+import {
+  useHouseholdFields,
+  type Entered,
+  type SetupField,
+} from '#lib/hooks/use-household-fields.svelte.js';
+import { passwordRefusals, useWayIn, type PasswordRefusal } from '#lib/hooks/use-way-in.svelte.js';
+import { m } from '#lib/paraglide/messages.js';
 import { answerOf, creationOptionsOf } from '#lib/webauthn-json.js';
 
+/** The app's setup, and the same sealed by the server, which the form sends back (ADR-0010 §3). */
+export type SignUpApp = AppSetup & { sealed: string };
+
+/** Why no household was created with a password, and what was entered, never the password itself. */
+export interface SetupRefusal {
+  error: 'invalid' | 'expired';
+  fields: SetupField[];
+  password: PasswordRefusal | undefined;
+  code: 'incorrect' | 'setup-gone' | undefined;
+  /** The app's setup to try again with. */
+  setup: SignUpApp | null;
+  values: Entered;
+}
+
+/** Why the app's code wasn't taken, in words (CODE-13). */
+const codeRefusals = {
+  incorrect: m['security.setup-incorrect'],
+  'setup-gone': m['household-setup.app-gone'],
+};
+
 /**
- * Fills in the first step of onboarding and creates the household with a passkey (ADR-0007 §2,
- * ADR-0010 §1, §3). The passkey is made with the browser's own WebAuthn (PRIN-4); a browser without
- * it can't create the household, which the page says.
+ * Fills in the first step of onboarding and creates the household with a passkey, or a password
+ * and an authenticator app (ADR-0007 §2, ADR-0010 §1, §3), which `app` sets up. The passkey is made
+ * with the browser's own WebAuthn (PRIN-4). `sent` is what a form sent without JavaScript was
+ * refused for.
  */
-export function useHouseholdSetup(languages: readonly string[], chose: string | null) {
+export function useHouseholdSetup(
+  languages: readonly string[],
+  chose: string | null,
+  app: SignUpApp | null,
+  sent: SetupRefusal | undefined,
+  created: string[] | null,
+) {
   // Before there is an account, values are written in the page's language alone (ADR-0008 §6).
-  const household = useHouseholdFields(languages, getLocale(), chose);
+  const household = useHouseholdFields(languages, getLocale(), chose, sent?.values);
   const { fields } = household;
-  /** Whether the browser can make the passkey; unknown until the page runs there. */
-  let supported = $state<boolean | null>(null);
+  const wayIn = useWayIn(sent ? 'password' : 'passkey');
+  // The one shown stays while the page is open: it may be in the app already.
+  let setup = $state.raw(sent?.setup ?? app);
   let busy = $state(false);
-  let outcome = $state<'invalid' | 'expired' | 'not-created' | null>(null);
-  let invalid = $state<SetupField[]>([]);
+  let outcome = $state<'invalid' | 'expired' | 'not-created' | null>(sent?.error ?? null);
+  let invalid = $state<SetupField[]>(sent?.fields ?? []);
+  let password = $state(sent?.password);
+  let code = $state(sent?.code);
   // Every refused attempt counts, so its error summary appears, and takes the focus, anew.
   let attempts = $state(0);
-  let recoveryCodes = $state.raw<string[] | null>(null);
-
-  onMount(() => {
-    supported = passkeysSupported();
-  });
+  let recoveryCodes = $state.raw(created);
 
   /** Posts `body` to one of the step's endpoints. */
   const post = (path: string, body: unknown) =>
@@ -60,6 +92,8 @@ export function useHouseholdSetup(languages: readonly string[], chose: string | 
     busy = true;
     outcome = null;
     invalid = [];
+    password = undefined;
+    code = undefined;
     const body = { ...fields, weekStartDay: Number(fields.weekStartDay) };
     try {
       const started = await post('/sign-up/household/passkey/options', body);
@@ -90,10 +124,53 @@ export function useHouseholdSetup(languages: readonly string[], chose: string | 
     }
   }
 
+  /**
+   * Sends the form with a password as it is, or makes a passkey first (`create`). Nothing loads
+   * again after it: the page would lead on, past the codes that show only once.
+   */
+  const submit: SubmitFunction<{ recoveryCodes: string[] }, { refused: SetupRefusal }> = ({
+    cancel,
+  }) => {
+    if (wayIn.way === 'passkey') {
+      cancel();
+      void create();
+      return;
+    }
+    if (busy) {
+      cancel();
+      return;
+    }
+    busy = true;
+    return async ({ result, update }) => {
+      busy = false;
+      if (result.type === 'success' && result.data) {
+        ({ recoveryCodes } = result.data);
+      } else if (result.type === 'failure' && result.data) {
+        const { refused } = result.data;
+        outcome = refused.error;
+        invalid = refused.fields;
+        ({ password, code } = refused);
+        setup = refused.setup ?? setup;
+        attempts += 1;
+      } else {
+        await update();
+      }
+    };
+  };
+
   return {
     household,
-    get supported() {
-      return supported;
+    wayIn,
+    get setup() {
+      return setup;
+    },
+    /** Why the password wasn't taken, in words. */
+    get passwordProblem() {
+      return password && passwordRefusals[password]();
+    },
+    /** Why the app's code wasn't taken, in words. */
+    get codeProblem() {
+      return code && codeRefusals[code]();
     },
     get outcome() {
       return outcome;
@@ -109,6 +186,6 @@ export function useHouseholdSetup(languages: readonly string[], chose: string | 
     get recoveryCodes() {
       return recoveryCodes;
     },
-    create,
+    submit,
   };
 }

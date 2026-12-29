@@ -1,25 +1,34 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
+  import AppCode from '#lib/components/AppCode.svelte';
+  import AppSetup from '#lib/components/AppSetup.svelte';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import HouseholdFields from '#lib/components/HouseholdFields.svelte';
   import PrivacyLink from '#lib/components/PrivacyLink.svelte';
   import RecoveryCodes from '#lib/components/RecoveryCodes.svelte';
-  import { Button } from '#lib/components/ui/button/index.js';
+  import WayIn from '#lib/components/WayIn.svelte';
+  import { enhance } from '#lib/enhance.js';
   import { refusedFields } from '#lib/hooks/use-household-fields.svelte.js';
   import { useHouseholdSetup } from '#lib/hooks/use-household-setup.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
   import type { PageProps } from './$types';
 
-  let { data }: PageProps = $props();
-  // The offered languages are the instance's, and the form starts with the one they chose: neither
-  // changes while the page is open.
+  let { data, form }: PageProps = $props();
+  // The offered languages are the instance's, and the form starts with the one they chose, or with
+  // what came back without JavaScript: none of it changes while the page is open.
   // svelte-ignore state_referenced_locally
-  const setup = useHouseholdSetup(data.languages, data.chosenLanguage);
-
-  function create(event: SubmitEvent) {
-    event.preventDefault();
-    void setup.create();
-  }
+  const setup = useHouseholdSetup(
+    data.languages,
+    data.chosenLanguage,
+    data.setup,
+    form && 'refused' in form ? form.refused : undefined,
+    (form && 'recoveryCodes' in form && form.recoveryCodes) || null,
+  );
+  const refused = $derived([
+    ...refusedFields(setup.invalid),
+    ...(setup.passwordProblem ? [{ id: 'password', problem: setup.passwordProblem }] : []),
+    ...(setup.codeProblem ? [{ id: 'setup-code', problem: setup.codeProblem }] : []),
+  ]);
 </script>
 
 <svelte:head>
@@ -69,7 +78,7 @@
           <ErrorSummary
             heading={m['household-setup.failed']()}
             message={m['household-setup.check']()}
-            fields={refusedFields(setup.invalid)}
+            fields={refused}
           />
         {:else if setup.outcome === 'not-created'}
           <ErrorSummary
@@ -79,7 +88,7 @@
         {/if}
       {/key}
 
-      <form method="POST" onsubmit={create} class="flex flex-col gap-8">
+      <form method="POST" action="?/create" use:enhance={setup.submit} class="flex flex-col gap-8">
         <HouseholdFields
           household={setup.household}
           invalid={setup.invalid}
@@ -89,15 +98,24 @@
 
         <div class="flex flex-col gap-4">
           <PrivacyLink href={data.privacy} />
-          <p>{m['household-setup.passkey']()}</p>
-          <!-- Only a browser that can make the passkey gets the button (PRIN-5); others are told,
-             with JavaScript off as well as without passkeys. -->
-          {#if setup.supported}
-            <Button type="submit" class="w-full">{m['household-setup.create']()}</Button>
-          {:else if setup.supported === false}
-            <p>{m['household-setup.unsupported']()}</p>
-          {/if}
-          <noscript><p>{m['household-setup.unsupported']()}</p></noscript>
+          <WayIn
+            wayIn={setup.wayIn}
+            email={data.email}
+            passkeyLabel={m['household-setup.create']()}
+            passwordLabel={m['household-setup.create-with-password']()}
+            problem={setup.passwordProblem}
+            noPassword={setup.setup ? undefined : m['household-setup.no-password']()}
+            passwordIntro={m['household-setup.password-intro']()}
+          >
+            {#if setup.setup}
+              <h2 class="font-semibold">{m['security.setup']()}</h2>
+              <AppSetup setup={setup.setup}>
+                <!-- The setup the page shows: the server keeps nothing until there is an account. -->
+                <input type="hidden" name="sealed" value={setup.setup.sealed} />
+                <AppCode problem={setup.codeProblem} />
+              </AppSetup>
+            {/if}
+          </WayIn>
         </div>
       </form>
     {/if}
