@@ -125,6 +125,7 @@ describe('the page where heads approve what children did (ADR-0006 §4)', () => 
         },
       ],
       you: h.head.member.id,
+      live: ['completion'],
     });
     expect(await sent('approve', event(h, { completion }))).toEqual({ done: 'approved' });
     expect(await opened(event(h))).toMatchObject({ waiting: [] });

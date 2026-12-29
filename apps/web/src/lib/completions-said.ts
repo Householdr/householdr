@@ -10,7 +10,9 @@ interface PlanData {
   nextWeek: WeekData | null;
 }
 
-const showsPlan = (data: object): data is PlanData => 'thisWeek' in data && 'nextWeek' in data;
+/** Whether a page with `data` shows the plan. */
+export const showsPlan = (data: object): data is PlanData =>
+  'thisWeek' in data && 'nextWeek' in data;
 
 /** Whether another week is this week since, so that a plan with the same tasks is another one. */
 export const weekTurned = (before: object, after: object) =>
