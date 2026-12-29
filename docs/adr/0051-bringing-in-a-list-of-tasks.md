@@ -39,7 +39,7 @@ So most people will type or copy a list, and a reader for each app would help fe
 - On that page a head pastes a list, or chooses a `.csv` or `.txt` file. The page shows a short example.
 - Then the page shows a row for each task: a tick, the name, how often, and the minutes. How often and
   the minutes can be changed there. Nothing is added yet.
-- **"Add 24 tasks"** adds all that is ticked, or nothing if one of them can't be added. The page then
+- **"Add the ticked tasks"** adds all that is ticked, or nothing if one of them can't be added. The page then
   says which row and why, and what was filled in stays.
 - **The list itself stays on the page**, folded, also what came from a file. So a wrong name is put right
   in the list, which is then read again.
@@ -52,20 +52,23 @@ So most people will type or copy a list, and a reader for each app would help fe
   name. Empty lines don't count.
 - With more columns, they are separated by tabs, semicolons or commas, and text may be in quotes. A
   semicolon or comma only separates when the first line is a header we know, or when that gives a column
-  of how often or of minutes. So "Kitchen: sink, stove" stays one name.
+  of how often or of minutes. So "Kitchen: sink, stove" stays one name. Without a header, a comma between
+  two digits never separates, so "1,5 uur" stays whole.
 - A **header** says which column is which, in English or Dutch and in any order: the name, how often,
   the minutes, the area. Each has a few usual words, such as "task", "chore", "taak" or "klus". They
   are the same in every language of the app.
 - Without a header, the first column is the name. Another column counts as how often or as minutes when
   everything in it can be read so.
-- Columns we don't use are left out, and the page says which. One can be who does it: the app divides
+- A line with more in it than the header has columns can't be added until it is put right in the list,
+  such as "Windows,1,5 uur" under "task,time": what it says has moved to another column.
+- Columns we don't use are left out, and the page says which. That includes any after the first 50. One can be who does it: the app divides
   the work itself.
 
 | | What we read | What it becomes |
 |---|---|---|
 | How often | "daily", "every 2 weeks", "monthly", "elke week", "om de 3 maanden", "jaarlijks" | One of the six frequencies ([ADR-0004](0004-recurrence-schedules.md) §3) |
 | | "every 10 days", "om de 6 weken" | Counted from when it was last done (ADR-0004 §8) |
-| Minutes | "20", "20 min", "1 hour", "1,5 uur", "1:30" | Whole minutes |
+| Minutes | "20", "20 min", "1 hour", "1,5 uur", "1:30" | Whole minutes. Not "1.30 uur", which can mean two things |
 | Area | A name | The household's area with that name, whatever the case, or a new one |
 
 - Days ("every Monday"), dates and "when needed" are not read. A head sets those on the task's page.
