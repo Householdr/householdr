@@ -1,5 +1,5 @@
 import { expandWithRules, type ScheduleDate } from './expand';
-import { continuesAfter, spacing } from './rule';
+import { addForward, continuesAfter, spacing } from './rule';
 import type { Schedule } from './schedule';
 import { planWeek, type HouseholdCalendar, type PlanWeek } from './week';
 
@@ -126,7 +126,7 @@ function floatingEnd(
   const ownWeek = floatingWeek(date, calendar);
   let fourWeeksOn = ownWeek.end;
   for (let week = 1; week < 4; week++) fourWeeksOn = planWeek(fourWeeksOn, calendar).end;
-  const limits = [rule ? weekOf(date.add(spacing(rule))) : fourWeeksOn];
+  const limits = [rule ? weekOf(addForward(date, spacing(rule))) : fourWeeksOn];
   if (rule && !continuesAfter(rule, date)) limits.push(fourWeeksOn);
   const horizon = limits.reduce((a, b) => (Temporal.PlainDate.compare(a, b) <= 0 ? a : b));
   const [next] = expandWithRules(schedule, date.add({ days: 1 }), horizon);

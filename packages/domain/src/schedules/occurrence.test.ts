@@ -197,6 +197,13 @@ describe('floating windows (ADR-0004 §4, clarification)', () => {
     expect(window(monthly, '2026-10-07')).toEqual(['2026-10-05', '2026-11-02']);
   });
 
+  it('floats until the first of the month after one without its day (§3, clarification)', () => {
+    const monthly = schedule({ rules: [frequencyRule('monthly', date('2027-01-31'))] });
+    expect(window(monthly, '2027-01-31')).toEqual(['2027-01-25', '2027-03-01']);
+    const leapDay = schedule({ rules: [frequencyRule('yearly', date('2048-02-29'))] });
+    expect(window(leapDay, '2048-02-29')).toEqual(['2048-02-24', '2049-03-01']);
+  });
+
   it('floats a yearly task for a year', () => {
     const yearly = schedule({ rules: [frequencyRule('yearly', date('2026-10-07'))] });
     expect(window(yearly, '2026-10-07')).toEqual(['2026-10-05', '2027-10-04']);

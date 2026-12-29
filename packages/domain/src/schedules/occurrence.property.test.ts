@@ -160,17 +160,9 @@ describe('occurrence window invariants (ADR-0004 §4, §6)', () => {
         const until = from.add({ weeks });
         const then = occurrences(s, { kind: 'floating' }, start, until, before);
         const now = occurrences(s, { kind: 'floating' }, start, until, c);
-        now.forEach(({ date, window }, i) => {
+        now.forEach(({ window }, i) => {
           const next = now[i + 1];
-          if (next) {
-            const gap = Temporal.ZonedDateTime.compare(next.window.start, window.end);
-            // In a month without its day, the next comes after the month its window is limited to
-            // (ADR-0004 §4, clarification), as from 29 January to 1 March: a week can lie between.
-            const isWithinMonth =
-              Temporal.PlainDate.compare(next.date, date.add({ months: 1 })) <= 0;
-            if (isWithinMonth) expect(gap).toBe(0);
-            else expect(gap).toBeGreaterThanOrEqual(0);
-          }
+          if (next) expect(window.end.equals(next.window.start)).toBe(true);
           // One that could still wait for a week from the change on still has one.
           const endedOn = then[i]?.window.end.toPlainDate();
           if (endedOn && Temporal.PlainDate.compare(endedOn, from) > 0)
@@ -178,6 +170,7 @@ describe('occurrence window invariants (ADR-0004 §4, §6)', () => {
         });
       }),
       {
+        // February has no 29th in 2027, so the next one comes on 1 March (ADR-0004 §3).
         examples: [
           [
             Temporal.PlainDate.from('2027-01-29'),
