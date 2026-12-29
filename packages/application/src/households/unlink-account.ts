@@ -153,9 +153,9 @@ export async function unlinkAccount(
  * is unlinked. Nobody does that for an adult's, which was managed until they turned 18 (§7,
  * clarification).
  */
-async function waysBack(
+export async function waysBack(
   tx: Transaction,
-  context: RemovingContext & Pick<InvitingContext, 'children'>,
+  context: Pick<RemovingContext, 'clock'> & Pick<InvitingContext, 'children'>,
   member: { id: string },
 ): Promise<{ invitable: boolean; managedChild: 'device' | 'link' | null }> {
   const [row] = await tx

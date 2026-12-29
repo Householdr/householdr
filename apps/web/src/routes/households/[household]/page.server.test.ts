@@ -146,6 +146,7 @@ describe('a household’s page (ADR-0007 §1)', () => {
           invitationDaysLeft: null,
           removable: false,
           correctable: true,
+          openable: true,
           proposable: false,
           headProposal: null,
           unlinkable: false,
