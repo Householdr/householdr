@@ -41,7 +41,6 @@ const headOf = async () => {
   const member = await membership(test.context, accountId, created.householdId);
   if (!member) throw new Error('Not a member');
   return {
-    flags: { 'plan-settings': true },
     membership: { householdId: created.householdId, member: { ...member, twoFactor: true } },
   };
 };
@@ -105,15 +104,10 @@ describe('the page on how weeks are planned (ADR-0006 §2, ADR-0002 §3)', () =>
     expect(await saved(adult, form)).toBe(403);
   });
 
-  it('is not found while its flag is off, nor outside a household (CODE-20)', async () => {
-    const head = await headOf();
-    for (const locals of [
-      { ...head, flags: { 'plan-settings': false } },
-      { ...head, membership: null },
-    ]) {
-      expect(await opened(locals)).toBe(404);
-      expect(await saved(locals, form)).toBe(404);
-    }
+  it('is not found outside a household', async () => {
+    const outside = { membership: null };
+    expect(await opened(outside)).toBe(404);
+    expect(await saved(outside, form)).toBe(404);
   });
 
   it('keeps what was entered, and says which fields aren’t valid (UI-10)', async () => {

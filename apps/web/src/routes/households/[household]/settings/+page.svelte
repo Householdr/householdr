@@ -171,14 +171,12 @@
     <Button type="submit" class="w-full">{m['settings.save']()}</Button>
   </form>
 
-  {#if data.flags['plan-settings']}
-    <a
-      href={resolve('/households/[household]/settings/plan', params)}
-      class="flex min-h-11 items-center self-start underline underline-offset-4"
-    >
-      {m['plan-settings.title']()}
-    </a>
-  {/if}
+  <a
+    href={resolve('/households/[household]/settings/plan', params)}
+    class="flex min-h-11 items-center self-start underline underline-offset-4"
+  >
+    {m['plan-settings.title']()}
+  </a>
 
   <a
     href={resolve('/households/[household]/delete', params)}
