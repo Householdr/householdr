@@ -184,6 +184,12 @@ export function dayTime(at: number, timeZone: string, locale: string) {
   }).format(at);
 }
 
+/** Whether `one` and `other` (epoch milliseconds) are on the same day in `timeZone`. */
+export function onSameDay(one: number, other: number, timeZone: string) {
+  const format = new Intl.DateTimeFormat('en', { dateStyle: 'short', timeZone });
+  return format.format(one) === format.format(other);
+}
+
 /** The time of day of `at` (epoch milliseconds) in `timeZone`, in `locale`, such as “18:30”. */
 export function timeOf(at: number, timeZone: string, locale: string) {
   return new Intl.DateTimeFormat(locale, { timeStyle: 'short', timeZone }).format(at);
