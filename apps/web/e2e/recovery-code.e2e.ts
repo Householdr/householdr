@@ -142,6 +142,7 @@ test('what is risky waits 7 days, and a link from an e-mail undoes it (ADR-0030 
   ] as const;
   for (const [path, text] of pages) {
     await page.goto(path);
+    if (path === '/account') await openRow(page, 'Your data');
     await expect(page.getByText(text)).toBeVisible();
     await expectAccessible(page, path);
   }
