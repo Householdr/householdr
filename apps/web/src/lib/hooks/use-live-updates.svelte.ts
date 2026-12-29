@@ -2,7 +2,7 @@ import { afterNavigate, refreshAll } from '$app/navigation';
 import { resolve } from '$app/paths';
 import { page } from '$app/state';
 import { tick } from 'svelte';
-import { completionsSaid } from '#lib/completions-said.js';
+import { completionsSaid, weekTurned } from '#lib/completions-said.js';
 import { keepEntered } from '#lib/entered.js';
 import { m } from '#lib/paraglide/messages.js';
 import type { ChangeType } from '@householdr/application';
@@ -176,7 +176,7 @@ export function useLiveUpdates(household: () => string) {
       during.putBack();
       keepFocus(path);
       // Of a plan, only that it changed: never what moved, why, or whose doing it was.
-      if (worth.plan) said = m['live.plan-changed']();
+      if (worth.plan || weekTurned(before, page.data)) said = m['live.plan-changed']();
       else if (worth.completion) said = completionsSaid(before, page.data);
     };
 
@@ -219,6 +219,8 @@ export function useLiveUpdates(household: () => string) {
     };
 
     dayTurned = () => {
+      // A page that is hidden loads as it is seen again.
+      if (!source) return;
       changed({
         reorders: true,
         others: true,

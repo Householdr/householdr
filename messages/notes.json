@@ -6875,7 +6875,7 @@
     "needsReview": ["nl"]
   },
   "live.plan-changed": {
-    "note": "Announced to screen readers only, on the open plan, when a plan was published, or tasks changed hands, were added or went. Never what, why or whose doing it was (ADR-0019 §1).",
+    "note": "Announced to screen readers only, on the open plan, when a plan was published, or tasks changed hands, were added or went, or as another week began. Never what, why or whose doing it was (ADR-0019 §1).",
     "needsReview": ["nl"]
   },
   "live.waiting": {

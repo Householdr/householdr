@@ -289,6 +289,37 @@ test('an open plan loads once as the household’s day turns, for someone alone 
   expect(loads).toBe(1);
 });
 
+test('says that the plan changed as another week begins by itself', async ({
+  page,
+  accounts,
+  account,
+}) => {
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
+  await accounts.publishThisWeek(id);
+  await page.clock.install();
+  await signInAndSettle(page, account, id);
+  const first = page.waitForEvent('requestfinished', isLoad);
+  await openLive(page, `/households/${id}/plan`);
+  await first;
+  await settled(page);
+  await page.mouse.move(0, 0);
+  // The server's clock stays where it is, so its answer gets the next week's Monday.
+  const today = Temporal.Now.plainDateISO('Europe/Brussels');
+  const monday = today.subtract({ days: today.dayOfWeek - 1 });
+  await page.route('**/__data.json*', async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text()).replaceAll(
+      `"${monday.toString()}"`,
+      `"${monday.add({ weeks: 1 }).toString()}"`,
+    );
+    await route.fulfill({ response, body });
+  });
+  await expect(said(page)).toBeEmpty();
+  await page.clock.fastForward('25:00:00');
+  await expect(said(page)).toHaveText('The plan changed.');
+});
+
 test('the day turning takes neither an open choice away nor a task that waits to be sent', async ({
   page,
   context,
