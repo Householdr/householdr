@@ -35,7 +35,8 @@
   ]);
 </script>
 
-<header data-bar class="border-b bg-card text-card-foreground print:hidden">
+<!-- Above the page, which its open menu covers. -->
+<header data-bar class="relative z-20 border-b bg-card text-card-foreground print:hidden">
   <div class="mx-auto flex max-w-[62rem] items-center justify-between gap-4 px-4 py-1.5">
     <a href={resolve('/')} class="flex min-h-11 min-w-0 items-center">
       <Logo class="h-7 max-w-full" />

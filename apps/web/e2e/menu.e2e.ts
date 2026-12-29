@@ -166,6 +166,8 @@ test('never covers what has the focus, also with text at 200% (UI-7, UI-8)', asy
       }
       const covered = [];
       let reached = 0;
+      // The page comes after the menu.
+      await menuOn(page).getByRole('link').last().focus();
       for (;;) {
         await page.keyboard.press('Tab');
         const focus = await page.evaluate(() => {
@@ -220,6 +222,8 @@ test('shows where you are and what has the focus in a contrast theme, and isn’
   const link = (name: string) => menuOn(page).getByRole('link', { name });
   await expect(link('Household')).toHaveCSS('text-decoration-line', 'underline');
   await expect(link('Plan')).toHaveCSS('text-decoration-line', 'none');
+  // After the bar at the top.
+  await page.getByRole('banner').locator('summary').focus();
   await page.keyboard.press('Tab');
   await expect(link('Plan')).toBeFocused();
   await expect(link('Plan')).not.toHaveCSS('outline-style', 'none');

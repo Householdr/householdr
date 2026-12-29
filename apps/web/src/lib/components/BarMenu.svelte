@@ -22,7 +22,7 @@
     {@render opener()}
   </summary>
   <div
-    class="absolute end-0 top-full z-20 mt-1 flex max-h-[calc(100dvh-5rem)] w-72 max-w-[calc(100vw-1rem)] flex-col overflow-y-auto card p-2 wrap-anywhere shadow-lg"
+    class="absolute end-0 top-full mt-1 flex max-h-[calc(100dvh-5rem)] w-72 max-w-[calc(100vw-1rem)] flex-col overflow-y-auto card p-2 wrap-anywhere shadow-lg"
   >
     {@render children()}
   </div>

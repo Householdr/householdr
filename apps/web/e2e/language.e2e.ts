@@ -54,7 +54,7 @@ for (const javaScriptEnabled of [true, false]) {
       await page.getByRole('link', { name: 'Terug naar je huishoudens' }).click();
       await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
 
-      await page.getByRole('button', { name: 'Uitloggen' }).click();
+      await (await openBarMenu(page)).getByRole('button', { name: 'Uitloggen' }).click();
       await expect(page).toHaveURL('/sign-in');
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('Inloggen bij Householdr');
     });
@@ -97,9 +97,9 @@ for (const javaScriptEnabled of [true, false]) {
     });
 
     test('comes back to the page it was chosen on', async ({ page }) => {
-      await page.goto('/forgot-password');
+      await page.goto('/sign-in/device');
       await (await openBarMenu(page)).getByRole('button', { name: 'Nederlands' }).click();
-      await expect(page).toHaveURL('/forgot-password');
+      await expect(page).toHaveURL('/sign-in/device');
       await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
     });
 
