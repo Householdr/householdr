@@ -137,7 +137,7 @@
 <!-- The reader's own beside everyone else's where there is room, each side going its own way down, so
      that opening a list moves nothing on the other side. -->
 <div
-  class="flex flex-col gap-4 @min-[44rem]:grid @min-[44rem]:grid-cols-2 @min-[44rem]:items-start @min-[44rem]:gap-6 @min-[70rem]:grid-cols-3"
+  class="flex flex-col gap-4 @min-[44rem]:grid @min-[44rem]:grid-cols-2 @min-[44rem]:items-start @min-[44rem]:gap-6"
 >
   <div class="flex min-w-0 flex-col gap-4">
     {#if week.unassigned.length > 0}
@@ -159,9 +159,7 @@
     {/if}
     {@render lists(week.members.filter(({ yours }) => yours))}
   </div>
-  <div
-    class="flex min-w-0 flex-col gap-4 @min-[70rem]:col-span-2 @min-[70rem]:grid @min-[70rem]:grid-cols-2 @min-[70rem]:items-start @min-[70rem]:gap-6"
-  >
+  <div class="flex min-w-0 flex-col gap-4">
     {@render lists(week.members.filter(({ yours }) => !yours))}
   </div>
 </div>

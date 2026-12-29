@@ -52,7 +52,7 @@
     {/if}
   {/key}
 
-  <p role="status" class="empty:hidden">{form?.saved ? m['account.saved']() : ''}</p>
+  <p role="status" class="empty:hidden">{data.nameSaved && !form ? m['account.saved']() : ''}</p>
 
   <Card>
     <form method="POST" action="?/name" use:enhance class="flex flex-col gap-4">

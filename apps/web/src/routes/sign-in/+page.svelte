@@ -6,8 +6,6 @@
   import { afterSignIn, onTheWayBack } from '#lib/after-sign-in.js';
   import ChildrenHere from '#lib/components/ChildrenHere.svelte';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
-  import LanguageChoice from '#lib/components/LanguageChoice.svelte';
-  import Logo from '#lib/components/Logo.svelte';
   import SmallLink from '#lib/components/SmallLink.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { Input } from '#lib/components/ui/input/index.js';
@@ -56,7 +54,6 @@
 </svelte:head>
 
 <main class="mx-auto flex w-full max-w-sm flex-col gap-6 px-4 py-12">
-  <Logo shape="under" class="h-28 max-w-full self-center" />
   <h1 class="text-2xl font-semibold">{m['sign-in.title']()}</h1>
 
   {#if data.passwordChanged && !steps.moved}
@@ -193,8 +190,5 @@
       <SmallLink href={resolve('/sign-up')} text={m['sign-in.create-household']()} />
     {/if}
   </div>
-  {#if data.flags['choose-language']}
-    <LanguageChoice action={onTheWayBack(resolve('/language'), page.url)} current={data.language} />
-  {/if}
   <AccessibilityLink href={data.accessibility} quiet />
 </main>
