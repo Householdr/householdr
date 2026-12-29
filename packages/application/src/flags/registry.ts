@@ -105,17 +105,17 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
-  'daily-overview': {
-    kind: 'release',
-    description:
-      'Telling each member once a day, at a time they choose, how many tasks they have that day (ADR-0014 §2, clarifications): in the list, by push or in the morning e-mail as they chose, with its category and its time on the settings page.',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
   'choose-theme': {
     kind: 'release',
     description:
       'Choosing light or dark for this browser on the account page, instead of following the device (ADR-0011 §3).',
+    owner: 'Jens',
+    expires: '2027-03-31',
+  },
+  'plan-settings': {
+    kind: 'release',
+    description:
+      'Heads choose when plans are drafted and published and how fast balances even out, on a page of the household’s settings (ADR-0006 §2, ADR-0002 §3).',
     owner: 'Jens',
     expires: '2027-03-31',
   },

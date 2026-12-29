@@ -67,12 +67,9 @@ for (const javaScriptEnabled of [true, false]) {
 
     test('a member turns the daily overview on, at a time of theirs (ADR-0014 §2)', async ({
       page,
-      context,
-      baseURL,
       accounts,
       account,
     }) => {
-      await forceFlags(context, baseURL, { ...flags, 'daily-overview': true });
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
       await signIn(page, account, `/households/${id}`);
       await page.goto('/notification-settings');
@@ -86,18 +83,6 @@ for (const javaScriptEnabled of [true, false]) {
       await time.fill('06:45');
       await page.getByRole('button', { name: 'Save the settings' }).click();
       await expect(page.getByRole('status').first()).toHaveText('The settings are saved.');
-      await page.reload();
-      await expect(overview).toHaveValue('push');
-      await expect(time).toHaveValue('06:45');
-
-      // Switched off, it isn't offered, and what they chose is kept.
-      await forceFlags(context, baseURL, { ...flags, 'daily-overview': false });
-      await page.reload();
-      await expect(published(page)).toBeVisible();
-      await expect(time).toBeHidden();
-      await page.getByRole('button', { name: 'Save the settings' }).click();
-      await expect(page.getByRole('status').first()).toHaveText('The settings are saved.');
-      await forceFlags(context, baseURL, { ...flags, 'daily-overview': true });
       await page.reload();
       await expect(overview).toHaveValue('push');
       await expect(time).toHaveValue('06:45');

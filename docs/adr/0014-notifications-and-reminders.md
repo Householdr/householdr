@@ -283,6 +283,11 @@ messages, re-engagement nudges ("we miss you"), and promotional **push** notific
 > - Each household has its own, so a member of two gets two. It goes to members with an account only,
 >   and nobody gets someone else's.
 
+> **Clarification (2026-12-29):** of the **daily overviews** of a household, a member's list keeps only
+> the newest: today's replaces an earlier one, so that they crowd nothing else out. Work that a leave
+> moves (clarification of 2026-12-22) counts from the next day on, in the list and the push too, and not
+> only in the morning e-mail.
+
 ### 3. Preferences
 
 - Each member chooses, for each category, **how they receive it**: by push, by e-mail, both, or only
