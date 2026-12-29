@@ -1,4 +1,4 @@
-import { expect, expectAccessible, forceFlags, signIn, test, unfold } from './fixtures';
+import { expect, expectAccessible, forceFlags, signIn, test, openSetting } from './fixtures';
 
 // A head says how hard a task is for the household (ADR-0003 §3c).
 
@@ -23,7 +23,7 @@ for (const javaScriptEnabled of [true, false]) {
       await signIn(page, account, `/households/${id}`);
       await page.goto(`/households/${id}/tasks`);
       await page.getByRole('link', { name: 'Windows' }).click();
-      await unfold(page, 'How hard it is for your household');
+      await openSetting(page, 'How hard it is for your household');
       const field = page.getByLabel('How hard it is for your household');
       await expect(field).toHaveValue('1');
       await expect(field).toHaveAccessibleDescription(

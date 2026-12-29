@@ -1,6 +1,14 @@
 import type { testAccounts, TestAccount } from '@householdr/auth/testing';
 import type { Page } from '@playwright/test';
-import { deviceOf, expect, expectAccessible, forceFlags, signIn, test, unfold } from './fixtures';
+import {
+  deviceOf,
+  expect,
+  expectAccessible,
+  forceFlags,
+  signIn,
+  test,
+  openSetting,
+} from './fixtures';
 
 // Heads change and remove a household's tasks (ADR-0001 §2, ADR-0004 §3–§4), from what they saw
 // (ADR-0019 §5).
@@ -72,9 +80,9 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page.getByText(/^Any time that week, first on \d+ \w+$/)).toBeVisible();
       await expect(page.getByText('Everyone', { exact: true })).toBeVisible();
       await expect(page.getByLabel('First time')).toBeHidden();
-      await unfold(page, 'When it’s done');
+      await openSetting(page, 'When it’s done');
       await expect(page.getByLabel('First time')).toHaveValue(/^\d{4}-\d{2}-\d{2}$/);
-      await unfold(page, 'If it isn’t done in time');
+      await openSetting(page, 'If it isn’t done in time');
       await expect(page.getByRole('radio', rollOver)).toBeChecked();
       if (javaScriptEnabled) await expectAccessible(page);
 
@@ -138,10 +146,10 @@ for (const javaScriptEnabled of [true, false]) {
       const age = page.getByLabel('Minimum age, in years');
       const hard = page.getByLabel('How hard it is for your household');
       const save = page.getByRole('button', { name: 'Save the task' });
-      await unfold(page, 'Who does it');
+      await openSetting(page, 'Who does it');
       // Never read as no age at all.
       await age.fill('twelve');
-      await unfold(page, 'How hard it is for your household');
+      await openSetting(page, 'How hard it is for your household');
       await hard.fill('1,1');
       await save.click();
 
@@ -270,7 +278,7 @@ for (const javaScriptEnabled of [true, false]) {
     }) => {
       await headWithTasks(page, accounts, account, 'Clean the oven');
       await openTask(page, 'Clean the oven');
-      await unfold(page, 'Who does it');
+      await openSetting(page, 'Who does it');
       const who = page.getByRole('group', { name: 'Who does it' });
       await who.getByLabel('Minimum age, in years').fill('12');
       await expect(who.getByLabel('Robin')).toHaveValue('');
@@ -280,7 +288,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page.getByRole('status')).toHaveText('The task is saved.');
       await page.reload();
       await expect(page.getByText('Always Robin, from 12 years old')).toBeVisible();
-      await unfold(page, 'Who does it');
+      await openSetting(page, 'Who does it');
       await expect(who.getByLabel('Minimum age, in years')).toHaveValue('12');
       await expect(who.getByLabel('Robin')).toHaveValue('bound');
     });
@@ -292,7 +300,7 @@ for (const javaScriptEnabled of [true, false]) {
     }) => {
       await headWithTasks(page, accounts, account, 'Put the bins out', 'Bring the bins in');
       await openTask(page, 'Put the bins out');
-      await unfold(page, 'Who does it');
+      await openSetting(page, 'Who does it');
       await page
         .getByLabel('Whoever does it also does the next')
         .selectOption({ label: 'Bring the bins in' });
@@ -315,7 +323,7 @@ test('the folded settings say what they are set to as someone changes them (ADR-
   await headWithTasks(page, accounts, account, 'Vacuum');
   await openTask(page, 'Vacuum');
   const row = (name: string) => page.locator('summary').filter({ hasText: name });
-  await unfold(page, 'If it isn’t done in time');
+  await openSetting(page, 'If it isn’t done in time');
   await page.getByRole('radio', lapse).check();
   await expect(row('If it isn’t done in time')).toContainText(lapse.name);
   // Counted from the last time it always moves on, so there is nothing to choose; back, the choice is
@@ -325,12 +333,12 @@ test('the folded settings say what they are set to as someone changes them (ADR-
   await expect(row('When it’s done')).toContainText(/First on \d/);
   await page.getByLabel('How often').selectOption('Every week');
   await expect(row('If it isn’t done in time')).toContainText(lapse.name);
-  await unfold(page, 'When it’s done');
+  await openSetting(page, 'When it’s done');
   await page.getByRole('radio', { name: 'At set times' }).check();
   await expect(row('When it’s done')).toContainText(
     /From the day itself at 08:00 to the day itself at 20:00, first on \d/,
   );
-  await unfold(page, 'Who does it');
+  await openSetting(page, 'Who does it');
   await page.getByLabel('Kim').selectOption('Never theirs');
   await expect(row('Who does it')).toContainText('Everyone, never Kim');
   await expectAccessible(page, 'every setting open');
@@ -365,7 +373,7 @@ test('the activity log says for whom a head changed who a task goes to, never wh
   const set = async (member: string, label: string) => {
     await page.goto(`/households/${id}/tasks`);
     await openTask(page, 'Dishes');
-    await unfold(page, 'Who does it');
+    await openSetting(page, 'Who does it');
     const who = page.getByRole('group', { name: 'Who does it' });
     await expect(who).toHaveAccessibleDescription(
       /^Only the heads, each member themselves and a child’s parents /,

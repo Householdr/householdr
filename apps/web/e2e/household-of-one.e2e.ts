@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, expectAccessible, forceFlags, signIn, test, unfold } from './fixtures';
+import { expect, expectAccessible, forceFlags, signIn, test, openSetting } from './fixtures';
 
 // A household of one (ADR-0036): its pages leave out what is only about dividing, until someone
 // joins.
@@ -172,9 +172,9 @@ test('a task saved by someone alone keeps how hard it is and who it is for (§2)
   await accounts.addProfile(id, 'Kim');
   await signIn(page, account, `/households/${id}`);
   await openTask('Vacuum');
-  await unfold(page, 'How hard it is for your household');
+  await openSetting(page, 'How hard it is for your household');
   await hard.fill('1.5');
-  await unfold(page, 'Who does it');
+  await openSetting(page, 'Who does it');
   await who.getByLabel('Robin').selectOption('Never theirs');
   await save();
 

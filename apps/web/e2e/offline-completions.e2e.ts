@@ -9,7 +9,7 @@ import {
   signOut,
   stepUp,
   test,
-  unfold,
+  openSetting,
 } from './fixtures';
 import { toggleChoices, unfold } from './plan';
 
@@ -432,7 +432,7 @@ test('a task marked done isn’t asked for in a swap, and why it was refused sta
   ] as const) {
     await page.goto(`/households/${id}/tasks`);
     await page.getByRole('link', { name: task, exact: true }).click();
-    await unfold(page, 'Who does it');
+    await openSetting(page, 'Who does it');
     await page.getByLabel(member, { exact: true }).selectOption('Never theirs');
     await page.getByRole('button', { name: 'Save the task' }).click();
     await expect(page.getByRole('status')).toHaveText('The task is saved.');

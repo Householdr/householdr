@@ -1,24 +1,14 @@
 import { tick } from 'svelte';
-import { factorText, listOf, nearDays } from '#lib/intl.js';
-import { m } from '#lib/paraglide/messages.js';
+import { factorText } from '#lib/intl.js';
 import { burdenInput, sentRules } from '#lib/task-rules.js';
-import { onMissWords, windowWords } from '#lib/task-words.js';
+import { whenBriefly, whoBriefly, type WhenValues, type WhoValues } from '#lib/task-settings.js';
+import { onMissWords } from '#lib/task-words.js';
 import { sentWindow } from '#lib/task-window.js';
 
 /** The fields of a task's form that are folded, as text. */
-export interface FoldedValues {
-  frequency: string;
-  start: string;
+export interface FoldedValues extends WhenValues, WhoValues {
   onMiss: string;
-  when: string;
-  fromDay: string;
-  fromTime: string;
-  toDay: string;
-  toTime: string;
   burden: string;
-  minimumAge: string;
-  constraints: Record<string, string>;
-  linkedTo: string;
 }
 
 interface Named {
@@ -52,58 +42,19 @@ export function useTaskSettings(
   });
   const now = $derived(typed ?? values());
 
-  const when = $derived.by(() => {
-    const { frequency, start, fromTime, toTime } = now;
-    const counted = frequency === 'since-last-done';
-    // An advanced schedule's rules have first times of their own, and a shared one another task's.
-    const first =
-      start && frequency !== 'advanced' && frequency !== 'shared'
-        ? nearDays({ first: start }, locale())
-        : undefined;
-    if (counted) return first ? m['task.first-on']({ day: first }) : '';
-    const set = now.when === 'set';
-    if (set && !(fromTime && toTime)) return m['tasks.when-set']();
-    const said = set
-      ? windowWords({
-          from: { dayOffset: Number(now.fromDay), time: fromTime },
-          to: { dayOffset: Number(now.toDay), time: toTime },
-        })
-      : m['tasks.when-week']();
-    return first ? m['task.when-first']({ when: said, day: first }) : said;
-  });
-
-  const who = $derived.by(() => {
-    const having = (constraint: string) =>
-      members().flatMap(({ id, name }) => (now.constraints[id] === constraint ? [name] : []));
-    const said = (constraint: string, words: (input: { members: string }) => string) => {
-      const names = having(constraint);
-      return names.length > 0 ? [words({ members: listOf(names, locale()) })] : [];
-    };
-    const always = said('bound', m['task.who-always']);
-    const age = Number(now.minimumAge);
-    const linked = linkable().find(({ id }) => id === now.linkedTo);
-    return [
-      ...(always.length > 0 ? always : [m['task.who-everyone']()]),
-      ...(age > 0 ? [m['task.who-age']({ age })] : []),
-      ...said('allowed', m['task.who-younger']),
-      ...said('excluded', m['task.who-never']),
-      ...(linked ? [m['task.who-next']({ task: linked.name })] : []),
-    ].join(', ');
-  });
-
   return {
     get when() {
-      return when;
+      return whenBriefly(now, locale());
     },
     get onMiss() {
       return now.onMiss === 'lapse' ? onMissWords.lapse() : onMissWords['roll over']();
     },
     get who() {
-      return who;
+      return whoBriefly(now, members(), linkable(), locale());
     },
     get burden() {
       const burden = burdenInput(now.burden);
-      return Number.isNaN(burden) ? now.burden : factorText(burden, locale());
+      return burden > 0 ? factorText(burden, locale()) : now.burden;
     },
     /** Reads them again from the form, whose fields just changed, once those that apply are there. */
     follow: async (event: Event) => {
