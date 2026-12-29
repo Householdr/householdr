@@ -272,6 +272,13 @@ export async function signIn(page: Page, { email, password }: TestAccount, landi
   await expect(page).toHaveURL(landing);
 }
 
+/** Types the e-mail address and the password on the sign-in page, each at its own step (ADR-0048). */
+export async function typeSignIn(page: Page, { email, password }: TestAccount) {
+  await page.getByLabel('E-mail address').fill(email);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByLabel('Password').fill(password);
+}
+
 /**
  * Signs in on `page` with the sign-in page's form, and a recovery code with two-factor on, landing on
  * `landing`: the security page while onboarding's flag is off.
@@ -282,8 +289,7 @@ export async function signInWithForm(
   landing = '/security',
 ) {
   await page.goto('/sign-in');
-  await page.getByLabel('E-mail address').fill(email);
-  await page.getByLabel('Password').fill(password);
+  await typeSignIn(page, { email, password });
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).not.toHaveURL('/sign-in');
   if (new URL(page.url()).pathname === codeStep) {
@@ -299,6 +305,17 @@ export async function openBarMenu(page: Page) {
   const bar = page.getByRole('banner');
   await bar.locator('summary').click();
   return bar;
+}
+
+/** Follows the breadcrumb's link `name`, to a page above this one. */
+export const stepUp = (page: Page, name: string) =>
+  page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name }).click();
+
+/** Opens Add beside the page's title, and follows its link `name`. */
+export async function addOn(page: Page, name: string) {
+  const main = page.getByRole('main');
+  await main.locator('summary').filter({ hasText: 'Add' }).first().click();
+  await main.getByRole('link', { name }).click();
 }
 
 /** The sign-in page, also with a way back. */

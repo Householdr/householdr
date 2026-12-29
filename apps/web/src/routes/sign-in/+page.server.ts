@@ -31,11 +31,15 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 };
 
 export const actions = {
-  // Signs in with an e-mail address and a password (ADR-0010 §2).
+  // Signs in with an e-mail address and a password (ADR-0010 §2), asked one after the other (ADR-0048).
   default: async ({ locals, request, cookies, getClientAddress, url }) => {
     needsFlag(locals);
     const form = await request.formData();
     const email = form.get('email');
+    const typed = typeof email === 'string' ? email : '';
+    // Without the password this is only a step, the same for every address: nothing looks it up.
+    if (form.has('change') || !typed.trim()) return { step: 'email' as const, email: typed };
+    if (!form.has('password')) return { step: 'password' as const, email: typed };
     const context = await authContext();
     const client = clientOf({ request, cookies, getClientAddress });
     const result = await signInWithPassword(
@@ -54,11 +58,11 @@ export const actions = {
     }
     if (result.error === 'suspended') redirect(303, '/suspended');
     // The e-mail address stays in the form; the password never comes back (UI-10).
-    const typed = typeof email === 'string' ? email : '';
+    const step = 'password' as const;
     if (result.error === 'wait') {
       const seconds = result.until.since(context.clock.now()).total('seconds');
-      return fail(429, { email: typed, error: result.error, seconds: Math.ceil(seconds) });
+      return fail(429, { step, email: typed, error: result.error, seconds: Math.ceil(seconds) });
     }
-    return fail(400, { email: typed, error: result.error });
+    return fail(400, { step, email: typed, error: result.error });
   },
 } satisfies Actions;

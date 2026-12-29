@@ -80,6 +80,7 @@ export const load = (async ({ cookies, locals, url }) => {
   const { culture, ...details } = result.details;
   return {
     details,
+    nameSaved: url.searchParams.get('name') === 'saved',
     // Their language and country, behind its flag (ADR-0016 §2, CODE-20).
     culture: locals.flags['choose-language'] ? partsOf(culture) : null,
     cultureSaved: url.searchParams.get('language') === 'saved',
@@ -101,7 +102,8 @@ export const load = (async ({ cookies, locals, url }) => {
 const sent = (value: FormDataEntryValue | null) => (typeof value === 'string' ? value : undefined);
 
 export const actions = {
-  // Corrects the name from the version the form was loaded with (ADR-0019 §5).
+  // Corrects the name from the version the form was loaded with (ADR-0019 §5). Its page comes anew, with
+  // that name in the bar too.
   name: async ({ locals, request }) => {
     const context = await accountContext(locals);
     const form = await request.formData();
@@ -111,7 +113,7 @@ export const actions = {
       version: Number(form.get('version')),
     };
     const result = await changeAccountName(context, values);
-    if (result.ok) return { saved: true };
+    if (result.ok) redirect(303, '/account?name=saved');
     if (result.error === 'not-allowed') error(403);
     // What was typed stays in the form (UI-10).
     if (result.error === 'invalid') return fail(400, { values, invalid: true });

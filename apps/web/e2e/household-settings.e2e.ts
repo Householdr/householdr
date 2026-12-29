@@ -5,6 +5,7 @@ import {
   forceFlags,
   signIn,
   signOut,
+  stepUp,
   test,
   withAuthenticator,
 } from './fixtures';
@@ -54,7 +55,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page.getByRole('status')).toHaveText('The settings are saved.');
       await expect(page.getByLabel('Household name')).toHaveValue('Birch Court');
 
-      await page.getByRole('link', { name: 'Back to the household' }).click();
+      await stepUp(page, 'Household');
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('Birch Court');
       await page.getByRole('link', { name: 'Activity' }).click();
       await expect(page).toHaveTitle('Activity · Householdr');

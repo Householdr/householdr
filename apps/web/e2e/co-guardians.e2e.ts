@@ -1,5 +1,13 @@
 import type { Page } from '@playwright/test';
-import { expect, expectAccessible, forceFlags, lowLinks, signIn, test } from './fixtures';
+import {
+  expect,
+  expectAccessible,
+  forceFlags,
+  lowLinks,
+  signIn,
+  test,
+  typeSignIn,
+} from './fixtures';
 
 // Inviting a co-guardian, who accepts, and stepping down (ADR-0010 §9, ADR-0018 §6).
 
@@ -72,8 +80,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(theirs.getByText('Mia')).toHaveCount(0);
       await fits(theirs, 'invited, signed out');
       await theirs.getByRole('link', { name: 'Sign in' }).click();
-      await theirs.getByLabel('E-mail address').fill(other.email);
-      await theirs.getByLabel('Password').fill(other.password);
+      await typeSignIn(theirs, other);
       await theirs.getByRole('button', { name: 'Sign in', exact: true }).click();
       await theirs.getByLabel('Code from your authenticator app').fill(await accounts.appCode());
       await theirs.getByRole('button', { name: 'Sign in', exact: true }).click();
