@@ -9,12 +9,12 @@ import {
   publishPlan,
   savePushSubscription,
   type Database,
-  type FlagKey,
 } from '@householdr/application';
 import {
   managedTestAccount,
   recordingMailer,
   recordingPush,
+  releasedFor,
   settableClock,
   settableFlags,
 } from '@householdr/application/testing';
@@ -438,14 +438,10 @@ describe('forgetting when pushes were sent (ADR-0012 §2, clarification)', () =>
 
 describe('the pushes’ jobs (ADR-0014 §7)', () => {
   it.each([
-    { on: [], body: 'The draft plan for 12–18 October 2026 is ready for you to check.' },
+    // Another household's flag says nothing about theirs (ADR-0015 §3).
+    { on: 'another', body: 'The draft plan for 12–18 October 2026 is ready for you to check.' },
     {
-      // Another household's flag says nothing about theirs (ADR-0015 §3).
-      on: ['another'],
-      body: 'The draft plan for 12–18 October 2026 is ready for you to check.',
-    },
-    {
-      on: ['theirs'],
+      on: 'theirs',
       body: 'Het concept van de planning voor 12–18 oktober 2026 staat klaar om na te kijken.',
     },
   ])(
@@ -462,12 +458,7 @@ describe('the pushes’ jobs (ADR-0014 §7)', () => {
         push,
         origin: 'https://householdr.example.org',
         // Their own language, behind its flag (ADR-0014 §6, CODE-20).
-        flags: {
-          isOn: (flag: FlagKey, of?: string) =>
-            flag === 'choose-language'
-              ? of !== undefined && on.includes(of === householdId ? 'theirs' : 'another')
-              : settableFlags().isOn(flag),
-        },
+        flags: releasedFor(on === 'theirs' ? householdId : on, 'choose-language'),
       };
       await context.db.$client.query(
         `update auth.accounts set culture = 'nl-BE'

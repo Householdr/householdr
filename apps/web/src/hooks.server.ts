@@ -98,10 +98,11 @@ export const localise: Handle = ({ event, resolve }) => {
 
 /**
  * Every flag is evaluated once per request, on the server, for the household its address names
- * (ADR-0015 §3). Whoever isn't in that household is stopped by the guard, before a page is made.
+ * (ADR-0015 §3). The guard also takes an ID in capitals, which Flipt would take for another
+ * household's. Whoever isn't in the household is stopped by the guard, before a page is made.
  */
 export const flag: Handle = ({ event, resolve }) => {
-  event.locals.flags = currentFlags(event.cookies, event.params.household);
+  event.locals.flags = currentFlags(event.cookies, event.params.household?.toLowerCase());
   return resolve(event);
 };
 

@@ -284,8 +284,12 @@ describe('the flags of a request (ADR-0015 §3)', () => {
   it('are those of the household in the address', async () => {
     const asked = vi.spyOn(currentFlags, 'currentFlags');
     await respond(flag, {}, {}, {}, '/households/[household]/plan', { household: 'ash-lane' });
+    await respond(flag, {}, {}, {}, '/households/[household]/plan', { household: 'ASH-LANE' });
     await respond(flag, {}, {}, {}, '/account');
-    expect(asked.mock.calls.map(([, household]) => household)).toEqual(['ash-lane', undefined]);
+    expect(asked.mock.calls.map(([, household]) => household)).toEqual([
+      ...['ash-lane', 'ash-lane'],
+      undefined,
+    ]);
   });
 
   it('can be forced by a test, in the test build (ADR-0015 §10)', async () => {

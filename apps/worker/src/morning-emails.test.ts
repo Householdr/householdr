@@ -7,7 +7,12 @@ import {
   type Database,
   type PreparedEmail,
 } from '@householdr/application';
-import { recordingMailer, settableClock, settableFlags } from '@householdr/application/testing';
+import {
+  recordingMailer,
+  releasedFor,
+  settableClock,
+  settableFlags,
+} from '@householdr/application/testing';
 import { createTestAccount, startTestHousehold, testSignInContext } from '@householdr/auth/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { workQueues } from './index';
@@ -336,13 +341,15 @@ describe('morningEmail (ADR-0014 §5–§6, clarifications)', () => {
 
 describe('the morning e-mails’ jobs (ADR-0014 §5, §7)', () => {
   it.each([
-    { on: false, said: '- Your plan for 12–18 October 2026 is published.' },
-    { on: true, said: '- Je planning voor 12–18 oktober 2026 is gepubliceerd.' },
+    // Another household's flag says nothing about theirs (ADR-0015 §3).
+    { on: 'another', said: '- Your plan for 12–18 October 2026 is published.' },
+    { on: 'theirs', said: '- Je planning voor 12–18 oktober 2026 is gepubliceerd.' },
   ])(
     'send a member’s e-mail as their quiet hours end, once: $said',
     async ({ on, said }) => {
       const clock = settableClock(Temporal.Instant.from('2026-10-08T08:00:00Z'));
       const mailer = recordingMailer();
+      const { householdId, email } = await household(test.context.db, clock);
       const context = {
         ...test.context,
         clock,
@@ -350,9 +357,8 @@ describe('the morning e-mails’ jobs (ADR-0014 §5, §7)', () => {
         push: null,
         origin,
         // Their own language, behind its flag (ADR-0014 §6, CODE-20).
-        flags: settableFlags({ 'choose-language': on }),
+        flags: releasedFor(on === 'theirs' ? householdId : on, 'choose-language'),
       };
-      const { householdId, email } = await household(context.db, clock);
       await context.db.$client.query(
         `update auth.accounts set culture = 'nl-BE' where email = $1`,
         [email],
