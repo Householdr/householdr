@@ -304,7 +304,7 @@ test('an offer to withdraw fits 320 px in Dutch, also with text at 200% (UI-16)'
   );
 });
 
-test('a task chosen in return that gets done leaves the choice at one there still is', async ({
+test('a task chosen in return that gets done leaves nothing chosen until they choose again', async ({
   page,
   accounts,
   account,
@@ -333,7 +333,21 @@ test('a task chosen in return that gets done leaves the choice at one there stil
   // Robin does what they chose, so it can't be given in return any more.
   await page.getByRole('checkbox', { name: new RegExp(`^Done: ${task}, `) }).click();
   await expect(choice.locator(`option[value="${chosen}"]`)).toHaveCount(0);
-  await expect(choice.locator('option:checked')).toHaveText(/Nothing in return/);
+  await expect(choice).toHaveValue('');
+  await expect(choice.locator('option:checked')).toHaveText(/^\s*Choose\s*$/);
+  await expectAccessible(page, 'a choice that is gone');
+  // The browser asks for a choice, and nothing is sent (CODE-13).
+  const sent: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'POST') sent.push(request.url());
+  });
+  await item.getByRole('button', { name: /^Offer: / }).click();
+  await expect(choice).toBeFocused();
+  await expect(choice.and(page.locator(':invalid'))).toHaveCount(1);
+  expect(sent).toEqual([]);
+
+  await choice.selectOption({ label: 'Nothing in return, to Robin (you)' });
+  await expect(choice.getByRole('option', { name: 'Choose' })).toHaveCount(0);
   await item.getByRole('button', { name: /^Offer: / }).click();
   await expect(page.getByText(/ is offered\. It moves once they accept\.$/)).toBeVisible();
 });

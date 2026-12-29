@@ -73,15 +73,17 @@ export function useWorkDone(
   });
 
   let picked = $state<string | null>();
+  /** What the form opens with. It stays that, whatever becomes the first later. */
+  const first = choices()[0]?.value;
   /**
    * What is chosen: the reader's choice, or what the last form chose, while it can still be marked
-   * done, and otherwise the first. Once it is done it is no choice any more, and a list that kept
-   * hold of it would show nothing and refuse to be sent.
+   * done. Otherwise nothing is, also once it is done: another task in its place could be marked done
+   * by mistake.
    */
   const chosen = $derived.by(() => {
-    const offered = choices().map(({ value }) => value);
-    const kept = [picked, outcome()?.chosen].find((value) => offered.includes(value ?? ''));
-    return kept ?? offered[0];
+    const last = outcome();
+    const kept = picked ?? (last ? last.chosen : first);
+    return choices().some(({ value }) => value === kept) ? kept : '';
   });
 
   return {
@@ -116,9 +118,12 @@ export function useWorkDone(
     },
     /** Sends the form. The list then shows what can be done now, also when it didn't go through. */
     send: (() =>
-      ({ update, result }) =>
+      async ({ update, result }) => {
         // What was chosen stays there to change, unless it is done.
-        update({ refreshAll: true, reset: result.type === 'success' })) satisfies SubmitFunction,
+        const done = result.type === 'success';
+        await update({ refreshAll: true, reset: done });
+        if (done) picked = undefined;
+      }) satisfies SubmitFunction,
   };
 }
 

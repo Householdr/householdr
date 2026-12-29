@@ -4470,6 +4470,10 @@
     "note": "Instead of the form, when no task has a next time in a later week, or all of them still have one to do this week.",
     "needsReview": ["nl"]
   },
+  "form.choose": {
+    "note": "The empty choice of a list, on its own, once what was chosen can't be chosen any more: in plan.swap-with, and in work.which, also after something was marked done.",
+    "needsReview": ["nl"]
+  },
   "work.which": {
     "note": "Label of the choice of the task that was done.",
     "needsReview": ["nl"]
