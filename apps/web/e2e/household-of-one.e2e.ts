@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { expect, expectAccessible, forceFlags, openMember, signIn, test } from './fixtures';
 
 // A household of one (ADR-0036): its pages leave out what is only about dividing, until someone
 // joins.
@@ -13,6 +13,7 @@ test.beforeEach(async ({ context, baseURL }) => {
 /** Removes Kim, whose profile has nothing to keep, so that the head lives alone. */
 const removeKim = async (page: Page, household: string) => {
   await page.goto(`/households/${household}`);
+  await openMember(page, 'Kim');
   await page.getByRole('link', { name: 'Remove Kim' }).click();
   await page.getByRole('button', { name: 'Remove Kim' }).click();
   await expect(page).toHaveURL(new RegExp(`/households/${household}(\\?|$)`));

@@ -1,5 +1,5 @@
 import type { TestInfo } from '@playwright/test';
-import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { expect, expectAccessible, forceFlags, openMember, signIn, test } from './fixtures';
 
 // A head removes a member who isn't a head, after a recent sign-in, and everyone sees it in the
 // activity log (ADR-0005 §4, ADR-0018 §4–§5, ADR-0010 §6).
@@ -41,6 +41,7 @@ for (const javaScriptEnabled of [true, false]) {
       await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'daily' });
       await accounts.publishThisWeek(id);
       await signIn(page, account, `/households/${id}`);
+      await openMember(page, 'Alex');
       await page.getByRole('link', { name: 'Remove Alex' }).click();
       await expect(page).toHaveURL(new RegExp(`/households/${id}/members/[^/]+/remove$`));
       await expect(page).toHaveTitle('Remove Alex · Ash Lane · Householdr');
@@ -70,6 +71,7 @@ test('after an old sign-in, the head confirms it’s them first', async ({
   const { id } = await household(accounts, account, testInfo);
   await signIn(page, account, `/households/${id}`);
   await accounts.signedInLongAgo(account.email);
+  await openMember(page, 'Alex');
   await page.getByRole('link', { name: 'Remove Alex' }).click();
   await expect(page.getByText('For this, you need to have confirmed it’s you')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Remove Alex' })).toHaveCount(0);
@@ -106,5 +108,10 @@ test('a member who isn’t a head can’t remove anyone', async ({
 }, testInfo) => {
   const { id, alex } = await household(accounts, account, testInfo);
   await signIn(page, alex, `/households/${id}`);
+  // Only their own page opens from the list, which removes nobody.
+  await openMember(page, 'Alex');
   await expect(page.getByRole('link', { name: /^Remove / })).toHaveCount(0);
+  await page.goto(`/households/${id}`);
+  const members = page.getByRole('list', { name: 'Members', exact: true });
+  await expect(members.getByRole('link')).toHaveCount(1);
 });

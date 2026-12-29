@@ -5,6 +5,7 @@ import {
   expectAccessible,
   forceFlags,
   lowLinks,
+  openMember,
   signIn,
   test,
   withAuthenticator,
@@ -69,7 +70,7 @@ for (const javaScriptEnabled of [true, false]) {
       const code = (await asking.getByRole('code').textContent()) ?? '';
 
       await signIn(page, account, `/households/${id}`);
-      await page.getByRole('link', { name: 'Correct Mia’s profile' }).click();
+      await openMember(page, 'Mia');
       await page.getByRole('link', { name: 'Set up a device for Mia' }).click();
       await expect(page.getByText('For a child’s device')).toBeVisible();
       if (javaScriptEnabled) await expectAccessible(page, 'asking for the code');
@@ -155,7 +156,7 @@ test('a guardian reads why there is no account to make for a child of the consen
 
   await page.setViewportSize({ width: 320, height: 800 });
   await signIn(page, account, `/households/${id}`);
-  await page.getByRole('link', { name: 'Correct Noa’s profile' }).click();
+  await openMember(page, 'Noa');
   await expect(why).toBeVisible();
   await expect(page.getByRole('link', { name: 'Set up a device' })).toHaveCount(0);
   await expectAccessible(page, 'the profile of a child of the consent age');
@@ -191,7 +192,7 @@ test('nothing of it shows while it isn’t released (CODE-20)', async ({
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   await accounts.addChild(id, 'Mia', nineYearsAgo, account.email);
   await signIn(page, account, `/households/${id}`);
-  await page.getByRole('link', { name: 'Correct Mia’s profile' }).click();
+  await openMember(page, 'Mia');
   await expect(page.getByRole('button', { name: 'Save' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Set up a device' })).toHaveCount(0);
 });
