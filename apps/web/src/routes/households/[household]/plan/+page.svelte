@@ -119,7 +119,11 @@
           />
         {/if}
         {#if plan.nextDraft}
-          <Row href={resolve('/households/[household]/plan#next-week', params)} text={m['plan.next-draft']()} icon={calendarDots} />
+          <Row
+            href={resolve('/households/[household]/plan#next-week', params)}
+            text={m['plan.next-draft']()}
+            icon={calendarDots}
+          />
         {/if}
       </ul>
     </Card>
