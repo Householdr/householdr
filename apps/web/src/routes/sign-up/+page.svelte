@@ -2,6 +2,7 @@
   import { resolve } from '$app/paths';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import PrivacyLink from '#lib/components/PrivacyLink.svelte';
+  import SmallLink from '#lib/components/SmallLink.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { Input } from '#lib/components/ui/input/index.js';
   import { Label } from '#lib/components/ui/label/index.js';
@@ -55,11 +56,6 @@
   </form>
 
   {#if data.flags['sign-in']}
-    <a
-      href={resolve('/sign-in')}
-      class="flex min-h-11 items-center self-start underline underline-offset-4"
-    >
-      {m['sign-up.have-account']()}
-    </a>
+    <SmallLink href={resolve('/sign-in')} text={m['sign-up.have-account']()} />
   {/if}
 </main>

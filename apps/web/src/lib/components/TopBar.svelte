@@ -66,7 +66,7 @@
         {#snippet opener()}
           <span
             aria-hidden="true"
-            class="flex size-10 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground"
+            class="flex size-10 items-center justify-center rounded-full border border-transparent bg-primary text-sm font-semibold text-primary-foreground"
           >
             {initialsOf(person.name, locale)}
           </span>

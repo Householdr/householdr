@@ -8,6 +8,7 @@ import {
   signInWithForm,
   signOut,
   test,
+  typeSignIn,
   withAuthenticator,
 } from './fixtures';
 
@@ -43,8 +44,7 @@ for (const javaScriptEnabled of [true, false]) {
       if (javaScriptEnabled) await expectAccessible(page, 'signing in on the way to a page');
 
       // With the keyboard, after a mistake that keeps the way back.
-      await page.getByLabel('E-mail address').fill(account.email);
-      await page.getByLabel('Password').fill('not the password');
+      await typeSignIn(page, { email: account.email, password: 'not the password' });
       await page.keyboard.press('Enter');
       await expect(page.getByRole('region', { name: 'Signing in didn’t work' })).toBeFocused();
       await page.getByLabel('Password').fill(account.password);
@@ -52,8 +52,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page).toHaveURL(`/sign-in/two-factor?next=${plan}`);
       await page.getByRole('link', { name: 'Start again' }).click();
       await expect(page).toHaveURL(`/sign-in?next=${plan}`);
-      await page.getByLabel('E-mail address').fill(account.email);
-      await page.getByLabel('Password').fill(account.password);
+      await typeSignIn(page, account);
       await page.keyboard.press('Enter');
       await page.getByText('Use a recovery code instead').click();
       await page
@@ -83,8 +82,7 @@ for (const javaScriptEnabled of [true, false]) {
       // It was the last one, so ten new ones come first.
       await page.getByRole('link', { name: 'Continue' }).click();
       await expect(page.getByRole('status')).toContainText('password');
-      await page.getByLabel('E-mail address').fill(account.email);
-      await page.getByLabel('Password').fill(password);
+      await typeSignIn(page, { email: account.email, password });
       await page.getByRole('button', { name: 'Sign in', exact: true }).click();
       await expect(page).toHaveURL('/notification-settings');
     });
@@ -157,15 +155,13 @@ test('the page still decides who may see it, and no address leads elsewhere', as
   await accounts.addSecondFactor(alex.email);
   const plan = `/households/${await accounts.addHousehold(alex.email, 'Elm Lane')}/plan`;
   await page.goto(plan);
-  await page.getByLabel('E-mail address').fill(account.email);
-  await page.getByLabel('Password').fill(account.password);
+  await typeSignIn(page, account);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('You can’t open this page');
 
   await page.context().clearCookies({ name: /session/ });
   await page.goto(`/sign-in?next=${encodeURIComponent('//example.com')}`);
-  await page.getByLabel('E-mail address').fill(account.email);
-  await page.getByLabel('Password').fill(account.password);
+  await typeSignIn(page, account);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL('/');
 });

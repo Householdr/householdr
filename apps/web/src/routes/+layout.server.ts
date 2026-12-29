@@ -19,7 +19,7 @@ const handedOver = '/households/[household]/members/[member]/comparisons/play';
 // security page, which says that a guardian then approves the device again (ADR-0010 §7,
 // clarification). The page after an approval has its own button beside the question whether this is
 // your account, so no menu. A page that anyone may open isn't about the account signed in, such as a
-// step of signing in; there and signed out, someone chooses a language in the bar.
+// step of signing in. Signed out, someone chooses a language there; signed in, the account's goes first.
 export const load: LayoutServerLoad = async ({ cookies, locals, route }) => ({
   flags: locals.flags,
   language: getLocale(),
@@ -29,13 +29,17 @@ export const load: LayoutServerLoad = async ({ cookies, locals, route }) => ({
     route.id !== null &&
     route.id !== '/signed-in' &&
     route.id !== handedOver &&
-    !openRoutes.has(route.id)
+    // Where a child changes with another is open only to lead on to the sign-in page.
+    (route.id === '/change-child' || !openRoutes.has(route.id))
       ? { name: locals.session.name, signsOut: !locals.session.managed }
       : null,
   handedOver: route.id === handedOver,
   // The page to come back to in another language, where one can be chosen.
   languageFrom:
-    locals.flags['choose-language'] && route.id !== null && openRoutes.has(route.id)
+    locals.flags['choose-language'] &&
+    locals.session === null &&
+    route.id !== null &&
+    openRoutes.has(route.id)
       ? openPage(route.id)
       : null,
   // Whether another child may go on here, on a device several use (ADR-0010 §7, clarification).

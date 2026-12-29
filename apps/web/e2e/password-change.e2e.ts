@@ -6,6 +6,7 @@ import {
   signInWithForm,
   signOut,
   test,
+  typeSignIn,
   withAuthenticator,
 } from './fixtures';
 import { forgetMail, mailTo } from './mail';
@@ -62,8 +63,7 @@ for (const javaScriptEnabled of [true, false]) {
       // The old password no longer signs in; the new one does.
       await signOut(page);
       await expect(page).toHaveURL('/sign-in');
-      await page.getByLabel('E-mail address').fill(account.email);
-      await page.getByLabel('Password').fill(account.password);
+      await typeSignIn(page, account);
       await page.getByRole('button', { name: 'Sign in', exact: true }).click();
       await expect(page.getByRole('region', { name: 'Signing in didn’t work' })).toHaveText(
         /The e-mail address or the password is incorrect\./,

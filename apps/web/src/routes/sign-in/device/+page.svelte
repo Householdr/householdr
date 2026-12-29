@@ -4,6 +4,7 @@
   import { onTheWayBack } from '#lib/after-sign-in.js';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import QrCode from '#lib/components/QrCode.svelte';
+  import SmallLink from '#lib/components/SmallLink.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { enhance } from '#lib/enhance.js';
   import { useDeviceWait } from '#lib/hooks/use-device-wait.svelte.js';
@@ -88,18 +89,8 @@
 
   {#if data.mayChangeChild}
     <!-- A child on the device goes back to who is using it (ADR-0010 §7, clarification). -->
-    <a
-      href={resolve('/change-child')}
-      class="flex min-h-11 items-center self-start underline underline-offset-4"
-    >
-      {m['change-child.title']()}
-    </a>
+    <SmallLink href={resolve('/change-child')} text={m['change-child.title']()} />
   {:else}
-    <a
-      href={onTheWayBack(resolve('/sign-in'), page.url)}
-      class="flex min-h-11 items-center self-start underline underline-offset-4"
-    >
-      {m['device.other-way']()}
-    </a>
+    <SmallLink href={onTheWayBack(resolve('/sign-in'), page.url)} text={m['device.other-way']()} />
   {/if}
 </main>
