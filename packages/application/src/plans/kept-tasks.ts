@@ -1,0 +1,123 @@
+import { inHousehold, occurrences, tasks } from '@householdr/db';
+import { eq } from 'drizzle-orm';
+import * as v from 'valibot';
+import { completeOccurrence } from '../completions/complete-occurrence';
+import type { HouseholdsContext } from '../households/context';
+import { householdAccess } from '../households/membership';
+import type { Clock } from '../ports';
+import { taskNameOf, type TaskName } from '../tasks/task-name';
+import { didIt } from './own-tasks';
+import { isAnyTime, ownWeeks, whenOf, type When } from './own-weeks';
+
+// Someone's own tasks on their device, for when it has no connection (ADR-0050).
+
+/** For how many days without a new copy a device shows the one it has (ADR-0050 §3). */
+export const keptTaskDays = 3;
+
+/** One of their own tasks, as their device keeps it. */
+export type KeptTask = {
+  occurrence: string;
+  task: TaskName;
+  /** Whether it can be done any time until the week ends. */
+  anyTime: boolean;
+  /** Whether they did it. */
+  done: boolean;
+} & When;
+
+/** What a device keeps of one household: that, and nothing of anyone else in it (ADR-0050 §2). */
+export interface KeptHousehold {
+  id: string;
+  name: string;
+  timeZone: string;
+  /** When this plan week is over, and the copy of it with it (§3). */
+  ends: Temporal.Instant;
+  tasks: KeptTask[];
+}
+
+/**
+ * What the device of `accountId` keeps (ADR-0050 §2): their own tasks in this week's published plan,
+ * in every household they belong to, open ones first. As in the API, one that someone else did for
+ * them, or that closed, isn't there. Reading them isn't opening a household.
+ */
+export async function keptTasks(
+  context: HouseholdsContext & { clock: Clock },
+  accountId: string,
+): Promise<KeptHousehold[]> {
+  const now = context.clock.now();
+  const found = await ownWeeks(context, accountId, { forChildren: true });
+  return found.flatMap(({ householdId, name, timeZone, member, weeks }) => {
+    const today = now.toZonedDateTimeISO(timeZone).toPlainDate();
+    const current = weeks.find(({ week }) => Temporal.PlainDate.compare(week.start, today) <= 0);
+    if (!current) return [];
+    const { week, own } = current;
+    const list = own
+      .filter((task) => task.status === 'open' || didIt(task, member.id))
+      .map((task): KeptTask => ({
+        occurrence: task.occurrence,
+        task: task.task,
+        anyTime: isAnyTime(task, week),
+        done: task.status === 'done',
+        ...whenOf(task, week),
+      }))
+      .toSorted((a, b) => Number(a.done) - Number(b.done));
+    const ends = week.end.toZonedDateTime(timeZone).toInstant();
+    return [{ id: householdId, name, timeZone, ends, tasks: list }];
+  });
+}
+
+const id = v.pipe(v.string(), v.uuid());
+
+/** What was ticked on a device without a connection (CODE-12). */
+const tickedInput = v.pipe(v.array(v.object({ household: id, occurrence: id })), v.maxLength(200));
+
+type Completed = Awaited<ReturnType<typeof completeOccurrence>>;
+
+/** What became of one that was ticked: the task, if it is in a household of theirs, and the answer. */
+export interface Sent {
+  occurrence: string;
+  task: TaskName | null;
+  /** Whether it is done by them, now or already, as when it was sent twice. */
+  done: boolean;
+  result: Completed | { ok: false; error: 'not-found' };
+}
+
+/**
+ * Marks done, by `accountId` themselves, what they ticked on their device without a connection
+ * (ADR-0050 §5). It counts from now, by the rules of now. Only a task that is still theirs, as with
+ * their own tools (ADR-0025 §1): one that went to someone else meanwhile isn't found, so it is never
+ * picked up days later. What was sent before is done already, which changes nothing. Null when the
+ * input isn't such a list.
+ */
+export async function sendTicked(
+  context: HouseholdsContext & { clock: Clock },
+  accountId: string,
+  input: unknown,
+): Promise<Sent[] | null> {
+  const parsed = v.safeParse(tickedInput, input);
+  if (!parsed.success) return null;
+  const sent: Sent[] = [];
+  for (const { household: householdId, occurrence } of parsed.output) {
+    const member = await householdAccess(context, accountId, householdId, { opens: true });
+    if (!member || member === 'paused') {
+      sent.push({ occurrence, task: null, done: false, result: { ok: false, error: 'not-found' } });
+      continue;
+    }
+    const [task] = await inHousehold(context.db, householdId, (tx) =>
+      tx
+        .select({ name: tasks.name, template: tasks.template })
+        .from(occurrences)
+        .innerJoin(tasks, eq(tasks.id, occurrences.taskId))
+        .where(eq(occurrences.id, occurrence)),
+    );
+    const result = await completeOccurrence(
+      { ...context, householdId, member },
+      { occurrence },
+      { onlyOwn: true },
+    );
+    const done =
+      result.ok ||
+      (result.error === 'already-done' && result.doers.some(({ id: doer }) => doer === member.id));
+    sent.push({ occurrence, done, task: task ? taskNameOf(task) : null, result });
+  }
+  return sent;
+}

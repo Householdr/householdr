@@ -6,6 +6,7 @@
     <meta name="text-scale" content="scale" />
     <title>Je hebt geen verbinding · Householdr</title>
     <link rel="stylesheet" href="/error.css" />
+    <script type="module" src="/not-connected.js"></script>
   </head>
   <body>
     <header>
@@ -15,7 +16,13 @@
       <h1>Je hebt geen verbinding</h1>
       <p>Householdr is niet bereikbaar. Controleer je verbinding en probeer het opnieuw.</p>
       <!-- To the address that couldn't be opened, where this page stands in. -->
+      <p id="offer" hidden>
+        Je kunt je eigen taken op dit toestel bewaren. Zet dat aan in je account zodra je verbinding
+        hebt.
+      </p>
       <a href="">Opnieuw proberen</a>
+      <!-- What this device keeps of the reader's own tasks, if anything (ADR-0050). -->
+      <section id="tasks" hidden></section>
     </main>
   </body>
 </html>

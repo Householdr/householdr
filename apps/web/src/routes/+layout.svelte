@@ -3,6 +3,7 @@
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import { onTheWayBack } from '#lib/after-sign-in.js';
+  import KeptTasksSaid from '#lib/components/KeptTasksSaid.svelte';
   import Menu from '#lib/components/Menu.svelte';
   import NewAccessKeys from '#lib/components/NewAccessKeys.svelte';
   import OfflineForms from '#lib/components/OfflineForms.svelte';
@@ -10,6 +11,7 @@
   import TakingOver from '#lib/components/TakingOver.svelte';
   import TopBar from '#lib/components/TopBar.svelte';
   import { useHydrationMark } from '#lib/hooks/use-hydration-mark.svelte.js';
+  import { useKeptTasks } from '#lib/hooks/use-kept-tasks.svelte.js';
   import { useLanguage } from '#lib/hooks/use-language.svelte.js';
   import { useLinkedSection } from '#lib/hooks/use-linked-section.svelte.js';
   import { useMenu } from '#lib/hooks/use-menu.svelte.js';
@@ -27,6 +29,7 @@
   useNotConnected();
   useLinkedSection();
   const forms = useOfflineForms();
+  const kept = useKeptTasks();
   const menu = useMenu();
   // Signed out, a language is chosen on the page itself, which then comes back in it (ADR-0016 §2).
   const languageAction = $derived(
@@ -83,6 +86,7 @@
 
       {@render children()}
 
+      <KeptTasksSaid said={kept.said} />
       <OfflineForms stopped={forms.stopped} />
     </div>
   </div>

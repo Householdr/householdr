@@ -1,0 +1,168 @@
+// @ts-check
+/* global document, localStorage, navigator, window -- a script of the page's own */
+
+// The reader's own tasks on the page without a connection, on a device that keeps them (ADR-0050 §4).
+// This file is the same for everyone, and the service worker keeps it with the page. What it shows is
+// in the browser's own storage, as `src/lib/kept-copy.ts` describes and `src/lib/kept-tasks.ts` writes:
+// the forms and keys here are the same, which a test checks.
+
+/**
+ * @import { KeptCopy, StoredCopy, StoredTicked } from '../src/lib/kept-copy'
+ * @typedef {StoredCopy & { copy: KeptCopy }} Shown
+ * @typedef {KeptCopy['households'][number]} Part
+ */
+
+const form = 1;
+const copyKey = 'householdr.tasks';
+const tickedKey = 'householdr.ticked';
+/** How far a clock may be set back by itself, as when it is set right, in milliseconds. */
+const clockSlack = 5 * 60_000;
+
+const section = /** @type {HTMLElement} */ (document.getElementById('tasks'));
+const offer = /** @type {HTMLElement} */ (document.getElementById('offer'));
+
+/** @type {(text: string) => { form?: unknown } | null} */
+const parse = JSON.parse;
+
+/**
+ * What is stored under `key`: nothing when it is of another release's form, or storage is refused.
+ * @param {string} key
+ * @returns {unknown}
+ */
+function read(key) {
+  try {
+    const found = parse(localStorage.getItem(key) ?? 'null');
+    return found?.form === form ? found : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * @param {string} key
+ * @param {StoredCopy | StoredTicked} value
+ */
+function write(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The copy, without what is over: that is removed, but for the ids of what was ticked (§5).
+ * @returns {Shown | null}
+ */
+function current() {
+  const stored = /** @type {StoredCopy | null} */ (read(copyKey));
+  if (!stored?.copy) return null;
+  const { copy: kept } = stored;
+  const age = Date.now() - stored.at;
+  if (age < -clockSlack) return null;
+  const all = kept.households;
+  const households = age < kept.lasts ? all.filter(({ lasts }) => age < lasts) : [];
+  if (households.length < all.length) {
+    const copy = households.length > 0 ? { ...kept, households } : null;
+    write(copyKey, { ...stored, copy });
+    return copy && { ...stored, copy };
+  }
+  return { ...stored, copy: kept };
+}
+
+/** @param {string} account */
+const tickedBy = (account) => {
+  const stored = /** @type {StoredTicked | null} */ (read(tickedKey));
+  return stored?.account === account ? stored.ticked : [];
+};
+
+/**
+ * Keeps that a task was ticked, or not any more; no time of it is stored. False when refused.
+ * @param {Shown} stored
+ * @param {Part} household
+ * @param {string} occurrence
+ * @param {boolean} on
+ */
+function keep(stored, household, occurrence, on) {
+  const { account, at } = stored;
+  // Another page may have removed the copy, as it signed out.
+  const now = /** @type {StoredCopy | null} */ (read(copyKey));
+  if (now?.account !== account) return false;
+  const ticked = tickedBy(account).filter((one) => one.occurrence !== occurrence);
+  if (on) ticked.push({ household: household.id, occurrence, ends: at + household.lasts });
+  return write(tickedKey, { form, account, ticked });
+}
+
+/**
+ * An element with `parts`: names and words go in as text only, never as HTML.
+ * @param {string} name
+ * @param {Record<string, string>} properties
+ * @param {(Node | string)[]} parts
+ */
+function element(name, properties, ...parts) {
+  const made = Object.assign(document.createElement(name), properties);
+  made.append(...parts);
+  return made;
+}
+
+/**
+ * @param {Shown} stored
+ * @param {Part} household
+ * @param {Part['tasks'][number]} task
+ * @param {Set<string>} ticked
+ */
+function line(stored, household, task, ticked) {
+  const { words } = stored.copy;
+  const id = `task-${task.id}`;
+  const about = element('small', { id: `${id}-when` }, task.when);
+  const name = element('span', {}, task.name);
+  if (task.done) return element('li', {}, name, about, element('small', {}, words.done));
+  const box = document.createElement('input');
+  Object.assign(box, { type: 'checkbox', id, checked: ticked.has(task.id) });
+  box.setAttribute('aria-describedby', `${id}-when ${id}-state`);
+  const state = element('small', { id: `${id}-state` });
+  state.setAttribute('role', 'status');
+  state.textContent = box.checked ? words.notSent : '';
+  box.addEventListener('change', () => {
+    const kept = keep(stored, household, task.id, box.checked);
+    if (!kept) box.checked = !box.checked;
+    state.textContent = kept ? (box.checked ? words.notSent : '') : words.notKept;
+  });
+  return element('li', {}, element('label', {}, box, name), about, state);
+}
+
+function show() {
+  const stored = current();
+  section.hidden = !stored;
+  section.replaceChildren();
+  // The worker's address says whether tasks can be kept, as this page can't ask (CODE-20).
+  const scriptURL = navigator.serviceWorker.controller?.scriptURL;
+  offer.hidden = Boolean(stored) || !scriptURL || !new URL(scriptURL).searchParams.has('tasks');
+  if (!stored) return;
+  const { copy, account } = stored;
+  const ticked = new Set(tickedBy(account).map(({ occurrence }) => occurrence));
+  section.lang = copy.language;
+  section.append(element('h2', {}, copy.words.title));
+  const open = copy.households.some(({ tasks }) => tasks.some(({ done }) => !done));
+  if (open) section.append(element('p', {}, copy.words.hint));
+  for (const household of copy.households) {
+    const list =
+      household.tasks.length > 0
+        ? element('ul', {}, ...household.tasks.map((task) => line(stored, household, task, ticked)))
+        : element('p', {}, copy.words.none);
+    // Each household apart, folded under its name, so that one doesn't show the other's (§2).
+    section.append(
+      household.name === null
+        ? list
+        : element('details', {}, element('summary', {}, household.name), list),
+    );
+  }
+}
+
+show();
+// Another page signed out or ticked something, or this one was left open for days.
+window.addEventListener('storage', show);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && section.childElementCount > 0 && !current()) show();
+});

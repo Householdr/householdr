@@ -24,7 +24,10 @@
   const plan = usePlan(
     () => data,
     () => form,
-    useOfflineCompletions(() => data),
+    useOfflineCompletions(
+      () => data,
+      () => params.household,
+    ),
   );
   const drag = useTaskDrag();
   /** Each week's heading, which takes the focus once publishing takes its button with it. */

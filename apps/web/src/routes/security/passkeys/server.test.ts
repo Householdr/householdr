@@ -50,6 +50,7 @@ const on = {
   'children-accounts': false,
   'child-approval': false,
   'live-updates': true,
+  'offline-tasks': false,
   'calendar-address': false,
   'access-keys': false,
   'choose-language': false,

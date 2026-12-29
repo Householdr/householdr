@@ -33,6 +33,7 @@ export interface OwnWeek {
 export interface OwnHousehold {
   householdId: string;
   name: string;
+  timeZone: string;
   member: Member;
   weeks: OwnWeek[];
 }
@@ -40,18 +41,20 @@ export interface OwnHousehold {
 /**
  * The account's own tasks, as the plan page shows them, in the published plans of this week and the
  * next, in each household they are in. One that closed or is paused isn't there, nor one they are a
- * child in. This isn't using the account or opening a household.
+ * child in, unless it is `forChildren` too, as what stays in the app is (ADR-0050 §1). This isn't using the account or opening a household.
  */
 export async function ownWeeks(
   context: HouseholdsContext & { clock: Clock },
   accountId: string,
+  { forChildren = false }: { forChildren?: boolean } = {},
 ): Promise<OwnHousehold[]> {
   const { db } = context;
   const found = [];
   for (const householdId of await accountHouseholds(db, accountId)) {
     const member = await householdAccess(context, accountId, householdId, { opens: false });
     // It closed, or they became a child in it, since it was looked at.
-    if (!member || member === 'paused' || member.role === 'child') continue;
+    if (!member || member === 'paused') continue;
+    if (member.role === 'child' && !forChildren) continue;
     const household: HouseholdContext = { ...context, householdId, member };
     const seen = await viewPlan(household);
     if (!seen.ok) continue;
@@ -62,7 +65,8 @@ export async function ownWeeks(
       const own = week.members.find(({ id }) => id === member.id)?.assignments ?? [];
       weeks.push({ week, own: await withDays(db, householdId, week, own, seen.timeZone) });
     }
-    found.push({ householdId, name: seen.household, member, weeks });
+    const { household: name, timeZone } = seen;
+    found.push({ householdId, name, timeZone, member, weeks });
   }
   return found;
 }

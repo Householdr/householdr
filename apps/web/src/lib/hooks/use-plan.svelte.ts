@@ -483,7 +483,9 @@ export function usePlan(
         waiting: kept
           ? {
               said: offline.waits(row.occurrence)
-                ? m['plan.waiting']()
+                ? offline.stays(row.occurrence)
+                  ? m['kept.waiting']()
+                  : m['plan.waiting']()
                 : m['plan.completed']({ task: row.task }),
               undo: check ? null : m['plan.undo-label']({ task: row.task, day }),
             }
@@ -900,9 +902,11 @@ export function usePlan(
       if (lastItem?.week !== week || !last || last.problem) return '';
       const { task, feedback } = lastItem.item;
       if (last.waiting) {
-        return offline.waits(lastItem.item.occurrence) && !offline.signedOut
-          ? m['plan.waiting-status']({ task })
-          : '';
+        const { occurrence } = lastItem.item;
+        if (!offline.waits(occurrence) || offline.signedOut) return '';
+        return offline.stays(occurrence)
+          ? m['kept.waiting-status']({ task })
+          : m['plan.waiting-status']({ task });
       }
       if (last.answeredFeedback) return m['plan.feedback-saved']();
       if (last.completed && feedback) return m['plan.completed-ask']({ task });

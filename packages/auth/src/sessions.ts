@@ -35,6 +35,8 @@ export interface Session {
   managed: boolean;
   /** Whether another device approved it (ADR-0010 §4): a managed account's, by a guardian (§7). */
   approved: boolean;
+  /** Whether its browser keeps a copy of their own tasks, as they chose (ADR-0050 §1). */
+  keepsTasks: boolean;
 }
 
 const day = Temporal.Duration.from({ hours: 24 });
@@ -96,6 +98,7 @@ export async function currentSession(
       culture: response.user.culture,
       managed,
       approved: response.session.approved === true,
+      keepsTasks: response.session.keepsTasks === true,
     },
     cookies,
   };
@@ -252,7 +255,8 @@ export async function endSessions(
 /**
  * Starts putting another session in the place of `old`, in the browser that has it: the result does
  * so, given the new one. For the same account, push stays on on this device (ADR-0014 §7,
- * clarification); for another, it ends with the old session. An approval that a new device hasn't
+ * clarification), and so does keeping their tasks there (ADR-0050 §1); for another, both end with the
+ * old session. An approval that a new device hasn't
  * collected yet ends with it either way (ADR-0010 §4). In two steps, since the library may end the
  * old session as it starts the new one. The account is held first, in the order of `holds.ts`, so
  * whatever ends all its sessions meanwhile, such as a reset, comes before or after.
@@ -267,15 +271,23 @@ export async function replacing(tx: Transaction, old: Pick<Session, 'id' | 'acco
     .select()
     .from(pushSubscriptions)
     .where(eq(pushSubscriptions.sessionId, old.id));
+  const [kept] = await tx
+    .select({ keepsTasks: sessions.keepsTasks })
+    .from(sessions)
+    .where(eq(sessions.id, old.id));
   return async (started: Session | null) => {
     await tx.delete(sessions).where(eq(sessions.id, old.id));
-    if (!started || pushes.length === 0) return;
+    if (!started || (pushes.length === 0 && !kept?.keepsTasks)) return;
     const [stands] = await tx
       .select({ id: sessions.id })
       .from(sessions)
       .where(and(eq(sessions.id, started.id), eq(sessions.userId, old.accountId)))
       .for('key share');
     if (!stands) return;
+    if (kept?.keepsTasks) {
+      await tx.update(sessions).set({ keepsTasks: true }).where(eq(sessions.id, started.id));
+    }
+    if (pushes.length === 0) return;
     await tx
       .insert(pushSubscriptions)
       .values(pushes.map((push) => ({ ...push, sessionId: started.id })));
@@ -290,6 +302,15 @@ export async function replaceSession(
 ) {
   const { session } = await currentSession(auth, new Headers({ cookie: cookieHeader(cookies) }));
   await db.transaction(async (tx) => (await replacing(tx, old))(session));
+}
+
+/** Has this device's browser keep a copy of the person's own tasks, or not any more (ADR-0050 §1). */
+export async function keepTasksHere(
+  { db }: { db: Database },
+  { id }: Pick<Session, 'id'>,
+  keepsTasks: boolean,
+) {
+  await db.update(sessions).set({ keepsTasks }).where(eq(sessions.id, id));
 }
 
 /** Signs this device out, and returns the cookie that clears its session. */

@@ -1,0 +1,482 @@
+import type { BrowserContext, Page } from '@playwright/test';
+import {
+  deviceOf,
+  expect,
+  expectAccessible,
+  forceFlags,
+  openSetting,
+  signIn,
+  signOut,
+  test,
+} from './fixtures';
+
+// A device keeps someone's own tasks for when it has no connection, once they chose that (ADR-0050).
+
+const flags = { 'sign-in': true, onboarding: true, 'offline-tasks': true };
+
+test.beforeEach(async ({ context, baseURL }) => {
+  await forceFlags(context, baseURL, flags);
+});
+
+type Accounts = Parameters<Parameters<typeof test>[2]>[0]['accounts'];
+
+const setting = 'Keep my tasks on this device';
+const offline = 'You’re not connected';
+const offer = /^You can keep your own tasks on this device/;
+const notSent = 'Not sent yet';
+/** A name that would be markup, were it not shown as text only. */
+const markup = '<img src=x onerror=alert(1)>Dishes';
+
+/** Everything this browser stores for the app, by key. */
+const stored = (page: Page) =>
+  page.evaluate((): Record<string, string> => Object.fromEntries(Object.entries(localStorage)));
+const keys = async (page: Page) => Object.keys(await stored(page)).toSorted();
+const ticked = ['householdr.tasks', 'householdr.ticked'];
+
+/** A household in which Dishes and Vacuum are the account's own and Laundry is Alex's. */
+async function household(accounts: Accounts, email: string, alex: string, dishes = 'Dishes') {
+  await accounts.addSecondFactor(email);
+  const id = await accounts.addHousehold(email, 'Ash Lane');
+  await accounts.add({ email: alex, password: 'correct horse battery staple' });
+  await accounts.addMember(alex, id, 'Alex');
+  await accounts.setShare(id, alex, 0);
+  for (const name of [dishes, 'Vacuum']) {
+    await accounts.addTask(id, { name, duration: 20, frequency: 'weekly' });
+  }
+  await accounts.publishThisWeek(id);
+  return id;
+}
+
+/** Turns it on, and waits until the browser has a copy and what shows it. */
+async function turnOn(page: Page) {
+  await page.goto('/account');
+  await openSetting(page, setting);
+  await page.getByRole('button', { name: 'Keep my tasks here' }).click();
+  await expect(page.getByText('This device keeps your tasks now.')).toBeVisible();
+  await copied(page);
+  await page.evaluate(async () => {
+    const { active } = await navigator.serviceWorker.ready;
+    if (active?.state !== 'activated') {
+      await new Promise((resolve) => active?.addEventListener('statechange', resolve));
+    }
+  });
+}
+
+/** Waits until there is a copy with tasks. */
+const copied = (page: Page) =>
+  expect
+    .poll(async () => (await stored(page))['householdr.tasks'] ?? '')
+    .toContain('"households":[{');
+
+/**
+ * Opens `path` from the page itself: `goto` waits until the app runs its scripts, and the page for
+ * when there is no connection has none of those.
+ */
+const open = (page: Page, url?: string) =>
+  page.evaluate((to) => {
+    location.assign(to ?? location.href);
+  }, url);
+
+/** Opens the app without a connection. */
+async function lose(page: Page, context: BrowserContext) {
+  await context.setOffline(true);
+  await open(page);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(offline);
+}
+
+const items = (page: Page) => page.locator('#tasks').getByRole('listitem');
+const box = (page: Page, name: string) => page.getByRole('checkbox', { name });
+
+test('own tasks show without a connection, and what is ticked is sent after the app was closed', async ({
+  page,
+  context,
+  baseURL,
+  accounts,
+  account,
+}, testInfo) => {
+  const alex = `${testInfo.testId}-alex@example.org`;
+  const id = await household(accounts, account.email, alex, markup);
+  await signIn(page, account, `/households/${id}`);
+  await page.goto('/account');
+  await openSetting(page, setting);
+  await expectAccessible(page, 'before turning it on');
+  await turnOn(page);
+
+  await lose(page, context);
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText(/^Your tasks as they were on /);
+  await expect(items(page)).toHaveCount(2);
+  await expect(box(page, markup)).toBeVisible();
+  await expect(page.getByText('Laundry')).toHaveCount(0);
+  await expect(page.getByText(offer)).toBeHidden();
+  await box(page, markup).focus();
+  await page.keyboard.press('Space');
+  await expect(items(page).filter({ hasText: 'Dishes' })).toContainText(notSent);
+  await box(page, 'Vacuum').check();
+  await box(page, 'Vacuum').uncheck();
+  await expect(items(page).filter({ hasText: 'Vacuum' })).not.toContainText(notSent);
+  await expectAccessible(page, 'own tasks without a connection');
+  await page.setViewportSize({ width: 320, height: 640 });
+  for (const size of ['200%', '100%']) {
+    const width = await page.evaluate((fontSize) => {
+      document.documentElement.style.fontSize = fontSize;
+      return document.documentElement.scrollWidth;
+    }, size);
+    expect(width, size).toBeLessThanOrEqual(320);
+  }
+  // Ids only, and no time of the tick.
+  const waiting = JSON.parse((await stored(page))['householdr.ticked'] ?? '') as object;
+  expect(waiting).toEqual({
+    form: 1,
+    account: expect.any(String) as unknown,
+    ticked: [
+      {
+        household: id,
+        occurrence: expect.any(String) as unknown,
+        ends: expect.any(Number) as unknown,
+      },
+    ],
+  });
+
+  // Closed and opened again, still without a connection.
+  await page.close();
+  const again = await context.newPage();
+  await open(again, `${baseURL ?? ''}/households/${id}`);
+  await expect(box(again, markup)).toBeChecked();
+  await expect(box(again, 'Vacuum')).not.toBeChecked();
+
+  await context.setOffline(false);
+  await again.getByRole('link', { name: 'Try again' }).click();
+  await expect(again.getByText(`Sent and marked done: ${markup}.`)).toBeVisible();
+  expect(await keys(again)).toEqual(['householdr.tasks']);
+  await lose(again, context);
+  await expect(items(again).filter({ hasText: 'Dishes' })).toContainText('Done');
+  await expect(box(again, markup)).toHaveCount(0);
+});
+
+test('the page and its script have our security policy when the service worker gives them', async ({
+  page,
+  context,
+}) => {
+  await page.goto('/sign-in');
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+  const policies = () =>
+    page.evaluate(async () => {
+      const found: Record<string, string | null> = {};
+      for (const name of await caches.keys()) {
+        for (const request of await (await caches.open(name)).keys()) {
+          const response = await caches.match(request);
+          const { pathname } = new URL(request.url);
+          found[pathname] = response?.headers.get('content-security-policy') ?? null;
+        }
+      }
+      return found;
+    });
+  await expect.poll(async () => Object.keys(await policies()).length).toBe(4);
+  for (const [file, policy] of Object.entries(await policies())) {
+    expect(policy, file).toContain("script-src 'self'");
+    expect(policy, file).not.toContain('unsafe-inline');
+  }
+  await context.setOffline(true);
+  await open(page);
+  await expect(page.getByText(offer)).toBeVisible();
+});
+
+test('nothing is stored while the choice or the flag is off', async ({
+  page,
+  context,
+  baseURL,
+  accounts,
+  account,
+}, testInfo) => {
+  const id = await household(accounts, account.email, `${testInfo.testId}-alex@example.org`);
+  await signIn(page, account, `/households/${id}`);
+  const plan = `/households/${id}/plan`;
+  await page.goto(plan);
+  expect(await keys(page)).toEqual([]);
+  await turnOn(page);
+
+  // Turned off again, at once.
+  await page.getByRole('button', { name: 'Stop keeping them' }).click();
+  await expect(page.getByText('This device doesn’t keep your tasks any more.')).toBeVisible();
+  await expect.poll(() => keys(page)).toEqual([]);
+
+  // Not released any more: the next page removes it, and the choice is gone.
+  await turnOn(page);
+  await forceFlags(context, baseURL, { ...flags, 'offline-tasks': false });
+  await page.goto(plan);
+  await expect.poll(() => keys(page)).toEqual([]);
+  await page.goto('/account');
+  await expect(page.getByText(setting)).toHaveCount(0);
+});
+
+test('without the flag, the page without a connection doesn’t offer it', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await forceFlags(context, baseURL, { ...flags, 'offline-tasks': false });
+  await page.goto('/sign-in');
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+  await context.setOffline(true);
+  await open(page);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(offline);
+  await expect(page.getByRole('link', { name: 'Try again' })).toBeVisible();
+  await expect(page.getByText(offer)).toBeHidden();
+});
+
+test('signing out removes it, and asks first while something isn’t sent', async ({
+  page,
+  context,
+  accounts,
+  account,
+}, testInfo) => {
+  const id = await household(accounts, account.email, `${testInfo.testId}-alex@example.org`);
+  await signIn(page, account, `/households/${id}`);
+  await turnOn(page);
+  await lose(page, context);
+  await box(page, 'Dishes').check();
+  // The app can be opened, but what was ticked can't be sent.
+  await page.route('**/kept-tasks', (route) => route.abort());
+  await context.setOffline(false);
+  await page.goto('/account');
+  const questions: string[] = [];
+  page.once('dialog', async (dialog) => {
+    questions.push(dialog.message());
+    await dialog.dismiss();
+  });
+  const signOutButton = page.getByRole('button', { name: 'Sign out', exact: true });
+  await page.getByRole('banner').getByRole('button').last().click();
+  await signOutButton.click();
+  await expect.poll(() => questions.length).toBe(1);
+  expect(questions[0]).toContain('that aren’t sent yet');
+  expect(await keys(page)).toEqual(ticked);
+  await expect(page).toHaveURL('/account');
+
+  page.once('dialog', (dialog) => dialog.accept());
+  if (!(await signOutButton.isVisible())) {
+    await page.getByRole('banner').getByRole('button').last().click();
+  }
+  await signOutButton.click();
+  await expect(page).toHaveURL(/\/sign-in/);
+  expect(await keys(page)).toEqual([]);
+});
+
+test('once the session ended, names go and ids wait for the same person only', async ({
+  page,
+  context,
+  accounts,
+  account,
+}, testInfo) => {
+  const alex = { email: `${testInfo.testId}-alex@example.org`, password: account.password };
+  const id = await household(accounts, account.email, alex.email);
+  const tickAndEnd = async () => {
+    await turnOn(page);
+    await lose(page, context);
+    await box(page, 'Dishes').check();
+    await context.setOffline(false);
+    // As when it was signed out from another device.
+    await context.clearCookies({ name: /session/ });
+    await page.goto('/sign-in');
+    await expect.poll(() => keys(page)).toEqual(['householdr.ticked']);
+    const left = (await stored(page))['householdr.ticked'] ?? '';
+    for (const name of ['Dishes', 'Ash Lane', 'Robin']) expect(left).not.toContain(name);
+  };
+  await signIn(page, account, `/households/${id}`);
+  await tickAndEnd();
+
+  // Someone else signs in: nothing of it is left, and nothing is marked done.
+  await signIn(page, alex, `/households/${id}`);
+  await expect.poll(() => keys(page)).toEqual([]);
+  await signOut(page);
+
+  await signIn(page, account, `/households/${id}`);
+  await tickAndEnd();
+  await signIn(page, account, `/households/${id}`);
+  await expect(page.getByText('Sent and marked done: Dishes.')).toBeVisible();
+  // Signed in anew, they choose anew.
+  await expect.poll(() => keys(page)).toEqual([]);
+});
+
+test('it shows for three days, whatever the clock says, and what was ticked still goes', async ({
+  page,
+  context,
+  accounts,
+  account,
+}, testInfo) => {
+  const id = await household(accounts, account.email, `${testInfo.testId}-alex@example.org`);
+  await signIn(page, account, `/households/${id}`);
+  await turnOn(page);
+  await lose(page, context);
+  await box(page, 'Dishes').check();
+
+  /** Has the copy be made `hours` ago, by the device's clock, in a week with days left. */
+  const madeAgo = (hours: number, weekEnds = 24 * 7) =>
+    page.evaluate(
+      ([ago = 0, ends = 0]) => {
+        const hour = 60 * 60 * 1000;
+        const copy = JSON.parse(localStorage.getItem('householdr.tasks') ?? '') as {
+          at: number;
+          copy: { households: { lasts: number }[] };
+        };
+        copy.at = Date.now() - ago * hour;
+        for (const household of copy.copy.households) household.lasts = ends * hour;
+        localStorage.setItem('householdr.tasks', JSON.stringify(copy));
+        location.reload();
+      },
+      [hours, weekEnds],
+    );
+  await madeAgo(71);
+  await expect(items(page)).toHaveCount(2);
+  // Set back to before it was made: not shown, and back once the clock is right.
+  await madeAgo(-1);
+  await expect(page.getByText(offer)).toBeVisible();
+  await expect(items(page)).toHaveCount(0);
+  await madeAgo(1);
+  await expect(items(page)).toHaveCount(2);
+  // The week ended before the three days did.
+  await madeAgo(5, 4);
+  await expect(page.getByText(offer)).toBeVisible();
+  await expect(items(page)).toHaveCount(0);
+  // The names are gone, not only out of sight; the ids are still there.
+  expect((await stored(page))['householdr.tasks']).not.toContain('Dishes');
+  expect(await keys(page)).toEqual(ticked);
+
+  await context.setOffline(false);
+  await page.getByRole('link', { name: 'Try again' }).click();
+  await expect(page.getByText('Sent and marked done: Dishes.')).toBeVisible();
+  await copied(page);
+  await lose(page, context);
+  await madeAgo(73);
+  await expect(page.getByText(offer)).toBeVisible();
+  expect((await stored(page))['householdr.tasks']).not.toContain('Vacuum');
+});
+
+test('a copy of another release, or storage that is full or refused, does no harm', async ({
+  page,
+  context,
+  accounts,
+  account,
+}, testInfo) => {
+  const id = await household(accounts, account.email, `${testInfo.testId}-alex@example.org`);
+  await signIn(page, account, `/households/${id}`);
+  await turnOn(page);
+  await lose(page, context);
+  // Full: the box goes back, and says so.
+  await page.evaluate(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException('full', 'QuotaExceededError');
+    };
+  });
+  await box(page, 'Dishes').click();
+  await expect(box(page, 'Dishes')).not.toBeChecked();
+  await expect(items(page).filter({ hasText: 'Dishes' })).toContainText('couldn’t keep that');
+
+  // Of another form: nothing shows, until the app replaces it.
+  for (const other of ['{"form":2,"copy":{"tasks":[]}}', 'not even JSON']) {
+    await page
+      .evaluate((value) => {
+        localStorage.setItem('householdr.tasks', value);
+        location.reload();
+      }, other)
+      .catch(() => undefined);
+    await expect(page.getByText(offer)).toBeVisible();
+    await expect(items(page)).toHaveCount(0);
+  }
+  await context.setOffline(false);
+  await page.goto(`/households/${id}/plan`);
+  await copied(page);
+
+  // Refused altogether, as in some private windows: the app works as if nothing was chosen.
+  const errors: string[] = [];
+  page.on('pageerror', ({ message }) => errors.push(message));
+  await context.addInitScript(() => {
+    Object.defineProperty(window, 'localStorage', {
+      get() {
+        throw new DOMException('refused', 'SecurityError');
+      },
+    });
+  });
+  await page.goto(`/households/${id}/plan`);
+  await expect(page.getByRole('checkbox', { name: /^Done: Dishes, / })).toBeVisible();
+  await lose(page, context);
+  await expect(page.getByText(offer)).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('what is ticked on an open plan stays when it is closed, and two tabs send it once', async ({
+  page,
+  context,
+  accounts,
+  account,
+}, testInfo) => {
+  const id = await household(accounts, account.email, `${testInfo.testId}-alex@example.org`);
+  await signIn(page, account, `/households/${id}`);
+  await turnOn(page);
+  const plan = `/households/${id}/plan`;
+  await page.goto(plan);
+  const second = await context.newPage();
+  await second.goto('/account');
+  await context.setOffline(true);
+  await page.getByRole('checkbox', { name: /^Done: Dishes, / }).click();
+  await expect(page.getByText('It’s kept on this device until it is.')).toBeVisible();
+  expect(await keys(page)).toEqual(ticked);
+  // Taken back and ticked again.
+  await page.getByRole('checkbox', { name: /^Done: Dishes, / }).click();
+  await expect.poll(() => keys(page)).toEqual(['householdr.tasks']);
+  await page.getByRole('checkbox', { name: /^Done: Dishes, / }).click();
+  await expect.poll(() => keys(page)).toEqual(ticked);
+
+  // Leaving asks nothing: a question would stop it here.
+  const asked: string[] = [];
+  page.on('dialog', (dialog) => {
+    asked.push(dialog.message());
+    void dialog.dismiss();
+  });
+  await open(page);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(offline);
+  await expect(box(page, 'Dishes')).toBeChecked();
+  expect(asked).toEqual([]);
+
+  await context.setOffline(false);
+  await page.goto(plan);
+  await expect(page.getByRole('checkbox', { name: /^Done: Dishes, / })).toBeChecked();
+  await expect.poll(() => keys(second)).toEqual(['householdr.tasks']);
+  // Neither says that it went wrong.
+  for (const tab of [page, second]) {
+    await expect(tab.getByText(/is done already|isn’t yours|isn’t there/)).toHaveCount(0);
+  }
+});
+
+test('a task that someone else did meanwhile stays theirs, and the app says so', async ({
+  page,
+  context,
+  browser,
+  accounts,
+  account,
+}, testInfo) => {
+  const alex = { email: `${testInfo.testId}-alex@example.org`, password: account.password };
+  const id = await household(accounts, account.email, alex.email);
+  await signIn(page, account, `/households/${id}`);
+  await turnOn(page);
+  await lose(page, context);
+  await box(page, 'Dishes').check();
+  const device = await deviceOf(browser, 'alex', flags);
+  try {
+    const other = await device.newPage();
+    await signIn(other, alex, `/households/${id}`);
+    await other.goto(`/households/${id}/plan`);
+    const item = other.getByRole('listitem').filter({ hasText: 'Dishes' }).first();
+    await item.getByText('Someone did it?').click();
+    await item.getByRole('checkbox', { name: 'Robin' }).uncheck();
+    await item.getByRole('checkbox', { name: 'Alex (you)' }).check();
+    await item.getByRole('button', { name: /^Mark as done: Dishes, / }).click();
+    await expect(other.getByText(/Done today .*by you/)).toHaveCount(1);
+  } finally {
+    await device.close();
+  }
+  await context.setOffline(false);
+  await page.getByRole('link', { name: 'Try again' }).click();
+  await expect(page.getByText('Dishes is done already, by Alex.')).toBeVisible();
+  await lose(page, context);
+  await expect(items(page)).toHaveCount(1);
+});
