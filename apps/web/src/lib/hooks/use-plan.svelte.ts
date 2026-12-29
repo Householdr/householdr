@@ -1,5 +1,6 @@
 import { applyAction, type ActionResult, type SubmitFunction } from '$app/forms';
-import { tick } from 'svelte';
+import { page } from '$app/state';
+import { tick, untrack } from 'svelte';
 import { SvelteSet } from 'svelte/reactivity';
 import { balancePoints } from '#lib/balance-points.js';
 import {
@@ -8,6 +9,8 @@ import {
   dayTime,
   fullDay,
   listOf,
+  nearDays,
+  onSameDay,
   timeOf,
   weekDay,
   weekdayOn,
@@ -56,6 +59,15 @@ interface ItemData {
   move: { version: number } | null;
   /** Whether the reader may offer it in a swap (ADR-0002 §5). */
   swappable: boolean;
+}
+
+/** Where a task stands today, as page data, with the last day to do one that can wait (ADR-0046). */
+interface PlaceData {
+  in: 'today' | 'earlier' | 'can wait' | 'later';
+  /** `YYYY-MM-DD`. */
+  by?: string;
+  /** Whether that last day is today. */
+  isToday?: boolean;
 }
 
 /** What was done in a week without being in its plan, as page data (ADR-0002 §4). */
@@ -112,7 +124,12 @@ export interface WeekData {
     name: string;
     /** Whether the reader, a head, acts for them, as they have no account. */
     actsFor: boolean;
-    assignments: (ItemData & { cost: number | null; reason: Reason })[];
+    assignments: (ItemData & {
+      cost: number | null;
+      reason: Reason;
+      /** Where it stands today: only of the reader's own tasks (ADR-0006 §5). */
+      place: PlaceData | null;
+    })[];
   }[];
   unassigned: (ItemData & { cause: UnassignedCause })[];
   /** For heads, while it is a draft: who joined after it was made. */
@@ -140,16 +157,16 @@ export interface ShownItem {
   key: string;
   occurrence: string;
   task: string;
-  date: string;
+  /** Its day with its date, or that any day will do, for what names the task in full. */
   day: string;
-  /** Whether `day` says "any day" of the week rather than naming one. */
-  anyDay: boolean;
-  /** Whether it is for today, which it says beside its times, or else its day. */
-  forToday: boolean;
+  /** What its second line says of when it is, such as its weekday; none if its group says it. */
+  when: string | null;
+  /** The last day to do it, in words, for one of the reader's own that can wait. */
+  by: string | null;
+  /** Whether it says that it is for today, where no group does. */
+  today: boolean;
   /** That its time is over, while it is open and the reader may know it. */
   over: string | null;
-  /** For a task at set times: when its window opens and closes, as a weekday and a time. */
-  times: { from: string; to: string } | null;
   points: string | null;
   /** None in a household of one, where every task is for its member (ADR-0036 §2). */
   why: string | null;
@@ -179,13 +196,11 @@ export interface ShownItem {
     /** The completion unticking it undoes. */
     completion: string | null;
   } | null;
-  /** What opens the choices that involve someone else, where there is more than one. */
-  choices: string;
   /**
    * Marked done here without a connection (ADR-0019 §7), until the plan shows it: that it still has
    * to be sent, or is done since, and how to take it back, when no box does.
    */
-  waiting: { said: string; undo: string | null } | null;
+  waiting: { said: string; sent: boolean; undo: string | null } | null;
   /**
    * While it can be marked done: the choice of who did it, starting with its assignee, or the
    * reader for a task nobody has.
@@ -197,6 +212,14 @@ export interface ShownItem {
     /** Why the choice wasn't accepted, which opens it. */
     problem: string | null;
   } | null;
+  /** Whether it is the reader's own. */
+  mine: boolean;
+  /** Whether it is, and someone else marked it done, which then stands where who did it would. */
+  loggedByOther: boolean;
+  /** Whether it is done, or open again, by the reader's last form. */
+  byReader: boolean;
+  /** Whether it is open to begin with: the last form marked it done there, and undoing it is there. */
+  startsOpen: boolean;
   /** Whether the reader may move it, also while it is marked done and so isn't offered to be. */
   mayMove: boolean;
   /**
@@ -230,6 +253,8 @@ export interface ShownWeek {
   /** Its first day, `YYYY-MM-DD`, which publishing's outcome names. */
   start: string;
   heading: string;
+  /** Its days, which its heading says after it. */
+  days: string;
   /** For heads, while it is a draft: who sees it, and until when. */
   draft: string | null;
   /** What publishing it early sends, for a head who may. */
@@ -240,7 +265,9 @@ export interface ShownWeek {
    * clarification; ADR-0006 §2).
    */
   redraft: { said: string; week: string } | null;
-  members: ShownMember[];
+  /** The reader's own, unless they have no place in it. */
+  own: ShownOwn | null;
+  others: ShownMember[];
   unassigned: ShownItem[];
   /** What becomes of what nobody has, before and after publishing. */
   unassignedIntro: string;
@@ -251,18 +278,49 @@ export interface ShownWeek {
 export interface ShownMember {
   id: string;
   heading: string;
+  name: string;
   /** Whether they are the reader, whose own list is open and comes first. */
   yours: boolean;
   /** How many of their tasks are done, or in a draft, how many they have. */
   progress: string;
+  /** Which part of them is done, from 0 to 1; none in a draft. */
+  part: number | null;
   /** How many of them wait for approval, as far as the reader may know (ADR-0006 §4). */
   waits: string | null;
-  /** Whether their list is open to begin with: the reader's, and one a form was just sent from. */
+  /** Whether their list is open to begin with: one a form was just sent from. */
   startsOpen: boolean;
   /** What it says instead of a list, when they have no task. */
   nothing: string;
   items: ShownItem[];
 }
+
+/** The reader's own tasks in a week's plan, in the groups the page shows (ADR-0049 §3). */
+export interface ShownOwn extends ShownMember {
+  /** What is open or was just done, by when it is: in next week's plan one list without a heading. */
+  groups: { id: string; heading: string | null; items: ShownItem[] }[];
+  /** What was done before the page was opened. */
+  done: ShownItem[];
+}
+
+/**
+ * What says in the address whose question was skipped, by its occurrence, where that opens the plan
+ * again: without JavaScript.
+ */
+export const skippedName = 'skipped';
+
+/** Every member's list in a week as the page shows it, the reader's own first. */
+const listsOf = ({ own, others }: ShownWeek) => (own ? [own, ...others] : others);
+
+/** All that a week as the page shows it has: everyone's tasks, those nobody has, and what else was done. */
+const shownIn = (week: ShownWeek) => [
+  ...listsOf(week).flatMap(({ items }) => items),
+  ...week.unassigned,
+  ...week.alsoDone,
+];
+
+/** The tasks of member `you` in `week`, as page data. */
+const ownIn = (week: WeekData | null, you: string) =>
+  week?.members.find(({ id }) => id === you)?.assignments ?? [];
 
 /** Why an occurrence went to someone else, and to the reader (ADR-0001 §7, ADR-0007 §5). */
 const reasons: Record<Reason, { other: (name: string) => string; you: () => string }> = {
@@ -333,6 +391,17 @@ export function usePlan(
   outcome: () => ItemOutcome | null | undefined,
   offline: OfflineCompletions,
 ) {
+  /**
+   * The occurrence that the form that opened this page was about, without JavaScript: marked done,
+   * with the answer how it was, or with that question skipped.
+   */
+  const justDone = untrack(() => {
+    const last = outcome();
+    return last?.completed || last?.answeredFeedback
+      ? last.occurrence
+      : (page.url.searchParams.get(skippedName) ?? undefined);
+  });
+
   /** The completion whose question the reader skipped, which nothing else knows (ADR-0003 §3b). */
   let skipped = $state<string | null>(null);
 
@@ -414,9 +483,29 @@ export function usePlan(
     return why.length > 0 ? why : [m['plan.redraft-intro']()];
   };
 
+  /**
+   * The reader's own tasks done when they opened the plan. One done since stays where it is, so that
+   * nothing moves under a finger, until they open the plan again (ADR-0049 §3).
+   */
+  const doneBefore = new SvelteSet(
+    untrack(() => {
+      const { thisWeek, you } = data();
+      return ownIn(thisWeek, you)
+        .filter(({ completion, occurrence }) => completion && occurrence !== justDone)
+        .map(({ occurrence }) => occurrence);
+    }),
+  );
+  // Undone, it is an open task like the others, which stays in place once done again.
+  $effect(() => {
+    const { thisWeek, you } = data();
+    for (const { completion, occurrence } of ownIn(thisWeek, you)) {
+      if (!completion) doneBefore.delete(occurrence);
+    }
+  });
+
   const shown = (
     week: WeekData,
-    id: string,
+    id: 'this-week' | 'next-week',
     heading: (days: string) => string,
     anyDay: () => string,
   ): ShownWeek => {
@@ -426,7 +515,37 @@ export function usePlan(
       id: member,
       name: member === you ? m['household.you']({ name }) : name,
     }));
-    const item = (row: ItemData, assignee: string | null, actsFor: boolean) => {
+    // A longer week, as when its first day changes (ADR-0006 §1), has a weekday twice.
+    const long = Date.parse(week.last) - Date.parse(week.start) > 6 * 24 * 60 * 60 * 1000;
+    const shortDay = (day: string) => (long ? weekDay(day, locale) : weekdayOn(day, locale));
+    /** What a task's second line says of when it is, by where it stands for the reader. */
+    const whenOf = (row: ItemData, place: PlaceData | null): Pick<ShownItem, 'when' | 'by'> => {
+      if (row.window) {
+        const { start, end } = row.window;
+        // No more days than it needs: once on one day, and none where the group says it is today.
+        const oneDay = onSameDay(start, end, timeZone);
+        const from = (oneDay && place?.in === 'today' ? timeOf : dayTime)(start, timeZone, locale);
+        const to = (oneDay ? timeOf : dayTime)(end, timeZone, locale);
+        return { when: m['plan.times']({ from, to }), by: null };
+      }
+      if (place?.in === 'today') return { when: null, by: null };
+      if (place?.in === 'can wait' && place.by) {
+        const by = place.isToday
+          ? m['plan.by-end-of-today']()
+          : m['plan.by-day']({ day: shortDay(place.by) });
+        return { when: null, by };
+      }
+      if (row.anyDay) return { when: anyDay(), by: null };
+      const day = shortDay(row.date);
+      return { when: place?.in === 'earlier' ? m['plan.from-day']({ day }) : day, by: null };
+    };
+    const item = (
+      row: ItemData,
+      assignee: string | null,
+      actsFor: boolean,
+      /** Where it stands, if the group it is in says so. */
+      place: PlaceData | null = null,
+    ) => {
       // Its date shows only where it is for that day (ADR-0004 §4, ADR-0038 §1).
       const day = row.anyDay ? anyDay() : weekDay(row.date, locale);
       const own = assignee === you;
@@ -461,15 +580,10 @@ export function usePlan(
         key: `${id}-${row.occurrence}`,
         occurrence: row.occurrence,
         task: row.task,
-        date: row.date,
         day,
-        anyDay: row.anyDay,
-        forToday: row.forToday,
+        ...whenOf(row, place),
+        today: row.forToday && !place,
         over: row.over && !kept ? m['plan.over']() : null,
-        times: row.window && {
-          from: dayTime(row.window.start, timeZone, locale),
-          to: dayTime(row.window.end, timeZone, locale),
-        },
         done: row.completion && doneOf(row.completion, row.task, day),
         feedback:
           row.completion && row.completion.id === last?.ask && row.completion.id !== skipped
@@ -479,7 +593,6 @@ export function usePlan(
               }
             : null,
         check,
-        choices: own ? m['plan.someone-else']() : m['plan.choose-who'](),
         waiting: kept
           ? {
               said: offline.waits(row.occurrence)
@@ -487,6 +600,7 @@ export function usePlan(
                   ? m['kept.waiting']()
                   : m['plan.waiting']()
                 : m['plan.completed']({ task: row.task }),
+              sent: !offline.waits(row.occurrence),
               undo: check ? null : m['plan.undo-label']({ task: row.task, day }),
             }
           : null,
@@ -502,6 +616,13 @@ export function usePlan(
                 problem: choiceProblem(row.occurrence),
               }
             : null,
+        mine: own,
+        loggedByOther:
+          own && Boolean(row.completion?.loggedBy) && row.completion?.loggedBy?.id !== you,
+        byReader:
+          last?.occurrence === row.occurrence &&
+          Boolean(row.completion ? last.completed : last.undone),
+        startsOpen: !check && last?.completed === true && last.occurrence === row.occurrence,
         mayMove: row.move !== null,
         // Marked done, sent or not, it isn't offered to anyone else, so sending it folds nothing away.
         move:
@@ -560,10 +681,93 @@ export function usePlan(
         offered: offeredTo ? m['plan.swap-offered']({ name: offeredTo.name }) : null,
       };
     };
+    const memberOf = (member: WeekData['members'][number]): ShownMember => {
+      const yours = member.id === you;
+      const last = outcome();
+      const { length: count } = member.assignments;
+      const completions = member.assignments.flatMap(({ completion }) => completion ?? []);
+      // Done as well, though the plan's own data doesn't have it yet (ADR-0019 §7).
+      const sent = member.assignments.filter(
+        (a) => !a.completion && offline.has(a.occurrence) && !offline.waits(a.occurrence),
+      ).length;
+      const waiting = completions.filter(({ waits }) => waits).length;
+      return {
+        id: member.id,
+        heading: yours ? m['household.you']({ name: member.name }) : member.name,
+        name: member.name,
+        yours,
+        progress: draft
+          ? m['plan.list-tasks']({ count })
+          : m['plan.list-done']({ done: completions.length + sent, count }),
+        part: draft || count === 0 ? null : (completions.length + sent) / count,
+        waits: waiting > 0 ? m['plan.list-waits']({ count: waiting }) : null,
+        // Without JavaScript the page is another one after each form, which shows what it did.
+        startsOpen: member.assignments.some((a) =>
+          last?.assignment
+            ? a.id === last.assignment
+            : a.occurrence === (last?.occurrence ?? justDone),
+        ),
+        // Someone new has their first plan with the next one made (ADR-0005 §4).
+        nothing: !yours
+          ? m['plan.nothing']()
+          : week.youJoinedSince
+            ? m['plan.nothing-yet']()
+            : id === 'this-week'
+              ? m['plan.nothing-for-you']()
+              : m['plan.nothing'](),
+        items: member.assignments.map((a) => ({
+          ...item(a, member.id, member.actsFor, id === 'this-week' ? a.place : null),
+          points: a.cost === null || alone ? null : m['plan.points']({ count: Math.round(a.cost) }),
+          why: alone
+            ? null
+            : yours
+              ? reasons[a.reason].you()
+              : reasons[a.reason].other(member.name),
+        })),
+      };
+    };
+    /** The reader's own, in groups where the week has begun (ADR-0049 §3). */
+    const ownOf = (member: WeekData['members'][number]): ShownOwn => {
+      const base = memberOf(member);
+      const placeOf = (item: ShownItem) =>
+        member.assignments.find(({ id: assignment }) => assignment === item.id)?.place;
+      const done = base.items.filter((i) => i.done && doneBefore.has(i.occurrence));
+      const rest = base.items.filter((i) => !done.includes(i));
+      const at = (...wanted: PlaceData['in'][]) =>
+        wanted.flatMap((place) => rest.filter((i) => placeOf(i)?.in === place));
+      const waits = at('can wait').toSorted((a, b) =>
+        (placeOf(a)?.by ?? '').localeCompare(placeOf(b)?.by ?? ''),
+      );
+      const groups =
+        id === 'next-week'
+          ? [{ id: `${id}-own`, heading: null, items: rest }]
+          : [
+              {
+                id: `${id}-today`,
+                heading: m['plan.group-today'](),
+                items: [...at('today', 'earlier'), ...waits],
+              },
+              { id: `${id}-later`, heading: m['plan.group-later'](), items: at('later') },
+            ];
+      const allDone =
+        id === 'this-week' &&
+        base.items.length > 0 &&
+        base.items.every((i) => i.done !== null || i.waiting?.sent);
+      return {
+        ...base,
+        // Beside how many are done, so that it moves nothing when someone else does the last one.
+        progress: allDone ? `${base.progress}. ${m['plan.all-done']()}` : base.progress,
+        groups: groups.filter(({ items }) => items.length > 0),
+        done,
+      };
+    };
+    const mine = week.members.find((member) => member.id === you);
+    const [before = '', after = ''] = heading(mark).split(mark);
     return {
       id,
       start: week.start,
-      heading: heading(calendarDays(week.start, week.last, locale)),
+      heading: before + after,
+      days: nearDays({ first: week.start, last: week.last }, locale),
       // A draft of a week begun already, such as the one a household started in, has no time to
       // be published at: a head publishes it (ADR-0007 §3).
       // Alone, it is simply next week's plan, with nobody to check it for (ADR-0036 §3).
@@ -584,44 +788,8 @@ export function usePlan(
               week: week.start,
             }
           : null,
-      members: week.members.map((member) => {
-        const yours = member.id === you;
-        const last = outcome();
-        const { length: count } = member.assignments;
-        const completions = member.assignments.flatMap(({ completion }) => completion ?? []);
-        // Done as well, though the plan's own data doesn't have it yet (ADR-0019 §7).
-        const sent = member.assignments.filter(
-          (a) => !a.completion && offline.has(a.occurrence) && !offline.waits(a.occurrence),
-        ).length;
-        const waiting = completions.filter(({ waits }) => waits).length;
-        return {
-          id: member.id,
-          heading: yours ? m['household.you']({ name: member.name }) : member.name,
-          yours,
-          progress: draft
-            ? m['plan.list-tasks']({ count })
-            : m['plan.list-done']({ done: completions.length + sent, count }),
-          waits: waiting > 0 ? m['plan.list-waits']({ count: waiting }) : null,
-          // Without JavaScript the page is another one after each form, which shows what it did.
-          startsOpen:
-            yours ||
-            member.assignments.some((a) =>
-              last?.assignment ? a.id === last.assignment : a.occurrence === last?.occurrence,
-            ),
-          // Someone new has their first plan with the next one made (ADR-0005 §4).
-          nothing: yours && week.youJoinedSince ? m['plan.nothing-yet']() : m['plan.nothing'](),
-          items: member.assignments.map((a) => ({
-            ...item(a, member.id, member.actsFor),
-            points:
-              a.cost === null || alone ? null : m['plan.points']({ count: Math.round(a.cost) }),
-            why: alone
-              ? null
-              : yours
-                ? reasons[a.reason].you()
-                : reasons[a.reason].other(member.name),
-          })),
-        };
-      }),
+      own: mine ? ownOf(mine) : null,
+      others: week.members.filter((member) => member !== mine).map(memberOf),
       unassignedIntro: draft ? m['plan.unassigned-intro']() : m['plan.unassigned-published'](),
       unassigned: week.unassigned.map((u) => ({
         ...item(u, null, true),
@@ -661,7 +829,7 @@ export function usePlan(
   const swaps = $derived.by((): ShownSwap[] => {
     const { you } = data();
     const items = weeks.flatMap((week) => [
-      ...week.members.flatMap((member) => member.items),
+      ...listsOf(week).flatMap((member) => member.items),
       ...week.unassigned,
     ]);
     const what = (assignment: string) => {
@@ -702,7 +870,7 @@ export function usePlan(
   /** That a task isn't for `member`, by its rules: the reader, or a profile they act for. */
   const notForThem = (assignment: string | undefined, member: string | undefined) => {
     const { you } = data();
-    const lists = weeks.flatMap((week) => week.members);
+    const lists = weeks.flatMap(listsOf);
     const task = lists.flatMap(({ items }) => items).find((item) => item.id === assignment)?.task;
     if (task === undefined) return m['plan.swap-gone']();
     if (member === you) return m['plan.swap-not-for-you']({ task });
@@ -714,7 +882,7 @@ export function usePlan(
   const lastItem = $derived.by(() => {
     const last = outcome();
     const items = weeks.flatMap((week) =>
-      [...week.members.flatMap((member) => member.items), ...week.unassigned].map((item) => ({
+      [...listsOf(week).flatMap((member) => member.items), ...week.unassigned].map((item) => ({
         week: week.start,
         item,
       })),
@@ -737,7 +905,7 @@ export function usePlan(
 
   const itemOf = (occurrence: string) =>
     weeks
-      .flatMap((week) => [...week.members.flatMap(({ items }) => items), ...week.unassigned])
+      .flatMap((week) => [...listsOf(week).flatMap(({ items }) => items), ...week.unassigned])
       .find((item) => item.occurrence === occurrence);
 
   /** Why `task` couldn't be marked done, in words (CODE-13). */
@@ -747,7 +915,7 @@ export function usePlan(
     }
     if (last.problem === 'week-over') return m['plan.complete-week-over']({ task });
     if (last.problem !== 'not-for-them') return m['plan.not-completable']({ task });
-    const people = weeks.flatMap((week) => week.members);
+    const people = weeks.flatMap(listsOf);
     // Whoever may move it can still have it done by them (ADR-0001 §7, clarification).
     return !itemOf(last.occurrence ?? '')?.mayMove
       ? m['plan.pick-up-not-for-you']({ task })
@@ -765,11 +933,7 @@ export function usePlan(
 
   /** Whether the plan shows `completion`, which the reader may undo. */
   const showsDone = (completion: string) =>
-    weeks.some((week) =>
-      [...week.members.flatMap(({ items }) => items), ...week.unassigned, ...week.alsoDone].some(
-        ({ done }) => done?.undo?.completion === completion,
-      ),
-    );
+    weeks.some((week) => shownIn(week).some(({ done }) => done?.undo?.completion === completion));
 
   /**
    * What the plan showed when it was last unsure whether a form went through, and the completion that
@@ -854,15 +1018,17 @@ export function usePlan(
       }
       return problem === 'no-answer' ? m['plan.no-answer']() : '';
     },
+    /**
+     * Whether what the last form did shows where the reader did it, as the box of a task that was
+     * ticked: then it is only said to a screen reader, as words above it would move it.
+     */
+    get showsItself() {
+      const last = outcome();
+      return Boolean(last && !last.problem && (last.completed || last.undone || last.waiting));
+    },
     /** Whether something in them waits for a head's approval, as far as the reader may know. */
     get waits() {
-      return weeks.some((week) =>
-        [
-          ...week.members.flatMap((member) => member.items),
-          ...week.unassigned,
-          ...week.alsoDone,
-        ].some((item) => item.done?.waits),
-      );
+      return weeks.some((week) => shownIn(week).some(({ done }) => done?.waits));
     },
     get weeks() {
       return weeks;

@@ -1,14 +1,17 @@
 <script lang="ts">
   import type { SubmitFunction } from '$app/forms';
   import { snapshot } from '$app/navigation';
+  import Icon from '#lib/components/Icon.svelte';
   import PlanItem from '#lib/components/PlanItem.svelte';
+  import PlanMemberFace from '#lib/components/PlanMemberFace.svelte';
   import type { ShownItem, ShownMember } from '#lib/hooks/use-plan.svelte.js';
+  import caretDown from '#lib/icons/caret-down.js';
   import { untrack } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
 
   /**
-   * What one member does in a week's plan, folded to their name and how far they are, except for
-   * the reader's own. Printed, it is all there (`app.css`).
+   * What another member does in a week's plan, folded to their name and how far they are. Printed, it
+   * is all there (`app.css`).
    */
   let {
     member,
@@ -19,7 +22,7 @@
     handleOf,
   }: {
     member: ShownMember;
-    /** The id of the heading with their name. */
+    /** What it is kept by, unique on the page. */
     id: string;
     /** How a task's forms are sent, with the focus kept (UI-7). */
     submit: (...targets: string[]) => SubmitFunction;
@@ -45,24 +48,21 @@
 </script>
 
 {#if member.items.length > 0}
-  <details bind:open data-list>
-    <!-- Its own marker shows it opens, and the padding makes it 44 px high (UI-8). -->
-    <summary class="min-h-11 cursor-pointer px-4 py-2.5 wrap-break-word">
-      <h3 {id} class="inline font-semibold">{member.heading}</h3>
-      <span class="ms-1 text-sm text-muted-foreground">{member.progress}</span>
-      {#if member.waits}
-        <span class="ms-1 text-sm">{member.waits}</span>
-      {/if}
+  <details bind:open data-list class="group/member">
+    <summary
+      class="group/row flex min-h-14 cursor-pointer list-none items-center gap-3 rounded-md py-2 [&::-webkit-details-marker]:hidden"
+    >
+      <PlanMemberFace {member} heading={4} />
+      <Icon path={caretDown} class="size-4 text-muted-foreground group-open/member:rotate-180" />
     </summary>
-    <ul aria-labelledby={id} class="flex flex-col divide-y border-t">
+    <ul aria-label={member.heading} class="flex flex-col divide-y border-t">
       {#each member.items as item (item.id)}
         <PlanItem {item} {submit} {takeBack} {skipFeedback} handle={handleOf(item)} />
       {/each}
     </ul>
   </details>
 {:else}
-  <div class="flex flex-wrap items-baseline gap-x-2 px-4 py-2.5">
-    <h3 {id} class="min-w-0 font-semibold wrap-break-word">{member.heading}</h3>
-    <p class="text-sm text-muted-foreground">{member.nothing}</p>
+  <div class="flex min-h-14 items-center gap-3 py-2">
+    <PlanMemberFace {member} heading={4} />
   </div>
 {/if}

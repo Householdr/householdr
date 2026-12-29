@@ -177,6 +177,7 @@ test('an open page stays when the connection goes while it loads again', async (
   context,
   accounts,
   account,
+  isMobile,
 }) => {
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
@@ -203,13 +204,20 @@ test('an open page stays when the connection goes while it loads again', async (
   );
   lost.resolve(undefined);
   await failed;
+  const loaded = page.waitForResponse(
+    (response) => response.url().includes('/plan/__data.json') && response.ok(),
+  );
   const dishes = page.getByRole('checkbox', { name: /^Done: Dishes, / }).first();
   await dishes.click();
   await expect(page.getByText('Not sent yet. Keep this page open until it’s sent.')).toBeVisible();
 
   // Once there is a connection, what waited is sent, and the live updates load the page again.
-  const loaded = page.waitForResponse('**/plan/__data.json*');
   await context.setOffline(false);
+  // No list changes under a mouse that rests on it (ADR-0019 §4), as it does on the task just ticked.
+  if (!isMobile) {
+    await expect(page.getByRole('button', { name: 'Load again' })).toBeVisible();
+    await page.mouse.move(0, 0);
+  }
   expect((await loaded).status()).toBe(200);
   await expect(page.getByText('Sent and marked done: Dishes.')).toBeVisible();
 });

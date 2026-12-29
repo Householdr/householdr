@@ -28,12 +28,15 @@ short time.
 ### 1. A small copy, on a device where someone chose it
 
 - On the account page, someone can turn on **"Keep my tasks on this device"**. It is off until they do.
-  It is for that browser only, and the text beside it says what is kept, for how long and when it goes.
-- The choice belongs to the session, as push does, and goes with it. Confirming it's you or signing in
-  again to the same account in the same browser keeps it.
+  It is for that browser only. The text beside it says what is kept, and for how long. It also says that
+  whoever can open this browser without a connection sees the tasks **without signing in**, also after the
+  device was signed out from another one. The security page, where that is done, says the last part too.
+- The choice belongs to the session, as push does, and goes with it. Confirming it's you keeps it, as does
+  signing in again while the session still runs.
 - Everyone with an account can choose it, children included: it holds only what is theirs, and goes to
   nobody else.
-- It can't be on while a device holds the sessions of **several children**: without a connection the app
+- It can't be on while a device holds the **sessions children left on it** ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md)
+  §7), also for an adult who signs in there: without a connection the app
   can't ask who is using it, so it wouldn't know whose tasks to show. Adding a second child to a device
   turns it off, and the next page that opens removes the copy.
 
@@ -44,11 +47,17 @@ short time.
 - the task's name, when it can be done, and whether it is still open or done by you;
 - the household's name, if you belong to more than one, and its time zone;
 - the ids that are needed to mark a task done;
-- when the copy was made, and until when it is shown.
+- when the copy was made, and until when it is shown;
+- the id of the account it belongs to, so that it is never shown or sent for someone else. That is a random
+  id, which names nobody and opens nothing.
 
 As in the API, a task that someone else did for you is left out. The copy never has another member's name
 or tasks, points, balances, why you got a task, a draft, or next week. A name that someone typed can hold
 anything, as in the calendar.
+
+Someone in two households, such as a child of parents who live apart, has both in one copy. Each household
+is folded under its name, so that opening the page doesn't show both. Whoever holds the device can open
+either, as in the app.
 
 It is data only, in the browser's own storage. The service worker still keeps only files that are the same
 for everyone, and no answer of the server.
@@ -58,6 +67,10 @@ for everyone, and no answer of the server.
 While the choice is on, the app fetches a new copy when it is opened, and when the plan is loaded again
 after a change, at most once a minute.
 
+**One rule for removing it:** any answer of our server that isn't a new copy for this session removes the
+copy. Only no answer, or a failure of the server, keeps it. Once it was removed, nothing that was still on
+its way, or another open tab, stores it again. What follows from that, and from the device itself:
+
 | What happens | The copy |
 |---|---|
 | Signing out on the device | Goes at once, also without a connection, when the signing out itself has to be done again later, as now |
@@ -65,11 +78,12 @@ after a change, at most once a minute.
 | The session ended elsewhere, a suspension, or the account was deleted on another device | Goes when the app is next opened with a connection |
 | Someone else signs in | Goes, and they choose for themselves |
 | Removed from a household, left it, or it is closed or paused | Its tasks are gone from the next copy |
-| **3 days** without a new copy, or the end of the plan week if that is sooner | Not shown any more, and removed when the app is next opened |
+| **3 days** without a new copy, or the end of the plan week if that is sooner | Not shown any more, and erased when the app is next opened there, with or without a connection |
 | The device's clock is before the moment the copy was made | Not shown |
 
 We can't change or remove a copy while its device has no connection. That is why it holds only your own
-tasks, and why it stops after 3 days. The text beside the choice says so.
+tasks, and why it isn't shown after 3 days. The text beside the choice doesn't promise that it is gone by
+then, as nothing runs on a device where the app isn't opened.
 
 A browser may clear it sooner, for example to make room. Then the page says only that there is no
 connection, and what wasn't sent has to be ticked again.
@@ -82,6 +96,8 @@ and it works whichever page of the app is opened.
 - It says **when it was made**: "Your tasks as they were on Tuesday at 18:20". Days are dates, never
   "today", as the copy may be from another day.
 - Tasks are in the order of the plan, open ones first. *Try again* stays.
+- What a task is called is shown as text, never as markup. A copy that this version of the page can't read
+  counts as no copy.
 - Without a copy it is the page of now, with one line: "You can keep your own tasks on this device. Turn
   that on in your account once you're connected."
 - It keeps the look, the keyboard use and the sizes of every other page
@@ -91,19 +107,25 @@ and it works whichever page of the app is opened.
 
 - A task in the copy can be ticked, for yourself only, and unticked until it is sent. It says **"Not sent
   yet"**, and that it counts once the app was opened with a connection before the week ends.
-- What was ticked is kept with the copy, so it is still there after the app was closed. On a device with a
-  copy, that is also so for what is ticked on a plan that was open, so that page no longer asks before
-  it is closed. On any other device everything stays as ADR-0019 §7 has it.
+- What was ticked is kept beside the copy as ids only, without the time, so it is still there after the app
+  was closed. That is also so for what is ticked on a plan that was open, if it is **their own task, done by
+  them alone**: for those, the page no longer asks before it is closed. A task of someone else, or one done
+  together, names others, so it stays in the memory of the open page, which still asks. On any other device
+  everything stays as ADR-0019 §7 has it.
 - The app sends it as soon as any of its pages opens with a connection, or is open when it comes back. It
   then says what was sent, and what couldn't be marked done and why.
-- **The server decides**, as for any completion. It counts when it arrives, never when the phone says it
+- **Only what is still theirs**, as with their own tools (ADR-0025 §1). If the task went to someone else
+  meanwhile, it isn't marked done, and the app says so. A tick of days ago never picks up a task.
+- **The server decides.** Whose tick it is follows from the session alone. The account's id that is sent
+  along can only make the server refuse it. It counts when it arrives, never when the phone says it
   was ticked, as a phone's clock can be wrong. After its week, the task is refused or counts in the week
   it was carried over into (ADR-0006 §4).
 - **Sent twice**, the second changes nothing, as the task is done by then. The one case of ADR-0019 §7
   remains: if the first arrived without the app hearing so, and someone undid it before it was sent
   again, it is done again. It can be undone again while its week lasts.
-- When the 3 days or the week are over, the names go, and what was ticked stays as ids only. It is sent
-  when the same person next opens the app with a connection. It goes at the latest when the session ends.
+- When the 3 days or the week are over, or the session ended, the names go and the ids stay. They are sent
+  when **the same account** next opens the app there. For anyone else who signs in, they go. If nobody does,
+  they go after their week, when they can't count any more.
 - Signing out while something isn't sent asks first, as now.
 
 ### 6. Released like everything else
