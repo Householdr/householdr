@@ -2071,11 +2071,11 @@
     "needsReview": ["nl"]
   },
   "availability.draft-before": {
-    "note": "To heads, while someone's days away in the week of a draft changed after it was made. {days} is that week, such as “12 – 18 October 2026”. The plan's page has the button plan.redraft. A link to it follows.",
+    "note": "To heads, while someone's days away in the week of a draft changed after it was made. {days} is that week, such as “12 – 18 October 2026”. A link to the plan's page follows, which says it as well, above the button plan.redraft.",
     "needsReview": ["nl"]
   },
   "availability.draft-before-alone": {
-    "note": "As availability.draft-before, in a household of one. The plan's page has the button plan.replan.",
+    "note": "As availability.draft-before, in a household of one. The plan's page says it as well, above the button plan.replan.",
     "needsReview": ["nl"]
   },
   "availability.add-failed": {
@@ -4472,6 +4472,10 @@
   },
   "ahead.none": {
     "note": "Instead of the form, when no task has a next time in a later week, or all of them still have one to do this week.",
+    "needsReview": ["nl"]
+  },
+  "form.choose": {
+    "note": "The empty choice of a list, on its own, once what was chosen can't be chosen any more: in plan.swap-with, and in work.which, also after something was marked done.",
     "needsReview": ["nl"]
   },
   "work.which": {

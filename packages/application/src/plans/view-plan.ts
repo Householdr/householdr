@@ -167,6 +167,11 @@ export interface WeekPlan {
    */
   joinedSince: { id: string; name: string }[];
   /**
+   * Whether days away in its week changed after it was drafted, for heads in a draft: never whose
+   * (ADR-0005 §2). Drafting it again goes by them.
+   */
+  awayChanged: boolean;
+  /**
    * Whether the member viewing joined after it was drafted, once it is published: their first plan
    * is the next one made (ADR-0005 §4).
    */
@@ -250,6 +255,7 @@ export async function viewPlan(context: HouseholdContext): Promise<ViewPlanResul
         status: plans.status,
         version: plans.version,
         draftedAt: plans.draftedAt,
+        awayChanged: plans.awayChanged,
       })
       .from(plans)
       .where(inArray(plans.weekStart, [current.start.toString(), next.start.toString()]));
@@ -494,6 +500,7 @@ export async function viewPlan(context: HouseholdContext): Promise<ViewPlanResul
                 .filter((person) => person.leftAt === null && person.joinedAt > plan.draftedAt)
                 .map(({ id, name }) => ({ id, name }))
             : [],
+        awayChanged: mayPublish && plan.status === 'draft' && plan.awayChanged,
         youJoinedSince:
           plan.status === 'published' && personOf(context.member.id).joinedAt > plan.draftedAt,
         alsoDone:

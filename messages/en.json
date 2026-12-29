@@ -1581,6 +1581,7 @@
   "ahead.counts": "It counts this week, for whoever did it.",
   "ahead.no-plan": "There is no plan for this week, so no task can be marked done ahead now.",
   "ahead.none": "There is no task to do ahead now.",
+  "form.choose": "Choose",
   "work.which": "Which task?",
   "ahead.time": "{task}: {day}",
   "ahead.which-hint": "Each with the day it is next planned for. A task that still has to be done this week isn’t in the list: mark it as done in the plan first.",

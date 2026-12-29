@@ -1581,6 +1581,7 @@
   "ahead.counts": "De taak telt deze week mee, voor wie die deed.",
   "ahead.no-plan": "Er is geen planning voor deze week, dus kun je nu geen taak alvast afvinken.",
   "ahead.none": "Er is nu geen taak die je alvast kunt doen.",
+  "form.choose": "Kies",
   "work.which": "Welke taak?",
   "ahead.time": "{task}: {day}",
   "ahead.which-hint": "Bij elke taak staat de volgende dag waarvoor die gepland is. Een taak die deze week nog moet gebeuren, staat niet in de lijst: vink die eerst af in de planning.",

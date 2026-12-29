@@ -423,7 +423,13 @@
         <input type="hidden" name="from" value={swap.from} />
         <div class="flex flex-col gap-2">
           <Label for="{key}-swap-choice">{m['plan.swap-with']()}</Label>
-          <NativeSelect id="{key}-swap-choice" name="choice" class="w-full" required>
+          <NativeSelect
+            id="{key}-swap-choice"
+            name="choice"
+            class="w-full"
+            required
+            choose={m['form.choose']()}
+          >
             {#each swap.members as member (member.id)}
               <optgroup label={member.name}>
                 {#each member.choices as choice (choice.value)}
