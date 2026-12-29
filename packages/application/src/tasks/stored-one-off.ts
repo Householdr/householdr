@@ -1,6 +1,6 @@
 import { activityLog, occurrences, tasks, type Transaction } from '@householdr/db';
 import type { PlanTask } from '@householdr/domain';
-import { and, eq, isNotNull } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull } from 'drizzle-orm';
 import type { HouseholdContext } from '../households/membership';
 
 /**
@@ -22,7 +22,8 @@ export interface EditableOneOff {
 
 /**
  * The one-off task `taskId` of the household `tx` works in, unless removed, with who added it and
- * whether it is done, which say who may change it (ADR-0006 §3, clarification); or nothing.
+ * whether it is done, which say who may change it, and whether it closed as missed, so that it isn't
+ * planned again (ADR-0006 §3, clarification); or nothing.
  */
 export async function readOneOff(tx: Transaction, taskId: string) {
   const [row] = await tx
@@ -40,11 +41,11 @@ export async function readOneOff(tx: Transaction, taskId: string) {
     .where(and(eq(tasks.id, taskId), isNotNull(tasks.once), eq(tasks.removed, false)));
   if (!row?.once || !row.addedBy) return undefined;
   if (row.name === null) throw new Error(`One-off task ${taskId} has no name.`);
-  const [done] = await tx
-    .select({ id: occurrences.id })
+  const ended = await tx
+    .selectDistinct({ status: occurrences.status })
     .from(occurrences)
-    .where(and(eq(occurrences.taskId, taskId), eq(occurrences.status, 'done')))
-    .limit(1);
+    .where(and(eq(occurrences.taskId, taskId), inArray(occurrences.status, ['done', 'missed'])));
+  const has = (status: 'done' | 'missed') => ended.some((row) => row.status === status);
   const { once, deadline, addedBy, name, ...rest } = row;
   const oneOff: EditableOneOff = {
     ...rest,
@@ -52,7 +53,7 @@ export async function readOneOff(tx: Transaction, taskId: string) {
     date: Temporal.PlainDate.from(once),
     ...(deadline !== null && { deadline: Temporal.PlainDate.from(deadline) }),
   };
-  return { oneOff, addedBy, done: done !== undefined };
+  return { oneOff, addedBy, done: has('done'), closed: has('missed') };
 }
 
 /**

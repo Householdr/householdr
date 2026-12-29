@@ -25,13 +25,18 @@ const shown = (oneOff: EditableOneOff) => ({
  * from the version it is at now (ADR-0019 §5).
  */
 export const load = (async ({ locals, params }) => {
-  const result = await oneOffToEdit(await householdContext(locals), { taskId: params.task });
+  const context = await householdContext(locals);
+  const result = await oneOffToEdit(context, { taskId: params.task });
   if (!result.ok) error(result.error === 'not-found' ? 404 : 403);
   const { earliest, latest } = result.dates;
   return {
     household: result.household,
+    /** The reader, to say when the task is theirs. */
+    you: context.member.id,
     oneOff: shown(result.oneOff),
     dates: { earliest: earliest.toString(), latest: latest.toString() },
+    /** It closed as missed, so there is nothing left to change. */
+    closed: result.closed,
   };
 }) satisfies PageServerLoad;
 
@@ -61,9 +66,17 @@ export const actions = {
       // Without a day, it can't wait beyond its week.
       deadline: values.deadline || undefined,
     });
-    if (result.ok) return { saved: true };
+    if (result.ok) {
+      const { placed, closed } = result;
+      if (closed) return { saved: true, closed };
+      if (!placed) return { saved: true };
+      const { days, place } = placed;
+      return { saved: true, moved: { from: days.from.toString(), to: days.to.toString(), place } };
+    }
     if (result.error === 'not-allowed') error(403);
     if (result.error === 'not-found') error(404);
+    // The page has no form any more, and says why.
+    if (result.error === 'closed') return fail(409, { closed: true });
     // What was typed stays in the form (UI-10).
     if (result.error === 'invalid') return fail(400, { values, invalid: result.fields });
     // Their input stays, at the current version, so saving again keeps it (ADR-0019 §5).

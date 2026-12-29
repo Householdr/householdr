@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { oneOffAdded } from './one-off-added';
+import { oneOffAdded, oneOffMoved } from './one-off-added';
 
 // What the tasks page says of a one-off task just added (ADR-0006 §3, UI-12). Invented data (TEST-8).
 
@@ -24,5 +24,23 @@ describe('oneOffAdded', () => {
   it('says only when to someone alone (ADR-0036 §2)', () => {
     const place = { in: 'published', member: robin } as const;
     expect(plain(oneOffAdded({ ...shelf, place }, { ...reader, alone: true }))).toBe(added);
+  });
+});
+
+describe('oneOffMoved (ADR-0006 §3, clarification)', () => {
+  const { from, to } = shelf;
+  const moved = 'The task is saved for 14–18 October 2026.';
+
+  it.each([
+    [{ in: 'published', member: robin }, `${moved} You have it.`],
+    [{ in: 'later' }, `${moved} It comes in a plan that isn’t published yet.`],
+    [{ in: 'none' }, moved],
+  ] as const)('says when it can be done now, and who has it: %j', (place, said) => {
+    expect(plain(oneOffMoved({ from, to, place }, reader))).toBe(said);
+  });
+
+  it('says only when to someone alone (ADR-0036 §2)', () => {
+    const place = { in: 'published', member: robin } as const;
+    expect(plain(oneOffMoved({ from, to, place }, { ...reader, alone: true }))).toBe(moved);
   });
 });

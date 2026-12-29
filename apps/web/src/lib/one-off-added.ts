@@ -12,14 +12,33 @@ function whose(place: OneOffPlace, you: string) {
     : m['tasks.one-off-theirs']({ member: place.member.name });
 }
 
+/** When a one-off can be done, its days as `YYYY-MM-DD`, and where it is. */
+interface Placed {
+  from: string;
+  to: string;
+  place: OneOffPlace;
+}
+
+interface Reader {
+  you: string;
+  alone: boolean;
+  locale: string;
+}
+
 /**
- * What became of a one-off task just added (ADR-0006 §3), in words: when it can be done, its days as
- * `YYYY-MM-DD`, and who has it, unless the reader lives alone (ADR-0036 §2).
+ * What became of a one-off task just added (ADR-0006 §3), in words: when it can be done, and who has
+ * it, unless the reader lives alone (ADR-0036 §2).
  */
 export function oneOffAdded(
-  { name, from, to, place }: { name: string; from: string; to: string; place: OneOffPlace },
-  { you, alone, locale }: { you: string; alone: boolean; locale: string },
+  { name, from, to, place }: Placed & { name: string },
+  { you, alone, locale }: Reader,
 ) {
   const added = m['tasks.one-off-added']({ name, days: calendarDays(from, to, locale) });
   return alone ? added : `${added} ${whose(place, you)}`.trimEnd();
+}
+
+/** The same of one that was saved with other days (ADR-0006 §3, clarification). */
+export function oneOffMoved({ from, to, place }: Placed, { you, alone, locale }: Reader) {
+  const moved = m['task.saved-for']({ days: calendarDays(from, to, locale) });
+  return alone ? moved : `${moved} ${whose(place, you)}`.trimEnd();
 }
