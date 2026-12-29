@@ -143,7 +143,7 @@
 <!-- Enter in a field saves: the form's default button comes before the editor's own buttons. -->
 <button type="submit" hidden>{submit}</button>
 {#snippet basics()}
-  <div class="grid gap-4 sm:grid-cols-2">
+  <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
     <div class="flex flex-col gap-2">
       <Label for="name">{m['tasks.name']()}</Label>
       <Input
@@ -201,7 +201,7 @@
         min={taskDuration.min}
         max={taskDuration.max}
         step={1}
-        class="w-32!"
+        class="w-32! max-w-full"
         value={values.duration}
         {...described('duration')}
       />
