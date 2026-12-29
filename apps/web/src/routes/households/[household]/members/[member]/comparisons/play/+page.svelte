@@ -56,7 +56,7 @@
     </h1>
     <p>{m['first-round.give-back']()}</p>
     <Button
-      href={resolve('/households/[household]', { household: params.household })}
+      href={resolve('/households/[household]/members/[member]', params)}
       variant="outline"
       class="w-full"
     >

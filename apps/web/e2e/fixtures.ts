@@ -305,6 +305,13 @@ export async function signInWithForm(
   await expect(page).toHaveURL(landing);
 }
 
+/** Opens the page of member `name` from the household's page, which `page` shows (ADR-0049 §6). */
+export async function openMember(page: Page, name: string) {
+  const members = page.getByRole('list', { name: 'Members', exact: true });
+  await members.getByRole('link', { name: new RegExp(`^${name}( |$)`) }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(new RegExp(`^${name}( |$)`));
+}
+
 /** Opens the menu at the end of the bar at the top (ADR-0048 §2): the account's, or the language's. */
 export async function openBarMenu(page: Page) {
   const bar = page.getByRole('banner');

@@ -139,7 +139,7 @@ describe('the page about a member’s account (ADR-0010 §5, §8)', () => {
     });
     expect(await send('unlink', h)).toEqual({
       status: 303,
-      location: `/households/${h.params.household}?unlinked`,
+      location: `/households/${h.params.household}/members/${h.params.member}?unlinked`,
     });
     expect(await membership(test.context, h.sam.id, h.params.household)).toBeNull();
     expect(await page(h)).toBe(404);
