@@ -13,7 +13,7 @@ const adding = (page: Page) => page.getByRole('main');
 /** The tasks in the list: its rows with a task in them. */
 const rows = (page: Page) =>
   page
-    .getByRole('table', { name: 'Tasks' })
+    .getByRole('table', { name: 'Tasks', exact: true })
     .getByRole('row')
     .filter({ has: page.getByRole('link') });
 
