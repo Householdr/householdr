@@ -88,6 +88,16 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(section.getByRole('listitem')).toContainText(
         'It can read your tasks, mark them as done and undo that.',
       );
+      // What a tool asks for besides the key, and how to connect one.
+      const { origin } = new URL(page.url());
+      await expect(section.getByRole('definition')).toHaveText([
+        `${origin}/mcp`,
+        `${origin}/api/v1`,
+      ]);
+      await expect(section.getByRole('link', { name: 'How to connect a tool' })).toHaveAttribute(
+        'href',
+        /\/docs\/api\.md$/,
+      );
       const key = await field.inputValue();
       const mail = await mailTo(account.email, 'An access key was made in your Householdr account');
       expect(mail).not.toContain(key);

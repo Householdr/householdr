@@ -1090,6 +1090,7 @@
     <AccessKeys
       keys={data.keys.list}
       max={data.keys.max}
+      addresses={data.keys.addresses}
       waitDays={data.waitDays}
       confirm={!data.changeable}
       locale={data.locale}
