@@ -969,12 +969,12 @@ export function usePlan(
           cancel();
           return;
         }
-        if (marksDone && offline.keeps() && !navigator.onLine) {
+        if (marksDone && !navigator.onLine) {
           cancel();
           void keep(false);
           return;
         }
-        const limited = offline.keeps() && (marksDone || action.search === '?/undo');
+        const limited = marksDone || action.search === '?/undo';
         /**
          * What comes of it without an answer from the server: marked done, it waits as if there was no
          * connection. Undoing isn't kept, but the plan is: loading it would fail or hang as well.
