@@ -82,6 +82,15 @@ export {
   stopTakeOverByLink,
   takeOver,
 } from './take-over';
+export {
+  decideTakeOver,
+  deleteOldTakeOverChecks,
+  logOpenChecks,
+  openChecks,
+  reportTakeOver,
+  tellOfChecks,
+  type TakeOverDecided,
+} from './take-over-check';
 export { changePassword } from './password-change';
 export {
   passwordResetRequest,

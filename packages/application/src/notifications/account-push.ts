@@ -15,7 +15,7 @@ import {
   type Transaction,
 } from '@householdr/db';
 import { isTooLate, pushTime } from '@householdr/domain';
-import { and, eq, inArray, isNotNull, lt, lte } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull, lt, lte } from 'drizzle-orm';
 import type { PushOutcome, PushTarget } from '../ports';
 import { newPlace } from './daily-ceiling';
 import { savedOf } from './preferences';
@@ -123,26 +123,44 @@ export async function prepareAccountPush(
   });
 }
 
+/** How far the taking over is that such a message is about, by the moment it is written at. */
+const saidOf = (kind: AccountPushKind, at: Date) => {
+  switch (kind) {
+    case 'take-over-started':
+    case 'child-takes-over':
+      return and(eq(takeOvers.startedAt, at), isNull(takeOvers.reportedAt));
+    case 'take-over-checking':
+    case 'child-take-over-checking':
+      return and(eq(takeOvers.toldAt, at), isNull(takeOvers.approvedAt));
+    case 'take-over-goes-ahead':
+    case 'child-take-over-goes-ahead':
+      return eq(takeOvers.approvedAt, at);
+    default:
+      return null;
+  }
+};
+
 /**
- * Whether what a message to `account` says still holds: that a child takes their account over, until
- * that is done or ended, or the guardian it is to no longer guards the child (ADR-0043 §4). A message
- * to a guardian doesn't say which child, so its moment tells, which is when that started.
+ * Whether what a message to `account` says still holds: that a child takes their account over, or that
+ * it is being checked or goes ahead after that, until it goes on or ends, or the guardian it is to no
+ * longer guards the child (ADR-0043 §3, §4). A message to a guardian doesn't say which child, so its
+ * moment tells.
  */
 async function stillTrue(
   tx: Transaction,
   account: string,
   { kind, at }: { kind: AccountPushKind; at: Date },
 ): Promise<boolean> {
-  if (kind !== 'take-over-started' && kind !== 'child-takes-over') return true;
+  const said = saidOf(kind, at);
+  if (said === null) return true;
   const theirs = tx
     .select({ id: accountGuardians.childId })
     .from(accountGuardians)
     .where(eq(accountGuardians.guardianId, account));
-  const child =
-    kind === 'take-over-started'
-      ? eq(takeOvers.accountId, account)
-      : inArray(takeOvers.accountId, theirs);
-  return (await tx.$count(takeOvers, and(child, eq(takeOvers.startedAt, at)))) > 0;
+  const child = kind.startsWith('child-')
+    ? inArray(takeOvers.accountId, theirs)
+    : eq(takeOvers.accountId, account);
+  return (await tx.$count(takeOvers, and(child, said))) > 0;
 }
 
 /** The time zone of a household of the account, the same one each time, or UTC if it is in none. */
