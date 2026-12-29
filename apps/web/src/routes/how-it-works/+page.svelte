@@ -5,12 +5,11 @@
   import PageHeader from '#lib/components/PageHeader.svelte';
   import PrivacyLink from '#lib/components/PrivacyLink.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
-  import { useLinkedSection } from '#lib/hooks/use-linked-section.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
+  import { trailStart } from '#lib/sections.js';
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
-  useLinkedSection();
 
   /** The five points of ADR-0007 §5; a child reads the same story in simpler words. */
   const points = $derived(
@@ -46,7 +45,7 @@
 </svelte:head>
 
 {#snippet point(id: string, title: string, paragraphs: string[], open = false)}
-  <OpeningRow {id} text={title} heading {open}>
+  <OpeningRow {id} text={title} heading={2} {open}>
     {#each paragraphs as paragraph (paragraph)}
       <p>{paragraph}</p>
     {/each}
@@ -54,7 +53,7 @@
 {/snippet}
 
 <main class="page">
-  <PageHeader title={m['how-it-works.title']()} />
+  <PageHeader title={m['how-it-works.title']()} trail={[trailStart(data.trailFrom)]} />
   <!-- Skips it: on to their household, for a head in setup where that resumes (ADR-0007 §2). -->
   <a
     href={resolve('/')}

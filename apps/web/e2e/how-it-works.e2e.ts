@@ -1,5 +1,13 @@
 import type { Page } from '@playwright/test';
-import { expect, expectAccessible, forceFlags, signIn, test, withAuthenticator } from './fixtures';
+import {
+  expect,
+  expectAccessible,
+  forceFlags,
+  openBarMenu,
+  signIn,
+  test,
+  withAuthenticator,
+} from './fixtures';
 import { privacyUrl } from './global-setup';
 import { create, fillIn, household, openSignUpLink, passRecoveryCodes } from './sign-up';
 
@@ -20,7 +28,8 @@ test('isn’t there while its flag is off', async ({ page, context, baseURL, acc
   await forceFlags(context, baseURL, { ...flags, walkthrough: false });
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   await signIn(page, account, `/households/${id}`);
-  await expect(page.getByRole('link', { name: 'Your account' })).toBeVisible();
+  const bar = await openBarMenu(page);
+  await expect(bar.getByRole('link', { name: 'Your account' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'How it works' })).toHaveCount(0);
   expect((await page.goto('/how-it-works'))?.status()).toBe(404);
 });

@@ -10,7 +10,7 @@
   "error.start": "Naar de startpagina",
   "sign-in.title": "Inloggen bij Householdr",
   "sign-in.passkey": "Inloggen met een passkey",
-  "sign-in.or-password": "Of met je e-mailadres en wachtwoord:",
+  "sign-in.or-email": "Of met je e-mailadres:",
   "sign-in.passkey-failed": "Inloggen met een passkey is niet gelukt. Probeer het opnieuw, of gebruik je wachtwoord.",
   "sign-in.passkey-refused": "Met deze passkey kon je niet inloggen. Een oudere passkey op je apparaat werkt misschien niet meer. Probeer het opnieuw en kies een andere, of gebruik je wachtwoord.",
   "sign-in.email": "E-mailadres",
@@ -3115,5 +3115,8 @@
   "way-in.password-intro": "Je logt in met je e-mailadres en een wachtwoord.",
   "way-in.password": "Kies een wachtwoord",
   "way-in.no-script": "JavaScript staat uit in deze browser, en een passkey werkt alleen met JavaScript. Kies daarom een wachtwoord. Je kunt later een passkey toevoegen op de beveiligingspagina.",
-  "way-in.later": "Je hebt dit in korte tijd vaak geprobeerd. Probeer het later opnieuw."
+  "way-in.later": "Je hebt dit in korte tijd vaak geprobeerd. Probeer het later opnieuw.",
+  "sign-in.continue": "Verdergaan",
+  "sign-in.change": "Wijzigen",
+  "sign-in.change-email": "Het e-mailadres wijzigen"
 }
