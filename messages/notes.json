@@ -1731,7 +1731,7 @@
     "needsReview": ["nl"]
   },
   "tasks.one-off-added": {
-    "note": "Shown once a one-off task is added. {name} is the task's name, as typed. {days} is when it can be done: one date, or a range such as “12 – 18 October 2026”. One of the tasks.one-off-has… sentences can follow.",
+    "note": "Shown once a one-off task is added. {name} is the task's name, as typed. {days} is when it can be done: one date, or a range such as “12 – 18 October 2026”. One of tasks.one-off-yours, tasks.one-off-theirs, tasks.one-off-nobodys and tasks.one-off-later can follow.",
     "needsReview": ["nl"]
   },
   "tasks.one-off-yours": {

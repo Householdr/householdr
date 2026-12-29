@@ -70,8 +70,10 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page.getByRole('status')).toHaveText(/^It’s marked done\./);
       await expect(page.getByRole('checkbox', { name: 'Robin (you)' })).toBeChecked();
       await expect(which).not.toHaveValue(firstChoice);
-      // And another, without loading the page again.
+      // And another, without loading the page again. Its next time takes its place once it is done.
+      const second = await which.inputValue();
       await page.getByRole('button', { name: 'Mark as done' }).click();
+      await expect(which).not.toHaveValue(second);
       await page.getByRole('link', { name: 'Back to the plan' }).click();
       await expect(also.getByRole('listitem')).toHaveCount(2);
     });
