@@ -83,17 +83,11 @@
         </fieldset>
         <Button type="submit" class="wide-on-phone">{m['start.submit']()}</Button>
       </form>
-    {:else if form?.problem !== 'already-started'}
-      <p>{m['start.started']()}</p>
+    {:else}
+      {#if form?.problem !== 'already-started'}<p>{m['start.started']()}</p>{/if}
+      <Button href={resolve('/households/[household]', params)} class="wide-on-phone">
+        {m['settings.back']()}
+      </Button>
     {/if}
   </Card>
-
-  {#if data.setup}
-    <a
-      href={resolve('/households/[household]', params)}
-      class="flex min-h-11 items-center self-start underline underline-offset-4"
-    >
-      {m['settings.back']()}
-    </a>
-  {/if}
 </main>

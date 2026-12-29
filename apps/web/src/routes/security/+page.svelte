@@ -14,10 +14,13 @@
   import NewPassword from '#lib/components/NewPassword.svelte';
   import ReportContact from '#lib/components/ReportContact.svelte';
   import RecoveryCodes from '#lib/components/RecoveryCodes.svelte';
+  import Row from '#lib/components/Row.svelte';
   import SignOut from '#lib/components/SignOut.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { Input } from '#lib/components/ui/input/index.js';
   import { Label } from '#lib/components/ui/label/index.js';
+  import deviceMobile from '#lib/icons/device-mobile.js';
+  import usersThree from '#lib/icons/users-three.js';
   import { deviceName } from '#lib/device-name.js';
   import { enhance } from '#lib/enhance.js';
   import { useFactor, waitFor } from '#lib/hooks/use-factor.svelte.js';
@@ -342,23 +345,25 @@
       </form>
     {/if}
     <p role="status">{status}</p>
-    {#if data.mayApprove}
-      <a
-        href={resolve('/approve-device')}
-        class="flex min-h-11 items-center self-start underline underline-offset-4"
-      >
-        {m['security.approve-device']()}
-      </a>
-    {/if}
-    {#if data.guards}
-      <p id="children-devices">{m['security.children-intro']()}</p>
-      <a
-        href={resolve('/children')}
-        aria-describedby="children-devices"
-        class="flex min-h-11 items-center self-start underline underline-offset-4"
-      >
-        {m['children.title']()}
-      </a>
+    {#if data.guards}<p id="children-devices">{m['security.children-intro']()}</p>{/if}
+    {#if data.guards || data.mayApprove}
+      <ul class="rows">
+        {#if data.guards}
+          <Row
+            href={resolve('/children')}
+            text={m['children.title']()}
+            icon={usersThree}
+            describedby="children-devices"
+          />
+        {/if}
+        {#if data.mayApprove}
+          <Row
+            href={resolve('/approve-device')}
+            text={m['security.approve-device']()}
+            icon={deviceMobile}
+          />
+        {/if}
+      </ul>
     {/if}
   </Card>
 

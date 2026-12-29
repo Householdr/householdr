@@ -6,10 +6,12 @@
   import FieldProblem from '#lib/components/FieldProblem.svelte';
   import SetupContinue from '#lib/components/SetupContinue.svelte';
   import OpeningRow from '#lib/components/OpeningRow.svelte';
+  import Row from '#lib/components/Row.svelte';
   import SetupStep from '#lib/components/SetupStep.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { Input } from '#lib/components/ui/input/index.js';
   import { Label } from '#lib/components/ui/label/index.js';
+  import listChecks from '#lib/icons/list-checks.js';
   import { enhance } from '#lib/enhance.js';
   import { calendarDay, calendarDays, listOf, percentage } from '#lib/intl.js';
   import { m } from '#lib/paraglide/messages.js';
@@ -346,23 +348,17 @@
 
   <!-- Step 6 is about who does which task too, which each task's page sets (ADR-0007 §2). -->
   {#if data.setup}
-    <p>{m['setup.constraints']()}</p>
-    <a
-      href={resolve('/households/[household]/tasks', params)}
-      class="flex min-h-11 items-center self-start underline underline-offset-4"
-    >
-      {m['setup.tasks']()}
-    </a>
+    <Card>
+      <p>{m['setup.constraints']()}</p>
+      <ul class="rows">
+        <Row
+          href={resolve('/households/[household]/tasks', params)}
+          text={m['setup.tasks']()}
+          icon={listChecks}
+        />
+      </ul>
+    </Card>
     <p>{m['setup.optional']()}</p>
     <SetupContinue step={6} household={params.household} />
-  {/if}
-
-  {#if data.setup}
-    <a
-      href={resolve('/households/[household]', params)}
-      class="flex min-h-11 items-center self-start underline underline-offset-4"
-    >
-      {m['settings.back']()}
-    </a>
   {/if}
 </main>

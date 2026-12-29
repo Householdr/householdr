@@ -89,8 +89,7 @@ for (const javaScriptEnabled of [true, false]) {
       await at('/shares');
 
       // The household's page stays reachable, and leads on.
-      await page.getByRole('link', { name: 'Back to the household' }).click();
-      await at('');
+      await page.goto(`/households/${id}`);
       const setup = page.getByRole('region', { name: 'Setting up' });
       await expect(setup).toContainText('You’re at step 6 of 7.');
       await setup.getByRole('link', { name: 'Continue setting up' }).click();
