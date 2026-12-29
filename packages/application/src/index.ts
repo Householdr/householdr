@@ -300,6 +300,7 @@ export { moveAssignment } from './plans/move-assignment';
 export { publishPlan } from './plans/publish-plan';
 export { answerSwap, proposeSwap, withdrawSwap, type PendingSwap } from './plans/swaps';
 export {
+  byWhen,
   viewPlan,
   type MemberPlan,
   type PlanCompletion,

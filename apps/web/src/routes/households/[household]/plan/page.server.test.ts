@@ -150,6 +150,9 @@ describe('a household’s plan page (ADR-0006 §2)', () => {
                 occurrence: expect.any(String) as unknown,
                 task: 'Vacuum',
                 date: '2026-10-14',
+                anyDay: true,
+                forToday: false,
+                over: false,
                 // A draft is never done from (ADR-0006 §4).
                 completable: false,
                 completion: null,
@@ -245,8 +248,13 @@ describe('a household’s plan page (ADR-0006 §2)', () => {
       ['Air the beds', '2026-10-16'],
       ['Water the plants', '2026-10-13'],
     ] as const) {
-      const task = { name, start, duration: 30, frequency: 'weekly', onMiss: 'roll over' } as const;
-      const added = await addTask({ db, clock, ...head }, task);
+      const added = await addTask(
+        { db, clock, ...head },
+        {
+          ...{ name, start, duration: 30, frequency: 'weekly', onMiss: 'roll over', when: 'set' },
+          ...{ fromDay: 0, fromTime: '08:00', toDay: 0, toTime: '20:00' },
+        },
+      );
       if (!added.ok) throw new Error(`No task: ${added.error}`);
     }
     await startTestHousehold(db, householdId, '2026-10-12');

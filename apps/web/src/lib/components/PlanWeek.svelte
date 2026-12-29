@@ -146,7 +146,7 @@
       <!-- Never folded: a head has something to do about them. -->
       <section aria-labelledby="{week.id}-unassigned" class="flex flex-col gap-2">
         <h3 id="{week.id}-unassigned" class="font-semibold">{m['plan.unassigned']()}</h3>
-        <p>{m['plan.unassigned-intro']()}</p>
+        <p>{week.unassignedIntro}</p>
         {#if week.unassigned.some(({ check }) => check?.action === 'complete')}
           <p>{m['plan.unassigned-done']({ done: m['plan.done-button']() })}</p>
         {/if}

@@ -2334,10 +2334,6 @@
     "note": "When a head publishes a draft that is gone, as for a week the household is now away all of.",
     "needsReview": ["nl"]
   },
-  "plan.any-time": {
-    "note": "Explains once, above the plan, that a task can be done any day of the week it is in (ADR-0004 §4).",
-    "needsReview": ["nl"]
-  },
   "plan.day": {
     "note": "Label, in a task of the plan, of the day it is planned for.",
     "needsReview": ["nl"]
@@ -2347,7 +2343,7 @@
     "needsReview": ["nl"]
   },
   "plan.any-day-this-week": {
-    "note": "In this week's plan, instead of a day, for a task from an earlier week that can be done any day of this one.",
+    "note": "In this week's plan, instead of a day, for a task that can be done any day of it (ADR-0004 §4). The weekly e-mail says the same in email.summary.any-day.",
     "needsReview": ["nl"]
   },
   "plan.any-day-next-week": {
@@ -2391,7 +2387,15 @@
     "needsReview": ["nl"]
   },
   "plan.unassigned-intro": {
-    "note": "Explains to heads what happens to a task nobody could take (ADR-0001 §7, clarification). Calm, never blaming anyone.",
+    "note": "Explains to heads what happens to a task of a draft that nobody could take (ADR-0001 §7, clarification). Calm, never blaming anyone.",
+    "needsReview": ["nl"]
+  },
+  "plan.unassigned-published": {
+    "note": "The same in a published plan: what happens to a task nobody has, if nobody does it before that week ends. Calm, never blaming anyone.",
+    "needsReview": ["nl"]
+  },
+  "plan.over": {
+    "note": "Under a task that isn't done though its time or its day has passed, such as the bins after the collection. Seen only by whoever has the task, and by heads for a profile or for a task nobody has. It can still be marked done until the week ends. A plain fact, never blaming anyone (ADR-0006 §5).",
     "needsReview": ["nl"]
   },
   "plan.reason.lowest-relative-load": {
@@ -2431,7 +2435,7 @@
     "needsReview": ["nl"]
   },
   "plan.reason.assigned-by-head-you": {
-    "note": "Why a task went to the reader: a head of the household chose them (ADR-0001 §7).",
+    "note": "Why a task went to the reader: a head of the household chose them (ADR-0001 §7). The reader may be that head, so it doesn't say that someone gave it to them.",
     "needsReview": ["nl"]
   },
   "plan.reason.linked": {

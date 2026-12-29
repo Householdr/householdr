@@ -11,7 +11,7 @@ import {
 import { emailTime, householdDate, isSummarised, type QuietHours } from '@householdr/domain';
 import { and, asc, eq, gt, inArray, isNotNull, isNull, min, ne, or, sql } from 'drizzle-orm';
 import { onlyMemberOf } from '../households/household-of-one';
-import { ownDaysIn } from '../plans/own-days';
+import { isForAnyDay, ownDaysIn } from '../plans/own-days';
 import type { Flags } from '../ports';
 import { taskNameOf, type TaskName } from '../tasks/task-name';
 import type { PlanDays } from './about';
@@ -19,7 +19,7 @@ import { quietHoursOf } from './preferences';
 
 /**
  * A member's task in a week's summary: at set times, with its window as the plan has it; otherwise
- * with its day, or none if it can be done any day of that week, as the plan's page says.
+ * with its day; or without one if it can be done any day of that week, as the plan's page says.
  */
 export type SummarisedTask = { task: TaskName } & (
   | { start: Temporal.Instant; end: Temporal.Instant; day?: never }
@@ -214,20 +214,14 @@ export async function takeSummaries(
       end: Temporal.PlainDate.from(weekEnd),
     };
     const daysOf = await ownDaysIn(tx, planned, times.timeZone);
-    const midnight = (day: Temporal.PlainDate) =>
-      day.toZonedDateTime({ timeZone: times.timeZone }).epochMilliseconds;
-    // From an earlier week, or open all of this one and not for days of its own (ADR-0038 §1).
-    const isForAnyDay = ({ id: task, date, start, end }: (typeof theirs)[number]) =>
-      date < weekStart ||
-      (start.getTime() <= midnight(planned.start) &&
-        end.getTime() >= midnight(planned.end) &&
-        !daysOf({ task, date: Temporal.PlainDate.from(date) }));
     const listed = theirs.map((row): SummarisedTask => {
       const task = taskNameOf(row);
-      if (row.timing === 'fixed') {
-        return { task, start: asInstant(row.start), end: asInstant(row.end) };
-      }
-      return { task, day: isForAnyDay(row) ? null : Temporal.PlainDate.from(row.date) };
+      const { id, date, timing, start: windowStart, end: windowEnd } = row;
+      const occurrence = { task: id, date, timing, windowStart, windowEnd };
+      if (isForAnyDay(occurrence, planned, times.timeZone, daysOf)) return { task, day: null };
+      return timing === 'fixed'
+        ? { task, start: asInstant(windowStart), end: asInstant(windowEnd) }
+        : { task, day: Temporal.PlainDate.from(date) };
     });
     summaries.push({
       week: { first: planned.start, last: planned.end.subtract({ days: 1 }) },
