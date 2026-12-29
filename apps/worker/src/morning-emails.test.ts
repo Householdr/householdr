@@ -173,7 +173,7 @@ describe('morningEmail (ADR-0014 §5–§6, clarifications)', () => {
     };
     expect(line(1, 'en-BE')).toBe('- 1 task for you today.');
     expect(line(3, 'en-BE')).toBe('- 3 tasks for you today.');
-    expect(line(3, 'nl-BE')).toBe('- 3 taken voor jou vandaag.');
+    expect(line(3, 'nl-BE')).toBe('- Vandaag 3 taken voor jou.');
   });
 
   it('says a changed plan and a swap that no longer applies, cutting the task’s name', () => {
