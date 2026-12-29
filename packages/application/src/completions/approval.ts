@@ -1,4 +1,5 @@
 import {
+  announceChange,
   completionCredits,
   completions,
   inHousehold,
@@ -61,11 +62,11 @@ async function approveWaiting(
 /**
  * Ends approval of what member `member` does, and approves what still waits (ADR-0006 §4,
  * clarification): when a head turns it off, and before they become an adult, leave or are removed.
- * The transaction must hold the household's planning lock.
+ * Returns how many credits waited. The transaction must hold the household's planning lock.
  */
 export async function endApproval(tx: Transaction, member: string) {
   await tx.update(members).set({ needsApproval: false }).where(eq(members.id, member));
-  await approveWaiting(tx, { member });
+  return approveWaiting(tx, { member });
 }
 
 type SetApprovalResult =
@@ -79,8 +80,9 @@ type SetApprovalResult =
 
 /**
  * A head turns approval of a child's completions on or off (ADR-0006 §4). It applies to what is done
- * from then on; turning it off approves what waits. It is set to what the head asks for, so it needs
- * no version. The activity log shows that it changed (ADR-0018 §5).
+ * from then on; turning it off approves what waits, which open pages hear of (ADR-0019 §1,
+ * clarification). It is set to what the head asks for, so it needs no version. The activity log
+ * shows that it changed (ADR-0018 §5).
  */
 export async function setApproval(
   context: HouseholdContext,
@@ -99,7 +101,9 @@ export async function setApproval(
     if (!v.is(v.boolean(), on)) return { ok: false, error: 'invalid' };
     if (member.needsApproval === on) return { ok: true };
     if (on) await tx.update(members).set({ needsApproval: on }).where(eq(members.id, memberId));
-    else await endApproval(tx, memberId);
+    else if ((await endApproval(tx, memberId)) > 0) {
+      await announceChange(tx, 'completion', context.member.id);
+    }
     await log('approval.changed', memberId);
     return { ok: true };
   });
@@ -117,7 +121,8 @@ type ApproveCompletionResult =
 
 /**
  * Approves, for head `actor`, what waits of completion `completion`, for each child it credits, and
- * says how many that were (ADR-0006 §4). Its caller holds the household's planning lock.
+ * says how many that were (ADR-0006 §4). Open pages hear of it when any waited (ADR-0019 §1,
+ * clarification). Its caller holds the household's planning lock.
  */
 export async function approveCredits(
   tx: Transaction,
@@ -137,7 +142,9 @@ export async function approveCredits(
   ).filter((member) => can(actor, { action: 'completion.approve', member }));
   if (children.length === 0) return { ok: false, error: 'not-allowed' };
   const ids = children.map((child) => child.id);
-  return { ok: true, count: await approveWaiting(tx, { completion, members: ids }) };
+  const count = await approveWaiting(tx, { completion, members: ids });
+  if (count > 0) await announceChange(tx, 'completion', actor.id);
+  return { ok: true, count };
 }
 
 /**
