@@ -64,8 +64,11 @@ test('the breadcrumb has the page itself last, and one step up on a phone', asyn
   await signIn(page, account, `/households/${id}/settings`);
   const trail = page.getByRole('navigation', breadcrumb);
   await page.setViewportSize({ width: 1024, height: 768 });
-  await expect(trail.getByRole('listitem')).toHaveText([/^\s*Household\s*$/, /^\s*Settings\s*$/]);
-  await expect(trail.locator('[aria-current="page"]')).toHaveText('Settings');
+  await expect(trail.getByRole('listitem')).toHaveText([
+    /^\s*Household\s*$/,
+    /^\s*Household settings\s*$/,
+  ]);
+  await expect(trail.locator('[aria-current="page"]')).toHaveText('Household settings');
   await expect(trail.getByRole('link')).toHaveText(['Household']);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(trail.getByRole('listitem')).toHaveText([/^\s*Household\s*$/]);
