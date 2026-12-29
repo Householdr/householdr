@@ -42,8 +42,8 @@
   --accent-foreground: oklch(0.3405 0.0785 250);
   /* Links, in the logo's teal: darker than `--secondary`, which has too little contrast for text. */
   --link: oklch(0.5 0.09 226);
-  /* Dark enough for its button's tint too, and within sRGB (ADR-0011 §4). */
   --destructive: oklch(0.475 0.19 27.325);
+  --destructive-foreground: oklch(1 0 0);
   /* Decorative lines; the borders of controls use `--input`. */
   --border: oklch(0.895 0.013 225);
   --input: oklch(0.58 0.025 235);
@@ -78,6 +78,7 @@
     --accent-foreground: oklch(0.96 0.008 220);
     --link: oklch(0.8 0.09 205);
     --destructive: oklch(0.76 0.13 22.2);
+    --destructive-foreground: oklch(0.23 0.04 230);
     --border: oklch(0.36 0.025 235);
     --input: oklch(0.57 0.03 230);
     --ring: oklch(0.7 0.1 203);
@@ -112,7 +113,7 @@ html {
 }
 html:has([data-menu]) {
   @variant docked {
-    --menu-height: calc(3.5rem + 1px + env(safe-area-inset-bottom, 0px));
+    --menu-height: calc(4rem + 1px + env(safe-area-inset-bottom, 0px));
   }
 }
 
@@ -156,20 +157,36 @@ main:has(.card) {
 }
 
 /*
- * Beside the menu every page has the same width (ADR-0048 §3), and what someone fills in or presses
- * stays as wide as reads well.
+ * Rows have room of their own, so at the start and end of a card they need little of the card's: a
+ * card with one row is about as high as the row. Outside the layers, as it goes before the utilities.
  */
+.card {
+  --row-pull: -0.75rem;
+  @media (width >= 40rem) {
+    --row-pull: -1.25rem;
+  }
+}
+.card > .rows:first-child:has(> [data-row]:first-child) {
+  margin-block-start: var(--row-pull);
+}
+.card > .rows:last-child:has(> [data-row]:last-child) {
+  margin-block-end: var(--row-pull);
+}
+
+/* What someone reads, fills in or presses stays as wide as reads well (ADR-0049 §9). */
+main p {
+  max-inline-size: min(100%, 40rem);
+}
+main :is([data-slot='button'], [data-slot='input'], [data-slot='native-select-wrapper']) {
+  max-inline-size: min(100%, 28rem);
+}
+
+/* Beside the menu every page has the same width (ADR-0048 §3). */
 [data-beside-menu] {
   @variant beside {
     & > *,
     & main > * {
       max-inline-size: none;
-    }
-    & main p {
-      max-inline-size: 40rem;
-    }
-    & main :is([data-slot='button'], [data-slot='input'], [data-slot='native-select-wrapper']) {
-      max-inline-size: 28rem;
     }
   }
 }
@@ -188,6 +205,7 @@ main:has(.card) {
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -214,6 +232,16 @@ main:has(.card) {
 /* The card itself; `Card.svelte` gives it its padding. */
 @utility card {
   @apply rounded-xl border bg-card text-card-foreground shadow-sm;
+}
+
+/* A page with a `PageHeader` and cards: every one has the same width (ADR-0049 §9). */
+@utility page {
+  @apply mx-auto flex w-full max-w-3xl flex-col gap-4;
+}
+
+/* The full width on a phone, and its own in a wider window, at the start (ADR-0049 §9). */
+@utility wide-on-phone {
+  @apply w-full sm:w-auto sm:self-start;
 }
 
 /* A list in a card: lines between its items, which reach as far as the rest of the card. */
@@ -259,6 +287,19 @@ main:has(.card) {
    */
   main:not(:has(.card)) {
     @apply card;
+  }
+  /*
+   * An empty choice has the colours of the other fields (ADR-0049 §9): the browser's own is a grey of
+   * its own in dark. A chosen one is the browser's, with `accent-primary`, as is every one where the
+   * reader's own colours are used, and on paper.
+   */
+  @media not print and (forced-colors: none) {
+    input:is([type='checkbox'], [type='radio']):not(:checked) {
+      @apply appearance-none rounded-sm border border-input bg-transparent aria-invalid:border-destructive dark:bg-input/30;
+    }
+    input[type='radio']:not(:checked) {
+      border-radius: 50%;
+    }
   }
   /* The system's own fonts: nothing to download, and familiar on every device. */
   html {

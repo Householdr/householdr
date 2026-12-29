@@ -2,6 +2,11 @@
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import { signInFor } from '#lib/after-sign-in.js';
+  import Add from '#lib/components/Add.svelte';
+  import PageHeader from '#lib/components/PageHeader.svelte';
+  import calendarPlus from '#lib/icons/calendar-plus.js';
+  import notePencil from '#lib/icons/note-pencil.js';
+  import pushPin from '#lib/icons/push-pin.js';
   import Card from '#lib/components/Card.svelte';
   import DatesRunOut from '#lib/components/DatesRunOut.svelte';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
@@ -48,6 +53,41 @@
     if (form?.week !== week || form.problem !== 'redraft-gone') return '';
     return data.alone ? m['plan.replan-gone']() : m['plan.redraft-gone']();
   };
+
+  const choices = $derived([
+    // A task of a later week, done now (ADR-0002 §4, clarification).
+    ...(plan.weeks.length > 0
+      ? [
+          {
+            href: resolve('/households/[household]/plan/ahead', params),
+            text: m['ahead.title'](),
+            detail: m['plan.add-ahead-detail'](),
+            icon: calendarPlus,
+          },
+        ]
+      : []),
+    // Work that no plan has, which only counts beside someone else (ADR-0036 §2).
+    ...(plan.weeks.length > 0 && !data.alone
+      ? [
+          {
+            href: resolve('/households/[household]/plan/extra', params),
+            text: m['extra.title'](),
+            detail: m['plan.add-extra-detail'](),
+            icon: notePencil,
+          },
+        ]
+      : []),
+    // To the tasks page's form, which starts on today, so on this week (ADR-0006 §3).
+    ...(data.mayAddOneOffs
+      ? [
+          {
+            href: resolve('/households/[household]/tasks#add-one-off', params),
+            text: m['plan.add-one-off'](),
+            icon: pushPin,
+          },
+        ]
+      : []),
+  ]);
 </script>
 
 <svelte:head>
@@ -59,10 +99,12 @@
   data-unsent={plan.unsent ? '' : undefined}
   class="mx-auto flex w-full max-w-lg flex-col gap-6 px-4 py-12 lg:max-w-3xl"
 >
-  <div class="flex flex-col gap-2">
-    <h1 class="text-2xl font-semibold">{m['plan.title']()}</h1>
-    <p>{data.alone ? m['plan.intro-alone']() : m['plan.intro']()}</p>
-  </div>
+  <PageHeader
+    title={m['plan.title']()}
+    intro={data.alone ? m['plan.intro-alone']() : m['plan.intro']()}
+  >
+    {#snippet actions()}<Add {choices} />{/snippet}
+  </PageHeader>
 
   {#if data.mayChangeChild}
     <!-- What children who share a device do every day (ADR-0010 §7, clarification). -->
@@ -219,41 +261,4 @@
       />
     </section>
   {/each}
-
-  <!-- A task of a later week, done now (ADR-0002 §4, clarification). -->
-  {#if plan.weeks.length > 0}
-    <a
-      href={resolve('/households/[household]/plan/ahead', params)}
-      class="flex min-h-11 items-center self-start underline underline-offset-4"
-    >
-      {m['ahead.title']()}
-    </a>
-  {/if}
-
-  <!-- Work that no plan has, which only counts beside someone else (ADR-0036 §2). -->
-  {#if plan.weeks.length > 0 && !data.alone}
-    <a
-      href={resolve('/households/[household]/plan/extra', params)}
-      class="flex min-h-11 items-center self-start underline underline-offset-4"
-    >
-      {m['extra.title']()}
-    </a>
-  {/if}
-
-  <!-- To the tasks page's form, which starts on today, so on this week (ADR-0006 §3). -->
-  {#if data.mayAddOneOffs}
-    <a
-      href={resolve('/households/[household]/tasks#add-one-off', params)}
-      class="flex min-h-11 items-center self-start underline underline-offset-4"
-    >
-      {m['plan.add-one-off']()}
-    </a>
-  {/if}
-
-  <a
-    href={resolve('/households/[household]', params)}
-    class="flex min-h-11 items-center self-start underline underline-offset-4"
-  >
-    {m['plan.back']({ household: data.household })}
-  </a>
 </main>

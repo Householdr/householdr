@@ -1,4 +1,4 @@
-import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { addOn, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 
 // Work that no plan had (ADR-0002 §4, clarification): logged from the plan, on a page of its own, and
 // taken back from this week's plan.
@@ -27,7 +27,7 @@ for (const javaScriptEnabled of [true, false]) {
       await accounts.publishThisWeek(id);
       await signIn(page, account, `/households/${id}`);
       await page.goto(`/households/${id}/plan`);
-      await page.getByRole('link', { name: 'Log extra work' }).click();
+      await addOn(page, 'Log extra work');
       await expect(page).toHaveURL(`/households/${id}/plan/extra`);
       await expect(page.getByRole('combobox', { name: 'Which task?' })).toHaveAccessibleDescription(
         /^Is the task in this week’s plan/,
