@@ -3,7 +3,6 @@ import {
   setApproval,
   undoCompletion,
   viewApprovals,
-  type ChangeType,
 } from '@householdr/application';
 import { error, fail } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
@@ -36,7 +35,6 @@ export const load = (async ({ locals }) => {
       mayUndo,
     })),
     you: context.member.id,
-    live: ['completion'] satisfies ChangeType[],
   };
 }) satisfies PageServerLoad;
 

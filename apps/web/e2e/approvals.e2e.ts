@@ -128,14 +128,10 @@ for (const javaScriptEnabled of [true, false]) {
 
 test('a head who is just too late is told so, and sees what waits now', async ({
   page,
-  context,
-  baseURL,
   browser,
   accounts,
   account,
 }, testInfo) => {
-  // A page that follows changes would no longer offer it, so this one doesn't (ADR-0019 §1).
-  await forceFlags(context, baseURL, { ...flags, 'live-updates': false });
   const { id, kim } = await household(accounts, account, testInfo);
   await signIn(page, account, `/households/${id}`);
   await page.goto(`/households/${id}/approvals`);
@@ -165,72 +161,45 @@ test('a head who is just too late is told so, and sees what waits now', async ({
   await expectAccessible(page, 'approving what was undone');
 });
 
-test('open pages follow an approval: the child’s plan and another head’s list (ADR-0019 §1)', async ({
+test('a child’s open plan follows what a head decides (ADR-0019 §1)', async ({
   page,
   browser,
   accounts,
   account,
-  isMobile,
 }, testInfo) => {
   const { id, kim } = await household(accounts, account, testInfo);
-  const alex = { email: `${testInfo.testId}-alex@example.org`, password: account.password };
-  await accounts.add(alex);
-  await accounts.addMember(alex.email, id, 'Alex', 'head');
-  await accounts.addSecondFactor(alex.email);
-  const openLive = async (on: Page, path: string) => {
-    const stream = on.waitForResponse((response) => response.url().endsWith('/live'));
-    await on.goto(path);
-    expect((await stream).status()).toBe(200);
-  };
   await signIn(page, account, `/households/${id}`);
-  await openLive(page, `/households/${id}/approvals`);
+  await page.goto(`/households/${id}/approvals`);
   await page.getByRole('button', { name: 'Turn on approval for Kim' }).click();
   await expect(page.getByRole('status')).toHaveText('Approval is on for Kim.');
-  // The mouse still rests on that button, in a list, which would hold the page back.
-  await page.mouse.move(0, 0);
-  const waiting = page.getByRole('list', { name: 'Waiting for approval' }).getByRole('listitem');
 
   const kims = await deviceOf(browser, 'kim', flags);
-  const alexs = await deviceOf(browser, 'alex', flags);
   try {
     const child = await kims.newPage();
     await signIn(child, kim, `/households/${id}`);
-    await openLive(child, `/households/${id}/plan`);
-    // Robin's list grows while it is open.
-    for (const [index, task] of ['Dishes', 'Laundry'].entries()) {
+    const stream = child.waitForResponse((response) => response.url().endsWith('/live'));
+    await child.goto(`/households/${id}/plan`);
+    expect((await stream).status()).toBe(200);
+    for (const task of ['Dishes', 'Laundry']) {
       await own(child, task)
         .getByRole('checkbox', { name: /^Done: / })
         .click();
       await expect(own(child, task)).toContainText('This counts once a head approves it.');
-      await expect(waiting).toHaveCount(index + 1);
     }
 
-    const other = await alexs.newPage();
-    await signIn(other, alex, `/households/${id}`);
-    await other.goto(`/households/${id}/approvals`);
-    // Nothing moves under a mouse that is about to press a button in the list (ADR-0019 §4).
-    if (!isMobile) await waiting.filter({ hasText: 'Laundry' }).getByRole('button').first().hover();
-    await other.getByRole('button', { name: /^Approve: Dishes, / }).click();
-    await expect(other.getByRole('status')).toHaveText('Approved. It counts now.');
+    await page.goto(`/households/${id}/approvals`);
+    await page.getByRole('button', { name: /^Approve: Dishes, / }).click();
+    await expect(page.getByRole('status')).toHaveText('Approved. It counts now.');
     const waits = child.getByText('This counts once a head approves it.');
     await expect(waits.filter({ visible: true })).toHaveCount(1);
     await expect(own(child, 'Laundry')).toContainText('This counts once a head approves it.');
-    if (!isMobile) {
-      await expect(page.getByRole('button', { name: 'Load again' })).toBeVisible();
-      await expect(waiting).toHaveCount(2);
-      await page.mouse.move(0, 0);
-    }
-    await expect(waiting).toHaveCount(1);
-    await expect(waiting).toContainText('Laundry');
 
-    await other.getByRole('button', { name: /^Not done: Laundry, / }).click();
-    await expect(page.getByRole('main')).toContainText('Nothing is waiting for approval.');
+    await page.getByRole('button', { name: /^Not done: Laundry, / }).click();
     await expect(
       own(child, 'Laundry').getByRole('checkbox', { name: /^Done: / }),
     ).not.toBeChecked();
   } finally {
     await kims.close();
-    await alexs.close();
   }
 });
 

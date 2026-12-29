@@ -2,7 +2,7 @@ import { afterNavigate, refreshAll } from '$app/navigation';
 import { resolve } from '$app/paths';
 import { page } from '$app/state';
 import { tick } from 'svelte';
-import { completionsSaid, showsPlan, weekTurned } from '#lib/completions-said.js';
+import { completionsSaid, weekTurned } from '#lib/completions-said.js';
 import { keepEntered } from '#lib/entered.js';
 import { loadLost } from '#lib/keep-open-page.js';
 import { m } from '#lib/paraglide/messages.js';
@@ -22,10 +22,7 @@ const lookAgain = 1000;
 
 /** What changed since the page last loaded. */
 interface Changes {
-  /**
-   * Whether what its lists have may be elsewhere in them: anything but a task done or undone in the
-   * plan, which stays where it is.
-   */
+  /** Whether the order of its lists may differ: anything but a task done or undone. */
   reorders: boolean;
   /** Whether someone else changed any of it, as far as known. */
   others: boolean;
@@ -252,7 +249,7 @@ export function useLiveUpdates(household: () => string) {
       if (!page.data.live?.includes(type as ChangeType)) return;
       const others = data !== 'yours';
       changed({
-        reorders: type !== 'completion' || !showsPlan(page.data),
+        reorders: type !== 'completion',
         others,
         own: !others,
         said: {
