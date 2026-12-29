@@ -559,4 +559,68 @@ describe('joining with a password instead (ADR-0010 §1, §2)', () => {
     expect(await joinWith(token, invitation, {}, { checkBreach })).toMatchObject({ ok: false });
     expect(await joinWith(token, invitation)).toMatchObject({ ok: true });
   });
+
+  describe('hashing for one account at a time', () => {
+    const passwords = ['six wet geese cross slowly', 'two dry ducks wait quietly'];
+    /** Two links to a new address each, with an invitation each. */
+    const links = async () => {
+      const invitations = [await household(), await household()].map(
+        ({ invitation }) => invitation,
+      );
+      const tokens = [
+        await signUpLinkTo(context, newAddress()),
+        await signUpLinkTo(context, newAddress()),
+      ];
+      return { invitations, tokens };
+    };
+
+    it('starts with the next once the one before is done', async () => {
+      const { invitations, tokens } = await links();
+      const { hashPassword: password, slowHash: code } =
+        await vi.importActual<typeof import('./slow-hash')>('./slow-hash');
+      const done: string[] = [];
+      vi.mocked(hashPassword).mockImplementation((typed) => {
+        done.push(typed);
+        return password(typed);
+      });
+      vi.mocked(slowHash).mockImplementation(async (typed, salt) => {
+        done.push('code');
+        const hash = await code(typed, salt);
+        done.push('hashed');
+        return hash;
+      });
+      await Promise.all(
+        passwords.map(async (typed, person) => {
+          const joined = await joinWith(tokens[person], invitations[person], { password: typed });
+          expect(joined).toMatchObject({ ok: true });
+          done.push('joined');
+        }),
+      );
+      const codes = Array.from({ length: 10 }, () => ['code', 'hashed']).flat();
+      const [first, second] = done[0] === passwords[0] ? passwords : passwords.toReversed();
+      expect(done).toEqual([first, ...codes, 'joined', second, ...codes, 'joined']);
+    });
+
+    it('goes on after one that fails', async () => {
+      const { invitations, tokens } = await links();
+      vi.mocked(hashPassword).mockRejectedValueOnce(new Error('Out of memory.'));
+      const both = await Promise.allSettled(
+        tokens.map((token, person) => joinWith(token, invitations[person])),
+      );
+      expect(both.map(({ status }) => status).sort()).toEqual(['fulfilled', 'rejected']);
+      expect(both.find(({ status }) => status === 'fulfilled')).toMatchObject({
+        value: { ok: true },
+      });
+    });
+
+    it('doesn’t hash for a link that was used meanwhile', async () => {
+      const { invitations, tokens } = await links();
+      vi.mocked(hashPassword).mockClear();
+      vi.mocked(slowHash).mockClear();
+      const both = await Promise.all([1, 2].map(() => joinWith(tokens[0], invitations[0])));
+      expect(both.filter(({ ok }) => !ok)).toEqual([{ ok: false, error: 'expired' }]);
+      expect(hashPassword).toHaveBeenCalledTimes(1);
+      expect(slowHash).toHaveBeenCalledTimes(10);
+    });
+  });
 });
