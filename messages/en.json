@@ -9,6 +9,7 @@
   "error.failed": "Try again in a moment.",
   "error.start": "Go to the start page",
   "sign-in.title": "Sign in to Householdr",
+  "sign-in.about": "Householdr divides household chores fairly among the members of a household, week by week.",
   "sign-in.passkey": "Sign in with a passkey",
   "sign-in.or-password": "Or with your e-mail address and password:",
   "sign-in.passkey-failed": "Signing in with a passkey didn’t work. Try again, or use your password.",

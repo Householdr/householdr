@@ -34,6 +34,10 @@
     "note": "The sign-in page's heading and browser tab title. Householdr is the product name, not translated.",
     "needsReview": ["nl"]
   },
+  "sign-in.about": {
+    "note": "Below the sign-in page's heading: what Householdr is, for whoever opens the address without knowing it. Householdr is the product name, not translated.",
+    "needsReview": ["nl"]
+  },
   "sign-in.passkey": {
     "note": "Button that signs in with a passkey, shown first where the browser supports passkeys (ADR-0011 §6).",
     "needsReview": ["nl"]

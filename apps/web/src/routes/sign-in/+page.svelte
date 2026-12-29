@@ -51,6 +51,7 @@
 
 <main class="mx-auto flex w-full max-w-sm flex-col gap-6 px-4 py-12">
   <h1 class="text-2xl font-semibold">{m['sign-in.title']()}</h1>
+  <p>{m['sign-in.about']()}</p>
 
   {#if data.passwordChanged && !form}
     <p role="status">{m['sign-in.password-changed']()}</p>

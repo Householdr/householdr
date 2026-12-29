@@ -14,6 +14,10 @@ for (const javaScriptEnabled of [true, false]) {
       await page.goto('/sign-in');
       await expect(page).toHaveTitle('Sign in to Householdr');
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sign in to Householdr');
+      // For whoever opens the address without knowing what it is.
+      await expect(
+        page.getByText('Householdr divides household chores fairly among the members'),
+      ).toBeVisible();
       // What password managers fill in (UI-14).
       await expect(page.getByLabel('E-mail address')).toHaveAttribute('autocomplete', 'username');
       await expect(page.getByLabel('Password')).toHaveAttribute('autocomplete', 'current-password');
