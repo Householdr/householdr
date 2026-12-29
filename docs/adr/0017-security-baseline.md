@@ -224,7 +224,7 @@ A CSP violation during end-to-end tests fails the test (§10).
   >
   > | What | Limit |
   > |---|---|
-  > | Accounts created with a password | 10 per sign-up link per hour |
+  > | Tries to create an account with a password | 10 per sign-up link per hour |
   >
   > Over it, the screen says to try again later.
 

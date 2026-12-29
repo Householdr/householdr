@@ -43,6 +43,14 @@ export async function newRecoveryCodes(accountId: string) {
   return { codes, rows };
 }
 
+/** The same, hashed one after another: slower, and on one thread at a time. */
+export async function newRecoveryCodesInTurn(accountId: string) {
+  const codes = Array.from({ length: 10 }, newCode);
+  const rows: { accountId: string; hash: string }[] = [];
+  for (const code of codes) rows.push({ accountId, hash: await codeHash(accountId, code) });
+  return { codes, rows };
+}
+
 /**
  * Gives the account ten new recovery codes in place of any it has, inside `tx`, which holds the
  * account or creates it (ADR-0030 §1). They are returned to be shown once: only hashes are stored.
