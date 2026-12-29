@@ -122,7 +122,7 @@ describe('occurrence window invariants (ADR-0004 §4, §6)', () => {
     );
   });
 
-  it('places flexible and floating windows on whole plan weeks, starting with the date’s week', async () => {
+  it('places flexible and floating windows on whole plan weeks, starting with the date’s week, or the next for a floating one after seven days of it', async () => {
     await fc.assert(
       fc.property(
         schedule,
@@ -133,7 +133,9 @@ describe('occurrence window invariants (ADR-0004 §4, §6)', () => {
           for (const { date, window } of occurrences(s, t, from, to, c)) {
             const start = window.start.toPlainDate();
             const end = window.end.toPlainDate();
-            const own = planWeek(date, c);
+            const week = planWeek(date, c);
+            const isLate = week.start.until(date, { largestUnit: 'days' }).days >= 7;
+            const own = t.kind === 'floating' && isLate ? planWeek(week.end, c) : week;
             expect(start.equals(own.start)).toBe(true);
             expect(planWeek(end, c).start.equals(end)).toBe(true);
             if (t.kind === 'flexible') expect(end.equals(own.end)).toBe(true);
@@ -144,18 +146,57 @@ describe('occurrence window invariants (ADR-0004 §4, §6)', () => {
     );
   });
 
+  it('leaves no plan week between a floating occurrence and the next a rule gives, also when the day changed since (ADR-0006 §1)', async () => {
+    await fc.assert(
+      fc.property(day, calendar, fc.integer({ min: 0, max: 9 }), (start, c, weeks) => {
+        if (!c.change) return;
+        const { from, previous } = c.change;
+        const before = { timeZone: c.timeZone, weekStartDay: previous };
+        const s: Schedule = {
+          rules: [frequencyRule('monthly', start)],
+          extraDates: [],
+          exceptionDates: [],
+        };
+        const until = from.add({ weeks });
+        const then = occurrences(s, { kind: 'floating' }, start, until, before);
+        const now = occurrences(s, { kind: 'floating' }, start, until, c);
+        now.forEach(({ window }, i) => {
+          const next = now[i + 1];
+          if (next) expect(window.end.equals(next.window.start)).toBe(true);
+          // One that could still wait for a week from the change on still has one.
+          const endedOn = then[i]?.window.end.toPlainDate();
+          if (endedOn && Temporal.PlainDate.compare(endedOn, from) > 0)
+            expect(Temporal.PlainDate.compare(window.end.toPlainDate(), from)).toBeGreaterThan(0);
+        });
+      }),
+      {
+        // February has no 29th in 2027, so the next one comes on 1 March (ADR-0004 §3).
+        examples: [
+          [
+            Temporal.PlainDate.from('2027-01-29'),
+            {
+              timeZone: 'Europe/Brussels',
+              weekStartDay: 4,
+              change: { from: Temporal.PlainDate.from('2027-03-01'), previous: 1 },
+            },
+            0,
+          ],
+        ],
+      },
+    );
+  });
+
   it('never floats into the week of the next occurrence, unless they share a week', async () => {
     await fc.assert(
       fc.property(schedule, range, calendar, (s, [from, to], c) => {
         const list = occurrences(s, { kind: 'floating' }, from, to, c);
-        list.forEach(({ date, window }, i) => {
+        list.forEach(({ window }, i) => {
           const next = list[i + 1];
           if (!next) return;
-          const nextWeek = planWeek(next.date, c).start;
-          const sameWeek = nextWeek.equals(planWeek(date, c).start);
+          const sameWeek = next.window.start.equals(window.start);
           if (!sameWeek)
             expect(
-              Temporal.PlainDate.compare(window.end.toPlainDate(), nextWeek),
+              Temporal.ZonedDateTime.compare(window.end, next.window.start),
             ).toBeLessThanOrEqual(0);
         });
       }),

@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { changeStartDay, planWeek, type HouseholdCalendar, type PlanWeek } from './week';
+import {
+  changeStartDay,
+  isStartDayFixed,
+  planWeek,
+  type HouseholdCalendar,
+  type PlanWeek,
+} from './week';
 
 const date = (iso: string) => Temporal.PlainDate.from(iso);
 const show = (w: PlanWeek) => [w.start.toString(), w.end.toString()];
@@ -101,5 +107,22 @@ describe('changeStartDay (ADR-0006 §1, clarification)', () => {
   it('refuses a date that does not start a plan week', () => {
     expect(() => changeStartDay(mondays, 4, date('2026-10-13'))).toThrow(RangeError);
     expect(() => changeStartDay(toThursdays, 1, date('2026-10-19'))).toThrow(RangeError);
+  });
+});
+
+describe('isStartDayFixed (ADR-0006 §1, clarification)', () => {
+  const fixed = (from: string, today: string, settled = true, calendar = toThursdays) =>
+    isStartDayFixed(calendar, date(from), { today: date(today), settled });
+
+  it('is not without a change, or while the transition week can still change', () => {
+    expect(fixed('2026-10-12', '2026-10-08', true, mondays)).toBe(false);
+    expect(fixed('2026-10-12', '2026-10-08')).toBe(false);
+  });
+
+  it('is until the transition week is over and settled, once a change would start after it', () => {
+    expect(fixed('2026-10-22', '2026-10-08')).toBe(true);
+    expect(fixed('2026-10-22', '2026-10-21')).toBe(true);
+    expect(fixed('2026-10-29', '2026-10-22', false)).toBe(true);
+    expect(fixed('2026-10-29', '2026-10-22')).toBe(false);
   });
 });

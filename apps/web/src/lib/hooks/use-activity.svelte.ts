@@ -61,6 +61,8 @@ export function useActivity(data: () => { locale: string; entries: ActivityEntry
         return m['activity.household-plan-times']({ who, actor });
       case 'household.rebalance':
         return m['activity.household-rebalance']({ who, actor });
+      case 'household.weekStart':
+        return m['activity.household-week-start']({ who, actor });
       case 'household.started':
         return m['activity.household-started']({ who, actor });
       // To whom, never a value such as the task's points (ADR-0018 §5).

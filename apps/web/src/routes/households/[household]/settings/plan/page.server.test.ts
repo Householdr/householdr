@@ -1,4 +1,5 @@
 import { createHousehold, membership } from '@householdr/application';
+import { startWithTask } from '@householdr/application/testing';
 import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
 import { isActionFailure, isHttpError } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -70,13 +71,14 @@ describe('the page on how weeks are planned (ADR-0006 §2, ADR-0002 §3)', () =>
   it('shows a head the settings, and saves a change', async () => {
     const head = await headOf();
     expect(await opened(head)).toEqual({
-      settings: { draft: 48, publish: 12, rebalance: 'normal', version: 1 },
-      live: ['household'],
+      settings: { weekStart: 1, draft: 48, publish: 12, rebalance: 'normal', version: 1 },
+      oddWeek: null,
+      live: ['household', 'plan'],
     });
-    const wanted = { draft: '96', publish: '24', rebalance: 'slow', version: '1' };
+    const wanted = { weekStart: '7', draft: '96', publish: '24', rebalance: 'slow', version: '1' };
     expect(await saved(head, wanted)).toEqual({ saved: true });
     expect(await opened(head)).toMatchObject({
-      settings: { draft: 96, publish: 24, rebalance: 'slow', version: 2 },
+      settings: { weekStart: 7, draft: 96, publish: 24, rebalance: 'slow', version: 2 },
     });
   });
 
@@ -86,6 +88,13 @@ describe('the page on how weeks are planned (ADR-0006 §2, ADR-0002 §3)', () =>
     expect(await opened(head)).toMatchObject({
       settings: { draft: 72, publish: 12, rebalance: 'normal' },
     });
+  });
+
+  it('says which week another start day lengthens or shortens (ADR-0006 §1)', async () => {
+    const head = await headOf();
+    await startWithTask({ ...test.context, ...head.membership }, 'week start');
+    expect(await saved(head, { ...form, weekStart: '4' })).toEqual({ saved: true });
+    expect(await opened(head)).toMatchObject({ oddWeek: { days: 10, fixed: false } });
   });
 
   it('is forbidden to anyone but a head', async () => {

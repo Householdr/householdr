@@ -64,6 +64,7 @@ const settingActions: ActivityAction[] = [
   ...Object.values(logged),
   'household.planTimes',
   'household.rebalance',
+  'household.weekStart',
 ];
 
 /**

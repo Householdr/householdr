@@ -327,16 +327,22 @@ test('a task done earlier this week names its day, as the plan opens from a link
   await page.goto(`/households/${id}`);
   // Early in a week it has no such day, so the plan's data says so of today (TEST-2).
   let changed = 0;
+  let when = 'some-days-ago';
   await page.route(/\/plan\/__data\.json/, async (route) => {
     const response = await route.fetch();
     const body = await response.text();
-    const earlier = body.replaceAll('"today"', '"some-days-ago"');
+    const earlier = body.replaceAll('"today"', `"${when}"`);
     if (earlier !== body) changed += 1;
     await route.fulfill({ response, body: earlier });
   });
   await thisWeek(page, id);
   expect(changed).toBeGreaterThan(0);
   await expect(own).toContainText(/Done on [A-Z][a-z]+day at /);
+  // A longer week can have the weekday twice, so from seven days ago it has its date (ADR-0006 §1).
+  when = 'last-week';
+  await page.goto(`/households/${id}`);
+  await thisWeek(page, id);
+  await expect(own).toContainText(/Done on [A-Z][a-z]+day, \d+ [A-Z][a-z]+ at /);
   // The plan loads once more as its live updates start: that answer is still on its way here.
   await page.unrouteAll({ behavior: 'wait' });
 });

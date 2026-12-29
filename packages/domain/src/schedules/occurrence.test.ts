@@ -197,6 +197,13 @@ describe('floating windows (ADR-0004 §4, clarification)', () => {
     expect(window(monthly, '2026-10-07')).toEqual(['2026-10-05', '2026-11-02']);
   });
 
+  it('floats until the first of the month after one without its day (§3, clarification)', () => {
+    const monthly = schedule({ rules: [frequencyRule('monthly', date('2027-01-31'))] });
+    expect(window(monthly, '2027-01-31')).toEqual(['2027-01-25', '2027-03-01']);
+    const leapDay = schedule({ rules: [frequencyRule('yearly', date('2048-02-29'))] });
+    expect(window(leapDay, '2048-02-29')).toEqual(['2048-02-24', '2049-03-01']);
+  });
+
   it('floats a yearly task for a year', () => {
     const yearly = schedule({ rules: [frequencyRule('yearly', date('2026-10-07'))] });
     expect(window(yearly, '2026-10-07')).toEqual(['2026-10-05', '2027-10-04']);
@@ -254,6 +261,23 @@ describe('floating windows (ADR-0004 §4, clarification)', () => {
     ]);
     const sameWeek = schedule({ extraDates: [date('2026-10-14'), date('2026-10-20')] });
     expect(floatIn(sameWeek, '2026-10-14')).toEqual([['2026-10-14', '2026-10-12', '2026-10-22']]);
+  });
+
+  it('gives way to the next occurrence only after a transition week it falls late in (ADR-0006 §1)', () => {
+    // Monday 12 up to Thursday 22 October is one week: the 18th is in its first seven days, the 19th
+    // isn't.
+    const floats = (next: string) => {
+      const s = schedule({ extraDates: [date('2026-09-28'), date(next)] });
+      return days(occurrences(s, floating, date('2026-09-28'), date(next), toThursdays));
+    };
+    expect(floats('2026-10-18')).toEqual([
+      ['2026-09-28', '2026-09-28', '2026-10-12'],
+      ['2026-10-18', '2026-10-12', '2026-11-12'],
+    ]);
+    expect(floats('2026-10-19')).toEqual([
+      ['2026-09-28', '2026-09-28', '2026-10-22'],
+      ['2026-10-19', '2026-10-22', '2026-11-19'],
+    ]);
   });
 });
 

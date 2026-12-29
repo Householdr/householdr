@@ -13,16 +13,28 @@ async function planSettingsContext(locals: App.Locals) {
   return { db, clock, ...locals.membership };
 }
 
-/** How the household's weeks are planned, for a head to change (ADR-0006 §2, ADR-0002 §3). */
+/** How the household's weeks are planned, for a head to change (ADR-0006 §1, §2, ADR-0002 §3). */
 export const load = (async ({ locals }) => {
   const result = await planSettings(await planSettingsContext(locals));
   if (!result.ok) error(403);
-  return { settings: result.settings, live: ['household'] satisfies ChangeType[] };
+  const { settings, oddWeek } = result;
+  return {
+    settings,
+    oddWeek: oddWeek && {
+      start: oddWeek.start.toString(),
+      last: oddWeek.end.subtract({ days: 1 }).toString(),
+      end: oddWeek.end.toString(),
+      days: oddWeek.start.until(oddWeek.end).days,
+      fixed: oddWeek.fixed,
+    },
+    // Publishing a week of another length fixes the start day (ADR-0006 §1, clarification).
+    live: ['household', 'plan'] satisfies ChangeType[],
+  };
 }) satisfies PageServerLoad;
 
 /** A field as it was sent, or undefined for one the form doesn't have. */
 const sent = (value: FormDataEntryValue | null) => (typeof value === 'string' ? value : undefined);
-const hours = (value: string | undefined) => (value === undefined ? undefined : Number(value));
+const number = (value: string | undefined) => (value === undefined ? undefined : Number(value));
 
 export const actions = {
   // Saves them from the version the form was loaded with (ADR-0019 §5).
@@ -30,6 +42,7 @@ export const actions = {
     const context = await planSettingsContext(locals);
     const form = await request.formData();
     const values = {
+      weekStart: sent(form.get('weekStart')),
       draft: sent(form.get('draft')) ?? '',
       publish: sent(form.get('publish')),
       rebalance: sent(form.get('rebalance')),
@@ -37,8 +50,9 @@ export const actions = {
     };
     const result = await changePlanSettings(context, {
       ...values,
-      draft: hours(values.draft),
-      publish: hours(values.publish),
+      weekStart: number(values.weekStart),
+      draft: number(values.draft),
+      publish: number(values.publish),
     });
     if (result.ok) return { saved: true };
     if (result.error === 'not-allowed') error(403);

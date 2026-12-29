@@ -93,6 +93,7 @@ export { name as nameField } from './households/name';
 export {
   changePlanSettings,
   planSettings,
+  type OddWeek,
   type PlanSettings,
   type PlanSettingsField,
 } from './households/plan-settings';

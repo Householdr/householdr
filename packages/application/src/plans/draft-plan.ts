@@ -152,6 +152,46 @@ export async function redraftOpen(
 }
 
 /**
+ * Drafts again, at `now`, the draft of the week that starts on `from`, once a change of start day
+ * gave that week another length (ADR-0006 §1, clarification): what heads moved stays where they put
+ * it (§2). Its heads heard of it when it was first made. A draft of a later week goes, as it may no
+ * longer be one. Its caller holds the household's planning lock. Returns whether it changed any.
+ */
+export async function redraftFrom(
+  tx: Transaction,
+  {
+    householdId,
+    planning,
+    now,
+    from,
+  }: {
+    householdId: string;
+    planning: Planning;
+    now: Temporal.Instant;
+    from: Temporal.PlainDate;
+  },
+): Promise<boolean> {
+  const drafts = await tx
+    .select({ id: plans.id, weekStart: plans.weekStart })
+    .from(plans)
+    .where(and(eq(plans.status, 'draft'), gte(plans.weekStart, from.toString())))
+    .orderBy(desc(plans.weekStart));
+  for (const { id, weekStart } of drafts) {
+    if (weekStart !== from.toString()) {
+      await undoDraft(tx, id);
+      await removeDraft(tx, id);
+      continue;
+    }
+    const preAssigned = await headAssigned(tx, id);
+    await undoDraft(tx, id);
+    const week = planWeek(from, planning.calendar);
+    await draftWeek(tx, { householdId, planning, week, now, replacing: id, preAssigned });
+  }
+  if (drafts.length > 0) await removeUnplanned(tx);
+  return drafts.length > 0;
+}
+
+/**
  * Undoes what drafting plan `planId` did, so it can be drafted again: what it marked to close isn't
  * marked any more, what it skipped as away is gone, to be skipped again or planned, and its
  * assignments are gone. What it closed already, once its week began, stays closed. Those no plan

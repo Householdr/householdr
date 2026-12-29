@@ -1,4 +1,5 @@
 import { oneOffOccurrence, type Occurrence } from './occurrence';
+import { addForward } from './rule';
 import type { HouseholdCalendar } from './week';
 
 /** How long after the last completion a chore is due again. */
@@ -109,13 +110,8 @@ export function dueness(
   return { daysUntilDue, progress: homeDays(today) / homeDays(due) };
 }
 
-// A day that doesn't exist moves to the first day of the next month, as for rules
-// (ADR-0004 §3 and §8, clarifications).
-function add(date: Temporal.PlainDate, every: Interval) {
-  if (every.unit === 'days') return date.add({ days: every.count });
-  if (every.unit === 'weeks') return date.add({ weeks: every.count });
-  const target = date.add({ months: every.count });
-  return target.day < date.day ? target.with({ day: 1 }).add({ months: 1 }) : target;
+function add(date: Temporal.PlainDate, { count, unit }: Interval) {
+  return addForward(date, { [unit]: count });
 }
 
 // Away days after `after`, up to and including `through`.

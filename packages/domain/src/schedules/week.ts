@@ -58,6 +58,22 @@ export function changeStartDay(
   return { timeZone, weekStartDay: day, change: { from, previous } };
 }
 
+/**
+ * Whether the start day can't change at `today` (ADR-0006 §1, clarification): once the transition week
+ * is no longer pending, and until it is over and `settled`. Only one change is kept, and it is what
+ * places that week. `from` is where a change made now would start.
+ */
+export function isStartDayFixed(
+  calendar: HouseholdCalendar,
+  from: Temporal.PlainDate,
+  { today, settled }: { today: Temporal.PlainDate; settled: boolean },
+): boolean {
+  const { change } = calendar;
+  if (!change || Temporal.PlainDate.compare(from, change.from) <= 0) return false;
+  const { end } = planWeek(change.from, calendar);
+  return !settled || Temporal.PlainDate.compare(today, end) < 0;
+}
+
 function sevenDays(date: Temporal.PlainDate, startDay: number): PlanWeek {
   const start = date.subtract({ days: (date.dayOfWeek - startDay + 7) % 7 });
   return { start, end: start.add({ weeks: 1 }) };
