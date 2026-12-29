@@ -1,9 +1,10 @@
-import { members, type Database } from '@householdr/db';
+import { awayPeriods, members, type Database } from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { completeOccurrence } from '../completions/complete-occurrence';
 import { addAdult } from '../households/add-adult';
 import type { HouseholdContext } from '../households/membership';
+import { closeDueOccurrences } from './closing';
 import { draftPlan } from './draft-plan';
 import { publishPlan } from './publish-plan';
 import { plannedHousehold, type PlannedHousehold } from './testing';
@@ -395,8 +396,28 @@ describe('the weeks after (ADR-0002 §2, ADR-0004 §4)', () => {
       const h = await waitedForAway('lapse');
       await h.oneOff('Paint', 300, backWeek);
       await drafted(h.scheduler, backWeek);
+      expect(await fridges(h)).toEqual([['2026-10-12', 'open']]);
+      // Only once that week begins, as with any other.
+      h.clock.advance({ hours: 12 * 24 });
+      await closeDueOccurrences(h.scheduler);
       expect(await fridges(h)).toEqual([['2026-10-12', 'missed']]);
       await drafted(h.head, backWeek);
+      expect(await fridges(h)).toEqual([['2026-10-12', 'missed']]);
+    });
+
+    it('plans it in its last week after all, once the household is back early', async () => {
+      const h = await waitedForAway('lapse');
+      await h.oneOff('Paint', 300, backWeek);
+      await drafted(h.scheduler, backWeek);
+      await h.inIt((tx) => tx.update(awayPeriods).set({ lastDay: '2026-11-04' }));
+      await drafted(h.head, lastWeek);
+      const held = async (week: string) =>
+        (await h.plan(week))?.rows.some(({ task }) => task === 'Fridge');
+      expect([await held(lastWeek), await held(backWeek)]).toEqual([true, false]);
+      expect(await fridges(h)).toEqual([['2026-10-12', 'open']]);
+      // Not done there, it is missed as that week ends.
+      h.clock.advance({ hours: 12 * 24 });
+      await closeDueOccurrences(h.scheduler);
       expect(await fridges(h)).toEqual([['2026-10-12', 'missed']]);
     });
   });

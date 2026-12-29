@@ -51,7 +51,7 @@ export interface WeekInput {
    * gives it, not the week it was planned in).
    */
   open: readonly PlannedOccurrence[];
-  /** Floating occurrences an earlier plan already placed, by id. */
+  /** Floating occurrences an earlier plan already placed, or that are closed, by id. */
   placedEarlier: ReadonlySet<string>;
   /** The day after the last week before this one that has a plan, if any has. */
   plannedUntil?: Temporal.PlainDate;

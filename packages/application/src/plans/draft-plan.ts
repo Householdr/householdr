@@ -26,7 +26,7 @@ import {
   type Schedule,
   type Window,
 } from '@householdr/domain';
-import { and, desc, eq, gt, gte, inArray, lt, lte, notExists, or, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, gte, inArray, isNull, lt, lte, notExists, or, sql } from 'drizzle-orm';
 import * as v from 'valibot';
 import { householdBurdens } from '../burdens/household-burdens';
 import { onlyMemberOf } from '../households/household-of-one';
@@ -153,9 +153,9 @@ export async function redraftOpen(
 
 /**
  * Undoes what drafting plan `planId` did, so it can be drafted again: what it marked to close isn't
- * marked any more, what it stored as away or missed without planning it is gone, to be stored again
- * or planned, and its assignments are gone. What it closed already, once its week began, stays
- * closed. Those no plan holds any more go once it is drafted.
+ * marked any more, what it skipped as away is gone, to be skipped again or planned, and its
+ * assignments are gone. What it closed already, once its week began, stays closed. Those no plan
+ * holds any more go once it is drafted.
  */
 async function undoDraft(tx: Transaction, planId: string) {
   await tx
@@ -166,12 +166,7 @@ async function undoDraft(tx: Transaction, planId: string) {
     );
   await tx
     .delete(occurrences)
-    .where(
-      and(
-        eq(occurrences.closedByPlan, planId),
-        or(eq(occurrences.status, 'away'), and(eq(occurrences.status, 'missed'), inNoPlan(tx))),
-      ),
-    );
+    .where(and(eq(occurrences.closedByPlan, planId), eq(occurrences.status, 'away')));
   await tx.delete(assignments).where(eq(assignments.planId, planId));
 }
 
@@ -340,7 +335,8 @@ export async function draftWeek(tx: Transaction, draft: Draft): Promise<string |
   const planId = await storePlan(tx, draft);
   const ids = new Map(earlier.rows);
   const tasksById = new Map(household.map((t) => [t.task.id, t]));
-  const fresh = weekResult.occurrences.filter((o) => !ids.has(o.id));
+  const { neverPlanned } = weekResult;
+  const fresh = [...weekResult.occurrences, ...neverPlanned].filter((o) => !ids.has(o.id));
   for (const [id, row] of await storeOccurrences(tx, householdId, fresh, (o) =>
     ownWindow(o, tasksById.get(o.task), planning),
   )) {
@@ -382,14 +378,11 @@ export async function draftWeek(tx: Transaction, draft: Draft): Promise<string |
   if (rows.length > 0) {
     await tx.insert(assignments).values(rows.map((row) => ({ householdId, planId, ...row })));
   }
-  await removeUnplanned(tx);
-
   // What the week doesn't carry over closes as missed when it begins, if nobody did it by then
   // (ADR-0002 §2, clarifications): now, for a week begun already. An occurrence whose whole window
   // falls while the household is away is skipped (ADR-0005 §5).
-  await storeClosed(tx, { householdId, planId, status: 'away' }, weekResult.skipped);
-  await storeClosed(tx, { householdId, planId, status: 'missed' }, weekResult.neverPlanned);
-  const missed = weekResult.missed.map(rowOf);
+  await storeSkipped(tx, householdId, planId, weekResult.skipped);
+  const missed = [...weekResult.missed, ...neverPlanned.map(({ id }) => id)].map(rowOf);
   if (missed.length > 0) {
     await tx
       .update(occurrences)
@@ -397,6 +390,7 @@ export async function draftWeek(tx: Transaction, draft: Draft): Promise<string |
       .where(inArray(occurrences.id, missed));
     await closeDue(tx, draft.now, calendar.timeZone);
   }
+  await removeUnplanned(tx);
   return planId;
 }
 
@@ -453,7 +447,8 @@ async function storeOccurrences(
         windowStart: sql`excluded.window_start`,
         windowEnd: sql`excluded.window_end`,
         status: 'open',
-        closedByPlan: null,
+        // One a later draft closes as its week begins still is: the household is back early.
+        closedByPlan: sql`case when ${occurrences.status} = 'open' then ${occurrences.closedByPlan} end`,
       },
       // One a closed earlier plan holds stays as it is.
       setWhere: inArray(occurrences.status, ['open', 'away']),
@@ -466,44 +461,46 @@ async function storeOccurrences(
 }
 
 /**
- * Stores the occurrences in `list`, which are in no plan, as away or missed: closed by plan `planId`,
- * with their own windows, so no later week carries them (ADR-0005 §5).
+ * Stores the occurrences `skipped` as away: closed by plan `planId`, with their own windows, so no
+ * later week carries them (ADR-0005 §5).
  */
-async function storeClosed(
+async function storeSkipped(
   tx: Transaction,
-  {
-    householdId,
-    planId,
-    status,
-  }: { householdId: string; planId: string; status: 'away' | 'missed' },
-  list: readonly PlannedOccurrence[],
+  householdId: string,
+  planId: string,
+  skipped: readonly PlannedOccurrence[],
 ) {
-  if (list.length === 0) return;
-  const rows = list.map(({ task, date, window }) => ({
+  if (skipped.length === 0) return;
+  const rows = skipped.map(({ task, date, window }) => ({
     householdId,
     taskId: task,
     date: date.toString(),
     windowStart: new Date(window.start.epochMilliseconds),
     windowEnd: new Date(window.end.epochMilliseconds),
-    status,
+    status: 'away' as const,
     closedByPlan: planId,
   }));
   // One a closed plan holds already, done ahead, say, stays as it is.
   await tx.insert(occurrences).values(rows).onConflictDoNothing();
 }
 
-/** Removes the open occurrences no plan holds: those only a replaced draft had. */
+/** Removes the open occurrences no plan holds or closes: those only a replaced draft had. */
 export async function removeUnplanned(tx: Transaction) {
-  await tx.delete(occurrences).where(and(eq(occurrences.status, 'open'), inNoPlan(tx)));
+  await tx
+    .delete(occurrences)
+    .where(
+      and(
+        eq(occurrences.status, 'open'),
+        isNull(occurrences.closedByPlan),
+        notExists(
+          tx
+            .select({ id: assignments.id })
+            .from(assignments)
+            .where(eq(assignments.occurrenceId, occurrences.id)),
+        ),
+      ),
+    );
 }
-
-const inNoPlan = (tx: Transaction) =>
-  notExists(
-    tx
-      .select({ id: assignments.id })
-      .from(assignments)
-      .where(eq(assignments.occurrenceId, occurrences.id)),
-  );
 
 /** A task as planning sees it, with its schedule if it has one. */
 interface HouseholdTask {
@@ -596,8 +593,8 @@ function clocksFrom(household: readonly HouseholdTask[]) {
 /**
  * The occurrences of earlier plan weeks that matter to this one: those still open, which go back
  * into its pool with their own windows (ADR-0002 §2), unless their task was removed (ADR-0001 §1,
- * clarification), and the floating ones placed already, by id (ADR-0004 §4). Those of more than a
- * year before the last planned week ended no longer float. With them, the day after that week.
+ * clarification), and the floating ones placed or closed already, by id (ADR-0004 §4). Those of more
+ * than a year before the last planned week ended no longer float. With them, the day after that week.
  */
 async function earlierOccurrences(tx: Transaction, week: PlanWeek, timeZone: string) {
   const [last] = await tx
@@ -631,7 +628,7 @@ async function earlierOccurrences(tx: Transaction, week: PlanWeek, timeZone: str
     .from(occurrences)
     .where(
       and(
-        inEarlierPlans,
+        or(inEarlierPlans, inArray(occurrences.status, ['done', 'missed'])),
         gte(occurrences.date, (plannedUntil ?? week.start).subtract({ years: 1 }).toString()),
       ),
     );
