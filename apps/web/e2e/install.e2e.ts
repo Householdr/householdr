@@ -33,6 +33,14 @@ test('the app has what installing it needs, signed out', async ({
     expect(icon.headers()['content-type'], src).toBe('image/png');
     expect(sizeOf(await icon.body()), src).toBe(sizes);
   }
-  const favicon = await request.get('/icon.svg');
-  expect(favicon.headers()['content-type']).toBe('image/svg+xml');
+
+  // The browser's tab takes the one it can show. SvelteKit makes their addresses whole.
+  for (const [src, type] of [
+    ['/favicon.svg', 'image/svg+xml'],
+    ['/favicon.ico', /^image\/(x-icon|vnd\.microsoft\.icon)$/],
+    ['/favicon-96x96.png', 'image/png'],
+  ] as const) {
+    await expect(page.locator(`link[rel="icon"][href$="${src}"]`)).toHaveCount(1);
+    expect((await request.get(src)).headers()['content-type'], src).toMatch(type);
+  }
 });

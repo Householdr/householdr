@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Card from '#lib/components/Card.svelte';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { Label } from '#lib/components/ui/label/index.js';
@@ -29,7 +30,7 @@
   });
 </script>
 
-<section aria-labelledby="culture-title" class="flex flex-col gap-4">
+<Card as="section" aria-labelledby="culture-title">
   <h2 id="culture-title" class="text-lg font-semibold">{m['language.title']()}</h2>
   {#if refused}
     <ErrorSummary
@@ -38,7 +39,7 @@
     />
     {#if refused.now}
       <!-- What it is now, to compare with what is still in the form (ADR-0019 §5). -->
-      <p class="rounded-lg border p-4 wrap-break-word">{choice.said(refused.now)}</p>
+      <p class="rounded-lg bg-muted p-4 wrap-break-word">{choice.said(refused.now)}</p>
     {/if}
   {/if}
   <p role="status" class="empty:hidden">{saved ? m['account.language-saved']() : ''}</p>
@@ -50,7 +51,6 @@
       <NativeSelect
         id="language"
         name="language"
-        class="w-full"
         required
         value={shown.language}
         aria-describedby="language-cookie"
@@ -69,7 +69,6 @@
       <NativeSelect
         id="country"
         name="country"
-        class="w-full"
         required
         value={shown.country}
         aria-describedby="country-hint"
@@ -84,4 +83,4 @@
     </div>
     <Button type="submit">{m['account.save-language']()}</Button>
   </form>
-</section>
+</Card>

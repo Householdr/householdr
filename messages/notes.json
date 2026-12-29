@@ -42,8 +42,8 @@
     "note": "Button that signs in with a passkey, shown first where the browser supports passkeys (ADR-0011 §6).",
     "needsReview": ["nl"]
   },
-  "sign-in.or-password": {
-    "note": "Leads from the passkey button to the e-mail and password form below it.",
+  "sign-in.or-email": {
+    "note": "Between the passkey button and the e-mail field on the sign-in page; the password comes at the next step.",
     "needsReview": ["nl"]
   },
   "sign-in.passkey-failed": {
@@ -3058,6 +3058,22 @@
     "note": "A notification for the member a swap was offered to, once it no longer applies (ADR-0019 §6; ADR-0014 §2, clarification). {member} is the member who offered it, as the household sees them, or “A former member” (ADR-0012 §6). {give} is the task offered. It never says why. A link to the plan, where it no longer shows.",
     "needsReview": ["nl"]
   },
+  "notifications.swap-hand-off-to": {
+    "note": "As notifications.swap-hand-off, for a parent or guardian, or a head, when the swap is offered to a member without an account, whom they answer for (ADR-0047 §2). {to} is that member, as the household sees them, or “A former member”.",
+    "needsReview": ["nl"]
+  },
+  "notifications.swap-trade-to": {
+    "note": "As notifications.swap-trade, for a parent or guardian, or a head, when the swap is offered to a member without an account, whom they answer for (ADR-0047 §2). {to} is that member, as the household sees them, or “A former member”. {take} is a task of {to}.",
+    "needsReview": ["nl"]
+  },
+  "notifications.swap-proposed-answered-to": {
+    "note": "As notifications.swap-hand-off-to and notifications.swap-trade-to, once the offer was accepted or declined, by the reader or someone else who may (ADR-0047 §2). Never by whom, nor what they answered.",
+    "needsReview": ["nl"]
+  },
+  "notifications.swap-proposed-void-to": {
+    "note": "As notifications.swap-proposed-void, for a parent or guardian, or a head, when the swap is offered to a member without an account, whom they answer for (ADR-0047 §2). {to} is that member, as the household sees them, or “A former member”.",
+    "needsReview": ["nl"]
+  },
   "notifications.swap-accepted": {
     "note": "A notification for the member who offered a swap: the other accepted it, so the tasks moved (ADR-0014 §2, clarification). {member} is the member who answered, as the household sees them, or “A former member”. {give} is the task offered. A link to the plan.",
     "needsReview": ["nl"]
@@ -3094,8 +3110,56 @@
     "note": "A notification in the member's list, once a day (ADR-0014 §2, clarification): how many tasks they had to do that day, as it came. The day it came is shown next to it, so it doesn't say “today”. A link to the plan.",
     "needsReview": ["nl"]
   },
+  "notifications.daily-overview-by": {
+    "note": "As notifications.daily-overview, on a day with nothing for that day alone, but with tasks that can be done any day until one last day, which is included. {day} is a weekday, such as “Sunday”, a weekday and a date if it is a week or more away, or notifications.end-of-today.",
+    "needsReview": ["nl"]
+  },
+  "notifications.daily-overview-first-by": {
+    "note": "The same, when the last days differ. {count} is two or more; {day} is a weekday, such as “Sunday”, a weekday and a date if it is a week or more away, or notifications.end-of-today.",
+    "needsReview": ["nl"]
+  },
+  "notifications.daily-overview-and-by": {
+    "note": "As notifications.daily-overview, with both: {count} tasks for that day, which {that} says, and {later} others that can be done any day until {day}, which is included. {day} is a weekday, such as “Sunday”, a weekday and a date if it is a week or more away, or notifications.end-of-today.",
+    "needsReview": ["nl"]
+  },
+  "notifications.daily-overview-and-first-by": {
+    "note": "The same, when the last days of those others differ. {later} is two or more; {day} is a weekday, such as “Sunday”, a weekday and a date if it is a week or more away, or notifications.end-of-today.",
+    "needsReview": ["nl"]
+  },
+  "notifications.today": {
+    "note": "{that} in notifications.daily-overview-and-by and notifications.daily-overview-and-first-by, while the overview is today’s (ADR-0046).",
+    "needsReview": ["nl"]
+  },
+  "notifications.that-day": {
+    "note": "As notifications.today, once that day is over: the list shows the date next to it.",
+    "needsReview": ["nl"]
+  },
+  "notifications.end-of-today": {
+    "note": "{day} in the notifications.daily-overview messages that say by when, on the last day itself: a weekday could be read as a week from now. It follows “by” (“uiterlijk”).",
+    "needsReview": ["nl"]
+  },
+  "notifications.end-of-that-day": {
+    "note": "As notifications.end-of-today, in the list once that day is over.",
+    "needsReview": ["nl"]
+  },
   "notifications.daily-overview-today": {
     "note": "The same, as a push, whose title is the household's name, and as a line of the morning e-mail. It can show on a lock screen, so it names no task.",
+    "needsReview": ["nl"]
+  },
+  "notifications.daily-overview-today-by": {
+    "note": "As notifications.daily-overview-today, on a day with nothing for that day alone, but with tasks that can be done any day until one last day, which is included. {day} is a weekday, such as “Sunday”, a weekday and a date if it is a week or more away, or notifications.end-of-today.",
+    "needsReview": ["nl"]
+  },
+  "notifications.daily-overview-today-first-by": {
+    "note": "The same, when the last days differ. {count} is two or more; {day} is a weekday, such as “Sunday”, a weekday and a date if it is a week or more away, or notifications.end-of-today.",
+    "needsReview": ["nl"]
+  },
+  "notifications.daily-overview-today-and-by": {
+    "note": "As notifications.daily-overview-today, with both: {count} tasks for today and {later} others that can be done any day until {day}, which is included. {day} is a weekday, such as “Sunday”, a weekday and a date if it is a week or more away, or notifications.end-of-today.",
+    "needsReview": ["nl"]
+  },
+  "notifications.daily-overview-today-and-first-by": {
+    "note": "The same, when the last days of those others differ. {later} is two or more; {day} is a weekday, such as “Sunday”, a weekday and a date if it is a week or more away, or notifications.end-of-today.",
     "needsReview": ["nl"]
   },
   "notifications.reminder-gone": {
@@ -3180,6 +3244,10 @@
   },
   "email.same-day.plan": {
     "note": "Link in the e-mail sent at once to the household's plan, where a swap is answered too (ADR-0014 §5, clarification).",
+    "needsReview": ["nl"]
+  },
+  "email.link-in-words": {
+    "note": "In an e-mail with a button that nobody can turn off: under the button, above its address written out, for whoever can't use it (ADR-0014 §6).",
     "needsReview": ["nl"]
   },
   "email.summary.intro": {
@@ -5632,6 +5700,50 @@
   },
   "catalogue.none-fit": {
     "note": "Shown instead of the list when the household can still add chores from the catalogue, but none that suit the answers about the home.",
+    "needsReview": ["nl"]
+  },
+  "catalogue.search": {
+    "note": "Label of the search field above the catalogue's tasks. It finds words in a task's name, description or area.",
+    "needsReview": ["nl"]
+  },
+  "catalogue.search-submit": {
+    "note": "Button next to that field.",
+    "needsReview": ["nl"]
+  },
+  "catalogue.all": {
+    "note": "Under the search field while nothing is typed: how many tasks the catalogue lists.",
+    "needsReview": ["nl"]
+  },
+  "catalogue.matches": {
+    "note": "There instead, and read out, while something is typed. {search} is what was typed.",
+    "needsReview": ["nl"]
+  },
+  "catalogue.no-match": {
+    "note": "There instead when nothing matches. {search} is what was typed.",
+    "needsReview": ["nl"]
+  },
+  "catalogue.own": {
+    "note": "Link under that, to the form for a new task on the page with the household's tasks.",
+    "needsReview": ["nl"]
+  },
+  "catalogue.own-first": {
+    "note": "Above that link, while tasks are ticked.",
+    "needsReview": ["nl"]
+  },
+  "catalogue.column-add": {
+    "note": "Heading of the column of the catalogue's table with the checkboxes: which tasks to add.",
+    "needsReview": ["nl"]
+  },
+  "catalogue.column-task": {
+    "note": "Heading of the column of the catalogue's table with each task's name and description.",
+    "needsReview": ["nl"]
+  },
+  "catalogue.ticked": {
+    "note": "Above the button that adds the ticked tasks.",
+    "needsReview": ["nl"]
+  },
+  "catalogue.ticked-hidden": {
+    "note": "After that, while the search hides tasks that are ticked.",
     "needsReview": ["nl"]
   },
   "calendar.page-title": {
@@ -8936,6 +9048,18 @@
   },
   "way-in.later": {
     "note": "When creating an account with a password was tried too often from one link.",
+    "needsReview": ["nl"]
+  },
+  "sign-in.continue": {
+    "note": "The button of the sign-in page's first step, after the e-mail address.",
+    "needsReview": ["nl"]
+  },
+  "sign-in.change": {
+    "note": "Button next to the e-mail address at the sign-in page's password step; goes back to the address. Screen readers get sign-in.change-email instead.",
+    "needsReview": ["nl"]
+  },
+  "sign-in.change-email": {
+    "note": "What screen readers say for sign-in.change. Keep the word of that button in it.",
     "needsReview": ["nl"]
   }
 }

@@ -21,11 +21,13 @@ import { actions, load } from './+page.server';
 
 type Test = Awaited<ReturnType<typeof testSignInContext>>;
 let test: Test;
-vi.mock('#lib/server/auth.js', () => ({ authContext: () => Promise.resolve(test.context) }));
+const authContext = vi.hoisted(() => vi.fn());
+vi.mock('#lib/server/auth.js', () => ({ authContext }));
 
 let queue: JobQueue;
 beforeAll(async () => {
   test = await testSignInContext();
+  authContext.mockResolvedValue(test.context);
   queue = await startTestQueue(test.context.db);
 });
 afterAll(async () => {
@@ -171,7 +173,7 @@ describe('the sign-in page (ADR-0010 §2)', () => {
     const { returned, set } = await submit({ email, password: 'not the password' });
     expect(isActionFailure(returned) && returned).toMatchObject({
       status: 400,
-      data: { email, error: 'incorrect' },
+      data: { step: 'password', email, error: 'incorrect' },
     });
     expect(JSON.stringify(returned)).not.toContain('not the password');
     expect(set).not.toHaveBeenCalled();
@@ -193,8 +195,31 @@ describe('the sign-in page (ADR-0010 §2)', () => {
     const { returned } = await submit({ email, password });
     expect(isActionFailure(returned) && returned).toMatchObject({
       status: 429,
-      data: { email, error: 'wait', seconds: 1 },
+      data: { step: 'password', email, error: 'wait', seconds: 1 },
     });
+  });
+});
+
+describe('the steps of the sign-in page (ADR-0048)', () => {
+  it('asks for the password next, the same with and without an account', async () => {
+    authContext.mockClear();
+    for (const email of [await newAccount(), 'nobody@example.org']) {
+      const { returned, set } = await submit({ email });
+      expect(returned).toEqual({ step: 'password', email });
+      expect(set).not.toHaveBeenCalled();
+    }
+    // Nothing is looked up, so the time it takes says nothing either (ADR-0010 §2).
+    expect(authContext).not.toHaveBeenCalled();
+  });
+
+  it('goes back to the e-mail address, with the one typed', async () => {
+    const { returned } = await submit({ email: 'robin@example.org', change: '' });
+    expect(returned).toEqual({ step: 'email', email: 'robin@example.org' });
+  });
+
+  it('stays at the e-mail address without one', async () => {
+    expect((await submit({ email: ' ' })).returned).toEqual({ step: 'email', email: ' ' });
+    expect((await submit({})).returned).toEqual({ step: 'email', email: '' });
   });
 });
 

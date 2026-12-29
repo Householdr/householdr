@@ -3,23 +3,23 @@
 | ADR | Title | Status |
 |---|---|---|
 | [0001](0001-domain-model-and-weekly-allocation.md) | Domain model and weekly allocation | Accepted, superseded in part by 0036, 0039 and 0040 |
-| [0002](0002-balance-ledger.md) | Balance ledger — deficits, credit and swaps | Accepted, superseded in part by 0036, 0039 and 0040 |
+| [0002](0002-balance-ledger.md) | Balance ledger — deficits, credit and swaps | Accepted, superseded in part by 0036, 0039, 0040 and 0047 |
 | [0003](0003-burden-estimation.md) | Burden estimation — global seed, implicit ratings and the comparison game | Accepted, superseded in part by 0034 and 0036 |
-| [0004](0004-recurrence-schedules.md) | Recurrence schedules | Accepted, superseded in part by 0038 and 0042 |
+| [0004](0004-recurrence-schedules.md) | Recurrence schedules | Accepted, superseded in part by 0038, 0042 and 0049 |
 | [0005](0005-membership-and-availability.md) | Membership and availability | Accepted, superseded in part by 0036 |
-| [0006](0006-plan-lifecycle-and-completion.md) | Plan lifecycle and completion | Accepted, superseded in part by 0036 |
-| [0007](0007-onboarding.md) | Onboarding a new household | Accepted, superseded in part by 0036 and 0039 |
+| [0006](0006-plan-lifecycle-and-completion.md) | Plan lifecycle and completion | Accepted, superseded in part by 0036 and 0049 |
+| [0007](0007-onboarding.md) | Onboarding a new household | Accepted, superseded in part by 0036, 0039 and 0049 |
 | [0008](0008-tech-stack.md) | Tech stack and engineering principles | Accepted, superseded in part by 0025 and 0045 |
 | [0009](0009-development-workflow-and-releases.md) | Development workflow, CI/CD and releases | Accepted, superseded in part by 0024 and 0027 |
-| [0010](0010-identity-invitations-and-childrens-accounts.md) | Identity, invitations and children's accounts | Accepted, superseded in part by 0028, 0029, 0030, 0033, 0035, 0037, 0039, 0043 and 0044 |
-| [0011](0011-accessibility-and-responsive-baseline.md) | Accessibility and responsive-first baseline | Accepted |
+| [0010](0010-identity-invitations-and-childrens-accounts.md) | Identity, invitations and children's accounts | Accepted, superseded in part by 0028, 0029, 0030, 0033, 0035, 0037, 0039, 0043, 0044, 0047, 0048 and 0049 |
+| [0011](0011-accessibility-and-responsive-baseline.md) | Accessibility and responsive-first baseline | Accepted, superseded in part by 0049 |
 | [0012](0012-privacy-and-data-protection.md) | Privacy and data protection | Accepted, superseded in part by 0029, 0030, 0033, 0034, 0035 and 0039 |
 | [0013](0013-monetisation.md) | Monetisation (public copy; billing operations private) | Draft |
-| [0014](0014-notifications-and-reminders.md) | Notifications and reminders | Accepted, superseded in part by 0032, 0035, 0036 and 0043 |
+| [0014](0014-notifications-and-reminders.md) | Notifications and reminders | Accepted, superseded in part by 0032, 0035, 0036, 0043, 0046 and 0047 |
 | [0015](0015-feature-flags-and-experiments.md) | Feature flags, segments and experiments (public copy; how our Flipt runs is private) | Accepted, superseded in part by 0032 |
 | [0016](0016-localisation.md) | Localisation | Accepted, superseded in part by 0032 |
 | [0017](0017-security-baseline.md) | Security baseline | Accepted, superseded in part by 0025, 0031 and 0041 |
-| [0018](0018-household-safety.md) | Safety inside the household | Accepted, superseded in part by 0029, 0030, 0035, 0039 and 0043 |
+| [0018](0018-household-safety.md) | Safety inside the household | Accepted, superseded in part by 0029, 0030, 0035, 0039, 0043 and 0047 |
 | [0019](0019-live-updates-and-concurrent-edits.md) | Live updates and concurrent edits | Accepted |
 | 0020 | Hosting and operations | Private |
 | [0021](0021-self-hosted-edition.md) | A source-available, self-hostable core | Accepted, superseded in part by 0024 |
@@ -37,7 +37,7 @@
 | [0033](0033-ending-a-childs-managed-account.md) | Ending a child's managed account | Accepted, superseded in part by 0043 |
 | [0034](0034-no-household-average.md) | No household average of how hard tasks are | Accepted |
 | [0035](0035-members-are-told-when-their-household-closes.md) | Members are told when their household closes | Accepted |
-| [0036](0036-a-household-of-one.md) | A household of one | Accepted |
+| [0036](0036-a-household-of-one.md) | A household of one | Accepted, superseded in part by 0049 |
 | [0037](0037-a-weaker-way-in-never-opens-a-stronger-one.md) | A weaker way in never opens what a stronger one guards | Accepted |
 | [0038](0038-tasks-that-come-several-times-a-week.md) | Tasks that come several times a week belong to their days | Accepted |
 | [0039](0039-what-our-policies-promise.md) | What our policies promise, the product does | Accepted, superseded in part by 0036 |
@@ -47,6 +47,10 @@
 | [0043](0043-taking-an-account-over-takes-7-days.md) | Taking a child's account over takes 7 days | Accepted, superseded in part by 0044 |
 | [0044](0044-taking-an-account-over-takes-7-days-from-18-too.md) | Taking an account over takes 7 days from 18 too | Accepted |
 | [0045](0045-no-number-on-the-apps-icon.md) | No number on the app's icon | Accepted |
+| [0046](0046-the-daily-overview-tells-what-can-wait.md) | The daily overview tells what can wait | Accepted, superseded in part by 0049 |
+| [0047](0047-a-guardian-answers-a-swap-for-their-child.md) | A guardian answers a swap for their child | Accepted |
+| [0048](0048-the-look-of-the-app.md) | The look of the app | Accepted, superseded in part by 0049 |
+| [0049](0049-one-place-for-each-kind-of-link.md) | One place for each kind of link | Accepted |
 
 ## Planned
 

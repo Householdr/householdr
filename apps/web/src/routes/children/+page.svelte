@@ -1,5 +1,6 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
+  import Card from '#lib/components/Card.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { deviceName } from '#lib/device-name.js';
   import { enhance } from '#lib/enhance.js';
@@ -55,7 +56,7 @@
   <p role="status" class="empty:-mb-6">{children.statusOf() || children.statusOf('requests')}</p>
 
   {#each data.takingOver as { id, name, day, state } (id)}
-    <div class="flex flex-col gap-4 rounded-lg border p-4 wrap-anywhere">
+    <Card class="wrap-anywhere">
       <p id="taking-over-{id}">
         {state === 'checking'
           ? m['children.taking-over-checking']({ name })
@@ -76,7 +77,7 @@
             type="submit"
             variant="outline"
             aria-describedby="taking-over-{id} report-{id}"
-            class="h-auto min-h-11 self-start whitespace-normal"
+            class="self-start"
           >
             {m['children.report']()}
           </Button>
@@ -85,17 +86,17 @@
           </p>
         </form>
       {/if}
-    </div>
+    </Card>
   {/each}
 
   {#if data.flags['children-accounts']}
     {#if data.requests.length > 0}
-      <section aria-labelledby="requests" class="flex flex-col gap-4">
+      <Card as="section" aria-labelledby="requests">
         <h2 id="requests" class="text-lg font-semibold">
           {m['guardian-requests.title']()}
         </h2>
         <p>{m['guardian-requests.how']()}</p>
-        <ul class="flex flex-col divide-y rounded-lg border">
+        <ul class="rows">
           {#each data.requests as request (request.id)}
             {@const where = children.where(request)}
             <li class="flex flex-col gap-3 p-4">
@@ -168,7 +169,7 @@
             </li>
           {/each}
         </ul>
-      </section>
+      </Card>
     {/if}
 
     {#if data.children.length > 0}
@@ -202,7 +203,7 @@
     {/if}
 
     {#each data.children as child (child.id)}
-      <section aria-labelledby="child-{child.id}" class="flex flex-col gap-4">
+      <Card as="section" aria-labelledby="child-{child.id}">
         <h2 id="child-{child.id}" class="text-lg font-semibold wrap-anywhere">
           {child.name}
           <!-- In the heading, which names what is below it: it tells two children of one name apart. -->
@@ -222,10 +223,7 @@
         </p>
         <h3 id="devices-{child.id}" class="font-semibold">{m['security.devices']()}</h3>
         {#if child.devices.length > 0}
-          <ul
-            aria-labelledby="child-{child.id} devices-{child.id}"
-            class="flex flex-col divide-y rounded-lg border"
-          >
+          <ul aria-labelledby="child-{child.id} devices-{child.id}" class="rows">
             {#each child.devices as device (device.id)}
               {@render row(
                 child.id,
@@ -240,10 +238,7 @@
         {#if child.passkeys.length > 0}
           <h3 id="passkeys-{child.id}" class="font-semibold">{m['security.passkeys']()}</h3>
           <p>{m['children.passkeys-intro']()}</p>
-          <ul
-            aria-labelledby="child-{child.id} passkeys-{child.id}"
-            class="flex flex-col divide-y rounded-lg border"
-          >
+          <ul aria-labelledby="child-{child.id} passkeys-{child.id}" class="rows">
             {#each child.passkeys as passkey (passkey.id)}
               {@render row(
                 child.id,
@@ -294,7 +289,7 @@
             {m['stop-guarding.submit']()}
           </a>
         {/if}
-      </section>
+      </Card>
     {/each}
 
     <a

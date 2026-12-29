@@ -27,7 +27,7 @@
   </p>
 
   {#if data.households.length > 0}
-    <ul class="flex flex-col divide-y rounded-lg border">
+    <ul class="rows">
       {#each data.households as household (household.id)}
         <li class="flex flex-col gap-1 p-4">
           <a
@@ -54,7 +54,7 @@
     <!-- Its heads can restore a household for 14 days after it closed (ADR-0012 §6). -->
     <section aria-labelledby="closed-households" class="flex flex-col gap-2">
       <h2 id="closed-households" class="text-lg font-semibold">{m['home.closed-title']()}</h2>
-      <ul class="flex flex-col divide-y rounded-lg border">
+      <ul class="rows">
         {#each data.restorable as household (household.id)}
           <li class="flex flex-col gap-1 p-4">
             <a

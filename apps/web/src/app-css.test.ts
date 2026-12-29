@@ -90,9 +90,14 @@ const text: [string, string][] = [
   ['--primary-foreground', '--primary'],
   ['--secondary-foreground', '--secondary'],
   ['--muted-foreground', '--background'],
+  ['--muted-foreground', '--card'],
   ['--muted-foreground', '--muted'],
   ['--accent-foreground', '--accent'],
+  ['--link', '--background'],
+  ['--link', '--card'],
+  ['--link', '--muted'],
   ['--destructive', '--background'],
+  ['--destructive', '--card'],
 ];
 /**
  * Text on a tint of its own colour, as the destructive button is, at rest and hovered: the
@@ -102,15 +107,21 @@ const tinted: Record<'light' | 'dark', [string, string, number][]> = {
   light: [
     ['--destructive', '--background', 0.1],
     ['--destructive', '--background', 0.2],
+    ['--destructive', '--card', 0.1],
+    ['--destructive', '--card', 0.2],
   ],
   dark: [
     ['--destructive', '--background', 0.2],
     ['--destructive', '--background', 0.25],
+    ['--destructive', '--card', 0.2],
+    ['--destructive', '--card', 0.25],
   ],
 };
 const controls: [string, string][] = [
   ['--input', '--background'],
+  ['--input', '--card'],
   ['--ring', '--background'],
+  ['--ring', '--card'],
 ];
 
 describe('the design tokens (ADR-0011 §4)', () => {
@@ -145,6 +156,36 @@ describe('the design tokens (ADR-0011 §4)', () => {
     expect(css).toContain(
       "@media not print {\n  :root[data-theme='dark'] {\n    color-scheme: dark;\n  }\n}",
     );
+  });
+
+  it('give the browser’s own bar, and the plain error page, the page’s colours (ADR-0048 §1)', () => {
+    const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
+    const hex = (theme: Record<string, string>) =>
+      `#${linear(oklch(theme, '--background'))
+        .map((v) =>
+          Math.round(encoded(v) * 255)
+            .toString(16)
+            .padStart(2, '0'),
+        )
+        .join('')}`;
+    const bars = [...read('app.html').matchAll(/name="theme-color" content="(#\w+)"/g)];
+    expect(bars.map(([, colour]) => colour)).toEqual([hex(light), hex(dark)]);
+    expect(JSON.parse(read('../static/manifest.webmanifest'))).toMatchObject({
+      background_color: hex(light),
+      theme_color: hex(light),
+    });
+    const [ofLight = '', ofDark = ''] = read('../static/error.css').split('@media');
+    for (const [theme, rules] of [
+      [light, ofLight],
+      [dark, ofDark],
+    ] as const) {
+      for (const token of [
+        ...['--background', '--foreground', '--card', '--border'],
+        ...['--primary', '--primary-foreground', '--ring'],
+      ]) {
+        expect(rules).toContain(`${token}: ${theme[token] ?? ''};`);
+      }
+    }
   });
 
   it('reads each theme’s own tokens', () => {

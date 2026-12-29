@@ -8,6 +8,7 @@ import {
   signIn,
   signInToSecurity,
   test,
+  typeSignIn,
   withAuthenticator,
 } from './fixtures';
 import { forgetMail, mailTo, resetLink } from './mail';
@@ -64,8 +65,7 @@ async function signOut(page: Page) {
 /** The sign-in page's password step, which goes on to the code step for two-factor. */
 async function password(page: Page, { email, password }: { email: string; password: string }) {
   await page.goto('/sign-in');
-  await page.getByLabel('E-mail address').fill(email);
-  await page.getByLabel('Password').fill(password);
+  await typeSignIn(page, { email, password });
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL('/sign-in/two-factor');
 }
@@ -207,7 +207,8 @@ for (const javaScriptEnabled of [true, false]) {
       await page.getByLabel('Code from your authenticator app').fill(wrongCode(key));
       await page.getByRole('button', { name: 'Sign in', exact: true }).click();
       const summary = page.getByRole('region', { name: 'Signing in didn’t work' });
-      await expect(summary).toContainText('The code is incorrect.');
+      // Once, as the link to the field (UI-10).
+      await expect(summary.getByText('The code is incorrect.')).toHaveCount(1);
       await expect(summary).toBeFocused();
       if (!javaScriptEnabled) {
         await expect(page.getByLabel('Code from your authenticator app')).toHaveValue('');
@@ -264,8 +265,7 @@ for (const javaScriptEnabled of [true, false]) {
       const fromLink = async () => {
         await page.goto('/approve-device/ABCD-EFGH');
         await expect(page).toHaveURL('/sign-in?next=approve-device');
-        await page.getByLabel('E-mail address').fill(account.email);
-        await page.getByLabel('Password').fill(account.password);
+        await typeSignIn(page, account);
         await signInButton.click();
         await expect(page).toHaveURL('/sign-in/two-factor?next=approve-device');
       };

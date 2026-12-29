@@ -57,12 +57,7 @@
 {/if}
 
 {#if mayManage}
-  <form
-    method="POST"
-    action="?/unavailable"
-    use:enhance
-    class="flex flex-col gap-4 rounded-lg border p-4"
-  >
+  <form method="POST" action="?/unavailable" use:enhance class="flex flex-col gap-4 border-t pt-4">
     <fieldset class="flex min-w-0 flex-col gap-4">
       <legend class="mb-2 font-semibold">{m['availability.cant-legend']()}</legend>
       <p>{m['availability.cant-intro']()}</p>
@@ -70,6 +65,7 @@
       <div class="flex flex-col gap-2">
         <Label for="cant-last-day-{owner}">{m['availability.cant-last-day']()}</Label>
         <NativeSelect
+          class="w-fit!"
           id="cant-last-day-{owner}"
           name="lastDay"
           bind:ref={field}

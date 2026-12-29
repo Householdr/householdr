@@ -14,6 +14,7 @@ import {
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { deliverAccountEmail, written } from './account-emails';
 import { workQueues, type WorkerContext } from './index';
+import { linksIn, tracks } from './testing';
 
 // Account e-mails from the queue to the mailer (ADR-0014 §6, §7), on a real database (TEST-11).
 
@@ -80,11 +81,12 @@ describe('the password reset e-mail (ADR-0010 §8, ADR-0014 §6)', () => {
 
   it('has an HTML part with its language, its link escaped, and nothing that tracks', () => {
     const { html } = written(email);
-    expect(html).toContain('<html lang="en">');
+    expect(html).toContain('<html lang="en"');
+    expect(linksIn(html)).toContainEqual({ text: 'Choose a new password', link: email.link });
     expect(html).toContain(
-      '<a href="https://householdr.example.org/reset-password/a-token?x=1&amp;y=&lt;2&gt;">Choose a new password</a>',
+      '<a href="https://householdr.example.org/reset-password/a-token?x=1&amp;y=&lt;2&gt;"',
     );
-    expect(html).not.toMatch(/<img|<script|style=/);
+    expect(html).not.toMatch(tracks);
   });
 });
 
@@ -107,7 +109,7 @@ describe('the sign-up e-mail (ADR-0010 §1, ADR-0014 §6)', () => {
         'Wasn’t it you? Then ignore this e-mail: nothing is created without the link.',
       ].join('\n\n'),
     );
-    expect(html).toContain(`<a href="${link}">Confirm and continue</a>`);
+    expect(linksIn(html)).toContainEqual({ text: 'Confirm and continue', link });
   });
 });
 
@@ -151,7 +153,7 @@ describe('the e-mails to a child’s guardians (ADR-0014 §2, ADR-0018 §6)', ()
     expect(subject).toContain('child');
     expect(text).toContain(done);
     expect(text).toContain(next);
-    expect(html).toContain(`<a href="${link}">`);
+    expect(html).toContain(`<a href="${link}"`);
   });
 
   it('guardians-asked: says that their answer is needed, not what is asked, who asks or of whom', () => {
@@ -160,7 +162,7 @@ describe('the e-mails to a child’s guardians (ADR-0014 §2, ADR-0018 §6)', ()
     expect(text).toContain('There’s a request about your child');
     expect(text).toContain('within 7 days. Without your answer, nothing changes');
     expect(text).not.toMatch(/delet|birth|name/);
-    expect(html).toContain(`<a href="${link}">`);
+    expect(html).toContain(`<a href="${link}"`);
   });
 
   it('child-removed: says what happened, without a link', () => {
@@ -190,7 +192,7 @@ describe('the e-mails to a child’s guardians (ADR-0014 §2, ADR-0018 §6)', ()
     );
     expect(text).toContain('ask a head of the household to unlink the account');
     expect(text).toContain('tell whoever runs this Householdr right away');
-    expect(html).toContain(`<a href="${contact}">Report it</a>`);
+    expect(linksIn(html)).toContainEqual({ text: 'Report it', link: contact });
     expect(written({ kind: 'child-took-over', to }).html).not.toContain('<a ');
   });
 
@@ -218,7 +220,7 @@ describe('the e-mails to a child’s guardians (ADR-0014 §2, ADR-0018 §6)', ()
     expect(written({ ...news, guarded: false }).text).not.toContain(guardians);
     expect(subject).toBe('Your Householdr account becomes your own on 15 October 2026');
     expect(text).toContain(`Stop it:\n${link}`);
-    expect(html).toContain(`<a href="${contact}">`);
+    expect(html).toContain(`<a href="${contact}"`);
     expect(written(news).text).toContain('You can write to whoever runs this Householdr.');
   });
 
@@ -226,7 +228,7 @@ describe('the e-mails to a child’s guardians (ADR-0014 §2, ADR-0018 §6)', ()
     const contact = 'https://example.org/report';
     const { text, html } = written({ kind: 'take-over-ended', to }, contact);
     expect(text).toContain('it stays as it was');
-    expect(html).toContain(`<a href="${contact}">`);
+    expect(html).toContain(`<a href="${contact}"`);
   });
 
   it('take-over-checking: tells the new address how it goes on, and whom to write to (ADR-0043 §3)', () => {
@@ -311,8 +313,8 @@ describe('the e-mails to a child’s guardians (ADR-0014 §2, ADR-0018 §6)', ()
     const [theirs, inEnglish] = [await mailTo(dutch), await mailTo(english)];
     expect(theirs.to).toBe(dutch.email);
     expect(theirs.subject).toContain(subject);
-    expect(theirs.html).toContain('<html lang="nl">');
-    expect(inEnglish.html).toContain('<html lang="en">');
+    expect(theirs.html).toContain('<html lang="nl"');
+    expect(inEnglish.html).toContain('<html lang="en"');
     // Every sentence, not only the subject.
     expect(theirs.said).toHaveLength(inEnglish.said.length);
     expect(theirs.said.filter((line) => inEnglish.said.includes(line))).toEqual([]);
@@ -360,7 +362,7 @@ describe('the e-mails about a new address (ADR-0010 §1, §2, ADR-0014 §2)', ()
     expect(text).toContain(
       'Open it while you’re signed in to your Householdr account. It works once, within 30 minutes.',
     );
-    expect(html).toContain(`<a href="${link}">Use this address</a>`);
+    expect(linksIn(html)).toContainEqual({ text: 'Use this address', link });
   });
 
   it('tell the previous address, without the new one and with no link (ADR-0018 §1)', () => {
@@ -397,9 +399,8 @@ describe('the e-mails about a new address (ADR-0010 §1, §2, ADR-0014 §2)', ()
     const { text, html } = written(changed, contact);
     expect(text).toContain(`report it to whoever runs this Householdr`);
     expect(text).toContain(`Report it:\n${contact}`);
-    expect(html).toContain(
-      '<a href="mailto:abuse@example.org?subject=&lt;account&gt;">Report it</a>',
-    );
+    expect(linksIn(html)).toContainEqual({ text: 'Report it', link: contact });
+    expect(html).toContain('<a href="mailto:abuse@example.org?subject=&lt;account&gt;"');
   });
 
   it('link no contact in the other notices', () => {
@@ -513,7 +514,7 @@ describe('delivering an account e-mail (ADR-0014 §7, clarification)', () => {
     await deliverAccountEmail({ ...context, flags }, id);
     const [mail] = context.mailer.sent.splice(0);
     expect(mail?.subject).toBe(is.subject);
-    expect(mail?.html).toContain(`<html lang="${is.lang}">`);
+    expect(mail?.html).toContain(`<html lang="${is.lang}"`);
   });
 
   it.each([
@@ -667,7 +668,7 @@ describe('the e-mails that warn of a deletion (ADR-0012 §5)', () => {
     expect(text).toContain('Then sign in before 8 November 2028.');
     expect(text).toContain(`Sign in:\n${keep}`);
     expect(text).toContain('you don’t have to do anything');
-    expect(html).toContain(`<a href="${keep}">Sign in</a>`);
+    expect(linksIn(html)).toContainEqual({ text: 'Sign in', link: keep });
     expect(text).toContain('it then shows you as “Former member”');
     // A child stays (ADR-0010 §10).
     const ofChild = written({ ...email, child: true }).text;

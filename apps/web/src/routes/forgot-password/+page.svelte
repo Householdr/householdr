@@ -3,6 +3,7 @@
   import { page } from '$app/state';
   import { onTheWayBack } from '#lib/after-sign-in.js';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
+  import SmallLink from '#lib/components/SmallLink.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { Input } from '#lib/components/ui/input/index.js';
   import { Label } from '#lib/components/ui/label/index.js';
@@ -47,16 +48,11 @@
     <Button type="submit" class="mt-2 w-full">{m['forgot.submit']()}</Button>
   </form>
 
-  <a
-    href={onTheWayBack(resolve('/recovery-code'), page.url)}
-    class="flex min-h-11 items-center underline"
-  >
-    {m['forgot.use-code']()}
-  </a>
-  <a
-    href={onTheWayBack(resolve('/sign-in'), page.url)}
-    class="flex min-h-11 items-center underline"
-  >
-    {m['forgot.sign-in']()}
-  </a>
+  <div class="flex flex-wrap gap-x-4">
+    <SmallLink
+      href={onTheWayBack(resolve('/recovery-code'), page.url)}
+      text={m['forgot.use-code']()}
+    />
+    <SmallLink href={onTheWayBack(resolve('/sign-in'), page.url)} text={m['forgot.sign-in']()} />
+  </div>
 </main>

@@ -40,7 +40,6 @@
   } = $props();
   let toPassword = $state<HTMLElement | null>(null);
   let field = $state<HTMLElement | null>(null);
-  const quiet = 'self-start px-0 underline';
 </script>
 
 {#snippet passkey()}
@@ -74,7 +73,7 @@
     <Button
       type="button"
       variant="link"
-      class={quiet}
+      class="self-start px-0! underline"
       onclick={() => wayIn.choose('passkey', () => toPassword)}
     >
       {m['way-in.passkey-instead']()}
@@ -86,7 +85,7 @@
   <Button
     type="button"
     variant="link"
-    class={quiet}
+    class="self-start px-0! underline"
     bind:ref={toPassword}
     onclick={() => wayIn.choose('password', () => field)}
   >

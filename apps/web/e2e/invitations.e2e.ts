@@ -6,6 +6,7 @@ import {
   forceFlags,
   signIn,
   test,
+  typeSignIn,
   withAuthenticator,
 } from './fixtures';
 import { privacyUrl, termsUrl } from './global-setup';
@@ -80,8 +81,7 @@ for (const javaScriptEnabled of [true, false]) {
       ).toBeVisible();
       if (javaScriptEnabled) await expectAccessible(invitee, 'invitation, signed out');
       await invitee.getByRole('link', { name: 'Sign in' }).click();
-      await invitee.getByLabel('E-mail address').fill(sam.email);
-      await invitee.getByLabel('Password').fill(sam.password);
+      await typeSignIn(invitee, sam);
       await invitee.getByRole('button', { name: 'Sign in', exact: true }).click();
       await expect(invitee).toHaveURL('/invitation');
       if (javaScriptEnabled) await expectAccessible(invitee, 'invitation, signed in');
@@ -133,8 +133,7 @@ for (const javaScriptEnabled of [true, false]) {
       // Signing in with a password and a code leads back to the invitation too (ADR-0010 §5).
       await invitee.getByRole('link', { name: 'Already have an account? Sign in' }).click();
       await expect(invitee).toHaveURL('/sign-in?next=invitation');
-      await invitee.getByLabel('E-mail address').fill(sam.email);
-      await invitee.getByLabel('Password').fill(sam.password);
+      await typeSignIn(invitee, sam);
       await invitee.getByRole('button', { name: 'Sign in', exact: true }).click();
       await expect(invitee).toHaveURL('/sign-in/two-factor?next=invitation');
       await invitee.getByLabel('Code from your authenticator app').fill(await accounts.appCode());

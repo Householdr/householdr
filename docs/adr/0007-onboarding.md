@@ -3,7 +3,10 @@
 - **Status:** Accepted; in §2, that whoever adds a child consents to the child using the service is
   superseded by [ADR-0039](0039-what-our-policies-promise.md) §2; in §2, §3 and §4, for a household
   of one, step 6, the draft of Start now and the first round are superseded by
-  [ADR-0036](0036-a-household-of-one.md) §2 and §3
+  [ADR-0036](0036-a-household-of-one.md) §2 and §3; in §4 and §5 (clarifications of 2026-12-23), that
+  the comparison round of a child without an account and the walkthrough are reached from the
+  household's page is superseded by [ADR-0049](0049-one-place-for-each-kind-of-link.md) §6
+  (2026-12-29)
 - **Date:** 2026-10-03
 - **Deciders:** Jens
 - **Related:** [ADR-0001](0001-domain-model-and-weekly-allocation.md), [ADR-0002](0002-balance-ledger.md),
@@ -145,6 +148,11 @@ The target is a first plan in **under five minutes** when the head accepts the d
 > household has a copy of, such as cleaning a second bathroom, is a custom task, which starts at
 > the neutral burden rather than the template's seed ([ADR-0003](0003-burden-estimation.md) §2).
 
+> **Clarification (2026-12-29):** the catalogue is a **table**, by area, that can be **searched** by a
+> task's name, description or area, in the reader's language. What the search hides stays as it was
+> ticked and filled in, and is added with the rest: the page says so. When nothing matches, it leads
+> to where a head makes a custom task. What was searched for isn't stored.
+
 ### 3. Starting now: the partial first week
 
 Week start may be days away. At step 7 the head chooses:
@@ -226,6 +234,11 @@ Children get a simpler version of the same story.
 > account was made for a new household or through an invitation, and leads on to the household. After
 > that it stays reachable from the household's page. Nothing is stored about who has seen it. The
 > point on iPhones and iPads shows only where the instance offers push notifications.
+
+> **Clarification (2026-12-29):** each point is a section that opens, so the page is short: the first is
+> open, and the others show their title. A link can lead into a section, and on paper all of them are
+> open. The link to the privacy policy is never folded away
+> ([ADR-0012](0012-privacy-and-data-protection.md) §9).
 
 ### 6. The template catalogue
 

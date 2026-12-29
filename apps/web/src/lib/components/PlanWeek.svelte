@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { SubmitFunction } from '$app/forms';
   import AlsoDone from '#lib/components/AlsoDone.svelte';
+  import Card from '#lib/components/Card.svelte';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import PlanItem from '#lib/components/PlanItem.svelte';
   import PlanMember from '#lib/components/PlanMember.svelte';
@@ -80,7 +81,7 @@
   {/key}
 
   {#if week.draft}
-    <div class="flex flex-col gap-2 rounded-lg border p-4">
+    <Card class="gap-2">
       <p>{week.draft}</p>
       <!-- Its place is there from the start, so that nothing below it moves under a pointer;
            not where it never comes, without JavaScript, as far as the browser says so. -->
@@ -92,7 +93,7 @@
       >
         {m['plan.drag']({ move: m['plan.move']() })}
       </p>
-    </div>
+    </Card>
   {/if}
 
   <!-- A new summary for every attempt, so it takes the focus again. -->
@@ -106,18 +107,15 @@
   {/key}
 
   {#if week.redraft}
-    <form
-      method="POST"
-      action="?/redraft"
-      use:enhance={publish}
-      class="flex flex-col gap-3 rounded-lg border p-4"
-    >
-      <p id="{week.id}-joined" class="wrap-break-word">{week.redraft.said}</p>
-      <input type="hidden" name="week" value={week.redraft.week} />
-      <Button type="submit" variant="outline" class="w-full" aria-describedby="{week.id}-joined">
-        {alone ? m['plan.replan']() : m['plan.redraft']()}
-      </Button>
-    </form>
+    <Card>
+      <form method="POST" action="?/redraft" use:enhance={publish} class="flex flex-col gap-3">
+        <p id="{week.id}-joined" class="wrap-break-word">{week.redraft.said}</p>
+        <input type="hidden" name="week" value={week.redraft.week} />
+        <Button type="submit" variant="outline" class="w-full" aria-describedby="{week.id}-joined">
+          {alone ? m['plan.replan']() : m['plan.redraft']()}
+        </Button>
+      </form>
+    </Card>
   {/if}
 
   {#if week.publish}
@@ -150,11 +148,13 @@
         {#if week.unassigned.some(({ check }) => check?.action === 'complete')}
           <p>{m['plan.unassigned-done']({ done: m['plan.done-button']() })}</p>
         {/if}
-        <ul aria-labelledby="{week.id}-unassigned" class="flex flex-col divide-y rounded-lg border">
-          {#each week.unassigned as item (item.id)}
-            <PlanItem {item} {submit} {takeBack} {skipFeedback} handle={handleOf(item)} />
-          {/each}
-        </ul>
+        <Card>
+          <ul aria-labelledby="{week.id}-unassigned" class="rows">
+            {#each week.unassigned as item (item.id)}
+              <PlanItem {item} {submit} {takeBack} {skipFeedback} handle={handleOf(item)} />
+            {/each}
+          </ul>
+        </Card>
       </section>
     {/if}
     {@render lists(week.members.filter(({ yours }) => yours))}
@@ -178,7 +178,7 @@
       {@attach dragging?.target(week.id, member.id)}
       aria-labelledby="{week.id}-{member.id}"
       class={[
-        'min-w-0 rounded-lg border',
+        'min-w-0 card',
         dragging?.takes(week.id, member.id) && [
           'outline-offset-4',
           dragging.isOver(week.id, member.id)

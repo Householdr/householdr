@@ -2,6 +2,7 @@
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import type { Attachment } from 'svelte/attachments';
+  import { Button } from '#lib/components/ui/button/index.js';
   import { m } from '#lib/paraglide/messages.js';
 
   // What a visitor sees instead of a page, by its status alone: nothing of the error itself
@@ -24,7 +25,5 @@
     {notFound ? m['error.not-found-title']() : m['error.failed-title']()}
   </h1>
   <p>{notFound ? m['error.not-found']() : m['error.failed']()}</p>
-  <a href={resolve('/')} class="flex min-h-11 items-center self-start underline underline-offset-4">
-    {m['error.start']()}
-  </a>
+  <Button href={resolve('/')} class="self-start">{m['error.start']()}</Button>
 </main>

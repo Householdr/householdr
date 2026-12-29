@@ -44,7 +44,7 @@
       <h2 id="order" class="text-lg font-semibold">{m['comparisons.order']()}</h2>
       {#if data.answered}
         <p class="text-sm text-muted-foreground">{m['comparisons.order-hint']()}</p>
-        <ol aria-labelledby="order" class="flex flex-col divide-y rounded-lg border">
+        <ol aria-labelledby="order" class="rows">
           {#each data.hardestFirst as task (task.id)}
             <li class="p-4 wrap-break-word">{task.name}</li>
           {/each}

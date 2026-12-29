@@ -42,7 +42,8 @@ beforeAll(async () => {
 });
 afterAll(() => test.close());
 
-const page = '<html lang="%paraglide.lang%" data-theme="%householdr.theme%"></html>';
+const page =
+  '<html lang="%paraglide.lang%" data-theme="%householdr.theme%"><meta media="%householdr.light%"><meta media="%householdr.dark%"></html>';
 
 /**
  * Runs `work` with the clock far on, given that day in UTC: later than today, the day the database
@@ -132,23 +133,30 @@ describe('the start of the server', () => {
 });
 
 describe('the theme of a page (ADR-0011 §3)', () => {
-  const themeOf = async (kept: string | undefined, on = true) => {
-    const locals = { flags: { 'choose-theme': on }, session: null };
+  const themeOf = async (kept: string | undefined) => {
+    const locals = { flags: {}, session: null };
     const cookies: Record<string, string> = kept ? { '__Host-householdr.theme': kept } : {};
     const response = await respond(localise, {}, locals, cookies);
-    return /data-theme="([^"]*)"/.exec(await response.text())?.[1];
+    const html = await response.text();
+    const bar = Array.from(html.matchAll(/media="([^"]*)"/g), ([, media]) => media);
+    return { theme: /data-theme="([^"]*)"/.exec(html)?.[1], bar };
   };
 
   it('is the one chosen on this browser, or the device’s own', async () => {
-    expect(await themeOf('dark')).toBe('dark');
-    expect(await themeOf('light')).toBe('light');
-    expect(await themeOf(undefined)).toBe('system');
+    expect((await themeOf('dark')).theme).toBe('dark');
+    expect((await themeOf('light')).theme).toBe('light');
+    expect((await themeOf(undefined)).theme).toBe('system');
     // Never what else a cookie says, which would be in the page (SEC-4).
-    expect(await themeOf('"><b>')).toBe('system');
+    expect((await themeOf('"><b>')).theme).toBe('system');
   });
 
-  it('is the device’s own while the flag is off (CODE-20)', async () => {
-    expect(await themeOf('dark', false)).toBe('system');
+  it('gives the browser’s own bar its colour, light before dark (ADR-0048 §1)', async () => {
+    expect((await themeOf('light')).bar).toEqual(['all', 'not all']);
+    expect((await themeOf('dark')).bar).toEqual(['not all', 'all']);
+    expect((await themeOf(undefined)).bar).toEqual([
+      '(prefers-color-scheme: light)',
+      '(prefers-color-scheme: dark)',
+    ]);
   });
 });
 
@@ -277,7 +285,6 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       'calendar-address': false,
       'access-keys': false,
       'choose-language': false,
-      'choose-theme': false,
       'push-notifications': true,
       'morning-email': true,
       reminders: true,
@@ -305,7 +312,6 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       'calendar-address': false,
       'access-keys': false,
       'choose-language': false,
-      'choose-theme': false,
       'push-notifications': true,
       'morning-email': true,
       reminders: false,

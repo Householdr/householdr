@@ -185,7 +185,7 @@
       type="submit"
       name={data.guarded ? 'ask' : undefined}
       value={data.guarded ? 'yes' : undefined}
-      class="h-auto min-h-11 w-full"
+      class="w-full"
     >
       <span class="min-w-0 whitespace-normal">
         {data.guarded ? m['guardian-requests.ask']() : m['profile.save']()}
@@ -206,7 +206,7 @@
     {#if form?.current}
       <ErrorSummary heading={m['settings.failed']()} message={m['profile.conflict']()} />
       <!-- The profile as it is now, to compare with what is still in the form (ADR-0019 §5). -->
-      <section aria-labelledby="current" class="flex flex-col gap-2 rounded-lg border p-4">
+      <section aria-labelledby="current" class="flex flex-col gap-2 rounded-lg bg-muted p-4">
         <h2 id="current" class="font-semibold">{m['profile.current']()}</h2>
         <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
           <dt>{m['household.name']()}</dt>

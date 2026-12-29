@@ -18,7 +18,7 @@
   aria-label={m['access-keys.notice']()}
   class="mx-auto w-full max-w-lg px-4 pt-4 has-[~main.max-w-sm]:max-w-sm"
 >
-  <div class="flex flex-col gap-2 rounded-lg border p-4 wrap-break-word">
+  <div class="flex flex-col gap-2 rounded-lg border bg-card p-4 wrap-break-word">
     {#each keys as key (key.id)}
       <p class="font-medium">
         {key.mayMark

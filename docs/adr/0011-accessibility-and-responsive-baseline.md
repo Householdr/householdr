@@ -1,6 +1,9 @@
 # ADR-0011: Accessibility and responsive-first baseline
 
-- **Status:** Accepted
+- **Status:** Accepted; in §2 (clarifications of 2026-12-26), that the menu is words only, on one line
+  and always at the bottom of a phone's screen, and that all of the reader's own tasks are open in the
+  plan, are superseded by [ADR-0049](0049-one-place-for-each-kind-of-link.md) §2 and §3
+  (2026-12-29)
 - **Date:** 2026-10-04
 - **Deciders:** Jens
 - **Related:** [ADR-0008](0008-tech-stack.md) §1, §5, §7 (principles, UI, web APIs),

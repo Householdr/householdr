@@ -74,6 +74,8 @@ const memberMatrix: Record<MemberAction, Record<ActorKind, string>> = {
   'comparison.play': { head: 'Y....Y', pendingHead: 'Y.....', adult: 'Y.....', child: 'Y.....' },
   // ADR-0002 §4–§5, clarification.
   'swaps.act': { head: 'Y..Y.Y', pendingHead: 'Y.....', adult: 'Y.....', child: 'Y.....' },
+  // ADR-0002 §5, ADR-0047 §1; a guardian's below.
+  'swaps.answer': { head: 'Y..Y.Y', pendingHead: 'Y.....', adult: 'Y.....', child: 'Y.....' },
   // "By anyone on their behalf" (ADR-0006 §4).
   'completion.log': { head: 'YYYYYY', pendingHead: 'YYYYYY', adult: 'YYYYYY', child: 'YYYYYY' },
 };
@@ -124,9 +126,20 @@ describe('can, as a guardian (ADR-0012 §3)', () => {
     expect(asGuardian(actors.adult, 'burdens.view')).toBe('Y.....');
   });
 
+  it('answers a swap offered to their own child without an account, with two factors (ADR-0047)', () => {
+    expect(asGuardian(actors.adult, 'swaps.answer')).toBe('Y....Y');
+    const oneFactor = member('me', 'adult', true, false);
+    for (const actor of [oneFactor, actors.pendingHead]) {
+      expect(asGuardian(actor, 'swaps.answer')).toBe('Y.....');
+    }
+    // Offering and withdrawing stay with heads.
+    expect(asGuardian(actors.adult, 'swaps.act')).toBe('Y.....');
+  });
+
   it('acts only with an account, as anyone', () => {
     const profile = member('me', 'adult', false, false);
     expect(asGuardian(profile, 'share.view')).toBe('......');
+    expect(asGuardian(member('me', 'adult', false, true), 'swaps.answer')).toBe('......');
   });
 });
 

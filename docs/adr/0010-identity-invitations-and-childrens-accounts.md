@@ -21,7 +21,14 @@
   [ADR-0039](0039-what-our-policies-promise.md) §2; in §7, for a child under 18, that taking
   the account over takes effect at once is superseded by
   [ADR-0043](0043-taking-an-account-over-takes-7-days.md), and from 18 by
-  [ADR-0044](0044-taking-an-account-over-takes-7-days-from-18-too.md)
+  [ADR-0044](0044-taking-an-account-over-takes-7-days-from-18-too.md); in §7, that only a head acts
+  for a profile without an account is superseded, for answering a swap, by
+  [ADR-0047](0047-a-guardian-answers-a-swap-for-their-child.md) §1; in §6 (clarification of
+  2026-12-25), that every page ends with a button to sign out is superseded by
+  [ADR-0048](0048-the-look-of-the-app.md) §2; in §3 (clarification of 2026-12-23), that a head is
+  proposed on the household's page, and in §7 (clarification of 2026-12-25), where a child finds who
+  is on the device, are superseded by [ADR-0049](0049-one-place-for-each-kind-of-link.md) §6 and
+  §8 (2026-12-29)
 - **Date:** 2026-10-04
 - **Deciders:** Jens
 - **Related:** [ADR-0001](0001-domain-model-and-weekly-allocation.md) (roles, children),

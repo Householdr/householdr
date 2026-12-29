@@ -18,6 +18,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { workQueues } from './index';
 import { deliverMorningEmail, morningEmail } from './morning-emails';
 import { templateName } from './template-names';
+import { linksIn, tracks } from './testing';
 
 // A member's morning e-mail, from the tick to the mailer (ADR-0014 §5–§7, clarifications), on a
 // real database and queue (TEST-11), behind its flag (CODE-20). Invented households and addresses
@@ -124,14 +125,15 @@ describe('morningEmail (ADR-0014 §5–§6, clarifications)', () => {
 
   it('has an accessible HTML part with a list, and nothing that tracks', () => {
     const { html } = morningEmail(prepared, 'h-1', origin);
-    expect(html).toContain('<html lang="en">');
-    expect(html).toContain(
-      '<ul><li>The draft plan for 12–18 October 2026 is ready for you to check.</li><li>Your plan for 12–18 October 2026 is published.</li></ul>',
+    expect(html).toContain('<html lang="en"');
+    expect(html).toMatch(
+      /<ul[^>]*><li[^>]*>The draft plan for 12–18 October 2026 is ready for you to check\.<\/li><li[^>]*>Your plan for 12–18 October 2026 is published\.<\/li><\/ul>/,
     );
-    expect(html).toContain(
-      `<a href="${origin}/households/h-1/notifications">See your notifications from this household</a>`,
-    );
-    expect(html).not.toMatch(/<img|<script|style=/);
+    expect(linksIn(html)).toContainEqual({
+      text: 'See your notifications from this household',
+      link: `${origin}/households/h-1/notifications`,
+    });
+    expect(html).not.toMatch(tracks);
   });
 
   it('writes the household’s name as plain text, cut to 50 characters (ADR-0017 §5)', () => {
@@ -163,17 +165,48 @@ describe('morningEmail (ADR-0014 §5–§6, clarifications)', () => {
     );
     expect(html).toContain('&lt;i&gt;Dishes&lt;/i&gt; &amp; pans');
     expect(html).not.toContain('<i>');
+    const toSam = { ...swap, member: 'Alex', to: long('<b>Sam</b>') };
+    const theirs = morningEmail({ ...prepared, notifications: [toSam] }, 'h-1', origin);
+    expect(theirs.text).toContain(`- Alex offers ${shown('<b>Sam</b>')}: `);
+    expect(theirs.html).not.toContain('<b>');
   });
 
   it('says how many tasks the day has, in the reader’s language (§2, clarification)', () => {
-    const line = (count: number, culture: string) => {
-      const notifications = [{ kind: 'daily.overview' as const, count }];
+    type Later = Extract<
+      PreparedEmail['notifications'][number],
+      { kind: 'daily.overview' }
+    >['later'];
+    const line = (count: number, culture: string, later: Later = null) => {
+      const notifications = [{ kind: 'daily.overview' as const, count, later }];
       const { text } = morningEmail({ ...prepared, notifications, culture }, 'h-1', origin);
       return text.split('\n').find((said) => said.startsWith('- '));
     };
     expect(line(1, 'en-BE')).toBe('- 1 task for you today.');
     expect(line(3, 'en-BE')).toBe('- 3 tasks for you today.');
     expect(line(3, 'nl-BE')).toBe('- Vandaag 3 taken voor jou.');
+    // What can wait, and by when (ADR-0046).
+    const by = Temporal.PlainDate.from('2026-10-18');
+    const one = { count: 1, by, all: true, said: 'weekday' as const };
+    const more = { ...one, count: 3 };
+    const differing = { ...more, all: false };
+    expect(line(2, 'en-BE', more)).toBe('- 2 for you today, 3 to do by Sunday.');
+    expect(line(2, 'nl-BE', more)).toBe('- Vandaag 2 voor jou, en nog 3 uiterlijk zondag.');
+    expect(line(0, 'en-BE', one)).toBe('- 1 task for you to do by Sunday.');
+    expect(line(0, 'nl-BE', one)).toBe('- 1 taak voor jou, uiterlijk zondag.');
+    expect(line(0, 'en-BE', differing)).toBe('- 3 tasks for you to do, the first by Sunday.');
+    expect(line(0, 'nl-BE', differing)).toBe('- 3 taken voor jou, de eerste uiterlijk zondag.');
+    expect(line(2, 'en-BE', differing)).toBe(
+      '- 2 for you today, 3 more to do, the first by Sunday.',
+    );
+    expect(line(2, 'nl-BE', differing)).toBe(
+      '- Vandaag 2 voor jou, en nog 3, de eerste uiterlijk zondag.',
+    );
+    // On the last day itself, a weekday could be read as a week from now.
+    const last = { ...more, said: 'today' as const };
+    expect(line(0, 'en-BE', last)).toBe('- 3 tasks for you to do by the end of today.');
+    expect(line(0, 'nl-BE', last)).toBe('- 3 taken voor jou, uiterlijk vandaag.');
+    // With its date, when it is a week away or more.
+    expect(line(0, 'en-BE', { ...more, said: 'date' })).toMatch(/by Sunday,? 18 October\.$/);
   });
 
   it('says a changed plan and a swap that no longer applies, cutting the task’s name', () => {
@@ -203,7 +236,7 @@ describe('morningEmail (ADR-0014 §5–§6, clarifications)', () => {
     expect(
       text.startsWith(`Your tasks at set times in Ash Lane:\n\n- ${line}\n\nNew for you`),
     ).toBe(true);
-    expect(html).toContain('<li>&lt;i&gt;Cook&lt;/i&gt;');
+    expect(html).toMatch(/<li[^>]*>&lt;i&gt;Cook&lt;\/i&gt;/);
     expect(html).not.toContain('<i>');
     // With nothing else new, it says nothing of it.
     const alone = { ...prepared, reminders: [cook], notifications: [] };
@@ -308,7 +341,7 @@ describe('morningEmail (ADR-0014 §5–§6, clarifications)', () => {
       `- Je aanbod van “${name}” geldt niet meer.`,
       '- Het profiel van een voormalig lid is gewijzigd.',
     ]);
-    expect(html).toContain('<html lang="nl">');
+    expect(html).toContain('<html lang="nl"');
   });
 
   it('names the day of a window within one day once, and both of one over two days', () => {

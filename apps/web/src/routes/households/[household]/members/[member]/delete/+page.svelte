@@ -77,7 +77,7 @@
   {#if data.asks}
     <AskGuardians asked={data.asked} confirm={data.confirm}>
       <form method="POST" use:enhance>
-        <Button type="submit" name="ask" value="yes" class="h-auto min-h-11 w-full">
+        <Button type="submit" name="ask" value="yes" class="w-full">
           <span class="min-w-0 whitespace-normal">{m['guardian-requests.ask']()}</span>
         </Button>
       </form>

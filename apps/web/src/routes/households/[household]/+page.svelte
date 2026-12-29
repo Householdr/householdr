@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { SubmitFunction } from '$app/forms';
   import { resolve } from '$app/paths';
+  import Card from '#lib/components/Card.svelte';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
   import InvitationLink from '#lib/components/InvitationLink.svelte';
@@ -126,7 +127,7 @@
   <!-- The last head named them head as they left: they take it on or decline it (ADR-0018 §2,
        clarification). -->
   {#if data.namedHead}
-    <section aria-labelledby="named-head" class="flex flex-col gap-4 rounded-lg border p-4">
+    <Card as="section" aria-labelledby="named-head">
       <h2 id="named-head" class="text-lg font-semibold">{m['household.named-head-title']()}</h2>
       <p>
         {data.namedHead.mayDecline ? m['household.named-head']() : m['household.named-head-only']()}
@@ -141,7 +142,7 @@
           </Button>
         {/if}
       </form>
-    </section>
+    </Card>
   {/if}
 
   <p role="status" class="wrap-break-word empty:hidden">{proposals.status}</p>
@@ -149,7 +150,7 @@
   <!-- A head asks them to become head too: they accept or decline (ADR-0010 §3, clarification). -->
   {#if data.askedAsHead}
     {@const asked = data.askedAsHead}
-    <section aria-labelledby="asked-as-head" class="flex flex-col gap-4 rounded-lg border p-4">
+    <Card as="section" aria-labelledby="asked-as-head">
       <h2 id="asked-as-head" class="text-lg font-semibold">{m['household.asked-title']()}</h2>
       <p class="wrap-break-word">{m['household.asked']({ name: asked.by })}</p>
       {#if asked.stepsDown}
@@ -185,13 +186,13 @@
           {m['household.decline-head']()}
         </Button>
       </form>
-    </section>
+    </Card>
   {/if}
 
   <!-- A head started deleting the household: the others confirm it, or any of them cancels it
        (ADR-0012 §6, clarification). -->
   {#if data.deletion}
-    <section aria-labelledby="deletion" class="flex flex-col gap-2 rounded-lg border p-4">
+    <Card as="section" aria-labelledby="deletion">
       <h2 id="deletion" class="text-lg font-semibold">{m['household.deletion-title']()}</h2>
       <p>
         {data.deletion.agreed ? m['household.deletion-agreed']() : m['household.deletion-asked']()}
@@ -204,15 +205,15 @@
           {m['household.deletion-link']()}
         </a>
       {/if}
-    </section>
+    </Card>
   {/if}
 
   <!-- Head powers wait for two factors on every way in (ADR-0037 §1), and for 7 days after a recovery
        with a code (ADR-0030 §2). -->
   {#if data.needsTwoFactors && data.waitDays}
-    <p class="rounded-lg border p-4">{m['recovery-wait.head']({ count: data.waitDays })}</p>
+    <Card><p>{m['recovery-wait.head']({ count: data.waitDays })}</p></Card>
   {:else if data.needsTwoFactors}
-    <section aria-labelledby="two-factors" class="flex flex-col gap-2 rounded-lg border p-4">
+    <Card as="section" aria-labelledby="two-factors">
       <h2 id="two-factors" class="text-lg font-semibold">{m['household.two-factors-title']()}</h2>
       <p>
         {data.twoFactorOffered
@@ -227,12 +228,12 @@
           {m['household.two-factors-link']()}
         </a>
       {/if}
-    </section>
+    </Card>
   {/if}
 
   <!-- Their first round of the comparison game, until they finish or skip it (ADR-0007 §4). -->
   {#if data.firstRound}
-    <section aria-labelledby="first-round" class="flex flex-col gap-4 rounded-lg border p-4">
+    <Card as="section" aria-labelledby="first-round">
       <h2 id="first-round" class="text-lg font-semibold">{m['comparisons.title']()}</h2>
       <p>{m['first-round.offer']()}</p>
       <Button href={resolve('/households/[household]/comparisons/first', params)} class="w-full">
@@ -245,12 +246,12 @@
       >
         <Button type="submit" variant="outline" class="w-full">{m['first-round.skip']()}</Button>
       </form>
-    </section>
+    </Card>
   {/if}
 
   <!-- Step 2 of setting up is this page's members; from a later one, the way back to it. -->
   {#if data.setup}
-    <section aria-labelledby="setup" class="flex flex-col gap-4 rounded-lg border p-4">
+    <Card as="section" aria-labelledby="setup">
       <h2 id="setup" class="text-lg font-semibold">{m['setup.title']()}</h2>
       {#if data.setup.next === 2}
         <SetupStep step={2} tasks={data.setup.tasks} household={params.household} />
@@ -266,12 +267,12 @@
           {m['setup.resume']()}
         </Button>
       {/if}
-    </section>
+    </Card>
   {/if}
 
   <!-- Step 4 of setting up, for heads, until the household has started (ADR-0007 §2). -->
   {#if data.mayStart}
-    <section aria-labelledby="choose-tasks" class="flex flex-col gap-4 rounded-lg border p-4">
+    <Card as="section" aria-labelledby="choose-tasks">
       <h2 id="choose-tasks" class="text-lg font-semibold">{m['household.tasks-title']()}</h2>
       <p>{data.alone ? m['household.tasks-intro-alone']() : m['household.tasks-intro']()}</p>
       <Button
@@ -281,27 +282,27 @@
       >
         {m['household.tasks-link']()}
       </Button>
-    </section>
+    </Card>
   {/if}
 
   <!-- The last step of setting up, for heads, once there is a task and until the household has
        started (ADR-0007 §2, clarification). -->
   {#if data.mayStart && data.hasTasks}
-    <section aria-labelledby="start" class="flex flex-col gap-4 rounded-lg border p-4">
+    <Card as="section" aria-labelledby="start">
       <h2 id="start" class="text-lg font-semibold">{m['household.start-title']()}</h2>
       <p>{data.alone ? m['household.start-intro-alone']() : m['household.start-intro']()}</p>
       <Button href={resolve('/households/[household]/start', params)} class="w-full">
         {m['household.start']()}
       </Button>
-    </section>
+    </Card>
   {/if}
 
-  <section aria-labelledby="members" class="flex flex-col gap-4">
+  <Card as="section" aria-labelledby="members">
     <h2 id="members" class="text-lg font-semibold">
       {m['household.members']()}
     </h2>
     <p role="status" class="wrap-break-word empty:hidden">{invitationStatus}</p>
-    <ul aria-labelledby="members" class="flex flex-col divide-y rounded-lg border">
+    <ul aria-labelledby="members" class="rows">
       {#each data.members as member (member.id)}
         <li class="flex flex-col gap-3 p-4">
           <div class="flex flex-col gap-1">
@@ -434,13 +435,13 @@
         </li>
       {/each}
     </ul>
-  </section>
+  </Card>
 
   <!-- Alone, former members are here, as there is no balances page (ADR-0036 §2). -->
   {#if data.former.length > 0}
-    <section aria-labelledby="former" class="flex flex-col gap-4">
+    <Card as="section" aria-labelledby="former">
       <h2 id="former" class="text-lg font-semibold">{m['balances.former-members']()}</h2>
-      <ul aria-labelledby="former" class="flex flex-col divide-y rounded-lg border">
+      <ul aria-labelledby="former" class="rows">
         <!-- One without a name has no id either. -->
         {#each data.former as member, place (member.id ?? place)}
           <li class="flex flex-col gap-1 p-4">
@@ -461,11 +462,11 @@
           </li>
         {/each}
       </ul>
-    </section>
+    </Card>
   {/if}
 
   {#if data.mayAddMembers}
-    <section aria-labelledby="add-adult" class="flex flex-col gap-4">
+    <Card as="section" aria-labelledby="add-adult">
       <h2 id="add-adult" class="text-lg font-semibold">{m['household.add-adult']()}</h2>
       <p>{m['household.add-adult-intro']()}</p>
 
@@ -502,9 +503,9 @@
         </div>
         <Button type="submit" class="w-full">{m['household.add']()}</Button>
       </form>
-    </section>
+    </Card>
 
-    <section aria-labelledby="add-child" class="flex flex-col gap-4">
+    <Card as="section" aria-labelledby="add-child">
       <h2 id="add-child" class="text-lg font-semibold">{m['household.add-child']()}</h2>
       <!-- Only someone with parental responsibility adds a child (ADR-0007 §2, ADR-0039 §2). -->
       <p>{m['household.add-child-intro']()}</p>
@@ -573,10 +574,10 @@
         </div>
         <Button type="submit" class="w-full">{m['household.add']()}</Button>
       </form>
-    </section>
+    </Card>
   {/if}
 
-  <nav aria-label={m['household.more']()} class="flex flex-wrap gap-x-6 gap-y-2">
+  <Card as="nav" aria-label={m['household.more']()} class="flex-row flex-wrap gap-x-6 gap-y-2">
     <!-- In the menu, on the pages that have one. -->
     {#if !data.menu}
       <a
@@ -710,5 +711,5 @@
         {m['household.leave']()}
       </a>
     {/if}
-  </nav>
+  </Card>
 </main>

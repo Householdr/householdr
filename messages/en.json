@@ -11,7 +11,7 @@
   "sign-in.title": "Sign in to Householdr",
   "sign-in.about": "Householdr divides household chores fairly among the members of a household, week by week.",
   "sign-in.passkey": "Sign in with a passkey",
-  "sign-in.or-password": "Or with your e-mail address and password:",
+  "sign-in.or-email": "Or with your e-mail address:",
   "sign-in.passkey-failed": "Signing in with a passkey didn’t work. Try again, or use your password.",
   "sign-in.passkey-refused": "This passkey didn’t sign you in. An older passkey on your device may no longer work. Try again and choose another one, or use your password.",
   "sign-in.email": "E-mail address",
@@ -1090,6 +1090,10 @@
   "notifications.swap-hand-off": "{member} offers you {give}, for nothing in return.",
   "notifications.swap-trade": "{member} offers you {give}, for your {take}.",
   "notifications.swap-proposed-void": "{member} offered you {give}, but the offer no longer applies.",
+  "notifications.swap-hand-off-to": "{member} offers {to}: {give}, for nothing in return.",
+  "notifications.swap-trade-to": "{member} offers {to}: {give}, for {take}.",
+  "notifications.swap-proposed-answered-to": "{member} offered {to}: {give}. That has been answered.",
+  "notifications.swap-proposed-void-to": "{member} offered {to}: {give}, but the offer no longer applies.",
   "notifications.swap-accepted": "{member} accepted your offer of {give}.",
   "notifications.swap-declined": "{member} declined your offer of {give}.",
   "notifications.swap-closed": "Your offer of {give} no longer applies.",
@@ -1114,6 +1118,23 @@
       }
     }
   ],
+  "notifications.daily-overview-by": [
+    {
+      "declarations": ["input count", "input day", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Your daily overview: {count} task to do by {day}.",
+        "countPlural=other": "Your daily overview: {count} tasks to do by {day}."
+      }
+    }
+  ],
+  "notifications.daily-overview-first-by": "Your daily overview: {count} tasks to do, the first by {day}.",
+  "notifications.daily-overview-and-by": "Your daily overview: {count} for {that}, {later} to do by {day}.",
+  "notifications.daily-overview-and-first-by": "Your daily overview: {count} for {that}, {later} more to do, the first by {day}.",
+  "notifications.today": "today",
+  "notifications.that-day": "that day",
+  "notifications.end-of-today": "the end of today",
+  "notifications.end-of-that-day": "the end of that day",
   "notifications.daily-overview-today": [
     {
       "declarations": ["input count", "local countPlural = count: plural"],
@@ -1124,6 +1145,19 @@
       }
     }
   ],
+  "notifications.daily-overview-today-by": [
+    {
+      "declarations": ["input count", "input day", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} task for you to do by {day}.",
+        "countPlural=other": "{count} tasks for you to do by {day}."
+      }
+    }
+  ],
+  "notifications.daily-overview-today-first-by": "{count} tasks for you to do, the first by {day}.",
+  "notifications.daily-overview-today-and-by": "{count} for you today, {later} to do by {day}.",
+  "notifications.daily-overview-today-and-first-by": "{count} for you today, {later} more to do, the first by {day}.",
   "notifications.reminder-gone": "A reminder of a task that’s been removed since.",
   "email.morning.subject": "{household}: your morning e-mail for {day}",
   "email.morning.reminders": "Your tasks at set times in {household}:",
@@ -1139,6 +1173,7 @@
   "email.same-day.task": "{task}: from {from} until {to}.",
   "email.same-day.task-in-day": "{task}: {day}, from {from} to {to}.",
   "email.same-day.plan": "Open the plan",
+  "email.link-in-words": "If the button doesn’t work, use this link:",
   "email.summary.intro": "Your tasks in {household} for {days}:",
   "email.summary.day": "{task}: {day}.",
   "email.summary.any-day": "{task}: any day.",
@@ -1151,13 +1186,13 @@
   "notification-settings.reminders": "Reminders of tasks at set times",
   "notification-settings.reminders-who": "For whoever has the task: when it can be started, and again an hour before the time is up. If they have no account, their guardians in the household get it, or else the heads.",
   "notification-settings.daily-overview": "Daily overview",
-  "notification-settings.daily-overview-who": "For everyone with tasks that day: how many there are.",
+  "notification-settings.daily-overview-who": "For everyone with tasks to do: how many are for that day, and how many can wait and by when.",
   "notification-settings.overview-at": "Time of the daily overview",
   "notification-settings.overview-at-hint": "By e-mail, it’s in your morning e-mail, whatever time you choose.",
   "notification-settings.plan-changed": "A change to the plan",
   "notification-settings.plan-changed-who": "For everyone given a task, or whose task a head gives someone else, once the plan is published.",
   "notification-settings.swaps": "Swap offers and answers",
-  "notification-settings.swaps-who": "For everyone who offers a swap or is offered one.",
+  "notification-settings.swaps-who": "For everyone who offers a swap or is offered one. If someone without an account is offered one, their guardians in the household are told, or else the heads.",
   "notification-settings.plan-drafted": "A draft plan is ready to check",
   "notification-settings.plan-drafted-who": "For heads. You can choose it before you are one.",
   "notification-settings.head": "You’re named head",
@@ -1949,6 +1984,58 @@
   "catalogue.intro-choosing": "The chores that suit your home are ticked already: untick what your household doesn’t do, and tick what’s missing. Once they’re added, you can change how often each one comes and how long it takes on its own page.",
   "catalogue.intro-choosing-alone": "The chores that suit your home are ticked already: untick what your household doesn’t do, and tick what’s missing. Once they’re added, you can change how often each one comes and how long it takes on its own page.",
   "catalogue.none-fit": "No other task in the catalogue suits these answers.",
+  "catalogue.search": "Search the tasks",
+  "catalogue.search-submit": "Search",
+  "catalogue.all": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "1 task to choose from.",
+        "countPlural=other": "{count} tasks to choose from."
+      }
+    }
+  ],
+  "catalogue.matches": [
+    {
+      "declarations": [
+        "input count",
+        "input total",
+        "input search",
+        "local countPlural = count: plural"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "1 of the {total} tasks matches “{search}”.",
+        "countPlural=other": "{count} of the {total} tasks match “{search}”."
+      }
+    }
+  ],
+  "catalogue.no-match": "No task in this list matches “{search}”.",
+  "catalogue.own": "Make a task of your own",
+  "catalogue.own-first": "Add the tasks you ticked first: they don’t stay ticked when you leave this page.",
+  "catalogue.column-add": "Add",
+  "catalogue.column-task": "Task",
+  "catalogue.ticked": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "1 task is ticked.",
+        "countPlural=other": "{count} tasks are ticked."
+      }
+    }
+  ],
+  "catalogue.ticked-hidden": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "One ticked task isn’t shown now. It’s added too.",
+        "countPlural=other": "{count} ticked tasks aren’t shown now. They’re added too."
+      }
+    }
+  ],
   "calendar.page-title": "Collection days · {household} · Householdr",
   "calendar.title": "Set the collection days",
   "calendar.intro": "These tasks usually follow someone else’s calendar, such as that of the waste collection. Set each one’s days from that calendar. Until you do, it stays on the schedule shown here.",
@@ -3006,5 +3093,8 @@
   "way-in.password-intro": "You’ll sign in with your e-mail address and a password.",
   "way-in.password": "Choose a password",
   "way-in.no-script": "This browser has JavaScript turned off, and a passkey needs it. So choose a password. You can add a passkey later, on the security page.",
-  "way-in.later": "You tried this many times in a short time. Try again later."
+  "way-in.later": "You tried this many times in a short time. Try again later.",
+  "sign-in.continue": "Continue",
+  "sign-in.change": "Change",
+  "sign-in.change-email": "Change the e-mail address"
 }

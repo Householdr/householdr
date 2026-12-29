@@ -98,7 +98,7 @@
       {/if}
     {/key}
     <p>{m['approve-device.compare']()}</p>
-    <dl class="flex flex-col gap-4 rounded-lg border p-4">
+    <dl class="flex flex-col gap-4 rounded-lg bg-muted p-4">
       <div>
         <dt class="text-sm font-medium">{m['device.code']()}</dt>
         <dd><code class="text-2xl font-semibold tracking-wider">{data.device.code}</code></dd>

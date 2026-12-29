@@ -31,7 +31,7 @@
       />
     {/if}
   {/key}
-  <ul aria-labelledby="guardians" class="flex flex-col divide-y rounded-lg border">
+  <ul aria-labelledby="guardians" class="rows">
     {#each data.guardians as guardian, index (index)}
       <li class="p-4 wrap-anywhere">
         {guardian.me ? m['co-guardians.me']({ name: guardian.name }) : guardian.name}

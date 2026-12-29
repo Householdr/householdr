@@ -84,6 +84,31 @@ touches it, and how people exercise their rights.
   > ([ADR-0011](0011-accessibility-and-responsive-baseline.md) §3, clarification) gets one more. It
   > holds only that word, for **a year** from choosing it, and goes once they follow the device
   > again. Nothing about it is stored with their account.
+
+  > **Clarification (2026-12-29):** besides those that stay on a device, the app sets
+  > **short-lived cookies**, each only while someone does what it is for. Without them that
+  > wouldn't work, or a link's token would stay in the address bar
+  > ([ADR-0017](0017-security-baseline.md) §4), so they are strictly necessary. Each holds a
+  > random value or a code, never a name or an address. Most go as soon as they are used, and all
+  > of them at the latest after:
+  >
+  > - **An invitation's token**, to a household or to guard a child together, each in its own:
+  >   **7 days**, as long as a link works at most.
+  > - **The token of a link by e-mail** to sign up, to choose a new password or to confirm a new
+  >   address, each in its own: **30 minutes**. Recovering an account with a recovery code uses
+  >   the one for a new password.
+  > - **The token of a link by e-mail** to turn e-mails off or to stop a child's account being
+  >   taken over, each in its own: **an hour**, for pressing the button.
+  > - **The code of a device to approve**, on the device that approves it: **10 minutes**.
+  > - **The request to sign in with another device**, on the device that asks (above):
+  >   **an hour**.
+  > - **The step between a password and a two-factor code**: **10 minutes**.
+  > - **A passkey's challenge**, when one is made or used: **5 minutes**.
+  > - **The confirmation that it is them**, before adding a passkey: **10 minutes**.
+  >
+  > Of those that stay, the session's lasts as long as the session
+  > ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §6), and the one with the
+  > **language** chosen on a browser **a year** from choosing it.
 - **Data stays in the EU/EEA.** The hosting ADR picks a provider within that constraint.
 
 ### 2. What is stored, why, and on what basis

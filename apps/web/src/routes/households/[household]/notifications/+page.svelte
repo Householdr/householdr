@@ -30,7 +30,7 @@
   </a>
 
   {#if list.notifications.length > 0}
-    <ul aria-labelledby="notifications" class="flex flex-col divide-y rounded-lg border">
+    <ul aria-labelledby="notifications" class="rows">
       {#each list.notifications as notification (notification.id)}
         <!-- Far enough apart that pressing the link doesn't show the exact day instead (UI-8). -->
         <li class="flex flex-col gap-3 p-4">

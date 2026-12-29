@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import Card from '#lib/components/Card.svelte';
   import PastDay from '#lib/components/PastDay.svelte';
   import type { ShownBalance } from '#lib/hooks/use-balances.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
@@ -15,7 +16,7 @@
   }: { balance: ShownBalance; heading: 'h2' | 'h3'; children?: Snippet } = $props();
 </script>
 
-<section aria-labelledby="balance-{balance.id}" class="flex flex-col gap-3 rounded-lg border p-4">
+<Card as="section" aria-labelledby="balance-{balance.id}">
   <svelte:element
     this={heading}
     id="balance-{balance.id}"
@@ -58,4 +59,4 @@
     <p class="text-muted-foreground">{m['balances.no-history']()}</p>
   {/if}
   {@render children?.()}
-</section>
+</Card>
