@@ -201,6 +201,62 @@ describe('the operator’s commands', () => {
     expect(await run(`${all} --confirm`)).toEqual(ended(0));
   });
 
+  it('show what waits for a check with a child, and decide on it, never with the address (ADR-0043 §3)', async () => {
+    const { db } = test.context;
+    const child = await managedTestAccount(db);
+    const own = 'mia-of-her-own@example.org';
+    const none = { ok: true, lines: ['Reported, and not done yet: 0'] };
+    expect(await run('take-over')).toEqual(none);
+    await db.$client.query(
+      `insert into auth.take_overs (account_id, email, started_at, reported_at)
+       values ($1, $2, '2026-10-07T10:00:00Z', '2026-10-08T09:30:00Z')`,
+      [child, own],
+    );
+    const line = `- account ${child}: reported 2026-10-08T09:30Z, 7 days over on 2026-10-14`;
+    const open = (now: string) => ({
+      ok: true,
+      lines: ['Reported, and not done yet: 1', `${line}, ${now}`],
+    });
+    expect(await run('take-over')).toEqual(open('decide before 2026-10-22T09:30Z'));
+
+    const yes = `take-over --account ${child} --decision yes --case 2026-1`;
+    expect(await run(`${yes} --address other@example.org --confirm`)).toEqual({
+      ...{ ok: false, lines: ['Refused: other-address'] },
+    });
+    const goesAhead = `account ${child}, it becomes the child's own on 2026-10-14`;
+    expect(await run(`${yes} --address ${own}`)).toEqual({
+      ok: true,
+      lines: [`Would decide: ${goesAhead}`, 'Nothing has changed. Add --confirm to do it.'],
+    });
+    expect(await run(`${yes} --address ${own} --confirm`)).toEqual({
+      ...{ ok: true, lines: [`Decided: ${goesAhead}`] },
+    });
+    expect(await run('take-over')).toEqual(open('yes was given'));
+
+    expect(await run(`take-over --account ${child} --decision no --case 2026-1 --confirm`)).toEqual(
+      {
+        ok: true,
+        lines: [`Decided: account ${child}, it ended, and the account stays as it was`],
+      },
+    );
+    expect(await run('take-over')).toEqual(none);
+
+    // Half a command, or one with what belongs to another, does nothing.
+    for (const wrong of [
+      'take-over --confirm',
+      `take-over --account ${child}`,
+      `take-over --account ${child} --decision no --case 1 --reason misuse`,
+      `lift --account ${child} --decision no`,
+    ]) {
+      expect(await run(wrong), wrong).toEqual({
+        ...{ ok: false, lines: [expect.stringMatching(/^Usage:/) as string] },
+      });
+    }
+    expect(await run(`take-over --account ${child} --decision yes --case 1`)).toMatchObject({
+      ...{ ok: false, lines: ['Refused: invalid', expect.stringMatching(/^Usage:/) as string] },
+    });
+  });
+
   it('take an account by its id as by its address, but not by both', async () => {
     const { email, id, household } = await head();
     const why = '--reason lost-access --case 9 --confirm';

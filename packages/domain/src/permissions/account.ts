@@ -33,6 +33,8 @@ export type AccountAction =
   | 'account.signIn'
   /** Take over their managed account from its guardians, from the consent age (ADR-0010 §7, §9). */
   | 'account.takeOver'
+  /** Have the operator check with the child that they asked for that (ADR-0043 §3). */
+  | 'account.reportTakeOver'
   /**
    * Their own name and culture, which only they correct, a child with an account too (ADR-0012
    * §6, ADR-0010 §1).
@@ -92,6 +94,9 @@ export function canForAccount(who: SignedIn, action: AccountAction, account: Acc
     case 'account.link':
     case 'guardian.invite':
       return forManaged;
+    case 'account.reportTakeOver':
+      // It only has something checked, so it needs no more than being signed in.
+      return account.managed && account.guardians.includes(who.account);
     case 'guardian.stepDown':
       return account.guardians.includes(who.account);
     case 'household.create':

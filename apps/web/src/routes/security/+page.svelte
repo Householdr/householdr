@@ -134,6 +134,7 @@
     if (form?.takeOver === 'sent') return m['take-over.sent']({ email: form.to });
     if (form?.takeOver === 'stopped') return m['take-over.stopped']();
     if (form?.takeOver === 'not-open') return m['take-over.not-open']();
+    if (form?.takeOver === 'only-link') return m['take-over.not-here']();
     return '';
   });
   const takeOverFactor = $derived(factorProblemOf('take-over', { inline: true }));
@@ -436,26 +437,42 @@
     </section>
   {/if}
 
-  {#if data.becomesOwnOn || data.takeOver}
+  {#if data.becomesOwn || data.takeOver}
     <!-- A child of the consent age makes a managed account their own (ADR-0010 §7). -->
     <section aria-labelledby="take-over" class="flex flex-col gap-4">
       <h2 id="take-over" tabindex="-1" bind:this={takeOverHeading} class="text-lg font-semibold">
         {m['take-over.title']()}
       </h2>
-      {#if data.becomesOwnOn}
-        <!-- They see when that happens, and can stop it (ADR-0043 §2). -->
-        <p>{m['take-over.open']({ day: dayText(data.becomesOwnOn, data.locale) })}</p>
-        <p>{m['take-over.open-stop']()}</p>
-        <form
-          method="POST"
-          action="?/stopTakeOver"
-          data-send-anyway
-          use:enhance={afterChange(() => takeOverHeading)}
-        >
-          <Button type="submit" variant="outline">{m['take-over.stop']()}</Button>
-        </form>
-        <p>{m['take-over.worried']()}</p>
-        <ReportContact contact={data.contact} />
+      {#if data.becomesOwn}
+        {@const { state, day } = data.becomesOwn}
+        <!-- They see when that happens, or that it is checked with them first (ADR-0043 §3). -->
+        {#if state === 'checking'}
+          <p>{m['take-over.checking']()}</p>
+          <p>{m['take-over.checking-how']()}</p>
+          <ReportContact contact={data.contact} />
+        {:else if state === 'approved'}
+          <p>{m['take-over.approved']({ day: dayText(day, data.locale) })}</p>
+        {:else}
+          <p>{m['take-over.open']({ day: dayText(day, data.locale) })}</p>
+        {/if}
+        {#if state === 'approved'}
+          <p>{m['take-over.only-link']()}</p>
+        {:else}
+          <!-- They can stop it (ADR-0043 §2). -->
+          <p>{m['take-over.open-stop']()}</p>
+          <form
+            method="POST"
+            action="?/stopTakeOver"
+            data-send-anyway
+            use:enhance={afterChange(() => takeOverHeading)}
+          >
+            <Button type="submit" variant="outline">{m['take-over.stop']()}</Button>
+          </form>
+        {/if}
+        {#if state !== 'checking'}
+          <p>{m['take-over.worried']()}</p>
+          <ReportContact contact={data.contact} />
+        {/if}
       {:else if data.takeOver}
         <p>
           {data.takeOver.by === 'adult' ? m['take-over.intro-adult']() : m['take-over.intro']()}
