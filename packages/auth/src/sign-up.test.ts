@@ -75,9 +75,11 @@ describe('asking for a link to sign up (ADR-0010 §1)', () => {
   it('answers the same for an address with an account, and sends it nothing (clarification)', async () => {
     const email = newAddress();
     await createTestAccount(test.context.auth, { email, password: 'correct horse battery' });
-    const before = await test.context.db.select().from(accountEmails);
+    const before = await test.context.db.select().from(accountEmails).orderBy(accountEmails.id);
     expect(await requestSignUp(context, { email }, client)).toEqual({ ok: true });
-    expect(await test.context.db.select().from(accountEmails)).toEqual(before);
+    expect(await test.context.db.select().from(accountEmails).orderBy(accountEmails.id)).toEqual(
+      before,
+    );
   });
 
   it('sends at most 3 an hour to one address, and still answers the same (ADR-0017 §5)', async () => {

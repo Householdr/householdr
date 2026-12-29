@@ -2719,7 +2719,7 @@
     "needsReview": ["nl"]
   },
   "plan.waiting-status": {
-    "note": "Said once someone marks {task} done without a connection.",
+    "note": "Said once someone marks {task} done and it can't be sent, as there is no connection or the server doesn't answer: which one isn't known.",
     "needsReview": ["nl"]
   },
   "plan.leave": {
@@ -2735,7 +2735,7 @@
     "needsReview": ["nl"]
   },
   "plan.no-answer": {
-    "note": "Below plan.unsure-title, when undoing a task got no answer from the server, as over a bad connection. It isn't sent again by itself.",
+    "note": "Below plan.unsure-title, when undoing a task, or taking back one that was marked done, got no answer from the server, as over a bad connection or while it is down. It isn't sent again by itself, and the message goes once the plan loaded again.",
     "needsReview": ["nl"]
   },
   "plan.signed-out": {
@@ -6875,7 +6875,7 @@
     "needsReview": ["nl"]
   },
   "live.plan-changed": {
-    "note": "Announced to screen readers only, on the open plan, when a plan was published, or tasks changed hands, were added or went. Never what, why or whose doing it was (ADR-0019 §1).",
+    "note": "Announced to screen readers only, on the open plan, when a plan was published, or tasks changed hands, were added or went, or as another week began. Never what, why or whose doing it was (ADR-0019 §1).",
     "needsReview": ["nl"]
   },
   "live.waiting": {

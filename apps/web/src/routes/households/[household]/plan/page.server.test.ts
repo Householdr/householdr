@@ -129,6 +129,8 @@ describe('a household’s plan page (ADR-0006 §2)', () => {
       runOut: [],
       household: 'Ash Lane',
       timeZone: 'Europe/Brussels',
+      // From 10:00 to midnight.
+      nextDayIn: 14 * 3_600_000,
       thisWeek: null,
       nextWeek: {
         start: '2026-10-12',

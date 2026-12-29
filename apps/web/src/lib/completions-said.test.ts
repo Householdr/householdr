@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { WeekData } from '#lib/hooks/use-plan.svelte.js';
-import { completionsSaid } from './completions-said';
+import { completionsSaid, weekTurned } from './completions-said';
 import { inLanguage } from './testing';
 
 // What an open plan says of what others did, from its data before and after (ADR-0019 §4).
@@ -75,5 +75,20 @@ describe('what an open plan says of tasks done and undone', () => {
   it('is nothing when nothing changed, or on a page without a plan', async () => {
     expect(await said(before, before)).toBe('');
     expect(await said({ name: 'Ash Lane' }, { name: 'Elm Lane' })).toBe('');
+  });
+});
+
+describe('weekTurned', () => {
+  const next = { ...week({}), start: '2026-10-12' };
+
+  it('tells that another week is this week, with a plan or without', () => {
+    expect(weekTurned(page(week({}), next), page(next))).toBe(true);
+    expect(weekTurned(page(week({})), page(null))).toBe(true);
+  });
+
+  it('is only about this week, on a page that shows the plan', () => {
+    expect(weekTurned(page(week({})), page(week({ sam: [item('Dishes')] }), next))).toBe(false);
+    expect(weekTurned(page(null), page(null))).toBe(false);
+    expect(weekTurned({}, page(week({})))).toBe(false);
   });
 });

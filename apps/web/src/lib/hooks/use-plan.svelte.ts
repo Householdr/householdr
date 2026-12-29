@@ -726,9 +726,14 @@ export function usePlan(
         });
   };
 
+  /** What the plan showed when it was last unsure whether a form went through. */
+  let unsureOf = $state.raw<unknown>();
+
   /** Says on the plan that a form may not have gone through, instead of on an error page. */
-  const stayOpen = (status: number, problem: 'unsure' | 'no-answer') =>
-    applyAction({ type: 'failure', status, location: location.href, data: { problem } });
+  const stayOpen = (status: number, problem: 'unsure' | 'no-answer') => {
+    unsureOf = data();
+    return applyAction({ type: 'failure', status, location: location.href, data: { problem } });
+  };
 
   /** Says on the plan that no answer came, so that it isn't known whether it went through. */
   const noAnswer = () => stayOpen(504, offline.waiting ? 'unsure' : 'no-answer');
@@ -788,8 +793,12 @@ export function usePlan(
     get signedOut() {
       return offline.signedOut;
     },
-    /** Why the last form may not have gone through, when the plan stayed open instead, in words. */
+    /**
+     * Why the last form may not have gone through, when the plan stayed open instead, in words. Not
+     * once the plan loaded since, as it then shows whether it did.
+     */
     get unsure() {
+      if (data() !== unsureOf) return '';
       const problem = outcome()?.problem;
       if (problem === 'unsure') return m['plan.unsure']();
       return problem === 'no-answer' ? m['plan.no-answer']() : '';

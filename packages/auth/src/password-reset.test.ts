@@ -107,11 +107,13 @@ describe('asking for a reset link (ADR-0010 §8)', () => {
   });
 
   it('answers the same for an address without one, and queues nothing', async () => {
-    const before = await test.context.db.select().from(accountEmails);
+    const before = await test.context.db.select().from(accountEmails).orderBy(accountEmails.id);
     expect(await requestPasswordReset(context, { email: 'nobody@example.org' })).toEqual({
       ok: true,
     });
-    expect(await test.context.db.select().from(accountEmails)).toEqual(before);
+    expect(await test.context.db.select().from(accountEmails).orderBy(accountEmails.id)).toEqual(
+      before,
+    );
   });
 
   it('sends at most 3 an hour to one address, and still answers the same (ADR-0017 §5)', async () => {
