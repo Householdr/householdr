@@ -70,9 +70,10 @@ The same rule holds for every household, whatever its size:
 
 So the page says what the **work** is, not how well anyone did it. In a household of two, someone can
 still work out how much time was planned for the other. The plan showed them that in the week itself:
-every member sees who has which task, and each task's minutes. The plan page shows only this week and
-the next, so this page starts with the week the reader joined in, and adds nothing they couldn't see
-then. Whoever joined after some of its weeks reads that it shows the weeks since they joined.
+every member sees who has which task, and each task's minutes. The plan page shows only this week and the
+next, so this page starts with the week the reader joined in: when their profile was added, which can be
+before they had an account and could open those plans. Whoever joined after some of its weeks reads that
+it shows the weeks since they joined.
 
 One trace of what was done can't be taken out: a task that counts from when it was last done comes back
 later when it waits, and work done ahead isn't planned any more. So it is planned a little less. That
@@ -102,9 +103,11 @@ month, in UTC, or whole plan weeks that ended in it:
   minutes count only in the totals, as do those of one-off tasks.
 - **A task that was removed** counts for the weeks it was planned in.
 - **What is given to a child, or done by one, counts nowhere**, also when an adult did it with them. The
-  app doesn't keep when someone turned 18, so their household then counts from the next full month. Who
-  has the work in the end decides: a child's work that an adult took over is the adult's. That a
-  household *has* a ready-made task counts whoever does it, as it says nothing of anyone.
+  app doesn't keep when someone turned 18, so their household then counts from the next full month. So
+  does a household in which a child's profile was deleted, as what is left of it looks like an adult's.
+  - Work that a child gave or took in a **swap** counts nowhere either.
+  - Work a head moved from a child to an adult counts as the adult's: the app doesn't keep whose it was.
+  - That a household **has** a ready-made task counts whoever does it. It says what is on their list.
 - **Closed and paused households** aren't counted, nor those in setup.
 
 Two limits are printed with the figures:
@@ -140,7 +143,8 @@ left. A middle figure is also one household's own, rounded, though it never says
 the operator, and isn't published without a new decision.
 
 The command reads one household at a time, keeps that household's figures only in memory, and prints and
-logs nothing about it, also when it fails halfway. No report is stored.
+logs nothing about it, also when it fails halfway: then it says only what kind of error it was. No report
+is stored.
 
 ### 5. The switch, and the legal basis
 
