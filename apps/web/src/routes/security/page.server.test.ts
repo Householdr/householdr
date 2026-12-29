@@ -86,6 +86,7 @@ const on = {
   'offline-completions': false,
   'live-updates': true,
   'calendar-address': false,
+  'access-keys': false,
   'choose-language': false,
   'do-ahead': false,
   'extra-work': false,

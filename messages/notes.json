@@ -7550,6 +7550,26 @@
     "note": "After that link. “sign out all other devices” is the button of security.sign-out-others.",
     "needsReview": ["nl"]
   },
+  "email.access-key-made.subject": {
+    "note": "Subject of the e-mail sent when someone makes an access key for one of their own tools (ADR-0025).",
+    "needsReview": ["nl"]
+  },
+  "email.access-key-made.done": {
+    "note": "First lines of that e-mail. It never has the key itself.",
+    "needsReview": ["nl"]
+  },
+  "email.access-key-made.not-you": {
+    "note": "For someone who didn't make it. “End this key” is the button on the security page. A link to that page follows.",
+    "needsReview": ["nl"]
+  },
+  "email.access-key-made.action": {
+    "note": "The link to the security page, in that e-mail.",
+    "needsReview": ["nl"]
+  },
+  "email.access-key-made.account": {
+    "note": "After that link. “sign out all other devices” is the button of security.sign-out-others.",
+    "needsReview": ["nl"]
+  },
   "language.title": {
     "note": "Heading above the choice of a language: on the account page, with the country, and on the sign-in page, with a button for each language in its own name (ADR-0016 §2).",
     "needsReview": ["nl"]
