@@ -148,7 +148,8 @@ Two rules of ADR-0017 §4 get an exception, each for one address:
   SvelteKit's own check stays on for every request and has no setting for one address. So where the app
   already sees each request first, for its security headers, it gives this one another content type, which
   SvelteKit doesn't take for a form. That happens only for a `POST` to exactly this address, a form, with no
-  `Origin` at all, and its cookies are taken off first. A form with an origin is checked as everywhere.
+  `Origin` at all, and its cookies are taken off first. The address refuses every request that has an
+  `Origin`, whatever its type.
 - On the page of §3, `form-action` also allows the return address of the assistant that is asking.
 
 ### 6. Written by us, on top of the access keys
