@@ -10,7 +10,8 @@ const script = String.raw`/_app/immutable/(?=(?:entry|nodes|chunks)/)`;
 const inScript = new RegExp(`(?<=["\`]${script})`, 'g');
 const preloaded = new RegExp(`(?<=<link href="${script})`, 'g');
 const imported = new RegExp(`(?<=import\\("${script})`, 'g');
-const ownScript = /<script\b[^>]*>.*?<\/script>/gs;
+/** A script in the page, from tag to tag as a browser reads them. */
+const ownScript = /<script\b[^>]*>.*?<\/script\b[^>]*>/gis;
 
 /** The `code` of a built script, asking for other scripts in `language`. */
 export const codeInLanguage = (language: string, code: string) =>
