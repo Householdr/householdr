@@ -1,6 +1,14 @@
 import type { Page } from '@playwright/test';
 import { calendarDays } from '../src/lib/intl';
-import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import {
+  deviceOf,
+  expect,
+  expectAccessible,
+  forceFlags,
+  signIn,
+  test,
+  openSetting,
+} from './fixtures';
 import { unfold } from './plan';
 
 // Each week's plan: heads see the draft and can publish it early, everyone sees the published plan,
@@ -26,6 +34,7 @@ const openPlan = async (page: Page, id: string) => {
 const neverTheirs = async (page: Page, id: string, task: string, name: string) => {
   await page.goto(`/households/${id}/tasks`);
   await page.getByRole('link', { name: task, exact: true }).click();
+  await openSetting(page, 'Who does it');
   await page.getByLabel(name, { exact: true }).selectOption('Never theirs');
   await page.getByRole('button', { name: 'Save the task' }).click();
   await expect(page.getByRole('status')).toHaveText('The task is saved.');

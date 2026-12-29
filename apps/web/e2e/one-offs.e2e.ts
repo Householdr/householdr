@@ -54,7 +54,7 @@ for (const javaScriptEnabled of [true, false]) {
       await list.getByRole('link', { name: 'Fix the shelf' }).click();
       const edit = `/households/${id}/tasks/one-off/`;
       await expect(page).toHaveURL(new RegExp(`${edit}[0-9a-f-]{36}$`));
-      await expect(page).toHaveTitle('Edit Fix the shelf · Ash Lane · Householdr');
+      await expect(page).toHaveTitle('Fix the shelf · Ash Lane · Householdr');
       await expect(page.getByLabel('What needs doing')).toHaveValue('Fix the shelf');
       const deadline = await page.getByLabel('When').inputValue();
       await page.getByLabel('Can wait until (optional)').fill(deadline);
@@ -128,7 +128,7 @@ test('a one-off task that was never planned says that it needs a new day (ADR-00
   await expectAccessible(page, 'one-off not planned');
 
   await list.getByRole('link', { name: 'Fix the shelf' }).click();
-  await expect(page).toHaveTitle('Edit Fix the shelf · Ash Lane · Householdr');
+  await expect(page).toHaveTitle('Fix the shelf · Ash Lane · Householdr');
   await page.getByLabel('When').fill(today);
   await page.getByRole('button', { name: 'Save the task' }).click();
   await expect(page.getByRole('status')).toHaveText(/^\s*The task is saved for \d.*\.\s*$/);
@@ -193,7 +193,7 @@ test('says that a one-off task closed because its time is over, and has no form 
 
   await page.goto(`/households/${id}/tasks`);
   await page.getByRole('link', { name: 'Fix the shelf' }).click();
-  await expect(page).toHaveTitle('Edit Fix the shelf · Ash Lane · Householdr');
+  await expect(page).toHaveTitle('Fix the shelf · Ash Lane · Householdr');
   // The same form in another tab, open since before the task closed.
   const other = await page.context().newPage();
   await other.goto(page.url());
