@@ -1,6 +1,5 @@
 import { requestPasswordReset } from '@householdr/auth';
 import { error, fail } from '@sveltejs/kit';
-import { accessibilityStatement } from '#lib/server/accessibility-statement.js';
 import { authContext } from '#lib/server/auth.js';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -11,7 +10,6 @@ function needsFlag(locals: App.Locals) {
 
 export const load: PageServerLoad = ({ locals }) => {
   needsFlag(locals);
-  return { accessibility: accessibilityStatement() };
 };
 
 export const actions = {

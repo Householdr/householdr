@@ -12,21 +12,6 @@ test('the sign-in page isn’t there while its flag is off', async ({ page }) =>
 /** An address without an account, of this test's own, so failures elsewhere don't count. */
 const unknownAddress = () => `nobody-${test.info().testId}@example.org`;
 
-test('the pages around signing in link to the accessibility statement too (ADR-0011 §9)', async ({
-  page,
-  context,
-  baseURL,
-}) => {
-  await forceFlags(context, baseURL, { 'sign-in': true, onboarding: true, 'password-reset': true });
-  for (const path of ['/forgot-password', '/sign-in/device', '/sign-up']) {
-    await page.goto(path);
-    await expect(
-      page.getByRole('link', { name: 'Read the accessibility statement (opens in a new tab)' }),
-    ).toHaveAttribute('href', accessibilityUrl);
-    await expectAccessible(page, path);
-  }
-});
-
 for (const javaScriptEnabled of [true, false]) {
   test.describe(javaScriptEnabled ? 'with JavaScript' : 'without JavaScript (CODE-13)', () => {
     test.use({ javaScriptEnabled });

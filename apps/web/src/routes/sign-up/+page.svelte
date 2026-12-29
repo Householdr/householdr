@@ -1,6 +1,5 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
-  import AccessibilityLink from '#lib/components/AccessibilityLink.svelte';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import PrivacyLink from '#lib/components/PrivacyLink.svelte';
   import SmallLink from '#lib/components/SmallLink.svelte';
@@ -59,5 +58,4 @@
   {#if data.flags['sign-in']}
     <SmallLink href={resolve('/sign-in')} text={m['sign-up.have-account']()} />
   {/if}
-  <AccessibilityLink href={data.accessibility} quiet />
 </main>

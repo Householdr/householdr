@@ -3,7 +3,7 @@
 
   /**
    * The instance's accessibility statement (ADR-0011 §9), in a new tab so a form stays as it is.
-   * `quiet` is for the bottom of the pages before signing in, apart from the ways to sign in.
+   * `quiet` is for the bottom of the sign-in page, apart from the ways to sign in.
    */
   let { href, quiet = false }: { href: string | null; quiet?: boolean } = $props();
 </script>

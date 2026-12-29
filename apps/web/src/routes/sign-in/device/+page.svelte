@@ -2,7 +2,6 @@
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import { onTheWayBack } from '#lib/after-sign-in.js';
-  import AccessibilityLink from '#lib/components/AccessibilityLink.svelte';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import QrCode from '#lib/components/QrCode.svelte';
   import SmallLink from '#lib/components/SmallLink.svelte';
@@ -94,5 +93,4 @@
   {:else}
     <SmallLink href={onTheWayBack(resolve('/sign-in'), page.url)} text={m['device.other-way']()} />
   {/if}
-  <AccessibilityLink href={data.accessibility} quiet />
 </main>

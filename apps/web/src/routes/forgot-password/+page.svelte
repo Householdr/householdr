@@ -2,7 +2,6 @@
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import { onTheWayBack } from '#lib/after-sign-in.js';
-  import AccessibilityLink from '#lib/components/AccessibilityLink.svelte';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import SmallLink from '#lib/components/SmallLink.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
@@ -60,5 +59,4 @@
       <SmallLink href={onTheWayBack(resolve('/sign-in'), page.url)} text={m['forgot.sign-in']()} />
     {/if}
   </div>
-  <AccessibilityLink href={data.accessibility} quiet />
 </main>
