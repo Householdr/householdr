@@ -3,7 +3,7 @@ import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 // Work that no plan had (ADR-0002 §4, clarification): logged from the plan, on a page of its own, and
 // taken back from this week's plan.
 
-const flags = { 'sign-in': true, onboarding: true, 'extra-work': true };
+const flags = { 'sign-in': true, onboarding: true };
 
 for (const javaScriptEnabled of [true, false]) {
   test.describe(javaScriptEnabled ? 'with JavaScript' : 'without JavaScript (CODE-13)', () => {
