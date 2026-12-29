@@ -10,16 +10,18 @@ import { flagsOf } from './flags-of.js';
 // The form of notification preferences, on an account's own page and a guardian's for a child
 // (ADR-0014 §3).
 
-/** Preferences as the form shows them: quiet hours as `HH:MM`, as a time field takes them. */
+/** Preferences as the form shows them: times as `HH:MM`, as a time field takes them. */
 export const formValues = ({
   channels,
   quietHours,
+  overviewAt,
   emailFallback,
   weekSummarySince,
   version,
 }: SavedPreferences) => ({
   'plan.published': channels['plan.published'],
   reminders: channels.reminders,
+  'daily-overview': channels['daily-overview'],
   'plan.changed': channels['plan.changed'],
   swaps: channels.swaps,
   'plan.drafted': channels['plan.drafted'],
@@ -28,6 +30,7 @@ export const formValues = ({
   'came-of-age': channels['came-of-age'],
   quietStart: quietHours.start.toString({ smallestUnit: 'minute' }),
   quietEnd: quietHours.end.toString({ smallestUnit: 'minute' }),
+  overviewAt: overviewAt.toString({ smallestUnit: 'minute' }),
   emailFallback,
   weekSummary: weekSummarySince !== null,
   version,
@@ -50,6 +53,7 @@ export async function savePreferences(
   const values = {
     'plan.published': text(form.get('plan.published')),
     reminders: text(form.get('reminders')),
+    'daily-overview': text(form.get('daily-overview')),
     'plan.changed': text(form.get('plan.changed')),
     swaps: text(form.get('swaps')),
     'plan.drafted': text(form.get('plan.drafted')),
@@ -58,6 +62,7 @@ export async function savePreferences(
     'came-of-age': text(form.get('came-of-age')),
     quietStart: text(form.get('quietStart')),
     quietEnd: text(form.get('quietEnd')),
+    overviewAt: text(form.get('overviewAt')),
     // A ticked checkbox sends `on`; one left empty sends nothing.
     emailFallback: form.get('emailFallback') === 'on',
     weekSummary: form.get('weekSummary') === 'on',

@@ -1495,12 +1495,16 @@ describe('notifications (ADR-0014 §7)', () => {
     );
   });
 
-  it('names the occurrences of a reminder, and of nothing else (ADR-0014 §4)', async () => {
+  it('names the occurrences of a reminder or a daily overview, and of nothing else (ADR-0014 §4)', async () => {
     const n = await notified();
     const reminder = { kind: 'reminder.due' as const, week: null, pushAfter: new Date() };
     const reminded = [crypto.randomUUID()];
     expect(await refusal(add(n, { ...reminder, reminded }))).toBeUndefined();
     expect(await refusal(add(n, reminder))).toBe('notifications_reminded');
+    // A daily overview has what it counts (ADR-0014 §2, clarification).
+    const overview = { ...reminder, kind: 'daily.overview' as const };
+    expect(await refusal(add(n, { ...overview, reminded }))).toBeUndefined();
+    expect(await refusal(add(n, overview))).toBe('notifications_reminded');
     expect(await refusal(add(n, { reminded }))).toBe('notifications_reminded');
     expect(await refusal(add(n, { ...reminder, reminded, week: '2026-10-12' }))).toBe(
       'notifications_week',

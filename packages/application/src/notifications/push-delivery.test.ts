@@ -271,8 +271,9 @@ describe('preparePush (ADR-0014 §3–§5, §7)', () => {
       const channels = {
         ...{ 'plan.published': 'push', reminders: 'app', 'plan.changed': 'app', swaps: 'app' },
         ...{ 'plan.drafted': 'app', approvals: 'app', head: 'app', 'came-of-age': 'app' },
+        'daily-overview': 'app',
       };
-      const times = { quietStart: '21:30', quietEnd: '07:30' };
+      const times = { quietStart: '21:30', quietEnd: '07:30', overviewAt: '07:30' };
       const input = {
         ...{ ...channels, ...times, emailFallback: false },
         ...{ weekSummary: false, version: 0 },
