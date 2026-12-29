@@ -126,8 +126,8 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(form.getByLabel('Birth date')).toHaveValue('');
       await expect(consent).not.toBeChecked();
       if (javaScriptEnabled) {
-        // The next Tab carries on from here, not from the top of the page (UI-7).
-        await expect(form.getByRole('button', { name: 'Add', exact: true })).toBeFocused();
+        // The next Tab carries on from what was done, not from the top of the page (UI-7).
+        await expect(form.getByRole('status')).toBeFocused();
         await expectAccessible(page, 'child added');
       }
       await stepUp(page, 'Household');

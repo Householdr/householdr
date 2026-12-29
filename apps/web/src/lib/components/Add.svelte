@@ -10,16 +10,13 @@
 
   /**
    * The button to add something, in a page's header (ADR-0049 §1). `choices` has only what the reader
-   * may do: one leads straight there, and without any there is no button.
+   * may do: one leads straight there, and without any there is no button. It is the page's main button,
+   * unless `variant` outlines it beside another.
    */
   let {
     choices,
     variant = 'default',
-  }: {
-    choices: readonly AddChoice[];
-    /** Outlined where the page has another button that goes first, such as a step's while setting up. */
-    variant?: 'default' | 'outline';
-  } = $props();
+  }: { choices: readonly AddChoice[]; variant?: 'default' | 'outline' } = $props();
   const only = $derived(choices.length === 1 ? choices[0] : undefined);
 </script>
 

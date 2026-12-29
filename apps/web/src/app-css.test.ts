@@ -112,6 +112,8 @@ const controls: [string, string][] = [
   ['--input', '--card'],
   ['--ring', '--background'],
   ['--ring', '--card'],
+  // What is filled of a balance's bar, on the rest of it (ADR-0049 §5).
+  ['--ring', '--muted'],
 ];
 
 describe('the design tokens (ADR-0011 §4)', () => {

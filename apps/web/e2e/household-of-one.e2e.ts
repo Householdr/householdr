@@ -159,7 +159,7 @@ test('a task saved by someone alone keeps how hard it is and who it is for (§2)
   await accounts.addTask(id, { name: 'Vacuum', duration: 30, frequency: 'weekly' });
   const openTask = async (name: string) => {
     await page.goto(`/households/${id}/tasks`);
-    await page.getByRole('link', { name: `Edit ${name}` }).click();
+    await page.getByRole('link', { name, exact: true }).click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Edit the task');
   };
   const save = async () => {

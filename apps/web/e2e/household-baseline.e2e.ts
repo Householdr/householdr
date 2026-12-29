@@ -22,7 +22,7 @@ for (const javaScriptEnabled of [true, false]) {
       await accounts.addTask(id, { name: 'Windows', duration: 20, frequency: 'weekly' });
       await signIn(page, account, `/households/${id}`);
       await page.goto(`/households/${id}/tasks`);
-      await page.getByRole('link', { name: 'Edit Windows' }).click();
+      await page.getByRole('link', { name: 'Windows' }).click();
       const field = page.getByLabel('How hard it is for your household');
       await expect(field).toHaveValue('1');
       await expect(field).toHaveAccessibleDescription(

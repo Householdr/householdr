@@ -76,6 +76,8 @@ for (const javaScriptEnabled of [true, false]) {
         const former = page.getByRole('region', { name: 'Former members' });
         const title = 'Delete this former member’s profile';
         if (javaScriptEnabled) await expectAccessible(page, 'former members');
+        // On the balances page it is in their row, which opens (ADR-0049 §5).
+        if (!alone) await former.locator('summary').click();
         await former.getByRole('link', { name: title }).click();
         await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
         await expect(page.getByText('Sam')).toHaveCount(0);
