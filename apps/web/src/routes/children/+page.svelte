@@ -1,4 +1,12 @@
 <script lang="ts">
+  import deviceMobile from '#lib/icons/device-mobile.js';
+  import trash from '#lib/icons/trash.js';
+  import userMinus from '#lib/icons/user-minus.js';
+  import cake from '#lib/icons/cake.js';
+  import userPlus from '#lib/icons/user-plus.js';
+  import bell from '#lib/icons/bell.js';
+  import Row from '#lib/components/Row.svelte';
+  import PageHeader from '#lib/components/PageHeader.svelte';
   import { resolve } from '$app/paths';
   import Card from '#lib/components/Card.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
@@ -8,6 +16,7 @@
   import { dayText, listOf } from '#lib/intl.js';
   import { m } from '#lib/paraglide/messages.js';
   import { getLocale } from '#lib/paraglide/runtime.js';
+  import { trailStart } from '#lib/sections.js';
   import type { PageProps } from './$types';
 
   let { data, form }: PageProps = $props();
@@ -49,11 +58,12 @@
   </li>
 {/snippet}
 
-<main class="mx-auto flex w-full max-w-lg flex-col gap-6 px-4 py-12">
-  <h1 class="text-2xl font-semibold">
-    {m['children.title']()}
-  </h1>
-  <p role="status" class="empty:-mb-6">{children.statusOf() || children.statusOf('requests')}</p>
+<main class="page">
+  <PageHeader
+    title={m['children.title']()}
+    trail={[trailStart(data.trailFrom), { href: resolve('/account'), text: m['account.title']() }]}
+    status={children.statusOf() || children.statusOf('requests')}
+  />
 
   {#each data.takingOver as { id, name, day, state } (id)}
     <Card class="wrap-anywhere">
@@ -172,34 +182,35 @@
       </Card>
     {/if}
 
-    {#if data.children.length > 0}
-      <p>{m['children.intro']()}</p>
-    {:else if data.guards && data.waitDays}
-      <p>{m['recovery-wait.action']({ count: data.waitDays })}</p>
-    {:else if data.guards}
-      <p>
-        {data.twoFactorOffered
-          ? m['children.two-factors']()
-          : m['children.two-factors-not-offered']()}
-      </p>
-      {#if data.twoFactorOffered}
-        <a
-          href={resolve('/security')}
-          class="flex min-h-11 items-center self-start underline underline-offset-4"
-        >
-          {m['security.title']()}
-        </a>
-      {/if}
-      {#each data.canStop as child (child.id)}
-        <a
-          href={resolve('/children/[child]/step-down', { child: child.id })}
-          class="flex min-h-11 items-center self-start wrap-anywhere underline underline-offset-4"
-        >
-          {m['stop-guarding.title']({ name: child.name })}
-        </a>
-      {/each}
-    {:else if data.requests.length === 0}
-      <p>{m['children.none']()}</p>
+    {#if data.children.length > 0 || data.guards || data.requests.length === 0}
+      <Card>
+        {#if data.children.length > 0}
+          <p>{m['children.intro']()}</p>
+        {:else if data.guards && data.waitDays}
+          <p>{m['recovery-wait.action']({ count: data.waitDays })}</p>
+        {:else if data.guards}
+          <p>
+            {data.twoFactorOffered
+              ? m['children.two-factors']()
+              : m['children.two-factors-not-offered']()}
+          </p>
+          {#if data.twoFactorOffered}
+            <Button href={resolve('/security')} class="wide-on-phone">
+              {m['security.title']()}
+            </Button>
+          {/if}
+          {#each data.canStop as child (child.id)}
+            <a
+              href={resolve('/children/[child]/step-down', { child: child.id })}
+              class="flex min-h-11 items-center self-start wrap-anywhere underline underline-offset-4"
+            >
+              {m['stop-guarding.title']({ name: child.name })}
+            </a>
+          {/each}
+        {:else if data.requests.length === 0}
+          <p>{m['children.none']()}</p>
+        {/if}
+      </Card>
     {/if}
 
     {#each data.children as child (child.id)}
@@ -252,51 +263,52 @@
           </ul>
         {/if}
         <p role="status" class="empty:-mb-4">{children.statusOf(child.id)}</p>
-        <a
-          href={resolve('/children/[child]/notifications', { child: child.id })}
-          aria-describedby="child-{child.id}"
-          class="flex min-h-11 items-center self-start underline underline-offset-4"
-        >
-          {m['notification-settings.title']()}
-        </a>
-        <a
-          href={resolve('/children/[child]/guardians', { child: child.id })}
-          aria-describedby="child-{child.id}"
-          class="flex min-h-11 items-center self-start underline underline-offset-4"
-        >
-          {m['co-guardians.invite-title']()}
-        </a>
-        <a
-          href={resolve('/children/[child]/birth-date', { child: child.id })}
-          aria-describedby="child-{child.id}"
-          class="flex min-h-11 items-center self-start underline underline-offset-4"
-        >
-          {m['child-birth-date.link']()}
-        </a>
-        <a
-          href={resolve('/children/[child]/delete', { child: child.id })}
-          aria-describedby="child-{child.id}"
-          class="flex min-h-11 items-center self-start underline underline-offset-4"
-        >
-          {m['children.delete-account']()}
-        </a>
-        {#if child.guardians.length > 1}
-          <a
-            href={resolve('/children/[child]/step-down', { child: child.id })}
-            aria-describedby="child-{child.id}"
-            class="flex min-h-11 items-center self-start underline underline-offset-4"
-          >
-            {m['stop-guarding.submit']()}
-          </a>
-        {/if}
+        <ul class="rows">
+          <Row
+            href={resolve('/children/[child]/notifications', { child: child.id })}
+            describedby="child-{child.id}"
+            icon={bell}
+            text={m['notification-settings.title']()}
+          />
+          <Row
+            href={resolve('/children/[child]/guardians', { child: child.id })}
+            describedby="child-{child.id}"
+            icon={userPlus}
+            text={m['co-guardians.invite-title']()}
+          />
+          <Row
+            href={resolve('/children/[child]/birth-date', { child: child.id })}
+            describedby="child-{child.id}"
+            icon={cake}
+            text={m['child-birth-date.link']()}
+          />
+          {#if child.guardians.length > 1}
+            <Row
+              href={resolve('/children/[child]/step-down', { child: child.id })}
+              describedby="child-{child.id}"
+              icon={userMinus}
+              text={m['stop-guarding.submit']()}
+            />
+          {/if}
+          <Row
+            href={resolve('/children/[child]/delete', { child: child.id })}
+            describedby="child-{child.id}"
+            icon={trash}
+            text={m['children.delete-account']()}
+            destructive
+          />
+        </ul>
       </Card>
     {/each}
 
-    <a
-      href={resolve('/approve-device')}
-      class="flex min-h-11 items-center self-start underline underline-offset-4"
-    >
-      {m['security.approve-device']()}
-    </a>
+    <Card>
+      <ul class="rows">
+        <Row
+          href={resolve('/approve-device')}
+          icon={deviceMobile}
+          text={m['security.approve-device']()}
+        />
+      </ul>
+    </Card>
   {/if}
 </main>

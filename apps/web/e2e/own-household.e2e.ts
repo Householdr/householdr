@@ -139,7 +139,7 @@ for (const javaScriptEnabled of [true, false]) {
       await twoFactor.getByLabel('Your current password').fill(account.password);
       await twoFactor.getByRole('button', { name: 'Turn on', exact: true }).click();
       await expect(twoFactor.getByRole('status')).toHaveText('Two-factor authentication is on.');
-      await page.getByRole('link', { name: 'Back to your households' }).click();
+      await page.getByRole('banner').getByRole('link', { name: 'Householdr' }).click();
       await expect(page).toHaveURL('/');
       await page.getByRole('link', { name: 'Start a household' }).click();
       await expect(page.getByRole('button', { name: 'Create the household' })).toBeVisible();

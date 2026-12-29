@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { expect, expectAccessible, forceFlags, signIn, stepUp, test } from './fixtures';
 
 // A household of one (ADR-0036): its pages leave out what is only about dividing, until someone
 // joins.
@@ -285,7 +285,7 @@ test('someone alone reads nothing of others when setting up or leaving (§2)', a
   await accounts.addProfile(id, 'Kim');
   await page.reload();
   await expect(page.getByText('You’re the only adult with an account')).toBeVisible();
-  await page.getByRole('link', { name: 'Back to the household' }).click();
+  await stepUp(page, 'Household');
   await expect(stepDown).toBeVisible();
   await expect(page.getByText('If you live alone')).toHaveCount(0);
 });
@@ -301,7 +301,7 @@ test('someone alone plans time away without two factors too (§2, TEST-4)', asyn
   await planAway(page, 'Plan days away', 10, 12);
   await page.getByRole('button', { name: 'Remove' }).click();
   await expect(page.getByText('No days away planned.')).toBeVisible();
-  await page.getByRole('link', { name: 'Back to the household' }).click();
+  await stepUp(page, 'Household');
   await expect(page).toHaveURL(`/households/${id}`);
 });
 

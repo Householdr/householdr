@@ -1,6 +1,6 @@
 import type { testAccounts } from '@householdr/auth/testing';
 import type { Page } from '@playwright/test';
-import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { deviceOf, expect, expectAccessible, forceFlags, signIn, stepUp, test } from './fixtures';
 
 // The comparison game: a member says which of two tasks is harder for them, shown in a random
 // order, and sees what their answers change as an order of their tasks, without figures, which
@@ -97,7 +97,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page.getByRole('main')).not.toContainText(/\d|×/);
       if (javaScriptEnabled) await expectAccessible(page, 'answered');
 
-      await page.getByRole('link', { name: 'Back to Ash Lane' }).click();
+      await stepUp(page, 'Household');
       await expect(page).toHaveURL(`/households/${id}`);
     });
 
