@@ -31,6 +31,7 @@ for (const javaScriptEnabled of [true, false]) {
     }) => {
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
       await signIn(page, account, `/households/${id}`);
+      await page.getByRole('link', { name: 'Notifications', exact: true }).click();
       await page.getByRole('link', { name: 'Notification settings' }).click();
       await expect(page).toHaveURL('/notification-settings');
       await expect(page).toHaveTitle('Notification settings · Householdr');

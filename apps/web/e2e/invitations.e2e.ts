@@ -1,5 +1,7 @@
 import type { Browser, Page } from '@playwright/test';
 import {
+  addAdult,
+  addChild,
   deviceOf,
   expect,
   expectAccessible,
@@ -46,9 +48,7 @@ async function inviteKim(
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   await signIn(page, account, `/households/${id}`);
-  const form = page.getByRole('region', { name: 'Add an adult' });
-  await form.getByLabel('Name').fill('Kim');
-  await form.getByRole('button', { name: 'Add', exact: true }).click();
+  await addAdult(page, 'Kim');
   await expect(membersOf(page)).toHaveCount(2);
   await page.getByRole('button', { name: 'Invite Kim' }).click();
   const link = page.getByLabel('Invitation link for Kim', { exact: true });
@@ -340,12 +340,8 @@ test('a child from the consent age joins with an account of their own, and their
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   await signIn(page, account, `/households/${id}`);
-  const form = page.getByRole('region', { name: 'Add a child' });
-  await form.getByLabel('Name').fill('Mia');
   const birthDate = Temporal.Now.plainDateISO().subtract({ years: 16, days: 1 }).toString();
-  await form.getByLabel('Birth date').fill(birthDate);
-  await form.getByRole('checkbox').check();
-  await form.getByRole('button', { name: 'Add', exact: true }).click();
+  await addChild(page, 'Mia', birthDate);
   await expect(membersOf(page)).toHaveCount(2);
   // The profile says how the child gets in (ADR-0010 §5, §9).
   await openMember(page, 'Mia');

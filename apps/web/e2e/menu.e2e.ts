@@ -215,10 +215,11 @@ test('other bars at the bottom stay above it', async ({
 }, testInfo) => {
   const { id } = await started(accounts, account, testInfo.testId);
   await signIn(page, account, `/households/${id}`);
+  await page.goto(`/households/${id}/members/new/adult`);
   await page.setViewportSize({ width: 390, height: 844 });
   await context.setOffline(true);
-  await page.getByLabel('Name', { exact: true }).first().fill('Kim');
-  await page.getByRole('button', { name: 'Add', exact: true }).first().click();
+  await page.getByLabel('Name', { exact: true }).fill('Kim');
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
   const said = page.getByText(/^There’s no connection, so this wasn’t sent/);
   await expect(said).toBeInViewport({ ratio: 1 });
   const bar = await said.boundingBox();

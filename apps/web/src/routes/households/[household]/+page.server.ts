@@ -1,6 +1,4 @@
 import {
-  addAdult,
-  addChild,
   answerHeadProposal,
   answerHeadRole,
   firstRounds,
@@ -12,11 +10,8 @@ import {
 } from '@householdr/application';
 import { offersTwoFactor } from '@householdr/auth';
 import { error, fail } from '@sveltejs/kit';
-import { m } from '#lib/paraglide/messages.js';
 import { authContext } from '#lib/server/auth.js';
-import { consentIn } from '#lib/server/consent.js';
 import { memberInShort } from '#lib/server/member-in-short.js';
-import { privacyPolicy } from '#lib/server/privacy-policy.js';
 import { recoveryWaitDays } from '#lib/server/recovery-wait.js';
 import { newestOf, whatsNewEntries } from '#lib/server/whats-new.js';
 import type { Actions, PageServerLoad } from './$types';
@@ -57,8 +52,6 @@ export const load = (async ({ locals, url, cookies }) => {
     // ADR-0012 §6).
     former: (await livesAlone(context)) ? await viewFormerMembers(context) : [],
     mayAddMembers: result.mayAddMembers,
-    // For a head to pass on to whom they add (ADR-0012 §9, clarification).
-    privacy: privacyPolicy(),
     mayLeave: result.mayLeave,
     mayChangeSettings: result.mayChangeSettings,
     mayStart: result.mayStart,
@@ -126,31 +119,5 @@ export const actions = {
     const result = await answerHeadProposal(context, { proposal, answer });
     if (result.ok) return { proposal: answer === 'accept' ? 'accepted' : 'declined' } as const;
     return fail(result.error === 'invalid' ? 400 : 409, { proposal: result.error });
-  },
-  // Adds an adult's profile (ADR-0007 §1, §2); the page then asks to let them know (ADR-0012 §9).
-  addAdult: async ({ locals, request }) => {
-    const context = await householdContext(locals);
-    const name = (await request.formData()).get('name');
-    const result = await addAdult(context, { name });
-    if (result.ok) return { added: result.name };
-    if (result.error === 'not-allowed') error(403);
-    // The name stays in the form (UI-10).
-    return fail(400, { invalid: true, name: typeof name === 'string' ? name : '' });
-  },
-  // Adds a child's profile, once the head confirms their parental responsibility (ADR-0007 §2,
-  // ADR-0039 §2).
-  addChild: async ({ locals, request }) => {
-    const context = await householdContext(locals);
-    const form = await request.formData();
-    const [name, birthDate] = [form.get('name'), form.get('birthDate')];
-    const { consent, consentText } = consentIn(form, m['household.child-consent']);
-    const result = await addChild({ ...context, consentText }, { name, birthDate, consent });
-    if (result.ok) return { addedChild: result.name };
-    if (result.error === 'not-allowed') error(403);
-    // What was entered stays in the form (UI-10).
-    const text = (value: FormDataEntryValue | null) => (typeof value === 'string' ? value : '');
-    return fail(400, {
-      child: { problems: result.problems, name: text(name), birthDate: text(birthDate), consent },
-    });
   },
 } satisfies Actions;

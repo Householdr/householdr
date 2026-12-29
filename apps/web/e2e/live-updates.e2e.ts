@@ -467,13 +467,14 @@ test('someone who was added during a slow load doesn’t come back into the empt
   // Two loads, answered in turn: the one after opening the page, and the one after adding someone.
   const answers: (() => void)[] = [];
   await signInAndSettle(page, account, id);
+  await page.goto(`/households/${id}/members/new/adult`);
   await page.route('**/__data.json*', async (route) => {
     await new Promise<void>((resolve) => answers.push(resolve));
     await route.continue();
   });
   await page.reload();
   await expect.poll(() => answers.length).toBe(1);
-  const add = page.locator('form[action="?/addAdult"]');
+  const add = page.getByRole('main').locator('form');
   const name = add.getByLabel('Name');
   await name.fill('Sam');
   await add.getByRole('button').click();
@@ -867,7 +868,7 @@ test('what didn’t change on a page stays as it is, focus and all, when the res
   await accounts.addMember(alex.email, id, 'Alex', 'head');
   await accounts.addSecondFactor(alex.email);
   await signIn(page, account, `/households/${id}`);
-  const link = page.getByRole('link', { name: 'What’s new (not read yet)' });
+  const link = page.getByRole('link', { name: 'What’s new New since you last looked' });
   await link.focus();
   await link.evaluate((element) => {
     // Anything taken out of the link or put in it, even for a moment, is counted.

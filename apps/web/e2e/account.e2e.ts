@@ -1,5 +1,13 @@
 import type { Page } from '@playwright/test';
-import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import {
+  deviceOf,
+  expect,
+  expectAccessible,
+  forceFlags,
+  openBarMenu,
+  signIn,
+  test,
+} from './fixtures';
 import { accessibilityUrl, privacyUrl } from './global-setup';
 import type { TestAccount } from '@householdr/auth/testing';
 
@@ -28,7 +36,7 @@ for (const javaScriptEnabled of [true, false]) {
     test('a member corrects their own name', async ({ page, accounts, account }) => {
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
       await signIn(page, account, `/households/${id}`);
-      await page.getByRole('link', { name: 'Your account' }).click();
+      await (await openBarMenu(page)).getByRole('link', { name: 'Your account' }).click();
       await expect(page).toHaveURL('/account');
       await expect(page).toHaveTitle('Your account · Householdr');
       await expect(nameField(page)).toHaveValue('Robin');

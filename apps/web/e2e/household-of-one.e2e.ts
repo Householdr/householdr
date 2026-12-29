@@ -134,7 +134,7 @@ test('the pages of someone alone leave out what is about dividing, until someone
   const dividing = ['Balances', 'Shares', 'What’s hard for you'];
   for (const name of dividing) await expect(page.getByRole('link', { name })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'What’s hard for you' })).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: 'Add an adult' })).toBeVisible();
+  await expect(page.getByRole('main').locator('summary').filter({ hasText: 'Add' })).toBeVisible();
   await expectFits(page);
   await expectAccessible(page, 'the household, alone');
   // An address kept from before leads to the household.
