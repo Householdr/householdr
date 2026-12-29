@@ -83,7 +83,8 @@ So most people will type or copy a list, and a reader for each app would help fe
   the reason. So does the second of two lines with the same name. A head can still tick it, such as for
   a second bathroom.
 - If the household got a task with that name in the meantime, the list isn't added but shown again with
-  that row unticked. So sending the page twice doesn't add everything twice.
+  that row unticked. So sending the page twice doesn't add everything twice. Only what was ticked on
+  purpose although it was there can be, when the page works without JavaScript.
 
 ### 4. What is added
 
@@ -100,7 +101,8 @@ So most people will type or copy a list, and a reader for each app would help fe
 - After adding, the page says how many tasks came in, with a button **"Undo"** beside the way to the
   tasks. It removes exactly those, as removing them one by one would, and the new areas that are then
   empty.
-- A task that someone changed since then stays, and the page says so.
+- A task that someone changed since then stays, and the page says so. The list is then back in its field,
+  to go on with when a column was wrong.
 - The button is there while that page is open. After that a task is removed on its own page.
 
 ### 6. Limits
