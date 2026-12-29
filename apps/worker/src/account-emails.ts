@@ -412,6 +412,7 @@ function takeOverNews(
     subject: m['email.take-over-started.subject']({ day }, say),
     paragraphs: [
       m['email.take-over-started.done']({ day }, say),
+      ...(email.guarded ? [m['email.take-over-started.guardians']({}, say)] : []),
       m['email.take-over-started.next']({}, say),
       m['email.take-over-started.not-you']({}, say),
       { text: m['take-over.stop']({}, say), link: email.link },

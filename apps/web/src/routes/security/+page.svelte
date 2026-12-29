@@ -494,13 +494,13 @@
         <p>
           {data.takeOver.by === 'adult' ? m['take-over.intro-adult']() : m['take-over.intro']()}
         </p>
-        {#if data.takeOver.by === 'child'}
-          <p>{m['take-over.wait']()}</p>
-          <p>{m['take-over.worried']()}</p>
-          <ReportContact contact={data.contact} />
-        {/if}
+        <p>
+          {data.takeOver.by === 'adult' ? m['take-over.wait-adult']() : m['take-over.wait']()}
+        </p>
+        <p>{m['take-over.worried']()}</p>
+        <ReportContact contact={data.contact} />
         {#if data.takeOver.by === 'adult' && data.shares}
-          <!-- As it was before they turned 18, until the account has an address (ADR-0010 §7). -->
+          <!-- As it was before they turned 18, until the account is their own (ADR-0010 §7). -->
           <p>{m['take-over.shared']()}</p>
         {/if}
         {#key form}
