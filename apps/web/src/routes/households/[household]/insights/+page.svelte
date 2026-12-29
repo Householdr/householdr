@@ -27,10 +27,16 @@
   {#if insights.weeks.rows.length > 0}
     <TimeCard id="weeks" title={m['insights.per-week']()} times={insights.weeks} />
     {#if insights.tasks.rows.length > 0}
-      <TimeCard id="areas" title={m['insights.per-area']()} {over} times={insights.areas} />
+      <!-- One bar for all of it, without any area, would say nothing. -->
+      {#if data.areas.some(({ name }) => name !== null)}
+        <TimeCard id="areas" title={m['insights.per-area']()} {over} times={insights.areas} />
+      {/if}
       <TimeCard id="tasks" title={m['insights.per-task']()} {over} times={insights.tasks} />
     {/if}
-    <Card><p>{insights.words.how}</p></Card>
+    <Card>
+      <p>{insights.words.how}</p>
+      {#if data.sinceJoined}<p>{m['insights.since-joined']()}</p>{/if}
+    </Card>
   {:else}
     <Card><p>{m['insights.none']()}</p></Card>
   {/if}

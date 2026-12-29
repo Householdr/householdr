@@ -19,6 +19,7 @@ export const load = (async ({ locals }) => {
       last: end.subtract({ days: 1 }).toString(),
       minutes,
     })),
+    sinceJoined: result.sinceJoined,
     areas: result.areas.map(({ area, minutes }) => ({
       id: area?.id ?? 'none',
       name: area && areaNameText(area),

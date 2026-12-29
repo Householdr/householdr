@@ -237,6 +237,8 @@ type ViewHouseholdResult =
        * and is asked to set them up (ADR-0010 §3, ADR-0018 §2).
        */
       needsTwoFactors: boolean;
+      /** Whether it is past setup (ADR-0007 §2). */
+      hasStarted: boolean;
       /**
        * Once it started on the week start day, until that first plan week begins: the week, and
        * when the heads see its draft and everyone its plan (ADR-0006 §2, ADR-0007 §3).
@@ -316,6 +318,7 @@ export async function viewHousehold(
           : null,
       mayStepDown: own?.role === 'head',
       needsTwoFactors: own?.role === 'head' && !context.member.twoFactor,
+      hasStarted: planning.firstWeek !== undefined,
       firstPlan: firstPlanOf(planning, context.clock.now()),
     };
   });

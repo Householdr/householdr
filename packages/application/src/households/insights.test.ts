@@ -177,6 +177,9 @@ describe('householdInsights (ADR-0052)', () => {
     await joined('2026-10-25T23:00:00Z');
     expect((await insights(h, h.adult)).weeks).toEqual([[weekAfter(2), 210]]);
     expect((await insights(h)).weeks).toHaveLength(3);
+    // Only who misses some of them is told so.
+    expect(await householdInsights(h.adult)).toMatchObject({ sinceJoined: true });
+    expect(await householdInsights(h.head)).toMatchObject({ sinceJoined: false });
   });
 
   it('goes by the household’s own day', async () => {

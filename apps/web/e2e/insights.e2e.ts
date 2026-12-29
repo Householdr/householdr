@@ -44,15 +44,20 @@ for (const javaScriptEnabled of [true, false]) {
       await accounts.add(alex);
       await accounts.addMember(alex.email, id, 'Alex');
       await signIn(page, account, `/households/${id}`);
-      await page.getByRole('link', { name: 'Insights', exact: true }).click();
-      await expect(page).toHaveURL(`/households/${id}/insights`);
+      // There is no way to it until the household has started.
+      const row = page.getByRole('link', { name: 'Insights', exact: true });
+      await expect(page.getByRole('link', { name: 'Activity', exact: true })).toBeVisible();
+      await expect(row).toHaveCount(0);
+      await page.goto(`/households/${id}/insights`);
       const main = page.getByRole('main');
       await expect(main).toContainText('Nothing yet: a week shows here once it’s over.');
       if (javaScriptEnabled) await expectAccessible(page, 'insights, before a week is over');
 
       // Robin does theirs and Alex doesn't, which nothing on the page tells.
       const start = await accounts.settleLastWeek(id, { tasks: chores, doneBy: [account.email] });
-      await page.reload();
+      await page.goto(`/households/${id}`);
+      await row.click();
+      await expect(page).toHaveURL(`/households/${id}/insights`);
       const last = Temporal.PlainDate.from(start).add({ days: 6 }).toString();
       const rows = (name: string) => page.getByRole('list', { name }).getByRole('listitem');
       // In English with the test accounts' Belgian conventions (ADR-0008 §6). Each bar's value is in
@@ -60,7 +65,8 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(rows('Per week')).toHaveText([
         new RegExp(`^\\s*${nearDays({ first: start, last }, 'en-BE')}\\s*2 hours 35 minutes\\s*$`),
       ]);
-      await expect(rows('Per area')).toHaveText([/^\s*No area\s*2 hours 35 minutes\s*$/]);
+      // None of the tasks has an area.
+      await expect(rows('Per area')).toHaveCount(0);
       await expect(rows('Tasks that take the most time')).toHaveText([
         /^\s*Dishes\s*2 hours 20 minutes\s*$/,
         /^\s*Bins\s*15 minutes\s*$/,
@@ -89,7 +95,7 @@ test('someone alone sees it in words about themselves (ADR-0036 §2)', async ({
   await signIn(page, account, `/households/${id}`);
   await page.goto(`/households/${id}/insights`);
   const main = page.getByRole('main');
-  await expect(main).toContainText('How much time your tasks take.');
+  await expect(main).toContainText('How much time the planned tasks take.');
   await expect(main).toContainText('2 hours 35 minutes');
   await expect(main).not.toContainText('household’s work');
 });

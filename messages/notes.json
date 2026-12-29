@@ -9323,11 +9323,11 @@
     "needsReview": ["nl"]
   },
   "insights.intro": {
-    "note": "The one sentence that introduces the insights (ADR-0052 §1, §2, ADR-0049 §9): it is about the work, never about who did how much.",
+    "note": "The one sentence that introduces the insights (ADR-0052 §1, §2, ADR-0049 §9): it is about the work that was planned, not about what was done, and never about who did how much.",
     "needsReview": ["nl"]
   },
   "insights.intro-alone": {
-    "note": "The same for someone who lives alone (ADR-0036 §2).",
+    "note": "The same for someone who lives alone (ADR-0036 §2). Not “your tasks”: others may have lived there in the earlier weeks.",
     "needsReview": ["nl"]
   },
   "insights.per-week": {
@@ -9352,6 +9352,10 @@
   },
   "insights.how-alone": {
     "note": "The same for someone who lives alone (ADR-0036 §2).",
+    "needsReview": ["nl"]
+  },
+  "insights.since-joined": {
+    "note": "Below the lists, only for someone who joined after some of the last 12 finished weeks (ADR-0052 §2), as their weeks and totals differ from the others’.",
     "needsReview": ["nl"]
   },
   "insights.none": {
