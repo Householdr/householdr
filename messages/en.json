@@ -1985,6 +1985,58 @@
   "catalogue.intro-choosing": "The chores that suit your home are ticked already: untick what your household doesn’t do, and tick what’s missing. Once they’re added, you can change how often each one comes and how long it takes on its own page.",
   "catalogue.intro-choosing-alone": "The chores that suit your home are ticked already: untick what your household doesn’t do, and tick what’s missing. Once they’re added, you can change how often each one comes and how long it takes on its own page.",
   "catalogue.none-fit": "No other task in the catalogue suits these answers.",
+  "catalogue.search": "Search the tasks",
+  "catalogue.search-submit": "Search",
+  "catalogue.all": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "1 task to choose from.",
+        "countPlural=other": "{count} tasks to choose from."
+      }
+    }
+  ],
+  "catalogue.matches": [
+    {
+      "declarations": [
+        "input count",
+        "input total",
+        "input search",
+        "local countPlural = count: plural"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "1 of the {total} tasks matches “{search}”.",
+        "countPlural=other": "{count} of the {total} tasks match “{search}”."
+      }
+    }
+  ],
+  "catalogue.no-match": "No task in this list matches “{search}”.",
+  "catalogue.own": "Make a task of your own",
+  "catalogue.own-first": "Add the tasks you ticked first: they don’t stay ticked when you leave this page.",
+  "catalogue.column-add": "Add",
+  "catalogue.column-task": "Task",
+  "catalogue.ticked": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "1 task is ticked.",
+        "countPlural=other": "{count} tasks are ticked."
+      }
+    }
+  ],
+  "catalogue.ticked-hidden": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "One ticked task isn’t shown now. It’s added too.",
+        "countPlural=other": "{count} ticked tasks aren’t shown now. They’re added too."
+      }
+    }
+  ],
   "calendar.page-title": "Collection days · {household} · Householdr",
   "calendar.title": "Set the collection days",
   "calendar.intro": "These tasks usually follow someone else’s calendar, such as that of the waste collection. Set each one’s days from that calendar. Until you do, it stays on the schedule shown here.",
