@@ -152,6 +152,7 @@ describe('a household’s plan page (ADR-0006 §2)', () => {
                 date: '2026-10-14',
                 anyDay: true,
                 forToday: false,
+                place: { in: 'later' },
                 over: false,
                 // A draft is never done from (ADR-0006 §4).
                 completable: false,
@@ -379,6 +380,56 @@ const itemsOf = async (locals: object, name: string) => {
   if (typeof page === 'number') throw new Error(`Status ${String(page)}`);
   return page.thisWeek?.members.find((member) => member.name === name)?.assignments ?? [];
 };
+
+describe('where a task stands today (ADR-0049 §3)', () => {
+  it('is said of the reader’s own only, as another’s would tell that they missed one (ADR-0006 §5)', async () => {
+    const { head } = await published();
+    const { clock } = test.context;
+    // Sunday: each has two of the four days, so at least one of an earlier day still open.
+    clock.advance({ hours: 72 });
+    try {
+      const robins = await itemsOf({ membership: head }, 'Robin');
+      expect(robins).toHaveLength(2);
+      for (const { date, place } of robins) {
+        expect(place).toEqual({ in: date === '2026-10-11' ? 'today' : 'earlier' });
+      }
+      const kims = await itemsOf({ membership: head }, 'Kim');
+      expect(kims.map(({ place }) => place)).toEqual([null, null]);
+    } finally {
+      clock.advance({ hours: -72 });
+    }
+  });
+
+  it('has the last day of what can wait, and whether that is today (ADR-0046)', async () => {
+    const head = await founded();
+    const { db, clock } = test.context;
+    await addTask(
+      { db, clock, ...head },
+      { name: 'Vacuum', duration: 30, frequency: 'weekly', onMiss: 'roll over' },
+    );
+    await startTestHousehold(db, head.householdId, '2026-10-05');
+    const scheduler = {
+      db,
+      clock,
+      householdId: head.householdId,
+      member: 'scheduler' as const,
+    };
+    await draftPlan(scheduler, { week: '2026-10-05' });
+    await publishPlan(scheduler, { week: '2026-10-05' });
+    const by = { in: 'can wait', by: '2026-10-11' };
+    expect(await itemsOf({ membership: head }, 'Robin')).toMatchObject([
+      { place: { ...by, isToday: false } },
+    ]);
+    clock.advance({ hours: 72 });
+    try {
+      expect(await itemsOf({ membership: head }, 'Robin')).toMatchObject([
+        { place: { ...by, isToday: true } },
+      ]);
+    } finally {
+      clock.advance({ hours: -72 });
+    }
+  });
+});
 
 describe('moving a task to someone else (ADR-0006 §2–§3)', () => {
   it('lets a head move a task of the draft, which then says a head assigned it', async () => {

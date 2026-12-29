@@ -2,19 +2,24 @@ import type { Locator } from '@playwright/test';
 import { expect } from './fixtures';
 
 /**
- * Opens a member's `list` in a week's plan, which is folded to their name unless it is the reader's
- * own. A disclosure's summary has no role of its own to find it by (TEST-3); the name in it has.
+ * Opens another member's `list` in a week's plan, which is folded to their name. A disclosure's summary has no role of its own to find it by (TEST-3); the name in it has.
  */
 export const unfold = async (list: Locator) => {
   await expect(list.getByRole('list')).toHaveCount(0);
-  await list.getByRole('heading', { level: 3 }).click();
+  await list.getByRole('heading', { level: 4 }).click();
   await expect(list.getByRole('list')).toBeVisible();
 };
 
-/** What opens them, on the reader's own task and on any other. */
-const choices = /^\s*(Someone else\?|Choose who does it or did it)\s*$/;
+/** Opens the reader's own tasks of `list` that were done before the plan was opened, and gives those. */
+export const openDone = async (list: Locator) => {
+  await list.getByText('Done', { exact: true }).click();
+  return list.getByRole('list', { name: 'Done' }).getByRole('listitem');
+};
 
-/** Opens or closes what involves someone else in `task`, folded as there is more than one choice. */
+/**
+ * Opens or closes `task`, for why it went to whoever has it and what else can be done with it. What
+ * opens it has no role of its own either.
+ */
 export const toggleChoices = async (task: Locator) => {
-  await task.getByText(choices).click();
+  await task.locator('summary').first().click();
 };
