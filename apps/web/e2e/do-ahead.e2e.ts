@@ -49,9 +49,10 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page.getByRole('status')).toHaveText(/^It’s marked done\./);
       await expect(page.getByRole('checkbox', { name: 'Kim' })).not.toBeChecked();
       await expect(page.getByRole('checkbox', { name: 'Robin (you)' })).toBeChecked();
-      // Its next time is a week later now, which is chosen: the list never shows nothing.
-      await expect(which).toHaveValue(/@\d{4}-\d{2}-\d{2}$/);
-      await expect(which).not.toHaveValue(firstChoice);
+      // Its next time is a week later now, which nobody chose yet.
+      await expect(which).toHaveValue('');
+      await expect(which.getByRole('option')).toHaveText([/^\s*Choose\s*$/, /^\s*Windows: /]);
+      await accessible('do ahead, nothing chosen');
 
       await page.getByRole('link', { name: 'Back to the plan' }).click();
       const also = week.getByRole('region', { name: 'Also done' });
@@ -69,13 +70,51 @@ for (const javaScriptEnabled of [true, false]) {
       await page.getByRole('button', { name: 'Mark as done' }).click();
       await expect(page.getByRole('status')).toHaveText(/^It’s marked done\./);
       await expect(page.getByRole('checkbox', { name: 'Robin (you)' })).toBeChecked();
-      await expect(which).not.toHaveValue(firstChoice);
-      // And another, without loading the page again. Its next time takes its place once it is done.
-      const second = await which.inputValue();
+      await expect(which).toHaveValue('');
+      // And another, without loading the page again, once it is chosen.
+      const second = (await which.getByRole('option').last().getAttribute('value')) ?? '';
+      expect(second).not.toBe(firstChoice);
       await page.getByRole('button', { name: 'Mark as done' }).click();
-      await expect(which).not.toHaveValue(second);
+      await expect(which).toBeFocused();
+      await expect(which.and(page.locator(':invalid'))).toHaveCount(1);
+      await which.selectOption(second);
+      await page.getByRole('button', { name: 'Mark as done' }).click();
+      await expect(which).toHaveValue('');
+      await expect(which.locator(`option[value="${second}"]`)).toHaveCount(0);
       await page.getByRole('link', { name: 'Back to the plan' }).click();
       await expect(also.getByRole('listitem')).toHaveCount(2);
     });
   });
 }
+
+test('a task that someone else does meanwhile is not replaced by another', async ({
+  page,
+  context,
+  baseURL,
+  accounts,
+  account,
+}) => {
+  await forceFlags(context, baseURL, flags);
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'daily' });
+  await accounts.publishThisWeek(id);
+  for (const name of ['Attic', 'Windows']) {
+    await accounts.addTask(id, { name, duration: 60, frequency: 'weekly' });
+  }
+  await signIn(page, account, `/households/${id}`);
+  await page.goto(`/households/${id}/plan/ahead`);
+  const which = page.getByRole('combobox', { name: 'Which task?' });
+  // The first is chosen as the page opens, and the reader leaves it at that.
+  await expect(which.locator('option:checked')).toHaveText(/^\s*Attic: /);
+  const attic = await which.inputValue();
+
+  const other = await context.newPage();
+  await other.goto(`/households/${id}/plan/ahead`);
+  await other.getByRole('button', { name: 'Mark as done' }).click();
+  await expect(other.getByRole('status')).toHaveText(/^It’s marked done\./);
+
+  await expect(which.locator(`option[value="${attic}"]`)).toHaveCount(0);
+  await expect(which).toHaveValue('');
+  await expect(which.getByRole('option', { name: /^Windows: / })).toHaveCount(1);
+});

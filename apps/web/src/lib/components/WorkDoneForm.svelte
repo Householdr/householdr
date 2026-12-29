@@ -40,6 +40,7 @@
       class="w-full"
       required
       aria-describedby="choice-hint"
+      choose={m['form.choose']()}
       bind:value={() => work.chosen, (value) => (work.chosen = value)}
     >
       {#each work.choices as choice (choice.value)}
