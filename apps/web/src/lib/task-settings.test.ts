@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { whenBriefly, whoBriefly } from './task-settings';
+import { burdenBriefly, whenBriefly, whoBriefly } from './task-settings';
 
 // What the folded settings on a task's page are set to (ADR-0049 §4). Invented data (TEST-8).
 
@@ -58,5 +58,17 @@ describe('whoBriefly', () => {
     [{ minimumAge: 'twelve' }, 'Everyone'],
   ])('says %j', (changed, said) => {
     expect(whoBriefly({ ...anyone, ...changed }, members, linkable, 'en-BE')).toBe(said);
+  });
+});
+
+describe('burdenBriefly', () => {
+  it.each([
+    ['1', 'Average (1)'],
+    ['1,5', 'Harder than average (1,5)'],
+    ['0.5', 'Easier than average (0,5)'],
+    ['', ''],
+    ['abc', 'abc'],
+  ])('says “%s”', (typed, said) => {
+    expect(burdenBriefly(typed, 'en-BE')).toBe(said);
   });
 });

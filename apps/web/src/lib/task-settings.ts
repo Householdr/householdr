@@ -1,5 +1,6 @@
-import { listOf, nearDays } from '#lib/intl.js';
+import { factorText, listOf, nearDays } from '#lib/intl.js';
 import { m } from '#lib/paraglide/messages.js';
+import { burdenInput } from '#lib/task-rules.js';
 import { windowWords } from '#lib/task-words.js';
 
 /** The fields of when a task is done, as its form shows them. */
@@ -70,4 +71,13 @@ export function whoBriefly(
     ...said('excluded', m['task.who-never']),
     ...(linked ? [m['task.who-next']({ task: linked.name })] : []),
   ].join(', ');
+}
+
+/** How hard a task is, as typed, in words: “Average (1)”. What can't be read stays as it is. */
+export function burdenBriefly(typed: string, locale: string): string {
+  const burden = burdenInput(typed);
+  if (!(burden > 0)) return typed;
+  const factor = factorText(burden, locale);
+  if (burden === 1) return m['task.burden-average']({ factor });
+  return burden > 1 ? m['task.burden-harder']({ factor }) : m['task.burden-easier']({ factor });
 }

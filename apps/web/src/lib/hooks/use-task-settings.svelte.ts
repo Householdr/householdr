@@ -1,7 +1,12 @@
 import { tick } from 'svelte';
-import { factorText } from '#lib/intl.js';
-import { burdenInput, sentRules } from '#lib/task-rules.js';
-import { whenBriefly, whoBriefly, type WhenValues, type WhoValues } from '#lib/task-settings.js';
+import { sentRules } from '#lib/task-rules.js';
+import {
+  burdenBriefly,
+  whenBriefly,
+  whoBriefly,
+  type WhenValues,
+  type WhoValues,
+} from '#lib/task-settings.js';
 import { onMissWords } from '#lib/task-words.js';
 import { sentWindow } from '#lib/task-window.js';
 
@@ -53,8 +58,7 @@ export function useTaskSettings(
       return whoBriefly(now, members(), linkable(), locale());
     },
     get burden() {
-      const burden = burdenInput(now.burden);
-      return burden > 0 ? factorText(burden, locale()) : now.burden;
+      return burdenBriefly(now.burden, locale());
     },
     /** Reads them again from the form, whose fields just changed, once those that apply are there. */
     follow: async (event: Event) => {

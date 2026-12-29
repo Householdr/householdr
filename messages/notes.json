@@ -4222,6 +4222,18 @@
     "note": "Last after a comma: whoever does this task also does {task} next.",
     "needsReview": ["nl"]
   },
+  "task.burden-average": {
+    "note": "What the folded setting 'How hard it is for your household' is set to on a task's page. {factor} is 1.",
+    "needsReview": ["nl"]
+  },
+  "task.burden-harder": {
+    "note": "As task.burden-average, for a {factor} above 1, such as 1.5.",
+    "needsReview": ["nl"]
+  },
+  "task.burden-easier": {
+    "note": "As task.burden-average, for a {factor} below 1, such as 0.5.",
+    "needsReview": ["nl"]
+  },
   "task.no-reason": {
     "note": "Follows task.who-hint: a head sets that a task is always or never someone’s without giving a reason, as the app never asks for one (ADR-0012 §2).",
     "needsReview": ["nl"]

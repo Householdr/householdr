@@ -59,7 +59,11 @@
 </svelte:head>
 
 <main class="page">
-  <PageHeader title={data.task.name} trail={[sectionLink('tasks', params.household)]} />
+  <PageHeader
+    title={data.task.name}
+    trail={[sectionLink('tasks', params.household)]}
+    status={form?.saved || (!form && data.datesSaved) ? m['task.saved']() : ''}
+  />
 
   <!-- A new summary for every attempt, so it takes the focus again. -->
   {#key form}
@@ -78,10 +82,6 @@
       </Card>
     {/if}
   {/key}
-
-  <p role="status" class="empty:hidden">
-    {form?.saved || (!form && data.datesSaved) ? m['task.saved']() : ''}
-  </p>
 
   <!-- Every change to a field says the folded settings in words again. -->
   <form

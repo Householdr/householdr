@@ -175,7 +175,9 @@ for (const javaScriptEnabled of [true, false]) {
       await save.click();
       await expect(page.getByRole('status')).toHaveText('The task is saved.');
       await expect(page.getByText('Everyone, from 12 years old')).toBeVisible();
-      await expect(page.locator('summary').filter({ hasText: 'How hard' })).toContainText('1,1');
+      await expect(page.locator('summary').filter({ hasText: 'How hard' })).toContainText(
+        'Harder than average (1,1)',
+      );
     });
 
     test('a save from a task changed since keeps what was typed, beside the task now', async ({
