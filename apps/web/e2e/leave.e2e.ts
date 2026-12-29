@@ -143,11 +143,11 @@ for (const javaScriptEnabled of [true, false]) {
       const { id, alex } = await household(accounts, account, testInfo);
       await signIn(page, alex, `/households/${id}`);
       await page.goto(`/households/${id}/leave`);
-      const warning = page.getByText('You’re the only adult with an account in the household');
+      const warning = page.getByText('You live alone here, so leaving closes the household');
       await expect(warning).toHaveCount(0);
       const device = await deviceOf(browser, 'head', flags, { javaScriptEnabled });
       try {
-        // The last head leaves, and Alex is now the only adult with an account.
+        // The last head leaves, and Alex now lives alone.
         const head = await device.newPage();
         await signIn(head, account, `/households/${id}`);
         await head.goto(`/households/${id}/leave`);
