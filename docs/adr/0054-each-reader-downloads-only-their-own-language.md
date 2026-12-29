@@ -7,7 +7,7 @@
   JavaScript per route), [ADR-0016](0016-localisation.md) (the languages),
   [ADR-0008](0008-tech-stack.md) (§6: messages compiled into the app),
   [ADR-0009](0009-development-workflow-and-releases.md) (§5: what a build makes),
-  [ADR-0017](0017-security.md) (§4: the content security policy)
+  [ADR-0017](0017-security-baseline.md) (§4: the content security policy)
 
 ## Context
 
@@ -46,8 +46,9 @@ is no new dependency (CODE-22).
 - A transform in the browser's build marks, in each compiled message, the place where it picks its
   language. The step fills in that mark.
 - The copies import each other by relative addresses, so a page that starts in one language's scripts
-  stays in them. The few absolute addresses of scripts in the build's own code are changed too. Styles
-  and other files aren't copied.
+  stays in them. The absolute addresses of scripts in the build's own code are changed too. Styles and
+  other files aren't copied, and neither is the service worker: it has no texts, and stays one file at
+  `/service-worker.js`.
 - A name still changes whenever the script changes in any language, so everything under
   `/_app/immutable/` can be kept forever, as now. A change to the step itself, which those names don't
   show, also changes the name of the languages' folders.
@@ -55,9 +56,15 @@ is no new dependency (CODE-22).
 ### 2. The server points a page at its language's scripts
 
 `localise`, the hook that already writes the language on the page (ADR-0016 §1), also puts the
-language's folder in the addresses of the page's scripts. The scripts' nonces and the content security
-policy stay as they are, as the addresses are on the same origin. Choosing another language already
-loads the whole page anew.
+language's folder in the addresses of the page's scripts. Choosing another language already loads the
+whole page anew.
+
+- The folder's name comes from the app's own list of languages, never from the text of a cookie or a
+  header.
+- Only the addresses SvelteKit writes are changed: in the tags that preload scripts and in the script
+  that starts the app. What people wrote stays as it is, also when it looks like such an address.
+- The scripts' nonces and the content security policy stay as they are, as the addresses are on the
+  same origin.
 
 ### 3. The originals stay
 
@@ -68,20 +75,22 @@ works, only heavier. `pnpm dev` and the unit tests have no step and no copies.
 ### 4. What fails when it breaks
 
 The step depends on two things that aren't a public promise: the line with which Paraglide's compiled
-messages pick their language, and the shape of the addresses SvelteKit writes in a page. Both are
-checked, so an update that changes one fails in the pull request and not with readers:
+messages pick their language, and the shape of the addresses SvelteKit writes in a page. So an update
+that changes one has to fail in the pull request and not with readers:
 
-- the build stops when a message doesn't have the line, or when no script has the mark;
-- the bundle check measures every page in every language, and each has to fit in the budget;
-- an end-to-end test opens a page in each language and fails on any script from outside its folder, or
-  with another language's text.
+- the build stops when a message doesn't have the line, when no script has the mark, or when a script
+  still asks for one with every language;
+- at its end, the build asks the server it just made for a page, and stops unless every script on it is
+  in the folder of one language, and exists in the folder of each;
+- the bundle check measures every page in every language, and the heaviest has to fit in the budget;
+- an end-to-end test opens a page and the next one, and fails on any script from outside the language's
+  folder, or with another language's text.
 
 The step goes when Paraglide or SvelteKit can do this itself.
 
-Tried out on the app as it is: the end-to-end tests for languages, for the page without a connection and
-for how pages fit pass in the test build, with and without JavaScript, and a page and the next one
-opened from it load only scripts from their own language's folder. The full suite runs when it is
-built.
+Tried out on the production image, with a release while a page is open and the old scripts gone: a page
+open in Dutch loads the next one whole from the new release, in Dutch, as it does today. The service
+worker still keeps and answers with its three files only, never a script.
 
 ## Alternatives considered
 
@@ -100,8 +109,8 @@ built.
 ## Consequences
 
 - A page is lighter for everyone, also in English, and a new language costs the other readers nothing.
-- The build has as many more sets of scripts as there are languages: the browser's files go from 6 to
-  19 MB on the server, compressed copies included. The build takes a few seconds longer.
+- The build has as many more sets of scripts as there are languages. With English and Dutch, the web
+  app's image goes from 67.5 to 69.9 MB to download, and its build takes about 4 seconds longer.
 - We own a small step at a place where two libraries meet, and updating them can mean updating it (§4).
 - The bundle check amends [ADR-0011](0011-accessibility-and-responsive-baseline.md) §7: the budget counts
   for a page in each language.
