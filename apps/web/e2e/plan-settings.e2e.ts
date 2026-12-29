@@ -3,7 +3,7 @@ import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 // A head sets the day weeks start on (ADR-0006 §1), when plans are drafted and published (§2) and how fast balances even out
 // (ADR-0002 §3), and the activity log shows that they did (ADR-0018 §5, clarification).
 
-const flags = { 'sign-in': true, onboarding: true, 'plan-settings': true };
+const flags = { 'sign-in': true, onboarding: true };
 
 const draftChoice = 'When heads can see the draft';
 const publishChoice = 'When everyone sees the plan';
@@ -147,20 +147,4 @@ test('someone alone only chooses when they see next week’s plan (ADR-0036 §2,
   await expect(page.getByRole('main')).not.toContainText(/draft|publish|balance|everyone/);
   await page.getByRole('button', { name: 'Save the settings' }).click();
   await expect(page.getByRole('status')).toHaveText('The settings are saved.');
-});
-
-test('without the flag, the settings don’t lead there (CODE-20)', async ({
-  page,
-  context,
-  baseURL,
-  accounts,
-  account,
-}) => {
-  await forceFlags(context, baseURL, { ...flags, 'plan-settings': false });
-  await accounts.addSecondFactor(account.email);
-  const id = await accounts.addHousehold(account.email, 'Ash Lane');
-  await signIn(page, account, `/households/${id}`);
-  await page.goto(`/households/${id}/settings`);
-  await expect(page.getByRole('link', { name: 'Planning the week' })).toHaveCount(0);
-  expect((await page.goto(`/households/${id}/settings/plan`))?.status()).toBe(404);
 });
