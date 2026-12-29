@@ -157,9 +157,10 @@ or as a child:
 - the full text of what someone agrees to, above the button that agrees
 
 **A child with a managed account** finds "Who's using this device?" in the menu under the avatar, on
-every page, and it stays in sight on the start page and the plan. It is there when others are on the
-device too. Signing out isn't in that menu: it stays on the security page, with its warning, as
-coming back takes a guardian ([ADR-0048](0048-the-look-of-the-app.md) §2).
+every page, and it stays in sight on the start page and the plan. It is there on every device a
+guardian approved for them, also when nobody else uses it yet, as it is where a second child is added.
+Signing out isn't in that menu: it stays on the security page, with its warning, as coming back takes a
+guardian ([ADR-0048](0048-the-look-of-the-app.md) §2).
 
 ### 9. The same everywhere
 
