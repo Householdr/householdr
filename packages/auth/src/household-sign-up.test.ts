@@ -536,6 +536,23 @@ describe('creating a household with a password and two-factor (ADR-0007 §2, ADR
     expect(await start(token, typed(refused.setup))).toMatchObject({ ok: true });
   });
 
+  it('takes ten tries an hour from one link, a wrong code not counted (ADR-0017 §5)', async () => {
+    const { token, setup } = await opened();
+    const checkBreach = vi.fn(() => Promise.resolve('breached' as const));
+    await start(token, { sealed: setup.sealed, code: 'not a code' }, { checkBreach });
+    for (let tries = 0; tries < 10; tries++) {
+      expect(await start(token, typed(setup), { checkBreach })).toMatchObject({
+        ...{ error: 'invalid', password: 'breached' },
+      });
+    }
+    expect(await start(token, typed(setup), { checkBreach })).toMatchObject({
+      ...{ error: 'wait', setup: { key: setup.key } },
+    });
+    expect(checkBreach).toHaveBeenCalledTimes(10);
+    const other = await opened();
+    expect(await start(other.token, typed(other.setup))).toMatchObject({ ok: true });
+  });
+
   it('takes no secret but one it made for this link', async () => {
     const [mine, other] = [await opened(), await opened()];
     const stored = await test.context.auth.$context.then(({ secretConfig }) =>

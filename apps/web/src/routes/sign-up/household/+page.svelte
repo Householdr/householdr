@@ -80,6 +80,8 @@
             message={m['household-setup.check']()}
             fields={refused}
           />
+        {:else if setup.outcome === 'wait'}
+          <ErrorSummary heading={m['household-setup.failed']()} message={m['way-in.later']()} />
         {:else if setup.outcome === 'not-created'}
           <ErrorSummary
             heading={m['household-setup.failed']()}

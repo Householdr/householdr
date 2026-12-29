@@ -10,10 +10,17 @@ import { actions, load } from './+page.server';
 // §2, clarification), against a real database (TEST-11).
 
 let test: Awaited<ReturnType<typeof testSignInContext>>;
+let breached = false;
 let terms: HouseholdSignUpContext['terms'] = null;
 vi.mock('#lib/server/auth.js', () => ({
   authContext: () =>
-    Promise.resolve({ ...test.context, terms, whatsNew: 0, logger: recordingLogger() }),
+    Promise.resolve({
+      ...test.context,
+      terms,
+      whatsNew: 0,
+      logger: recordingLogger(),
+      checkBreach: () => Promise.resolve(breached ? 'breached' : 'not-breached'),
+    }),
 }));
 
 beforeAll(async () => {
@@ -195,6 +202,19 @@ describe('starting it with a password and two-factor there (ADR-0007 §2, ADR-00
     expect(isActionFailure(result) && result).toMatchObject({
       status: 410,
       data: { refused: { error: 'expired' } },
+    });
+  });
+
+  it('says to try again later after too many tries, with the same setup (ADR-0017 §5)', async () => {
+    const { token, setup, code } = await opened('tries@example.org');
+    const again = () => send(token, { sealed: setup.sealed, code });
+    breached = true;
+    for (let tries = 0; tries < 10; tries++) await again();
+    breached = false;
+    const { result } = await again();
+    expect(isActionFailure(result) && result).toMatchObject({
+      status: 429,
+      data: { refused: { error: 'wait', setup: { key: setup.key }, values: { name: 'Ash Lane' } } },
     });
   });
 });

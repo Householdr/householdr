@@ -177,6 +177,8 @@ type CreateHouseholdWithPasswordResult =
       code: 'incorrect' | 'setup-gone' | undefined;
       setup: SignUpSetup;
     }
+  /** Too many tries with this link this hour (ADR-0017 §5, clarification), with the same setup. */
+  | { ok: false; error: 'wait'; setup: SignUpSetup }
   /** The instance doesn't offer two-factor, which a head with a password needs (ADR-0021 §5). */
   | { ok: false; error: 'not-offered' };
 
@@ -221,5 +223,7 @@ export async function createHouseholdWithPassword(
       await start(tx, accountId);
     },
   );
-  return !created.ok && created.error === 'breached' ? refused('breached') : created;
+  if (created.ok || created.error === 'expired') return created;
+  if (created.error === 'breached') return refused('breached');
+  return { ...created, setup: await signUpSetup(context.auth, token, email, secret) };
 }

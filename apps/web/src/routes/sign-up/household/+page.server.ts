@@ -84,9 +84,11 @@ export const actions = {
     if (!result.ok) {
       // The page offers no password there, so nobody's form asks for one.
       if (result.error === 'not-offered') error(404);
-      if (result.error === 'expired') {
-        const nothing = { fields: [], password: undefined, code: undefined, setup: null };
-        return fail(410, { refused: { error: result.error, ...nothing, values } });
+      if (result.error !== 'invalid') {
+        const nothing = { fields: [], password: undefined, code: undefined };
+        const setup = result.error === 'wait' ? shown(result.setup) : null;
+        const refused = { error: result.error, ...nothing, setup, values };
+        return fail(result.error === 'wait' ? 429 : 410, { refused });
       }
       const { fields, password, code } = result;
       const refused = { error: result.error, fields, password, code, values };

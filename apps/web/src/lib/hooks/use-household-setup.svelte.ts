@@ -15,7 +15,7 @@ export type SignUpApp = AppSetup & { sealed: string };
 
 /** Why no household was created with a password, and what was entered, never the password itself. */
 export interface SetupRefusal {
-  error: 'invalid' | 'expired';
+  error: 'invalid' | 'expired' | 'wait';
   fields: SetupField[];
   password: PasswordRefusal | undefined;
   code: 'incorrect' | 'setup-gone' | undefined;
@@ -50,7 +50,7 @@ export function useHouseholdSetup(
   // The one shown stays while the page is open: it may be in the app already.
   let setup = $state.raw(sent?.setup ?? app);
   let busy = $state(false);
-  let outcome = $state<'invalid' | 'expired' | 'not-created' | null>(sent?.error ?? null);
+  let outcome = $state<SetupRefusal['error'] | 'not-created' | null>(sent?.error ?? null);
   let invalid = $state<SetupField[]>(sent?.fields ?? []);
   let password = $state(sent?.password);
   let code = $state(sent?.code);
