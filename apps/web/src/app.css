@@ -150,7 +150,7 @@ main:has(.card) {
     padding: 2rem 1.5rem;
   }
   main:has(.card) {
-    padding-block: 2rem;
+    padding: 2rem 1rem;
   }
 }
 
