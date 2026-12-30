@@ -1,5 +1,5 @@
 import { createHousehold, membership } from '@householdr/application';
-import { startWithTask } from '@householdr/application/testing';
+import { startWithTask, whileThey } from '@householdr/application/testing';
 import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
 import { isActionFailure, isHttpError } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -100,8 +100,10 @@ describe('the page on how weeks are planned (ADR-0006 §2, ADR-0002 §3)', () =>
     const head = await headOf();
     const member = { ...head.membership.member, role: 'adult' };
     const adult = { ...head, membership: { ...head.membership, member } };
-    expect(await opened(adult)).toBe(403);
-    expect(await saved(adult, form)).toBe(403);
+    await whileThey({ ...test.context, ...head.membership }, { role: 'adult' }, async () => {
+      expect(await opened(adult)).toBe(403);
+      expect(await saved(adult, form)).toBe(403);
+    });
   });
 
   it('is not found outside a household', async () => {

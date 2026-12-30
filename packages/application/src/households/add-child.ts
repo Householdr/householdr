@@ -1,7 +1,7 @@
 import { inHousehold, members } from '@householdr/db';
 import { can, householdDate } from '@householdr/domain';
 import * as v from 'valibot';
-import { planningOf } from '../plans/planning';
+import { holdHousehold } from './actor';
 import { name } from './name';
 import { keepConsent, type ConsentingContext } from './parental-consent';
 import { childBirthDate, problemsOf, type ProfileProblem } from './profile-fields';
@@ -38,13 +38,14 @@ export async function addChild(
   context: ConsentingContext,
   input: unknown,
 ): Promise<AddChildResult> {
-  if (!can(context.member, { action: 'household.invite' })) {
-    return { ok: false, error: 'not-allowed' };
-  }
   const { householdId } = context;
   return inHousehold(context.db, householdId, async (tx) => {
     // As drafting locks it: a plan drafted once they joined counts on them (ADR-0002 §1).
-    const { calendar } = await planningOf(tx, { lock: true });
+    const { planning, actor } = await holdHousehold(tx, context);
+    if (!can(actor, { action: 'household.invite' })) {
+      return { ok: false as const, error: 'not-allowed' as const };
+    }
+    const { calendar } = planning;
     const now = context.clock.now();
     const parsed = v.safeParse(newChild(householdDate(now, calendar.timeZone)), input);
     if (!parsed.success) {

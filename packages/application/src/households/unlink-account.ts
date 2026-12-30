@@ -8,11 +8,11 @@ import {
   type JobQueue,
   type Transaction,
 } from '@householdr/db';
-import { can } from '@householdr/domain';
+import { can, type Member } from '@householdr/domain';
 import { and, eq } from 'drizzle-orm';
 import * as v from 'valibot';
 import { asMember, profile } from '../availability/whose';
-import { planningOf } from '../plans/planning';
+import { holdHousehold } from './actor';
 import { endAccountLink } from './account-link';
 import { consentAgeColumns } from './consent-age';
 import { isCurrentMember } from './former-members';
@@ -32,10 +32,10 @@ type NotUnlinkable =
 type NotRecent = { ok: false; error: 'not-recent' };
 
 /**
- * The member of `input` with their account, if the head may unlink it, locked until the transaction
- * ends.
+ * The member of `input` with their account, if head `actor` may unlink it, locked until the
+ * transaction ends.
  */
-async function unlinkable(tx: Transaction, context: RemovingContext, input: unknown) {
+async function unlinkable(tx: Transaction, actor: Member, input: unknown) {
   const parsed = v.safeParse(whom, input);
   const [row] = parsed.success
     ? await tx
@@ -45,7 +45,7 @@ async function unlinkable(tx: Transaction, context: RemovingContext, input: unkn
         .for('update')
     : [];
   if (!row?.accountId) return { ok: false, error: 'not-found' } as const;
-  if (!can(context.member, { action: 'account.unlink', member: asMember(row) })) {
+  if (!can(actor, { action: 'account.unlink', member: asMember(row) })) {
     return { ok: false, error: 'not-allowed' } as const;
   }
   return { ok: true, member: { ...row, accountId: row.accountId } } as const;
@@ -90,7 +90,7 @@ export async function accountToUnlink(
     context.db,
     context.householdId,
     async (tx): Promise<AccountToUnlinkResult> => {
-      const found = await unlinkable(tx, context, input);
+      const found = await unlinkable(tx, context.member, input);
       if (!found.ok) return found;
       const { member } = found;
       const [household] = await tx
@@ -137,12 +137,16 @@ export async function unlinkAccount(
 ): Promise<UnlinkAccountResult> {
   return inHousehold(context.db, context.householdId, async (tx): Promise<UnlinkAccountResult> => {
     // The household before the member's row, the order Start locks them in.
-    await planningOf(tx, { lock: true });
-    const found = await unlinkable(tx, context, input);
+    const { planning, actor } = await holdHousehold(tx, context);
+    const found = await unlinkable(tx, actor, input);
     if (!found.ok) return found;
     if (!context.recentSignIn) return { ok: false, error: 'not-recent' };
     const { id: memberId, accountId } = found.member;
-    await endAccountLink(tx, context, { memberId, accountId, by: context.member.id });
+    await endAccountLink(
+      tx,
+      { ...context, planning },
+      { memberId, accountId, by: context.member.id },
+    );
     return { ok: true };
   });
 }
@@ -187,7 +191,8 @@ export async function inviteAgain(
   input: unknown,
 ): Promise<InviteAgainResult> {
   return inHousehold(context.db, context.householdId, async (tx): Promise<InviteAgainResult> => {
-    const found = await unlinkable(tx, context, input);
+    const { actor } = await holdHousehold(tx, context);
+    const found = await unlinkable(tx, actor, input);
     if (!found.ok) return found;
     if (!(await waysBack(tx, context, found.member)).invitable)
       return { ok: false, error: 'not-allowed' };

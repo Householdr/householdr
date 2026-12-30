@@ -150,6 +150,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(found).toHaveText(/Fix the oven door/);
       await page.goto(`/households/${id}/tasks`);
       await expect(found).toHaveText('15 tasks.');
+      await expect(field).toHaveAttribute('maxlength', '100');
 
       // Whatever the capitals and accents, in both lists.
       await field.fill('ÓVEN');

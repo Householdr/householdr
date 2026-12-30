@@ -1,5 +1,5 @@
 import { addAdult, createHousehold, householdBalances, membership } from '@householdr/application';
-import { settableClock } from '@householdr/application/testing';
+import { settableClock, whileThey } from '@householdr/application/testing';
 import { createTestAccount, startTestHousehold, testSignInContext } from '@householdr/auth/testing';
 import { isActionFailure, isHttpError, isRedirect } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -130,10 +130,12 @@ describe('the page where a head corrects a balance (ADR-0002 §7)', () => {
 
   it('is forbidden to anyone but a head with two factors, and not found outside', async () => {
     const h = await household();
-    for (const member of [{ role: 'adult' }, { role: 'child' }, { twoFactor: false }]) {
-      expect(await opened(event(h, {}, member))).toBe(403);
-      expect(await sent('check', event(h, values, member))).toBe(403);
-      expect(await sent('confirm', event(h, values, member))).toBe(403);
+    for (const member of [{ role: 'adult' }, { role: 'child' }, { twoFactor: false }] as const) {
+      await whileThey(h.head, member, async () => {
+        expect(await opened(event(h, {}, member))).toBe(403);
+        expect(await sent('check', event(h, values, member))).toBe(403);
+        expect(await sent('confirm', event(h, values, member))).toBe(403);
+      });
     }
     expect(await opened({ ...event(h), locals: { membership: null } })).toBe(404);
     const elsewhere = {
