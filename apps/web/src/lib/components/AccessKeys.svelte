@@ -142,7 +142,7 @@
     <p>{m['recovery-wait.action']({ count: waitDays })}</p>
   {:else if confirm}
     <!-- Making one needs a recent sign-in (ADR-0010 §6), confirmed further up this page. -->
-    <p>{m['remove.confirm']()}</p>
+    <p>{m['access-keys.confirm']()}</p>
     <a
       href={resolve('/security?confirm=access-key#confirm')}
       class="flex min-h-11 items-center self-start underline underline-offset-4"

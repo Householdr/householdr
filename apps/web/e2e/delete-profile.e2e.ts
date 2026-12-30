@@ -104,13 +104,9 @@ test('after an old sign-in, the head confirms it’s them first', async ({
   await accounts.signedInLongAgo(account.email);
   await openMember(page, 'Sam');
   await page.getByRole('link', { name: 'Delete Sam’s profile' }).click();
-  await expect(page.getByRole('link', { name: 'Confirm it’s you' })).toHaveAttribute(
-    'href',
-    '/security?confirm=delete-profile',
-  );
   await expect(page.getByRole('button', { name: 'Delete Sam’s profile' })).toHaveCount(0);
   await expectAccessible(page, 'to confirm');
-  const deleting = page.url();
+  const deleting = new URL(page.url()).pathname;
 
   await page.getByRole('link', { name: 'Confirm it’s you' }).click();
   const confirm = page.getByRole('region', { name: 'Confirm it’s you' });
@@ -120,11 +116,13 @@ test('after an old sign-in, the head confirms it’s them first', async ({
   await confirm.getByLabel('Password').fill(account.password);
   await confirm.getByLabel('Code from your authenticator app').fill(await accounts.appCode());
   await confirm.getByRole('button', { name: 'Confirm', exact: true }).click();
-  await expect(page).toHaveURL('/security?confirm=delete-profile&confirmed');
+  await expect(page).toHaveURL(`/security?confirm=delete-profile&confirmed&next=${deleting}`);
   await expect(page.getByRole('status').filter({ hasText: 'Confirmed.' })).toHaveText(
     'Confirmed. For the next 10 minutes, you can delete the profile without confirming again. Go back to delete it.',
   );
-  await page.goto(deleting);
+  // Straight back to where it was asked (UI-7).
+  await page.getByRole('link', { name: 'Go back to that page' }).click();
+  await expect(page).toHaveURL(deleting);
   await expect(page.getByRole('button', { name: 'Delete Sam’s profile' })).toBeVisible();
 });
 

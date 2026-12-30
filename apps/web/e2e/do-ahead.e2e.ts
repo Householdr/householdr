@@ -111,3 +111,26 @@ test('a task that someone else does meanwhile is not replaced by another', async
   await expect(which).toHaveValue('');
   await expect(which.getByRole('option', { name: /^Windows: / })).toHaveCount(1);
 });
+
+test('a task without a day of its own shows the last day it can be done (ADR-0004 §4)', async ({
+  page,
+  accounts,
+  account,
+}) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await accounts.publishThisWeek(id);
+  // It can be done from today on, but no week has it yet.
+  await accounts.addTask(id, { name: 'Pay the bills', duration: 20, frequency: 'monthly' });
+  await signIn(page, account, `/households/${id}`);
+  await page.goto(`/households/${id}/plan/ahead`);
+  const which = page.getByRole('combobox', { name: 'Which task?' });
+  await expect(which.getByRole('option')).toHaveText([
+    /^\s*Pay the bills: by Sunday, \d+ \w+ \d{4}\s*$/,
+  ]);
+  await expect(
+    page.getByText(/once a month or less often shows the last day to do it/),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Mark as done' }).click();
+  await expect(page.getByRole('status')).toHaveText(/^It’s marked done\./);
+});

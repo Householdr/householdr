@@ -67,9 +67,8 @@ test('after an old sign-in, the head confirms it’s them first', async ({
   await expect(page.getByText('For this, you need to have confirmed it’s you')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Remove Alex' })).toHaveCount(0);
   const confirmLink = page.getByRole('link', { name: 'Confirm it’s you' });
-  await expect(confirmLink).toHaveAttribute('href', '/security?confirm=remove-member');
   await expectAccessible(page, 'to confirm');
-  const removing = page.url();
+  const removing = new URL(page.url()).pathname;
 
   // The security page says what it is for, whichever ways of signing in it offers (ADR-0028 §3).
   await confirmLink.click();
@@ -82,14 +81,40 @@ test('after an old sign-in, the head confirms it’s them first', async ({
   await confirm.getByLabel('Code from your authenticator app').fill(await accounts.appCode());
   await confirm.getByRole('button', { name: 'Confirm', exact: true }).click();
   // It says what the confirmation is good for: removing the member, not adding a way of signing in.
-  await expect(page).toHaveURL('/security?confirm=remove-member&confirmed');
+  await expect(page).toHaveURL(`/security?confirm=remove-member&confirmed&next=${removing}`);
   await expect(
     page.getByRole('status').filter({ hasText: 'Confirmed. For the next 10 minutes' }),
   ).toHaveText(
     'Confirmed. For the next 10 minutes, you can remove the member without confirming again. Go back to remove them.',
   );
-  await page.goto(removing);
+  // Straight back to where it was asked (UI-7).
+  await page.getByRole('link', { name: 'Go back to that page' }).click();
+  await expect(page).toHaveURL(removing);
   await expect(page.getByRole('button', { name: 'Remove Alex' })).toBeVisible();
+});
+
+test('what stays is said only of a child who has an account', async ({
+  page,
+  accounts,
+  account,
+}, testInfo) => {
+  const { id } = await household(accounts, account, testInfo);
+  const kim = { email: `${testInfo.testId}-kim@example.org`, password: account.password };
+  await accounts.add(kim);
+  await accounts.addMember(kim.email, id, 'Kim', 'child');
+  await accounts.addChild(id, 'Sam', '2016-03-01', account.email);
+  await signIn(page, account, `/households/${id}`);
+  const stays = page.getByText('Their account, their guardians and their other households stay');
+  for (const [name, count] of [
+    ['Kim', 1],
+    ['Sam', 0],
+  ] as const) {
+    await page.goto(`/households/${id}`);
+    await openMember(page, name);
+    await page.getByRole('link', { name: `Remove ${name}` }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Remove ${name}`);
+    await expect(stays).toHaveCount(count);
+  }
 });
 
 test('a member who isn’t a head can’t remove anyone', async ({

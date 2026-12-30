@@ -23,7 +23,12 @@ export const load = (async ({ locals }) => {
   return {
     planned: result.planned,
     tasks: result.tasks
-      .map((task) => ({ id: task.id, name: nameOf(task), date: task.date.toString() }))
+      .map((task) => ({
+        id: task.id,
+        name: nameOf(task),
+        date: task.date.toString(),
+        by: task.by?.toString() ?? null,
+      }))
       .toSorted((a, b) => a.name.localeCompare(b.name, getLocale()) || a.id.localeCompare(b.id)),
     members: result.members,
     you: context.member.id,

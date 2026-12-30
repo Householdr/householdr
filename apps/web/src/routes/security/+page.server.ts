@@ -39,6 +39,7 @@ import {
   type TwoFactorSetup,
 } from '@householdr/auth';
 import { error, fail, redirect } from '@sveltejs/kit';
+import { onTheWayBack } from '#lib/after-sign-in.js';
 import { accessKeysFor } from '#lib/server/access-keys.js';
 import { addingPasskeyCookie } from '#lib/server/adding-passkey.js';
 import { authContext } from '#lib/server/auth.js';
@@ -230,7 +231,9 @@ export const actions = {
       const confirmFor = confirmingFor.find((page) => page === url.searchParams.get('confirm'));
       redirect(
         303,
-        confirmFor ? `/security?confirm=${confirmFor}&confirmed` : '/security?confirmed',
+        confirmFor
+          ? onTheWayBack(`/security?confirm=${confirmFor}&confirmed`, url)
+          : '/security?confirmed',
       );
     }
     if (result.error === 'wait') {

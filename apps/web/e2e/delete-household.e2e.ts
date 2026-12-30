@@ -120,6 +120,8 @@ for (const javaScriptEnabled of [true, false]) {
       await device.close();
       await page.goto('/');
       const closed = page.getByRole('region', { name: 'Closed households' });
+      // It is still there to restore, so it isn't deleted yet.
+      await expect(closed).toContainText(/Will be deleted on \w+/);
       await closed.getByRole('link', { name: 'Ash Lane' }).click();
       await expect(page).toHaveURL(`/closed-households/${id}`);
     });
@@ -133,19 +135,22 @@ test('after an old sign-in, the head confirms it’s them first', async ({
 }, testInfo) => {
   const { id } = await household(accounts, account, testInfo);
   await signIn(page, account, `/households/${id}`);
-  await page.goto(`/households/${id}/delete`);
+  const deleting = `/households/${id}/delete`;
+  await page.goto(deleting);
   await accounts.signedInLongAgo(account.email);
   await page.reload();
   await expect(page.getByRole('button', { name: 'Start deleting' })).toHaveCount(0);
   await page.getByRole('link', { name: 'Confirm it’s you' }).click();
-  await expect(page).toHaveURL('/security?confirm=delete-household');
+  await expect(page).toHaveURL(`/security?confirm=delete-household&next=${deleting}`);
   const confirm = page.getByRole('region', { name: 'Confirm it’s you' });
   await expect(confirm).toContainText('Deleting a household asks for a sign-in');
   await confirm.getByLabel('Password').fill(account.password);
   await confirm.getByLabel('Code from your authenticator app').fill(await accounts.appCode());
   await confirm.getByRole('button', { name: 'Confirm', exact: true }).click();
-  await expect(page).toHaveURL('/security?confirm=delete-household&confirmed');
+  await expect(page).toHaveURL(`/security?confirm=delete-household&confirmed&next=${deleting}`);
   await expect(
     page.getByRole('status').filter({ hasText: 'you can agree to delete a household' }),
   ).toBeVisible();
+  await page.getByRole('link', { name: 'Go back to that page' }).click();
+  await expect(page).toHaveURL(deleting);
 });

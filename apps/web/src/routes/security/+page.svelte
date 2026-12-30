@@ -3,7 +3,9 @@
   import type { SubmitFunction } from '$app/forms';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
+  import { page } from '$app/state';
   import { tick } from 'svelte';
+  import { afterSignIn, onTheWayBack } from '#lib/after-sign-in.js';
   import AccessKeys from '#lib/components/AccessKeys.svelte';
   import AppCode from '#lib/components/AppCode.svelte';
   import AppSetup from '#lib/components/AppSetup.svelte';
@@ -245,8 +247,10 @@
     return '';
   });
 
-  /** Where what it was confirmed for is done: in the account, or in one of its households. */
+  /** Where what it was confirmed for is done: the page that sent them here, if it said so. */
   const back = $derived.by(() => {
+    const asked = afterSignIn(page.url);
+    if (asked !== '/') return { href: asked, text: m['security.back-to-page']() };
     if (data.confirmFor === 'approve-device')
       return { href: resolve('/approve-device'), text: m['security.back-to-device']() };
     if (data.confirmFor === 'access-key')
@@ -267,9 +271,9 @@
   /** Confirms it's you with one of the account's passkeys, then shows the page again. */
   async function confirmWithPasskey() {
     if (await passkeys.sign('/security/passkeys/confirm')) {
-      await goto(resolve(`/security?confirm=${data.confirmFor ?? 'remove-member'}&confirmed`), {
-        refreshAll: true,
-      });
+      const confirmed =
+        `/security?confirm=${data.confirmFor ?? 'remove-member'}&confirmed` as const;
+      await goto(resolve(onTheWayBack(confirmed, page.url)), { refreshAll: true });
     }
   }
 
@@ -426,7 +430,9 @@
         <!-- Keeps what it's for, should the page load again with a refusal. -->
         <form
           method="POST"
-          action={data.confirmFor ? `?/confirm&confirm=${data.confirmFor}` : '?/confirm'}
+          action={data.confirmFor
+            ? onTheWayBack(`?/confirm&confirm=${data.confirmFor}`, page.url)
+            : '?/confirm'}
           use:enhance={confirmWithPassword}
           class="flex flex-col gap-4"
         >
@@ -733,11 +739,15 @@
     {/key}
     {#if data.passkeys.length > 0}
       <ul aria-labelledby="passkeys" class="rows">
-        {#each data.passkeys as passkey (passkey.id)}
+        {#each data.passkeys as passkey, index (passkey.id)}
           <li class="flex flex-wrap items-center justify-between gap-3 p-4">
             <div id="passkey-{passkey.id}">
               <p class="font-medium">{deviceName(passkey)}</p>
               <p class="text-sm text-muted-foreground">{added(passkey.daysSinceAdded)}</p>
+              <!-- The first is. Two added on one day in the same browser read the same otherwise. -->
+              {#if index === 0 && data.passkeys.length > 1}
+                <p class="text-sm text-muted-foreground">{m['security.newest-passkey']()}</p>
+              {/if}
             </div>
             <!-- Asks for a factor first, below the list (ADR-0028 §3). -->
             <form

@@ -126,14 +126,16 @@ test('after an old sign-in, the head confirms it’s them first', async ({
   await openMember(page, 'Alex');
   await page.getByRole('link', { name: 'Propose Alex as head' }).click();
   await expect(page.getByRole('button', { name: 'Ask Alex' })).toHaveCount(0);
+  await expect(page).toHaveURL(/\/propose$/);
+  const asking = new URL(page.url()).pathname;
   await page.getByRole('link', { name: 'Confirm it’s you' }).click();
-  await expect(page).toHaveURL('/security?confirm=head-role');
+  await expect(page).toHaveURL(`/security?confirm=head-role&next=${asking}`);
   const confirm = page.getByRole('region', { name: 'Confirm it’s you' });
   await expect(confirm).toContainText('Asking someone to become head and stepping down');
   await confirm.getByLabel('Password').fill(account.password);
   await confirm.getByLabel('Code from your authenticator app').fill(await accounts.appCode());
   await confirm.getByRole('button', { name: 'Confirm', exact: true }).click();
-  await expect(page).toHaveURL('/security?confirm=head-role&confirmed');
+  await expect(page).toHaveURL(`/security?confirm=head-role&confirmed&next=${asking}`);
   await expect(
     page.getByRole('status').filter({ hasText: 'Confirmed. For the next 10 minutes' }),
   ).toBeVisible();

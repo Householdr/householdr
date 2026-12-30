@@ -102,6 +102,28 @@ describe('a chore done in a week', () => {
     expect(await times(h, week2)).toEqual(['2026-10-19 open']);
   });
 
+  it('is one at a time, in whatever order several are done and taken back in a day', async () => {
+    const h = await plannedHousehold(db);
+    await h.sinceLastDone('Laundry', 10, every(2), week1);
+    await published(h, week1);
+    on(h, week1);
+    const marked = new Map<string, string>();
+    for (const date of [week1, '2026-10-14', '2026-10-15', '2026-10-16']) {
+      marked.set(date, await done(h, week1, date));
+    }
+    const { length: ticked } = await times(h, week1);
+    expect(ticked).toBe(5);
+    for (const date of ['2026-10-14', week1, '2026-10-16']) {
+      await takenBack(h, marked.get(date) ?? '');
+      const open = (await times(h, week1)).filter((time) => time.endsWith('open'));
+      // Monday's stays to do until the week ends, as the task was done that day again.
+      const next = open.filter((time) => !time.startsWith(week1));
+      expect(next).toHaveLength(1);
+    }
+    await takenBack(h, marked.get('2026-10-15') ?? '');
+    expect(await times(h, week1)).toEqual([`${week1} open`]);
+  });
+
   it('goes by the task’s rules, and tells whoever gets it, but not who did it', async () => {
     const h = await plannedHousehold(db);
     const task = await h.sinceLastDone('Laundry', 30, every(3), '2026-10-13');

@@ -91,6 +91,23 @@ describe('ownTasks (ADR-0025 §1)', () => {
     expect(await seen(h, false, h.robin)).toEqual([]);
   });
 
+  it('has one counted from when it was last done from the day it is due (ADR-0004 §8)', async () => {
+    const h = await plannedHousehold(db);
+    await h.sinceLastDone('Laundry', 30, { count: 3, unit: 'days' }, '2026-10-15');
+    await draftPlan(h.scheduler, { week });
+    await h.inIt((tx) => tx.update(assignments).set({ memberId: h.alex }));
+    await publishPlan(h.scheduler, { week });
+    const days = {
+      kind: 'days',
+      start: Temporal.PlainDate.from('2026-10-15'),
+      end: Temporal.PlainDate.from('2026-10-19'),
+    };
+    expect(await seen(h, false)).toMatchObject([days]);
+    // It stays so once it is due.
+    h.clock.advance(Temporal.Duration.from({ hours: 9 * 24 }));
+    expect(await seen(h, false)).toMatchObject([days]);
+  });
+
   it('says what is done only to a key that may mark it, and leaves out what someone else did', async () => {
     const h = await planned();
     const before = await seen(h, false);

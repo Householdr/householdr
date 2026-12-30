@@ -303,7 +303,7 @@ export function taskWindow(
 /**
  * The summaries of a member's weeks in an e-mail from `household`, its name cut already (ADR-0014
  * §2, clarification): for each, the week and a line for each task, with its window if it is at set
- * times and otherwise its day, if it belongs to one. Names are cut.
+ * times and otherwise its day, if it belongs to one or is due from it on. Names are cut.
  */
 export function weekSummaries(
   summaries: readonly WeekSummary[],
@@ -312,9 +312,12 @@ export function weekSummaries(
 ): Block[] {
   const { culture } = written;
   const say = sayIn(culture);
-  const line = ({ task, start, end, day }: SummarisedTask) => {
+  const line = ({ task, start, end, day, dueFrom }: SummarisedTask) => {
     if (start) return taskWindow({ ...task, start, end }, written);
     const named = { task: cut(nameIn(culture)(task), nameLength) };
+    if (dueFrom) {
+      return m['email.summary.due-from']({ ...named, day: dayName(dueFrom, culture) }, say);
+    }
     return day
       ? m['email.summary.day']({ ...named, day: dayName(day, culture) }, say)
       : m['email.summary.any-day'](named, say);
