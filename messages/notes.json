@@ -344,7 +344,7 @@
     "needsReview": ["nl", "fr"]
   },
   "security.remove-passkey-heading": {
-    "note": "Heading of the form that asks for a factor before a passkey is removed (ADR-0028 §3). {device} is its browser and system, as the list names it.",
+    "note": "Heading of the form that asks for a factor before a passkey is removed (ADR-0028 §3). {device} is its browser and system, as the list names it, with a capital, so it comes after a colon.",
     "needsReview": ["nl", "fr"]
   },
   "security.confirm-intro-member": {
@@ -2315,6 +2315,10 @@
     "note": "Explains “I can't today” (ADR-0005 §3): the fair portion shrinks by that time, so it's an absence, not a deficit (ADR-0002 §1); others see only the days (ADR-0018 §3). No reason is asked. Kind and plain, never guilt (UI-24).",
     "needsReview": ["nl", "fr"]
   },
+  "availability.cant-intro-for": {
+    "note": "availability.cant-intro for whoever says it for someone else, such as a parent for a child. {name} is that member.",
+    "needsReview": ["nl", "fr"]
+  },
   "availability.cant-last-day": {
     "note": "Label of the choice of the last day someone can't: today, or a later day of this plan week, each written as a weekday and date. Read together with the chosen day.",
     "needsReview": ["nl", "fr"]
@@ -2443,6 +2447,10 @@
     "note": "For a task counted from when it was last done, in place of its day: from which day of the week it is due, such as “Saturday”. It can be done until the week ends, and before that day too.",
     "needsReview": ["nl", "fr"]
   },
+  "plan.due-from-inside": {
+    "note": "plan.due-from inside a sentence or a label, such as plan.swap-task: “Mow the lawn (due from Saturday)”. Lower case.",
+    "needsReview": ["nl", "fr"]
+  },
   "plan.all-done": {
     "note": "Above the reader's own tasks once all of them are done, as a friendly word.",
     "needsReview": ["nl", "fr"]
@@ -2493,6 +2501,14 @@
   },
   "plan.any-day-next-week": {
     "note": "In next week's plan, instead of a day, for a task from an earlier week that can be done any day of that one.",
+    "needsReview": ["nl", "fr"]
+  },
+  "plan.any-day-this-week-inside": {
+    "note": "plan.any-day-this-week inside a sentence or a label, such as plan.swap-task: “Vacuum (any day this week)”. Lower case.",
+    "needsReview": ["nl", "fr"]
+  },
+  "plan.any-day-next-week-inside": {
+    "note": "plan.any-day-next-week inside a label, such as plan.move-label. Lower case.",
     "needsReview": ["nl", "fr"]
   },
   "plan.why": {
@@ -3199,6 +3215,10 @@
     "note": "As notifications.end-of-today, in the list once that day is over.",
     "needsReview": ["nl", "fr"]
   },
+  "notifications.end-of-the-day": {
+    "note": "{day} in the notifications.daily-overview messages that also say how many tasks are for that day, on the last day itself. They name the day already, so this doesn't again. It follows “by” (“uiterlijk”).",
+    "needsReview": ["nl", "fr"]
+  },
   "notifications.daily-overview-today": {
     "note": "The same, as a push, whose title is the household's name, and as a line of the morning e-mail. It can show on a lock screen, so it names no task.",
     "needsReview": ["nl", "fr"]
@@ -3336,7 +3356,7 @@
     "needsReview": ["nl", "fr"]
   },
   "notification-settings.channels": {
-    "note": "Heading of the group with a channel to choose for each kind of notification (ADR-0014 §3).",
+    "note": "Heading of the group with a channel to choose for each kind of notification (ADR-0014 §3). It speaks to no one, as a guardian sees it on a child's page too.",
     "needsReview": ["nl", "fr"]
   },
   "notification-settings.plan-published": {
@@ -3991,6 +4011,14 @@
     "note": "A task's set times in words. {from} and {to} are days such as “the day before”; {fromTime} and {toTime} are times as HH:MM.",
     "needsReview": ["nl", "fr"]
   },
+  "tasks.window-words-one-day": {
+    "note": "tasks.window-words when both days are the same: the day itself, the day before or the day after. {day} is that day, such as “the day itself”; {from} and {to} are times as HH:MM.",
+    "needsReview": ["nl", "fr"]
+  },
+  "tasks.window-words-days-off": {
+    "note": "The same for a day that is 2 or 3 days away, which starts with its number: “2 days before, from 17:00 to 18:00”.",
+    "needsReview": ["nl", "fr"]
+  },
   "tasks.invalid-when": {
     "note": "Problem: neither choice of when the task is done was sent.",
     "needsReview": ["nl", "fr"]
@@ -4585,6 +4613,10 @@
   },
   "plan.not-movable": {
     "note": "When a task can no longer be moved: it is done, or its plan week is over.",
+    "needsReview": ["nl", "fr"]
+  },
+  "plan.already-theirs": {
+    "note": "When a head gave a task to whoever has it already, as from a page that was open for a while. {task} is the task's name.",
     "needsReview": ["nl", "fr"]
   },
   "plan.move-check": {
@@ -9353,6 +9385,278 @@
   },
   "account.former-count": {
     "note": "Second line of the row “Households you were in before” on the account page.",
+    "needsReview": ["nl", "fr"]
+  },
+  "task-list.page-title": {
+    "note": "The page where a head brings in tasks from another app or a spreadsheet (ADR-0051).",
+    "needsReview": ["nl", "fr"]
+  },
+  "task-list.title": {
+    "note": "A choice under Add on the tasks page, and the title of the page it leads to: paste a list of tasks from another app or a spreadsheet, or choose a file.",
+    "needsReview": ["nl", "fr"]
+  },
+  "task-list.intro": {
+    "note": "At the top of the page, before a list is given.",
+    "needsReview": ["nl", "fr"]
+  },
+  "task-list.columns": {
+    "note": "Explains what the list can look like. An example follows. The words are ones the app recognises in either language: change them only to words in `task-list.ts` of the domain.",
+    "needsReview": ["nl", "fr"]
+  },
+  "task-list.example": {
+    "note": "The example list. It has to be one the app can read, with the semicolons and the line breaks: the words are those in `task-list.ts` of the domain.",
+    "needsReview": ["nl", "fr"]
+  },
+  "task-list.list": {
+    "note": "Label of the field to paste a list of tasks in.",
+    "needsReview": ["nl", "fr"]
+  },
+  "task-list.file": {
+    "note": "Label of the field to choose a file in, below the one to paste in.",
+    "needsReview": ["nl", "fr"]
+  },
+  "task-list.file-hint": {
+    "note": "Below the field to choose a file.",
+    "needsReview": ["nl", "fr"]
+  },
+  "task-list.file-instead": {
+    "note": "Below the field to choose a file: when both are filled in, the file counts.",
+    "needsReview": ["nl", "fr"]
+  },
+  "task-list.read": {
+    "note": "Button that shows what the app read in the list. Nothing is added yet.",
+    "needsReview": ["nl", "fr"]
+  },
+  "task-list.read-again": {
+    "note": "The same button, once a list was read and may have been changed.",
+    "needsReview": ["nl", "fr"]
+  },
+  "task-list.not-read": {
+    "note": "Heading of the message that a list couldn’t be read.",
+    "needsReview": ["nl", "fr"]
+  },
+  "task-list.empty": {
+    "note": "Why the list wasn’t read: there is no task in it.",
+    "needsReview": ["nl", "fr"]
+  },
+  "task-list.too-large": {
+    "note": "Why the list wasn’t read.",
+    "needsReview": ["nl", "fr"]
+  },
+  "task-list.too-many": {
+    "note": "Why the list wasn’t read.",
+    "needsReview": ["nl", "fr"]
+  },
+  "task-list.unreadable": {
+    "note": "Why the file wasn’t read, such as an Excel workbook.",
+    "needsReview": ["nl", "fr"]
+  },
+  "task-list.check-title": {
+    "note": "Heading above the rows with what was read in the list.",
+    "needsReview": ["nl", "fr"]
+  },
+  "task-list.nothing-yet": {
+    "note": "Before `task-list.check-intro`, when a list was just read.",
+    "needsReview": ["nl", "fr"]
+  },
+  "task-list.check-intro": {
+    "note": "Above the rows with what was read in the list.",
+    "needsReview": ["nl", "fr"]
+  },
+  "task-list.filled-in": {
+    "note": "Above the rows, when the list leaves out how often or how long for at least one task.",
+    "needsReview": ["nl", "fr"]
+  },
+  "task-list.unclear": {
+    "note": "Above the rows, when the list says how often or how long in words the app can’t read.",
+    "needsReview": ["nl", "fr"]
+  },
+  "task-list.left-out": {
+    "note": "Above the rows. The columns are headings from the list, separated by commas.",
+    "needsReview": ["nl", "fr"]
+  },
+  "task-list.left-out-count": {
+    "note": "Above the rows, for columns without a heading.",
+    "needsReview": ["nl", "fr"]
+  },
+  "task-list.said": {
+    "note": "Below the empty field for how often or how long: the words of the list that the app can’t read, such as “when needed”.",
+    "needsReview": ["nl", "fr"]
+  },
+  "task-list.area": {
+    "note": "Below a task’s name: the area it goes into.",
+    "needsReview": ["nl", "fr"]
+  },
+  "task-list.known-household": {
+    "note": "Below a task’s name, which therefore starts unticked.",
+    "needsReview": ["nl", "fr"]
+  },
+  "task-list.known-list": {
+    "note": "Below the name of the second task with that name, which therefore starts unticked.",
+    "needsReview": ["nl", "fr"]
+  },
+  "task-list.no-name": {
+    "note": "In place of the name of a task, when its line has only other things.",
+    "needsReview": ["nl", "fr"]
+  },
+  "task-list.no-name-hint": {
+    "note": "Below `task-list.no-name`.",
+    "needsReview": ["nl", "fr"]
+  },
+  "task-list.long-name": {
+    "note": "Below a task’s name: it can’t be added like this.",
+    "needsReview": ["nl", "fr"]
+  },
+  "task-list.long-area": {
+    "note": "Below a task’s name: it can’t be added like this.",
+    "needsReview": ["nl", "fr"]
+  },
+  "task-list.more-cells": {
+    "note": "Below a task’s name: it can’t be added like this. Such as “Windows,1,5 hours” under “task,time”, where the comma of 1,5 starts another column.",
+    "needsReview": ["nl", "fr"]
+  },
+  "task-list.minutes": {
+    "note": "Heading of the column with the minutes a task takes, and label of its field.",
+    "needsReview": ["nl", "fr"]
+  },
+  "task-list.add": {
+    "note": "Button that adds all ticked tasks at once.",
+    "needsReview": ["nl", "fr"]
+  },
+  "task-list.add-failed": {
+    "note": "Heading of the message that the tasks weren’t added.",
+    "needsReview": ["nl", "fr"]
+  },
+  "task-list.fields": {
+    "note": "Above links to the fields that aren’t filled in.",
+    "needsReview": ["nl", "fr"]
+  },
+  "task-list.repeat-missing": {
+    "note": "A link to the field for how often of a task.",
+    "needsReview": ["nl", "fr"]
+  },
+  "task-list.minutes-missing": {
+    "note": "A link to the field for the minutes of a task. 1,440 minutes is a day.",
+    "needsReview": ["nl", "fr"]
+  },
+  "task-list.known-title": {
+    "note": "Heading above `task-list.known-since`. Also true when the form was sent twice and the first one added them.",
+    "needsReview": ["nl", "fr"]
+  },
+  "task-list.known-since": {
+    "note": "Why the tasks weren’t added: the household got tasks with the same names, by someone else or as the form was sent twice.",
+    "needsReview": ["nl", "fr"]
+  },
+  "task-list.change": {
+    "note": "A row that opens the field with the list, to put right a name or an area.",
+    "needsReview": ["nl", "fr"]
+  },
+  "task-list.change-hint": {
+    "note": "In the row that opens the field with the list.",
+    "needsReview": ["nl", "fr"]
+  },
+  "task-list.added": {
+    "note": "After the tasks of a list were added.",
+    "needsReview": ["nl", "fr"]
+  },
+  "task-list.added-next": {
+    "note": "Below the message that the tasks were added, above the buttons.",
+    "needsReview": ["nl", "fr"]
+  },
+  "task-list.see": {
+    "note": "Button that leads to the list of tasks.",
+    "needsReview": ["nl", "fr"]
+  },
+  "task-list.undo": {
+    "note": "Button that removes the tasks that were just added from a list.",
+    "needsReview": ["nl", "fr"]
+  },
+  "task-list.undone-before": {
+    "note": "After `task-list.undo`, when nothing was left to remove, such as when it was pressed twice.",
+    "needsReview": ["nl", "fr"]
+  },
+  "task-list.undone": {
+    "note": "After `task-list.undo`.",
+    "needsReview": ["nl", "fr"]
+  },
+  "task-list.undone-kept": {
+    "note": "After `task-list.undone`, about tasks that someone changed after they were added.",
+    "needsReview": ["nl", "fr"]
+  },
+  "insights.page-title": {
+    "note": "Browser tab title of the insights page. Householdr is the product name, not translated.",
+    "needsReview": ["nl", "fr"]
+  },
+  "insights.title": {
+    "note": "Heading of the page with how much time the household's work takes, and the link to it on the household's page (ADR-0052 §1).",
+    "needsReview": ["nl", "fr"]
+  },
+  "insights.intro": {
+    "note": "The one sentence that introduces the insights (ADR-0052 §1, §2, ADR-0049 §9): it is about the work of the household as a whole, never about who did how much.",
+    "needsReview": ["nl", "fr"]
+  },
+  "insights.intro-alone": {
+    "note": "The same for someone who lives alone (ADR-0036 §2). Not “your tasks”: others may have lived there in the earlier weeks.",
+    "needsReview": ["nl", "fr"]
+  },
+  "insights.average-week": {
+    "note": "Heading above a bar in two parts: how much time the plan of an average week took, and how much of it got done (ADR-0052 §1).",
+    "needsReview": ["nl", "fr"]
+  },
+  "insights.average-over": {
+    "note": "Under the heading of the average week: which weeks it is worked out over. {count} is how many finished weeks they are, from 1 to 12. Weeks without a plan aren’t in it.",
+    "needsReview": ["nl", "fr"]
+  },
+  "insights.planned": {
+    "note": "Beside the time that a week’s plan took, such as “5 hours 20 minutes”, in a row above a bar, and before it in a list: “Planned 5 hours 20 minutes”.",
+    "needsReview": ["nl", "fr"]
+  },
+  "insights.done": {
+    "note": "Beside how much of that time got done, such as “4 hours”, and in the legend of the bar. Of the whole household, never of one person.",
+    "needsReview": ["nl", "fr"]
+  },
+  "insights.not-done": {
+    "note": "In the legend under the bar, beside “Done”: the part of the planned time that isn’t done. A plain fact about the whole household, never a reproach (ADR-0052 §2).",
+    "needsReview": ["nl", "fr"]
+  },
+  "insights.what-is-done": {
+    "note": "Under the heading of the average week (ADR-0052 §1): after the sentence of `insights.average-over`: what counts as done. Extra work is work that someone did without it being in the plan.",
+    "needsReview": ["nl", "fr"]
+  },
+  "insights.waits-for-approval": {
+    "note": "After `insights.what-is-done`, only where work in those weeks still waits for a head to approve it (ADR-0006 §4), so that a child doesn’t read what they did as “not done”.",
+    "needsReview": ["nl", "fr"]
+  },
+  "insights.week-by-week": {
+    "note": "Opens a list of the finished weeks, newest first, each with the time planned and done (ADR-0052 §1).",
+    "needsReview": ["nl", "fr"]
+  },
+  "insights.per-area": {
+    "note": "Heading of a list of the household’s areas, such as Kitchen, each with the time planned for its tasks, the most first (ADR-0052 §1).",
+    "needsReview": ["nl", "fr"]
+  },
+  "insights.per-task": {
+    "note": "Heading of a list of at most ten tasks, each with the time planned for it, the most first (ADR-0052 §1).",
+    "needsReview": ["nl", "fr"]
+  },
+  "insights.planned-over": {
+    "note": "Under the headings of the areas and the tasks (ADR-0052 §1): the times are what was planned, not what was done, and which weeks they add up. {count} is how many finished weeks they are, from 1 to 12.",
+    "needsReview": ["nl", "fr"]
+  },
+  "insights.how": {
+    "note": "Below the lists (ADR-0052 §1): what is counted, and that it uses the minutes as they are set now.",
+    "needsReview": ["nl", "fr"]
+  },
+  "insights.how-alone": {
+    "note": "The same for someone who lives alone (ADR-0036 §2).",
+    "needsReview": ["nl", "fr"]
+  },
+  "insights.since-joined": {
+    "note": "Below the lists, only for someone who joined after some of the last 12 finished weeks (ADR-0052 §2), as their weeks and totals differ from the others’.",
+    "needsReview": ["nl", "fr"]
+  },
+  "insights.none": {
+    "note": "Shown instead of the lists until the first week with a plan is over.",
     "needsReview": ["nl", "fr"]
   },
   "bar.language": {

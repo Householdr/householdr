@@ -213,6 +213,11 @@ describe('morningEmail (ADR-0014 §5–§6, clarifications)', () => {
     const last = { ...more, said: 'today' as const };
     expect(line(0, 'en-BE', last)).toBe('- 3 tasks for you to do by the end of today.');
     expect(line(0, 'nl-BE', last)).toBe('- 3 taken voor jou, uiterlijk vandaag.');
+    // Which says once that it is today.
+    expect(line(2, 'en-BE', last)).toBe('- 2 for you today, 3 to do by the end of the day.');
+    expect(line(2, 'nl-BE', last)).toBe(
+      '- Vandaag 2 voor jou, en nog 3 uiterlijk aan het einde van de dag.',
+    );
     // With its date, when it is a week away or more.
     expect(line(0, 'en-BE', { ...more, said: 'date' })).toMatch(/by Sunday,? 18 October\.$/);
   });

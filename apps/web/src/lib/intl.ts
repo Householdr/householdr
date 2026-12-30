@@ -128,6 +128,17 @@ export function minutesText(minutes: number, locale: string) {
   }).format(minutes);
 }
 
+/** An amount of time in hours and minutes, in `locale`, such as “2 hours 15 minutes”. */
+export function timeText(minutes: number, locale: string) {
+  const hours = Math.floor(minutes / 60);
+  if (hours === 0) return minutesText(minutes, locale);
+  const whole = new Intl.NumberFormat(locale, { style: 'unit', unit: 'hour', unitDisplay: 'long' });
+  const left = minutes % 60;
+  const parts = [whole.format(hours), ...(left > 0 ? [minutesText(left, locale)] : [])];
+  // Without the comma that a list of units has in Dutch.
+  return parts.join(' ');
+}
+
 /** How hard a task is, as a factor in `locale`, such as “1.5”. */
 export function factorText(factor: number, locale: string) {
   return new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(factor);

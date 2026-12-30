@@ -172,7 +172,7 @@
   "security.factor-last-code": "C’est ton dernier code de récupération. Utilise-le d’abord pour créer de nouveaux codes de récupération.",
   "security.turn-off": "Désactiver la validation en deux étapes",
   "email.password-reset.subject": "Choisis un nouveau mot de passe pour Householdr",
-  "email.password-reset.request": "Quelqu’un a demandé à réinitialiser le mot de passe de ton compte Householdr. Si tu as perdu ta passkey, tu peux en ajouter une nouvelle avec le même lien. Si ton compte a une passkey, il te faut aussi un de tes codes de récupération, ou un code de ton application d’authentification.",
+  "email.password-reset.request": "Quelqu’un a demandé à réinitialiser le mot de passe de ton compte Householdr. Si tu as perdu ta passkey, tu peux en ajouter une nouvelle avec le même lien. Si ton compte a la validation en deux étapes ou une passkey, il te faut aussi un de tes codes de récupération, ou un code de ton application d’authentification.",
   "email.password-reset.action": "Choisir un nouveau mot de passe",
   "email.password-reset.expiry": "Le lien fonctionne une seule fois, pendant 30 minutes.",
   "email.password-reset.not-you": "Ce n’était pas toi ? Alors ignore cet e-mail : ton mot de passe reste comme il est.",
@@ -709,6 +709,7 @@
   "availability.usually-away": "Absences habituelles dans les quatre prochaines semaines : {days}.",
   "availability.cant-legend": "Pas possible aujourd’hui ?",
   "availability.cant-intro": "S’il y a un imprévu, dis-le ici, jusqu’à la fin d’aujourd’hui ou d’un autre jour de cette semaine. Tu n’auras rien à rattraper pour le temps où tu ne peux pas. Les autres voient seulement jusqu’à quel jour, jamais pourquoi.",
+  "availability.cant-intro-for": "S’il y a un imprévu, dis-le ici, jusqu’à la fin d’aujourd’hui ou d’un autre jour de cette semaine. {name} n’aura rien à rattraper pour ce temps-là. Les autres voient seulement jusqu’à quel jour, jamais pourquoi.",
   "availability.cant-last-day": "Jusqu’à la fin de ce jour",
   "availability.cant-today-option": "Aujourd’hui",
   "availability.i-cant": "Je ne peux pas",
@@ -742,6 +743,7 @@
   "plan.by-end-of-today": "Au plus tard aujourd’hui",
   "plan.from-day": "Prévu {day}",
   "plan.due-from": "À faire dès {day}",
+  "plan.due-from-inside": "à faire dès {day}",
   "plan.all-done": "Tout est fait pour cette semaine.",
   "plan.nothing-for-you": "Rien pour toi cette semaine.",
   "plan.none": "Il n’y a pas encore de planning à afficher.",
@@ -755,6 +757,8 @@
   "plan.next-draft": "Brouillon de la semaine prochaine",
   "plan.any-day-this-week": "Un jour au choix cette semaine",
   "plan.any-day-next-week": "Un jour au choix la semaine prochaine",
+  "plan.any-day-this-week-inside": "un jour au choix cette semaine",
+  "plan.any-day-next-week-inside": "un jour au choix la semaine prochaine",
   "plan.why": "Pourquoi",
   "plan.nothing": "Rien cette semaine.",
   "plan.nothing-yet": "Rien cette semaine. Tu participes à partir du prochain planning qui sera fait.",
@@ -1159,6 +1163,7 @@
   "notifications.that-day": "ce jour-là",
   "notifications.end-of-today": "aujourd’hui",
   "notifications.end-of-that-day": "ce jour-là",
+  "notifications.end-of-the-day": "à la fin de la journée",
   "notifications.daily-overview-today": [
     {
       "declarations": ["input count", "local countPlural = count: plural"],
@@ -1205,7 +1210,7 @@
   "notification-settings.page-title": "Paramètres de notification · Householdr",
   "notification-settings.title": "Paramètres de notification",
   "notification-settings.intro": "Choisis comment tu apprends ce qui se passe dans tes foyers. Tout se trouve aussi dans les notifications de chaque foyer, quel que soit ton choix.",
-  "notification-settings.channels": "Comment tu les reçois",
+  "notification-settings.channels": "Par où elles arrivent",
   "notification-settings.plan-published": "Le planning de la semaine est publié",
   "notification-settings.plan-published-who": "Pour chaque personne qui y a des tâches.",
   "notification-settings.reminders": "Rappels des tâches à une heure précise",
@@ -1450,6 +1455,8 @@
   "tasks.days-before": "{count} jours avant",
   "tasks.days-after": "{count} jours après",
   "tasks.window-words": "Entre {from} à {fromTime} et {to} à {toTime}",
+  "tasks.window-words-one-day": "À faire {day}, de {from} à {to}",
+  "tasks.window-words-days-off": "À faire {day}, de {from} à {to}",
   "tasks.invalid-when": "Choisis si la tâche se fait à tout moment de la semaine ou à une heure précise.",
   "tasks.invalid-window": "Choisis quand ça commence et quand ça se termine, à 3 jours au maximum de la date. La fin doit venir après le début.",
   "tasks.advanced": "Répétition avancée",
@@ -1647,6 +1654,7 @@
   "plan.move-failed": "La tâche n’a pas pu être donnée",
   "plan.move-changed": "La tâche « {task} » a changé depuis que tu as ouvert le planning. Le planning la montre comme elle est maintenant.",
   "plan.not-movable": "Tu ne peux plus donner la tâche « {task} » à quelqu’un d’autre : elle est faite, ou sa semaine est finie.",
+  "plan.already-theirs": "Rien n’a changé : la tâche « {task} » était déjà à la personne choisie.",
   "plan.move-check": "Vérifie d’abord qui la fait",
   "plan.move-excluded": "Selon ses paramètres, la tâche « {task} » n’est jamais pour {name}.",
   "plan.move-too-young": "{name} n’a pas encore l’âge minimum pour la tâche « {task} ».",
@@ -3206,5 +3214,136 @@
         "countPlural=*": "{count} foyers"
       }
     }
-  ]
+  ],
+  "task-list.page-title": "Importer une liste · {household} · Householdr",
+  "task-list.title": "Importer une liste",
+  "task-list.intro": "Tes tâches sont dans une autre application, un tableur ou une note ? Colle-les ici, une par ligne, ou choisis un fichier. Rien n’est ajouté avant que tu aies tout vérifié.",
+  "task-list.columns": "Les noms des tâches suffisent. Si ta liste a des colonnes, mets un mot au-dessus de chacune : tâche, fréquence, minutes, catégorie. Par exemple :",
+  "task-list.example": "Tâche;Fréquence;Minutes;Catégorie\nPasser l’aspirateur;chaque semaine;20;Salon\nNettoyer le four;toutes les 10 semaines;45;Cuisine",
+  "task-list.list": "Ta liste",
+  "task-list.file": "Ou choisis un fichier",
+  "task-list.file-hint": "Un fichier .csv ou .txt de 100 Ko au maximum. Depuis Excel ou un autre tableur, tu peux aussi copier les cellules et les coller ci-dessus.",
+  "task-list.file-instead": "Un fichier remplace ce qui se trouve dans le champ ci-dessus.",
+  "task-list.read": "Vérifier la liste",
+  "task-list.read-again": "Vérifier de nouveau la liste",
+  "task-list.not-read": "La liste n’a pas été lue",
+  "task-list.empty": "Colle une liste avec au moins une tâche, ou choisis un fichier.",
+  "task-list.too-large": "Cette liste est trop grande. Elle peut faire 100 Ko au maximum.",
+  "task-list.too-many": "Cette liste contient plus de 100 tâches. Importe-la en plusieurs parties.",
+  "task-list.unreadable": "Ce n’est pas un fichier texte. Dans Excel ou un autre tableur, copie les cellules et colle-les ici, ou enregistre la feuille au format CSV.",
+  "task-list.check-title": "Vérifie les tâches",
+  "task-list.nothing-yet": "Rien n’a encore été ajouté.",
+  "task-list.check-intro": "Décoche ce que tu ne veux pas. Si un nom ou une catégorie n’est pas correct, modifie-le dans ta liste, plus bas.",
+  "task-list.filled-in": "Ta liste n’indique pas partout la fréquence et la durée. Là où elles manquent, nous avons mis « chaque semaine » et 15 minutes : modifie ce qui ne convient pas.",
+  "task-list.unclear": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Il faut compléter {count} tâche : nous n’avons pas pu lire sa fréquence ou sa durée.",
+        "countPlural=*": "Il faut compléter {count} tâches : nous n’avons pas pu lire leur fréquence ou leur durée."
+      }
+    }
+  ],
+  "task-list.left-out": "Nous n’utilisons pas ces colonnes : {columns}.",
+  "task-list.left-out-count": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} colonne n’est pas utilisée : le mot au-dessus manque, ou nous ne le connaissons pas.",
+        "countPlural=*": "{count} colonnes ne sont pas utilisées : le mot au-dessus manque, ou nous ne le connaissons pas."
+      }
+    }
+  ],
+  "task-list.said": "Dans ta liste, il y a : « {words} ».",
+  "task-list.area": "Catégorie : {area}",
+  "task-list.known-household": "Tu as déjà une tâche qui porte ce nom.",
+  "task-list.known-list": "Ce nom est deux fois dans ta liste.",
+  "task-list.no-name": "Une ligne sans nom",
+  "task-list.no-name-hint": "Impossible de l’ajouter ainsi. Mets un nom dans ta liste, plus bas.",
+  "task-list.long-name": "Ce nom fait plus de 100 caractères. Raccourcis-le dans ta liste, plus bas.",
+  "task-list.long-area": "Le nom de sa catégorie fait plus de 50 caractères. Raccourcis-le dans ta liste, plus bas.",
+  "task-list.more-cells": "Cette ligne a plus de colonnes que la première, donc son contenu s’est décalé. Dans ta liste, plus bas, mets le texte qui contient une virgule ou un point-virgule entre guillemets droits (\").",
+  "task-list.minutes": "Minutes",
+  "task-list.add": "Ajouter les tâches cochées",
+  "task-list.add-failed": "Rien n’a encore été ajouté",
+  "task-list.fields": "Complète ceci, ou décoche la tâche :",
+  "task-list.repeat-missing": "« {task} » : choisis une fréquence",
+  "task-list.minutes-missing": "« {task} » : entre un nombre entier de minutes, de 1 à 1 440",
+  "task-list.known-title": "Certaines de ces tâches existent déjà",
+  "task-list.known-since": "Il y a maintenant déjà des tâches qui portent certains de ces noms, donc nous les avons décochées dans cette liste. Ajoute les autres, ou coche-les de nouveau si tu les veux en double.",
+  "task-list.change": "Modifier ta liste",
+  "task-list.change-hint": "Si tu vérifies de nouveau la liste, ce que tu as modifié dans les lignes ci-dessus est perdu.",
+  "task-list.added": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} tâche est ajoutée.",
+        "countPlural=*": "{count} tâches sont ajoutées."
+      }
+    }
+  ],
+  "task-list.added-next": "Ce n’est pas ce que tu voulais ? Tu peux tout annuler ici tant que cette page est ouverte. Plus tard, tu supprimes une tâche sur sa propre page.",
+  "task-list.see": "Aller aux tâches",
+  "task-list.undo": "Annuler",
+  "task-list.undone-before": "Ces tâches sont déjà supprimées.",
+  "task-list.undone": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} tâche est supprimée.",
+        "countPlural=*": "{count} tâches sont supprimées."
+      }
+    }
+  ],
+  "task-list.undone-kept": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} tâche reste, car elle a été modifiée entre-temps.",
+        "countPlural=*": "{count} tâches restent, car elles ont été modifiées entre-temps."
+      }
+    }
+  ],
+  "insights.page-title": "Statistiques · Householdr",
+  "insights.title": "Statistiques",
+  "insights.intro": "Le temps que prend le travail prévu dans ton foyer, et la part qui est faite.",
+  "insights.intro-alone": "Le temps que prennent les tâches prévues, et la part qui est faite.",
+  "insights.average-week": "Une semaine moyenne",
+  "insights.average-over": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Sur la dernière semaine terminée.",
+        "countPlural=*": "Sur les {count} dernières semaines terminées."
+      }
+    }
+  ],
+  "insights.planned": "Prévu",
+  "insights.done": "Fait",
+  "insights.not-done": "Pas fait",
+  "insights.what-is-done": "Seul le travail prévu compte, même s’il a été fait plus tard. Le travail en plus ne compte pas.",
+  "insights.waits-for-approval": "Ce qui attend encore une approbation compte comme fait dès qu’une personne responsable du foyer l’approuve.",
+  "insights.week-by-week": "Semaine par semaine",
+  "insights.per-area": "Par catégorie",
+  "insights.per-task": "Les tâches qui prennent le plus de temps",
+  "insights.planned-over": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Prévu sur la dernière semaine terminée.",
+        "countPlural=*": "Prévu sur les {count} dernières semaines terminées."
+      }
+    }
+  ],
+  "insights.how": "Nous additionnons ici les minutes indiquées pour chaque tâche qu’un planning a donnée à quelqu’un. Si tu modifies les minutes d’une tâche, les semaines précédentes changent aussi.",
+  "insights.how-alone": "Nous additionnons ici les minutes indiquées pour chaque tâche des plannings. Si tu modifies les minutes d’une tâche, les semaines précédentes changent aussi.",
+  "insights.since-joined": "Tu vois les semaines depuis que tu as rejoint le foyer.",
+  "insights.none": "Rien pour l’instant : une semaine apparaît ici une fois qu’elle est finie."
 }

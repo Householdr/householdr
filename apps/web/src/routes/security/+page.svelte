@@ -24,7 +24,7 @@
   import deviceMobile from '#lib/icons/device-mobile.js';
   import usersThree from '#lib/icons/users-three.js';
   import { deviceName } from '#lib/device-name.js';
-  import { enhance } from '#lib/enhance.js';
+  import { enhance, moveFocus } from '#lib/enhance.js';
   import { useFactor, waitFor } from '#lib/hooks/use-factor.svelte.js';
   import { usePasskeys } from '#lib/hooks/use-passkeys.svelte.js';
   import { dayText } from '#lib/intl.js';
@@ -123,10 +123,10 @@
   const addConfirmed = $derived(form?.adding === true && !passkeys.confirmationUsed);
 
   /** Adds the passkey. Its button leaves once that is done or too late, so the focus moves on. */
-  async function addPasskey() {
+  async function addPasskey({ currentTarget: button }: Event & { currentTarget: Element }) {
     await passkeys.add();
     await tick();
-    if (!addConfirmed) passkeysHeading?.focus();
+    if (!addConfirmed) moveFocus(button, passkeysHeading);
   }
 
   /** Why no link went to the new address, in words (CODE-13). */

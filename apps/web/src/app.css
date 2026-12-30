@@ -48,6 +48,8 @@
   --border: oklch(0.895 0.013 225);
   --input: oklch(0.58 0.025 235);
   --ring: oklch(0.55 0.1 220);
+  /* The bars of what was planned, in the logo's blue: `--ring` is what is done (ADR-0052 §1). */
+  --planned: oklch(0.3405 0.0785 250);
   --radius: 0.625rem;
 }
 
@@ -82,6 +84,7 @@
     --border: oklch(0.36 0.025 235);
     --input: oklch(0.57 0.03 230);
     --ring: oklch(0.7 0.1 203);
+    --planned: oklch(0.62 0.11 255);
   }
 }
 
@@ -202,6 +205,7 @@ main :is([data-slot='button'], [data-slot='input'], [data-slot='native-select-wr
 @theme inline {
   --color-link: var(--link);
   --color-ring: var(--ring);
+  --color-planned: var(--planned);
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);

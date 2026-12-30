@@ -39,7 +39,9 @@
 </script>
 
 <!-- Adapted from shadcn-svelte (UI-3): the browser's own arrow rather than an icon, 44 px high
-     (UI-8), logical padding (UI-17), the input's text size and focus ring, and no smaller size. -->
+     (UI-8), logical padding (UI-17), the input's text size, and no smaller size. Its focus ring looks
+     like the input's but is an outline: WebKit leaves out the shadow of a select that has its own
+     look (UI-7). -->
 <div
   class={['group/native-select relative w-full has-[select:disabled]:opacity-50', className]}
   data-slot="native-select-wrapper"
@@ -49,7 +51,7 @@
     bind:this={ref}
     {@attach keepChosen}
     data-slot="native-select"
-    class="h-11 w-full min-w-0 rounded-md border border-input bg-transparent px-2.5 py-1 text-base shadow-xs transition-[color,box-shadow] select-none selection:bg-primary selection:text-primary-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-hidden disabled:pointer-events-none disabled:cursor-not-allowed aria-invalid:border-destructive md:not-any-pointer-coarse:text-sm dark:bg-input/30 dark:hover:bg-input/50"
+    class="h-11 w-full min-w-0 rounded-md border border-input bg-transparent px-2.5 py-1 text-base shadow-xs transition-[color,box-shadow] select-none selection:bg-primary selection:text-primary-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:outline-3 focus-visible:outline-ring disabled:pointer-events-none disabled:cursor-not-allowed aria-invalid:border-destructive md:not-any-pointer-coarse:text-sm dark:bg-input/30 dark:hover:bg-input/50"
     {...restProps}
   >
     {#if choose !== undefined && value === ''}

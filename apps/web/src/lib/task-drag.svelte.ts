@@ -64,7 +64,7 @@ export function taskDrag() {
             transfer.setData(taskType, id);
             transfer.setDragImage(task, clientX - left, clientY - top);
             form = task.querySelector('form[data-move]');
-            const members = move.choices.filter(({ checked }) => !checked).map((c) => c.id);
+            const members = move.choices.map(({ id }) => id);
             // Once the drag has begun: changing the page before may end it.
             document.addEventListener('pointermove', stop);
             starting = setTimeout(() => (dragged = { week, members }));

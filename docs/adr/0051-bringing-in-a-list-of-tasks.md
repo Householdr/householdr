@@ -54,6 +54,13 @@ So most people will type or copy a list, and a reader for each app would help fe
 - A **header** says which column is which, in English or Dutch and in any order: the name, how often,
   the minutes, the area. Each has a few usual words, such as "task", "chore", "taak" or "klus". They
   are the same in every language of the app.
+
+  > **Clarification (2026-12-30):** French adds its own words, as the consequences below say of another
+  > language. They are read whatever the reader's language, such as "tâche", "fréquence", "durée" and
+  > "pièce" over a column, "une semaine sur deux" and "une demi-heure". Two expressions don't mean what
+  > they count: "tous les 15 jours" is every two weeks, and "tous les huit jours" every week. "Heure"
+  > over a column isn't read as the minutes, as it is a time of day.
+
 - **Without a header, a semicolon or comma is usually part of the name.** Only a piece after one that can
   be read as how often or as minutes is taken out, line by line. So "Kitchen: sink, stove" stays one name,
   and "Feed the cat, daily, 5 min" is "Feed the cat", every day, 5 minutes. A comma between two digits never

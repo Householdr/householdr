@@ -16,6 +16,7 @@ import {
   weekdayOn,
 } from '#lib/intl.js';
 import { limitWait } from '#lib/answer-limit.js';
+import { moveFocus, staysAt } from '#lib/enhance.js';
 import type { ItemOutcome } from '#lib/item-outcome.js';
 import { memberName, memberNames, type Named } from '#lib/member-names.js';
 import { m } from '#lib/paraglide/messages.js';
@@ -225,14 +226,14 @@ export interface ShownItem {
   /** Whether the reader may move it, also while it is marked done and so isn't offered to be. */
   mayMove: boolean;
   /**
-   * For a head, while it can be moved: the choice of whom to give it to instead, starting with
-   * whoever has it, or in a draft to nobody, and the version it is moved from (ADR-0006 §2–§3, ADR-0019 §5). Once a rule of
-   * the task was against the member chosen: why, and going ahead anyway (ADR-0001 §7).
+   * For a head, while it can be moved: the choice of whom to give it to instead, or in a draft to
+   * nobody, and the version it is moved from (ADR-0006 §2–§3, ADR-0019 §5). Once a rule of the task
+   * was against the member chosen: why, and going ahead anyway (ADR-0001 §7).
    */
   move: {
     label: string;
     version: number;
-    choices: Choice[];
+    choices: Omit<Choice, 'checked'>[];
     warning: { member: string; said: string; button: string; label: string } | null;
   } | null;
   /**
@@ -510,6 +511,7 @@ export function usePlan(
     id: 'this-week' | 'next-week',
     heading: (days: string) => string,
     anyDay: () => string,
+    anyDayInside: () => string,
   ): ShownWeek => {
     const { timeZone, locale, you, mayPublish, alone } = data();
     const draft = week.status === 'draft';
@@ -524,6 +526,12 @@ export function usePlan(
     const dayOf = (row: ItemData, inWords: (day: string) => string) => {
       if (row.isDueLater) return m['plan.due-from']({ day: inWords(row.date) });
       return row.anyDay ? anyDay() : inWords(row.date);
+    };
+    /** The same inside a sentence or a label, with the weekday and its date. */
+    const dayInside = (row: ItemData) => {
+      const day = weekDay(row.date, locale);
+      if (row.isDueLater) return m['plan.due-from-inside']({ day });
+      return row.anyDay ? anyDayInside() : day;
     };
     /** What a task's second line says of when it is, by where it stands for the reader. */
     const whenOf = (row: ItemData, place: PlaceData | null): Pick<ShownItem, 'when' | 'by'> => {
@@ -555,7 +563,7 @@ export function usePlan(
       place: PlaceData | null = null,
     ) => {
       // Its date shows only where it is for that day (ADR-0004 §4, ADR-0038 §1).
-      const day = dayOf(row, (date) => weekDay(date, locale));
+      const day = dayInside(row);
       const own = assignee === you;
       const last = outcome();
       const warned =
@@ -637,10 +645,10 @@ export function usePlan(
                 label: m['plan.move-label']({ task: row.task, day }),
                 version: row.move.version,
                 choices: [
-                  ...people.map((person) => ({ ...person, checked: person.id === assignee })),
+                  ...people.filter((person) => person.id !== assignee),
                   // In a draft, a head can take it away from everyone (ADR-0006 §2).
                   ...(draft && assignee !== null
-                    ? [{ id: 'nobody', name: m['plan.move-nobody'](), checked: false }]
+                    ? [{ id: 'nobody', name: m['plan.move-nobody']() }]
                     : []),
                 ],
                 warning:
@@ -676,7 +684,7 @@ export function usePlan(
                           label: m['plan.swap-trade']({
                             name,
                             task: a.task,
-                            day: dayOf(a, (date) => weekDay(date, locale)),
+                            day: dayInside(a),
                           }),
                         })),
                     ];
@@ -820,6 +828,7 @@ export function usePlan(
           'this-week',
           (days) => m['plan.this-week']({ days }),
           m['plan.any-day-this-week'],
+          m['plan.any-day-this-week-inside'],
         ),
       nextWeek &&
         shown(
@@ -827,6 +836,7 @@ export function usePlan(
           'next-week',
           (days) => m['plan.next-week']({ days }),
           m['plan.any-day-next-week'],
+          m['plan.any-day-next-week-inside'],
         ),
     ].filter((week) => week !== null);
   });
@@ -968,15 +978,16 @@ export function usePlan(
 
   /**
    * Moves the focus to the first of `targets`, by id, that is there, and opens what it is folded in,
-   * such as the list of the member a task was moved to.
+   * such as the list of the member a task was moved to. Not when someone has gone on elsewhere from
+   * `from`, what they did it with (`moveFocus`).
    */
-  const focusFirst = async (targets: readonly string[]) => {
+  const focusFirst = async (targets: readonly string[], from: Element | null) => {
     await tick();
     const target = targets.map((id) => document.getElementById(id)).find((found) => found);
     // A summary shows while its own part is closed.
     const within = target?.matches('summary') ? target.parentElement : target;
-    if (within) openAround(within);
-    target?.focus();
+    if (within && staysAt(from)) openAround(within);
+    moveFocus(from, target);
   };
 
   /**
@@ -984,7 +995,8 @@ export function usePlan(
    * may be done already.
    */
   const takeBack = async (occurrence: string, ...targets: string[]) => {
-    if (await offline.takeBack(occurrence)) await focusFirst(targets);
+    const from = document.activeElement;
+    if (await offline.takeBack(occurrence)) await focusFirst(targets, from);
     else await noAnswer();
   };
 
@@ -1124,6 +1136,12 @@ export function usePlan(
             message: m['plan.move-changed']({ task }),
             fields: [],
           };
+        case 'already-theirs':
+          return {
+            heading: m['plan.move-failed'](),
+            message: m['plan.already-theirs']({ task }),
+            fields: [],
+          };
         case 'against-rule': {
           const warning = lastItem.item.move?.warning;
           return {
@@ -1173,7 +1191,7 @@ export function usePlan(
      */
     thenFocus:
       (...targets: string[]): SubmitFunction =>
-      ({ action, formData, cancel, controller }) => {
+      ({ action, formData, formElement, cancel, controller }) => {
         const marksDone = ['?/complete', '?/completeBy'].includes(action.search);
         const sent = formData.get('occurrence');
         const occurrence = typeof sent === 'string' ? sent : '';
@@ -1196,7 +1214,7 @@ export function usePlan(
             body: formData,
             tried,
           });
-          if (kept) await focusFirst(targets);
+          if (kept) await focusFirst(targets, formElement);
         };
         if (marksDone && offline.has(occurrence)) {
           cancel();
@@ -1237,7 +1255,7 @@ export function usePlan(
           }
           if (await leftOpen(result)) return;
           await update({ refreshAll: true });
-          if (result.type === 'success') await focusFirst(targets);
+          if (result.type === 'success') await focusFirst(targets, formElement);
         };
       },
     /**
@@ -1246,7 +1264,7 @@ export function usePlan(
      */
     skipFeedback: (completion: string, ...targets: string[]) => {
       skipped = completion;
-      void focusFirst(targets);
+      void focusFirst(targets, document.activeElement);
     },
     /**
      * Publishes a draft, then moves the focus to `target`, its week's heading, once the button is
@@ -1256,10 +1274,10 @@ export function usePlan(
     publishThenFocus:
       (target: () => HTMLElement | undefined): SubmitFunction =>
       () =>
-      async ({ result, update }) => {
+      async ({ formElement, result, update }) => {
         if (await leftOpen(result)) return;
         await update({ refreshAll: true });
-        if (result.type === 'success') target()?.focus();
+        if (result.type === 'success') moveFocus(formElement, target());
       },
     /**
      * Answers a swap, or withdraws it. The plan loads again after a refusal too, as without JavaScript: it may be
