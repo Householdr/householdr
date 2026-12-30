@@ -63,7 +63,7 @@ export interface PlanCompletion {
 }
 
 /** An occurrence in a plan, as the plan's page shows it. */
-export interface PlanItem {
+interface PlanItem {
   /** Its assignment's id. */
   id: string;
   /** Its occurrence's id, which completing it names. */

@@ -4,7 +4,7 @@ import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { completeOccurrence } from '../completions/complete-occurrence';
 import { draftPlan } from './draft-plan';
-import { keptTasks, sendTicked } from './kept-tasks';
+import { keptTasks, sendTicked, type KeptTask } from './kept-tasks';
 import { publishPlan } from './publish-plan';
 import { plannedHousehold } from './testing';
 
@@ -99,9 +99,8 @@ describe('keptTasks (ADR-0050 §2)', () => {
     const h = await household({ daily: 'Table' });
     const days = async () => {
       const [copy] = await h.copy();
-      const placesOf = (
-        wanted: (task: { task: { name: string | null }; date: Temporal.PlainDate }) => boolean,
-      ) => copy?.tasks.find(wanted)?.places.map((place) => place.in);
+      const placesOf = (wanted: (task: KeptTask) => boolean) =>
+        copy?.tasks.find(wanted)?.places.map((place) => place.in);
       return {
         days: copy?.days.map(String),
         any: placesOf(({ task }) => task.name === 'Dust'),

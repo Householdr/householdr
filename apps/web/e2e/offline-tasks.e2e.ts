@@ -261,7 +261,8 @@ test('the tasks are in the order of the plan, on a later day in the order of tha
   await accounts.addTask(id, { name: 'Bathroom', duration: 20, frequency: 'weekly' });
   await accounts.addTask(id, { name: 'Table', duration: 20, frequency: 'daily' });
   await accounts.publishThisWeek(id);
-  await signIn(page, account, `/households/${id}/plan`);
+  await signIn(page, account, `/households/${id}`);
+  await page.goto(`/households/${id}/plan`);
   const own = page.getByRole('checkbox', { name: /^Done: / });
   await expect(own.first()).toBeVisible();
   const labels = await own.evaluateAll((all) => all.map((one) => one.getAttribute('aria-label')));
