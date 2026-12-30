@@ -190,6 +190,11 @@ label span {
   min-inline-size: 0;
 }
 
+/* What is said of a task stands under its name, beside the box. */
+li > :not(label) {
+  margin-inline-start: 2rem;
+}
+
 summary {
   font-weight: 600;
 }
