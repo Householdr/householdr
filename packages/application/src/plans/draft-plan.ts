@@ -43,6 +43,7 @@ import {
   sql,
 } from 'drizzle-orm';
 import * as v from 'valibot';
+import { holdHousehold } from '../households/actor';
 import { householdBurdens } from '../burdens/household-burdens';
 import { onlyMemberOf } from '../households/household-of-one';
 import { notify } from '../notifications/notify';
@@ -58,7 +59,6 @@ import {
   awayIn,
   awaySince,
   mayDraft,
-  planningOf,
   weekInput,
   type PlanContext,
   type Planning,
@@ -93,12 +93,12 @@ type DraftPlanResult =
  * for the days left (ADR-0007 §3).
  */
 export async function draftPlan(context: PlanContext, input: unknown): Promise<DraftPlanResult> {
-  if (!mayDraft(context)) return { ok: false, error: 'not-allowed' };
   const parsed = v.safeParse(weekInput, input);
   if (!parsed.success) return { ok: false, error: 'invalid' };
   const { householdId } = context;
   return inHousehold(context.db, householdId, async (tx): Promise<DraftPlanResult> => {
-    const planning = await planningOf(tx, { lock: true });
+    const { planning, actor } = await holdHousehold(tx, context);
+    if (!mayDraft(actor)) return { ok: false, error: 'not-allowed' };
     const week = planWeek(parsed.output.week, planning.calendar);
     const { firstWeek } = planning;
     if (!firstWeek || Temporal.PlainDate.compare(week.start, firstWeek) < 0) {
@@ -125,14 +125,14 @@ export async function draftPlan(context: PlanContext, input: unknown): Promise<D
       replacing: existing?.id,
       ...(preAssigned && { preAssigned }),
     });
-    const actor = context.member === 'scheduler' ? undefined : context.member.id;
+    const by = actor === 'scheduler' ? undefined : actor.id;
     // Without a plan, one there was before is gone.
-    if (planId !== undefined || existing) await announceChange(tx, 'draft', actor);
+    if (planId !== undefined || existing) await announceChange(tx, 'draft', by);
     if (planId === undefined) return { ok: true, planned: false };
     // The heads hear of a week's draft once, when it is first made (ADR-0014 §2, clarification), but
     // for someone alone, who has nobody to check it for (ADR-0036 §3).
     if (!existing && (await onlyMemberOf(tx)) === undefined) {
-      await notify(tx, householdId, now, actor, {
+      await notify(tx, householdId, now, by, {
         event: { kind: 'plan.drafted' },
         week: week.start,
       });

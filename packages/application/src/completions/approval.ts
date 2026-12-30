@@ -10,9 +10,9 @@ import {
 import { can, type Member } from '@householdr/domain';
 import { and, eq, exists, inArray, sql } from 'drizzle-orm';
 import * as v from 'valibot';
+import { holdHousehold } from '../households/actor';
 import { changeLog } from '../households/change-log';
 import type { HouseholdContext } from '../households/context';
-import { planningOf } from '../plans/planning';
 import { membersOf } from './completion-week';
 
 const id = v.pipe(v.string(), v.uuid());
@@ -90,10 +90,11 @@ export async function setApproval(
   if (!v.is(id, memberId)) return { ok: false, error: 'not-found' };
   return inHousehold(context.db, context.householdId, async (tx): Promise<SetApprovalResult> => {
     // It holds the planning lock, so nothing is done or settled meanwhile.
-    const log = await changeLog(tx, context);
+    const held = await holdHousehold(tx, context);
+    const log = changeLog(tx, context, held);
     const [member] = await membersOf(tx, [memberId]);
-    if (!member || !(await planningOf(tx)).firstWeek) return { ok: false, error: 'not-found' };
-    if (!can(context.member, { action: 'approval.configure', member })) {
+    if (!member || !held.planning.firstWeek) return { ok: false, error: 'not-found' };
+    if (!can(held.actor, { action: 'approval.configure', member })) {
       return { ok: false, error: 'not-allowed' };
     }
     if (!v.is(v.boolean(), on)) return { ok: false, error: 'invalid' };
@@ -155,8 +156,8 @@ export async function approveCompletion(
     context.householdId,
     async (tx): Promise<ApproveCompletionResult> => {
       // As settling and undoing lock it, so it is counted in exactly one settlement.
-      await planningOf(tx, { lock: true });
-      const approved = await approveCredits(tx, context.member, completion);
+      const { actor } = await holdHousehold(tx, context);
+      const approved = await approveCredits(tx, actor, completion);
       return approved.ok ? { ok: true } : approved;
     },
   );

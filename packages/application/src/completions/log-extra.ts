@@ -2,10 +2,10 @@ import { inHousehold, members, occurrences, plans, tasks, type Transaction } fro
 import { can } from '@householdr/domain';
 import { and, eq, isNotNull } from 'drizzle-orm';
 import * as v from 'valibot';
+import { holdHousehold } from '../households/actor';
 import type { HouseholdContext } from '../households/context';
 import { byShownName, isCurrentMember, type Named } from '../households/former-members';
 import { onlyMemberOf } from '../households/household-of-one';
-import { planningOf } from '../plans/planning';
 import { byName, taskNameOf, type NamedTask } from '../tasks/task-name';
 import { membersOf, thisPlanWeek } from './completion-week';
 import { alreadyDone, recordCompletion } from './record-completion';
@@ -99,13 +99,12 @@ type LogExtraResult =
 export async function logExtra(context: HouseholdContext, input: unknown): Promise<LogExtraResult> {
   const parsed = v.safeParse(extraInput, input);
   if (!parsed.success) return { ok: false, error: 'invalid' };
-  const actor = context.member;
   const { id: extra, task } = parsed.output;
-  const doerIds = [...new Set(parsed.output.doers ?? [actor.id])];
+  const doerIds = [...new Set(parsed.output.doers ?? [context.member.id])];
   const { householdId } = context;
   return inHousehold(context.db, householdId, async (tx): Promise<LogExtraResult> => {
     // As settling locks it, so that a week never settles without what is being done in it.
-    const planning = await planningOf(tx, { lock: true });
+    const { planning, actor } = await holdHousehold(tx, context);
     if ((await onlyMemberOf(tx)) !== undefined) {
       return { ok: false, error: 'not-allowed' };
     }
@@ -151,7 +150,7 @@ export async function logExtra(context: HouseholdContext, input: unknown): Promi
     if (!added) return { ok: false, error: 'invalid' };
     const result = await recordCompletion(
       tx,
-      context,
+      { householdId, actor },
       { planning, now, week },
       {
         occurrence: { id: extra, taskId: task, duration: found.duration },

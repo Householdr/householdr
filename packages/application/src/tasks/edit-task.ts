@@ -3,9 +3,9 @@ import { can, isTaskBaseline, scheduleOfAdvanced, type WindowEdge } from '@house
 import { and, eq, ne, notExists } from 'drizzle-orm';
 import { isDeepStrictEqual } from 'node:util';
 import * as v from 'valibot';
+import { holdHousehold } from '../households/actor';
 import { changeLog } from '../households/change-log';
 import type { HouseholdContext } from '../households/membership';
-import { planningOf } from '../plans/planning';
 import { storedSchedule } from './stored-schedule';
 import { written } from './stored-task';
 import { areasOf } from './areas';
@@ -69,22 +69,21 @@ const baselineInput = v.object({
  * §5).
  */
 export async function editTask(context: HouseholdContext, input: unknown): Promise<EditTaskResult> {
-  if (!can(context.member, { action: 'household.tasks' })) {
-    return { ok: false, error: 'not-allowed' };
-  }
   const target = v.safeParse(taskReference, input);
   if (!target.success) return { ok: false, error: 'not-found' };
   const { taskId } = target.output;
   return inHousehold(context.db, context.householdId, async (tx): Promise<EditTaskResult> => {
+    // Locked before any task, as removing one locks it: new dates change every task on a schedule,
+    // so two changes that each held a task could wait for the other's in a circle.
+    const held = await holdHousehold(tx, context);
+    if (!can(held.actor, { action: 'household.tasks' })) return { ok: false, error: 'not-allowed' };
+    const { calendar } = held.planning;
     const conflict = async (): Promise<EditTaskResult> => {
       const now = await readTask(tx, taskId);
       return now
         ? { ok: false, error: 'conflict', current: now.task }
         : { ok: false, error: 'not-found' };
     };
-    // Locked before any task, as removing one locks it: new dates change every task on a schedule,
-    // so two changes that each held a task could wait for the other's in a circle.
-    const { calendar } = await planningOf(tx, { lock: true });
     const found = await readTask(tx, taskId);
     if (!found) return { ok: false, error: 'not-found' };
     const { task: current, schedule } = found;
@@ -206,7 +205,7 @@ export async function editTask(context: HouseholdContext, input: unknown): Promi
       .where(eq(tasks.id, taskId));
     if (!sameWho) {
       await writeRules(tx, context.householdId, taskId, rules.output);
-      const log = await changeLog(tx, context);
+      const log = changeLog(tx, context, held);
       for (const id of changedFor(current, rules.output)) await log('limits.changed', id);
     }
     if (schedule && scheduleId !== schedule.id) {

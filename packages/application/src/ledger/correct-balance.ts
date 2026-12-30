@@ -8,6 +8,7 @@ import {
 } from '@householdr/domain';
 import { and, eq } from 'drizzle-orm';
 import * as v from 'valibot';
+import { holdHousehold } from '../households/actor';
 import { changeLog } from '../households/change-log';
 import type { HouseholdContext } from '../households/context';
 import { isCurrentMember } from '../households/former-members';
@@ -101,14 +102,15 @@ export async function correctBalance(
   context: HouseholdContext,
   input: { member: unknown; id?: unknown; before?: unknown } & Record<CorrectionField, unknown>,
 ): Promise<CorrectBalanceResult> {
-  if (!can(context.member, { action: 'ledger.correct' })) {
-    return { ok: false, error: 'not-allowed' };
-  }
   const { householdId } = context;
   return inHousehold(context.db, householdId, async (tx): Promise<CorrectBalanceResult> => {
     // It holds the planning lock, so no week is settled, nobody leaves and no one else corrects
     // meanwhile.
-    const log = await changeLog(tx, context);
+    const held = await holdHousehold(tx, context);
+    const log = changeLog(tx, context, held);
+    if (!can(held.actor, { action: 'ledger.correct' })) {
+      return { ok: false, error: 'not-allowed' };
+    }
     const member = await memberOf(tx, input.member);
     if (!member) return { ok: false, error: 'not-found' };
     const parsed = v.safeParse(correction, input);

@@ -11,10 +11,12 @@ import {
   type HomePattern,
   type HomePatternProblem,
   type HouseholdCalendar,
+  type Member,
   type Window,
 } from '@householdr/domain';
 import { and, eq, isNull } from 'drizzle-orm';
 import * as v from 'valibot';
+import { holdHousehold } from '../households/actor';
 import { changeLog } from '../households/change-log';
 import type { HouseholdContext } from '../households/membership';
 import { planningOf } from '../plans/planning';
@@ -74,12 +76,12 @@ type Refused =
 
 type Invalid = { ok: false; error: 'invalid'; fields: PatternField[] };
 
-/** The member `input` names, if the member acting manages their availability. */
-async function managed(tx: Transaction, context: HouseholdContext, input: unknown) {
+/** The member `input` names, if `actor` manages their availability. */
+async function managed(tx: Transaction, actor: Member, input: unknown) {
   const target = v.safeParse(whose, input);
   const member = target.success ? await memberOf(tx, target.output.member) : undefined;
   if (!member) return { ok: false as const, error: 'not-found' as const };
-  if (!can(context.member, { action: 'availability.manage', member })) {
+  if (!can(actor, { action: 'availability.manage', member })) {
     return { ok: false as const, error: 'not-allowed' as const };
   }
   return { ok: true as const, member };
@@ -131,7 +133,7 @@ export async function viewPattern(
   input: unknown,
 ): Promise<ViewPatternResult> {
   return inHousehold(context.db, context.householdId, async (tx): Promise<ViewPatternResult> => {
-    const target = await managed(tx, context, input);
+    const target = await managed(tx, context.member, input);
     if (!target.ok) return target;
     const { calendar } = await planningOf(tx);
     const today = householdDate(context.clock.now(), calendar.timeZone);
@@ -161,7 +163,7 @@ export async function previewPattern(
   input: unknown,
 ): Promise<PreviewPatternResult> {
   return inHousehold(context.db, context.householdId, async (tx): Promise<PreviewPatternResult> => {
-    const target = await managed(tx, context, input);
+    const target = await managed(tx, context.member, input);
     if (!target.ok) return target;
     const { calendar } = await planningOf(tx);
     const today = householdDate(context.clock.now(), calendar.timeZone);
@@ -193,10 +195,11 @@ async function replace(
   ) => ReturnType<typeof validPattern> | null,
 ): Promise<ChangePatternResult | Invalid> {
   // Locks the household, so one change waits for another, and settling a week for both.
-  const log = await changeLog(tx, context);
-  const target = await managed(tx, context, input);
+  const held = await holdHousehold(tx, context);
+  const log = changeLog(tx, context, held);
+  const target = await managed(tx, held.actor, input);
   if (!target.ok) return target;
-  const { calendar } = await planningOf(tx);
+  const { calendar } = held.planning;
   const today = householdDate(context.clock.now(), calendar.timeZone);
   const next = given(today, calendar);
   if (next && !next.ok) return next;

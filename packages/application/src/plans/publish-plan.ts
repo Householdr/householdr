@@ -9,8 +9,9 @@ import {
 import { planWeek, type PlanWeek } from '@householdr/domain';
 import { and, eq, isNotNull } from 'drizzle-orm';
 import * as v from 'valibot';
+import { holdHousehold } from '../households/actor';
 import { notify } from '../notifications/notify';
-import { mayDraft, planningOf, weekInput, type PlanContext } from './planning';
+import { mayDraft, weekInput, type PlanContext } from './planning';
 
 /** What publishing sends (CODE-12): the week, and for a head, the version of the draft they saw. */
 const publishInput = v.object({
@@ -40,14 +41,15 @@ export async function publishPlan(
   context: PlanContext,
   input: unknown,
 ): Promise<PublishPlanResult> {
-  if (!mayDraft(context)) return { ok: false, error: 'not-allowed' };
   const parsed = v.safeParse(publishInput, input);
   if (!parsed.success) return { ok: false, error: 'invalid' };
   const { version } = parsed.output;
   const byHead = context.member !== 'scheduler';
   if (byHead && version === undefined) return { ok: false, error: 'invalid' };
   return inHousehold(context.db, context.householdId, async (tx): Promise<PublishPlanResult> => {
-    const { calendar } = await planningOf(tx, { lock: true });
+    const { planning, actor } = await holdHousehold(tx, context);
+    if (!mayDraft(actor)) return { ok: false, error: 'not-allowed' };
+    const { calendar } = planning;
     const week = planWeek(parsed.output.week, calendar);
     const [plan] = await tx
       .select({ id: plans.id, status: plans.status, version: plans.version })

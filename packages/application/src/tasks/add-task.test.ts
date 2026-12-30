@@ -4,7 +4,7 @@ import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHousehold } from '../households/create-household';
 import { membership } from '../households/membership';
-import { settableClock } from '../testing';
+import { settableClock, whileThey } from '../testing';
 import { addTask } from './add-task';
 
 // Adding a custom task on a simple frequency (ADR-0001 §1, ADR-0004 §3–§4, ADR-0007 §2), on a real
@@ -238,13 +238,13 @@ describe('addTask (ADR-0001 §1, ADR-0004 §3)', () => {
     const withoutTwoFactor = await founded(false);
     expect(await addTask(withoutTwoFactor, vacuum)).toEqual({ ok: false, error: 'not-allowed' });
     const head = await founded();
-    for (const member of [
-      { ...head.member, role: 'adult' as const },
-      { ...head.member, role: 'child' as const },
+    for (const are of [
+      { role: 'adult' },
+      { role: 'child' },
       // A profile without an account never acts for itself (ADR-0018 §4).
-      { ...head.member, hasAccount: false },
-    ]) {
-      expect(await addTask({ ...head, member }, vacuum)).toEqual({
+      { hasAccount: false },
+    ] as const) {
+      expect(await whileThey(head, are, (someone) => addTask(someone, vacuum))).toEqual({
         ok: false,
         error: 'not-allowed',
       });

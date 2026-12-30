@@ -8,7 +8,7 @@ import {
 } from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { settableClock, settableFlags } from '../testing';
+import { settableClock, settableFlags, whileThey } from '../testing';
 import { householdActivity } from './activity';
 import { createHousehold } from './create-household';
 import { membership } from './membership';
@@ -200,13 +200,13 @@ describe('householdSettings and changeHouseholdSettings (ADR-0007 §2)', () => {
 
   it('is for heads with two factors only (ADR-0010 §3)', async () => {
     const head = await household();
-    const adult = { ...head, member: { ...head.member, role: 'adult' as const } };
-    const withoutTwoFactor = { ...head, member: { ...head.member, twoFactor: false } };
-    for (const someone of [adult, withoutTwoFactor]) {
-      expect(await householdSettings(someone)).toEqual({ ok: false, error: 'not-allowed' });
-      expect(
-        await changeHouseholdSettings(someone, { ...settings, name: 'Birch', version: 1 }),
-      ).toEqual({ ok: false, error: 'not-allowed' });
+    for (const are of [{ role: 'adult' }, { twoFactor: false }] as const) {
+      await whileThey(head, are, async (someone) => {
+        expect(await householdSettings(someone)).toEqual({ ok: false, error: 'not-allowed' });
+        expect(
+          await changeHouseholdSettings(someone, { ...settings, name: 'Birch', version: 1 }),
+        ).toEqual({ ok: false, error: 'not-allowed' });
+      });
     }
     expect(await householdSettings(head)).toMatchObject({ settings: { name: 'Ash Lane' } });
   });
