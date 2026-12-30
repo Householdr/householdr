@@ -20,8 +20,8 @@ function needsFlag(locals: App.Locals) {
 }
 
 /**
- * The languages a new account can have, and the one it starts with: the one chosen on this browser, or else
- * the household's, or English while that isn't offered (ADR-0016 §1, §2).
+ * The languages a new account can have, and the one it starts with: the one chosen on this browser, or
+ * else the household's, or English while that isn't offered (ADR-0016 §1, §2).
  */
 function languagesFor(
   invitation: OpenInvitation | null,

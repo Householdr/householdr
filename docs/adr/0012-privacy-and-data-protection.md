@@ -118,6 +118,12 @@ touches it, and how people exercise their rights.
   > language of the app, its style and the logo, with the service worker that shows it. It is the same
   > for everyone and holds nothing about a person or a household. It stays until a release or another
   > language replaces it, or the person clears the site's data.
+
+  > **Clarification (2026-12-30):** when someone chooses another language on a page before signing in, the
+  > browser keeps **what they typed on it**, such as their name and e-mail address, while that page loads
+  > in the new language ([ADR-0016](0016-localisation.md) §2). It is only in that tab, is never sent, and
+  > never holds a password or a code. It goes once the page is back, or else when the next page with
+  > that choice opens in the tab, or the tab closes.
 - **Data stays in the EU/EEA.** The hosting ADR picks a provider within that constraint.
 
 ### 2. What is stored, why, and on what basis
