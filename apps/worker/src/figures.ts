@@ -1,6 +1,6 @@
-import { defaultFlags, type FiguresReport } from '@householdr/application';
+import type { FiguresReport } from '@householdr/application';
 import { m } from './lib/paraglide/messages.js';
-import { templateNames } from './template-names';
+import { templateName } from './template-names';
 
 const tooFew = 'too few households';
 
@@ -20,8 +20,6 @@ const times = (value: number | null) =>
  * §4).
  */
 export function figureLines({ month, figures }: FiguresReport): string[] {
-  // This program doesn't wait for a flag server.
-  const nameOf = templateNames(defaultFlags);
   const countries = new Intl.DisplayNames('en', { type: 'region' });
   return [
     `Figures for ${month.toString()}, in UTC, over the households that count`,
@@ -44,7 +42,7 @@ export function figureLines({ month, figures }: FiguresReport): string[] {
     'Per ready-made task:',
     ...figures.tasks.map(
       ({ template, households, minutes: set, timesInFourWeeks, done }) =>
-        `- ${nameOf(template, 'en')}: in ${share(households)} of households, set to ${minutes(set)}, planned in 4 weeks ${times(timesInFourWeeks)}, done ${share(done)}`,
+        `- ${templateName(template, 'en')}: in ${share(households)} of households, set to ${minutes(set)}, planned in 4 weeks ${times(timesInFourWeeks)}, done ${share(done)}`,
     ),
     `- any other: ${tooFew}`,
     '',
