@@ -1,8 +1,10 @@
 # ADR-0008: Tech stack and engineering principles
 
 - **Status:** Accepted; that there is no public API in v1 (§4) is superseded by
-  [ADR-0025](0025-public-api-and-connected-apps.md), and the number of open tasks on the app's icon
-  (§7) by [ADR-0045](0045-no-number-on-the-apps-icon.md)
+  [ADR-0025](0025-public-api-and-connected-apps.md), the number of open tasks on the app's icon
+  (§7) by [ADR-0045](0045-no-number-on-the-apps-icon.md), and that the plan seen offline is the whole
+  plan, from the Cache API (§7), by
+  [ADR-0050](0050-your-own-tasks-without-a-connection.md)
 - **Date:** 2026-10-04
 - **Deciders:** Jens
 - **Related:** [ADR-0001](0001-domain-model-and-weekly-allocation.md) (allocator),

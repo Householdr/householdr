@@ -9,7 +9,7 @@
 | [0005](0005-membership-and-availability.md) | Membership and availability | Accepted, superseded in part by 0036 |
 | [0006](0006-plan-lifecycle-and-completion.md) | Plan lifecycle and completion | Accepted, superseded in part by 0036 and 0049 |
 | [0007](0007-onboarding.md) | Onboarding a new household | Accepted, superseded in part by 0036, 0039 and 0049 |
-| [0008](0008-tech-stack.md) | Tech stack and engineering principles | Accepted, superseded in part by 0025 and 0045 |
+| [0008](0008-tech-stack.md) | Tech stack and engineering principles | Accepted, superseded in part by 0025, 0045 and 0050 |
 | [0009](0009-development-workflow-and-releases.md) | Development workflow, CI/CD and releases | Accepted, superseded in part by 0024 and 0027 |
 | [0010](0010-identity-invitations-and-childrens-accounts.md) | Identity, invitations and children's accounts | Accepted, superseded in part by 0028, 0029, 0030, 0033, 0035, 0037, 0039, 0043, 0044, 0047, 0048 and 0049 |
 | [0011](0011-accessibility-and-responsive-baseline.md) | Accessibility and responsive-first baseline | Accepted, superseded in part by 0049 |
@@ -18,16 +18,16 @@
 | [0014](0014-notifications-and-reminders.md) | Notifications and reminders | Accepted, superseded in part by 0032, 0035, 0036, 0043, 0046 and 0047 |
 | [0015](0015-feature-flags-and-experiments.md) | Feature flags, segments and experiments (public copy; how our Flipt runs is private) | Accepted, superseded in part by 0032 |
 | [0016](0016-localisation.md) | Localisation | Accepted, superseded in part by 0032 |
-| [0017](0017-security-baseline.md) | Security baseline | Accepted, superseded in part by 0025, 0031 and 0041 |
+| [0017](0017-security-baseline.md) | Security baseline | Accepted, superseded in part by 0025, 0031, 0041 and 0053 |
 | [0018](0018-household-safety.md) | Safety inside the household | Accepted, superseded in part by 0029, 0030, 0035, 0039, 0043 and 0047 |
-| [0019](0019-live-updates-and-concurrent-edits.md) | Live updates and concurrent edits | Accepted |
+| [0019](0019-live-updates-and-concurrent-edits.md) | Live updates and concurrent edits | Accepted, superseded in part by 0050 |
 | 0020 | Hosting and operations | Private |
 | [0021](0021-self-hosted-edition.md) | A source-available, self-hostable core | Accepted, superseded in part by 0024 |
 | [0022](0022-development-standards-and-adr-first.md) | Development standards and ADR-first development | Accepted |
 | [0023](0023-application-layer.md) | A framework-agnostic application layer | Accepted |
 | [0024](0024-public-core-from-stage-0.md) | The core is public from stage 0 | Accepted |
-| [0025](0025-public-api-and-connected-apps.md) | A public API for your own tasks | Accepted |
-| [0026](0026-mcp-server.md) | An MCP server for AI assistants | Accepted |
+| [0025](0025-public-api-and-connected-apps.md) | A public API for your own tasks | Accepted, superseded in part by 0053 |
+| [0026](0026-mcp-server.md) | An MCP server for AI assistants | Accepted, superseded in part by 0053 |
 | [0027](0027-feature-branches.md) | Feature branches, with end-to-end tests only on the way into `main` | Accepted |
 | [0028](0028-one-way-e-mail-changes-and-sign-in-factors.md) | E-mail address changes are one-way, and sign-in changes ask for a factor | Accepted, superseded in part by 0030 and 0037 |
 | [0029](0029-guardians-approve-changes-to-a-childs-profile.md) | Every guardian approves a change to a child's profile | Accepted |
@@ -51,6 +51,10 @@
 | [0047](0047-a-guardian-answers-a-swap-for-their-child.md) | A guardian answers a swap for their child | Accepted |
 | [0048](0048-the-look-of-the-app.md) | The look of the app | Accepted, superseded in part by 0049 |
 | [0049](0049-one-place-for-each-kind-of-link.md) | One place for each kind of link | Accepted |
+| [0050](0050-your-own-tasks-without-a-connection.md) | Your own tasks without a connection | Accepted |
+| [0051](0051-bringing-in-a-list-of-tasks.md) | Bringing in a list of tasks | Accepted |
+| [0053](0053-connect-an-assistant-with-allow.md) | Connect an assistant with "Allow" | Accepted |
+| [0054](0054-each-reader-downloads-only-their-own-language.md) | Each reader downloads only their own language | Accepted |
 
 ## Planned
 
