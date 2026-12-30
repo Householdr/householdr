@@ -30,7 +30,7 @@ async function answer(page: Page) {
     .and(page.getByRole('button', { name: harder, exact: true }))
     .click();
   await expect(page.getByRole('status')).toHaveText(
-    `Saved: ${harder} is harder for you than ${easier}.`,
+    `Saved: “${harder}” is harder for you than “${easier}”.`,
   );
   await expect(page.getByRole('heading', { name: 'Which is harder for you?' })).toBeFocused();
 }
@@ -186,7 +186,7 @@ test('another member sees none of a member’s answers, and the other way round'
     const [harder, easier] = side === 'first' ? [first, second] : [second, first];
     await pairOn(theirs)[side]().click();
     await expect(theirs.getByRole('status')).toHaveText(
-      `Saved: ${harder} is harder for you than ${easier}.`,
+      `Saved: “${harder}” is harder for you than “${easier}”.`,
     );
   }
   await expect(theirs.getByRole('list', { name: order }).getByRole('listitem')).toHaveCount(3);

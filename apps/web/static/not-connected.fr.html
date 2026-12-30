@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="text-scale" content="scale" />
+    <title>Tu n’as pas de connexion internet · Householdr</title>
+    <link rel="stylesheet" href="/error.css" />
+    <script type="module" src="/not-connected.js"></script>
+  </head>
+  <body>
+    <header>
+      <a href="/"><img src="/logo.svg" alt="Householdr" /></a>
+    </header>
+    <main>
+      <h1>Tu n’as pas de connexion internet</h1>
+      <p>Impossible de joindre Householdr. Vérifie ta connexion, puis réessaie.</p>
+      <!-- One of these, as this device has it (ADR-0050 §4). -->
+      <p id="offer" hidden>
+        Tu peux garder tes propres tâches sur cet appareil. Active cela dans ton compte dès que tu
+        auras de nouveau internet.
+      </p>
+      <p id="old" hidden>
+        Tes tâches ne sont pas affichées maintenant. L’application les montre ici pendant 3 jours au
+        maximum après leur dernière mise à jour, et jamais après la fin de leur semaine. Tu les
+        verras ici dès que tu auras ouvert l’application avec internet.
+      </p>
+      <p id="waiting" hidden>Marqué comme fait ici et pas encore envoyé : {count}.</p>
+      <!-- To the address that couldn't be opened, where this page stands in. -->
+      <a href="">Réessayer</a>
+      <!-- What this device keeps of the reader's own tasks, if anything (ADR-0050). -->
+      <section id="tasks" hidden></section>
+    </main>
+  </body>
+</html>

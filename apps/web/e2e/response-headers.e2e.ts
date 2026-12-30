@@ -72,8 +72,10 @@ test('every response carries the security headers', async ({ page, accounts, acc
   expect(wrong(await asked('/reset-password'))).toContain('referrer-policy');
   expect((await asked('/reset-password')).headers()['referrer-policy']).toBe('same-origin');
 
-  // The build's own files never change, so browsers keep them.
+  // The build's own files never change, so browsers keep them; this one is in the folder of the page's language
+  // (ADR-0054 §1).
   const script = await page.locator('link[rel="modulepreload"]').first().getAttribute('href');
+  expect(script).toMatch(/^\/_app\/immutable\/en\/entry\//);
   const file = await asked(script ?? '');
   expect(file.status()).toBe(200);
   expect(wrong(file, { 'cache-control': 'public,max-age=31536000,immutable' })).toBeNull();

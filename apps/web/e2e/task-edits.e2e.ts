@@ -328,7 +328,7 @@ test('the folded settings say what they are set to as someone changes them (ADR-
   await openSetting(page, 'When it’s done');
   await page.getByRole('radio', { name: 'At set times' }).check();
   await expect(row('When it’s done')).toContainText(
-    /From the day itself at 08:00 to the day itself at 20:00, first on \d/,
+    /On the day itself, from 08:00 to 20:00, first on \d/,
   );
   await openSetting(page, 'Who does it');
   await page.getByLabel('Kim').selectOption('Never theirs');

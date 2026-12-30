@@ -23,13 +23,14 @@ afterAll(async () => {
   await test.close();
 });
 
-/** Sends the form from `address`, and returns what came of it. */
-const submit = async (email: string, address = '192.0.2.1') => {
+/** Sends the form from `address`, with `flags` on, and returns what came of it. */
+const submit = async (email: string, address = '192.0.2.1', flags: object = {}) => {
   const body = new FormData();
   body.set('email', email);
   const event = {
     request: new Request('https://householdr.example.org/sign-up', { method: 'POST', body }),
     getClientAddress: () => address,
+    locals: { flags },
   } as unknown as Parameters<typeof actions.default>[0];
   try {
     return { returned: await actions.default(event) };
@@ -64,7 +65,9 @@ describe('the sign-up page (ADR-0010 §1)', () => {
   });
 
   it('queues it in the language of the page (ADR-0014 §6)', async () => {
-    await inLanguage('nl', () => submit('dutch@example.org'));
+    await inLanguage('nl', () =>
+      submit('dutch@example.org', undefined, { 'choose-language': true }),
+    );
     const { rows } = await test.context.db.$client.query(
       "select language from auth.account_emails where kind = 'sign-up' order by created_at desc limit 1",
     );

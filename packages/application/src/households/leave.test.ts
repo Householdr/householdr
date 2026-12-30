@@ -721,6 +721,14 @@ describe('leaveOptions (ADR-0018 §2, §8)', () => {
     expect(await leaveOptions(h.head)).toMatchObject({ successors: [] });
   });
 
+  it('names the service for the reader’s language, where the country has one for each', async () => {
+    const h = await plannedHousehold(db);
+    expect(await leaveOptions(h.adult, 'fr')).toMatchObject({
+      support: { name: 'Écoute violences conjugales', phone: '0800 30 030' },
+    });
+    expect(await leaveOptions(h.adult, 'nl')).toMatchObject({ support: { name: '1712' } });
+  });
+
   it('has no support line yet for a country without one', async () => {
     const h = await plannedHousehold(db, { country: 'DE', timeZone: 'Europe/Berlin' });
     expect(await leaveOptions(h.adult)).toMatchObject({ ok: true, support: null });

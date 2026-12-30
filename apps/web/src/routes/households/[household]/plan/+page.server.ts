@@ -1,6 +1,5 @@
 import {
   answerSwap,
-  byWhen,
   completeOccurrence,
   datesRunOut,
   draftPlan,
@@ -19,7 +18,7 @@ import {
 } from '@householdr/application';
 import { error, fail } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
-import { getLocale } from '#lib/paraglide/runtime.js';
+import { inDayOrder, inOrder } from '#lib/server/plan-order.js';
 import { byName, nameOf } from '#lib/template-names.js';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -58,22 +57,6 @@ const placeData = (place: WeekPlan['unassigned'][number]['place'], today: Tempor
     : { in: place.in };
 
 /**
- * A week's tasks in the order the plan shows them: by when, as `viewPlan` has them, then by name in
- * the reader's language (ADR-0016 §6).
- */
-const inOrder = <T extends Omit<WeekPlan['unassigned'][number], 'cause'>>(
-  items: readonly T[],
-): T[] => {
-  const locale = getLocale();
-  return items.toSorted(
-    (a, b) =>
-      byWhen(a, b) ||
-      nameOf(a.task).localeCompare(nameOf(b.task), locale) ||
-      a.id.localeCompare(b.id),
-  );
-};
-
-/**
  * A week's plan as page data for its member `you` on the day `today`: days as `YYYY-MM-DD`, a moment
  * as epoch milliseconds.
  */
@@ -82,6 +65,7 @@ const weekData = (
   { you, today, approval }: { you: string; today: Temporal.PlainDate; approval: boolean },
 ) => {
   if (!plan) return null;
+  const goesOn = Temporal.PlainDate.compare(plan.start, today) <= 0;
   const item = (i: Omit<WeekPlan['unassigned'][number], 'cause'>) => ({
     id: i.id,
     occurrence: i.occurrence,
@@ -114,7 +98,10 @@ const weekData = (
       name,
       // Whose tasks a head marks done for them (ADR-0006 §4).
       actsFor,
-      assignments: inOrder(assignments).map((a) => ({
+      assignments: (id === you && goesOn
+        ? inDayOrder(assignments, ({ place }) => place)
+        : inOrder(assignments)
+      ).map((a) => ({
         ...item(a),
         // Only of their own: of another's it would tell that they missed one (ADR-0006 §5).
         place: id === you ? placeData(a.place, today) : null,
@@ -271,6 +258,9 @@ export const actions = {
         rule: result.rule,
         member,
       });
+    }
+    if (result.error === 'already-theirs') {
+      return fail(409, { occurrence, assignment, problem: result.error });
     }
     // Changed or gone in the meantime: the page then shows what there is.
     return fail(409, {

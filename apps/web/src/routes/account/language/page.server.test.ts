@@ -109,6 +109,22 @@ describe('the language and country (ADR-0016 §2)', () => {
     for (const { set } of [wrong, late]) expect(set).not.toHaveBeenCalled();
   });
 
+  it('offer French only while its flag is on, also to who had chosen it', async () => {
+    const { session } = await signedIn();
+    const french = { flags: { ...on, french: true }, session };
+    const fields = { language: 'fr', country: 'BE', version: '1' };
+    expect((await choose({ flags: on, session }, fields)).result).toMatchObject({ status: 400 });
+    expect((await choose(french, fields)).result).toBe('/account/language?saved');
+    expect(await opened(french)).toMatchObject({
+      languages: ['en', 'nl', 'fr'],
+      culture: { language: 'fr', country: 'BE' },
+    });
+    expect(await opened({ flags: on, session })).toMatchObject({
+      languages: ['en', 'nl'],
+      culture: { language: null, country: 'BE' },
+    });
+  });
+
   it('can’t be chosen while the flag is off (CODE-20), nor without signing in', async () => {
     const { session } = await signedIn();
     const fields = { language: 'nl', country: 'BE', version: '1' };

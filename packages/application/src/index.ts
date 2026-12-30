@@ -19,6 +19,7 @@ export {
   type ActivityEntry,
   type SetBeforeStartNames,
 } from './households/activity';
+export { householdInsights } from './households/insights';
 export { answerComparison } from './burdens/answer-comparison';
 export { comparisonGame, type ComparedTask } from './burdens/comparison-game';
 export { feedbackAsked, giveFeedback } from './burdens/feedback';
@@ -109,7 +110,6 @@ export {
   createHousehold,
   isNewHouseholdField,
   newHousehold,
-  offeredLanguages,
   type CreateHouseholdContext,
   type NewHouseholdField,
 } from './households/create-household';
@@ -180,7 +180,7 @@ export {
   type SavedPreferences,
 } from './notifications/preferences';
 export { accountCode } from './households/sign-in-methods';
-export { partsOf, type CodeBeside, type Language } from '@householdr/domain';
+export { dateText, partsOf, type CodeBeside, type Language } from '@householdr/domain';
 export { recoveryWait, recoveryWaitTime, type RecoveryWaits } from './accounts/recovery-wait';
 export { accountNamed, isAccountNamed } from './accounts/named-account';
 export { accountOf, canForGuarded, canForOwnAccount } from './accounts/account';
@@ -236,7 +236,7 @@ export {
 } from './accounts/co-guardians';
 export { againIfJoined, holdHomes, sameHomes } from './accounts/joined';
 export { birthDateToCorrect, correctBirthDate } from './accounts/birth-date';
-export { cultureFor, languageFor } from './accounts/language';
+export { cultureFor, languageFor, offeredLanguages } from './accounts/language';
 export { accountDeletionOf, deleteAccount, showsAgain } from './accounts/delete-account';
 export {
   askDataExport,
@@ -291,6 +291,14 @@ export {
   savePushSubscription,
 } from './notifications/push-subscriptions';
 export { isChildAnywhere } from './calendar/child-account';
+export {
+  keptTaskDays,
+  keptTasks,
+  sendTicked,
+  type KeptHousehold,
+  type KeptTask,
+  type Sent,
+} from './plans/kept-tasks';
 export { ownTasks, type OwnTask } from './plans/own-tasks';
 export { markOwnTask, unmarkOwnTask } from './completions/mark-own-task';
 export { calendarTokenHash, ownCalendar, type CalendarEntry } from './calendar/own-calendar';
@@ -307,6 +315,7 @@ export {
   type MemberPlan,
   type PlanCompletion,
   type PlannedAssignment,
+  type PlannedFor,
   type UnassignedOccurrence,
   type WeekPlan,
 } from './plans/view-plan';
@@ -322,6 +331,7 @@ export { addArea, listAreas, removeArea, renameArea, type Area } from './tasks/a
 export { addOneOff } from './tasks/add-one-off';
 export { addTask } from './tasks/add-task';
 export { addTemplates } from './tasks/add-templates';
+export { addList, readList, taskListText, undoList, type ListedField } from './tasks/task-list';
 export { templateCatalogue, type CatalogueGroup } from './tasks/template-catalogue';
 export { calendarTasks, setCalendarDays } from './tasks/calendar-tasks';
 export { datesInFile, sentTitles, setDatesFromFile, type TitledDay } from './tasks/dates-from-file';

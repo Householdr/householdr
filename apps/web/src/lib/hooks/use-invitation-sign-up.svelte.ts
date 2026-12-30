@@ -23,10 +23,11 @@ export interface JoinRefusal {
 const order: JoinField[] = ['name', 'language', 'terms'];
 
 /**
- * Fills in the new account of someone accepting an invitation, and creates it with a passkey, or
- * a password instead, to join the household (ADR-0010 §1, §5). The name starts as the profile's, which the person can
- * change, and the language as `language`, the household's (ADR-0016 §2). The passkey is made with the
- * browser's own WebAuthn (PRIN-4). `sent` is what a form sent without JavaScript was refused for.
+ * Fills in the new account of someone accepting an invitation, and creates it with a passkey, or a
+ * password instead, to join the household (ADR-0010 §1, §5). The name starts as the profile's, which
+ * the person can change, and the language as `language`, the one they chose or the household's
+ * (ADR-0016 §2). The passkey is made with the browser's own WebAuthn (PRIN-4). `sent` is what a form
+ * sent without JavaScript was refused for.
  */
 export function useInvitationSignUp(
   profile: string,

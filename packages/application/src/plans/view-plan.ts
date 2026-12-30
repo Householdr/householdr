@@ -18,6 +18,7 @@ import {
   planTimes,
   planWeek,
   type DayPlace,
+  type OverviewTask,
   type Member,
   type PastDay,
   type PlanStatus,
@@ -62,7 +63,7 @@ export interface PlanCompletion {
 }
 
 /** An occurrence in a plan, as the plan's page shows it. */
-export interface PlanItem {
+interface PlanItem {
   /** Its assignment's id. */
   id: string;
   /** Its occurrence's id, which completing it names. */
@@ -93,6 +94,8 @@ export interface PlanItem {
    * today, still to do from an earlier day, able to wait until a last day, or for later.
    */
   place: DayPlace;
+  /** What that comes from, to tell where it stands on another day. */
+  times: OverviewTask;
   /**
    * Whether it is still open though its time is over. Of a task someone has, only at set times, and
    * only for them, or for a head who acts for them: a miss is told to nobody else (ADR-0006 §5). Of
@@ -222,15 +225,18 @@ type ViewPlanResult =
     }
   | { ok: false; error: 'not-allowed' };
 
+/** What says when a plan has it. */
+export type PlannedFor = Pick<PlanItem, 'fixed' | 'window' | 'date' | 'anyDay' | 'dueOn'>;
+
 /** From when it is for in its week: its time, or else its day. */
-const from = ({ fixed, window, date }: PlanItem) =>
+const from = ({ fixed, window, date }: PlannedFor) =>
   fixed ? window.start : date.toZonedDateTime({ timeZone: window.start.timeZoneId });
 
 /** Whether it is for no day in particular: not one that is due on a day of its week. */
-const isLoose = ({ anyDay, dueOn }: PlanItem) => anyDay && !dueOn;
+const isLoose = ({ anyDay, dueOn }: PlannedFor) => anyDay && !dueOn;
 
 /** The order a plan's tasks come in: what any day will do first, then each at its day and time. */
-export const byWhen = (a: PlanItem, b: PlanItem) =>
+export const byWhen = (a: PlannedFor, b: PlannedFor) =>
   Number(isLoose(b)) - Number(isLoose(a)) ||
   (isLoose(a) ? 0 : Temporal.ZonedDateTime.compare(from(a), from(b)));
 
@@ -420,6 +426,7 @@ export async function viewPlan(context: HouseholdContext): Promise<ViewPlanResul
         anyDay,
         dueOn: dueWithin(row.sinceLastDone, date, week),
         place: placeOn(counted, today, timeZone),
+        times: counted,
         over: row.status === 'open' && mayKnow && Temporal.Instant.compare(end, now) <= 0,
       };
     };

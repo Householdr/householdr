@@ -1,5 +1,6 @@
 import type { SubmitFunction } from '$app/forms';
 import { onMount, tick } from 'svelte';
+import { moveFocus } from '#lib/enhance.js';
 import { scheduleWords } from '#lib/schedule-words.js';
 import { scheduleSoFar, sentSchedule, type ScheduleValues } from '#lib/task-schedule.js';
 
@@ -82,9 +83,9 @@ export function scheduleChanges(
   saved: { reset?: boolean; refreshAll?: boolean } = {},
 ): SubmitFunction {
   return ({ submitter, action }) =>
-    async ({ update }) => {
+    async ({ formElement, update }) => {
       if (submitter?.getAttribute('name') !== 'change') return update(saved);
       await update({ reset: false });
-      document.getElementById(decodeURIComponent(action.hash.slice(1)))?.focus();
+      moveFocus(formElement, document.getElementById(decodeURIComponent(action.hash.slice(1))));
     };
 }

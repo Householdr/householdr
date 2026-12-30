@@ -179,6 +179,7 @@ async function aboutAccount(db: Database, account: string, now: Date) {
         until: sessions.expiresAt,
         approvedOnOtherDevice: sessions.approved,
         openedByTap: sessions.tapped,
+        keepsTasks: sessions.keepsTasks,
       })
       .from(sessions)
       .where(eq(sessions.userId, account))

@@ -91,7 +91,12 @@ test('without a connection a page says so, and trying again opens it once there 
   await expect(heading).toHaveText(title);
 
   // Only that page and its parts are kept.
-  expect(await kept(page)).toEqual(['/not-connected.en.html', '/error.css', '/logo.svg']);
+  expect(await kept(page)).toEqual([
+    '/not-connected.en.html',
+    '/error.css',
+    '/not-connected.js',
+    '/logo.svg',
+  ]);
 });
 
 test('it fits 320 px, also with text at 200% (UI-16)', async ({ page, context }) => {
@@ -134,7 +139,7 @@ test('it is in the language of the app, and in another once the app was closed',
   await expect.poll(() => workers(again)).toEqual({ active: 'nl', waiting: null });
   await expect
     .poll(() => kept(again))
-    .toEqual(['/not-connected.nl.html', '/error.css', '/logo.svg']);
+    .toEqual(['/not-connected.nl.html', '/error.css', '/not-connected.js', '/logo.svg']);
   await again.goto('/account');
   await context.setOffline(true);
   await open(again);

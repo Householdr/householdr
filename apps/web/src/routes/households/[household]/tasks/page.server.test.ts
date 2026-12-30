@@ -50,7 +50,10 @@ const founded = async () => {
 type Membership = Awaited<ReturnType<typeof founded>>;
 const opened = async (locals: object, url = new URL('https://householdr.example.org/')) => {
   try {
-    return await load({ locals, url } as unknown as Parameters<typeof load>[0]);
+    return await load({
+      locals: { flags: { 'task-list-import': false }, ...locals },
+      url,
+    } as unknown as Parameters<typeof load>[0]);
   } catch (thrown) {
     if (isHttpError(thrown)) return thrown.status;
     throw thrown;
@@ -91,6 +94,7 @@ describe('a household’s tasks page (ADR-0001 §1)', () => {
       oneOffs: [],
       mayAddOneOffs: true,
       mayChangeTasks: true,
+      offersList: false,
       areas: [],
       removed: false,
       added: 0,
@@ -181,6 +185,14 @@ describe('a household’s tasks page (ADR-0001 §1)', () => {
       tasks: [{ name: 'Vacuum' }],
       mayChangeTasks: false,
     });
+  });
+
+  it('offers a head to bring in a list, once that is released (ADR-0051 §1, CODE-20)', async () => {
+    const membership = await founded();
+    const flags = { 'task-list-import': true };
+    expect(await opened({ membership, flags })).toMatchObject({ offersList: true });
+    const adult = asAdult(membership);
+    expect(await opened({ membership: adult, flags })).toMatchObject({ offersList: false });
   });
 
   it('has what is searched for, when the address does (ADR-0049 §4)', async () => {

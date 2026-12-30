@@ -123,6 +123,14 @@ describe('morningEmail (ADR-0014 §5–§6, clarifications)', () => {
     expect(unsubscribe).toBe(`${origin}/unsubscribe/a-token`);
   });
 
+  it('writes the first of a month as each language does', () => {
+    const day = Temporal.PlainDate.from('2027-01-01');
+    const subject = (culture: string) =>
+      morningEmail({ ...prepared, culture, day }, 'h-1', origin).subject;
+    expect(subject('fr-BE')).toContain('vendredi 1er janvier 2027');
+    expect(subject('nl-BE')).toContain('vrijdag 1 januari 2027');
+  });
+
   it('has an accessible HTML part with a list, and nothing that tracks', () => {
     const { html } = morningEmail(prepared, 'h-1', origin);
     expect(html).toContain('<html lang="en"');
@@ -205,6 +213,11 @@ describe('morningEmail (ADR-0014 §5–§6, clarifications)', () => {
     const last = { ...more, said: 'today' as const };
     expect(line(0, 'en-BE', last)).toBe('- 3 tasks for you to do by the end of today.');
     expect(line(0, 'nl-BE', last)).toBe('- 3 taken voor jou, uiterlijk vandaag.');
+    // Which says once that it is today.
+    expect(line(2, 'en-BE', last)).toBe('- 2 for you today, 3 to do by the end of the day.');
+    expect(line(2, 'nl-BE', last)).toBe(
+      '- Vandaag 2 voor jou, en nog 3 uiterlijk aan het einde van de dag.',
+    );
     // With its date, when it is a week away or more.
     expect(line(0, 'en-BE', { ...more, said: 'date' })).toMatch(/by Sunday,? 18 October\.$/);
   });

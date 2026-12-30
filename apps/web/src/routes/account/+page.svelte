@@ -3,6 +3,7 @@
   import Card from '#lib/components/Card.svelte';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
+  import KeepTasks from '#lib/components/KeepTasks.svelte';
   import OpeningRow from '#lib/components/OpeningRow.svelte';
   import PageHeader from '#lib/components/PageHeader.svelte';
   import Row from '#lib/components/Row.svelte';
@@ -14,6 +15,7 @@
   import bell from '#lib/icons/bell.js';
   import calendarDots from '#lib/icons/calendar-dots.js';
   import clock from '#lib/icons/clock.js';
+  import deviceMobile from '#lib/icons/device-mobile.js';
   import downloadSimple from '#lib/icons/download-simple.js';
   import envelope from '#lib/icons/envelope.js';
   import house from '#lib/icons/house.js';
@@ -140,6 +142,17 @@
       >
         <ThemeChoice current={data.theme} saved={data.themeSaved && !form} />
       </OpeningRow>
+      {#if data.keepsTasks !== null}
+        <OpeningRow
+          text={m['kept.title']()}
+          detail={data.keepsTasks ? m['kept.on']() : m['kept.off']()}
+          icon={deviceMobile}
+          heading={2}
+          open={data.tasksSaved && !form}
+        >
+          <KeepTasks on={data.keepsTasks} {...data.tasksDevice} saved={data.tasksSaved && !form} />
+        </OpeningRow>
+      {/if}
       <Row
         text={m['notification-settings.title']()}
         icon={bell}

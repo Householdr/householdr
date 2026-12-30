@@ -219,9 +219,7 @@ for (const javaScriptEnabled of [true, false]) {
         await expect(bins.getByText('If not done')).toBeHidden();
         await bins.locator('summary').click();
         await expect(bins).toContainText(/If not done\s*It’s dropped: the moment has passed/);
-        await expect(bins).toContainText(
-          /Set times\s*From the day itself at 08:00 to the day itself at 20:00/,
-        );
+        await expect(bins).toContainText(/Set times\s*On the day itself, from 08:00 to 20:00/);
         await expect(bins).toContainText(/Same dates as\s*Bring the bins in/);
         await expect(bins).toContainText(/Same person also does\s*Bring the bins in/);
         await expect(bins.getByText('If not done')).toBeVisible();

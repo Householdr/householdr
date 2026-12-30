@@ -27,7 +27,7 @@
   const sharing = useShare();
 </script>
 
-<div class="flex flex-col gap-2">
+<div data-shown-once class="flex flex-col gap-2">
   <Label for="link-{id}">{words.label}</Label>
   <!-- The new link takes the focus, so a screen reader reads it out and the next Tab carries on from
        there (UI-7). SvelteKit looks for `autofocus` after a form that went through. -->

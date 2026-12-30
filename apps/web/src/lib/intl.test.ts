@@ -1,15 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import {
+  calendarDay,
+  calendarDays,
   clockTime,
+  dayAndTime,
   dayText,
   dayTime,
   onSameDay,
   factorText,
   formattingLocale,
   fullDay,
+  timeText,
   timeZoneName,
   weekdayOn,
+  momentsBetween,
   nearDays,
+  weekDay,
 } from './intl';
 
 // 8 October 2026, 10:00 in Brussels.
@@ -43,6 +49,15 @@ describe('the locale values are written in (ADR-0008 §6)', () => {
     expect(factorText(2, 'nl-BE')).toBe('2');
   });
 
+  it('writes an amount of time in hours and minutes, without what is zero (ADR-0052 §1)', () => {
+    expect(timeText(135, 'en-BE')).toBe('2 hours 15 minutes');
+    expect(timeText(135, 'nl-BE')).toBe('2 uur 15 minuten');
+    expect(timeText(61, 'en-BE')).toBe('1 hour 1 minute');
+    expect(timeText(120, 'en-BE')).toBe('2 hours');
+    expect(timeText(45, 'en-BE')).toBe('45 minutes');
+    expect(timeText(0, 'en-BE')).toBe('0 minutes');
+  });
+
   it('writes a time of day with the culture’s clock, such as quiet hours (ADR-0014 §4)', () => {
     expect(clockTime('21:30', 'en-BE')).toBe('21:30');
     expect(clockTime('07:05', 'nl-BE')).toBe('07:05');
@@ -52,6 +67,21 @@ describe('the locale values are written in (ADR-0008 §6)', () => {
   it('writes a day in full, as a vague day’s tooltip does (ADR-0008 §6, clarification)', () => {
     expect(fullDay('2026-10-08', 'en-BE')).toBe('Thursday, 8 October 2026');
     expect(fullDay('2026-10-08', 'nl-BE')).toBe('donderdag 8 oktober 2026');
+  });
+
+  it('calls the first of a month “1er” in French, wherever it is written', () => {
+    const first = Date.UTC(2027, 0, 1, 12);
+    expect(dayText('2027-01-01', 'fr-BE')).toBe('1er janvier 2027');
+    expect(fullDay('2027-01-01', 'fr-BE')).toBe('vendredi 1er janvier 2027');
+    expect(calendarDay('2027-01-01', 'fr-BE')).toBe('vendredi 1er janvier 2027');
+    expect(weekDay('2027-01-01', 'fr-BE')).toBe('vendredi 1er janvier');
+    expect(dayAndTime(first, 'UTC', 'fr-BE')).toContain('vendredi 1er janvier 2027');
+    expect(momentsBetween(first, first + 86_400_000, 'UTC', 'fr-BE')).toContain('1er janvier');
+    expect(calendarDays('2027-02-01', '2027-02-07', 'fr-BE')).toContain('1er');
+    expect(nearDays({ first: '2027-01-01' }, 'fr-BE', first)).toBe('1er janvier');
+    expect(nearDays({ first: '2026-12-28', last: '2027-01-01' }, 'fr-BE', first)).toBe(
+      '28 décembre – 1er janvier',
+    );
   });
 
   it('names the weekday of a day, whatever the time zone it is read in', () => {

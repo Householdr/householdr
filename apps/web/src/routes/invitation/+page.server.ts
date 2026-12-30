@@ -9,17 +9,22 @@ import { fail, redirect } from '@sveltejs/kit';
 import { clientOf, startSession } from '#lib/server/client.js';
 import { flagsOf } from '#lib/server/flags-of.js';
 import { invitationContext, invitationCookie } from '#lib/server/invitation-link.js';
+import { chosenLanguage } from '#lib/server/language.js';
 import { privacyPolicy } from '#lib/server/privacy-policy.js';
 import { signUpCookie } from '#lib/server/sign-up-link.js';
-import type { Actions, PageServerLoad } from './$types';
+import type { Actions, PageServerLoad, RequestEvent } from './$types';
 
 /**
- * The languages a new account can have, and the one it starts with: the household's, or English while
- * that isn't offered (ADR-0016 §1, §2).
+ * The languages a new account can have, and the one it starts with: the one chosen on this browser, or
+ * else the household's, or English while that isn't offered (ADR-0016 §1, §2).
  */
-function languagesFor(invitation: OpenInvitation | null, locals: App.Locals) {
-  const languages = offeredLanguages(flagsOf(locals));
-  const language = languages.find((code) => code === invitation?.language) ?? 'en';
+function languagesFor(
+  invitation: OpenInvitation | null,
+  event: Pick<RequestEvent, 'cookies' | 'locals'>,
+) {
+  const languages = offeredLanguages(flagsOf(event.locals));
+  const starts = chosenLanguage(event) ?? invitation?.language;
+  const language = languages.find((code) => code === starts) ?? 'en';
   return { languages, language };
 }
 
@@ -48,7 +53,7 @@ export const load = (async ({ locals, cookies }) => {
     // The address the sign-up link confirmed, and the account's choices (ADR-0016 §2).
     signUp: email && {
       email,
-      ...languagesFor(found, locals),
+      ...languagesFor(found, { cookies, locals }),
       terms: context.terms?.url ?? null,
       privacy: privacyPolicy(),
       // A head with a password can't do what heads do without it (ADR-0037 §1).

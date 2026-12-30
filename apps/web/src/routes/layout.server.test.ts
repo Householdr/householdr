@@ -29,6 +29,7 @@ const session = {
   culture: 'nl-BE',
   managed: false,
   approved: false,
+  keepsTasks: false,
 };
 
 describe('the layout data', () => {
@@ -41,10 +42,30 @@ describe('the layout data', () => {
       handedOver: false,
       trailFrom: null,
       languageFrom: null,
+      languages: ['en'],
       mayChangeChild: false,
       childrenStay: false,
+      tasksHere: null,
       newKeys: [],
       ...{ becomesOwn: null, becomesOwnNoMore: false },
+    });
+  });
+
+  it('says whether this browser keeps the tasks of whoever is signed in (ADR-0050 §1)', async () => {
+    const released = { ...flags, 'offline-tasks': true };
+    const keeping = { ...session, keepsTasks: true };
+    const said = async (of: typeof session | null, on = released, resting?: string) =>
+      (await loaded({ flags: on, session: of }, '/', resting)) as unknown;
+    const { accountId: account } = session;
+    expect(await said(null)).toMatchObject({ tasksHere: { account: null, keeps: false } });
+    expect(await said(session)).toMatchObject({ tasksHere: { account, keeps: false } });
+    expect(await said(keeping)).toMatchObject({ tasksHere: { account, keeps: true } });
+    // Not while it isn't released, nor where several children use the device.
+    expect(await said(keeping, { ...flags, 'offline-tasks': false })).toMatchObject({
+      tasksHere: null,
+    });
+    expect(await said(keeping, released, 'children')).toMatchObject({
+      tasksHere: { account, keeps: false },
     });
   });
 
@@ -52,6 +73,14 @@ describe('the layout data', () => {
     expect(await loaded({ flags, session })).toMatchObject({ locale: 'en-BE' });
     const inDutch = await inLanguage('nl', () => Promise.resolve(loaded({ flags, session })));
     expect(inDutch).toMatchObject({ language: 'nl', locale: 'nl-BE' });
+  });
+
+  it('says which languages can be chosen (ADR-0016 §2)', async () => {
+    const dutch = { ...flags, 'choose-language': true };
+    expect(await loaded({ flags: dutch, session })).toMatchObject({ languages: ['en', 'nl'] });
+    expect(await loaded({ flags: { ...dutch, french: true }, session })).toMatchObject({
+      languages: ['en', 'nl', 'fr'],
+    });
   });
 
   it('has a managed account sign out on the security page itself, which says what it takes (§7)', async () => {

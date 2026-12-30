@@ -28,6 +28,7 @@ import {
   keepReferrer,
   localise,
 } from './hooks.server';
+import { cookieName } from './lib/paraglide/runtime.js';
 import * as currentFlags from './lib/server/current-flags';
 import { securityHeaders } from './security';
 
@@ -43,7 +44,7 @@ beforeAll(async () => {
 afterAll(() => test.close());
 
 const page =
-  '<html lang="%paraglide.lang%" data-theme="%householdr.theme%"><meta media="%householdr.light%"><meta media="%householdr.dark%"></html>';
+  '<html lang="%paraglide.lang%" data-theme="%householdr.theme%"><meta media="%householdr.light%"><meta media="%householdr.dark%"><script>import("/_app/immutable/entry/start.js")</script></html>';
 
 /**
  * Runs `work` with the clock far on, given that day in UTC: later than today, the day the database
@@ -194,10 +195,42 @@ describe('the language of a page (ADR-0016 §1)', () => {
     expect(await languageOf({}, chosen('fr'))).toBe('nl');
   });
 
+  it('is the only one in the scripts the page asks for (ADR-0054 §2)', async () => {
+    const locals = { flags: { 'choose-language': true }, session: null };
+    const scripts = async (cookies = {}) => {
+      const html = await (await respond(localise, dutch, locals, cookies)).text();
+      return /import\("([^"]*)"\)/.exec(html)?.[1];
+    };
+    expect(await scripts()).toBe('/_app/immutable/nl/entry/start.js');
+    // Never what else a cookie says: only a language the app has names a folder.
+    for (const code of ['../nl', 'xx', '"><b>']) {
+      expect(await scripts({ ...chosen(code), [cookieName]: code })).toBe(
+        '/_app/immutable/nl/entry/start.js',
+      );
+    }
+  });
+
   it('is the account’s once signed in, whatever the browser says (§2)', async () => {
     expect(await languageOf(signedIn('en-BE'), chosen('nl'))).toBe('en');
     expect(await languageOf(signedIn('nl-NL'), chosen('en'), {})).toBe('nl');
     expect(await languageOf(signedIn('de-BE'))).toBe('en');
+  });
+
+  it('is French only while its own flag is on (CODE-20)', async () => {
+    const flags = { 'choose-language': true, french: true };
+    const french = { 'accept-language': 'fr-BE,nl;q=0.8,en;q=0.5' };
+    expect(await languageOf({ flags }, {}, french)).toBe('fr');
+    expect(await languageOf({ flags }, chosen('fr'))).toBe('fr');
+    expect(await languageOf({ flags, ...signedIn('fr-BE') })).toBe('fr');
+    expect(await languageOf(signedIn('fr-BE'), {}, french)).toBe('en');
+    // Whatever its order, and however the browser writes it.
+    // A weight of 0 is a language the browser won't have.
+    const refused = { 'accept-language': 'fr;q=0, nl;q=0.4' };
+    expect(await languageOf({ flags }, {}, refused)).toBe('nl');
+    expect(await languageOf({ flags }, {}, { 'accept-language': 'fr;q=0' })).toBe('en');
+    const mixed = { 'accept-language': 'en;q=0.1, FR ;q=0.9,de, nl;q=0.4' };
+    expect(await languageOf({}, {}, mixed)).toBe('nl');
+    expect(await languageOf({ flags }, {}, mixed)).toBe('fr');
   });
 });
 
@@ -282,9 +315,13 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       'children-accounts': false,
       'child-approval': false,
       'live-updates': true,
+      'offline-tasks': false,
       'calendar-address': false,
       'access-keys': false,
       'choose-language': false,
+      french: false,
+      'task-list-import': false,
+      insights: false,
       'push-notifications': true,
       'morning-email': true,
       reminders: true,
@@ -309,9 +346,13 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       'children-accounts': false,
       'child-approval': false,
       'live-updates': true,
+      'offline-tasks': false,
       'calendar-address': false,
       'access-keys': false,
       'choose-language': false,
+      french: false,
+      'task-list-import': false,
+      insights: false,
       'push-notifications': true,
       'morning-email': true,
       reminders: false,
@@ -346,6 +387,7 @@ describe('who a request is signed in as (ADR-0010 §6)', () => {
       culture: 'en-BE',
       managed: false,
       approved: false,
+      keepsTasks: false,
     });
   });
 

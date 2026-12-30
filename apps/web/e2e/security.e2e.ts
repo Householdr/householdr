@@ -190,7 +190,7 @@ test.describe('an account with only a passkey', () => {
     await expect(confirm.getByRole('button')).toHaveCount(0);
     await expect(email.getByRole('button', { name: 'Send the link' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Remove', exact: true }).click();
-    const removing = page.getByRole('form', { name: /^Remove the passkey on / });
+    const removing = page.getByRole('form', { name: /^Remove the passkey: / });
     await expect(removing.getByText(why)).toBeVisible();
     await expect(removing.getByRole('button')).toHaveCount(0);
     await expectAccessible(page, 'no passkeys in this browser');

@@ -1,6 +1,7 @@
 // Names and values the browser's own Intl writes, so none is written by hand (ADR-0008 §6, UI-22).
 // Each takes the locale that `formattingLocale` gives, which every page has from the root layout.
 
+import { dateText } from '@householdr/domain';
 import { m } from '#lib/paraglide/messages.js';
 
 /**
@@ -28,7 +29,7 @@ export function countryName(code: string, locale: string) {
 export function calendarDay(date: string, locale: string) {
   const [year = 0, month = 1, day = 1] = date.split('-').map(Number);
   const format = new Intl.DateTimeFormat(locale, { dateStyle: 'full', timeZone: 'UTC' });
-  return format.format(Date.UTC(year, month - 1, day));
+  return dateText(format, Date.UTC(year, month - 1, day));
 }
 
 /** The language `code` in its own name, such as “Nederlands” (ADR-0016 §2). */
@@ -81,7 +82,7 @@ export function percentage(percent: number, locale: string) {
 /** The days from `first` to `last` (`YYYY-MM-DD`) in `locale`, such as “12–18 October 2026”. */
 export function calendarDays(first: string, last: string, locale: string) {
   const format = new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' });
-  return format.formatRange(utc(first), utc(last));
+  return dateText(format, utc(first), utc(last));
 }
 
 /**
@@ -108,8 +109,8 @@ export function nearDays(
   });
   // Over New Year, a range would have both years all the same.
   return near && first.slice(0, 4) !== last.slice(0, 4)
-    ? `${format.format(utc(first))} – ${format.format(utc(last))}`
-    : format.formatRange(utc(first), utc(last));
+    ? `${dateText(format, utc(first))} – ${dateText(format, utc(last))}`
+    : dateText(format, utc(first), utc(last));
 }
 
 // A calendar day as the instant it starts in UTC, which formats as that day in UTC.
@@ -127,6 +128,17 @@ export function minutesText(minutes: number, locale: string) {
   }).format(minutes);
 }
 
+/** An amount of time in hours and minutes, in `locale`, such as “2 hours 15 minutes”. */
+export function timeText(minutes: number, locale: string) {
+  const hours = Math.floor(minutes / 60);
+  if (hours === 0) return minutesText(minutes, locale);
+  const whole = new Intl.NumberFormat(locale, { style: 'unit', unit: 'hour', unitDisplay: 'long' });
+  const left = minutes % 60;
+  const parts = [whole.format(hours), ...(left > 0 ? [minutesText(left, locale)] : [])];
+  // Without the comma that a list of units has in Dutch.
+  return parts.join(' ');
+}
+
 /** How hard a task is, as a factor in `locale`, such as “1.5”. */
 export function factorText(factor: number, locale: string) {
   return new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(factor);
@@ -136,14 +148,14 @@ export function factorText(factor: number, locale: string) {
 export function dayText(day: string, locale: string) {
   const [year = Number.NaN, month = Number.NaN, date = Number.NaN] = day.split('-').map(Number);
   // A day has no time zone; UTC keeps it the same day wherever it is read.
-  return new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' }).format(
-    Date.UTC(year, month - 1, date),
-  );
+  const format = new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' });
+  return dateText(format, Date.UTC(year, month - 1, date));
 }
 
 /** A day of the calendar, `YYYY-MM-DD`, in full in `locale`, such as “Monday 12 October 2026”. */
 export function fullDay(day: string, locale: string) {
-  return new Intl.DateTimeFormat(locale, { dateStyle: 'full', timeZone: 'UTC' }).format(utc(day));
+  const format = new Intl.DateTimeFormat(locale, { dateStyle: 'full', timeZone: 'UTC' });
+  return dateText(format, utc(day));
 }
 
 /** The calendar day `date` (`YYYY-MM-DD`) in `locale`, with its weekday, such as “Wednesday 14 October”. */
@@ -154,7 +166,7 @@ export function weekDay(date: string, locale: string) {
     month: 'long',
     timeZone: 'UTC',
   });
-  return format.format(utc(date));
+  return dateText(format, utc(date));
 }
 
 /**
@@ -162,11 +174,12 @@ export function weekDay(date: string, locale: string) {
  * at 12:00”.
  */
 export function dayAndTime(at: number, timeZone: string, locale: string) {
-  return new Intl.DateTimeFormat(locale, {
+  const format = new Intl.DateTimeFormat(locale, {
     dateStyle: 'full',
     timeStyle: 'short',
     timeZone,
-  }).format(at);
+  });
+  return dateText(format, at);
 }
 
 /** `items` as a list in `locale`, such as “Sam, Kim and Lee” (UI-21). */
@@ -217,12 +230,13 @@ export function clockTime(time: string, locale: string) {
  * as “Friday 9 October at 18:00 – Sunday 11 October at 18:00”.
  */
 export function momentsBetween(start: number, end: number, timeZone: string, locale: string) {
-  return new Intl.DateTimeFormat(locale, {
+  const format = new Intl.DateTimeFormat(locale, {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
     hour: '2-digit',
     minute: '2-digit',
     timeZone,
-  }).formatRange(start, end);
+  });
+  return dateText(format, start, end);
 }

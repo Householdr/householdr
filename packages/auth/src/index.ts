@@ -157,6 +157,7 @@ export {
   replaceSession,
   sessionCookie,
   signedInDevices,
+  keepTasksHere,
   signOut,
   signOutDevice,
   signOutOtherDevices,

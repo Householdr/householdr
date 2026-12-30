@@ -60,3 +60,40 @@ test('nothing moves under reduced motion', async ({ page, accounts, account }) =
   await inAndBack(page, id);
   expect(await seen()).toEqual([]);
 });
+
+test('going back before the next page is there shows the page the address says', async ({
+  page,
+  accounts,
+  account,
+}) => {
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await signIn(page, account, `/households/${id}`);
+  const errors: Error[] = [];
+  page.on('pageerror', (error) => errors.push(error));
+  // The browser takes its picture of the household page only once it may, as on a slow phone.
+  await page.evaluate(() => {
+    const allowed = new Promise<void>((resolve) => {
+      (window as unknown as { goOn: () => void }).goOn = resolve;
+    });
+    const start = document.startViewTransition.bind(document);
+    document.startViewTransition = (update) =>
+      start(async () => {
+        await allowed;
+        if (typeof update === 'function') await update();
+      });
+  });
+  await page.getByRole('link', { name: 'Activity' }).click();
+  await expect(page).toHaveURL(`/households/${id}/activity`);
+  await page.goBack();
+  await expect(page).toHaveURL(`/households/${id}`);
+  await page.evaluate(() => {
+    (window as unknown as { goOn: () => void }).goOn();
+  });
+  await expect(page.locator('html')).not.toHaveAttribute('data-transition');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ash Lane');
+  await expect(page).toHaveTitle('Ash Lane · Householdr');
+  // And the page works: going on from it leads where it says.
+  await inAndBack(page, id);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ash Lane');
+  expect(errors).toEqual([]);
+});

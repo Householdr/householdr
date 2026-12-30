@@ -43,7 +43,7 @@
   <p>{m['own-calendar.late']()}</p>
 
   {#if sent?.address}
-    <div class="flex flex-col gap-2">
+    <div data-shown-once class="flex flex-col gap-2">
       <Label for="calendar-address">{m['own-calendar.address']()}</Label>
       <!-- It takes the focus, so a screen reader reads it out (UI-7). SvelteKit looks for
            `autofocus` after a form that went through. -->

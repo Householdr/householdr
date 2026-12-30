@@ -2,6 +2,7 @@ import type { SubmitFunction } from '$app/forms';
 import { afterNavigate } from '$app/navigation';
 import { page } from '$app/state';
 import type { Attachment } from 'svelte/attachments';
+import { moveFocus } from '#lib/enhance.js';
 
 /**
  * Takes the focus to the next question of the comparison game once an answer is saved or a pair
@@ -34,9 +35,9 @@ export function useComparisons() {
      * page loads again, as without JavaScript: a task of the pair may be gone.
      */
     answer: (() =>
-      async ({ result, update }) => {
+      async ({ formElement, result, update }) => {
         await update({ refreshAll: true });
-        if (result.type === 'success') focusQuestion();
+        if (result.type === 'success') moveFocus(formElement, question);
       }) satisfies SubmitFunction,
   };
 }

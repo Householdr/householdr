@@ -463,6 +463,60 @@ test('someone new starts with the household’s language, and reads the app in i
   await invitee.context().close();
 });
 
+test('someone new who chose a language on the page starts with that one (ADR-0016 §2)', async ({
+  page,
+  browser,
+  accounts,
+  account,
+  baseURL,
+  context,
+}, testInfo) => {
+  const withLanguages = { 'choose-language': true };
+  await forceFlags(context, baseURL, withLanguages);
+  const { id, link } = await inviteKim(page, accounts, account);
+  const invitee = await someoneElse(browser);
+  await forceFlags(invitee.context(), baseURL, withLanguages);
+  await withAuthenticator(invitee);
+  await confirmNewAddress(invitee, link, `${testInfo.testId}-sam@example.org`);
+  // The household's, as nothing was chosen yet.
+  await expect(invitee.getByLabel('Your language')).toHaveValue('en');
+  await (await openBarMenu(invitee)).getByRole('button', { name: 'Nederlands' }).click();
+  await expect(invitee.locator('html')).toHaveAttribute('lang', 'nl');
+  await expect(invitee.getByLabel('Je taal')).toHaveValue('nl');
+  // And so is the household after signing up, though its own language is English.
+  await invitee.getByRole('checkbox').check();
+  await invitee.getByRole('button', { name: /passkey/ }).click();
+  await expect(invitee.getByRole('link', { name: 'Verdergaan' })).toBeVisible();
+  await invitee.getByRole('link', { name: 'Verdergaan' }).click();
+  await expect(invitee).toHaveURL(`/households/${id}`);
+  await expect(invitee.locator('html')).toHaveAttribute('lang', 'nl');
+  await invitee.context().close();
+});
+
+test('a new link stays while the language was changed in another tab', async ({
+  page,
+  accounts,
+  account,
+  baseURL,
+  context,
+}) => {
+  await forceFlags(context, baseURL, { 'choose-language': true });
+  const first = await inviteKim(page, accounts, account);
+  const other = await context.newPage();
+  await other.goto('/account/language');
+  await other.getByLabel('Your language').selectOption({ label: 'Nederlands' });
+  await other.getByRole('button', { name: 'Save your language and country' }).click();
+  await expect(other.locator('html')).toHaveAttribute('lang', 'nl');
+  // It shows only this once, so the page doesn't load itself anew.
+  await page.getByRole('button', { name: 'Make a new link for Kim' }).click();
+  const link = page.getByLabel('Invitation link for Kim', { exact: true });
+  await expect(link).not.toHaveValue(first.link);
+  await expect(link).toBeFocused();
+  // The next page is in the new language.
+  await page.getByRole('banner').getByRole('link').first().click();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
+});
+
 test('says what a new account needs before a passkey is made', async ({
   page,
   browser,

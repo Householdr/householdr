@@ -10,6 +10,7 @@
   import TakingOver from '#lib/components/TakingOver.svelte';
   import TopBar from '#lib/components/TopBar.svelte';
   import { useHydrationMark } from '#lib/hooks/use-hydration-mark.svelte.js';
+  import { useKeptTasks } from '#lib/hooks/use-kept-tasks.svelte.js';
   import { useLanguage } from '#lib/hooks/use-language.svelte.js';
   import { useLinkedSection } from '#lib/hooks/use-linked-section.svelte.js';
   import { useMenu } from '#lib/hooks/use-menu.svelte.js';
@@ -27,6 +28,7 @@
   useNotConnected();
   useLinkedSection();
   const forms = useOfflineForms();
+  const kept = useKeptTasks();
   const menu = useMenu();
   // Signed out, a language is chosen on the page itself, which then comes back in it (ADR-0016 §2).
   const languageAction = $derived(
@@ -54,8 +56,8 @@
     mayChangeChild={data.mayChangeChild}
     childrenStay={data.childrenStay}
     language={data.language}
+    languages={data.languages}
     {languageAction}
-    languages={data.flags['choose-language']}
   />
 
   <!-- In a wide window the menu and the page stand in the middle together, as wide as the bar (ADR-0048
@@ -83,6 +85,7 @@
 
       {@render children()}
 
+      {#if kept.Said}<kept.Said said={kept.said} />{/if}
       <OfflineForms stopped={forms.stopped} />
     </div>
   </div>

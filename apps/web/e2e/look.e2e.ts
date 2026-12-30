@@ -87,8 +87,13 @@ test('a field with an error shows whether it has the focus (UI-7)', async ({
       document.body.append(ring);
       const colour = getComputedStyle(ring).color;
       ring.remove();
-      const hasRing = (control: HTMLElement) =>
-        getComputedStyle(control).boxShadow.includes(`${colour} 0px 0px 0px 3px`);
+      // An outline on a select, as WebKit leaves out its shadow.
+      const hasRing = (control: HTMLElement) => {
+        const { boxShadow, outlineStyle, outlineWidth, outlineColor } = getComputedStyle(control);
+        return control instanceof HTMLSelectElement
+          ? outlineStyle === 'solid' && outlineWidth === '3px' && outlineColor === colour
+          : boxShadow.includes(`${colour} 0px 0px 0px 3px`);
+      };
       const without = found.filter((control) => {
         control.setAttribute('aria-invalid', 'true');
         control.style.transition = 'none';

@@ -199,6 +199,30 @@ test('whoever goes on elsewhere while a form is on its way keeps the focus there
   await expect(next).toBeFocused();
 });
 
+test('whoever opens the menu while something finishes keeps it open (UI-7)', async ({
+  page,
+  accounts,
+  account,
+}) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await signIn(page, account, `/households/${id}`);
+  await addOn(page, 'An adult');
+  const answer = Promise.withResolvers<undefined>();
+  await page.route('**/members/new/adult', async (route) => {
+    await answer.promise;
+    await route.continue();
+  });
+  const adult = page.getByRole('main');
+  await adult.getByLabel('Name').fill('Alex');
+  await adult.getByRole('button', { name: 'Add', exact: true }).click();
+  const bar = await openBarMenu(page);
+  answer.resolve(undefined);
+  await expect(adult.getByRole('status')).toContainText('Alex');
+  await expect(bar.locator('summary')).toBeFocused();
+  await expect(bar.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible();
+});
+
 test('lists the households of an account in several', async ({ page, accounts, account }) => {
   const birch = await accounts.addHousehold(account.email, 'Birch Court');
   await accounts.addHousehold(account.email, 'Ash Lane');

@@ -12,7 +12,7 @@ import { deviceOf, expect, test } from './fixtures';
  */
 async function slowScripts(page: Page) {
   const held = { count: 0 };
-  await page.route(/\/_app\/immutable\/entry\/start\./, async (route) => {
+  await page.route(/\/_app\/immutable\/en\/entry\/start\./, async (route) => {
     held.count += 1;
     await new Promise((resolve) => setTimeout(resolve, 1000));
     await route.continue();
@@ -53,7 +53,7 @@ test('a page on another device a test sets up runs its scripts before the test g
 });
 
 test('a page whose scripts never run fails the test, saying so', async ({ page }) => {
-  await page.route(/\/_app\/immutable\/entry\/start\./, (route) => route.abort());
+  await page.route(/\/_app\/immutable\/en\/entry\/start\./, (route) => route.abort());
   await expect(page.goto('/sign-in')).rejects.toThrow(
     /\/sign-in wasn't marked data-hydrated \(useHydrationMark\) within 10 s/,
   );

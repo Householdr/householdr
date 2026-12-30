@@ -25,11 +25,10 @@
     mayChangeChild: boolean;
     /** Whether children use this device too, whom signing out leaves on it (ADR-0010 §7). */
     childrenStay: boolean;
-    /** The page's language, and where another is chosen signed out, if it can be there. */
+    /** The page's language, the ones the app offers, and where another is chosen signed out, if it can be there. */
     language: string;
+    languages: readonly string[];
     languageAction: string | undefined;
-    /** Whether the app offers more than one language. */
-    languages: boolean;
   }
   /** The bar at the top of every page (ADR-0048 §2). */
   let {
@@ -38,8 +37,8 @@
     mayChangeChild,
     childrenStay,
     language,
-    languageAction,
     languages,
+    languageAction,
   }: Props = $props();
 
   const links = $derived([
@@ -49,7 +48,7 @@
     { href: resolve('/account'), text: m['account.title'](), icon: userCircle },
     { href: resolve('/security'), text: m['security.title'](), icon: shieldCheck },
     { href: resolve('/how-it-works'), text: m['how-it-works.link'](), icon: question },
-    ...(languages
+    ...(languages.length > 1
       ? [{ href: resolve('/account/language'), text: m['language.title'](), icon: translate }]
       : []),
   ]);
@@ -90,13 +89,13 @@
       <div class="relative in-[body:has([data-shown-once])]:hidden">
         <DropDown class={opens}>
           {#snippet opener()}
-            <span class="sr-only">{m['language.title']()}:</span>
+            <span class="sr-only">{m['bar.language']()}</span>
             <span class="flex items-center gap-1.5 px-1">
               {languageName(language)}
               <Icon path={caretDown} class="size-4" />
             </span>
           {/snippet}
-          <LanguageChoice action={languageAction} current={language} />
+          <LanguageChoice action={languageAction} {languages} current={language} />
         </DropDown>
       </div>
     {/if}

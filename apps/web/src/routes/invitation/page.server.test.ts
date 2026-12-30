@@ -106,9 +106,15 @@ const invited = async (who: 'adult' | 'child' = 'adult', language = 'en') => {
 
 /**
  * A request with `token` in the invitation cookie, signed in as `accountId` if given, with
- * `signUpToken` in the sign-up link's cookie if given.
+ * `signUpToken` in the sign-up link's cookie if given, from a browser where `language` was chosen, if
+ * given.
  */
-const request = (token: string | undefined, accountId?: string, signUpToken?: string) => {
+const request = (
+  token: string | undefined,
+  accountId?: string,
+  signUpToken?: string,
+  language?: string,
+) => {
   const deleted = vi.fn();
   const event = {
     locals: {
@@ -121,7 +127,9 @@ const request = (token: string | undefined, accountId?: string, signUpToken?: st
           ? token
           : name === '__Host-householdr.sign-up'
             ? signUpToken
-            : undefined,
+            : name === '__Host-householdr.language'
+              ? language
+              : undefined,
       delete: deleted,
     },
   };
@@ -180,6 +188,16 @@ describe('the invitation page (ADR-0010 §5)', () => {
     const offered = { ...event, locals: { ...event.locals, flags } };
     expect(await opened(offered)).toMatchObject({
       signUp: { languages: ['en', 'nl'], language: 'nl' },
+    });
+  });
+
+  it('starts it with the language chosen on this browser instead, if one is (ADR-0016 §2, CODE-20)', async () => {
+    const { token } = await invited('adult', 'nl');
+    const signUpToken = await signUpLinkTo(test.context, 'sam@example.org');
+    const { event } = request(token, undefined, signUpToken, 'en');
+    const flags = { ...event.locals.flags, 'choose-language': true };
+    expect(await opened({ ...event, locals: { ...event.locals, flags } })).toMatchObject({
+      signUp: { languages: ['en', 'nl'], language: 'en' },
     });
   });
 

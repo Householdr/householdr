@@ -40,6 +40,12 @@ an edge case.
 
 - **French and German come later.** The machinery is the same; each is a new catalogue plus a native
   speaker's review.
+
+  > **Clarification (2026-12-29):** French has a complete catalogue, a draft that needs review (§4),
+  > and sits behind a release flag of its own, `french`, which works only while `choose-language` is on
+  > too. So Dutch can be offered without waiting for French. While it is off, French reads as any
+  > language the app doesn't have.
+
 - **Address is informal**: *je* in Dutch, and *tu* in French when it comes, for adults and children
   alike.
 - **Cultures**: any combination of an offered language with any country. Formatting follows the full
@@ -96,6 +102,12 @@ an edge case.
   summary ([ADR-0009](0009-development-workflow-and-releases.md) §9). No extra job.
 - **Before a release**, no message in an offered language may still need review. A language can't be
   offered to everyone, and a feature can't be rolled out to everyone, while its messages do.
+
+  > **Clarification (2026-12-29):** a language is maintained from the day its complete catalogue is
+  > in the repository, offered or not, as Dutch was. So French is maintained from now on: a pull
+  > request brings English, Dutch and French. The check also finds a plural form that a language has
+  > and a message lacks; French has one for millions, beside those for one and for more.
+
 - Machine translation is a draft, never the final text. Interface strings contain no personal data, so
   drafting them with a machine translation service is acceptable.
 
