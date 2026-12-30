@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { howOften, howOftenBriefly, oneOffWhen } from './task-words';
+import { howOften, howOftenBriefly, oneOffWhen, windowWords } from './task-words';
 
 // How the list of tasks says a task (ADR-0049 §4). Invented data (TEST-8).
 
@@ -38,5 +38,20 @@ describe('oneOffWhen (ADR-0004 §4)', () => {
     [{ date: '2026-10-01', notPlanned: true }, 'Not planned. It needs a new day.'],
   ])('says when %j can be done', (oneOff, said) => {
     expect(plain(oneOffWhen(oneOff, 'en-BE'))).toBe(said);
+  });
+});
+
+describe('windowWords (ADR-0004 §4)', () => {
+  it.each([
+    [-1, 0, 'From the day before at 17:00 to the day itself at 18:00'],
+    [0, 0, 'On the day itself, from 17:00 to 18:00'],
+    [1, 1, 'On the day after, from 17:00 to 18:00'],
+    [-2, -2, '2 days before, from 17:00 to 18:00'],
+  ])('says from day %i to day %i, a day that is the same once', (from, to, said) => {
+    const window = {
+      from: { dayOffset: from, time: '17:00' },
+      to: { dayOffset: to, time: '18:00' },
+    };
+    expect(windowWords(window)).toBe(said);
   });
 });

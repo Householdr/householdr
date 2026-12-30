@@ -195,12 +195,13 @@ for (const javaScriptEnabled of [true, false]) {
       await toggleChoices(robins);
       await robins.getByText('Move to someone else').click();
       const choice = robins.getByRole('group', { name: 'Who does it?' });
-      await expect(choice.getByRole('radio', { name: 'Robin (you)' })).toBeChecked();
+      // Someone else than whoever has it.
+      await expect(choice.getByRole('radio', { name: 'Robin (you)' })).toHaveCount(0);
       if (javaScriptEnabled) await expectAccessible(page, 'moving a task');
       await choice.getByRole('radio', { name: 'Alex' }).check();
       await robins.getByRole('button', { name: /^Move: Vacuum, / }).click();
 
-      await expect(week.getByRole('status')).toHaveText('Vacuum is moved.');
+      await expect(week.getByRole('status')).toHaveText('“Vacuum” is moved.');
       await expect(robins).toHaveCount(0);
       await expect(alexs).toHaveCount(1);
       await expect(alexs).toContainText('Vacuum');
@@ -258,7 +259,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(nobodys.getByRole('radio', { name: 'Nobody' })).toHaveCount(0);
       await nobodys.getByRole('radio', { name: 'Alex' }).check();
       await nobodys.getByRole('button', { name: /^Move: Vacuum, / }).click();
-      await expect(week.getByRole('status')).toHaveText('Vacuum is moved.');
+      await expect(week.getByRole('status')).toHaveText('“Vacuum” is moved.');
       await expect(nobodys).toHaveCount(0);
     });
 
@@ -291,7 +292,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(anyway).toBeVisible();
       if (javaScriptEnabled) await expectAccessible(page, 'warned about moving a task');
       await anyway.click();
-      await expect(week.getByRole('status')).toHaveText('Vacuum is moved.');
+      await expect(week.getByRole('status')).toHaveText('“Vacuum” is moved.');
       const alexs = week.getByRole('region', { name: 'Alex' }).getByRole('listitem');
       await expect(alexs).toContainText('Vacuum');
     });
@@ -330,7 +331,7 @@ for (const javaScriptEnabled of [true, false]) {
       await summary.getByRole('link', { name: 'Move it to Alex anyway' }).click();
       await expect(nextWeek.getByRole('button', anyway)).toBeFocused();
       await nextWeek.getByRole('button', anyway).click();
-      await expect(nextWeek.getByRole('status')).toHaveText('Windows is moved.');
+      await expect(nextWeek.getByRole('status')).toHaveText('“Windows” is moved.');
       const listed = (week: typeof thisWeek, name: string) =>
         week.getByRole('region', { name }).getByRole('listitem');
       await expect(listed(nextWeek, 'Alex')).toContainText('Windows');

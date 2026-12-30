@@ -10,6 +10,7 @@ import {
   type HandleServerError,
   type ServerInit,
 } from '@sveltejs/kit/hooks';
+import { pageInLanguage } from './language-scripts';
 import { signInFor } from './lib/after-sign-in.js';
 import { cookieName } from './lib/paraglide/runtime.js';
 import { paraglideMiddleware } from './lib/paraglide/server.js';
@@ -85,7 +86,7 @@ export const keepReferrer: Handle = async ({ event, resolve }) => {
 /**
  * Each request renders in its language, which the page's `lang` attribute names (ADR-0008 §6). It
  * depends on the account and the flags, so Paraglide is told by a cookie of its own, on a request
- * only it sees. The page also names its theme, so it is drawn in it from the start (ADR-0011 §3).
+ * only it sees. The page loads the scripts of that language alone (ADR-0054 §2). It also names its theme, so it is drawn in it from the start (ADR-0011 §3).
  */
 export const localise: Handle = ({ event, resolve }) => {
   const headers = { cookie: `${cookieName}=${pageLanguage(event)}` };
@@ -93,7 +94,7 @@ export const localise: Handle = ({ event, resolve }) => {
   return paraglideMiddleware(new Request(event.url, { headers }), ({ locale }) =>
     resolve(event, {
       transformPageChunk: ({ html }) =>
-        html
+        pageInLanguage(locale, html)
           .replace('%paraglide.lang%', locale)
           .replace('%householdr.theme%', theme)
           .replace('%householdr.light%', barMedia[theme].light)
