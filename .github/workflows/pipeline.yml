@@ -193,7 +193,7 @@ jobs:
     needs: bundle
     if: inputs.e2e
     strategy:
-      # One failing doesn't stop the other, so one run reports every problem.
+      # One failing doesn't stop the others, so one run reports every problem.
       fail-fast: false
       matrix:
         project: [phone, desktop]
@@ -239,7 +239,7 @@ jobs:
         uses: ./.github/actions/restore-build
 
       # The browser is cached per Playwright version. The runner's image has the system libraries it
-      # needs: Playwright checks that when it starts the browser, and names what is missing.
+      # needs; without one of them the browser doesn't start and the tests fail.
       - name: '📦 Dependencies: Playwright version'
         id: playwright
         run: echo "version=$(pnpm --filter @householdr/web exec playwright --version)" >> "$GITHUB_OUTPUT"
