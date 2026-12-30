@@ -73,9 +73,11 @@
   const hasConnections = $derived(keys.some(({ connection }) => connection));
 
   /** What a key or a connection may do. */
-  const does = ({ connection, mayMark }: (typeof keys)[number]) => {
+  const does = ({ name, connection, mayMark }: (typeof keys)[number]) => {
     if (connection) {
-      return mayMark ? m['access-keys.connection-marks']() : m['access-keys.connection-reads']();
+      return mayMark
+        ? m['access-keys.connection-marks']({ assistant: name })
+        : m['access-keys.connection-reads']({ assistant: name });
     }
     return mayMark ? m['access-keys.marks']() : m['access-keys.reads']();
   };

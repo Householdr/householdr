@@ -3144,9 +3144,9 @@
   "access-keys.notice-connection": "A new connection",
   "access-keys.notice-connection-reads": "{name} is now connected to your account. It can read your tasks.",
   "access-keys.notice-connection-marks": "{name} is now connected to your account. It can read your tasks, mark them as done and undo that.",
-  "access-keys.allows": "ChatGPT and Claude don’t need a key. Add the first address there, and allow it here when they ask.",
-  "access-keys.connection-reads": "Connected with “Allow”. It can read your tasks.",
-  "access-keys.connection-marks": "Connected with “Allow”. It can read your tasks, mark them as done and undo that.",
+  "access-keys.allows": "ChatGPT and Claude don’t need a key. Add the address for an AI assistant there, and allow it here when they ask.",
+  "access-keys.connection-reads": "Connected with “Allow”. {assistant} can read your tasks.",
+  "access-keys.connection-marks": "Connected with “Allow”. {assistant} can read your tasks, mark them as done and undo that.",
   "access-keys.connection-end": "End this connection",
   "access-keys.connection-ended": "The connection has ended. End it in {assistant} too.",
   "access-keys.full-connections": "You have {count} keys and connections together, as many as you can have. End one to make another.",
@@ -3198,7 +3198,7 @@
   "security.confirm-intro-key": "Making an access key asks for a sign-in in the last 10 minutes. Confirm it’s you here, then go back to your access keys.",
   "security.confirmed-key": "Confirmed. For the next 10 minutes, you can make an access key without confirming again.",
   "leave.keys": "You have an access key for your own tools. This household’s tasks go from it, but whoever has the key keeps seeing your tasks in your other households, and in ones you join later. You can end it on the security page.",
-  "leave.connections": "An AI assistant or another tool can read your tasks. This household’s tasks go from it, but it keeps seeing your tasks in your other households, and in ones you join later. You can end that on the security page.",
+  "leave.connections": "An AI assistant or another tool can read your tasks. It no longer gets this household’s tasks, but it still sees your tasks in your other households, and in ones you join later. You can end that on the security page.",
   "activity.household-week-start": [
     {
       "declarations": ["input who", "input actor"],

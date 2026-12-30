@@ -9191,11 +9191,11 @@
     "needsReview": ["nl"]
   },
   "access-keys.allows": {
-    "note": "Under the two addresses on the security page. The first is that for an AI assistant.",
+    "note": "Under the two addresses on the security page, of which one is for an AI assistant.",
     "needsReview": ["nl"]
   },
   "access-keys.connection-reads": {
-    "note": "In the list of keys, under the name of an AI assistant. “Allow” is the button they pressed.",
+    "note": "In the list of keys, under the name of an AI assistant. “Allow” is the button they pressed. {assistant} is ChatGPT or Claude.",
     "needsReview": ["nl"]
   },
   "access-keys.connection-marks": {
