@@ -20,6 +20,7 @@
     status={data.saved && !form ? m['account.language-saved']() : ''}
   />
   <CultureChoice
+    languages={data.languages}
     culture={data.culture}
     version={data.version}
     refused={form ?? undefined}

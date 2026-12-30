@@ -4,14 +4,14 @@ import { POST } from './+server';
 
 // Choosing a language on the sign-in page (ADR-0016 §2).
 
-const send = async (language: string, search = '', on = true) => {
+const send = async (language: string, search = '', on = true, french = false) => {
   const body = new FormData();
   body.set('language', language);
   const url = new URL(`https://householdr.example.org/language${search}`);
   const set = vi.fn();
   const event = {
     cookies: { set },
-    locals: { flags: { 'choose-language': on } },
+    locals: { flags: { 'choose-language': on, french } },
     request: new Request(url, { method: 'POST', body }),
     url,
   };
@@ -46,6 +46,11 @@ describe('choosing a language before signing in', () => {
     expect((await send('nl', '?next=//example.org')).to).toBe('/sign-in');
     for (const from of ['//example.org', 'https://example.org', '/account', '/sign-up/[token]', ''])
       expect((await send('nl', `?from=${encodeURIComponent(from)}`)).to, from).toBe('/sign-in');
+  });
+
+  it('keeps French only while its flag is on (CODE-20)', async () => {
+    expect((await send('fr', '', true, true)).set).toHaveBeenCalledOnce();
+    expect((await send('fr')).set).not.toHaveBeenCalled();
   });
 
   it('refuses what isn’t a language of the app, and everything while the flag is off', async () => {

@@ -16,6 +16,7 @@ describe('withForcedFlags (ADR-0015 §10)', () => {
     'calendar-address': false,
     'access-keys': false,
     'choose-language': false,
+    french: false,
     'task-list-import': false,
     insights: false,
     'operator-figures': false,

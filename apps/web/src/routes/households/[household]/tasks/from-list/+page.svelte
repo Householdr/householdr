@@ -9,7 +9,7 @@
   import { Button } from '#lib/components/ui/button/index.js';
   import { Input } from '#lib/components/ui/input/index.js';
   import { Label } from '#lib/components/ui/label/index.js';
-  import { enhance } from '#lib/enhance.js';
+  import { enhance, moveFocus } from '#lib/enhance.js';
   import { useOneSubmit } from '#lib/hooks/use-one-submit.svelte.js';
   import { missingFields } from '#lib/hooks/use-listed-tasks.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
@@ -72,11 +72,11 @@
   // One at a time: a second answer would take the place of the first, with its undo.
   const once = useOneSubmit();
   /** Shows the rows, and moves the focus there, as the form's address does (UI-7). */
-  const read = once(async ({ update, formData }) => {
+  const read = once(async ({ formData, formElement, update }) => {
     const list = formData.get('list');
     sent = typeof list === 'string' ? list : '';
     await update({ reset: false });
-    check?.focus();
+    moveFocus(formElement, check);
   });
   /** Keeps what is ticked and filled in. */
   const add = once(({ update }) => update({ reset: false }));

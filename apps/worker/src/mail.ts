@@ -23,7 +23,7 @@ export function mail(
   return {
     to,
     subject: title,
-    text: [...body, ...foot].map(asText).join('\n\n'),
+    text: [...body, ...foot].map((block) => asText(block, locale)).join('\n\n'),
     html: page(title, body, locale, foot),
   };
 }
@@ -41,10 +41,10 @@ function tidied(block: Block): Block {
   return { ...block, text: tidy(block.text) };
 }
 
-function asText(block: Block) {
+function asText(block: Block, locale: Locale) {
   if (typeof block === 'string') return block;
   if ('list' in block) return block.list.map((item) => `- ${item}`).join('\n');
-  return `${block.text}:\n${block.link}`;
+  return `${m['email.link-in-text']({ text: block.text }, { locale })}\n${block.link}`;
 }
 
 type Colour = keyof (typeof colours)['light'];

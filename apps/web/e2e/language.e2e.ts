@@ -256,14 +256,39 @@ test('a form says in which language its page was written, whatever the browser t
   await expect(page.locator('input[name="shown-in"]')).toHaveValue('en');
 });
 
-for (const [locale, language, own, other] of [
-  ['nl-BE', 'nl', 'E-mailadres', 'E-mail address'],
-  ['en-GB', 'en', 'E-mail address', 'E-mailadres'],
+test('a browser in French gets French only while its own flag is on', async ({
+  browser,
+  baseURL,
+}) => {
+  for (const [french, language] of [
+    [true, 'fr'],
+    [false, 'en'],
+  ] as const) {
+    const context = await browser.newContext({ locale: 'fr-BE', baseURL });
+    await forceFlags(context, baseURL, { ...flags, french });
+    const page = await context.newPage();
+    await page.goto('/sign-in');
+    await expect(page.locator('html')).toHaveAttribute('lang', language);
+    await openBarMenu(page);
+    await expect(page.getByRole('button', { name: 'Français' })).toHaveCount(french ? 1 : 0);
+    await context.close();
+  }
+});
+
+for (const [locale, language, own, ...others] of [
+  ['nl-BE', 'nl', 'E-mailadres', 'E-mail address', 'Adresse e-mail'],
+  ['en-GB', 'en', 'E-mail address', 'E-mailadres', 'Adresse e-mail'],
+  ['fr-BE', 'fr', 'Adresse e-mail', 'E-mail address', 'E-mailadres'],
 ] as const) {
   test.describe(`the scripts of a browser in ${language}`, () => {
     test.use({ locale });
 
-    test('are those of its language alone, also on the next page (ADR-0054)', async ({ page }) => {
+    test('are those of its language alone, also on the next page (ADR-0054)', async ({
+      page,
+      context,
+      baseURL,
+    }) => {
+      await forceFlags(context, baseURL, { ...flags, french: true });
       const scripts = new Map<string, Promise<string>>();
       page.on('response', (response) => {
         const { pathname } = new URL(response.url());
@@ -282,7 +307,7 @@ for (const [locale, language, own, other] of [
       ).toEqual([]);
       const texts = (await Promise.all(scripts.values())).join('\n');
       expect(texts).toContain(own);
-      expect(texts).not.toContain(other);
+      for (const other of others) expect(texts).not.toContain(other);
     });
   });
 }

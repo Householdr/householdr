@@ -298,6 +298,11 @@ These are excluded on purpose, however often they are requested:
   > stands out on a shared screen. The maintained list is part of the code, starting with the three
   > above, and grows by pull request; a country without an entry shows none yet.
 
+  > **Clarification (2026-12-30):** where a country has a service for each of its languages, the list
+  > can have one for each, and the page names the one in the reader's language, still one line. In
+  > Belgium, 1712 is the Flemish Community's line; who reads the app in French sees that of the French
+  > Community, Écoute violences conjugales (0800 30 030). Any other reader sees the country's first.
+
 - The security page explains what to do if someone else may have access: sign out all devices, change
   password, check passkeys and two-factor.
 - **Leaving sends nothing to the household** beyond the membership change heads need. No e-mail to

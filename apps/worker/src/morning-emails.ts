@@ -1,5 +1,6 @@
 import {
   cultureFor,
+  dateText,
   morningEmailFailed,
   prepareMorningEmail,
   queueDueEmails,
@@ -53,7 +54,8 @@ export function morningEmail(email: PreparedEmail, householdId: string, origin: 
   const unsubscribe = `${origin}/unsubscribe/${email.unsubscribe}`;
   const say = sayIn(email.culture);
   const household = cut(email.household, nameLength);
-  const day = new Intl.DateTimeFormat(email.culture, { dateStyle: 'full', timeZone: 'UTC' }).format(
+  const day = dateText(
+    new Intl.DateTimeFormat(email.culture, { dateStyle: 'full', timeZone: 'UTC' }),
     Date.UTC(email.day.year, email.day.month - 1, email.day.day),
   );
   const own = email.reminders.filter(({ member }) => member === undefined);
