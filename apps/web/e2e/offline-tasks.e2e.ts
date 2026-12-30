@@ -555,6 +555,19 @@ test('a child in two households has each folded under its name, until a second c
   await expect(box(page, 'Vacuum')).toBeHidden();
   await expectAccessible(page, 'two households');
 
+  // The week of one of them is over while the page stays open: its name leaves the page too.
+  await page.evaluate(() => {
+    const kept = JSON.parse(localStorage.getItem('householdr.tasks') ?? '') as {
+      copy: { households: { name: string; lasts: number }[] };
+    };
+    for (const one of kept.copy.households) if (one.name === 'Birch Road') one.lasts = 1;
+    localStorage.setItem('householdr.tasks', JSON.stringify(kept));
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await expect(page.getByText('Birch Road')).toHaveCount(0);
+  await expect(page.getByText('Ash Lane')).toBeVisible();
+  expect((await stored(page))['householdr.tasks']).not.toContain('Birch Road');
+
   await context.setOffline(false);
   // Any child left on the device: whose it is, only the server can read.
   const url = (baseURL ?? '').replace(/^http:/, 'https:');

@@ -41,7 +41,8 @@ export interface OwnHousehold {
 /**
  * The account's own tasks, as the plan page shows them, in the published plans of this week and the
  * next, in each household they are in. One that closed or is paused isn't there, nor one they are a
- * child in, unless it is `forChildren` too, as what stays in the app is (ADR-0050 §1). This isn't using the account or opening a household.
+ * child in, unless it is `forChildren` too, as what stays in the app is (ADR-0050 §1). This isn't
+ * using the account or opening a household.
  */
 export async function ownWeeks(
   context: HouseholdsContext & { clock: Clock },

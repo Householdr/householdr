@@ -132,8 +132,12 @@ function line(stored, household, task, ticked) {
   return element('li', {}, element('label', {}, box, name), about, state);
 }
 
+/** How many households the page shows. */
+let shown = 0;
+
 function show() {
   const stored = current();
+  shown = stored?.copy.households.length ?? 0;
   section.hidden = !stored;
   section.replaceChildren();
   // The worker's address says whether tasks can be kept, as this page can't ask (CODE-20).
@@ -161,8 +165,8 @@ function show() {
 }
 
 show();
-// Another page signed out or ticked something, or this one was left open for days.
+// Another page signed out or ticked something, or this one was left open until a week was over.
 window.addEventListener('storage', show);
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && section.childElementCount > 0 && !current()) show();
+  if (!document.hidden && shown !== (current()?.copy.households.length ?? 0)) show();
 });
