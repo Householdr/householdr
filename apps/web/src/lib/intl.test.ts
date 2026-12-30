@@ -3,6 +3,7 @@ import {
   clockTime,
   dayText,
   dayTime,
+  onSameDay,
   factorText,
   formattingLocale,
   fullDay,
@@ -62,6 +63,16 @@ describe('the locale values are written in (ADR-0008 §6)', () => {
   it('writes a set time as its weekday and time of day, as a fixed task’s window (ADR-0004 §4)', () => {
     expect(dayTime(at, 'Europe/Brussels', 'en-BE')).toBe('Thursday 10:00');
     expect(dayTime(at, 'Europe/Brussels', 'nl-BE')).toBe('donderdag 10:00');
+  });
+});
+
+describe('whether two times are on one day', () => {
+  it('goes by the day in the time zone, not in UTC', () => {
+    const evening = Date.UTC(2026, 0, 6, 22, 30);
+    const night = Date.UTC(2026, 0, 6, 23, 30);
+    expect(onSameDay(evening, night, 'UTC')).toBe(true);
+    // Half past eleven, and half past midnight.
+    expect(onSameDay(evening, night, 'Europe/Brussels')).toBe(false);
   });
 });
 

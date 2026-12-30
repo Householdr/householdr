@@ -1,4 +1,5 @@
 import {
+  accounts,
   assignments,
   ledgerEntries,
   members,
@@ -153,10 +154,14 @@ describe('planSettings and changePlanSettings (ADR-0006 §2, ADR-0002 §3)', () 
 
   it('saves nothing from an old version, and says who changed what (ADR-0019 §5)', async () => {
     const { head, inIt, householdId } = await household();
+    const [account] = await db
+      .insert(accounts)
+      .values({ name: 'Sam', email: 'sam-settings@example.org', culture: 'en-BE' })
+      .returning({ id: accounts.id });
     const [sam] = await inIt((tx) =>
       tx
         .insert(members)
-        .values({ householdId, name: 'Sam', role: 'head' })
+        .values({ householdId, name: 'Sam', role: 'head', accountId: account?.id })
         .returning({ id: members.id }),
     );
     if (!sam) throw new Error('No Sam');

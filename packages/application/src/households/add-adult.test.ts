@@ -2,7 +2,7 @@ import { accounts, inHousehold, members, passkeys, type Database } from '@househ
 import { testDatabase } from '@householdr/db/testing';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { settableClock } from '../testing';
+import { settableClock, whileThey } from '../testing';
 import { addAdult } from './add-adult';
 import { createHousehold } from './create-household';
 import { membership, viewHousehold } from './membership';
@@ -104,11 +104,9 @@ describe('addAdult (ADR-0007 §1, §2)', () => {
       error: 'not-allowed',
     });
     const head = await founded();
-    const adult = { ...head.member, role: 'adult' as const };
-    expect(await addAdult({ ...head, member: adult }, { name: 'Sam' })).toEqual({
-      ok: false,
-      error: 'not-allowed',
-    });
+    expect(
+      await whileThey(head, { role: 'adult' }, (adult) => addAdult(adult, { name: 'Sam' })),
+    ).toEqual({ ok: false, error: 'not-allowed' });
     expect(await profilesOf(withoutTwoFactor.householdId)).toEqual([]);
     expect(await profilesOf(head.householdId)).toEqual([]);
   });

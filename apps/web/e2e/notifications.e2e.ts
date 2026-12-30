@@ -90,6 +90,8 @@ test('a member is reminded of a task at set times (ADR-0014 §4)', async ({
 }) => {
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  // Its times end today, so the day has to have some left.
+  await accounts.moveToDaytime(id);
   // Today, and not tomorrow, whose reminder could come this evening already.
   const window = { from: '00:00', to: '23:59' };
   await accounts.addTask(id, { name: 'Bins', duration: 10, frequency: 'weekly', window });
@@ -113,6 +115,8 @@ test('a guardian is reminded of a task of their child without an account (ADR-00
   // Ash Lane, whose head Robin, the test's account, has a share of 0, so Sam has every task.
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  // Its times end today, so the day has to have some left.
+  await accounts.moveToDaytime(id);
   await accounts.addChild(id, 'Sam', '2014-03-01', account.email);
   await accounts.setShare(id, account.email, 0);
   const window = { from: '00:00', to: '23:59' };

@@ -143,8 +143,8 @@ const day = v.pipe(
 export const weekInput = v.object({ week: day });
 
 /**
- * Whether the context may draft and publish plans: the scheduler, or a head with two factors, who
+ * Whether `actor` may draft and publish plans: the scheduler, or a head with two factors, who
  * sees and changes drafts and publishes early (ADR-0006 §2).
  */
-export const mayDraft = (context: PlanContext) =>
-  context.member === 'scheduler' || can(context.member, { action: 'plan.draft' });
+export const mayDraft = (actor: PlanContext['member']) =>
+  actor === 'scheduler' || can(actor, { action: 'plan.draft' });

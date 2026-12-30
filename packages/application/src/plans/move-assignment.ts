@@ -14,13 +14,13 @@ import {
 import { can, householdDate, type RuleAgainst } from '@householdr/domain';
 import { and, eq } from 'drizzle-orm';
 import * as v from 'valibot';
+import { holdHousehold } from '../households/actor';
 import { isCurrentMember } from '../households/former-members';
 import { onlyMemberOf } from '../households/household-of-one';
 import type { HouseholdContext } from '../households/membership';
 import { householdBurdens } from '../burdens/household-burdens';
 import { notifyPlanChanged } from '../notifications/notify';
 import { closeOffersOf } from './close-offers';
-import { planningOf } from './planning';
 import { rulesAgainst } from '../tasks/rules-against';
 import { loggedTaskName, taskNameOf, type TaskName } from '../tasks/task-name';
 
@@ -71,15 +71,16 @@ export async function moveAssignment(
   context: HouseholdContext,
   input: unknown,
 ): Promise<MoveAssignmentResult> {
-  const mayDraft = can(context.member, { action: 'plan.draft' });
-  const mayReassign = can(context.member, { action: 'plan.reassign' });
-  if (!mayDraft && !mayReassign) return { ok: false, error: 'not-allowed' };
   const parsed = v.safeParse(moveInput, input);
   if (!parsed.success) return { ok: false, error: 'invalid' };
   const { assignment, version, member, despiteRule } = parsed.output;
   return inHousehold(context.db, context.householdId, async (tx): Promise<MoveAssignmentResult> => {
     // Before the assignment and its members, as leaving locks them, so the two never deadlock.
-    const { calendar } = await planningOf(tx, { lock: true });
+    const { planning, actor } = await holdHousehold(tx, context);
+    const mayDraft = can(actor, { action: 'plan.draft' });
+    const mayReassign = can(actor, { action: 'plan.reassign' });
+    if (!mayDraft && !mayReassign) return { ok: false, error: 'not-allowed' };
+    const { calendar } = planning;
     const [row] = await tx
       .select({
         planId: plans.id,
