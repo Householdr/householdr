@@ -211,6 +211,29 @@ test('an open plan comes in the language chosen in another tab, once it loads ag
   await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(1);
 });
 
+test('an open plan stays as it is while the browser translates it', async ({
+  page,
+  accounts,
+  account,
+}) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'daily' });
+  await accounts.publishThisWeek(id);
+  await signIn(page, account, `/households/${id}`);
+  await page.goto(`/households/${id}/plan`);
+  // As a browser's own translation does. Only a page that didn't load anew keeps it.
+  await page.evaluate(() => {
+    document.documentElement.lang = 'fr';
+  });
+  const box = page.getByRole('checkbox', { name: /^Done: Dishes, / }).first();
+  await box.click();
+  await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(1);
+  // What comes with the answer has loaded by the time it says so.
+  await expect(page.getByRole('status').filter({ hasText: 'Dishes' })).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
+});
+
 test.describe('a browser in Dutch', () => {
   test.use({ locale: 'nl-BE' });
 
