@@ -381,6 +381,22 @@ function keyMade(link: string, say: { locale: Locale }): Content {
   };
 }
 
+/**
+ * That an AI assistant was connected with "Allow" (ADR-0053 §1). It doesn't say which: the page does,
+ * where it can be ended.
+ */
+function assistantConnected(link: string, say: { locale: Locale }): Content {
+  return {
+    subject: m['email.assistant-connected.subject']({}, say),
+    paragraphs: [
+      m['email.assistant-connected.done']({}, say),
+      m['email.assistant-connected.not-you']({}, say),
+      { text: m['email.access-key-made.action']({}, say), link },
+      m['email.access-key-made.account']({}, say),
+    ],
+  };
+}
+
 /** Whom a child writes to if it worries them (ADR-0043 §1), at the same `contact`. */
 const worried = (contact: string | null, say: { locale: Locale }) => [
   m['email.take-over.worried']({}, say),
@@ -447,6 +463,7 @@ function content(
   }
   if (email.kind === 'calendar-address-made') return calendarMade(email.link, say);
   if (email.kind === 'access-key-made') return keyMade(email.link, say);
+  if (email.kind === 'assistant-connected') return assistantConnected(email.link, say);
   if ('link' in email) {
     const [subject, request, action, expiry, notYou] = links[email.kind];
     return {

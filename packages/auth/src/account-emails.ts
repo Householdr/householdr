@@ -83,6 +83,7 @@ export type EmailToAccount =
         | 'data-export-ready'
         | 'calendar-address-made'
         | 'access-key-made'
+        | 'assistant-connected'
         | 'took-over'
         | TakeOverNews['kind']
         | GuardianEmailKind
@@ -109,7 +110,7 @@ export type EmailToAccount =
   | { kind: 'data-export-ready'; to: string; link: string }
   /** That a calendar address was made, with a link to the page that ends it (ADR-0041 §2). */
   | { kind: 'calendar-address-made'; to: string; link: string }
-  | { kind: 'access-key-made'; to: string; link: string }
+  | { kind: 'access-key-made' | 'assistant-connected'; to: string; link: string }
   | TakeOverNews
   | Warning;
 
@@ -374,7 +375,8 @@ async function emailToAccount(
   if (kind === 'data-export-ready') return { kind, to, link: `${origin(context.auth)}/account` };
   if (kind === 'calendar-address-made')
     return { kind, to, link: `${origin(context.auth)}/account/calendar` };
-  if (kind === 'access-key-made') return { kind, to, link: `${origin(context.auth)}/security` };
+  if (kind === 'access-key-made' || kind === 'assistant-connected')
+    return { kind, to, link: `${origin(context.auth)}/security` };
   if (kind === 'password-reset' || kind === 'took-over')
     return resetEmail(context, accountId, kind);
   if (isGuardianEmail(kind)) return { kind, to, link: `${origin(context.auth)}/children` };
@@ -744,7 +746,7 @@ export function librarySettings(auth: Auth) {
 }
 
 /** The public URL the library was set up with. */
-function origin(auth: Auth) {
+export function origin(auth: Auth) {
   const { baseURL } = auth.options;
   if (typeof baseURL !== 'string') throw new Error('The library has no base URL.');
   return baseURL;

@@ -960,6 +960,13 @@
       "when": 1798582539434,
       "tag": "0136_keeps-tasks",
       "breakpoints": true
+    },
+    {
+      "idx": 137,
+      "version": "7",
+      "when": 1798623719516,
+      "tag": "0137_allow-assistants",
+      "breakpoints": true
     }
   ]
 }

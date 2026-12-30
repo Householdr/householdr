@@ -44,8 +44,9 @@
   let newCodesHeading = $state<HTMLElement>();
   let setupHeading = $state<HTMLElement>();
   const passkeys = usePasskeys();
-  /** Whether there is an access key, which signing out all other devices ends (ADR-0025 §2). */
+  /** Whether there is an access key or a connection, which signing out all other devices ends (ADR-0025 §2). */
   const hasKeys = $derived(Boolean(data.keys?.list.length));
+  const hasConnections = $derived(data.keys?.list.some(({ connection }) => connection));
   /** The ids of what the page says that ends besides. */
   const othersAlsoEnd = $derived(
     [data.hasCalendar && 'others-calendar', hasKeys && 'others-keys'].filter(Boolean).join(' ') ||
@@ -346,7 +347,9 @@
         {/if}
         {#if hasKeys}
           <p id="others-keys" class="text-sm text-muted-foreground">
-            {m['security.sign-out-others-keys']()}
+            {hasConnections
+              ? m['security.sign-out-others-connections']()
+              : m['security.sign-out-others-keys']()}
           </p>
         {/if}
       </form>
@@ -1064,6 +1067,7 @@
     <AccessKeys
       keys={data.keys.list}
       max={data.keys.max}
+      allows={data.keys.allows}
       addresses={data.keys.addresses}
       waitDays={data.waitDays}
       confirm={!data.changeable}
