@@ -174,8 +174,9 @@ is stored.
 - The day a household was last opened is **not** used: it is kept only for deleting inactive ones
   (ADR-0012 §2).
 - The **privacy policy** says all this, and members are told in *What's new*
-  ([ADR-0032](0032-whats-new-ships-with-the-app.md)). A report covers only a month that **began after**
-  both said it, and only plan weeks that did. The operator sets that day for their instance, and without
+  ([ADR-0032](0032-whats-new-ships-with-the-app.md)). A report covers only a month that **began after
+  the day the new privacy text took effect**, and only plan weeks that did. People are told ahead of that
+  day, so the day they were told is too early. The operator sets the day for their instance, and without
   it there is no report.
 
 ### 6. A command, not an admin account
