@@ -95,7 +95,7 @@ and it works whichever page of the app is opened.
 
 - It says **when it was made**: "Your tasks as they were on Tuesday at 18:20". Days are dates, never
   "today", as the copy may be from another day.
-- Tasks are in the order of the plan, open ones first. *Try again* stays.
+- Tasks are in the order the plan has on that day, open ones first. *Try again* stays.
 - When there is **no copy to show**, as it is too old, isn't there yet or the clock is wrong, the page says
   one thing that is true each time: the tasks aren't shown now, the app shows them for 3 days after they
   were last updated and only until their week is over, and they are here once it was opened with a connection.
