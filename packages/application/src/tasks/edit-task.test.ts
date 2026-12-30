@@ -4,7 +4,7 @@ import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHousehold } from '../households/create-household';
 import { membership } from '../households/membership';
-import { followTemplate, settableClock } from '../testing';
+import { followTemplate, settableClock, whileThey } from '../testing';
 import { addTask } from './add-task';
 import { editTask } from './edit-task';
 import { removeTask } from './remove-task';
@@ -112,12 +112,12 @@ const asAdded = {
 const shown = (task: EditableTask) => ({ ...task, start: task.start.toString() });
 
 /** The members a head's powers are refused to (ADR-0001 §2, ADR-0010 §3, ADR-0018 §4). */
-const notHeads = (head: Head) => [
-  { ...head.member, twoFactor: false },
-  { ...head.member, role: 'adult' as const },
-  { ...head.member, role: 'child' as const },
-  { ...head.member, hasAccount: false },
-];
+const notHeads = [
+  { twoFactor: false },
+  { role: 'adult' },
+  { role: 'child' },
+  { hasAccount: false },
+] as const;
 
 describe('taskToEdit (ADR-0001 §2)', () => {
   it('gives a head the task, its version and the days its first time can be', async () => {
@@ -164,8 +164,8 @@ describe('taskToEdit (ADR-0001 §2)', () => {
   it('is for heads with two factors only (ADR-0001 §2, ADR-0010 §3)', async () => {
     const head = await founded();
     const taskId = await added(head);
-    for (const member of notHeads(head)) {
-      expect(await taskToEdit({ ...head, member }, { taskId })).toEqual({
+    for (const are of notHeads) {
+      expect(await whileThey(head, are, (someone) => taskToEdit(someone, { taskId }))).toEqual({
         ok: false,
         error: 'not-allowed',
       });
@@ -405,9 +405,11 @@ describe('editTask (ADR-0001 §2, ADR-0019 §5)', () => {
   it('is for heads with two factors only (ADR-0001 §2, ADR-0010 §3)', async () => {
     const head = await founded();
     const taskId = await added(head);
-    for (const member of notHeads(head)) {
+    for (const are of notHeads) {
       expect(
-        await editTask({ ...head, member }, { ...vacuum, taskId, version: 1, name: 'Hoover' }),
+        await whileThey(head, are, (someone) =>
+          editTask(someone, { ...vacuum, taskId, version: 1, name: 'Hoover' }),
+        ),
       ).toEqual({ ok: false, error: 'not-allowed' });
     }
     expect(await stored(head.householdId)).toEqual([asAdded]);
@@ -578,8 +580,8 @@ describe('how hard a task is for the household (ADR-0003 §3c)', () => {
     const [head, other] = [await founded(), await founded()];
     const taskId = await added(head);
     const change = { ...vacuum, taskId, version: 1, burden: 2 };
-    for (const member of notHeads(head)) {
-      expect(await editTask({ ...head, member }, change)).toEqual({
+    for (const are of notHeads) {
+      expect(await whileThey(head, are, (someone) => editTask(someone, change))).toEqual({
         ok: false,
         error: 'not-allowed',
       });

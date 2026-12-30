@@ -12,6 +12,7 @@ import {
 } from '@householdr/domain';
 import { and, eq, isNotNull, or, sql } from 'drizzle-orm';
 import * as v from 'valibot';
+import { holdHousehold } from '../households/actor';
 import type { HouseholdContext } from '../households/membership';
 import { reachSetupStep } from '../households/setup-steps';
 import { catalogueAreaNames, namesIn } from './areas';
@@ -89,9 +90,6 @@ export async function addTemplates(
   context: HouseholdContext,
   input: unknown,
 ): Promise<AddTemplatesResult> {
-  if (!can(context.member, { action: 'household.tasks' })) {
-    return { ok: false, error: 'not-allowed' };
-  }
   const parsed = v.safeParse(chosen, input);
   if (!parsed.success) return { ok: false, error: 'invalid' };
   const choices: Choice[] = parsed.output.templates.map(({ template, lastDone }) => ({
@@ -107,17 +105,18 @@ export async function addTemplates(
   if (!valid) return { ok: false, error: 'invalid' };
   const { householdId } = context;
   return inHousehold(context.db, householdId, async (tx): Promise<AddTemplatesResult> => {
-    // Locked (`planningOf`), as adding an area locks it, so that two adds at once don't both add a
+    // Locked, as adding an area locks it, so that two adds at once don't both add a
     // catalogue area or a copy of one template, nor one add a "Keuken" another is adding (CODE-3;
     // ADR-0007 §2, §6, clarifications).
+    const { actor } = await holdHousehold(tx, context);
+    if (!can(actor, { action: 'household.tasks' })) return { ok: false, error: 'not-allowed' };
     const [household] = await tx
       .select({
         timeZone: households.timeZone,
         language: households.language,
         firstPlanWeek: households.firstPlanWeek,
       })
-      .from(households)
-      .for('no key update');
+      .from(households);
     if (!household) throw new Error('The household of a member is gone.');
     // The names the household reads the catalogue's areas by, in its language now.
     const areaNames = namesIn(parsed.output.areaNames, household.language);

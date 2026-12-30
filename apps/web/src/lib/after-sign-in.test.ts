@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { afterSignIn, onTheWayBack, signInFor } from './after-sign-in';
+import { afterSignIn, confirmFirst, onTheWayBack, signInFor } from './after-sign-in';
 
 const household = '/households/0b6f4c1e-9d0a-4e57-8f43-2f7c1a5b9d3e';
 
@@ -76,6 +76,19 @@ describe('another step of signing in', () => {
 
   it.each(elsewhere)('passes nothing else on, such as “%s”', (next) => {
     expect(onTheWayBack('/sign-in', from(next))).toBe('/sign-in');
+  });
+});
+
+describe('where a page sends someone to confirm it’s them', () => {
+  it('has the way back to that page of a household (ADR-0010 §6)', () => {
+    const page = `${household}/members/6a1d2c3b-0f4e-4a5b-9c6d-7e8f9a0b1c2d/delete`;
+    const address = confirmFirst('delete-profile', page);
+    expect(address).toBe(`/security?confirm=delete-profile&next=${page}`);
+    expect(afterSignIn(new URL(address, 'https://householdr.example.org'))).toBe(page);
+  });
+
+  it.each(elsewhere)('has none to anything else, such as “%s”', (path) => {
+    expect(confirmFirst('head-role', path)).toBe('/security?confirm=head-role');
   });
 });
 

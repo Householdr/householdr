@@ -252,6 +252,10 @@ describe('endUnavailable (ADR-0005 §3, clarification)', () => {
     await fixed('Cook', '17:00', '19:00');
     await fixed('Feed the cat', '16:00', '17:00');
     await h.task('Dishes', 20, 'daily', week);
+    await h.task('Vacuum', 20, 'weekly', '2026-10-17');
+    // For days still to come.
+    await h.task('Sort the paper', 20, 'daily', '2026-10-14');
+    await h.sinceLastDone('Laundry', 20, { count: 3, unit: 'days' }, '2026-10-16');
     await h.share(h.robin, 0);
     await draftPlan(h.scheduler, { week });
     await publishPlan(h.scheduler, { week });
@@ -269,7 +273,7 @@ describe('endUnavailable (ADR-0005 §3, clarification)', () => {
     });
     expect(await endUnavailable(h.adult, { member: h.alex })).toEqual({
       ok: true,
-      today: [{ name: 'Cook' }, { name: 'Dishes' }],
+      today: [{ name: 'Cook' }, { name: 'Dishes' }, { name: 'Vacuum' }],
     });
     expect(await endUnavailable(h.head, { member: h.robin })).toEqual({ ok: true, today: [] });
   });

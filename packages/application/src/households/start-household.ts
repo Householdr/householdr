@@ -17,10 +17,12 @@ import {
   firstPlanWeek,
   householdDate,
   startChoices,
+  type Member,
   type StartChoice,
 } from '@householdr/domain';
 import { and, asc, eq, exists, isNotNull, isNull, or } from 'drizzle-orm';
 import * as v from 'valibot';
+import { holdHousehold } from './actor';
 import { notify } from '../notifications/notify';
 import { draftWeek } from '../plans/draft-plan';
 import { planningOf } from '../plans/planning';
@@ -36,8 +38,7 @@ const startInput = v.object({ when: v.picklist(startChoices) });
  * Starting is for heads with two factors (ADR-0007 §2, ADR-0010 §3): it ends setting up and sets
  * when plans begin, a setting of the household's like its week start day.
  */
-const mayStart = (context: HouseholdContext) =>
-  can(context.member, { action: 'household.settings' });
+const mayStart = (actor: Member) => can(actor, { action: 'household.settings' });
 
 type StartOptionsResult =
   | {
@@ -68,7 +69,7 @@ type StartOptionsResult =
  * §3): starting now, with this week planned for the days left, or on the week start day.
  */
 export async function startOptions(context: HouseholdContext): Promise<StartOptionsResult> {
-  if (!mayStart(context)) return { ok: false, error: 'not-allowed' };
+  if (!mayStart(context.member)) return { ok: false, error: 'not-allowed' };
   return inHousehold(context.db, context.householdId, async (tx): Promise<StartOptionsResult> => {
     const planning = await planningOf(tx);
     if (planning.firstWeek) return { ok: false, error: 'already-started' };
@@ -127,14 +128,14 @@ export async function startHousehold(
   context: HouseholdContext,
   input: unknown,
 ): Promise<StartHouseholdResult> {
-  if (!mayStart(context)) return { ok: false, error: 'not-allowed' };
   const parsed = v.safeParse(startInput, input);
   if (!parsed.success) return { ok: false, error: 'invalid' };
   const { when } = parsed.output;
   const { householdId } = context;
   return inHousehold(context.db, householdId, async (tx): Promise<StartHouseholdResult> => {
     // Locked, so a household starts once however many heads start it at the same moment.
-    const planning = await planningOf(tx, { lock: true });
+    const { planning, actor } = await holdHousehold(tx, context);
+    if (!mayStart(actor)) return { ok: false, error: 'not-allowed' };
     if (planning.firstWeek) return { ok: false, error: 'already-started' };
     if (!(await hasTasks(tx))) return { ok: false, error: 'no-tasks' };
     const now = context.clock.now();

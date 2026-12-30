@@ -272,6 +272,7 @@ describe('morningEmail (ADR-0014 §5–§6, clarifications)', () => {
         end: Temporal.Instant.from('2026-10-12T17:00:00Z'),
       },
       { task: { template: 'bin-paper' as const }, day: Temporal.PlainDate.from('2026-10-14') },
+      { task: { name: 'Laundry' }, dueFrom: Temporal.PlainDate.from('2026-10-15') },
       { task: { name: 'Attic' }, day: null },
     ],
   };
@@ -284,6 +285,7 @@ describe('morningEmail (ADR-0014 §5–§6, clarifications)', () => {
       [
         `- <i>Bins</i> ${'x'.repeat(37)}…: Monday, 12 October, from 17:00 to 19:00.`,
         '- Put out the paper and cardboard: Wednesday, 14 October.',
+        '- Laundry: due from Thursday, 15 October.',
         '- Attic: any day.',
       ].join('\n'),
       `Open the plan:\n${origin}/households/h-1/plan`,
@@ -315,6 +317,7 @@ describe('morningEmail (ADR-0014 §5–§6, clarifications)', () => {
           tasks: [
             { task: paper, ...window },
             { task: paper, day: Temporal.PlainDate.from('2026-10-14') },
+            { task: { name: 'Was' }, dueFrom: Temporal.PlainDate.from('2026-10-15') },
             { task: { name: 'Ramen' }, day: null },
           ],
         },
@@ -336,6 +339,7 @@ describe('morningEmail (ADR-0014 §5–§6, clarifications)', () => {
       `- Sam – Ramen: ${overnight}`,
       `- ${name}: ${sameDay}`,
       `- ${name}: woensdag 14 oktober.`,
+      '- Was: aan de beurt vanaf donderdag 15 oktober.',
       '- Ramen: een dag naar keuze.',
       '- Je planning voor 12–18 oktober 2026 is gepubliceerd.',
       `- Je aanbod van “${name}” geldt niet meer.`,

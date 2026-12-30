@@ -2,6 +2,8 @@
   import Card from '#lib/components/Card.svelte';
   import PageHeader from '#lib/components/PageHeader.svelte';
   import { resolve } from '$app/paths';
+  import { page } from '$app/state';
+  import { confirmFirst } from '#lib/after-sign-in.js';
   import { Button } from '#lib/components/ui/button/index.js';
   import { enhance } from '#lib/enhance.js';
   import { m } from '#lib/paraglide/messages.js';
@@ -29,7 +31,7 @@
     {#if data.confirm}
       <!-- It needs a recent sign-in (ADR-0010 §6); the security page says so. -->
       <p>{m['remove.confirm']()}</p>
-      <Button href={resolve('/security?confirm=head-role')} class="wide-on-phone">
+      <Button href={resolve(confirmFirst('head-role', page.url.pathname))} class="wide-on-phone">
         {m['remove.confirm-link']()}
       </Button>
     {:else}

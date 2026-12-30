@@ -2,6 +2,7 @@ import { inHousehold, members, temporaryShares } from '@householdr/db';
 import { can, setShares, temporaryShareDays } from '@householdr/domain';
 import { and, eq, gte, lte } from 'drizzle-orm';
 import * as v from 'valibot';
+import { holdHousehold } from '../households/actor';
 import { changeLog } from '../households/change-log';
 import { isCurrentMember } from '../households/former-members';
 import type { HouseholdContext } from '../households/membership';
@@ -99,14 +100,15 @@ export async function addTemporaryShare(
   if (!v.is(id, memberId)) return { ok: false, error: 'not-found' };
   const { householdId } = context;
   return inHousehold(context.db, householdId, async (tx): Promise<AddTemporaryShareResult> => {
-    const log = await changeLog(tx, context);
+    const held = await holdHousehold(tx, context);
+    const log = changeLog(tx, context, held);
     const [row] = await tx
       .select(shareColumns)
       .from(members)
       .where(and(eq(members.id, memberId), isCurrentMember))
       .for('update');
     if (!row) return { ok: false, error: 'not-found' };
-    if (!can(context.member, { action: 'share.edit', member: seen(row) })) {
+    if (!can(held.actor, { action: 'share.edit', member: seen(row) })) {
       return { ok: false, error: 'not-allowed' };
     }
     const now = await thisWeek(tx, context);
@@ -159,7 +161,8 @@ export async function removeTemporaryShare(
   const shareId = input.id;
   if (!v.is(id, shareId)) return { ok: false, error: 'not-found' };
   return inHousehold(context.db, context.householdId, async (tx) => {
-    const log = await changeLog(tx, context);
+    const held = await holdHousehold(tx, context);
+    const log = changeLog(tx, context, held);
     const [row] = await tx
       .select(shareColumns)
       .from(temporaryShares)
@@ -167,7 +170,7 @@ export async function removeTemporaryShare(
       .where(and(eq(temporaryShares.id, shareId), isCurrentMember))
       .for('update', { of: members });
     if (!row) return { ok: false as const, error: 'not-found' as const };
-    if (!can(context.member, { action: 'share.edit', member: seen(row) })) {
+    if (!can(held.actor, { action: 'share.edit', member: seen(row) })) {
       return { ok: false as const, error: 'not-allowed' as const };
     }
     await tx.delete(temporaryShares).where(eq(temporaryShares.id, shareId));

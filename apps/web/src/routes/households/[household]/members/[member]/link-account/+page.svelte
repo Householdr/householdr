@@ -2,6 +2,8 @@
   import Card from '#lib/components/Card.svelte';
   import PageHeader from '#lib/components/PageHeader.svelte';
   import { resolve } from '$app/paths';
+  import { page } from '$app/state';
+  import { confirmFirst } from '#lib/after-sign-in.js';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
@@ -91,7 +93,10 @@
     {#if data.confirm}
       <!-- This needs a recent sign-in (ADR-0010 §6); the security page says so. -->
       <p>{m['remove.confirm']()}</p>
-      <Button href={resolve('/security?confirm=child-request')} class="wide-on-phone">
+      <Button
+        href={resolve(confirmFirst('child-request', page.url.pathname))}
+        class="wide-on-phone"
+      >
         {m['remove.confirm-link']()}
       </Button>
     {:else}

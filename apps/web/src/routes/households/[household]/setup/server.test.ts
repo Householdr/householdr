@@ -1,5 +1,5 @@
 import { addAdult, createHousehold, membership } from '@householdr/application';
-import { startWithTask } from '@householdr/application/testing';
+import { startWithTask, whileThey } from '@householdr/application/testing';
 import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
 import { isHttpError, isRedirect } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -94,9 +94,11 @@ describe('setting up a household, step by step (ADR-0007 §2, clarification)', (
 
   it('is for heads: others are led to the household’s page, and finish nothing', async () => {
     const locals = await inSetup();
-    expect(await resumed(adult(locals))).toBe('…');
-    expect(await finished(adult(locals), '2')).toBe(403);
-    expect(await shown(adult(locals))).toEqual({ alone: false, menu: true, setup: null });
+    await whileThey({ ...test.context, ...locals.membership }, { role: 'adult' }, async () => {
+      expect(await resumed(adult(locals))).toBe('…');
+      expect(await finished(adult(locals), '2')).toBe(403);
+      expect(await shown(adult(locals))).toEqual({ alone: false, menu: true, setup: null });
+    });
     for (const step of ['3', '7', 'two', undefined]) expect(await finished(locals, step)).toBe(400);
   });
 

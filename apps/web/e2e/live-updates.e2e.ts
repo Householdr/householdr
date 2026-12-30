@@ -878,8 +878,14 @@ const lostLoad = (page: Page) => page.waitForEvent('requestfailed', isLoad);
 type Accounts = Awaited<ReturnType<typeof testAccounts>>;
 
 /** Opens the empty plan of a household with two tasks, once it has loaded again on its stream. */
-const openEmptyPlan = async (page: Page, accounts: Accounts, account: TestAccount) => {
+const openEmptyPlan = async (
+  page: Page,
+  accounts: Accounts,
+  account: TestAccount,
+  { daytime = false } = {},
+) => {
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  if (daytime) await accounts.moveToDaytime(id);
   await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
   await accounts.addTask(id, { name: 'Vacuum', duration: 30, frequency: 'weekly' });
   await signInAndSettle(page, account, id);
@@ -898,7 +904,8 @@ test('a load that is lost is done again a few seconds later, and then each minut
   account,
 }) => {
   await page.clock.install();
-  const id = await openEmptyPlan(page, accounts, account);
+  // The page loads once more as the day turns, which the clock below could reach.
+  const id = await openEmptyPlan(page, accounts, account, { daytime: true });
   let loads = 0;
   page.on('request', (request) => (loads += isLoad(request) ? 1 : 0));
   const found = await loseLoads(page);
@@ -1245,6 +1252,8 @@ test('a change between loading the page and following it isn’t missed', async 
 }) => {
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  // Published on a later day than it was added, the task would have been due the day before.
+  await accounts.moveToDaytime(id);
   await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
   await signInAndSettle(page, account, id);
   let loads = 0;

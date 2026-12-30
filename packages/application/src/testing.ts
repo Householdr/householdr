@@ -4,13 +4,14 @@ import {
   areas,
   households,
   inHousehold,
+  members,
   parentalConsents,
   passkeys,
   profileGuardians,
   tasks,
   type Database,
 } from '@householdr/db';
-import type { CatalogueArea, StartChoice, TemplateKey } from '@householdr/domain';
+import type { CatalogueArea, Member, Role, StartChoice, TemplateKey } from '@householdr/domain';
 import { eq, sql } from 'drizzle-orm';
 import { defaultFlags } from './flags/values';
 import type { FlagKey } from './flags/registry';
@@ -260,6 +261,41 @@ export async function lockWaits(db: Database): Promise<number> {
     where datname = current_database() and cardinality(pg_blocking_pids(pid)) > 0`,
   );
   return rows.length;
+}
+
+/**
+ * Does `work` as the member of `context` while they are as `are` says: in the household itself too,
+ * as whoever changes something is read again there (`holdHousehold`). Then they are as they were.
+ */
+export async function whileThey<Context extends HouseholdContext, Result>(
+  context: Context,
+  are: Partial<Omit<Member, 'id'>>,
+  work: (context: Context) => Promise<Result>,
+): Promise<Result> {
+  const { db, householdId } = context;
+  const member = { ...context.member, ...are };
+  const its = eq(members.id, member.id);
+  const set = (row: { role: Role; accountId: string | null; birthDate: string | null }) =>
+    inHousehold(db, householdId, (tx) => tx.update(members).set(row).where(its));
+  const [before] = await inHousehold(db, householdId, (tx) =>
+    tx
+      .select({ role: members.role, accountId: members.accountId, birthDate: members.birthDate })
+      .from(members)
+      .where(its),
+  );
+  if (!before) throw new Error('Not a member');
+  const { role } = member;
+  await set({
+    role,
+    accountId: member.hasAccount ? before.accountId : null,
+    // A child has one, and nobody else.
+    birthDate: role === 'child' ? '2014-05-01' : null,
+  });
+  try {
+    return await work({ ...context, member });
+  } finally {
+    await set(before);
+  }
 }
 
 /** Starts the household with one weekly task, which it needs to start (ADR-0007 §2, clarification). */
