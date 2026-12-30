@@ -66,6 +66,8 @@ for (const javaScriptEnabled of [true, false]) {
       const times = /Planned\s*2 hours 35 minutes\s*Done\s*(\d+ hours?)?\s*(\d+ minutes?)?/;
       await expect(average).toContainText(times);
       await expect(average).toContainText('Over the last finished week.');
+      const most = main.getByRole('region', { name: 'Tasks that take the most time' });
+      await expect(most).toContainText('Planned over the last finished week.');
       // The weeks are closed until someone opens them.
       await expect(rows('Week by week')).toHaveCount(0);
       await average.getByRole('heading', { name: 'Week by week' }).click();

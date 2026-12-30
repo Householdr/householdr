@@ -1,6 +1,8 @@
 import {
   areas,
   assignments,
+  completionCredits,
+  completions,
   inHousehold,
   members,
   occurrences,
@@ -78,9 +80,10 @@ export async function householdInsights(
       tx,
       weeks.map(({ start }) => start),
     );
+    const waiting = await waitingForApproval(tx);
     const byWeek = totals(planned, ({ week }) => week);
     const doneByWeek = totals(
-      planned.filter(({ status }) => status === 'done'),
+      planned.filter(({ occurrence, status }) => status === 'done' && !waiting.has(occurrence)),
       ({ week }) => week,
     );
     const byArea = totals(planned, ({ task }) => task.areaId);
@@ -126,6 +129,7 @@ async function plannedIn(tx: Transaction, weeks: string[]) {
   return tx
     .select({
       week: first.week,
+      occurrence: occurrences.id,
       status: occurrences.status,
       task: {
         id: tasks.id,
@@ -139,6 +143,16 @@ async function plannedIn(tx: Transaction, weeks: string[]) {
     .innerJoin(occurrences, eq(occurrences.id, first.occurrence))
     .innerJoin(tasks, eq(tasks.id, occurrences.taskId))
     .where(inArray(first.week, weeks));
+}
+
+/** What a head still has to approve, which counts nowhere until then (ADR-0006 §4). */
+async function waitingForApproval(tx: Transaction): Promise<ReadonlySet<string>> {
+  const rows = await tx
+    .select({ occurrence: completions.occurrenceId })
+    .from(completions)
+    .innerJoin(completionCredits, eq(completionCredits.completionId, completions.id))
+    .where(eq(completionCredits.approval, 'pending'));
+  return new Set(rows.map(({ occurrence }) => occurrence));
 }
 
 type Planned = Awaited<ReturnType<typeof plannedIn>>[number];

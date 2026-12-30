@@ -18,7 +18,7 @@ export interface InsightsData {
   tasks: TimeData[];
 }
 
-/** The time planned and done, in words, with the minutes for their lines, of which `full` fill one. */
+/** The time a week planned and what is done of it, in words, with the minutes for their lines, of which `full` fill one. */
 export interface ShownWeek {
   planned: { minutes: number; time: string };
   done: { minutes: number; time: string };
@@ -73,7 +73,13 @@ export function useInsights(data: () => InsightsData) {
     shown(data().areas.map((area) => ({ ...area, name: area.name ?? m['tasks.no-area']() }))),
   );
   const tasks = $derived(shown(data().tasks));
-  const over = $derived(m['insights.over-weeks']({ count: data().weeks.length }));
+  const over = $derived.by(() => {
+    const { length: count } = data().weeks;
+    return {
+      average: `${m['insights.average-over']({ count })} ${m['insights.what-is-done']()}`,
+      planned: m['insights.planned-over']({ count }),
+    };
+  });
   const words = $derived(
     data().alone
       ? { intro: m['insights.intro-alone'](), how: m['insights.how-alone']() }

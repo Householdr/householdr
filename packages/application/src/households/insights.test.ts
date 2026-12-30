@@ -1,7 +1,15 @@
-import { assignments, households, members, tasks, type Database } from '@householdr/db';
+import {
+  assignments,
+  completions,
+  households,
+  members,
+  tasks,
+  type Database,
+} from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { approveCompletion } from '../completions/approval';
 import { completeOccurrence } from '../completions/complete-occurrence';
 import { logExtra } from '../completions/log-extra';
 import { moveAssignment } from '../plans/move-assignment';
@@ -145,6 +153,29 @@ describe('householdInsights (ADR-0052)', () => {
     expect(done.ok).toBe(true);
     until(h, '2026-10-19');
     expect((await insights(h)).weeks).toEqual([['2026-10-12', 215, 5]]);
+  });
+
+  it('counts what a child did as done once a head approved it (ADR-0006 §4)', async () => {
+    const h = await plannedHousehold(db);
+    await h.task('Bins', 5, 'weekly', weekAfter(0), 'lapse');
+    await publish(h, weekAfter(0));
+    until(h, '2026-10-18');
+    await h.inIt((tx) =>
+      tx
+        .update(members)
+        .set({ role: 'child', birthDate: '2014-10-13', needsApproval: true })
+        .where(eq(members.id, h.alex)),
+    );
+    const [bins] = (await h.plan(weekAfter(0)))?.rows ?? [];
+    const child = { ...h.adult, member: { ...h.adult.member, role: 'child' as const } };
+    const done = await completeOccurrence(child, { occurrence: bins?.occurrence });
+    if (!done.ok) throw new Error(`Not done: ${done.error}`);
+    until(h, '2026-10-19');
+    expect((await insights(h)).weeks).toEqual([['2026-10-12', 5, 0]]);
+    const [completion] = await h.inIt((tx) => tx.select().from(completions));
+    const approved = await approveCompletion(h.head, { completion: completion?.id });
+    expect(approved).toEqual({ ok: true });
+    expect((await insights(h)).weeks).toEqual([['2026-10-12', 5, 5]]);
   });
 
   it('leaves out drafts, and what was given to nobody', async () => {

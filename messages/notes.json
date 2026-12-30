@@ -9374,8 +9374,12 @@
     "note": "Heading above a bar with two lines: how much time the plan of an average week took, and how much of it got done (ADR-0052 §1).",
     "needsReview": ["nl"]
   },
+  "insights.average-over": {
+    "note": "Under the heading of the average week: which weeks it is worked out over. {count} is how many finished weeks they are, from 1 to 12. Weeks without a plan aren’t in it.",
+    "needsReview": ["nl"]
+  },
   "insights.planned": {
-    "note": "Beside the time that a week’s plan took, such as “5 hours 20 minutes”, above its line in a bar.",
+    "note": "Beside the time that a week’s plan took, such as “5 hours 20 minutes”, above its line in a bar, and before it in a list: “Planned 5 hours 20 minutes”.",
     "needsReview": ["nl"]
   },
   "insights.done": {
@@ -9383,7 +9387,7 @@
     "needsReview": ["nl"]
   },
   "insights.what-is-done": {
-    "note": "Under the heading of the average week (ADR-0052 §1): what counts as done. Extra work is work that someone did without it being in the plan.",
+    "note": "Under the heading of the average week (ADR-0052 §1): after the sentence of `insights.average-over`: what counts as done. Extra work is work that someone did without it being in the plan.",
     "needsReview": ["nl"]
   },
   "insights.week-by-week": {
@@ -9398,8 +9402,8 @@
     "note": "Heading of a list of at most ten tasks, each with the time planned for it, the most first (ADR-0052 §1).",
     "needsReview": ["nl"]
   },
-  "insights.over-weeks": {
-    "note": "Under the headings of the areas and the tasks: which weeks they are about, also under that of the average week. {count} is how many finished weeks they are, from 1 to 12. Weeks without a plan aren’t in it.",
+  "insights.planned-over": {
+    "note": "Under the headings of the areas and the tasks (ADR-0052 §1): the times are what was planned, not what was done, and which weeks they add up. {count} is how many finished weeks they are, from 1 to 12.",
     "needsReview": ["nl"]
   },
   "insights.how": {

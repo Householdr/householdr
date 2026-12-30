@@ -3208,19 +3208,29 @@
   "insights.intro": "Hoeveel tijd het geplande werk in je huishouden kost, en hoeveel daarvan gedaan is.",
   "insights.intro-alone": "Hoeveel tijd de geplande taken kosten, en hoeveel daarvan gedaan is.",
   "insights.average-week": "Een gemiddelde week",
-  "insights.planned": "Gepland",
-  "insights.done": "Gedaan",
-  "insights.what-is-done": "Gepland werk dat later gedaan is, telt ook mee. Extra werk niet.",
-  "insights.week-by-week": "Week per week",
-  "insights.per-area": "Per categorie",
-  "insights.per-task": "Taken die de meeste tijd kosten",
-  "insights.over-weeks": [
+  "insights.average-over": [
     {
       "declarations": ["input count", "local countPlural = count: plural"],
       "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "Over de laatste week die voorbij is.",
         "countPlural=other": "Over de laatste {count} weken die voorbij zijn."
+      }
+    }
+  ],
+  "insights.planned": "Gepland",
+  "insights.done": "Gedaan",
+  "insights.what-is-done": "Alleen gepland werk telt mee, ook als het later gedaan is. Extra werk niet.",
+  "insights.week-by-week": "Week per week",
+  "insights.per-area": "Per categorie",
+  "insights.per-task": "Taken die de meeste tijd kosten",
+  "insights.planned-over": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Gepland over de laatste week die voorbij is.",
+        "countPlural=other": "Gepland over de laatste {count} weken die voorbij zijn."
       }
     }
   ],

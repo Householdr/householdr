@@ -3,7 +3,6 @@
   import Icon from '#lib/components/Icon.svelte';
   import PageHeader from '#lib/components/PageHeader.svelte';
   import PlannedAndDone from '#lib/components/PlannedAndDone.svelte';
-  import Row from '#lib/components/Row.svelte';
   import TimeCard from '#lib/components/TimeCard.svelte';
   import { useInsights } from '#lib/hooks/use-insights.svelte.js';
   import caretDown from '#lib/icons/caret-down.js';
@@ -32,10 +31,10 @@
     <Card as="section" aria-labelledby="average">
       <div class="flex flex-col gap-1">
         <h2 id="average" class="text-lg font-semibold">{m['insights.average-week']()}</h2>
-        <p class="text-sm text-muted-foreground">{over} {m['insights.what-is-done']()}</p>
+        <p class="text-sm text-muted-foreground">{over.average}</p>
       </div>
       <PlannedAndDone {...insights.average} />
-      <details data-list class="group/weeks border-t">
+      <details data-list class="group/weeks border-t not-open:mb-(--row-pull)">
         <summary
           class="flex min-h-14 cursor-pointer list-none items-center gap-3 rounded-md py-2 [&::-webkit-details-marker]:hidden"
         >
@@ -44,8 +43,7 @@
         </summary>
         <ul aria-labelledby="weeks" class="rows border-t pt-3">
           {#each insights.weeks as { id, text, ...week } (id)}
-            {#snippet bar()}<PlannedAndDone {...week} />{/snippet}
-            <Row {text} detail={bar} />
+            <li class="py-3"><PlannedAndDone name={text} {...week} /></li>
           {/each}
         </ul>
       </details>
@@ -53,9 +51,19 @@
     {#if insights.tasks.rows.length > 0}
       <!-- One bar for all of it, without any area, would say nothing. -->
       {#if data.areas.some(({ name }) => name !== null)}
-        <TimeCard id="areas" title={m['insights.per-area']()} {over} times={insights.areas} />
+        <TimeCard
+          id="areas"
+          title={m['insights.per-area']()}
+          over={over.planned}
+          times={insights.areas}
+        />
       {/if}
-      <TimeCard id="tasks" title={m['insights.per-task']()} {over} times={insights.tasks} />
+      <TimeCard
+        id="tasks"
+        title={m['insights.per-task']()}
+        over={over.planned}
+        times={insights.tasks}
+      />
     {/if}
     <Card>
       <p>{insights.words.how}</p>

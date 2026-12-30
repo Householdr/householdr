@@ -3208,19 +3208,29 @@
   "insights.intro": "How much time your household’s planned work takes, and how much of it gets done.",
   "insights.intro-alone": "How much time the planned tasks take, and how much of it gets done.",
   "insights.average-week": "An average week",
-  "insights.planned": "Planned",
-  "insights.done": "Done",
-  "insights.what-is-done": "Planned work that was done later counts too. Extra work doesn’t.",
-  "insights.week-by-week": "Week by week",
-  "insights.per-area": "Per area",
-  "insights.per-task": "Tasks that take the most time",
-  "insights.over-weeks": [
+  "insights.average-over": [
     {
       "declarations": ["input count", "local countPlural = count: plural"],
       "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "Over the last finished week.",
         "countPlural=other": "Over the last {count} finished weeks."
+      }
+    }
+  ],
+  "insights.planned": "Planned",
+  "insights.done": "Done",
+  "insights.what-is-done": "Only planned work counts, also if it was done later. Extra work doesn’t.",
+  "insights.week-by-week": "Week by week",
+  "insights.per-area": "Per area",
+  "insights.per-task": "Tasks that take the most time",
+  "insights.planned-over": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Planned over the last finished week.",
+        "countPlural=other": "Planned over the last {count} finished weeks."
       }
     }
   ],
