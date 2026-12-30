@@ -203,6 +203,10 @@ describe('a list with columns (ADR-0051 §2)', () => {
       { name: 'Mop, when needed' },
     ]);
     // Times of day aren't how long it takes, nor part of anything else.
+    expect(read('Table, 19u\nCat, 5 min')).toEqual([
+      { name: 'Table, 19u' },
+      { name: 'Cat', minutes: 5 },
+    ]);
     expect(read('Cook, 19h, daily\nTable, 18:30')).toEqual([
       { name: 'Cook, 19h', repeat: 'daily' },
       { name: 'Table, 18:30' },
