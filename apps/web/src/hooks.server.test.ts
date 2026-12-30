@@ -214,6 +214,10 @@ describe('the language of a page (ADR-0016 §1)', () => {
     expect(await languageOf({ flags, ...signedIn('fr-BE') })).toBe('fr');
     expect(await languageOf(signedIn('fr-BE'), {}, french)).toBe('en');
     // Whatever its order, and however the browser writes it.
+    // A weight of 0 is a language the browser won't have.
+    const refused = { 'accept-language': 'fr;q=0, nl;q=0.4' };
+    expect(await languageOf({ flags }, {}, refused)).toBe('nl');
+    expect(await languageOf({ flags }, {}, { 'accept-language': 'fr;q=0' })).toBe('en');
     const mixed = { 'accept-language': 'en;q=0.1, FR ;q=0.9,de, nl;q=0.4' };
     expect(await languageOf({}, {}, mixed)).toBe('nl');
     expect(await languageOf({ flags }, {}, mixed)).toBe('fr');

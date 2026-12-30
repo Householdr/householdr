@@ -41,6 +41,7 @@ function askedLanguage({ locals, request }: Pick<RequestEvent, 'locals' | 'reque
   });
   const flags = flagsOf(locals);
   return asked
+    .filter(({ weight }) => weight > 0)
     .sort((a, b) => b.weight - a.weight)
     .map(({ code }) => languageFrom(code, flags))
     .find((language) => language !== undefined);
