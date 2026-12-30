@@ -76,9 +76,15 @@ const short = (text: string) => text.slice(0, longestSaid).replace(halfCharacter
 const accents = /\p{Mn}/gu;
 const endMark = /[.:]$/;
 
-/** Words to compare: without accents, capitals or punctuation at the end. */
+/** Words to compare: without accents, curly apostrophes, capitals or punctuation at the end. */
 const words = (text: string) =>
-  plain(text).normalize('NFD').replace(accents, '').toLowerCase().replace(endMark, '').trim();
+  plain(text)
+    .normalize('NFD')
+    .replace(accents, '')
+    .replaceAll('’', "'")
+    .toLowerCase()
+    .replace(endMark, '')
+    .trim();
 
 /**
  * The mark a note puts in front of a line: a dash, a bullet, a number, a box. A tab after it only
@@ -161,26 +167,43 @@ function split(text: string, separates: (i: number) => boolean, marks = false): 
 
 type Column = 'name' | 'repeat' | 'minutes' | 'area';
 
-/** The words a column can be headed by, in every language of the app (ADR-0051 §2). */
+/**
+ * The words a column can be headed by, in every language of the app (ADR-0051 §2). A word of one that
+ * means something else in another is left out, such as “corvée”.
+ */
 const headings: Record<Column, readonly string[]> = {
   name: [
     ...['task', 'tasks', 'chore', 'chores', 'name', 'title', 'what', 'content', 'activity', 'job'],
     ...['to do', 'todo', 'task name', 'taak', 'taken', 'klus', 'klussen', 'klusje', 'klusjes'],
     ...['naam', 'titel', 'wat', 'activiteit', 'te doen', 'karwei', 'naam van de taak'],
+    ...['tache', 'taches', 'nom', 'nom de la tache', 'nom des taches', 'titre', 'quoi', 'a faire'],
+    ...['tache menagere', 'taches menageres', 'intitule', 'libelle', 'activite'],
   ],
   repeat: [
     ...['how often', 'frequency', 'repeat', 'repeats', 'recurrence', 'interval', 'schedule'],
     ...['date', 'when', 'hoe vaak', 'frequentie', 'herhaling', 'herhalen', 'herhaal', 'datum'],
-    ...['wanneer', 'planning'],
+    ...['wanneer', 'planning', 'periodicite', 'intervalle', 'quand', 'rythme'],
+    ...['frequence', 'tous les combien', 'combien de fois'],
   ],
   minutes: [
     ...['minutes', 'minute', 'min', 'mins', 'duration', 'time', 'how long', 'length', 'hours'],
     ...['minuten', 'minuut', 'duur', 'tijd', 'tijdsduur', 'hoe lang', 'hoelang', 'uren', 'uur'],
     ...['time needed', 'duration minutes', 'duur minuten', 'tijd minuten'],
+    ...['duree', 'duree estimee', 'temps', 'temps estime', 'temps necessaire', 'combien de temps'],
+    ...[
+      'duree minutes',
+      'duree en minutes',
+      'temps minutes',
+      'temps en minutes',
+      'nombre de minutes',
+    ],
+    ...['duree en heures', 'temps en heures', "nombre d'heures"],
   ],
   area: [
     ...['area', 'room', 'place', 'location', 'where', 'category', 'zone', 'ruimte', 'kamer'],
     ...['plaats', 'plek', 'locatie', 'waar', 'categorie', 'gebied'],
+    // “Où” without its accent.
+    ...['piece', 'lieu', 'endroit', 'emplacement', 'rubrique', 'categories', 'ou'],
   ],
 };
 
@@ -332,8 +355,29 @@ const numbers = new Map([
   ...['other', 'second', 'andere'].map((word): [string, number] => [word, 2]),
 ]);
 
-type Unit = 'days' | 'weeks' | 'months' | 'quarters' | 'years';
+/**
+ * The same in French, which count only in front of French units: "onze" is "our" in Dutch. From two, as
+ * “un” and “une” are read as “a” is.
+ */
+const frenchNumbers = new Map([
+  ...['deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix', 'onze', 'douze'].map(
+    (word, i): [string, number] => [word, i + 2],
+  ),
+  ['quinze', 15],
+]);
+
+type Unit = 'days' | 'weeks' | 'fortnights' | 'months' | 'quarters' | 'half-years' | 'years';
+const frenchUnits = new Map<string, Unit>([
+  ...['jour', 'jours'].map((word): [string, Unit] => [word, 'days']),
+  ...['semaine', 'semaines', 'sem'].map((word): [string, Unit] => [word, 'weeks']),
+  ['quinzaine', 'fortnights'],
+  ['mois', 'months'],
+  ...['trimestre', 'trimestres'].map((word): [string, Unit] => [word, 'quarters']),
+  ...['semestre', 'semestres'].map((word): [string, Unit] => [word, 'half-years']),
+  ...['an', 'ans', 'annee', 'annees'].map((word): [string, Unit] => [word, 'years']),
+]);
 const units = new Map<string, Unit>([
+  ...frenchUnits,
   ...['day', 'days', 'dag', 'dagen'].map((word): [string, Unit] => [word, 'days']),
   ...['week', 'weeks', 'weken', 'wk'].map((word): [string, Unit] => [word, 'weeks']),
   ...['month', 'months', 'maand', 'maanden', 'mnd'].map((word): [string, Unit] => [word, 'months']),
@@ -341,31 +385,71 @@ const units = new Map<string, Unit>([
   ...['year', 'years', 'jaar', 'jaren'].map((word): [string, Unit] => [word, 'years']),
 ]);
 
+/** Units that are also first names: they need a number or a word such as “par” in front of them. */
+const alsoNames = new Set(['sem', 'an', 'ans']);
+
 /** How often in a single word, or in words that follow no pattern. */
 const oneWord = new Map<string, [count: number, unit: Unit]>([
-  ...['daily', 'dagelijks'].map((word): [string, [number, Unit]] => [word, [1, 'days']]),
-  ...['weekly', 'wekelijks'].map((word): [string, [number, Unit]] => [word, [1, 'weeks']]),
+  ...[
+    'daily',
+    'dagelijks',
+    'quotidien',
+    'quotidienne',
+    'quotidiennement',
+    'journalier',
+    'journaliere',
+  ].map((word): [string, [number, Unit]] => [word, [1, 'days']]),
+  ...['weekly', 'wekelijks', 'hebdomadaire', 'hebdo'].map((word): [string, [number, Unit]] => [
+    word,
+    [1, 'weeks'],
+  ]),
   ...['biweekly', 'bi-weekly', 'fortnightly', 'every fortnight', 'tweewekelijks'].map(
     (word): [string, [number, Unit]] => [word, [2, 'weeks']],
   ),
-  ...['monthly', 'maandelijks'].map((word): [string, [number, Unit]] => [word, [1, 'months']]),
-  ...['tweemaandelijks'].map((word): [string, [number, Unit]] => [word, [2, 'months']]),
-  ...['quarterly', 'tri-monthly', 'driemaandelijks'].map((word): [string, [number, Unit]] => [
-    word,
-    [3, 'months'],
-  ]),
-  ...['half-yearly', 'half yearly', 'every half year', 'halfjaarlijks', 'elk half jaar'].map(
-    (word): [string, [number, Unit]] => [word, [6, 'months']],
+  ...['monthly', 'maandelijks', 'mensuel', 'mensuelle', 'mensuellement'].map(
+    (word): [string, [number, Unit]] => [word, [1, 'months']],
   ),
-  ...['yearly', 'annually', 'annual', 'jaarlijks'].map((word): [string, [number, Unit]] => [
-    word,
-    [1, 'years'],
-  ]),
+  ...['tweemaandelijks'].map((word): [string, [number, Unit]] => [word, [2, 'months']]),
+  ...['quarterly', 'tri-monthly', 'driemaandelijks', 'trimestriel', 'trimestrielle'].map(
+    (word): [string, [number, Unit]] => [word, [3, 'months']],
+  ),
+  ...[
+    'half-yearly',
+    'half yearly',
+    'every half year',
+    'halfjaarlijks',
+    'elk half jaar',
+    'semestriel',
+    'semestrielle',
+  ].map((word): [string, [number, Unit]] => [word, [6, 'months']]),
+  ...[
+    'yearly',
+    'annually',
+    'annual',
+    'jaarlijks',
+    'annuel',
+    'annuelle',
+    'annuellement',
+    "une fois l'an",
+    "1 fois l'an",
+  ].map((word): [string, [number, Unit]] => [word, [1, 'years']]),
 ]);
 
-/** "every 2 weeks", "once a month", "1x per week", "om de 10 dagen", "elke maand", "3 weken". */
+/**
+ * "every 2 weeks", "once a month", "1x per week", "om de 10 dagen", "elke maand", "3 weken",
+ * "tous les 2 mois", "une fois la semaine".
+ */
 const pattern =
-  /^(?:(?:once|one time|1 ?x|1 ?keer|een keer|eenmaal|eens|1(?= (?:per|a|an) )) )?(?:(every|each|per|a|an|elke|elk|ieder|iedere|om de|in de) )?(?:(\d{1,3}) ?|([a-z]{3,6}) )?([a-z]+)$/;
+  /^(?:(?:once|one time|1 ?x|1 ?keer|een keer|eenmaal|eens|(?:une|1) ?fois(?: l[ae](?= ))?|1(?= (?:per|par|a|an) )) )?(?:(every|each|per|a|an|elke|elk|ieder|iedere|om de|in de|chaque|tous les|toutes les|par|un|une) )?(?:(\d{1,3}) ?|([a-z]{3,6}) )?([a-z]+)$/;
+
+/** "Un jour sur deux", "une semaine sur 3": one of so many. */
+const oneOutOf = /^(?:un|une|1) (jour|semaine|mois) sur (?:(\d{1,2})|([a-z]{3,6}))$/;
+
+/** "Tous les 15 jours" is every two weeks in French, and "tous les huit jours" every week. */
+const inJours = new Map([
+  [8, 7],
+  [15, 14],
+]);
 
 /** The simple frequency an interval is, if it is one. */
 const simple = new Map<string, Frequency>([
@@ -381,6 +465,8 @@ const simple = new Map<string, Frequency>([
 
 /** `count` of a unit as a simple frequency, or else counted from when it was last done. */
 function repeating(count: number, unit: Unit): ListedRepeat | undefined {
+  if (unit === 'fortnights') return repeating(count * 2, 'weeks');
+  if (unit === 'half-years') return repeating(count * 6, 'months');
   if (unit === 'quarters') return repeating(count * 3, 'months');
   if (unit === 'years') return repeating(count * 12, 'months');
   const every: Interval = { count, unit };
@@ -389,19 +475,25 @@ function repeating(count: number, unit: Unit): ListedRepeat | undefined {
 
 const slash = / ?\/ ?/g;
 
-/** How often `cell` says, in English or Dutch, or undefined if it can't be read (ADR-0051 §2). */
+/** How often `cell` says, in a language of the app, or undefined if it can't be read (ADR-0051 §2). */
 function repeatOf(cell: string): ListedRepeat | undefined {
   if (cell.length > longestValue) return undefined;
   const said = words(cell).replace(slash, ' per ').replace(spaces, ' ');
   const known = oneWord.get(said);
   if (known) return repeating(...known);
-  const [, each, digits, word, last] = pattern.exec(said) ?? [];
+  const [, one, ofDigits, ofWord] = oneOutOf.exec(said) ?? [];
+  const [, each, digits = ofDigits, word = ofWord, last = one] = pattern.exec(said) ?? [];
   const unit = units.get(last ?? '');
   if (!unit) return undefined;
   // "Om de week" is every other week, while "om de 3 weken" is every 3.
-  if (digits === undefined && word === undefined) return repeating(each === 'om de' ? 2 : 1, unit);
-  const count = digits === undefined ? numbers.get(word ?? '') : Number(digits);
-  return count === undefined ? undefined : repeating(count, unit);
+  if (digits === undefined && word === undefined) {
+    if (each === undefined && alsoNames.has(last ?? '')) return undefined;
+    return repeating(each === 'om de' ? 2 : 1, unit);
+  }
+  const inFrench = frenchUnits.has(last ?? '') ? frenchNumbers.get(word ?? '') : undefined;
+  const count = digits === undefined ? (numbers.get(word ?? '') ?? inFrench) : Number(digits);
+  if (count === undefined) return undefined;
+  return repeating((last === 'jours' && inJours.get(count)) || count, unit);
 }
 
 /** Minutes in words that follow no pattern. */
@@ -412,7 +504,25 @@ const minutesInWords = new Map([
   ...['quarter of an hour', 'a quarter of an hour', 'kwartier', 'een kwartier'].map(
     (word): [string, number] => [word, 15],
   ),
-  ...['an hour', 'een uur'].map((word): [string, number] => [word, 60]),
+  ...['demi-heure', 'une demi-heure', 'demi heure', 'une demi heure', '1/2 heure'].map(
+    (word): [string, number] => [word, 30],
+  ),
+  ...["quart d'heure", "un quart d'heure", "1/4 d'heure"].map((word): [string, number] => [
+    word,
+    15,
+  ]),
+  ...["trois quarts d'heure", "3 quarts d'heure", "3/4 d'heure"].map((word): [string, number] => [
+    word,
+    45,
+  ]),
+  ...['an hour', 'een uur', 'une heure'].map((word): [string, number] => [word, 60]),
+  // “Et demi” is a common slip.
+  ...['une heure', '1 heure', '1 h', '1h'].flatMap((hour): [string, number][] => [
+    [`${hour} et demie`, 90],
+    [`${hour} et demi`, 90],
+    [`${hour} et quart`, 75],
+  ]),
+  ['deux heures', 120],
   ...['anderhalf uur', 'an hour and a half'].map((word): [string, number] => [word, 90]),
 ]);
 
@@ -421,10 +531,10 @@ const minutesInWords = new Map([
  * can be an hour and a half as well as 78 minutes.
  */
 const amount =
-  /^(\d{1,4}(?:[.,]\d|,[27]5)?) ?(minutes|minute|mins|min|m|minuten|minuut|hours|hour|hrs|hr|h|uren|uur|u)?$/;
+  /^(\d{1,4}(?:[.,]\d|,[27]5)?) ?(minutes|minute|mins|min|m|minuten|minuut|mn|hours|hour|hrs|hr|heures|heure|h|uren|uur|u)?$/;
 /** "1 h 30", "1u30", "1 hour and 30 minutes", "1:30", and "01:30:00" as Excel writes a time. */
 const hoursAndMinutes =
-  /^(\d{1,2}) ?(?:hours|hour|hrs|hr|h|uren|uur|u) ?(?:and |en )?([0-5]?\d) ?(?:minutes|minute|mins|min|m|minuten|minuut)?$/;
+  /^(\d{1,2}) ?(?:hours|hour|hrs|hr|heures|heure|h|uren|uur|u) ?(?:and |en |et )?([0-5]?\d) ?(?:minutes|minute|mins|min|m|minuten|minuut|mn)?$/;
 const inHoursUnit = /^[hu]/;
 const clock = /^0?(\d):([0-5]\d)(?::00)?$/;
 
@@ -459,7 +569,7 @@ function listed<Value>(cell: string, read: (cell: string) => Value | undefined):
 const lineBreak = /\r\n?|[\u2028\u2029\u0085\v\f]/g;
 /** A line with nothing between its separators, as a spreadsheet writes its empty rows. */
 const emptyLine = /^[;,\s]*$/;
-const saysHours = /\b(?:hours?|uur|uren)\b/;
+const saysHours = /\b(?:hours?|uur|uren|heures?)\b/;
 
 /**
  * The tasks of a list someone pasted or chose as a file (ADR-0051 §2, §3): a task on each line, with how

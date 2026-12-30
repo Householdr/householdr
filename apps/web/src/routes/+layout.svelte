@@ -56,6 +56,7 @@
     mayChangeChild={data.mayChangeChild}
     childrenStay={data.childrenStay}
     language={data.language}
+    languages={data.languages}
     {languageAction}
     offers={{ languages: data.flags['choose-language'], walkthrough: data.flags.walkthrough }}
   />

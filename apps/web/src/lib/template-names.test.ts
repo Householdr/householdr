@@ -91,3 +91,10 @@ describe('the catalogue’s names', () => {
     expect(changedName(form({ 'shown-name': '' }), '')).toBe('');
   });
 });
+
+it('has a name for every catalogue task that an e-mail shows whole, up to 50 characters (ADR-0017 §5)', () => {
+  const long = locales.flatMap((locale) =>
+    templateKeys.map((key) => templateName(key, { locale })).filter((name) => name.length > 50),
+  );
+  expect(long).toEqual([]);
+});

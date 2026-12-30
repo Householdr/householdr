@@ -725,6 +725,7 @@
   "availability.cant-invalid-day": "Choose today or a later day of this week.",
   "bar.menu": "Menu of {name}",
   "bar.links": "Your account and more",
+  "bar.language": "Language:",
   "breadcrumb.title": "Breadcrumb",
   "cancel": "Cancel",
   "add.title": "Add",
@@ -1630,6 +1631,7 @@
     }
   ],
   "email.morning.unsubscribe": "Stop these e-mails",
+  "email.link-in-text": "{text}:",
   "unsubscribe.page-title": "Stop e-mails · Householdr",
   "unsubscribe.title": "Stop e-mails",
   "unsubscribe.intro": "This turns off every e-mail about your households: what came by e-mail comes only in the app, or by push if you chose push too, and we no longer e-mail you when push doesn’t reach you.",

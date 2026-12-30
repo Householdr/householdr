@@ -89,6 +89,7 @@ const on = {
   'calendar-address': false,
   'access-keys': false,
   'choose-language': false,
+  french: false,
   'task-list-import': false,
   insights: false,
   'push-notifications': true,

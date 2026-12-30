@@ -39,6 +39,12 @@ describe('every e-mail (ADR-0014 §6)', () => {
     );
   });
 
+  it('ends a link’s text there as its language does', () => {
+    const [confirm] = blocks.slice(2);
+    if (confirm)
+      expect(mail('robin@example.org', 'x', [confirm], 'fr').text).toBe(`Confirm\u202F:\n${link}`);
+  });
+
   it('says the same in HTML, under the app’s name and the subject', () => {
     expect(shown(html)).toEqual([
       'Someone started an account.',

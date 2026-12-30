@@ -2,23 +2,14 @@ import { households, inHousehold, members, type Database, type Transaction } fro
 import {
   canForAccount,
   countries,
-  languages,
   timeZonesOf,
   type Account,
-  type Language,
   type SignedIn,
 } from '@householdr/domain';
 import * as v from 'valibot';
-import { defaultFlags } from '../flags/values';
+import { offeredLanguages } from '../accounts/language';
 import type { Flags } from '../ports';
 import { name } from './name';
-
-/**
- * The languages a household or a new account can have: the app's, or English only while their
- * release flag is off (ADR-0016 §1, §2).
- */
-export const offeredLanguages = (flags: Flags = defaultFlags): readonly Language[] =>
-  flags.isOn('choose-language') ? languages : ['en'];
 
 /**
  * What the first step of onboarding sends to create a household (ADR-0007 §2, clarifications;

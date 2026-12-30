@@ -205,6 +205,23 @@ describe('the language of a page (ADR-0016 §1)', () => {
     expect(await languageOf(signedIn('nl-NL'), chosen('en'), {})).toBe('nl');
     expect(await languageOf(signedIn('de-BE'))).toBe('en');
   });
+
+  it('is French only while its own flag is on (CODE-20)', async () => {
+    const flags = { 'choose-language': true, french: true };
+    const french = { 'accept-language': 'fr-BE,nl;q=0.8,en;q=0.5' };
+    expect(await languageOf({ flags }, {}, french)).toBe('fr');
+    expect(await languageOf({ flags }, chosen('fr'))).toBe('fr');
+    expect(await languageOf({ flags, ...signedIn('fr-BE') })).toBe('fr');
+    expect(await languageOf(signedIn('fr-BE'), {}, french)).toBe('en');
+    // Whatever its order, and however the browser writes it.
+    // A weight of 0 is a language the browser won't have.
+    const refused = { 'accept-language': 'fr;q=0, nl;q=0.4' };
+    expect(await languageOf({ flags }, {}, refused)).toBe('nl');
+    expect(await languageOf({ flags }, {}, { 'accept-language': 'fr;q=0' })).toBe('en');
+    const mixed = { 'accept-language': 'en;q=0.1, FR ;q=0.9,de, nl;q=0.4' };
+    expect(await languageOf({}, {}, mixed)).toBe('nl');
+    expect(await languageOf({ flags }, {}, mixed)).toBe('fr');
+  });
 });
 
 describe('the security headers (ADR-0017 §4)', () => {
@@ -298,6 +315,7 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       'calendar-address': false,
       'access-keys': false,
       'choose-language': false,
+      french: false,
       'task-list-import': false,
       insights: false,
       'push-notifications': true,
@@ -334,6 +352,7 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       'calendar-address': false,
       'access-keys': false,
       'choose-language': false,
+      french: false,
       'task-list-import': false,
       insights: false,
       'push-notifications': true,

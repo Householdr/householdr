@@ -1,15 +1,19 @@
 <script lang="ts">
-  import { languages } from '@householdr/domain';
   import { Button } from '#lib/components/ui/button/index.js';
   import { languageName } from '#lib/intl.js';
   import { m } from '#lib/paraglide/messages.js';
 
   /**
-   * The app's languages, each in its own name, to read the pages before signing in (ADR-0016 §2).
+   * The languages the app offers, each in its own name, to read the pages before signing in (ADR-0016 §2).
    * `action` keeps the one chosen in a cookie, which the form says (ADR-0012 §1); it is sent as a
    * whole page, which comes back in it.
    */
-  let { action, current }: { action: string; current: string } = $props();
+  interface Props {
+    action: string;
+    languages: readonly string[];
+    current: string;
+  }
+  let { action, languages, current }: Props = $props();
 </script>
 
 <form method="POST" {action} aria-labelledby="language-title" class="flex flex-col gap-2">

@@ -62,6 +62,60 @@ describe('checkMessages (ADR-0016 §4)', () => {
     ]);
   });
 
+  it('finds a space beside French punctuation that isn’t the narrow one', () => {
+    const problems = (text: string) =>
+      checkMessages(
+        { locale: 'en', messages: { a: 'A: b' } },
+        [{ locale: 'fr', messages: { a: text } }],
+        { a: { note: 'A.' } },
+      ).problems;
+    const wrong = ['fr "a" needs a narrow no-break space (U+202F) beside : ; ! ? « or ».'];
+    for (const text of [
+      'Langue:',
+      'Langue : fr',
+      'Vrai\u00a0?',
+      '« oui\u202f»',
+      '«\u202foui »',
+      '(oui):',
+      '«\u202foui ».',
+      'mot:…',
+      'Oui «',
+    ]) {
+      expect(problems(text)).toEqual(wrong);
+    }
+    for (const text of [
+      'Langue\u202f:',
+      '«\u202foui\u202f».',
+      'À 18:30, sur https://example.org',
+    ]) {
+      expect(problems(text)).toEqual([]);
+    }
+  });
+
+  it('finds a plural form a language has and a message doesn’t', () => {
+    const counted = (locale: string, forms: string[]): Catalogue => ({
+      locale,
+      messages: {
+        'plan.points': [
+          {
+            declarations: ['input count', 'input who', 'local countPlural = count: plural'],
+            selectors: ['who', 'countPlural'],
+            match: Object.fromEntries(forms.map((form) => [form, '{count} {who}'])),
+          },
+        ],
+      },
+    });
+    const note = { 'plan.points': { note: 'The points of a task.' } };
+    const both = ['who=*, countPlural=one', 'who=*, countPlural=other'];
+    const problems = (french: string[]) =>
+      checkMessages(counted('en', both), [counted('nl', both), counted('fr', french)], note)
+        .problems;
+    // French also has a form for a million.
+    expect(problems(both)).toEqual(['fr "plan.points" has no text for countPlural=many.']);
+    expect(problems([...both, 'who=*, countPlural=many'])).toEqual([]);
+    expect(problems(['who=*, countPlural=one', 'who=*, countPlural=*'])).toEqual([]);
+  });
+
   it('wants a note for translators on every message', () => {
     const { problems } = checkMessages(en, [], { 'app.name': { note: 'The product name.' } });
     expect(problems).toEqual(['"plan.published.title" has no note for translators.']);
