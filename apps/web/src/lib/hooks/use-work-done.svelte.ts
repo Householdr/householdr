@@ -3,6 +3,14 @@ import { listOf } from '#lib/intl.js';
 import { memberNames, type Named } from '#lib/member-names.js';
 import { m } from '#lib/paraglide/messages.js';
 
+/** What to choose from, in words. */
+interface Choice {
+  value: string;
+  label: string;
+  /** The day in it, where the page has one: a long name can leave no room for it. */
+  day?: string;
+}
+
 /** What the last form came to. */
 interface Outcome {
   done?: boolean;
@@ -37,8 +45,7 @@ export function useWorkDone(
     you: string;
     members: { id: string; name: string }[];
   },
-  /** What to choose from, in words. */
-  choices: () => { value: string; label: string }[],
+  choices: () => Choice[],
   outcome: () => Outcome | null | undefined,
   words: Words,
 ) {
