@@ -37,6 +37,15 @@ const listIn = (form: FormData) => text(form, 'list').replaceAll('\r\n', '\n');
 const texts = (form: FormData, field: string) =>
   form.getAll(field).filter((value) => typeof value === 'string');
 
+/** The texts of a form by the name of their field, read once. As with `get`, the first of a name counts. */
+function fieldsOf(form: FormData) {
+  const fields = new Map<string, string>();
+  for (const [name, value] of form) {
+    if (typeof value === 'string' && !fields.has(name)) fields.set(name, value);
+  }
+  return fields;
+}
+
 export const actions = {
   // Shows what is in a list that was pasted, or in a file, whose text the page then has too: nothing
   // of it is kept here (ADR-0051 §1, §6).
@@ -64,10 +73,11 @@ export const actions = {
     const form = await sentForm(request);
     if (!form) error(400);
     const list = listIn(form);
+    const fields = fieldsOf(form);
     const sent = sentRows({
       picked: texts(form, 'pick'),
       seen: texts(form, 'seen'),
-      field: (name) => text(form, name),
+      field: (name) => fields.get(name) ?? '',
     });
     const result = await addList(context, {
       list,

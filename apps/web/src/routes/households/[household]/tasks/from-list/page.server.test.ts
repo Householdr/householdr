@@ -247,6 +247,16 @@ describe('the page to bring in a list (ADR-0051 §1)', () => {
     expect(await listed(membership)).toEqual(['Mop', 'Mop', 'Oven']);
   });
 
+  it('adds the same from a form with other fields, by the first of each name', async () => {
+    const membership = await founded();
+    const others = Object.fromEntries(
+      Array.from({ length: 20_000 }, (_, i) => [`other-${String(i)}`, '']),
+    );
+    const sent = { ...others, ...rows, 'repeat-0': ['weekly', 'nonsense'] };
+    expect(await send('add', { membership }, sent)).toMatchObject({ added: {} });
+    expect(await listed(membership)).toEqual(['Mop', 'Oven']);
+  });
+
   it('refuses what no form sends', async () => {
     const membership = await founded();
     expect(await send('add', { membership }, { ...rows, pick: '7' })).toBe(400);
