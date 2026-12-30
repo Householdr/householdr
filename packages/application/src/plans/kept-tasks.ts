@@ -75,6 +75,7 @@ export async function keptTasks(
         window: task.window,
         date: task.date,
         anyDay: task.anyDay,
+        dueOn: task.dueOn,
         ...whenOf(task, week),
       }));
     const ends = week.end.toZonedDateTime(timeZone).toInstant();

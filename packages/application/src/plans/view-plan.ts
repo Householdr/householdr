@@ -32,7 +32,7 @@ import { isSinceUnlinked } from '../households/account-link';
 import { byShownName, named, shownName, type Named } from '../households/former-members';
 import { onlyMemberOf } from '../households/household-of-one';
 import type { HouseholdContext } from '../households/membership';
-import { isForAnyDay, overviewTimes, ownDaysIn } from './own-days';
+import { dueWithin, isForAnyDay, isSinceLastDone, overviewTimes, ownDaysIn } from './own-days';
 import { planningOf } from './planning';
 import { pendingSwaps, type PendingSwap } from './swaps';
 import { byName, taskNameOf, type TaskName } from '../tasks/task-name';
@@ -84,6 +84,11 @@ interface PlanItem {
    * times and for no days of its own (ADR-0004 §4, ADR-0038 §1), or carried over (ADR-0002 §2).
    */
   anyDay: boolean;
+  /**
+   * For a task counted from when it was last done that is due after the first day of this plan's week:
+   * that day (ADR-0004 §8, clarification). It can be done ahead of it.
+   */
+  dueOn: Temporal.PlainDate | null;
   /**
    * Where it stands today, as the daily overview counts it (ADR-0046), whether it is done or not: for
    * today, still to do from an earlier day, able to wait until a last day, or for later.
@@ -221,16 +226,19 @@ type ViewPlanResult =
   | { ok: false; error: 'not-allowed' };
 
 /** What says when a plan has it. */
-export type PlannedFor = Pick<PlanItem, 'fixed' | 'window' | 'date' | 'anyDay'>;
+export type PlannedFor = Pick<PlanItem, 'fixed' | 'window' | 'date' | 'anyDay' | 'dueOn'>;
 
 /** From when it is for in its week: its time, or else its day. */
 const from = ({ fixed, window, date }: PlannedFor) =>
   fixed ? window.start : date.toZonedDateTime({ timeZone: window.start.timeZoneId });
 
+/** Whether it is for no day in particular: not one that is due on a day of its week. */
+const isLoose = ({ anyDay, dueOn }: PlannedFor) => anyDay && !dueOn;
+
 /** The order a plan's tasks come in: what any day will do first, then each at its day and time. */
 export const byWhen = (a: PlannedFor, b: PlannedFor) =>
-  Number(b.anyDay) - Number(a.anyDay) ||
-  (a.anyDay ? 0 : Temporal.ZonedDateTime.compare(from(a), from(b)));
+  Number(isLoose(b)) - Number(isLoose(a)) ||
+  (isLoose(a) ? 0 : Temporal.ZonedDateTime.compare(from(a), from(b)));
 
 const roleOrder: Record<Role, number> = { head: 0, adult: 1, child: 2 };
 
@@ -310,6 +318,7 @@ export async function viewPlan(context: HouseholdContext): Promise<ViewPlanResul
               template: tasks.template,
               timing: tasks.timing,
               onMiss: tasks.onMiss,
+              sinceLastDone: isSinceLastDone,
             })
             .from(assignments)
             .innerJoin(occurrences, eq(occurrences.id, assignments.occurrenceId))
@@ -415,6 +424,7 @@ export async function viewPlan(context: HouseholdContext): Promise<ViewPlanResul
             can(context.member, { action: 'swaps.act', member: asMember(member) })));
       return {
         anyDay,
+        dueOn: dueWithin(row.sinceLastDone, date, week),
         place: placeOn(counted, today, timeZone),
         times: counted,
         over: row.status === 'open' && mayKnow && Temporal.Instant.compare(end, now) <= 0,

@@ -47,6 +47,8 @@ type MemberToRemoveResult =
       household: string;
       name: string;
       role: Role;
+      /** Whether they have an account, which stays theirs. */
+      hasAccount: boolean;
       /** Whether the head has to confirm it is them first (ADR-0010 §6). */
       confirm: boolean;
       /** Whether the activity log shows it: once the household has started (ADR-0018 §5). */
@@ -79,6 +81,7 @@ export async function memberToRemove(
       household: household.name,
       name: row.name,
       role: row.role,
+      hasAccount: row.accountId !== null,
       confirm: !context.recentSignIn,
       logged: household.firstPlanWeek !== null,
     };

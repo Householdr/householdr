@@ -22,14 +22,15 @@ const week = '2026-10-12';
 const nextWeek = '2026-10-19';
 
 /**
- * Ash Lane on Tuesday 13 October: Dust is Alex's in its published week, as is what they do `daily`, and
- * Vacuum is Robin's.
+ * Ash Lane on Tuesday 13 October: Dust is Alex's in its published week, as are what they do `daily` and
+ * Laundry, due on `dueOn`, and Vacuum is Robin's.
  */
-const household = async ({ daily }: { daily?: string } = {}) => {
+const household = async ({ daily, dueOn }: { daily?: string; dueOn?: string } = {}) => {
   const h = await plannedHousehold(db);
   await h.task('Dust', 15, 'weekly', week);
   await h.task('Vacuum', 15, 'weekly', week);
   if (daily) await h.task(daily, 15, 'daily', week);
+  if (dueOn) await h.sinceLastDone('Laundry', 30, { count: 3, unit: 'days' }, dueOn);
   const publish = async (of: string) => {
     const made = await draftPlan(h.scheduler, { week: of });
     if (!made.ok) throw new Error(made.error);
@@ -117,6 +118,15 @@ describe('keptTasks (ADR-0050 §2)', () => {
     // Its week ends before the copy is too old.
     h.clock.advance({ hours: 4 * 24 });
     expect(await days()).toMatchObject({ days: ['2026-10-17', '2026-10-18'] });
+  });
+
+  it('has one counted from when it was last done for later until it is due (ADR-0004 §8)', async () => {
+    const h = await household({ dueOn: '2026-10-15' });
+    const [copy] = await h.copy();
+    const laundry = copy?.tasks.find(({ task }) => task.name === 'Laundry');
+    expect(laundry).toMatchObject({ dueOn: Temporal.PlainDate.from('2026-10-15'), anyTime: false });
+    const places = laundry?.places.map((place) => place.in);
+    expect(places).toEqual(['later', 'later', 'can wait', 'can wait']);
   });
 
   it('leaves out next week, also once that is published', async () => {

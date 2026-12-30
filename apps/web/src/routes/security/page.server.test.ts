@@ -254,6 +254,22 @@ describe('the security page’s confirm step (ADR-0010 §6, ADR-0028 §3)', () =
     });
   });
 
+  it('keeps the way back to the page that asked for it, and to nowhere else', async () => {
+    const asking = '/households/0b6f4c1e-9d0a-4e57-8f43-2f7c1a5b9d3e/step-down';
+    for (const [next, kept] of [
+      [asking, `&next=${asking}`],
+      ['https://example.com', ''],
+    ] as const) {
+      const session = await signedIn();
+      await signedInLongAgo(session.id);
+      const address = `https://householdr.example.org/security?confirm=head-role&next=${next}&/confirm`;
+      const { thrown } = await submit('confirm', session, { password }, on, new Headers(), address);
+      expect(isRedirect(thrown) && thrown.location).toBe(
+        `/security?confirm=head-role&confirmed${kept}`,
+      );
+    }
+  });
+
   it('is there for a copy of the account’s data too, and says what it confirmed for', async () => {
     const session = await signedIn();
     await signedInLongAgo(session.id);

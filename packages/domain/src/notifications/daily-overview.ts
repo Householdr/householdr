@@ -32,6 +32,11 @@ export interface OverviewTask {
   setTimes: boolean;
   /** The day it is planned for; none for one that any day will do. */
   date: Temporal.PlainDate | null;
+  /**
+   * For one counted from when it was last done: the day it is due, before which it doesn't wait yet
+   * (ADR-0004 §8, clarification). None for any other.
+   */
+  dueOn: Temporal.PlainDate | null;
   /** Whether it can be done until its window closes, whatever its day (ADR-0046). */
   waits: boolean;
   /**
@@ -69,10 +74,11 @@ export type DayPlace =
  * Where `task` stands on `day`, read in `timeZone`, the household's (ADR-0014 §2, clarification;
  * ADR-0046). For that day are those at set times whose window has a part in it, and those planned for
  * it. The others can wait if they can be done that day and until their window closes, or their week
- * ends if they roll over.
+ * ends if they roll over. One counted from when it was last done is for later until it is due.
  */
 export function placeOn(task: OverviewTask, day: Temporal.PlainDate, timeZone: string): DayPlace {
-  const { window, setTimes, date, waits, rollsUntil } = task;
+  const { window, setTimes, date, dueOn, waits, rollsUntil } = task;
+  if (dueOn && Temporal.PlainDate.compare(dueOn, day) > 0) return { in: 'later' };
   const begins = day.toZonedDateTime(timeZone).toInstant();
   const ends = day.add({ days: 1 }).toZonedDateTime(timeZone).toInstant();
   const isPast = (end: Temporal.Instant) => Temporal.Instant.compare(end, begins) <= 0;

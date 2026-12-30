@@ -42,6 +42,8 @@ function whenIn(task: KeptTask, timeZone: string, locale: string) {
     const { start, end } = task;
     return momentsBetween(start.epochMilliseconds, end.epochMilliseconds, timeZone, locale);
   }
+  // It says so on that day too, as on the plan of others.
+  if (task.dueOn) return m['plan.due-from']({ day: weekDay(task.dueOn.toString(), locale) });
   const first = task.start.toString();
   const last = task.end.subtract({ days: 1 }).toString();
   if (task.anyTime) return m['kept.until']({ day: weekDay(last, locale) });

@@ -33,17 +33,17 @@ describe('overviewOf (ADR-0014 §2, clarification, ADR-0046)', () => {
   const week = { start: at('2026-10-12T00:00'), end: at('2026-10-19T00:00') };
   /** One that belongs to its day alone, as one that comes every day. */
   const on = (id: string, date: string): OverviewTask => ({
-    ...{ id, window: week, setTimes: false, waits: false, rollsUntil: null },
+    ...{ id, window: week, setTimes: false, waits: false, rollsUntil: null, dueOn: null },
     date: Temporal.PlainDate.from(date),
   });
   const fixed = (id: string, start: string, end: string): OverviewTask => ({
-    ...{ id, setTimes: true, waits: false, rollsUntil: null },
+    ...{ id, setTimes: true, waits: false, rollsUntil: null, dueOn: null },
     date: Temporal.PlainDate.from('2026-10-01'),
     window: { start: at(start), end: at(end) },
   });
   /** One for any day until `end`, planned for `date` if it has a day. */
   const until = (id: string, end: string, date?: string): OverviewTask => ({
-    ...{ id, setTimes: false, waits: true, rollsUntil: null },
+    ...{ id, setTimes: false, waits: true, rollsUntil: null, dueOn: null },
     window: { start: week.start, end: at(end) },
     date: date === undefined ? null : Temporal.PlainDate.from(date),
   });
@@ -128,6 +128,18 @@ describe('overviewOf (ADR-0014 §2, clarification, ADR-0046)', () => {
       ...{ count: 1, by: '2026-10-18', all: true, said: 'weekday' },
     });
     expect(later([until('lapsing', '2026-10-13T00:00', '2026-10-12')])).toBeNull();
+  });
+
+  it('counts one counted from when it was last done from the day it is due (ADR-0004 §8)', () => {
+    const due = (date: string) => ({
+      ...until('laundry', '2026-10-19T00:00'),
+      dueOn: Temporal.PlainDate.from(date),
+    });
+    expect(placeOn(due('2026-10-14'), day, timeZone)).toEqual({ in: 'later' });
+    expect(later([due('2026-10-14')])).toBeNull();
+    for (const date of ['2026-10-12', '2026-10-13']) {
+      expect(later([due(date)])).toMatchObject({ count: 1, by: '2026-10-18' });
+    }
   });
 
   it('says when a weekday alone isn’t enough, as in a longer week (ADR-0006 §1)', () => {

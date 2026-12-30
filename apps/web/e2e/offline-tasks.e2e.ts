@@ -298,6 +298,35 @@ test('the tasks are in the order of the plan, on a later day in the order of tha
   expect(await shown()).toEqual(names.toReversed());
 });
 
+test('a chore counted from when it was last done says from when it is due', async ({
+  page,
+  context,
+  accounts,
+  account,
+}) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  const daily = { frequency: 'since-last-done', everyCount: 1, everyUnit: 'days' };
+  await accounts.addTask(id, { name: 'Laundry', duration: 20, ...daily });
+  await accounts.publishThisWeek(id);
+  await signIn(page, account, `/households/${id}`);
+  await page.goto(`/households/${id}/plan`);
+  await page.getByRole('checkbox', { name: /^Done: Laundry/ }).click();
+  await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(1);
+  await turnOn(page);
+  await lose(page, context);
+  // Due tomorrow, which on a Sunday is next week.
+  const tomorrow = Temporal.Now.plainDateISO('Europe/Brussels').add({ days: 1 });
+  const inThisWeek = tomorrow.dayOfWeek !== 1;
+  await expect(items(page)).toHaveCount(inThisWeek ? 2 : 1);
+  if (inThisWeek) {
+    const from = `Due from ${tomorrow.toLocaleString('en-BE', { weekday: 'long' })}`;
+    await expect(items(page).first()).toContainText(from);
+    await expect(page.getByText(/^Any day until/)).toHaveCount(0);
+  }
+  await expect(items(page).last()).toContainText('Done');
+});
+
 test('after another language was chosen, the whole page is in it', async ({
   page,
   context,

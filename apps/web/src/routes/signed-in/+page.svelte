@@ -3,8 +3,8 @@
   import { page } from '$app/state';
   import { afterSignIn } from '#lib/after-sign-in.js';
   import Row from '#lib/components/Row.svelte';
+  import SignOut from '#lib/components/SignOut.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
-  import { enhance } from '#lib/enhance.js';
   import { usePasskeys } from '#lib/hooks/use-passkeys.svelte.js';
   import shieldCheck from '#lib/icons/shield-check.js';
   import usersThree from '#lib/icons/users-three.js';
@@ -34,9 +34,7 @@
     <section aria-labelledby="not-you" class="flex flex-col gap-4">
       <h2 id="not-you" class="text-lg font-semibold">{m['signed-in.not-you']()}</h2>
       <p>{m['signed-in.not-you-intro']()}</p>
-      <form method="POST" action={resolve('/security?/signOut')} data-send-anyway use:enhance>
-        <Button type="submit" variant="outline" class="w-full">{m['security.sign-out']()}</Button>
-      </form>
+      <SignOut childrenStay={false} />
     </section>
   {/if}
 

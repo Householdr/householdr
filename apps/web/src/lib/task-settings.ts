@@ -26,6 +26,17 @@ interface Named {
   name: string;
 }
 
+/**
+ * When a task without set times can be done: a daily one any time of its day, as one that comes several
+ * times a week has days of its own (ADR-0038 §1), which one on a schedule can do as well.
+ */
+export function anyTimeWords(frequency: string): string {
+  if (frequency === 'daily') return m['tasks.when-day']();
+  return frequency === 'advanced' || frequency === 'shared'
+    ? m['tasks.when-free']()
+    : m['tasks.when-week']();
+}
+
 /** When a task is done, in a line: “Any time that week, first on 28 November”. */
 export function whenBriefly(values: WhenValues, locale: string): string {
   const { frequency, start, when, fromTime, toTime } = values;
@@ -38,7 +49,7 @@ export function whenBriefly(values: WhenValues, locale: string): string {
   if (frequency === 'since-last-done') return day ? m['task.first-on']({ day }) : '';
   const said =
     when !== 'set'
-      ? m['tasks.when-week']()
+      ? anyTimeWords(frequency)
       : fromTime && toTime
         ? windowWords({
             from: { dayOffset: Number(values.fromDay), time: fromTime },

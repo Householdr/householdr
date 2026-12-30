@@ -113,23 +113,27 @@ export type When =
 
 /**
  * When it can be done. One at set times that was carried over from an earlier week can be done all of
- * this one, so it has days too.
+ * this one, so it has days too. One counted from when it was last done has those from when it is due
+ * (ADR-0004 §8, clarification).
  */
-export function whenOf({ fixed, window, days }: OwnAssignment, week: WeekPlan): When {
+export function whenOf(assignment: OwnAssignment, week: WeekPlan): When {
+  const { fixed, window, days, dueOn } = assignment;
   const { start, end } = days ?? window;
-  if (fixed && !isAnyTime({ fixed, window, days }, week)) return { kind: 'times', start, end };
-  return { kind: 'days', ...daysOf(start, end) };
+  if (fixed && !isAnyTime(assignment, week)) return { kind: 'times', start, end };
+  return { kind: 'days', ...daysOf(start, end), ...(dueOn && { start: dueOn }) };
 }
 
 /**
  * Whether it can be done until the week ends: not on days of its own, and not at set times, unless it
- * was carried over from an earlier week and has all of this one, nor a one-off due before then.
+ * was carried over from an earlier week and has all of this one, nor a one-off due before then. Nor is
+ * one counted from when it was last done that is due later than the week begins (ADR-0004 §8,
+ * clarification).
  */
 export function isAnyTime(
-  { fixed, window, days }: Pick<OwnAssignment, 'fixed' | 'window' | 'days'>,
+  { fixed, window, days, dueOn }: Pick<OwnAssignment, 'fixed' | 'window' | 'days' | 'dueOn'>,
   week: WeekPlan,
 ) {
-  if (days) return false;
+  if (days || dueOn) return false;
   const { start, end } = daysOf(window.start, window.end);
   const untilItEnds = Temporal.PlainDate.compare(end, week.end) >= 0;
   return untilItEnds && (!fixed || Temporal.PlainDate.compare(start, week.start) <= 0);
