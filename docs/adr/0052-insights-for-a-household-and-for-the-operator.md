@@ -100,7 +100,7 @@ this. So for up to 12 weeks, this page tells the two **more than the rest of the
 hours the other left undone, week by week.
 
 That was chosen knowingly on 30 December 2026, as an exception to SEC-14 (never add to anyone's
-exposure) and PRIN-11, after the two kinder choices for a household of two were turned down (see
+exposure) and PRIN-11, after the two other choices for a household of two were turned down (see
 Alternatives). A household wants to see whether its plan works, and every member may already see
 everyone's completions and history (ADR-0012 §3). To keep it from becoming a reproach, the page gives no
 judgement: no percentage, no colour for a good or a bad week, and no goal. "Not done" in the legend is
