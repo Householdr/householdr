@@ -80,7 +80,7 @@ export function repeatedKeys(text: string): { key: string; line: number }[] {
  * French has a narrow no-break space (U+202F) before `: ; ! ? »` and after `«`: another space lets the
  * line break there. A time (18:30) and an address have none.
  */
-const wrongFrenchSpace = /[ \u00a0][:;!?»]|[^\u202f][:;!?»](?=[\s.,)]|$)|«[^\u202f]/u;
+const wrongFrenchSpace = /[ \u00a0][:;!?»]|[^\u202f][:;!?»](?=[\s.,)”…«{]|$)|«(?!\u202f)/u;
 
 /** The texts of a message: itself, or those of its variants. */
 const textsOf = (message: unknown) =>

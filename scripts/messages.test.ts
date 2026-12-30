@@ -78,6 +78,8 @@ describe('checkMessages (ADR-0016 §4)', () => {
       '«\u202foui »',
       '(oui):',
       '«\u202foui ».',
+      'mot:…',
+      'Oui «',
     ]) {
       expect(problems(text)).toEqual(wrong);
     }
