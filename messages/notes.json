@@ -9371,7 +9371,7 @@
     "needsReview": ["nl"]
   },
   "insights.average-week": {
-    "note": "Heading above a bar with two lines: how much time the plan of an average week took, and how much of it got done (ADR-0052 §1).",
+    "note": "Heading above a bar in two parts: how much time the plan of an average week took, and how much of it got done (ADR-0052 §1).",
     "needsReview": ["nl"]
   },
   "insights.average-over": {
@@ -9379,11 +9379,15 @@
     "needsReview": ["nl"]
   },
   "insights.planned": {
-    "note": "Beside the time that a week’s plan took, such as “5 hours 20 minutes”, above its line in a bar, and before it in a list: “Planned 5 hours 20 minutes”.",
+    "note": "Beside the time that a week’s plan took, such as “5 hours 20 minutes”, in a row above a bar, and before it in a list: “Planned 5 hours 20 minutes”.",
     "needsReview": ["nl"]
   },
   "insights.done": {
-    "note": "Beside how much of that time got done, such as “4 hours”, below its line in a bar. Of the whole household, never of one person.",
+    "note": "Beside how much of that time got done, such as “4 hours”, and in the legend of the bar. Of the whole household, never of one person.",
+    "needsReview": ["nl"]
+  },
+  "insights.not-done": {
+    "note": "In the legend under the bar, beside “Done”: the part of the planned time that isn’t done. A plain fact about the whole household, never a reproach (ADR-0052 §2).",
     "needsReview": ["nl"]
   },
   "insights.what-is-done": {

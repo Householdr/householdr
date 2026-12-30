@@ -3220,6 +3220,7 @@
   ],
   "insights.planned": "Gepland",
   "insights.done": "Gedaan",
+  "insights.not-done": "Niet gedaan",
   "insights.what-is-done": "Alleen gepland werk telt mee, ook als het later gedaan is. Extra werk niet.",
   "insights.week-by-week": "Week voor week",
   "insights.per-area": "Per categorie",

@@ -3220,6 +3220,7 @@
   ],
   "insights.planned": "Planned",
   "insights.done": "Done",
+  "insights.not-done": "Not done",
   "insights.what-is-done": "Only planned work counts, also if it was done later. Extra work doesn’t.",
   "insights.week-by-week": "Week by week",
   "insights.per-area": "Per area",
