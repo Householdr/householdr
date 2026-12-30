@@ -1684,7 +1684,7 @@
   "work.which": "Which task?",
   "ahead.time": "{task}: {day}",
   "ahead.time-by": "{task}: by {day}",
-  "ahead.which-hint": "Each with the day it is next planned for, or the last day to do it if it has no day of its own. A task that still has to be done this week isn’t in the list: mark it as done in the plan first.",
+  "ahead.which-hint": "Each with the day it is next planned for. A task that comes once a month or less often shows the last day to do it instead. A task that still has to be done this week isn’t in the list: mark it as done in the plan first.",
   "ahead.done": "It’s marked done. You find it under this week in the plan.",
   "work.no-doers": "Tick who did the task.",
   "work.already-done": "That task is done already, by {doers}.",

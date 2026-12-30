@@ -137,7 +137,7 @@ test('a task without a day of its own shows the last day it can be done (ADR-000
   const which = page.getByRole('combobox', { name: 'Which task?' });
   await expect(which.getByRole('option')).toHaveText([/^\s*Pay the bills: by \w+ \d+ \w+/]);
   await expect(
-    page.getByText(/or the last day to do it if it has no day of its own/),
+    page.getByText(/once a month or less often shows the last day to do it/),
   ).toBeVisible();
   await page.getByRole('button', { name: 'Mark as done' }).click();
   await expect(page.getByRole('status')).toHaveText(/^It’s marked done\./);
