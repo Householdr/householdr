@@ -10,11 +10,11 @@ import {
 import { can, setShares, temporaryShareDays, type Constraint, type Role } from '@householdr/domain';
 import { and, eq, inArray } from 'drizzle-orm';
 import * as v from 'valibot';
+import { holdHousehold } from '../households/actor';
 import { changeLog } from '../households/change-log';
 import { isCurrentMember } from '../households/former-members';
 import { childrenGuardedBy } from '../households/guardians';
 import type { HouseholdContext } from '../households/membership';
-import { planningOf } from '../plans/planning';
 import { byName, taskNameOf, type NamedTask } from '../tasks/task-name';
 import { seen, shareColumns, sharesOf, thisWeek, type MemberShare } from './member-share';
 import { keepShareChange } from './share-changes';
@@ -153,14 +153,15 @@ export async function changeShare(
   const id = input.member;
   if (!v.is(memberId, id)) return { ok: false, error: 'not-found' };
   return inHousehold(context.db, context.householdId, async (tx) => {
-    const log = await changeLog(tx, context);
+    const held = await holdHousehold(tx, context);
+    const log = changeLog(tx, context, held);
     const [row] = await tx
       .select(shareColumns)
       .from(members)
       .where(and(eq(members.id, id), isCurrentMember))
       .for('update');
     if (!row) return { ok: false as const, error: 'not-found' as const };
-    if (!can(context.member, { action: 'share.edit', member: seen(row) })) {
+    if (!can(held.actor, { action: 'share.edit', member: seen(row) })) {
       return { ok: false as const, error: 'not-allowed' as const };
     }
     const parsed = v.safeParse(changedShare, input);
@@ -183,7 +184,7 @@ export async function changeShare(
       .returning(shareColumns);
     // The row is locked, so it is still at the version read.
     if (!updated) throw new Error('A locked member changed.');
-    await keepShareChange(tx, await planningOf(tx), context.clock.now(), {
+    await keepShareChange(tx, held.planning, context.clock.now(), {
       householdId: context.householdId,
       memberId: id,
       previous: row.sharePercent,

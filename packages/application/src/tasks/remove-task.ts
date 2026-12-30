@@ -2,8 +2,8 @@ import { atVersion, inHousehold, nextVersion, tasks } from '@householdr/db';
 import { can, householdDate } from '@householdr/domain';
 import { and, eq } from 'drizzle-orm';
 import * as v from 'valibot';
+import { holdHousehold } from '../households/actor';
 import type { HouseholdContext } from '../households/membership';
-import { planningOf } from '../plans/planning';
 import { removeClaimed } from './removal';
 import { taskReference, version } from './task-fields';
 import { readTask, type EditableTask } from './task-to-edit';
@@ -33,9 +33,6 @@ export async function removeTask(
   context: HouseholdContext,
   input: unknown,
 ): Promise<RemoveTaskResult> {
-  if (!can(context.member, { action: 'household.tasks' })) {
-    return { ok: false, error: 'not-allowed' };
-  }
   const target = v.safeParse(taskReference, input);
   if (!target.success) return { ok: false, error: 'not-found' };
   const seen = v.safeParse(v.looseObject({ version }), input);
@@ -43,7 +40,9 @@ export async function removeTask(
   const { taskId } = target.output;
   return inHousehold(context.db, context.householdId, async (tx): Promise<RemoveTaskResult> => {
     // Locked, as drafting locks it, so no draft being made meanwhile plans the task again.
-    const { calendar } = await planningOf(tx, { lock: true });
+    const { planning, actor } = await holdHousehold(tx, context);
+    if (!can(actor, { action: 'household.tasks' })) return { ok: false, error: 'not-allowed' };
+    const { calendar } = planning;
     const [claimed] = await tx
       .update(tasks)
       .set({ version: nextVersion(tasks) })

@@ -1,5 +1,5 @@
 import { createHousehold, membership, viewHousehold } from '@householdr/application';
-import { keptConsents } from '@householdr/application/testing';
+import { keptConsents, whileThey } from '@householdr/application/testing';
 import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
 import { isActionFailure, isHttpError } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -133,7 +133,9 @@ describe('adding an adult (ADR-0007 §1, §2)', () => {
       data: { invalid: true, name: 'x'.repeat(101) },
     });
     const adult = { ...membership, member: { ...membership.member, role: 'adult' } };
-    expect(await addAdult({ flags: { onboarding: true }, membership: adult }, 'Sam')).toBe(403);
+    await whileThey({ ...test.context, ...membership }, { role: 'adult' }, async () => {
+      expect(await addAdult({ flags: { onboarding: true }, membership: adult }, 'Sam')).toBe(403);
+    });
     expect(await addAdult({ flags: { onboarding: false }, membership }, 'Sam')).toBe(404);
   });
 });
@@ -212,7 +214,9 @@ describe('adding a child (ADR-0007 §2, ADR-0039 §2)', () => {
     expect(await addChild({ flags: { onboarding: true }, membership }, kim)).toBe(403);
     const head = withTwoFactor(membership);
     const adult = { ...head, member: { ...head.member, role: 'adult' } };
-    expect(await addChild({ flags: { onboarding: true }, membership: adult }, kim)).toBe(403);
+    await whileThey({ ...test.context, ...head }, { role: 'adult' }, async () => {
+      expect(await addChild({ flags: { onboarding: true }, membership: adult }, kim)).toBe(403);
+    });
     expect(await addChild({ flags: { onboarding: false }, membership: head }, kim)).toBe(404);
     expect(await keptConsents(test.context.db, head.householdId)).toEqual([]);
   });

@@ -1,4 +1,5 @@
 import { createHousehold, membership } from '@householdr/application';
+import { whileThey } from '@householdr/application/testing';
 import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
 import { isActionFailure, isHttpError } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -150,8 +151,10 @@ describe('the page to add a one-off task (ADR-0049 §1, ADR-0004 §4, ADR-0006 �
   it('is forbidden to a profile without an account', async () => {
     const { householdId, member } = await founded();
     const membership = { householdId, member: { ...member, hasAccount: false } };
-    expect(await opened({ membership })).toBe(403);
-    expect(await add({ membership }, shelf)).toBe(403);
+    await whileThey({ ...test.context, householdId, member }, { hasAccount: false }, async () => {
+      expect(await opened({ membership })).toBe(403);
+      expect(await add({ membership }, shelf)).toBe(403);
+    });
   });
 
   it('is not found outside a household', async () => {

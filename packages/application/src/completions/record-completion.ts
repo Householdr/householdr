@@ -15,7 +15,6 @@ import {
 } from '@householdr/domain';
 import { eq } from 'drizzle-orm';
 import { householdBurdens } from '../burdens/household-burdens';
-import type { HouseholdContext } from '../households/context';
 import { named, type Named } from '../households/former-members';
 import { onlyMemberOf } from '../households/household-of-one';
 import { notifyWaiting } from '../notifications/notify';
@@ -38,7 +37,7 @@ type RecordCompletionResult =
   | { ok: false; error: 'not-for-them'; members: string[] };
 
 /**
- * Records that `doers` did open `occurrence`, logged by the member of `context`, in this week's
+ * Records that `doers` did open `occurrence`, logged by `actor`, in this week's
  * published plan `planId`: the week it is done in, which its settlement credits them for (ADR-0002
  * §1). It is `assigned` to a member in the plan of its week, at the cost stored there; done by
  * others, they pick it up. Work `beside` this week's plan, done ahead or extra, is beyond anyone's
@@ -48,7 +47,7 @@ type RecordCompletionResult =
  */
 export async function recordCompletion(
   tx: Transaction,
-  context: HouseholdContext,
+  { householdId, actor }: { householdId: string; actor: Member },
   { planning, now, week }: { planning: Planning; now: Temporal.Instant; week: PlanWeek },
   {
     occurrence,
@@ -64,8 +63,6 @@ export async function recordCompletion(
     beside?: boolean;
   },
 ): Promise<RecordCompletionResult> {
-  const actor = context.member;
-  const { householdId } = context;
   const { calendar } = planning;
   const doerIds = doers.map(({ id }) => id);
   const theirs = assigned !== undefined && doerIds.includes(assigned.member);

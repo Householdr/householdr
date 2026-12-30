@@ -205,6 +205,9 @@ function headed(cells: readonly string[]): Places | undefined {
   return other < 0 ? undefined : { ...places, name: other };
 }
 
+/** From how many minutes a column of nothing less is taken for times of day, such as "19u". */
+const timesOfDay = 6 * 60;
+
 /**
  * The columns of `rows` without a header: the name first, and the first others in which everything can
  * be read as how often or as minutes.
@@ -215,8 +218,11 @@ function guessed(rows: readonly string[][]): Places {
   for (let i = 1; i < Math.min(width, mostColumns); i++) {
     const cells = rows.map((row) => plain(row[i] ?? '')).filter((cell) => cell !== '');
     if (cells.length === 0) continue;
-    if (cells.every((cell) => minutesOf(cell) !== undefined)) places.minutes ??= i;
-    else if (cells.every((cell) => repeatOf(cell) !== undefined)) places.repeat ??= i;
+    const minutes = cells.map((cell) => minutesOf(cell));
+    if (minutes.every((each) => each !== undefined)) {
+      if (minutes.some((each) => each < timesOfDay)) places.minutes ??= i;
+    }
+    if (cells.every((cell) => repeatOf(cell) !== undefined)) places.repeat ??= i;
   }
   return places;
 }

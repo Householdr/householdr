@@ -7,7 +7,7 @@ import notePencil from '#lib/icons/note-pencil.js';
 import pushPin from '#lib/icons/push-pin.js';
 import { minutesText } from '#lib/intl.js';
 import { m } from '#lib/paraglide/messages.js';
-import { matches } from '#lib/search.js';
+import { searchFor } from '#lib/search.js';
 import { groupByArea } from '#lib/task-areas.js';
 import type { TaskGroup, TaskRow } from '#lib/task-rows.js';
 import type { ScheduleData } from '#lib/task-schedule.js';
@@ -100,9 +100,10 @@ export function useTaskList(data: () => TaskListData, household: () => string) {
   const sent = $derived(data().search);
   // As typed, until another search is in the address.
   let search = $derived(sent ?? '');
+  const isFound = $derived(searchFor(search));
   const found = $derived(
     [...groups, ...oneOffs].flatMap(({ name = '', rows }) =>
-      rows.filter((task) => matches(search, [task.name, name])).map(({ id }) => id),
+      rows.filter((task) => isFound([task.name, name])).map(({ id }) => id),
     ),
   );
 

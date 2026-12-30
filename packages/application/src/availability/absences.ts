@@ -21,6 +21,7 @@ import {
 } from '@householdr/domain';
 import { and, asc, eq, gt, gte, isNull, or } from 'drizzle-orm';
 import * as v from 'valibot';
+import { holdHousehold } from '../households/actor';
 import { changeLog } from '../households/change-log';
 import { isCurrentMember } from '../households/former-members';
 import type { HouseholdContext } from '../households/membership';
@@ -118,10 +119,11 @@ export async function addAbsence(
   const target = v.safeParse(whose, input);
   if (!target.success) return { ok: false, error: 'not-found' };
   return inHousehold(context.db, context.householdId, async (tx): Promise<AddAbsenceResult> => {
-    const log = await changeLog(tx, context);
+    const held = await holdHousehold(tx, context);
+    const log = changeLog(tx, context, held);
     const member = await memberOf(tx, target.output.member);
     if (!member) return { ok: false, error: 'not-found' };
-    if (!can(context.member, { action: 'availability.manage', member })) {
+    if (!can(held.actor, { action: 'availability.manage', member })) {
       return { ok: false, error: 'not-allowed' };
     }
     const { firstDay, lastDay } = v.parse(days, input);
@@ -166,7 +168,8 @@ export async function removeAbsence(
   if (!parsed.success) return { ok: false, error: 'not-found' };
   const absenceId = parsed.output.absence;
   return inHousehold(context.db, context.householdId, async (tx): Promise<RemoveAbsenceResult> => {
-    const log = await changeLog(tx, context);
+    const held = await holdHousehold(tx, context);
+    const log = changeLog(tx, context, held);
     const [found] = await tx
       .select({
         memberId: absences.memberId,
@@ -177,7 +180,7 @@ export async function removeAbsence(
       .where(and(eq(absences.id, absenceId), notOver(await today(tx, context))));
     const member = found && (await memberOf(tx, found.memberId));
     if (!member) return { ok: false, error: 'not-found' };
-    if (!can(context.member, { action: 'availability.manage', member })) {
+    if (!can(held.actor, { action: 'availability.manage', member })) {
       return { ok: false, error: 'not-allowed' };
     }
     const removed = await tx
@@ -374,12 +377,10 @@ export async function addAwayPeriod(
   context: HouseholdContext,
   input: unknown,
 ): Promise<AddAwayPeriodResult> {
-  if (!can(context.member, { action: 'household.away' })) {
-    return { ok: false, error: 'not-allowed' };
-  }
   return inHousehold(context.db, context.householdId, async (tx): Promise<AddAwayPeriodResult> => {
     // As settling locks it, so that a week never settles without it.
-    await planningOf(tx, { lock: true });
+    const { actor } = await holdHousehold(tx, context);
+    if (!can(actor, { action: 'household.away' })) return { ok: false, error: 'not-allowed' };
     const { firstDay, lastDay } = v.parse(days, input);
     const ends = unplannableEnds({ from: firstDay, to: lastDay }, await today(tx, context));
     // With no end refused, both are days; the last two checks only tell TypeScript so.
@@ -416,14 +417,14 @@ export async function removeAwayPeriod(
   context: HouseholdContext,
   input: unknown,
 ): Promise<RemoveAwayPeriodResult> {
-  if (!can(context.member, { action: 'household.away' })) {
-    return { ok: false, error: 'not-allowed' };
-  }
   const parsed = v.safeParse(v.object({ period: id }), input);
   if (!parsed.success) return { ok: false, error: 'not-found' };
   return inHousehold(context.db, context.householdId, async (tx) => {
     // As settling locks it, so that a week never settles with it still there.
-    await planningOf(tx, { lock: true });
+    const { actor } = await holdHousehold(tx, context);
+    if (!can(actor, { action: 'household.away' })) {
+      return { ok: false as const, error: 'not-allowed' as const };
+    }
     const date = await today(tx, context);
     const removed = await tx
       .delete(awayPeriods)

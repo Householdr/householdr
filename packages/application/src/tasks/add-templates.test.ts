@@ -13,7 +13,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHousehold } from '../households/create-household';
 import { membership } from '../households/membership';
 import { planningOf } from '../plans/planning';
-import { areaNamesByLanguage as areaNames, settableClock, lockWaits } from '../testing';
+import { areaNamesByLanguage as areaNames, settableClock, lockWaits, whileThey } from '../testing';
 import { addTemplates } from './add-templates';
 import { addArea, renameArea } from './areas';
 import { editTask } from './edit-task';
@@ -451,14 +451,14 @@ describe('addTemplates (ADR-0007 §6)', () => {
   it('is for heads with two factors only (ADR-0001 §2, ADR-0010 §3)', async () => {
     const head = await founded();
     const input = { templates: [{ template: 'mop' }], areaNames: head.areaNames };
-    for (const member of [
-      { ...head.member, twoFactor: false },
-      { ...head.member, role: 'adult' as const },
-      { ...head.member, role: 'child' as const },
+    for (const are of [
+      { twoFactor: false },
+      { role: 'adult' },
+      { role: 'child' },
       // A profile without an account never acts for itself (ADR-0018 §4).
-      { ...head.member, hasAccount: false },
-    ]) {
-      expect(await addTemplates({ ...head, member }, input)).toEqual({
+      { hasAccount: false },
+    ] as const) {
+      expect(await whileThey(head, are, (someone) => addTemplates(someone, input))).toEqual({
         ok: false,
         error: 'not-allowed',
       });

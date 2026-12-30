@@ -9,10 +9,10 @@ import {
 import { can } from '@householdr/domain';
 import { eq } from 'drizzle-orm';
 import * as v from 'valibot';
+import { holdHousehold } from '../households/actor';
 import type { HouseholdContext } from '../households/context';
 import { backInPlans } from '../plans/back-in-plans';
 import { planNextTime } from '../plans/next-time';
-import { planningOf } from '../plans/planning';
 import { replanOneOff } from '../tasks/place-one-off';
 import { readOneOff } from '../tasks/stored-one-off';
 import { creditedMembers, inPlanWeek, thisPlanWeek } from './completion-week';
@@ -48,11 +48,10 @@ export async function undoCompletion(
 ): Promise<UndoCompletionResult> {
   const parsed = v.safeParse(undoInput, input);
   if (!parsed.success) return { ok: false, error: 'invalid' };
-  const actor = context.member;
   const { householdId } = context;
   return inHousehold(context.db, householdId, async (tx): Promise<UndoCompletionResult> => {
     // As settling locks it, so that a week never settles with what is being undone.
-    const planning = await planningOf(tx, { lock: true });
+    const { planning, actor } = await holdHousehold(tx, context);
     const [found] = await tx
       .select({ occurrenceId: completions.occurrenceId })
       .from(completions)
