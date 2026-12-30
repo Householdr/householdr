@@ -260,7 +260,7 @@ for (const newer of [false, true]) {
 
     if (newer) {
       // As after a release: the newer one waits until no page uses the one before it, which still runs.
-      // This page does only once it is opened after that one was ready: the first may have been sooner.
+      // A page only uses a worker that was ready before it opened, so this one is opened again.
       await page.reload();
       await expect
         .poll(() => page.evaluate(() => navigator.serviceWorker.controller?.state))
