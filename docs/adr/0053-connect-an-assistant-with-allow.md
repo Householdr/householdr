@@ -92,6 +92,8 @@ The assistant opens our page. Whoever isn't signed in signs in first, and comes 
 >
 > ☐ ChatGPT may also mark my tasks as done and undo that
 >
+> Without this, ChatGPT can only read them. With this, it also sees which ones you've done.
+>
 > **What you agree to**
 >
 > OpenAI, the American company behind ChatGPT, can read these tasks and may store them. Your data can go to
@@ -216,6 +218,14 @@ review of its own before the flag goes on. The 30 seconds of §4 are the one pla
 - An assistant that finds out by itself how to connect may now choose "Allow" where it took a key. Before the
   flag goes on, ChatGPT, Claude and Mistral's assistant are each tried for real, on a test site that they can
   reach.
+- **To try with ChatGPT and Claude, before the flag goes on:**
+  - with two accounts: the assistant ties the answer to whoever started it. An assistant that doesn't is not
+    switched on;
+  - our page in a small window of its own, and in the assistant's app on a phone;
+  - more than an hour of use, with two conversations at once;
+  - the assistant's return page loaded twice;
+  - "Don't allow", and ending a connection and allowing it again;
+  - an access key that was already in use there still works.
 - Pull requests:
 
   | | What | Size |
