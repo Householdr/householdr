@@ -45,17 +45,17 @@ type FiguresResult =
   | ({ ok: true } & FiguresReport)
   /** Not every household can switch it off yet (ADR-0052 §7). */
   | { ok: false; error: 'not-released' }
-  /** The operator didn't say since when people know (§5), or not with a date. */
+  /** The operator didn't say when the privacy text takes effect (§5), or not with a date. */
   | { ok: false; error: 'no-day' }
-  /** The last finished month began before people knew. */
+  /** The last finished month didn't begin after that day. */
   | { ok: false; error: 'too-early' }
   /** A household couldn't be read, so there is no report: the kind of error, never which one (§4). */
   | { ok: false; error: 'failed'; kind: string };
 
 /**
  * The operator's figures over all households, for the last finished calendar month in UTC (ADR-0052
- * §3): only what enough households are behind, rounded (§4). `since` is the day on which the privacy
- * policy and What's new said so: nothing from before the day after it counts (§5). It reads one
+ * §3): only what enough households are behind, rounded (§4). `since` is the day the privacy text about
+ * them takes effect: nothing from before the day after it counts (§5). It reads one
  * household at a time, keeps what it read in memory only, and says nothing about any, also when it
  * fails. The worker logs that a report was made and for which month, before it is shown.
  */
@@ -64,11 +64,11 @@ export async function operatorFigures(
   { since }: { since: string | undefined },
 ): Promise<FiguresResult> {
   if (!flags.isOn('operator-figures')) return { ok: false, error: 'not-released' };
-  const known = v.safeParse(v.pipe(v.string(), v.isoDate(), v.transform(dateOf)), since);
-  if (!known.success || known.output === null) return { ok: false, error: 'no-day' };
+  const inEffect = v.safeParse(v.pipe(v.string(), v.isoDate(), v.transform(dateOf)), since);
+  if (!inEffect.success || inEffect.output === null) return { ok: false, error: 'no-day' };
   const end = nextMonth(clock.now()).subtract({ months: 1 });
-  const period: Period = { start: end.subtract({ months: 1 }), end, known: known.output };
-  if (Temporal.PlainDate.compare(period.start, period.known) <= 0) {
+  const period: Period = { start: end.subtract({ months: 1 }), end, inEffect: inEffect.output };
+  if (Temporal.PlainDate.compare(period.start, period.inEffect) <= 0) {
     return { ok: false, error: 'too-early' };
   }
   const counted: HouseholdFigures[] = [];
@@ -108,11 +108,11 @@ function dateOf(text: string): Temporal.PlainDate | null {
   }
 }
 
-/** The month that counts, up to `end`, and the day by which people `known` about the figures. */
+/** The month that counts, up to `end`, and the day the privacy text is `inEffect`. */
 interface Period {
   start: Temporal.PlainDate;
   end: Temporal.PlainDate;
-  known: Temporal.PlainDate;
+  inEffect: Temporal.PlainDate;
 }
 
 /** What counts of household `id`, or undefined if it isn't counted (ADR-0052 §3, §5). */
@@ -140,9 +140,9 @@ async function householdFigures(
     );
   // It may have closed or been paused since it was listed.
   if (!household?.firstPlanWeek || (await householdPaused(tx, id))) return undefined;
-  // The first day a plan week can begin on to count: after people knew, and once it counts again.
-  const told = period.known.add({ days: 1 }).toString();
-  const counts = household.from && household.from > told ? household.from : told;
+  // The first day a plan week can begin on to count: after the privacy text took effect, and once it counts again.
+  const earliest = period.inEffect.add({ days: 1 }).toString();
+  const counts = household.from && household.from > earliest ? household.from : earliest;
   const weeks = await tx
     .select({ id: plans.id })
     .from(plans)

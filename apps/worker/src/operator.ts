@@ -51,7 +51,8 @@ const usage = `Usage:
 <account> is --account <id> or --email <address>, one of the two.
 Without --confirm, suspend, close, leave, delete, delete-profile, take-over, sign-out-everyone,
 figures-out and figures-in only show what they would do. take-over alone shows what waits for you to
-check with a child. figures is over all households, for the last finished month.`;
+check with a child. figures is over all households, for the last finished month. It needs FIGURES_SINCE,
+the day the privacy text about it takes effect, and only reports on months that began after it.`;
 
 /** What a command prints, and whether it did what was asked. */
 interface Answer {
@@ -70,7 +71,7 @@ interface OperatorContext {
   clock: Clock;
   origin: string;
   queue: JobQueue;
-  /** The day by which people knew about the figures, as the operator set it (ADR-0052 §5). */
+  /** The day the privacy text about the figures takes effect, as the operator set it (ADR-0052 §5). */
   figuresSince?: string | undefined;
   /** The flags' defaults, as this program doesn't wait for a flag server; a test's own instead. */
   flags?: Flags;

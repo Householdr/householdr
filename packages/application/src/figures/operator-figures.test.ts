@@ -369,7 +369,7 @@ describe('when there is no report', () => {
     });
   });
 
-  it('is without the day people knew, or about a month that began by then (§5)', async () => {
+  it('is without the day the privacy text takes effect, or about a month that began by then (§5)', async () => {
     for (const since of ['', 'September', '2026-02-30']) {
       expect(await report({ since })).toEqual({ ok: false, error: 'no-day' });
     }
@@ -382,7 +382,7 @@ describe('when there is no report', () => {
     await madeJobs();
   });
 
-  it('leaves out plan weeks that began before people knew', async () => {
+  it('leaves out plan weeks that began before the privacy text took effect', async () => {
     await makeAll(10, {
       // Its first week, whose work was all done, becomes one from 28 September, without the
       // messages that name it by its days.

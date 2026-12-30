@@ -495,7 +495,7 @@ describe('the operator’s commands', () => {
 });
 
 describe('the operator’s figures (ADR-0052)', () => {
-  /** `line` in a later month, with the setting released and people told in September. */
+  /** `line` in a later month, with the setting released and the privacy text in effect since September. */
   const made = (line: string, more = {}) =>
     operate(
       {
