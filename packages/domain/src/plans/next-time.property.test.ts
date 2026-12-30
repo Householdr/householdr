@@ -124,7 +124,6 @@ describe('nextTime, whatever is marked done and taken back', () => {
           other,
         );
         fc.pre(a !== undefined && b !== undefined);
-        if (a === undefined || b === undefined) return;
         first.takeBack(a);
         first.takeBack(b);
         second.takeBack(b);
