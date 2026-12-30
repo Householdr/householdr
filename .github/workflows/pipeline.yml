@@ -84,26 +84,12 @@ jobs:
           compression-level: 0
           if-no-files-found: error
 
+  # Every check but the tests, which run beside it (ADR-0009 §5, clarification).
   verify:
     name: 🔎 Verify
     needs: bundle
     runs-on: ubuntu-24.04
-    # The job runs 7 to 10 minutes, depending on the runner (ADR-0009 §4).
     timeout-minutes: 15
-    # A throwaway PostgreSQL on the current major for the database tests (TEST-11). It lives only as
-    # long as this job and is reachable only from it, so it needs no password.
-    services:
-      postgres:
-        image: postgres:18@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579 # 18
-        env:
-          POSTGRES_HOST_AUTH_METHOD: trust
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready --username postgres"
-          --health-interval 2s
-          --health-timeout 5s
-          --health-retries 15
     steps:
       # Full history, so the secret scan can read every commit of the pull request.
       - name: '📂 Source: Checkout'
@@ -142,23 +128,6 @@ jobs:
         if: ${{ !cancelled() }}
         run: pnpm typecheck
 
-      - name: '🧪 Test: Unit'
-        id: unit
-        if: ${{ !cancelled() }}
-        env:
-          TEST_DATABASE_URL: postgres://postgres@localhost:5432/postgres
-        run: >-
-          pnpm test --reporter=default --reporter=github-actions --reporter=junit
-          --outputFile.junit=test-results/unit.xml
-
-      # The results in the run summary, also when tests fail (ADR-0009 §9).
-      - name: '🧪 Test: Report'
-        if: ${{ !cancelled() && steps.unit.outcome != 'skipped' }}
-        uses: ./.github/actions/test-report
-        with:
-          path: test-results/unit.xml
-          title: Unit tests
-
       - name: '🧹 Lint: Flag expiry'
         if: ${{ !cancelled() }}
         run: pnpm flags:check
@@ -184,6 +153,61 @@ jobs:
           echo "${SHA256}  ${archive}" | sha256sum --check --strict
           tar -xzf "$archive" -C "$RUNNER_TEMP" gitleaks
           "$RUNNER_TEMP/gitleaks" git --no-banner --redact --log-opts="${BASE_SHA}..${HEAD_SHA}" .
+
+  # The unit, database and API tests (ADR-0009 §5, clarification).
+  unit:
+    name: '🧪 Test: Unit'
+    needs: bundle
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    # A throwaway PostgreSQL on the current major for the database tests (TEST-11). It lives only as
+    # long as this job and is reachable only from it, so it needs no password.
+    services:
+      postgres:
+        image: postgres:18@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579 # 18
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready --username postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
+    steps:
+      - name: '📂 Source: Checkout'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: '📦 Dependencies: Setup'
+        uses: ./.github/actions/setup-node-pnpm
+        with:
+          cache: 'false'
+
+      - name: '🗃️ Artifact: Restore'
+        uses: ./.github/actions/restore-build
+
+      # The test build left its messages compiled with the pseudo-locale; the unit tests are about the
+      # languages people get.
+      - name: '🛠️ Bundle: Messages'
+        run: pnpm --filter @householdr/web prepare
+
+      - name: '🧪 Test: Unit'
+        id: unit
+        env:
+          TEST_DATABASE_URL: postgres://postgres@localhost:5432/postgres
+        run: >-
+          pnpm test --reporter=default --reporter=github-actions --reporter=junit
+          --outputFile.junit=test-results/unit.xml
+
+      # The results in the run summary, also when tests fail (ADR-0009 §9).
+      - name: '🧪 Test: Report'
+        if: ${{ !cancelled() && steps.unit.outcome != 'skipped' }}
+        uses: ./.github/actions/test-report
+        with:
+          path: test-results/unit.xml
+          title: Unit tests
 
   # End-to-end and accessibility tests in Chromium, against the built app (ADR-0009 §4, §5): four jobs
   # for each Playwright project, each with a quarter of the tests, by whole files, side by side
@@ -286,13 +310,13 @@ jobs:
           URL: ${{ steps.report.outputs.artifact-url }}
         run: echo "End-to-end tests (${{ matrix.project }}, ${{ matrix.part }}) failed, see the [Playwright report]($URL)." >> "$GITHUB_STEP_SUMMARY"
 
-  # One image per service, from the artifact Verify and E2E passed, for releases only (ADR-0008 §13,
-  # ADR-0009 §5, §6). Docker builds nothing: the Dockerfile only copies the build output. The images
-  # are scanned, then handed on as an artifact, `<repository>-<service>:<sha>`, for the caller to push:
-  # this job may not write packages (§8).
+  # One image per service, from the artifact Verify and the tests passed, for releases only
+  # (ADR-0008 §13, ADR-0009 §5, §6). Docker builds nothing: the Dockerfile only copies the build
+  # output. The images are scanned, then handed on as an artifact, `<repository>-<service>:<sha>`, for
+  # the caller to push: this job may not write packages (§8).
   container:
     name: 🐳 Container
-    needs: [bundle, verify, e2e]
+    needs: [bundle, verify, unit, e2e]
     if: inputs.images
     runs-on: ubuntu-24.04
     timeout-minutes: 10
