@@ -104,7 +104,7 @@ for (const javaScriptEnabled of [true, false]) {
       // A wrong password connects nothing, and the box stays as it was.
       await box.check();
       await page.getByLabel('Your current password').fill('not this one');
-      await page.getByRole('button', { name: 'Allow', exact: true }).click();
+      await page.getByRole('button', { name: 'I agree, allow' }).click();
       await expect(page.getByRole('region', { name: 'ChatGPT isn’t connected' })).toBeVisible();
       await expect(box).toBeChecked();
       expect(visits).toEqual([]);
@@ -112,7 +112,7 @@ for (const javaScriptEnabled of [true, false]) {
 
       await page.getByLabel('Your current password').fill(account.password);
       const sent = page.waitForRequest((request) => request.url().startsWith(returnTo));
-      await page.getByRole('button', { name: 'Allow', exact: true }).click();
+      await page.getByRole('button', { name: 'I agree, allow' }).click();
       const request = await sent;
       if (javaScriptEnabled) await arrived(page);
       else {
@@ -187,7 +187,7 @@ test('someone allows it with a passkey and the keyboard only', async ({
     throw new Error(`The keyboard doesn’t reach ${name}.`);
   };
   await expect(page.getByRole('button', { name: 'Use a passkey instead' })).toBeVisible();
-  await tabTo('Allow');
+  await tabTo('I agree, allow');
   await tabTo('Use a passkey instead');
   await page.keyboard.press('Enter');
   await arrived(page);

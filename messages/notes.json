@@ -9299,7 +9299,7 @@
     "needsReview": ["nl"]
   },
   "allow.submit": {
-    "note": "Button that lets the assistant see the tasks.",
+    "note": "The one filled button: whoever presses it agrees to the text above it, and connects the assistant.",
     "needsReview": ["nl"]
   },
   "allow.cancel": {
