@@ -262,7 +262,7 @@ describe('the weekly summary (ADR-0014 §2, clarification)', () => {
     await plan(h);
     goTo(h, '2026-10-09T07:30');
     const tasks = (await morning(context, h.alex))?.summaries[0]?.tasks;
-    expect(tasks).toContainEqual({ task: { name: 'Laundry' }, day: day('2026-10-15') });
+    expect(tasks).toContainEqual({ task: { name: 'Laundry' }, dueFrom: day('2026-10-15') });
     expect(tasks).toContainEqual({ task: { name: 'Dust' }, day: null });
   });
 

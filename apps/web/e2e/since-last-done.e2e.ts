@@ -43,7 +43,7 @@ test('a chore that is done is due again in the plans already made', async ({
     const today = thisWeek.getByRole('list', { name: 'Today' });
     await expect(today.getByRole('checkbox')).toHaveCount(1);
     const later = thisWeek.getByRole('list', { name: 'Later this week' });
-    const from = `From ${tomorrow.toLocaleString('en-BE', { weekday: 'long' })} on`;
+    const from = `Due from ${tomorrow.toLocaleString('en-BE', { weekday: 'long' })}`;
     await expect(later.getByRole('listitem')).toContainText(from);
     await expect(later.getByRole('checkbox')).toBeEnabled();
     await expectAccessible(page, 'the next time, later this week');

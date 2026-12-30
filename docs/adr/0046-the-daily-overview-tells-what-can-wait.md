@@ -39,6 +39,10 @@ to do it by.** For example "2 for you today, 3 to do by Sunday".
 - A task that comes **several times a week** still counts on its own day only
   ([ADR-0038](0038-tasks-that-come-several-times-a-week.md) §3).
 
+> **Clarification (2026-12-30):** a task counted from when it was last done is among what can wait from
+> the day it is due, not before, though it can be done ahead
+> ([ADR-0004](0004-recurrence-schedules.md) §8, clarification of the same day).
+
 The list, the push and the line in the morning e-mail say the same. All else about the overview stays as
 [ADR-0014](0014-notifications-and-reminders.md) §2 has it: when it comes, that the push and the e-mail
 count again as they go out, days away, "I can't today", quiet hours, and that it names no tasks.

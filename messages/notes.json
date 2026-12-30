@@ -3306,6 +3306,10 @@
     "note": "A line of that list: a task without set times that belongs to a day, such as one that comes several times that week (ADR-0038), and that day. {task} is the task's name, as the household wrote it; {day} is a day, such as “Tuesday, 13 October”.",
     "needsReview": ["nl"]
   },
+  "email.summary.due-from": {
+    "note": "A line of that list: a task counted from when it was last done, and the day of that week from which it is due, as plan.due-from says on the plan. {task} is the task's name; {day} is a day, such as “Tuesday, 13 October”.",
+    "needsReview": ["nl"]
+  },
   "email.summary.any-day": {
     "note": "A line of that list: a task that can be done any day of that week, as plan.any-day-this-week says on the plan. {task} is the task's name.",
     "needsReview": ["nl"]

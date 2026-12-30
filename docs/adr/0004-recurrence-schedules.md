@@ -232,7 +232,7 @@ time it was done, not on the first Monday of the month. These tasks use a second
 > it was due.
 
 > **Clarification (2026-12-30):** in the week it is due, such a task is shown **from the day it is
-> due**. Until then the plan has it under "Later this week" and says from which day it is, and the daily
+> due**. Until then the plan has it under "Later this week" and says from which day it is due, and the daily
 > overview doesn't count it as one that can wait. From that day on it is for any day until the week ends.
 > Elsewhere it has the days from its due day on: in someone's calendar
 > ([ADR-0041](0041-your-own-tasks-in-your-calendar.md)), in their own tools
