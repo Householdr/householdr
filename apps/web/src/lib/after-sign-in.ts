@@ -28,10 +28,10 @@ const nextOf = (url: Address): Named | ResolvedPathname | null => {
 };
 
 /**
- * Where signing in leads: back to the invitation it came from (ADR-0010 §5), or to the device whose
- * link was opened (§4), or to what an assistant asked (ADR-0053 §3), or to the page of a household or the account they wanted (§2, clarification),
- * or else to the account's households (ADR-0005 §1). Only these, so no address can send anyone
- * elsewhere.
+ * Where signing in leads: back to the invitation it came from (ADR-0010 §5), to the device whose
+ * link was opened (§4), to what an assistant asked (ADR-0053 §3), or to the page of a household or the
+ * account they wanted (§2, clarification), or else to the account's households (ADR-0005 §1). Only
+ * these, so no address can send anyone elsewhere.
  */
 export const afterSignIn = (url: Address): ResolvedPathname => {
   const next = nextOf(url);

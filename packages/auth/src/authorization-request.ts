@@ -25,8 +25,13 @@ type AuthorizationRequestResult =
 /** A SHA-256 hash in base64url, which is what `S256` makes of the proof. */
 const challengeForm = /^[\w-]{43}$/;
 
-/** More than an assistant's own state takes, which the cookie of a sign-in has to hold too (§3). */
-const longestState = 1024;
+/**
+ * The longest state we take, as an address writes it: in there, an "é" is six characters. More than an
+ * assistant's own takes, and the cookie of a sign-in (§3) still fits in the 4 kB that browsers keep.
+ */
+const longestState = 2048;
+
+const lengthInAddress = (state: string) => new URLSearchParams({ state }).toString().length;
 
 /** The value of a field that was sent once; null without it, or if it was sent more often. */
 export const single = (fields: URLSearchParams, name: string) => {
@@ -88,7 +93,7 @@ export function readAuthorizationRequest(
   if (challenge === null || !challengeForm.test(challenge) || !proven) {
     return refused('invalid_request');
   }
-  if ((state?.length ?? 0) > longestState) return refused('invalid_request');
+  if (state !== null && lengthInAddress(state) > longestState) return refused('invalid_request');
   const resource = single(fields, 'resource');
   if (resource !== null && resource !== connectionResource(origin))
     return refused('invalid_target');
