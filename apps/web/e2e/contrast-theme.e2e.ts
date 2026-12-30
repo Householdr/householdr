@@ -17,17 +17,18 @@ test('shows which control has the focus in a contrast theme', async ({
   await page.goto(`/households/${id}/availability`);
   await page.emulateMedia({ forcedColors: 'active' });
   const you = page.getByRole('region', { name: 'Robin (you)' });
-  for (const control of [
-    you.getByLabel('Until the end of'),
-    you.getByRole('button', { name: 'I can’t' }),
-    you.getByLabel('First day'),
-  ]) {
+  for (const [control, width] of [
+    // A select always has an outline as its ring.
+    [you.getByLabel('Until the end of'), '3px'],
+    [you.getByRole('button', { name: 'I can’t' }), '2px'],
+    [you.getByLabel('First day'), '2px'],
+  ] as const) {
     // Only then, or it wouldn't show where the focus is.
     await expect(control).toHaveCSS('outline-style', 'none');
     // By the keyboard, as only that shows it on a button.
     await control.press('Shift');
     await expect(control).toBeFocused();
     await expect(control).toHaveCSS('outline-style', 'solid');
-    await expect(control).toHaveCSS('outline-width', '2px');
+    await expect(control).toHaveCSS('outline-width', width);
   }
 });
