@@ -92,11 +92,19 @@ The assistant opens our page. Whoever isn't signed in signs in first, and comes 
 >
 > ☐ ChatGPT may also mark my tasks as done and undo that
 >
-> **What you agree to**: *the text about OpenAI, in the United States*
+> **What you agree to**
+>
+> OpenAI, the American company behind ChatGPT, can read these tasks and may store them. Your data can go to
+> the United States and may be less well protected there than in Europe. We have no contract with OpenAI.
+>
+> *What it may do with them, and that it can get things wrong*
+>
+> The connection works for a year at most. You can end it at any time on your security page. End it in
+> ChatGPT too, as ending it there may not reach us. What OpenAI already has can stay there.
 >
 > *Confirm it's you: your password, or a passkey*
 >
-> **Allow** · **Use a passkey instead** · **Don't allow**
+> **I agree, allow** · **Use a passkey instead** · **Don't allow**
 
 - It says which address you go back to, how long the connection works and where to end it. It has the same
   text about the company, storing and mistakes as the page for a key (ADR-0025 §3). Whoever allows it,
