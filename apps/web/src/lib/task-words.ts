@@ -155,11 +155,18 @@ export function edgeDayWords(dayOffset: number) {
   return m['tasks.days-after']({ count: dayOffset });
 }
 
-/** A fixed window in words: “from the day before at 18:00 to the day itself at 07:00”. */
+/** A fixed window in words: “From the day before at 18:00 to the day itself at 07:00”. */
 export function windowWords(window: {
   from: { dayOffset: number; time: string };
   to: { dayOffset: number; time: string };
 }) {
+  if (window.from.dayOffset === window.to.dayOffset) {
+    const { dayOffset, time: from } = window.from;
+    const words = { day: edgeDayWords(dayOffset), from, to: window.to.time };
+    return Math.abs(dayOffset) > 1
+      ? m['tasks.window-words-days-off'](words)
+      : m['tasks.window-words-one-day'](words);
+  }
   return m['tasks.window-words']({
     from: edgeDayWords(window.from.dayOffset),
     fromTime: window.from.time,

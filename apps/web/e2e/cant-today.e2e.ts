@@ -101,12 +101,19 @@ test('another adult sees until which day, and can’t change it', async ({
   account,
   browser,
 }, testInfo) => {
+  // A head may say it for Kim, who has no account, once they have a second factor.
+  await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   const alex = { email: `${testInfo.testId}-alex@example.org`, password: account.password };
   await accounts.add(alex);
   await accounts.addMember(alex.email, id, 'Alex');
+  await accounts.addProfile(id, 'Kim');
   await signIn(page, account, `/households/${id}`);
   await page.goto(`/households/${id}/availability`);
+  // Whoever says it for someone without an account reads about them, not about themselves.
+  const kim = page.getByRole('region', { name: 'Kim' });
+  await expect(kim).toContainText('Kim won’t fall behind for that time.');
+  await expect(kim).not.toContainText('You won’t');
   await page
     .getByRole('region', { name: 'Robin (you)' })
     .getByRole('button', { name: 'I can’t' })

@@ -48,6 +48,8 @@ export const load = (async ({ locals, url }) => {
     })),
     mayAddOneOffs: result.mayAddOneOffs,
     mayChangeTasks: result.mayChangeTasks,
+    // Bringing in a list (ADR-0051 §1).
+    offersList: result.mayChangeTasks && locals.flags['task-list-import'],
     areas: byName(result.areas.map((area) => ({ id: area.id, name: areaNameText(area) }))),
     removed: url.searchParams.get('task') === 'removed',
     added: addedCount(url),

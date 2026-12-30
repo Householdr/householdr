@@ -53,6 +53,7 @@ const on = {
   'calendar-address': false,
   'access-keys': false,
   'choose-language': false,
+  'task-list-import': false,
 };
 let next = 0;
 

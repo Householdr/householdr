@@ -122,7 +122,7 @@
   "security.factor-needed": "Bevestig dat jij het bent om dit te wijzigen.",
   "security.factor-incorrect-code": "De code klopt niet. Vul de nieuwste in die je authenticator-app toont, of een herstelcode die je nog niet hebt gebruikt.",
   "security.factor-passkey-failed": "Bevestigen met een passkey is niet gelukt. Probeer het opnieuw.",
-  "security.remove-passkey-heading": "De passkey op {device} verwijderen",
+  "security.remove-passkey-heading": "De passkey verwijderen: {device}",
   "security.confirm-intro-member": "Een lid uit een huishouden verwijderen kan alleen als je in de laatste 10 minuten bent ingelogd. Bevestig hier dat jij het bent en ga dan terug om het lid te verwijderen.",
   "security.confirm-intro-profile": "Het profiel van een lid verwijderen kan alleen als je in de laatste 10 minuten bent ingelogd. Bevestig hier dat jij het bent en ga dan terug om het te verwijderen.",
   "security.confirm-intro-export": "Een kopie van je gegevens aanvragen en downloaden kan alleen als je in de laatste 10 minuten bent ingelogd. Bevestig hier dat jij het bent en ga dan terug naar je account.",
@@ -172,7 +172,7 @@
   "security.factor-last-code": "Dit is je laatste herstelcode. Maak er eerst nieuwe herstelcodes mee.",
   "security.turn-off": "Tweestapsverificatie uitzetten",
   "email.password-reset.subject": "Kies een nieuw wachtwoord voor Householdr",
-  "email.password-reset.request": "Iemand vroeg om het wachtwoord van je Householdr-account opnieuw in te stellen. Ben je je passkey kwijt, dan voeg je met dezelfde link een nieuwe toe. Heeft je account een passkey, dan heb je ook een van je herstelcodes nodig, of een code uit je authenticator-app.",
+  "email.password-reset.request": "Iemand vroeg om het wachtwoord van je Householdr-account opnieuw in te stellen. Ben je je passkey kwijt, dan voeg je met dezelfde link een nieuwe toe. Heeft je account tweestapsverificatie of een passkey, dan heb je ook een van je herstelcodes nodig, of een code uit je authenticator-app.",
   "email.password-reset.action": "Een nieuw wachtwoord kiezen",
   "email.password-reset.expiry": "De link werkt één keer, binnen 30 minuten.",
   "email.password-reset.not-you": "Was jij het niet? Negeer deze e-mail dan: je wachtwoord blijft zoals het is.",
@@ -589,7 +589,7 @@
   "comparisons.why": "De app leert welke taken ieder van jullie zwaar vindt, zodat een planning elke taak kan geven aan wie die het minst erg vindt. Niemand anders ziet je antwoorden, ook de hoofden van het huishouden niet.",
   "comparisons.question": "Wat vind jij zwaarder?",
   "comparisons.skip": "Deze overslaan",
-  "comparisons.answered": "Bewaard: jij vindt {harder} zwaarder dan {easier}.",
+  "comparisons.answered": "Bewaard: jij vindt “{harder}” zwaarder dan “{easier}”.",
   "comparisons.not-saved": "Je antwoord is niet bewaard",
   "comparisons.changed": "De taken zijn intussen misschien veranderd. Hier is een nieuwe vraag.",
   "comparisons.none": "Er valt nog niets te vergelijken. Zodra jullie huishouden minstens twee taken heeft, kun je hier zeggen welke je zwaarder vindt.",
@@ -709,6 +709,7 @@
   "availability.usually-away": "Meestal weg in de komende vier weken: {days}.",
   "availability.cant-legend": "Lukt het vandaag niet?",
   "availability.cant-intro": "Komt er iets tussen? Zeg het hier, tot het einde van vandaag of een latere dag deze week. Voor de tijd dat je niet kunt, raak je niet achter. De anderen zien alleen tot welke dag, nooit waarom.",
+  "availability.cant-intro-for": "Komt er iets tussen? Zeg het hier, tot het einde van vandaag of een latere dag deze week. {name} raakt voor die tijd niet achter. De anderen zien alleen tot welke dag, nooit waarom.",
   "availability.cant-last-day": "Tot het einde van",
   "availability.cant-today-option": "Vandaag",
   "availability.i-cant": "Ik kan niet",
@@ -741,6 +742,7 @@
   "plan.by-end-of-today": "Uiterlijk vandaag",
   "plan.from-day": "Van {day}",
   "plan.due-from": "Aan de beurt vanaf {day}",
+  "plan.due-from-inside": "aan de beurt vanaf {day}",
   "plan.all-done": "Alles is gedaan voor deze week.",
   "plan.nothing-for-you": "Niets voor jou deze week.",
   "plan.none": "Er is nog geen planning om te tonen.",
@@ -754,6 +756,8 @@
   "plan.next-draft": "Concept van volgende week",
   "plan.any-day-this-week": "Een dag naar keuze deze week",
   "plan.any-day-next-week": "Een dag naar keuze volgende week",
+  "plan.any-day-this-week-inside": "een dag naar keuze deze week",
+  "plan.any-day-next-week-inside": "een dag naar keuze volgende week",
   "plan.why": "Waarom",
   "plan.nothing": "Niets deze week.",
   "plan.nothing-yet": "Niets deze week. Je doet mee vanaf de volgende planning die gemaakt wordt.",
@@ -1158,6 +1162,7 @@
   "notifications.that-day": "die dag",
   "notifications.end-of-today": "vandaag",
   "notifications.end-of-that-day": "die dag",
+  "notifications.end-of-the-day": "aan het einde van de dag",
   "notifications.daily-overview-today": [
     {
       "declarations": ["input count", "local countPlural = count: plural"],
@@ -1204,7 +1209,7 @@
   "notification-settings.page-title": "Meldingsinstellingen · Householdr",
   "notification-settings.title": "Meldingsinstellingen",
   "notification-settings.intro": "Kies hoe je hoort wat er in je huishoudens gebeurt. Alles staat ook in de meldingen van elk huishouden, wat je ook kiest.",
-  "notification-settings.channels": "Hoe je ze krijgt",
+  "notification-settings.channels": "Hoe ze aankomen",
   "notification-settings.plan-published": "De planning voor de week is gepubliceerd",
   "notification-settings.plan-published-who": "Voor iedereen met taken erin.",
   "notification-settings.reminders": "Herinneringen aan taken op vaste tijden",
@@ -1449,6 +1454,8 @@
   "tasks.days-before": "{count} dagen ervoor",
   "tasks.days-after": "{count} dagen erna",
   "tasks.window-words": "Van {from} om {fromTime} tot {to} om {toTime}",
+  "tasks.window-words-one-day": "Op {day}, van {from} tot {to}",
+  "tasks.window-words-days-off": "{day}, van {from} tot {to}",
   "tasks.invalid-when": "Kies of de taak op elk moment in die week gebeurt of op vaste tijden.",
   "tasks.invalid-window": "Kies wanneer de taak begint en eindigt, binnen 3 dagen van de datum. Het einde moet na het begin komen.",
   "tasks.advanced": "Uitgebreid schema",
@@ -1638,11 +1645,12 @@
   "plan.move-button": "Geven",
   "plan.move-label": "Geven: {task}, {day}",
   "plan.drag": "Met een muis kun je een taak ook bij de puntjes naar de lijst van iemand anders slepen, in plaats van “{move}”.",
-  "plan.moved": "{task} is aan iemand anders gegeven.",
+  "plan.moved": "“{task}” is aan iemand anders gegeven.",
   "plan.unassigned-now": "{task} is nu niet toegewezen.",
   "plan.move-failed": "Aan iemand anders geven is niet gelukt",
   "plan.move-changed": "{task} is veranderd sinds je de planning opende. De planning toont de taak zoals die nu is.",
   "plan.not-movable": "{task} kan niet meer aan iemand anders gegeven worden: de taak is gedaan, of de week is voorbij.",
+  "plan.already-theirs": "Er is niets veranderd: wie je koos, had “{task}” al.",
   "plan.move-check": "Kijk eerst na wie het doet",
   "plan.move-excluded": "{task} is zo ingesteld dat die nooit naar {name} gaat.",
   "plan.move-too-young": "{name} is jonger dan de minimumleeftijd van {task}.",
@@ -3200,6 +3208,100 @@
       "match": {
         "countPlural=one": "{count} huishouden",
         "countPlural=other": "{count} huishoudens"
+      }
+    }
+  ],
+  "task-list.page-title": "Een lijst overnemen · {household} · Householdr",
+  "task-list.title": "Een lijst overnemen",
+  "task-list.intro": "Staan je taken in een andere app, een rekenblad of een notitie? Plak ze hier, één per regel, of kies een bestand. Je kijkt ze na voordat er iets wordt toegevoegd.",
+  "task-list.columns": "Alleen namen volstaat. Met kolommen zet je boven elke kolom een woord: taak, hoe vaak, minuten, categorie. Bijvoorbeeld:",
+  "task-list.example": "Taak; Hoe vaak; Minuten; Categorie\nStofzuigen; elke week; 20; Woonkamer\nOven schoonmaken; om de 10 weken; 45; Keuken",
+  "task-list.list": "Je lijst",
+  "task-list.file": "Of kies een bestand",
+  "task-list.file-hint": "Een .csv- of .txt-bestand tot 100 KB. Uit Excel of een ander rekenblad kun je ook de cellen kopiëren en hierboven plakken.",
+  "task-list.file-instead": "Een bestand komt in de plaats van wat in het veld hierboven staat.",
+  "task-list.read": "Lijst nakijken",
+  "task-list.read-again": "Lijst opnieuw nakijken",
+  "task-list.not-read": "De lijst is niet gelezen",
+  "task-list.empty": "Plak een lijst met minstens één taak, of kies een bestand.",
+  "task-list.too-large": "Deze lijst is te groot. Ze mag hoogstens 100 KB zijn.",
+  "task-list.too-many": "Deze lijst telt meer dan 100 taken. Neem ze in delen over.",
+  "task-list.unreadable": "Dit is geen tekstbestand. Kopieer in Excel of een ander rekenblad de cellen en plak ze hier, of bewaar het blad als CSV.",
+  "task-list.check-title": "Kijk de taken na",
+  "task-list.nothing-yet": "Er is nog niets toegevoegd.",
+  "task-list.check-intro": "Vink uit wat je niet wilt. Een naam of categorie die niet klopt, wijzig je onderaan in je lijst.",
+  "task-list.filled-in": "Je lijst zegt niet overal hoe vaak en hoe lang. Daar vulden we elke week en 15 minuten in: pas aan wat niet klopt.",
+  "task-list.unclear": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Bij 1 taak moet je iets invullen: we konden niet lezen hoe vaak of hoe lang.",
+        "countPlural=other": "Bij {count} taken moet je iets invullen: we konden niet lezen hoe vaak of hoe lang."
+      }
+    }
+  ],
+  "task-list.left-out": "Deze kolommen gebruiken we niet: {columns}.",
+  "task-list.left-out-count": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Eén kolom zonder een woord erboven dat we kennen, gebruiken we niet.",
+        "countPlural=other": "{count} kolommen zonder een woord erboven dat we kennen, gebruiken we niet."
+      }
+    }
+  ],
+  "task-list.said": "In je lijst staat: “{words}”.",
+  "task-list.area": "Categorie: {area}",
+  "task-list.known-household": "Je hebt al een taak met deze naam.",
+  "task-list.known-list": "Deze naam staat twee keer in je lijst.",
+  "task-list.no-name": "Een regel zonder naam",
+  "task-list.no-name-hint": "Dit kan niet worden toegevoegd. Zet onderaan in je lijst een naam.",
+  "task-list.long-name": "Deze naam is langer dan 100 tekens. Kort de naam in, onderaan in je lijst.",
+  "task-list.long-area": "De naam van de categorie is langer dan 50 tekens. Kort de naam in, onderaan in je lijst.",
+  "task-list.more-cells": "Deze regel heeft meer kolommen dan de eerste regel, dus de inhoud is verschoven. Zet onderaan in je lijst tekst met een komma of puntkomma tussen aanhalingstekens.",
+  "task-list.minutes": "Minuten",
+  "task-list.add": "Aangevinkte taken toevoegen",
+  "task-list.add-failed": "Er is nog niets toegevoegd",
+  "task-list.fields": "Vul dit in, of vink de taak uit:",
+  "task-list.repeat-missing": "{task}: kies hoe vaak",
+  "task-list.minutes-missing": "{task}: vul een geheel aantal minuten in, van 1 tot 1.440",
+  "task-list.known-title": "Sommige van deze taken zijn er al",
+  "task-list.known-since": "Intussen zijn er al taken met sommige van deze namen, dus die hebben we uitgevinkt. Voeg de rest toe, of vink ze weer aan als je ze dubbel wilt.",
+  "task-list.change": "Je lijst wijzigen",
+  "task-list.change-hint": "Kijk je de lijst opnieuw na, dan vervalt wat je in de rijen hierboven hebt gewijzigd.",
+  "task-list.added": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "1 taak is toegevoegd.",
+        "countPlural=other": "{count} taken zijn toegevoegd."
+      }
+    }
+  ],
+  "task-list.added-next": "Toch niet wat je wilde? Zolang deze pagina open is, kun je het hier ongedaan maken. Later verwijder je een taak op de pagina van die taak.",
+  "task-list.see": "Naar de taken",
+  "task-list.undo": "Ongedaan maken",
+  "task-list.undone-before": "Deze taken zijn al verwijderd.",
+  "task-list.undone": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "1 taak is weer verwijderd.",
+        "countPlural=other": "{count} taken zijn weer verwijderd."
+      }
+    }
+  ],
+  "task-list.undone-kept": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "1 taak blijft staan, want die is intussen gewijzigd.",
+        "countPlural=other": "{count} taken blijven staan, want die zijn intussen gewijzigd."
       }
     }
   ]

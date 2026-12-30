@@ -48,6 +48,8 @@ type MoveAssignmentResult =
    * is published, or the household has one member.
    */
   | { ok: false; error: 'not-movable' }
+  /** To whoever has it already, so there is nothing to change. */
+  | { ok: false; error: 'already-theirs' }
   /** It changed since the head saw it (ADR-0019 §5). */
   | { ok: false; error: 'conflict' }
   /** A rule of the task is against it: the head is warned, and can go ahead (ADR-0001 §7). */
@@ -112,8 +114,10 @@ export async function moveAssignment(
       return { ok: false, error: 'not-movable' };
     }
     if (row.version !== version) return { ok: false, error: 'conflict' };
-    // Moving it to whoever has it changes nothing (CODE-19).
-    if (row.memberId === member) return { ok: true };
+    if (row.memberId === member) {
+      // Taken away from everyone already is as asked; one they have wasn't given to them now.
+      return member === null ? { ok: true } : { ok: false, error: 'already-theirs' };
+    }
     if (member !== null) {
       const rule = (await rulesAgainst(tx))(row.taskId, member, row.weekStart);
       if (rule && !despiteRule) return { ok: false, error: 'against-rule', rule };

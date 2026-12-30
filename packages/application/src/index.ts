@@ -322,6 +322,7 @@ export { addArea, listAreas, removeArea, renameArea, type Area } from './tasks/a
 export { addOneOff } from './tasks/add-one-off';
 export { addTask } from './tasks/add-task';
 export { addTemplates } from './tasks/add-templates';
+export { addList, readList, taskListText, undoList, type ListedField } from './tasks/task-list';
 export { templateCatalogue, type CatalogueGroup } from './tasks/template-catalogue';
 export { calendarTasks, setCalendarDays } from './tasks/calendar-tasks';
 export { datesInFile, sentTitles, setDatesFromFile, type TitledDay } from './tasks/dates-from-file';
