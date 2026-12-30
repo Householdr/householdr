@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { assistants } from './assistants';
-import { assistantAnswer, readAuthorizationRequest } from './authorization-request';
+import {
+  assistantAnswer,
+  authorizationFields,
+  readAuthorizationRequest,
+} from './authorization-request';
 
 // What an assistant asks our page with, and where the answer goes (ADR-0053 §2, §4).
 
@@ -47,6 +51,17 @@ describe('what an assistant asks (ADR-0053 §2, §4)', () => {
     expect(read({ resource: undefined })).toEqual({ ok: true, request });
     expect(read({ state: undefined })).toEqual({ ok: true, request: { ...request, state: null } });
   });
+
+  it.each([asked.state, undefined])(
+    'reads the same again from what we keep of it (%s)',
+    (state) => {
+      const first = read({ state, scope: 'all', unknown: 'a' });
+      if (!first.ok) throw new Error(first.error);
+      const kept = authorizationFields(first.request);
+      expect(kept.has('scope') || kept.has('unknown')).toBe(false);
+      expect(readAuthorizationRequest(kept, origin)).toEqual(first);
+    },
+  );
 
   // Nobody we know to send an answer to: our page says so and leads nowhere else.
   it.each([

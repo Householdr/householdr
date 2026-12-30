@@ -48,6 +48,9 @@ const elsewhere = [
   '/unsubscribe/a-token',
   '/approve-device/ABCDEFGH',
   '/sign-in',
+  // Only by its name: what the assistant asked is in a cookie (ADR-0053 §3).
+  '/allow',
+  '/allow?client_id=https://evil.example',
   'constructor',
   '',
 ];
@@ -57,6 +60,7 @@ describe('where signing in leads', () => {
     ['invitation', '/invitation'],
     ['guardian-invitation', '/guardian-invitation'],
     ['approve-device', '/approve-device'],
+    ['allow', '/allow'],
     ...ownPages.map((path) => [path, path]),
     ...elsewhere.map((next) => [next, '/']),
   ])('for %s, is %s', (next, page) => {

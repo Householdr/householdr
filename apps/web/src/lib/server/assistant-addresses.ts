@@ -4,7 +4,7 @@ import { tokenPath } from './token-request';
 // asks: a document about the MCP server, which names one about who gives the tokens. Both are us.
 
 /** The page where a person allows it (§3). */
-const allowPath = '/allow';
+export const allowPath = '/allow';
 
 /** The address of the first document: that of `/mcp`, by RFC 9728 §3.1. */
 export const resourceDocument = '/.well-known/oauth-protected-resource/mcp';

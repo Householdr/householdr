@@ -51,6 +51,17 @@ export function assistantAnswer(
   return to.href;
 }
 
+/** What our page's address has for `request`, and nothing more, for the same one to be read again. */
+export const authorizationFields = ({ assistant, challenge, state }: AuthorizationRequest) =>
+  new URLSearchParams({
+    response_type: 'code',
+    client_id: assistant.clientId,
+    redirect_uri: assistant.returnTo,
+    code_challenge: challenge,
+    code_challenge_method: 'S256',
+    ...(state !== null && { state }),
+  });
+
 /** Reads what the address of our page, on the instance at `origin`, was opened with. */
 export function readAuthorizationRequest(
   fields: URLSearchParams,

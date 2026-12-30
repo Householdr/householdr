@@ -49,6 +49,8 @@ export const openRoutes = new Set([
   '/.well-known/oauth-protected-resource/mcp',
   '/.well-known/oauth-authorization-server',
   '/oauth/token',
+  // Someone signs in from there and comes back, with what the assistant asked in a cookie (§3).
+  '/allow',
   // How to report a vulnerability, for anyone (ADR-0017 §11).
   '/.well-known/security.txt',
 ]);

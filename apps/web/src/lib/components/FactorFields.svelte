@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { Input } from '#lib/components/ui/input/index.js';
@@ -14,7 +15,8 @@
    * account without a password, that is the button that sends the change. Where the browser can't
    * use passkeys, or runs no JavaScript, such an account is told so in place of the fields (UI-10);
    * `passkey` is null until the browser has said. `problem` is why the
-   * last factor wasn't taken, next to the field it is about, `field`.
+   * last factor wasn't taken, next to the field it is about, `field`. `children` is what goes beside
+   * the button, such as a way not to do it.
    */
   let {
     id,
@@ -25,6 +27,7 @@
     onpasskey,
     problem,
     field,
+    children,
   }: {
     id: string;
     password: boolean;
@@ -34,6 +37,7 @@
     onpasskey: (form: HTMLFormElement | null) => void;
     problem?: string;
     field?: 'password' | 'code';
+    children?: Snippet;
   } = $props();
   let fields = $state<HTMLFieldSetElement>();
   /** Hands the form these fields are in to `onpasskey`. */
@@ -101,6 +105,7 @@
 <div class="flex flex-wrap gap-3">
   {#if password}
     <Button type="submit">{submit}</Button>
+    {@render children?.()}
     {#if passkey}
       <Button type="button" variant="outline" onclick={withPasskey}>
         {m['security.factor-passkey']()}
@@ -110,5 +115,8 @@
     <Button type="button" onclick={withPasskey}>
       {submit}
     </Button>
+    {@render children?.()}
+  {:else}
+    {@render children?.()}
   {/if}
 </div>

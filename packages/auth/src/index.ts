@@ -29,6 +29,7 @@ export {
 export { assistants, type Assistant } from './assistants';
 export {
   assistantAnswer,
+  authorizationFields,
   readAuthorizationRequest,
   type AuthorizationRequest,
 } from './authorization-request';

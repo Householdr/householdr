@@ -3141,6 +3141,52 @@
   "access-keys.notice-not-you": "Wasn’t it you? Then end it on the security page.",
   "access-keys.notice-link": "Go to your access keys",
   "access-keys.notice-seen": "OK, I’ve seen it",
+  "allow.page-title": "Allow {assistant} · Householdr",
+  "allow.title": "Allow {assistant} to see your tasks?",
+  "allow.only-if": "Only allow this if you just started it yourself in {assistant}.",
+  "allow.signed-in-as": "You are signed in as {account}",
+  "allow.households": [
+    {
+      "declarations": ["input count", "input names", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Your household: {names}",
+        "countPlural=other": "Your households: {names}"
+      }
+    }
+  ],
+  "allow.other-account": "Use another account",
+  "allow.gets": "{assistant}, of {company} in the United States, gets:",
+  "allow.gets-tasks": "the names of your own tasks and when they can be done",
+  "allow.gets-household": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "your household’s name",
+        "countPlural=other": "your households’ names"
+      }
+    }
+  ],
+  "allow.not": "It doesn’t get other people’s tasks or names, points or balances, and it can’t change your account.",
+  "allow.may-mark": "It may also mark my tasks as done, and undo that",
+  "allow.agree-company": "{company} can read these tasks and may store them. It is in the United States, where your data may be less well protected. We have no contract with it.",
+  "allow.agree-assistants": "{assistant} acts on what it reads, also on task names that others in your household typed. It can get things wrong, so check what it did. In a work account, everyone there may be able to use the connection.",
+  "allow.agree-ends": "The connection works for a year at most. You can end it at any time on your security page. End it in {assistant} too, as ending it there may not reach us.",
+  "allow.agree": "If you press “Allow”, you agree to this. You then go back to {address}.",
+  "allow.submit": "Allow",
+  "allow.cancel": "Don’t allow",
+  "allow.failed": "{assistant} isn’t connected",
+  "allow.later": "You made several connections or keys in a short time. Try again later.",
+  "allow.adults": "Only adults can connect {assistant}. This is the account of a child.",
+  "allow.full": "You have {count} access keys and connections, as many as you can have. End one first, then start again in {assistant}.",
+  "allow.full-link": "See them on the security page",
+  "allow.back": "Back to {assistant}",
+  "allow.unknown-page-title": "This app can’t connect · Householdr",
+  "allow.unknown-title": "This app can’t connect",
+  "allow.unknown": "Only ChatGPT and Claude can connect this way. If you came from one of them, start again there: signing in may have taken too long.",
+  "allow.unknown-key": "An adult can connect another tool with an access key, on the security page.",
+  "allow.unknown-home": "Go to Householdr",
   "security.sign-out-others-keys": "This also ends your access keys.",
   "security.confirm-intro-key": "Making an access key asks for a sign-in in the last 10 minutes. Confirm it’s you here, then go back to your access keys.",
   "security.confirmed-key": "Confirmed. For the next 10 minutes, you can make an access key without confirming again.",

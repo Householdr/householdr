@@ -2,7 +2,12 @@ import { subscribe } from 'node:diagnostics_channel';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { stdoutLogger } from '@householdr/adapters';
 import { closedHouseholdOf, householdAccess, livesAlone } from '@householdr/application';
-import { currentSession, sessionCookie, useAccount } from '@householdr/auth';
+import {
+  currentSession,
+  readAuthorizationRequest,
+  sessionCookie,
+  useAccount,
+} from '@householdr/auth';
 import { error, redirect, type RequestEvent } from '@sveltejs/kit';
 import {
   sequence,
@@ -13,6 +18,7 @@ import {
 import { signInFor } from './lib/after-sign-in.js';
 import { cookieName } from './lib/paraglide/runtime.js';
 import { paraglideMiddleware } from './lib/paraglide/server.js';
+import { allowPath } from './lib/server/assistant-addresses';
 import { authContext, checkOrigin, checkSessionSecret, checkTotpKeys } from './lib/server/auth';
 import { currentFlags } from './lib/server/current-flags';
 import { dividingRoutes } from './lib/server/dividing-routes';
@@ -71,6 +77,7 @@ const tokenLinkPages = new Set([
   '/approve-device/[code]',
   '/approve-device',
   '/calendar/[token].ics',
+  '/allow',
 ]);
 
 /**
@@ -81,6 +88,23 @@ export const keepReferrer: Handle = async ({ event, resolve }) => {
   const response = await resolve(event);
   if (tokenLinkPages.has(event.route.id ?? '')) {
     response.headers.set('referrer-policy', 'same-origin');
+  }
+  return response;
+};
+
+/**
+ * Lets the form of the page where someone allows an assistant lead on to the return address of the one
+ * that asks, which browsers hold to `form-action` too (ADR-0053 §5): that address, on that page alone.
+ */
+export const leadBack: Handle = async ({ event, resolve }) => {
+  const response = await resolve(event);
+  if (event.route.id !== allowPath) return response;
+  const asking = readAuthorizationRequest(event.url.searchParams, event.url.origin);
+  const policy = response.headers.get('content-security-policy');
+  if (asking.ok && policy !== null) {
+    const { returnTo } = asking.request.assistant;
+    const wider = policy.replace("form-action 'self'", `form-action 'self' ${returnTo}`);
+    response.headers.set('content-security-policy', wider);
   }
   return response;
 };
@@ -210,7 +234,7 @@ export const guard: Handle = async ({ event, resolve }) => {
   return resolve(event);
 };
 
-export const handle = sequence(keepReferrer, flag, authenticate, localise, guard);
+export const handle = sequence(keepReferrer, leadBack, flag, authenticate, localise, guard);
 
 /**
  * An unexpected error is logged as the worker logs one, so without a failed query's values (SEC-3,
