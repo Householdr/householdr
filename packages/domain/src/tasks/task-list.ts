@@ -92,20 +92,37 @@ function unmarked(line: string): string {
   return once === line ? line : once.replace(mark, '');
 }
 
-const digit = /\d/;
-
 /**
  * The cells of `text`, line by line, separated by `separator`, or whole lines without one. A cell in
  * quotes may hold the separator, a line break and, doubled, a quote; quotes that aren't around a whole
- * cell are part of its text. With `decimals`, a comma between two digits doesn't separate.
+ * cell are part of its text.
  */
-function rowsOf(text: string, separator?: string, decimals = false): string[][] {
+function rowsOf(text: string, separator?: string): string[][] {
+  return split(text, (i) => text[i] === separator);
+}
+
+const digit = /\d/;
+
+/**
+ * The parts of `text`, line by line, between semicolons and commas, but not at a comma between two digits,
+ * as "1,5 uur" is one and a half. Each after the first keeps the mark in front of it, so that together
+ * they are the line again.
+ */
+function partsOf(text: string): string[][] {
+  const separates = (i: number) =>
+    text[i] === ';' ||
+    (text[i] === ',' && !(digit.test(text[i - 1] ?? '') && digit.test(text[i + 1] ?? '')));
+  return split(text, separates, true);
+}
+
+/** Splits `text` as `rowsOf` and `partsOf` say, where it `separates`, with the marks it does so at or not. */
+function split(text: string, separates: (i: number) => boolean, marks = false): string[][] {
   const rows: string[][] = [];
   let row: string[] = [];
   let at = 0;
-  const separates = (i: number) =>
-    text[i] === separator &&
-    !(decimals && digit.test(text[i - 1] ?? '') && digit.test(text[i + 1] ?? ''));
+  const push = (cell: string) => {
+    row.push(marks && row.length > 0 ? `${text[at - 1] ?? ''}${cell}` : cell);
+  };
   const ends = (i: number) => i >= text.length || text[i] === '\n' || separates(i);
   /** Where the quoted cell that starts at `from` closes, or undefined if it doesn't end there. */
   const closing = (from: number) => {
@@ -122,16 +139,17 @@ function rowsOf(text: string, separator?: string, decimals = false): string[][] 
     if (end === undefined) {
       end = at;
       while (!ends(end)) end++;
-      row.push(text.slice(at, end));
+      push(text.slice(at, end));
     } else {
-      row.push(text.slice(at + 1, end).replaceAll('""', '"'));
+      push(text.slice(at + 1, end).replaceAll('""', '"'));
       end++;
     }
-    if (text[end] === separator && separator !== undefined) {
+    if (end < text.length && separates(end)) {
       at = end + 1;
       // An empty last cell.
-      if (ends(at) && text[at] !== separator) row.push('');
-      if (!ends(at) || text[at] === separator) continue;
+      const last = at >= text.length || text[at] === '\n';
+      if (!last) continue;
+      push('');
       end = at;
     }
     rows.push(row);
@@ -205,24 +223,32 @@ function headed(cells: readonly string[]): Places | undefined {
   return other < 0 ? undefined : { ...places, name: other };
 }
 
-/** From how many minutes a column of nothing less is taken for times of day, such as "19u". */
+/** From how many minutes amounts are taken for times of day, such as "19u", when none is less. */
 const timesOfDay = 6 * 60;
+/** Whether `cells` have an amount that is less, so that those they have are how long tasks take. */
+const saysHowLong = (cells: readonly string[]) =>
+  cells.some((cell) => (minutesOf(cell) ?? timesOfDay) < timesOfDay);
 
 /**
- * The columns of `rows` without a header: the name first, and the first others in which everything can
- * be read as how often or as minutes.
+ * The columns of copied cells without a header: the name first, and as how often and as minutes the
+ * columns in which the most can be read so. What can't be read there is then said with its task.
  */
 function guessed(rows: readonly string[][]): Places {
   const places: Places = { name: 0 };
+  const most = { repeat: 0, minutes: 0 };
   const width = Math.max(0, ...rows.map((row) => row.length));
   for (let i = 1; i < Math.min(width, mostColumns); i++) {
-    const cells = rows.map((row) => plain(row[i] ?? '')).filter((cell) => cell !== '');
-    if (cells.length === 0) continue;
-    const minutes = cells.map((cell) => minutesOf(cell));
-    if (minutes.every((each) => each !== undefined)) {
-      if (minutes.some((each) => each < timesOfDay)) places.minutes ??= i;
+    const cells = rows.map((row) => plain(row[i] ?? ''));
+    const repeat = cells.filter((cell) => repeatOf(cell) !== undefined).length;
+    const minutes = saysHowLong(cells)
+      ? cells.filter((cell) => minutesOf(cell) !== undefined).length
+      : 0;
+    const column = minutes > repeat ? 'minutes' : 'repeat';
+    const count = Math.max(repeat, minutes);
+    if (count > most[column]) {
+      most[column] = count;
+      places[column] = i;
     }
-    if (cells.every((cell) => repeatOf(cell) !== undefined)) places.repeat ??= i;
   }
   return places;
 }
@@ -242,36 +268,58 @@ function tableOf(rows: string[][]): Table {
   return places ? { rows: rest, places, header: first } : { rows, places: guessed(rows) };
 }
 
+/**
+ * The lines of `text` without a header, each with what can be read in it as how often and as minutes
+ * after a semicolon or comma, or undefined when that is nothing. All else stays in the name as it was
+ * written: a comma is as often part of it (ADR-0051 §2).
+ */
+function partsTable(text: string): Table | undefined {
+  const lines = partsOf(text);
+  if (tooMany(lines)) return undefined;
+  /** What the part says, without the mark in front of it. */
+  const said = (part: string) => plain(part.slice(1));
+  const inMinutes = saysHowLong(lines.flatMap((parts) => parts.slice(1, mostColumns).map(said)));
+  const rows = lines.map(([first = '', ...parts]) => {
+    let repeat = '';
+    let minutes = '';
+    const name = parts.filter((part, i) => {
+      const cell = said(part);
+      if (cell === '') return false;
+      if (i >= mostColumns - 1) return true;
+      if (repeat === '' && repeatOf(cell) !== undefined) repeat = cell;
+      else if (inMinutes && minutes === '' && minutesOf(cell) !== undefined) minutes = cell;
+      else return true;
+      return false;
+    });
+    return [`${first}${name.join('')}`, repeat, minutes];
+  });
+  const found = rows.some(([, repeat, minutes]) => repeat !== '' || minutes !== '');
+  return found ? { rows, places: { name: 0, repeat: 1, minutes: 2 } } : undefined;
+}
+
 /** Whether `rows` are more than the tasks of a list and its header, before anything else is done with them. */
 const tooMany = (rows: readonly string[][]) => rows.length > taskList.tasks + 1;
 
 /**
  * The columns of `text`, or undefined when it has too many lines. A tab always separates them, as it
- * comes from cells that were copied. A semicolon or a comma does when that gives a header, or a column of
- * how often or of minutes: any other is part of a name (ADR-0051 §2). Only under a header does a comma
- * between two digits separate, as "1,5 uur" is one and a half.
+ * comes from cells that were copied. A semicolon or a comma does under a header (ADR-0051 §2).
  */
 function tableIn(text: string): Table | undefined {
   if (text.includes('\t')) {
     const rows = rowsOf(text, '\t');
     return tooMany(rows) ? undefined : tableOf(rows);
   }
-  for (const [separator, decimals] of [[';'], [','], [',', true]] as const) {
-    const rows = rowsOf(text, separator, decimals);
-    if (tooMany(rows) || !rows.some((row) => row.length > 1)) continue;
-    const table = tableOf(rows);
-    if (table.header) {
-      if (table.header.length > 1) return table;
-      continue;
-    }
-    const { repeat, minutes } = table.places;
-    // Without a header, commas are read again with decimals.
-    if (separator === ',' && !decimals) continue;
-    if (repeat !== undefined || minutes !== undefined) return table;
+  for (const separator of [';', ',']) {
+    const rows = rowsOf(text, separator);
+    const [first = [], ...rest] = rows;
+    if (tooMany(rows) || first.length < 2) continue;
+    const places = headed(first);
+    if (places) return { rows: rest, places, header: first };
   }
   // Has no fewer lines than any of the above, which can have cells of several.
   const rows = rowsOf(text);
-  return tooMany(rows) ? undefined : tableOf(rows);
+  const whole = tooMany(rows) ? undefined : tableOf(rows);
+  return whole?.header ? whole : (partsTable(text) ?? whole);
 }
 
 /** Small numbers in words, as they stand in front of days, weeks or months. */

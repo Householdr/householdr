@@ -189,6 +189,40 @@ describe('a list with columns (ADR-0051 §2)', () => {
     ]);
   });
 
+  it('takes only what it can read out of a line without a header, and leaves the rest whole', () => {
+    const cat = { name: 'Feed the cat', repeat: 'daily', minutes: 5 };
+    expect(
+      read('Kitchen: sink, stove\nWindows, inside and out\nFeed the cat, daily, 5 min'),
+    ).toEqual([{ name: 'Kitchen: sink, stove' }, { name: 'Windows, inside and out' }, cat]);
+    // In any place after the first, and with either separator.
+    expect(
+      read('Feed the cat, inside, 5 min, daily; weekly\nFeed the cat; daily;; 5 min;'),
+    ).toEqual([{ ...cat, name: 'Feed the cat, inside; weekly' }, cat]);
+    expect(read('"Beds, upstairs",10,weekly\nMop, when needed')).toEqual([
+      { name: 'Beds, upstairs', repeat: 'weekly', minutes: 10 },
+      { name: 'Mop, when needed' },
+    ]);
+    // Times of day aren't how long it takes, nor part of anything else.
+    expect(read('Cook, 19h, daily\nTable, 18:30')).toEqual([
+      { name: 'Cook, 19h', repeat: 'daily' },
+      { name: 'Table, 18:30' },
+    ]);
+  });
+
+  it('says what it can’t read in copied cells where others can be read (§3)', () => {
+    expect(read('Cat\tdaily\t5 min\nWindows\twhen needed\t\nMop\tweekly\tlong')).toEqual([
+      { name: 'Cat', repeat: 'daily', minutes: 5 },
+      { name: 'Windows', repeat: { said: 'when needed' } },
+      { name: 'Mop', repeat: 'weekly', minutes: { said: 'long' } },
+    ]);
+    // The column in which the most can be read counts.
+    expect(read('Mop\tweekly\t20\nOven\tmonthly\t30\nCook\t10\t40')).toEqual([
+      { name: 'Mop', repeat: 'weekly', minutes: 20 },
+      { name: 'Oven', repeat: 'monthly', minutes: 30 },
+      { name: 'Cook', repeat: { said: '10' }, minutes: 40 },
+    ]);
+  });
+
   it('keeps a column of numbers in front apart from the names', () => {
     expect(read('Nr.\tTask\tMinutes\n1.\tMop\t10\n2.\tVacuum\t20')).toEqual([
       { name: 'Mop', minutes: 10 },

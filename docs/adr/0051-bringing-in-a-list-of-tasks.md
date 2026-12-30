@@ -50,16 +50,19 @@ So most people will type or copy a list, and a reader for each app would help fe
 
 - One task on each line. The mark in front of a line in a note ("-", "•", "1.", "[ ]") isn't part of the
   name. Empty lines don't count.
-- With more columns, they are separated by tabs, semicolons or commas, and text may be in quotes. A
-  semicolon or comma only separates when the first line is a header we know, or when that gives a column
-  of how often or of minutes. So "Kitchen: sink, stove" stays one name. Without a header, a comma between
-  two digits never separates, so "1,5 uur" stays whole.
+- With more columns, they are separated by tabs, semicolons or commas, and text may be in quotes.
 - A **header** says which column is which, in English or Dutch and in any order: the name, how often,
   the minutes, the area. Each has a few usual words, such as "task", "chore", "taak" or "klus". They
   are the same in every language of the app.
-- Without a header, the first column is the name. Another column counts as how often or as minutes when
-  everything in it can be read so. One with only amounts of 6 hours or more doesn't count as minutes: "19u"
-  is then a time of day.
+- **Without a header, a semicolon or comma is usually part of the name.** Only a piece after one that can
+  be read as how often or as minutes is taken out, line by line. So "Kitchen: sink, stove" stays one name,
+  and "Feed the cat, daily, 5 min" is "Feed the cat", every day, 5 minutes. A comma between two digits never
+  separates, so "1,5 uur" stays whole.
+- **Cells that were copied** have tabs, which always separate. Without a header, the first column is the
+  name. How often and the minutes are the columns in which the most can be read so, and what can't be read
+  there is shown as in §3.
+- Without a header, amounts don't count as minutes when all of them are 6 hours or more: "19u" is then a
+  time of day.
 - A line with more in it than the header has columns can't be added until it is put right in the list,
   such as "Windows,1,5 uur" under "task,time": what it says has moved to another column.
 - Columns we don't use are left out, and the page says which. That includes any after the first 50. One can be who does it: the app divides
