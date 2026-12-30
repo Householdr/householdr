@@ -1,5 +1,6 @@
 import type { Repeat, TaskSummary } from '@householdr/application';
 import {
+  advancedSchedule,
   weekdays,
   weekdaysOfMonth,
   type AdvancedRule,
@@ -180,14 +181,27 @@ const texts = (form: FormData, field: string) =>
 /** The text of a form's field, or nothing. */
 const text = (form: FormData, field: string) => texts(form, field)[0] ?? '';
 
+/**
+ * The dates a form's field sent, at most one more than a schedule may have, so that too many are
+ * still refused. Rows left empty go first, so that they never cost a date.
+ */
+function sentDates(form: FormData, field: 'extraDates' | 'exceptionDates') {
+  const most = advancedSchedule[field] + 1;
+  const dates = texts(form, field);
+  return dates.length > most ? dates.filter(Boolean).slice(0, most) : dates;
+}
+
 /** A rule's field name in the form: `rule-0-kind` for the kind of the first. */
 export const ruleField = (index: number, field: keyof RuleValues) =>
   `rule-${String(index)}-${field}`;
 
-/** The schedule fields a task's form sent, its rules in order, as long as they come. */
+/**
+ * The schedule fields a task's form sent, its rules in order, and its dates: of each at most one more
+ * than a schedule may have, so that too many are still refused.
+ */
 export function sentSchedule(form: FormData): ScheduleValues {
   const rules: RuleValues[] = [];
-  for (let i = 0; form.has(ruleField(i, 'kind')); i++) {
+  for (let i = 0; i <= advancedSchedule.rules && form.has(ruleField(i, 'kind')); i++) {
     rules.push({
       kind: text(form, ruleField(i, 'kind')),
       every: text(form, ruleField(i, 'every')),
@@ -204,8 +218,8 @@ export function sentSchedule(form: FormData): ScheduleValues {
   }
   return {
     rules,
-    extraDates: texts(form, 'extraDates'),
-    exceptionDates: texts(form, 'exceptionDates'),
+    extraDates: sentDates(form, 'extraDates'),
+    exceptionDates: sentDates(form, 'exceptionDates'),
   };
 }
 

@@ -9,6 +9,7 @@ import { addAdult } from './add-adult';
 import { accountHouseholdList } from './membership';
 import { finishSetupStep, setupProgress } from './setup-steps';
 import { startWithTask } from '../testing';
+import { becomeHead } from './head-proposals';
 
 // Setting up resumes where the head left off (ADR-0007 §2, clarification), on a real database
 // (TEST-11).
@@ -71,7 +72,8 @@ describe('the steps of setting up (ADR-0007 §2, clarification)', () => {
 
   it('is kept for the household, so that any of its heads reads it and moves it on', async () => {
     const h = await inSetup();
-    const other = { ...h.adult, member: { ...h.head.member, id: h.adult.member.id } };
+    const other = { ...h.adult, member: { ...h.head.member, id: h.alex } };
+    await h.inIt((tx) => becomeHead(tx, h.alex));
     await finish(h, 2);
     expect(await next(h, other)).toBe(3);
     expect(await finish(h, 4, other)).toBe(6);

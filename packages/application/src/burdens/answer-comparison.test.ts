@@ -13,7 +13,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHousehold } from '../households/create-household';
 import { membership } from '../households/membership';
 import { addTask } from '../tasks/add-task';
-import { settableClock } from '../testing';
+import { lockWaits, settableClock } from '../testing';
 import { answerComparison } from './answer-comparison';
 
 // Recording an answer of the comparison game (ADR-0003 §3a), on a real database (TEST-11).
@@ -111,6 +111,21 @@ const answersIn = (householdId: string) =>
   );
 
 describe('answerComparison (ADR-0003 §3a)', () => {
+  it('keeps nothing when the member leaves at the same moment (ADR-0012 §5, TEST-10)', async () => {
+    const head = await founded();
+    const sam = await joined(head);
+    const { dishes, ironing } = head;
+    const its = eq(members.id, sam.member.id);
+    const { answering } = await inHousehold(db, head.householdId, async (tx) => {
+      await tx.update(members).set({ leftAt: new Date(), accountId: null }).where(its);
+      const answer = answerComparison(sam, { tasks: [dishes, ironing], harder: ironing });
+      await expect.poll(() => lockWaits(db), { timeout: 4_000 }).toBe(1);
+      return { answering: () => answer };
+    });
+    expect(await answering()).toEqual({ ok: false, error: 'not-allowed' });
+    expect(await answersIn(head.householdId)).toEqual([]);
+  });
+
   it('records which task is harder for the member, and when they said so', async () => {
     const head = await founded();
     const { dishes, ironing } = head;
