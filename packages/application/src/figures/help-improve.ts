@@ -8,6 +8,7 @@ import {
 import { can } from '@householdr/domain';
 import { eq, isNull } from 'drizzle-orm';
 import * as v from 'valibot';
+import { holdHousehold } from '../households/actor';
 import type { HouseholdContext } from '../households/membership';
 import type { Clock } from '../ports';
 import { countFromNextMonth } from './figures-from';
@@ -39,14 +40,13 @@ export async function helpImprove(
   context: HouseholdContext,
   input: unknown,
 ): Promise<{ ok: true } | NotAllowed | { ok: false; error: 'invalid' }> {
-  if (!can(context.member, { action: 'household.settings' })) {
-    return { ok: false, error: 'not-allowed' };
-  }
   const parsed = v.safeParse(choice, input);
   if (!parsed.success) return { ok: false, error: 'invalid' };
   const { on } = parsed.output;
   const { householdId } = context;
   return inHousehold(context.db, householdId, async (tx) => {
+    const { actor } = await holdHousehold(tx, context);
+    if (!can(actor, { action: 'household.settings' })) return { ok: false, error: 'not-allowed' };
     const now = context.clock.now();
     // Asking for what it already is changes nothing, such as from a page that was open for a while.
     const [changed] = await tx
@@ -59,10 +59,10 @@ export async function helpImprove(
     await tx.insert(activityLog).values({
       householdId,
       at: new Date(now.epochMilliseconds),
-      actorId: context.member.id,
+      actorId: actor.id,
       action: 'household.helpImprove',
     });
-    await announceChange(tx, 'household', context.member.id);
+    await announceChange(tx, 'household', actor.id);
     return { ok: true };
   });
 }

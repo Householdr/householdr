@@ -3,6 +3,7 @@ import { testDatabase } from '@householdr/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { householdActivity } from '../households/activity';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
+import { whileThey } from '../testing';
 import { helpImprove, helpsImprove, leaveOutOfFigures } from './help-improve';
 
 // The switch “Help improve Householdr” and the operator's own (ADR-0052 §5), on a real database
@@ -60,6 +61,20 @@ describe('helpImprove', () => {
     expect(await helpImprove(h.adult, { on: false })).toEqual(refused);
     expect(await helpImprove(h.head, { on: 'no' })).toEqual({ ok: false, error: 'invalid' });
     expect(await stored(h)).toMatchObject({ helps: true });
+  });
+
+  it('is for who is a head when it changes, not when the request came in (ADR-0017 §2)', async () => {
+    const h = await plannedHousehold(db);
+    const refused = { ok: false, error: 'not-allowed' };
+    for (const are of [{ role: 'adult' }, { role: 'child' }, { hasAccount: false }] as const) {
+      await whileThey(h.head, are, async (someone) => {
+        expect(await helpImprove(someone, { on: false })).toEqual(refused);
+        // Still a head to the guard that let the request in.
+        expect(await helpImprove(h.head, { on: false })).toEqual(refused);
+      });
+    }
+    expect(await stored(h)).toMatchObject({ helps: true });
+    expect(await logged(h)).toEqual([]);
   });
 });
 
