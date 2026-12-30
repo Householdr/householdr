@@ -1,5 +1,10 @@
 import { buildDataExport, type JobQueue } from '@householdr/application';
-import { currentSession, makeCalendarAddress, signInWithPassword } from '@householdr/auth';
+import {
+  currentSession,
+  makeCalendarAddress,
+  restingCookie,
+  signInWithPassword,
+} from '@householdr/auth';
 import { managedTestAccount } from '@householdr/application/testing';
 import {
   createTestAccount,
@@ -43,12 +48,10 @@ const signedIn = async () => {
   );
   if (!result.ok) throw new Error(`Not signed in: ${result.error}`);
   const cookie = result.cookies.map(({ name, value }) => `${name}=${encodeURIComponent(value)}`);
-  const { session } = await currentSession(
-    test.context.auth,
-    new Headers({ cookie: cookie.join('; ') }),
-  );
+  const now = () => currentSession(test.context.auth, new Headers({ cookie: cookie.join('; ') }));
+  const { session } = await now();
   if (!session) throw new Error('No session');
-  return { session, email };
+  return { session, email, keeps: async () => (await now()).session?.keepsTasks };
 };
 
 /** What the route does, or the status or redirect it ends in. */
@@ -133,6 +136,46 @@ describe('the language and country (ADR-0016 §2)', () => {
   });
 });
 
+/** What the page has of keeping tasks on this device, while that isn't released. */
+const tasksOff = { keepsTasks: null, tasksDevice: { shared: false, days: 3 }, tasksSaved: false };
+
+describe('keeping their tasks on this device (ADR-0050 §1)', () => {
+  const released = { ...on, 'offline-tasks': true };
+  const choose = (locals: object, keep: string, kept: Record<string, string> = {}) => {
+    const body = new FormData();
+    body.set('keep', keep);
+    const request = new Request('https://householdr.example.org/account', { method: 'POST', body });
+    const cookies = { get: (name: string) => kept[name] };
+    const event = { cookies, locals, request };
+    return outcome(() =>
+      actions.keepTasks(event as unknown as Parameters<typeof actions.keepTasks>[0]),
+    );
+  };
+
+  it('is off until they turn it on, and is for this session', async () => {
+    const { session, keeps } = await signedIn();
+    const locals = { flags: released, session };
+    expect(await opened(locals)).toMatchObject({ keepsTasks: false });
+    expect(await choose(locals, 'on')).toBe('/account?tasks=saved');
+    expect(await keeps()).toBe(true);
+    expect(await choose(locals, 'off')).toBe('/account?tasks=saved');
+    expect(await keeps()).toBe(false);
+  });
+
+  it('can’t be turned on where several children use the device, before its release or signed out', async () => {
+    const { session, keeps } = await signedIn();
+    const shared = { [restingCookie]: 'children' };
+    const locals = { flags: released, session };
+    expect(await opened(locals, '', shared)).toMatchObject({ tasksDevice: { shared: true } });
+    expect([
+      await choose(locals, 'on', shared),
+      await choose({ flags: on, session }, 'on'),
+      await choose({ flags: released, session: null }, 'on'),
+    ]).toEqual([403, 404, '/sign-in']);
+    expect(await keeps()).toBe(false);
+  });
+});
+
 describe('the account page (ADR-0012 §6)', () => {
   it('shows the name and e-mail address, saves a corrected name, and shows it', async () => {
     const { session, email } = await signedIn();
@@ -143,6 +186,7 @@ describe('the account page (ADR-0012 §6)', () => {
       nameSaved: false,
       theme: 'system',
       themeSaved: false,
+      ...tasksOff,
       dataExport: { state: 'none', confirm: false },
       dataOpen: false,
       calendar: null,
@@ -162,6 +206,7 @@ describe('the account page (ADR-0012 §6)', () => {
       nameSaved: false,
       theme: 'system',
       themeSaved: false,
+      ...tasksOff,
       dataExport: { state: 'none', confirm: false },
       dataOpen: false,
       calendar: null,

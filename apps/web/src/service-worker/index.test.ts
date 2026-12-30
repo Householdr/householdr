@@ -29,6 +29,7 @@ it('keeps the files themselves: never an older copy, nor where they would redire
   expect(addAll).toHaveBeenCalledWith([
     { url: '/not-connected.nl.html', cache: 'reload', redirect: 'error' },
     { url: '/error.css', cache: 'reload', redirect: 'error' },
+    { url: '/not-connected.js', cache: 'reload', redirect: 'error' },
     { url: '/logo.svg', cache: 'reload', redirect: 'error' },
   ]);
 });

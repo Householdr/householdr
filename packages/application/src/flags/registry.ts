@@ -98,6 +98,13 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
+  'offline-tasks': {
+    kind: 'release',
+    description:
+      'Someone’s own tasks of this week without a connection, on a device where they turned that on, and marking them done there (ADR-0050). While it is off, a device removes its copy when it next opens the app.',
+    owner: 'Jens',
+    expires: '2027-03-31',
+  },
   'task-list-import': {
     kind: 'release',
     description:

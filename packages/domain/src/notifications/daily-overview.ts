@@ -95,6 +95,13 @@ export function placeOn(task: OverviewTask, day: Temporal.PlainDate, timeZone: s
   return { in: isLater ? 'later' : 'earlier' };
 }
 
+const placeOrder = { today: 0, earlier: 1, 'can wait': 2, later: 3 };
+
+/** The order of someone's own tasks on a day: that day's first, and what can wait by its last day. */
+export const byPlace = (a: DayPlace, b: DayPlace) =>
+  placeOrder[a.in] - placeOrder[b.in] ||
+  (a.in === 'can wait' && b.in === 'can wait' ? Temporal.PlainDate.compare(a.by, b.by) : 0);
+
 /**
  * What the overview of `day` counts of a member's open `tasks`, by where each stands that day
  * (`placeOn`): those for `today`, and `later` those that can wait. Nothing on a day the household is

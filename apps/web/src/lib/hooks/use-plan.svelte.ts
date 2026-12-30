@@ -612,7 +612,9 @@ export function usePlan(
         waiting: kept
           ? {
               said: offline.waits(row.occurrence)
-                ? m['plan.waiting']()
+                ? offline.stays(row.occurrence)
+                  ? m['kept.waiting']()
+                  : m['plan.waiting']()
                 : m['plan.completed']({ task: row.task }),
               sent: !offline.waits(row.occurrence),
               undo: check ? null : m['plan.undo-label']({ task: row.task, day }),
@@ -747,11 +749,8 @@ export function usePlan(
         member.assignments.find(({ id: assignment }) => assignment === item.id)?.place;
       const done = base.items.filter((i) => i.done && doneBefore.has(i.occurrence));
       const rest = base.items.filter((i) => !done.includes(i));
-      const at = (...wanted: PlaceData['in'][]) =>
-        wanted.flatMap((place) => rest.filter((i) => placeOf(i)?.in === place));
-      const waits = at('can wait').toSorted((a, b) =>
-        (placeOf(a)?.by ?? '').localeCompare(placeOf(b)?.by ?? ''),
-      );
+      // They come in order already (`inDayOrder`).
+      const isLater = (item: ShownItem) => placeOf(item)?.in === 'later';
       const groups =
         id === 'next-week'
           ? [{ id: `${id}-own`, heading: null, items: rest }]
@@ -759,9 +758,9 @@ export function usePlan(
               {
                 id: `${id}-today`,
                 heading: m['plan.group-today'](),
-                items: [...at('today', 'earlier'), ...waits],
+                items: rest.filter((i) => !isLater(i)),
               },
-              { id: `${id}-later`, heading: m['plan.group-later'](), items: at('later') },
+              { id: `${id}-later`, heading: m['plan.group-later'](), items: rest.filter(isLater) },
             ];
       const allDone =
         id === 'this-week' &&
@@ -1086,9 +1085,11 @@ export function usePlan(
       if (lastItem?.week !== week || !last || last.problem) return '';
       const { task, feedback, offered } = lastItem.item;
       if (last.waiting) {
-        return offline.waits(lastItem.item.occurrence) && !offline.signedOut
-          ? m['plan.waiting-status']({ task })
-          : '';
+        const { occurrence } = lastItem.item;
+        if (!offline.waits(occurrence) || offline.signedOut) return '';
+        return offline.stays(occurrence)
+          ? m['kept.waiting-status']({ task })
+          : m['plan.waiting-status']({ task });
       }
       if (last.answeredFeedback) return m['plan.feedback-saved']();
       if (last.completed && feedback) return m['plan.completed-ask']({ task });

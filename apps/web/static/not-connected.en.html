@@ -6,6 +6,7 @@
     <meta name="text-scale" content="scale" />
     <title>You’re not connected · Householdr</title>
     <link rel="stylesheet" href="/error.css" />
+    <script type="module" src="/not-connected.js"></script>
   </head>
   <body>
     <header>
@@ -14,8 +15,21 @@
     <main>
       <h1>You’re not connected</h1>
       <p>Householdr couldn’t be reached. Check your connection, then try again.</p>
+      <!-- One of these, as this device has it (ADR-0050 §4). -->
+      <p id="offer" hidden>
+        You can keep your own tasks on this device. Turn that on in your account once you’re
+        connected.
+      </p>
+      <p id="old" hidden>
+        Your tasks aren’t shown now. The app shows them here for 3 days after they were last
+        updated, and only until their week is over. You see them here once you have opened the app
+        with a connection.
+      </p>
+      <p id="waiting" hidden>Marked done here and not sent yet: {count}.</p>
       <!-- To the address that couldn't be opened, where this page stands in. -->
       <a href="">Try again</a>
+      <!-- What this device keeps of the reader's own tasks, if anything (ADR-0050). -->
+      <section id="tasks" hidden></section>
     </main>
   </body>
 </html>

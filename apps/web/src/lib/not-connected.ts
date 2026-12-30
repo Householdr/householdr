@@ -1,7 +1,10 @@
 import type { ManifestRoute } from '$app/manifest';
 
-/** The style and the logo of the page for when there is no connection, which `error.html` has too. */
-const parts = ['/error.css', '/logo.svg'];
+/**
+ * The style and the logo of the page for when there is no connection, which `error.html` has too, and
+ * the script that shows what the device itself keeps (ADR-0050 §4).
+ */
+const parts = ['/error.css', '/not-connected.js', '/logo.svg'];
 
 /** The parameter of a link that only whoever gets it may open. */
 const token = /\[(?:token|code)\]/;

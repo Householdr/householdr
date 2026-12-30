@@ -30,7 +30,10 @@
   const plan = usePlan(
     () => data,
     () => form,
-    useOfflineCompletions(() => data),
+    useOfflineCompletions(
+      () => data,
+      () => params.household,
+    ),
   );
   const drag = useTaskDrag();
 
