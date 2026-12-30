@@ -99,7 +99,8 @@ describe('what an assistant asks (ADR-0053 §2, §4)', () => {
     ['another server', { resource: 'https://other.example/mcp' }, 'invalid_target'],
     ['our API', { resource: `${origin}/api/v1` }, 'invalid_target'],
     ['our site without the address', { resource: origin }, 'invalid_target'],
-    ['too long a state', { state: 'a'.repeat(1025) }, 'invalid_request'],
+    ['too long a state', { state: 'a'.repeat(2048) }, 'invalid_request'],
+    ['a state too long once it is in an address', { state: '/'.repeat(1024) }, 'invalid_request'],
   ])('goes back refused for %s', (_, changes, error) => {
     const refused = read(changes);
     if (refused.ok || refused.error !== 'refused') throw new Error('Not refused');

@@ -167,6 +167,16 @@ describe('signing in first (ADR-0053 §3)', () => {
     expect(await open({ session, search: '', jar })).toEqual({ returned: { asking: null } });
   });
 
+  it.each(['a'.repeat(2042), '/'.repeat(680)])('keeps the longest state we take', async (state) => {
+    const jar = new Map<string, string>();
+    const search = `?${new URLSearchParams({ ...asks, state }).toString()}`;
+    expect(await open({ jar, search })).toEqual({ to: '/sign-in?next=allow' });
+    // Browsers drop a cookie whose name and value are over 4096 bytes together.
+    expect(allowingCookie.name.length + (jar.get(allowingCookie.name)?.length ?? 0)).toBeLessThan(
+      4096,
+    );
+  });
+
   it('checks what the cookie has as if it was asked', async () => {
     const { session } = await someone();
     for (const kept of [query({ redirect_uri: 'https://evil.example/' }).slice(1), 'nothing', '']) {
