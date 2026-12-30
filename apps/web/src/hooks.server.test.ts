@@ -426,6 +426,9 @@ describe('who a request is signed in as (ADR-0010 §6)', () => {
     ['the API (ADR-0025 §4)', '/api/v1/tasks'],
     ['the API’s way to mark one done', '/api/v1/tasks/[id]/done'],
     ['the MCP server (ADR-0026 §2)', '/mcp'],
+    ['the address for an assistant’s tokens (ADR-0053 §5)', '/oauth/token'],
+    ['what it says of itself', '/.well-known/oauth-protected-resource/mcp'],
+    ['what it says of its tokens', '/.well-known/oauth-authorization-server'],
   ])('is no one at %s, where the cookie isn’t read', async (_, id) => {
     const reads = vi.fn(() => 'sent');
     const route = { id };
@@ -599,6 +602,9 @@ describe('the guard (ADR-0017 §2)', () => {
       '/api/v1/tasks',
       '/api/v1/tasks/[id]/done',
       '/mcp',
+      '/.well-known/oauth-protected-resource/mcp',
+      '/.well-known/oauth-authorization-server',
+      '/oauth/token',
       '/unsubscribe/[token]',
       '/unsubscribe',
       '/stop-take-over/[token]',

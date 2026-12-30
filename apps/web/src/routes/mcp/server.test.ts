@@ -38,8 +38,8 @@ vi.mock('@householdr/application', async (original) => ({
 }));
 vi.mock('@householdr/auth', async (original) => ({
   ...(await original<object>()),
-  accessKeyHolder: (_context: unknown, header: string | null) => {
-    keyAsked();
+  accessKeyHolder: (_context: unknown, header: string | null, options: object) => {
+    keyAsked(options);
     return Promise.resolve(
       header === 'Bearer the-key'
         ? { ok: true, accountId: 'alex', mayMark }
@@ -62,7 +62,12 @@ beforeEach(() => {
 const origin = 'https://householdr.example.org';
 
 /** Posts `body` as it is, with `headers` besides those that every request has. */
-const post = async (body: unknown, headers: Record<string, string> = {}, on = true) => {
+const post = async (
+  body: unknown,
+  headers: Record<string, string> = {},
+  on = true,
+  assistants = false,
+) => {
   const url = new URL('/mcp', origin);
   const request = new Request(url, {
     method: 'POST',
@@ -74,7 +79,7 @@ const post = async (body: unknown, headers: Record<string, string> = {}, on = tr
     },
     body: JSON.stringify(body),
   });
-  const locals = { flags: { 'access-keys': on } };
+  const locals = { flags: { 'access-keys': on, 'allow-assistants': assistants } };
   return POST({ request, locals, url } as unknown as Parameters<typeof POST>[0]);
 };
 
@@ -208,6 +213,19 @@ describe('who may ask (ADR-0026 §2, §4)', () => {
       expect([response.status, await response.json()]).toEqual([status, { error }]);
       expect(response.headers.get('cache-control')).toBe('no-store');
     }
+  });
+
+  it('takes a connection’s token too, and says how to connect, while that is on (ADR-0053 §1, §5)', async () => {
+    const refused = await post(list, { authorization: '' }, true, true);
+    expect(refused.status).toBe(401);
+    expect(refused.headers.get('www-authenticate')).toBe(
+      `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource/mcp"`,
+    );
+    expect(keyAsked).toHaveBeenLastCalledWith({ connections: true });
+    const without = await post(list, { authorization: '' });
+    expect(without.headers.get('www-authenticate')).toBe('Bearer');
+    expect(keyAsked).toHaveBeenLastCalledWith({ connections: false });
+    expect((await post(list, {}, false, true)).status).toBe(404);
   });
 
   it('refuses the page of another website before looking at the key', async () => {
