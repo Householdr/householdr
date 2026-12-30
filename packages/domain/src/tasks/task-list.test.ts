@@ -175,7 +175,7 @@ describe('a list with columns (ADR-0051 §2)', () => {
       ['19h', '7h30'],
       ['19u', '6u'],
       ['19:00', '6:00'],
-    ]) {
+    ] as const) {
       expect(read(`Cook\t${early}\nMop\t${late}`)).toEqual([{ name: 'Cook' }, { name: 'Mop' }]);
       expect(leftOut(`Cook\t${early}\nMop\t${late}`)).toEqual({ headings: [], others: 1 });
     }
