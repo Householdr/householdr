@@ -79,28 +79,34 @@ The assistant opens our page. Whoever isn't signed in signs in first, and comes 
 >
 > Only allow this if you just started it yourself in ChatGPT.
 >
-> You are signed in as robin@example.org. *Use another account*
+> You are signed in as robin@example.org. Your household: Ash Lane. *Sign out and use another account*
 >
-> ChatGPT, of OpenAI in the United States, gets:
-> - the names of your own tasks and when they can be done
-> - your household's name
+> **What ChatGPT gets**
+> - the names of your own tasks of this week and the next, and when they can be done
+> - the names of your households
 >
-> It doesn't get other people's tasks or names, points or balances, and it can't change your account.
+> That is for every household you're in, also ones you join later.
 >
-> ☐ It may also mark my tasks as done, and undo that
+> ChatGPT doesn't get other people's tasks, points or balances, and it can't change your account. But the
+> name of one of your tasks can have someone's name in it.
 >
-> *Confirm it's you: your passkey, or your password*
+> ☐ ChatGPT may also mark my tasks as done and undo that
 >
-> **Allow** · **Cancel**
+> **What you agree to**: *the text about OpenAI, in the United States*
+>
+> *Confirm it's you: your password, or a passkey*
+>
+> **Allow** · **Use a passkey instead** · **Don't allow**
 
 - It says which address you go back to, how long the connection works and where to end it. It has the same
-  text about the company, storing and mistakes as the page for a key (ADR-0025 §3), and pressing the
-  button **agrees** to it.
+  text about the company, storing and mistakes as the page for a key (ADR-0025 §3). Whoever allows it,
+  with the button or with a passkey, **agrees** to that. Nothing before those buttons agrees to anything.
 - The box starts empty. With it empty, the assistant doesn't get the tools that change something.
 - **Allow always takes a factor**: a passkey, or the password, with a code while two-factor is on, as for
   changing how you sign in (ADR-0028 §3). It waits during the 7 days after a recovery.
-- For a child's account the page says that this is for adults, without the button.
-- **Cancel** goes back to the assistant, which gets nothing.
+- For a child's account the page says that this is for adults, without the button. During those 7 days, and
+  for someone with five keys and connections, it says why too, before it asks for anything.
+- **Don't allow** goes back to the assistant, which gets nothing.
 - Only a sign-in that was started from this page comes back to it. A cookie keeps for that what the assistant
   asked, for 10 minutes at most, and goes once it was used.
 - **Allow approves what the page shows.** The form carries the whole request, and the server checks all of it
@@ -118,7 +124,7 @@ The assistant opens our page. Whoever isn't signed in signs in first, and comes 
   the flags are on.
 - A renewal that comes twice within 30 seconds gets the same answer, as long as the new renewal token wasn't
   used. Any other use of an old renewal token ends the connection. A repeat makes nothing last longer.
-- **Every answer to the assistant names us** (`iss`), "Cancel" and errors included, and the documents of §5 say
+- **Every answer to the assistant names us** (`iss`), "Don't allow" and errors included, and the documents of §5 say
   that it does. ChatGPT then always uses the same return address, which the list of §2 needs.
 - All are random and stored only as a **hash** (SEC-7), but for the 30 seconds above (Consequences). Each
   belongs to one connection, one assistant and `/mcp`. What ends the connection ends them all, a code that
