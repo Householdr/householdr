@@ -100,7 +100,7 @@
   <p>{m['access-keys.ends']()}</p>
 
   {#if sent?.secret}
-    <div class="flex flex-col gap-2">
+    <div data-shown-once class="flex flex-col gap-2">
       <Label for="new-key">{m['access-keys.new']()}</Label>
       <!-- It takes the focus, so a screen reader reads it out (UI-7). SvelteKit looks for
            `autofocus` after a form that went through. -->

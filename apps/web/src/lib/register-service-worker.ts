@@ -1,4 +1,5 @@
 import { page } from '$app/state';
+import { getLocale } from '#lib/paraglide/runtime.js';
 
 /**
  * Registers our service worker, which shows push and the page for when there is no connection. Its
@@ -8,9 +9,7 @@ import { page } from '$app/state';
  */
 export const registerServiceWorker = () =>
   navigator.serviceWorker.register(
-    `/service-worker.js?language=${document.documentElement.lang}${
-      page.data.flags['offline-tasks'] ? '&tasks' : ''
-    }`,
+    `/service-worker.js?language=${getLocale()}${page.data.flags['offline-tasks'] ? '&tasks' : ''}`,
     // The dev server serves it as a module; a build bundles it as a classic script.
     { type: import.meta.env.DEV ? 'module' : 'classic' },
   );
