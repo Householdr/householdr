@@ -36,7 +36,10 @@ const assistantSite = async (context: BrowserContext) => {
     const request = route.request();
     const { searchParams } = new URL(request.url());
     visits.push({ answer: Object.fromEntries(searchParams), referrer: request.headers().referer });
-    await route.fulfill({ contentType: 'text/html', body: '<html data-hydrated><h1>The assistant</h1></html>' });
+    await route.fulfill({
+      contentType: 'text/html',
+      body: '<html data-hydrated><h1>The assistant</h1></html>',
+    });
   });
   return visits;
 };
