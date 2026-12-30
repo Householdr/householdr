@@ -1,5 +1,6 @@
 import type { Repeat, TaskSummary } from '@householdr/application';
 import {
+  advancedSchedule,
   weekdays,
   weekdaysOfMonth,
   type AdvancedRule,
@@ -184,10 +185,13 @@ const text = (form: FormData, field: string) => texts(form, field)[0] ?? '';
 export const ruleField = (index: number, field: keyof RuleValues) =>
   `rule-${String(index)}-${field}`;
 
-/** The schedule fields a task's form sent, its rules in order, as long as they come. */
+/**
+ * The schedule fields a task's form sent, its rules in order: at most one more than a schedule may
+ * have, so that too many are still refused.
+ */
 export function sentSchedule(form: FormData): ScheduleValues {
   const rules: RuleValues[] = [];
-  for (let i = 0; form.has(ruleField(i, 'kind')); i++) {
+  for (let i = 0; i <= advancedSchedule.rules && form.has(ruleField(i, 'kind')); i++) {
     rules.push({
       kind: text(form, ruleField(i, 'kind')),
       every: text(form, ruleField(i, 'every')),

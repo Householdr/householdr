@@ -487,12 +487,15 @@ export async function testAccounts(url: string, totpKey?: string) {
         });
       });
     },
-    /** Has the set times of task `name` in the plans of household `householdId` end once they began. */
-    letTimesPass: async (householdId: string, name: string) => {
+    /**
+     * Has the set times of task `name` in the plans of household `householdId` end `minutes` after
+     * they begin: over once they began, unless told otherwise.
+     */
+    letTimesPass: async (householdId: string, name: string, minutes = 1) => {
       await inHousehold(db, householdId, (tx) =>
         tx
           .update(assignments)
-          .set({ windowEnd: sql`${assignments.windowStart} + interval '1 minute'` })
+          .set({ windowEnd: sql`${assignments.windowStart} + make_interval(mins => ${minutes})` })
           .from(occurrences)
           .innerJoin(tasks, eq(tasks.id, occurrences.taskId))
           .where(and(eq(occurrences.id, assignments.occurrenceId), eq(tasks.name, name))),
