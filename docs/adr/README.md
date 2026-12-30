@@ -9,7 +9,7 @@
 | [0005](0005-membership-and-availability.md) | Membership and availability | Accepted, superseded in part by 0036 |
 | [0006](0006-plan-lifecycle-and-completion.md) | Plan lifecycle and completion | Accepted, superseded in part by 0036 and 0049 |
 | [0007](0007-onboarding.md) | Onboarding a new household | Accepted, superseded in part by 0036, 0039 and 0049 |
-| [0008](0008-tech-stack.md) | Tech stack and engineering principles | Accepted, superseded in part by 0025, 0045 and 0050 |
+| [0008](0008-tech-stack.md) | Tech stack and engineering principles | Accepted, superseded in part by 0025, 0045, 0050 and 0053 |
 | [0009](0009-development-workflow-and-releases.md) | Development workflow, CI/CD and releases | Accepted, superseded in part by 0024 and 0027 |
 | [0010](0010-identity-invitations-and-childrens-accounts.md) | Identity, invitations and children's accounts | Accepted, superseded in part by 0028, 0029, 0030, 0033, 0035, 0037, 0039, 0043, 0044, 0047, 0048 and 0049 |
 | [0011](0011-accessibility-and-responsive-baseline.md) | Accessibility and responsive-first baseline | Accepted, superseded in part by 0049 |
