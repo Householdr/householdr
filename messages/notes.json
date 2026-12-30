@@ -9394,6 +9394,10 @@
     "note": "Under the heading of the average week (ADR-0052 §1): after the sentence of `insights.average-over`: what counts as done. Extra work is work that someone did without it being in the plan.",
     "needsReview": ["nl"]
   },
+  "insights.waits-for-approval": {
+    "note": "After `insights.what-is-done`, only where work in those weeks still waits for a head to approve it (ADR-0006 §4), so that a child doesn’t read what they did as “not done”.",
+    "needsReview": ["nl"]
+  },
   "insights.week-by-week": {
     "note": "Opens a list of the finished weeks, newest first, each with the time planned and done (ADR-0052 §1).",
     "needsReview": ["nl"]

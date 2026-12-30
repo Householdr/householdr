@@ -16,7 +16,7 @@
     <!-- The week beside what was planned where both fit, as the list can be 12 weeks long. -->
     <div class="flex flex-wrap items-baseline justify-between gap-x-4">
       <span class="text-base">{name}</span>
-      <span class="ms-auto">{m['insights.planned']()} {@render time(planned.time)}</span>
+      <span class="ms-auto text-end">{m['insights.planned']()} {@render time(planned.time)}</span>
     </div>
     <div class="text-end">{m['insights.done']()} {@render time(done.time)}</div>
   {:else}

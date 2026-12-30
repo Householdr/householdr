@@ -12,6 +12,8 @@ interface TimeData {
 export interface InsightsData {
   locale: string;
   alone: boolean;
+  /** Whether some of it waits for a head's approval. */
+  waits: boolean;
   weeks: { start: string; last: string; minutes: number; done: number }[];
   /** A null name is for the tasks without an area. */
   areas: (Omit<TimeData, 'name'> & { name: string | null })[];
@@ -71,7 +73,11 @@ export function useInsights(data: () => InsightsData) {
   const over = $derived.by(() => {
     const { length: count } = data().weeks;
     return {
-      average: `${m['insights.average-over']({ count })} ${m['insights.what-is-done']()}`,
+      average: [
+        m['insights.average-over']({ count }),
+        m['insights.what-is-done'](),
+        ...(data().waits ? [m['insights.waits-for-approval']()] : []),
+      ].join(' '),
       planned: m['insights.planned-over']({ count }),
     };
   });

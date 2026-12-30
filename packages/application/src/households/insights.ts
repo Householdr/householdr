@@ -39,6 +39,8 @@ type HouseholdInsightsResult =
       weeks: PlannedWeek[];
       /** Whether earlier ones are left out, as they joined after them. */
       sinceJoined: boolean;
+      /** Whether work in them is done but waits for a head's approval, so it doesn't count yet. */
+      waits: boolean;
       /** What those weeks planned in each area, the most first; null for tasks without one. */
       areas: { area: Area | null; minutes: number }[];
       /** The tasks they planned the most time for, the most first. */
@@ -102,6 +104,7 @@ export async function householdInsights(
         done: doneByWeek.get(start) ?? 0,
       })),
       sinceJoined: weeks.length < finished.length,
+      waits: planned.some(({ occurrence }) => waiting.has(occurrence)),
       areas: Array.from(byArea, ([id, minutes]) => ({
         area: (id && areaOf.get(id)) || null,
         minutes,

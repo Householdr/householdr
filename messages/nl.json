@@ -3222,6 +3222,7 @@
   "insights.done": "Gedaan",
   "insights.not-done": "Niet gedaan",
   "insights.what-is-done": "Alleen gepland werk telt mee, ook als het later gedaan is. Extra werk niet.",
+  "insights.waits-for-approval": "Wat nog op goedkeuring wacht, telt als gedaan zodra een hoofd het goedkeurt.",
   "insights.week-by-week": "Week voor week",
   "insights.per-area": "Per categorie",
   "insights.per-task": "Taken die de meeste tijd kosten",
