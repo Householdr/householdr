@@ -19,6 +19,7 @@ import { tellGuardian } from '../accounts/account-email';
 import { planningOf } from '../plans/planning';
 import type { Clock } from '../ports';
 import { endAccountLink } from './account-link';
+import { holdHousehold } from './actor';
 import { consentAgeColumns, hasConsentAge } from './consent-age';
 import type { HouseholdContext } from './context';
 import { isCurrentMember } from './former-members';
@@ -103,13 +104,12 @@ export async function invite(
   context: HouseholdContext & InvitingContext,
   input: unknown,
 ): Promise<InviteResult> {
-  if (!can(context.member, { action: 'household.invite' })) {
-    return { ok: false, error: 'not-allowed' };
-  }
   const parsed = v.safeParse(whom, input);
-  if (!parsed.success) return { ok: false, error: 'not-found' };
-  const memberId = parsed.output.member;
   return inHousehold(context.db, context.householdId, async (tx) => {
+    const { actor } = await holdHousehold(tx, context);
+    if (!can(actor, { action: 'household.invite' })) return { ok: false, error: 'not-allowed' };
+    if (!parsed.success) return { ok: false, error: 'not-found' };
+    const memberId = parsed.output.member;
     const [invitable] = await tx
       .select({ accountId: members.accountId, role: members.role, ...consentAgeColumns })
       .from(members)
@@ -163,16 +163,15 @@ export async function revokeInvitation(
   context: HouseholdContext,
   input: unknown,
 ): Promise<RevokeInvitationResult> {
-  if (!can(context.member, { action: 'household.invite' })) {
-    return { ok: false, error: 'not-allowed' };
-  }
   const parsed = v.safeParse(whom, input);
-  if (parsed.success) {
-    await inHousehold(context.db, context.householdId, (tx) =>
-      tx.delete(invitations).where(eq(invitations.memberId, parsed.output.member)),
-    );
-  }
-  return { ok: true };
+  return inHousehold(context.db, context.householdId, async (tx) => {
+    const { actor } = await holdHousehold(tx, context);
+    if (!can(actor, { action: 'household.invite' })) return { ok: false, error: 'not-allowed' };
+    if (parsed.success) {
+      await tx.delete(invitations).where(eq(invitations.memberId, parsed.output.member));
+    }
+    return { ok: true };
+  });
 }
 
 /** An invitation as the person opening its link sees it. */
@@ -273,7 +272,7 @@ export async function acceptInvitation(
   return inHousehold(context.db, found.householdId, async (tx) => {
     // The household first, as leaving locks it: the last adult with an account either sees who
     // joins, or closes the household before anyone does (ADR-0018 §2, clarification).
-    await planningOf(tx, { lock: true });
+    const planning = await planningOf(tx, { lock: true });
     const [open] = await tx
       .select({ id: households.id })
       .from(households)
@@ -344,7 +343,7 @@ export async function acceptInvitation(
       }
       const { clock, queue } = context;
       const link = { memberId: profile.id, accountId: profile.accountId, by };
-      await endAccountLink(tx, { householdId, clock, queue }, link);
+      await endAccountLink(tx, { householdId, planning, clock, queue }, link);
     }
     await tx
       .update(members)

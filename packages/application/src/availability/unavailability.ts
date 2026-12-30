@@ -10,6 +10,7 @@ import {
 import { can, suddenUnavailability } from '@householdr/domain';
 import { and, asc, eq, gt, lt } from 'drizzle-orm';
 import * as v from 'valibot';
+import { holdHousehold } from '../households/actor';
 import { thisPlanWeek } from '../completions/completion-week';
 import { changeLog } from '../households/change-log';
 import type { HouseholdContext } from '../households/context';
@@ -64,16 +65,17 @@ export async function reportUnavailable(
     context.db,
     context.householdId,
     async (tx): Promise<ReportUnavailableResult> => {
-      const log = await changeLog(tx, context);
+      const held = await holdHousehold(tx, context);
+      const log = changeLog(tx, context, held);
       const member = await memberOf(tx, target.output.member);
       if (!member) return { ok: false, error: 'not-found' };
-      if (!can(context.member, { action: 'availability.manage', member })) {
+      if (!can(held.actor, { action: 'availability.manage', member })) {
         return { ok: false, error: 'not-allowed' };
       }
       const parsed = v.safeParse(until, input);
       if (!parsed.success) return { ok: false, error: 'invalid' };
       const now = context.clock.now();
-      const planning = await planningOf(tx);
+      const { planning } = held;
       const period = suddenUnavailability(now, parsed.output.lastDay, planning.calendar);
       if (!period) return { ok: false, error: 'invalid' };
       const endsAt = new Date(period.end.epochMilliseconds);
@@ -123,10 +125,11 @@ export async function endUnavailable(
   const target = v.safeParse(whose, input);
   if (!target.success) return { ok: false, error: 'not-found' };
   return inHousehold(context.db, context.householdId, async (tx): Promise<EndUnavailableResult> => {
-    const log = await changeLog(tx, context);
+    const held = await holdHousehold(tx, context);
+    const log = changeLog(tx, context, held);
     const member = await memberOf(tx, target.output.member);
     if (!member) return { ok: false, error: 'not-found' };
-    if (!can(context.member, { action: 'availability.manage', member })) {
+    if (!can(held.actor, { action: 'availability.manage', member })) {
       return { ok: false, error: 'not-allowed' };
     }
     const at = context.clock.now();

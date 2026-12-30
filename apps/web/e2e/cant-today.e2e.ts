@@ -162,7 +162,7 @@ test('what the member can no longer do this week goes to someone else (ADR-0005 
   await page.goto(`/households/${id}/plan`);
   const week = page.getByRole('region', { name: /^This week: / });
   await expect(week.getByRole('region', { name: 'Robin (you)' })).toContainText(
-    'Nothing this week.',
+    'Nothing for you this week.',
   );
   await unfold(week.getByRole('region', { name: 'Alex' }));
   const theirs = week.getByRole('region', { name: 'Alex' }).getByRole('listitem');
@@ -205,7 +205,6 @@ test.describe('tasks that come every day belong to their day (ADR-0038)', () => 
     await page.goto(`/households/${id}/availability`);
     const you = page.getByRole('region', { name: 'Robin (you)' });
     const daysLeft = await you.getByLabel('Until the end of').locator('option').count();
-    const date = today().toString();
     await you.getByRole('button', { name: 'I can’t' }).click();
     await expect(you.getByRole('status')).toHaveText(
       'Noted. Others see until which day, never why.',
@@ -216,7 +215,7 @@ test.describe('tasks that come every day belong to their day (ADR-0038)', () => 
     await unfold(week.getByRole('region', { name: 'Alex' }));
     const theirs = week.getByRole('region', { name: 'Alex' }).getByRole('listitem');
     await expect(theirs).toHaveCount(1);
-    await expect(theirs.locator('time').first()).toHaveAttribute('datetime', date);
+    await expect(theirs.getByText('Today', { exact: true })).toBeVisible();
     await expect(theirs).toContainText(
       'It went to Alex when the person who had it couldn’t any more.',
     );
@@ -247,6 +246,6 @@ test.describe('tasks that come every day belong to their day (ADR-0038)', () => 
       .getByRole('listitem')
       .filter({ hasText: 'Alex was the only one who could do it then.' });
     await expect(only).toHaveCount(1);
-    await expect(only.locator('time').first()).toHaveAttribute('datetime', wednesday);
+    await expect(only.getByText('Wednesday', { exact: true })).toBeVisible();
   });
 });

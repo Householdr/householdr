@@ -1,4 +1,5 @@
 import { addAdult, addTask, createHousehold, membership, viewPlan } from '@householdr/application';
+import { whileThey } from '@householdr/application/testing';
 import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
 import { isActionFailure, isHttpError, isRedirect } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -156,12 +157,13 @@ describe('the Start page (ADR-0007 §2 step 7, §3)', () => {
 
   it('is forbidden to anyone but a head with two factors (TEST-4)', async () => {
     const head = await inSetup();
-    const adult = asAdult(head);
     const noSecondFactor = { ...head, member: { ...head.member, twoFactor: false } };
-    for (const membership of [adult, noSecondFactor]) {
+    const refused = async (membership: Membership) => {
       expect(await opened({ membership })).toBe(403);
       expect(await start({ membership }, 'now')).toBe(403);
-    }
+    };
+    await whileThey({ ...test.context, ...head }, { role: 'adult' }, () => refused(asAdult(head)));
+    await refused(noSecondFactor);
     // Still in setup: the head can start it.
     expect(await opened({ membership: head })).toMatchObject({ options: { now: {} } });
   });

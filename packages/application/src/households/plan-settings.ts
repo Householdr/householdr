@@ -24,6 +24,7 @@ import {
 } from '@householdr/domain';
 import { and, eq, max, notExists } from 'drizzle-orm';
 import * as v from 'valibot';
+import { holdHousehold } from './actor';
 import { redraftFrom } from '../plans/draft-plan';
 import { planningOf, type Planning } from '../plans/planning';
 import { settlement } from '../shares/share-changes';
@@ -171,9 +172,6 @@ export async function changePlanSettings(
   context: HouseholdContext,
   input: unknown,
 ): Promise<ChangePlanSettingsResult> {
-  if (!can(context.member, { action: 'household.settings' })) {
-    return { ok: false, error: 'not-allowed' };
-  }
   const parsed = v.safeParse(changedSettings, input);
   if (!parsed.success) {
     const keys = parsed.issues.map(({ path }) => path?.[0]?.key).filter(isField);
@@ -183,7 +181,10 @@ export async function changePlanSettings(
   const { householdId } = context;
   return inHousehold(context.db, householdId, async (tx) => {
     // The lock drafting and publishing take, so neither runs meanwhile.
-    const planning = await planningOf(tx, { lock: true });
+    const { planning, actor } = await holdHousehold(tx, context);
+    if (!can(actor, { action: 'household.settings' })) {
+      return { ok: false as const, error: 'not-allowed' as const };
+    }
     const [current] = await settingsOf(tx);
     if (!current) throw new Error('The household of a member is gone.');
     const conflict = async () => ({
