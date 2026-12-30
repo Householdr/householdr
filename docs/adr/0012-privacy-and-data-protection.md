@@ -115,6 +115,12 @@ touches it, and how people exercise their rights.
   > language of the app, its style and the logo, with the service worker that shows it. It is the same
   > for everyone and holds nothing about a person or a household. It stays until a release or another
   > language replaces it, or the person clears the site's data.
+
+  > **Clarification (2026-12-30):** where someone turned that on for a device, the browser also keeps a
+  > **copy of their own tasks** of this week, and what they ticked there that isn't sent yet, by its id
+  > ([ADR-0050](0050-your-own-tasks-without-a-connection.md) §2, §5). It holds nothing of anyone else. When
+  > it goes is in §3 there; signing out on the device removes it at once. The page for when there is no
+  > connection has a script that shows it, which is the same for everyone.
 - **Data stays in the EU/EEA.** The hosting ADR picks a provider within that constraint.
 
 ### 2. What is stored, why, and on what basis
@@ -404,6 +410,11 @@ touches it, and how people exercise their rights.
 > one failed, when to try again; never when one was sent. Both are forgotten when their membership
 > ends, and otherwise the night after they are over. They are shown to nobody, and aren't in *Download
 > my data*, like what reminders keep (clarification of 2026-12-23).
+
+> **Clarification (2026-12-30):** a **session** also keeps whether its browser keeps a copy of the
+> person's own tasks ([ADR-0050](0050-your-own-tasks-without-a-connection.md) §1), on the basis of the
+> contract (b). It is off until they turn it on, goes with the session, and is in *Download my data*. The
+> copy itself is only on the device.
 
 What is deliberately **not** stored:
 
