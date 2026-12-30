@@ -101,6 +101,8 @@ test('another adult sees until which day, and can’t change it', async ({
   account,
   browser,
 }, testInfo) => {
+  // A head may say it for Kim, who has no account, once they have a second factor.
+  await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   const alex = { email: `${testInfo.testId}-alex@example.org`, password: account.password };
   await accounts.add(alex);
