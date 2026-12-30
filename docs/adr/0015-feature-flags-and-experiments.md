@@ -1,8 +1,8 @@
 # ADR-0015: Feature flags, segments and experiments
 
 - **Status:** Accepted; in the consequences, that the operator console has the *What's new* entries is
-  superseded by [ADR-0032](0032-whats-new-ships-with-the-app.md); in §8, what "Help improve
-  Householdr" switches off is superseded by
+  superseded by [ADR-0032](0032-whats-new-ships-with-the-app.md); in §8, that "Help improve
+  Householdr" switches off only experiments and product events is superseded by
   [ADR-0052](0052-insights-for-a-household-and-for-the-operator.md) §5 (2026-12-30)
 - **Date:** 2026-10-04
 - **Deciders:** Jens

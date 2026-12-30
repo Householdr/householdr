@@ -17,9 +17,8 @@
   2026-12-22), that only heads see constraints in the app, in §2, the legal basis of what heads set,
   of a former member's records and of a profile's consent records, and in §3, when the operator
   opens data, are superseded by [ADR-0039](0039-what-our-policies-promise.md); in §1, that usage
-  figures come only from product events, in §2, for those figures, the purpose and legal basis of
-  household, membership and chore records, and in §3, for the command that makes them, when
-  production data is opened, are superseded by
+  figures come only from product events, and in §2, for those figures, the purpose and legal basis of
+  household, membership and chore records, are superseded by
   [ADR-0052](0052-insights-for-a-household-and-for-the-operator.md) §3, §5 (2026-12-30)
 - **Date:** 2026-10-04
 - **Deciders:** Jens
