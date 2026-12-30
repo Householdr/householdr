@@ -53,6 +53,7 @@ const on = {
   'offline-tasks': false,
   'calendar-address': false,
   'access-keys': false,
+  'allow-assistants': false,
   'choose-language': false,
   'task-list-import': false,
   insights: false,

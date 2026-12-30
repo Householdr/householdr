@@ -973,7 +973,7 @@ describe('the two roles (ADR-0008 §9, clarification)', () => {
 });
 
 describe('tables outside a household (ADR-0008 §9, clarification)', () => {
-  it('are the account tables, access keys, guardians, what they decide together, rate-limit counts, account e-mails, two factors, recovery codes, notification preferences, push subscriptions, account pushes, security records, sent pushes, unsubscribe tokens, children taking their account over, the operator’s decisions on that and data exports in auth, and no others', async () => {
+  it('are the account tables, access keys, connections with an assistant, guardians, what they decide together, rate-limit counts, account e-mails, two factors, recovery codes, notification preferences, push subscriptions, account pushes, security records, sent pushes, unsubscribe tokens, children taking their account over, the operator’s decisions on that and data exports in auth, and no others', async () => {
     // `drizzle` holds the list of migrations that have run, and `pgboss` the job queue, whose jobs
     // carry IDs only (ADR-0014 §7, clarification) and whose tables change with pg-boss itself.
     const { rows } = await db.execute<{ name: string }>(sql`
@@ -991,6 +991,7 @@ describe('tables outside a household (ADR-0008 §9, clarification)', () => {
       'auth.account_pushes',
       'auth.accounts',
       'auth.calendar_addresses',
+      'auth.connections',
       'auth.credentials',
       'auth.data_exports',
       'auth.device_requests',

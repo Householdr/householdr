@@ -88,6 +88,7 @@ const on = {
   'offline-tasks': false,
   'calendar-address': false,
   'access-keys': false,
+  'allow-assistants': false,
   'choose-language': false,
   'task-list-import': false,
   insights: false,
@@ -1290,6 +1291,7 @@ describe('the access keys for someone’s own tools (ADR-0025 §2)', () => {
     expect(await keysOf(session)).toEqual({
       list: [],
       max: 5,
+      allows: false,
       addresses: {
         assistant: 'https://householdr.example.org/mcp',
         tool: 'https://householdr.example.org/api/v1',
@@ -1302,10 +1304,31 @@ describe('the access keys for someone’s own tools (ADR-0025 §2)', () => {
     const keys = await keysOf(session);
     const day = expect.stringMatching(/^\d{4}-\d\d-\d\d$/) as string;
     const id = keys?.list[0]?.id ?? '';
-    expect(keys?.list).toEqual([{ id, ...screen, mayMark: true, madeOn: day, until: day }]);
+    expect(keys?.list).toEqual([
+      { id, ...screen, connection: false, mayMark: true, madeOn: day, until: day },
+    ]);
     expect((await submit('endKey', session, { key: id }, flags)).returned).toEqual({
-      key: { ended: true },
+      key: { ended: true, connection: null },
     });
+    expect((await keysOf(session))?.list).toEqual([]);
+  });
+
+  it('lists a connection with an assistant too, and ends it (ADR-0053 §1)', async () => {
+    const session = await signedIn();
+    await submit('makeKey', session, { name: 'Claude' }, flags);
+    await test.context.db.$client.query(
+      "update auth.access_keys set assistant = 'claude', secret_hash = null where account_id = $1",
+      [session.accountId],
+    );
+    const [connection] = (await keysOf(session))?.list ?? [];
+    expect(connection).toMatchObject({ name: 'Claude', connection: true });
+    expect(await newAccessKeys({ flags, session } as Locals)).toMatchObject([{ connection: true }]);
+    // Whose it is, it doesn't say to someone else.
+    const end = { key: connection?.id ?? '' };
+    const other = await submit('endKey', await signedIn(), end, flags);
+    expect(other.returned).toEqual({ key: { ended: true, connection: null } });
+    const ended = await submit('endKey', session, end, flags);
+    expect(ended.returned).toEqual({ key: { ended: true, connection: 'Claude' } });
     expect((await keysOf(session))?.list).toEqual([]);
   });
 
@@ -1350,7 +1373,10 @@ describe('the access keys for someone’s own tools (ADR-0025 §2)', () => {
     await submit('makeKey', session, screen, flags);
     const unseen = () => newAccessKeys({ flags, session } as Locals);
     const [key] = await unseen();
-    expect(key).toEqual({ id: expect.any(String) as string, ...screen, mayMark: false });
+    expect(key).toEqual({
+      ...{ id: expect.any(String) as string, ...screen },
+      ...{ connection: false, mayMark: false },
+    });
     const wrong = await submit('seeKeys', session, { key: 'x' }, flags);
     expect(isHttpError(wrong.thrown, 400)).toBe(true);
     expect(await unseen()).toHaveLength(1);
