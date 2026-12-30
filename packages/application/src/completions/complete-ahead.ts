@@ -141,13 +141,23 @@ type ViewAheadResult =
       ok: true;
       /** Whether there is a published plan this week, which doing something ahead counts in. */
       planned: boolean;
-      /** The tasks with a next time to do ahead, by name, each with its date. */
-      tasks: (TaskName & { id: string; date: Temporal.PlainDate })[];
+      /**
+       * The tasks with a next time to do ahead, by name, each with its date. One that floats has no day
+       * of its own: its date is only when it can begin, so it has the last day it can be done too
+       * (ADR-0004 §4).
+       */
+      tasks: (TaskName & { id: string; date: Temporal.PlainDate; by: Temporal.PlainDate | null })[];
       /** The household's members, by name, who may have done it. */
       members: { id: string; name: string }[];
     }
   /** Only members with an account log completions (ADR-0006 §4, ADR-0018 §4). */
   | { ok: false; error: 'not-allowed' };
+
+/** The last day a task that floats can be done on; none for one with a day of its own. */
+function lastDayOf({ task: { recurrence }, occurrence: { window } }: AheadTime) {
+  if (recurrence.kind !== 'schedule' || recurrence.timing.kind !== 'floating') return null;
+  return window.end.subtract({ nanoseconds: 1 }).toPlainDate();
+}
 
 /** What the member can mark done ahead of its week (ADR-0002 §4, clarification). */
 export async function viewAhead(context: HouseholdContext): Promise<ViewAheadResult> {
@@ -167,7 +177,9 @@ export async function viewAhead(context: HouseholdContext): Promise<ViewAheadRes
       tasks: names
         .flatMap((row) => {
           const time = times.get(row.id);
-          return time ? [{ id: row.id, ...taskNameOf(row), date: time.occurrence.date }] : [];
+          if (!time) return [];
+          const { date } = time.occurrence;
+          return [{ id: row.id, ...taskNameOf(row), date, by: lastDayOf(time) }];
         })
         .toSorted(byName),
       members: await tx

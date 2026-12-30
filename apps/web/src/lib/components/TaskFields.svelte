@@ -11,6 +11,7 @@
   import type { TaskSettings } from '#lib/hooks/use-task-settings.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
   import type { ScheduleValues } from '#lib/task-schedule.js';
+  import { anyTimeWords } from '#lib/task-settings.js';
   import { edgeDays, edgeDayWords, onMissWords, repeatWords, unitWords } from '#lib/task-words.js';
   import type { ResolvedPathname } from '$app/types';
   import type { Repeat, TaskField } from '@householdr/application';
@@ -328,7 +329,7 @@
           onchange={repeat.chooseWhen}
           class="size-5 shrink-0 accent-primary"
         />
-        {choice === 'week' ? m['tasks.when-week']() : m['tasks.when-set']()}
+        {choice === 'week' ? anyTimeWords(repeat.frequency) : m['tasks.when-set']()}
       </label>
     {/each}
     <FieldProblem id="when-problem" problem={problemOf('when')} />

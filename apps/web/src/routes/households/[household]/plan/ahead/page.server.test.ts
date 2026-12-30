@@ -95,7 +95,7 @@ describe('the page where a task is done ahead (ADR-0002 §4, clarification)', ()
     const you = h.head.member.id;
     expect(await opened(event(h))).toMatchObject({
       planned: true,
-      tasks: [{ id: h.windows, name: 'Windows', date: '2026-10-21' }],
+      tasks: [{ id: h.windows, name: 'Windows', date: '2026-10-21', by: null }],
       members: [{ id: you, name: 'Robin' }],
       you,
     });

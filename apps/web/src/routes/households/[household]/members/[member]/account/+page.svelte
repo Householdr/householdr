@@ -2,6 +2,8 @@
   import Card from '#lib/components/Card.svelte';
   import PageHeader from '#lib/components/PageHeader.svelte';
   import { resolve } from '$app/paths';
+  import { page } from '$app/state';
+  import { confirmFirst } from '#lib/after-sign-in.js';
   import InvitationLink from '#lib/components/InvitationLink.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { enhance } from '#lib/enhance.js';
@@ -58,7 +60,10 @@
     <!-- Both need a recent sign-in (ADR-0010 §6); the security page says so. -->
     <Card>
       <p>{m['remove.confirm']()}</p>
-      <Button href={resolve('/security?confirm=unlink-account')} class="wide-on-phone">
+      <Button
+        href={resolve(confirmFirst('unlink-account', page.url.pathname))}
+        class="wide-on-phone"
+      >
         {m['remove.confirm-link']()}
       </Button>
     </Card>

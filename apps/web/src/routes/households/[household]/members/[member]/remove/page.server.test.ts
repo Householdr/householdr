@@ -103,6 +103,7 @@ describe('removing a member (ADR-0005 §4, ADR-0018 §4)', () => {
       household: 'Ash Lane',
       name: 'Sam',
       role: 'adult',
+      hasAccount: false,
       confirm: false,
       logged: false,
     });

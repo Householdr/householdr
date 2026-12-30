@@ -11,7 +11,7 @@ import {
 import { emailTime, householdDate, isSummarised, type QuietHours } from '@householdr/domain';
 import { and, asc, eq, gt, inArray, isNotNull, isNull, min, ne, or, sql } from 'drizzle-orm';
 import { onlyMemberOf } from '../households/household-of-one';
-import { isForAnyDay, ownDaysIn } from '../plans/own-days';
+import { dueWithin, isForAnyDay, isSinceLastDone, ownDaysIn } from '../plans/own-days';
 import type { Flags } from '../ports';
 import { taskNameOf, type TaskName } from '../tasks/task-name';
 import type { PlanDays } from './about';
@@ -22,8 +22,10 @@ import { quietHoursOf } from './preferences';
  * with its day; or without one if it can be done any day of that week, as the plan's page says.
  */
 export type SummarisedTask = { task: TaskName } & (
-  | { start: Temporal.Instant; end: Temporal.Instant; day?: never }
-  | { day: Temporal.PlainDate | null; start?: never; end?: never }
+  | { start: Temporal.Instant; end: Temporal.Instant; day?: never; dueFrom?: never }
+  | { day: Temporal.PlainDate | null; start?: never; end?: never; dueFrom?: never }
+  /** Counted from when it was last done, and due from that day of the week (ADR-0004 §8). */
+  | { dueFrom: Temporal.PlainDate; start?: never; end?: never; day?: never }
 );
 
 /** What a member still has to do in a published plan (ADR-0014 §2, clarification). */
@@ -179,6 +181,7 @@ export async function takeSummaries(
       name: tasks.name,
       template: tasks.template,
       timing: tasks.timing,
+      sinceLastDone: isSinceLastDone,
       date: scheduleDate,
       start: assignments.windowStart,
       end: assignments.windowEnd,
@@ -218,6 +221,8 @@ export async function takeSummaries(
       const task = taskNameOf(row);
       const { id, date, timing, start: windowStart, end: windowEnd } = row;
       const occurrence = { task: id, date, timing, windowStart, windowEnd };
+      const due = dueWithin(row.sinceLastDone, Temporal.PlainDate.from(date), planned);
+      if (due) return { task, dueFrom: due };
       if (isForAnyDay(occurrence, planned, times.timeZone, daysOf)) return { task, day: null };
       return timing === 'fixed'
         ? { task, start: asInstant(windowStart), end: asInstant(windowEnd) }
