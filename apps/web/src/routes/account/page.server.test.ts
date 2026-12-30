@@ -138,11 +138,10 @@ describe('the language and country (ADR-0016 §2)', () => {
   });
 });
 
-/** What the page has of keeping tasks on this device, while that isn't released. */
-const tasksOff = { keepsTasks: null, tasksDevice: { shared: false, days: 3 }, tasksSaved: false };
+/** What the page has of keeping tasks on this device, before they turn that on. */
+const tasksOff = { keepsTasks: false, tasksDevice: { shared: false, days: 3 }, tasksSaved: false };
 
 describe('keeping their tasks on this device (ADR-0050 §1)', () => {
-  const released = { 'offline-tasks': true };
   const choose = (locals: object, keep: string, kept: Record<string, string> = {}) => {
     const body = new FormData();
     body.set('keep', keep);
@@ -156,7 +155,7 @@ describe('keeping their tasks on this device (ADR-0050 §1)', () => {
 
   it('is off until they turn it on, and is for this session', async () => {
     const { session, keeps } = await signedIn();
-    const locals = { flags: released, session };
+    const locals = { flags: {}, session };
     expect(await opened(locals)).toMatchObject({ keepsTasks: false });
     expect(await choose(locals, 'on')).toBe('/account?tasks=saved');
     expect(await keeps()).toBe(true);
@@ -164,16 +163,15 @@ describe('keeping their tasks on this device (ADR-0050 §1)', () => {
     expect(await keeps()).toBe(false);
   });
 
-  it('can’t be turned on where several children use the device, before its release or signed out', async () => {
+  it('can’t be turned on where several children use the device, or signed out', async () => {
     const { session, keeps } = await signedIn();
     const shared = { [restingCookie]: 'children' };
-    const locals = { flags: released, session };
+    const locals = { flags: {}, session };
     expect(await opened(locals, '', shared)).toMatchObject({ tasksDevice: { shared: true } });
     expect([
       await choose(locals, 'on', shared),
-      await choose({ flags: {}, session }, 'on'),
-      await choose({ flags: released, session: null }, 'on'),
-    ]).toEqual([403, 404, '/sign-in']);
+      await choose({ flags: {}, session: null }, 'on'),
+    ]).toEqual([403, '/sign-in']);
     expect(await keeps()).toBe(false);
   });
 });

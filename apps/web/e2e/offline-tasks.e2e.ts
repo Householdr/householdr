@@ -15,12 +15,6 @@ import { toggleChoices, unfold } from './plan';
 
 // A device keeps someone's own tasks for when it has no connection, once they chose that (ADR-0050).
 
-const flags = { 'offline-tasks': true };
-
-test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, flags);
-});
-
 type Accounts = Parameters<Parameters<typeof test>[2]>[0]['accounts'];
 
 const setting = 'Keep my tasks on this device';
@@ -189,13 +183,7 @@ test('the page and its script have our security policy when the service worker g
   await expect(page.getByText(offer)).toBeVisible();
 });
 
-test('nothing is stored while the choice or the flag is off', async ({
-  page,
-  context,
-  baseURL,
-  accounts,
-  account,
-}, testInfo) => {
+test('nothing is stored while the choice is off', async ({ page, accounts, account }, testInfo) => {
   const id = await household(accounts, account.email, `${testInfo.testId}-alex@example.org`);
   await signIn(page, account, `/households/${id}`);
   const plan = `/households/${id}/plan`;
@@ -207,14 +195,6 @@ test('nothing is stored while the choice or the flag is off', async ({
   await page.getByRole('button', { name: 'Stop keeping them' }).click();
   await expect(page.getByText('This device doesn’t keep your tasks any more.')).toBeVisible();
   await expect.poll(() => keys(page)).toEqual([]);
-
-  // Not released any more: the next page removes it, and the choice is gone.
-  await turnOn(page);
-  await forceFlags(context, baseURL, { ...flags, 'offline-tasks': false });
-  await page.goto(plan);
-  await expect.poll(() => keys(page)).toEqual([]);
-  await page.goto('/account');
-  await expect(page.getByText(setting)).toHaveCount(0);
 });
 
 test('what became of a tick never moves a page that was scrolled meanwhile', async ({
@@ -334,7 +314,7 @@ test('after another language was chosen, the whole page is in it', async ({
   accounts,
   account,
 }, testInfo) => {
-  await forceFlags(context, baseURL, { ...flags, 'choose-language': true });
+  await forceFlags(context, baseURL, { 'choose-language': true });
   const id = await household(accounts, account.email, `${testInfo.testId}-alex@example.org`);
   await signIn(page, account, `/households/${id}`);
   await turnOn(page);
@@ -362,21 +342,6 @@ test('after another language was chosen, the whole page is in it', async ({
   await expect(page.getByRole('heading', { level: 2 })).toHaveText(/^Je taken zoals ze waren op /);
   await expect(page.getByRole('link', { name: 'Opnieuw proberen' })).toBeVisible();
   await expect(items(page)).toHaveCount(2);
-});
-
-test('without the flag, the page without a connection doesn’t offer it', async ({
-  page,
-  context,
-  baseURL,
-}) => {
-  await forceFlags(context, baseURL, { ...flags, 'offline-tasks': false });
-  await page.goto('/sign-in');
-  await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
-  await context.setOffline(true);
-  await open(page);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(offline);
-  await expect(page.getByRole('link', { name: 'Try again' })).toBeVisible();
-  await expect(page.getByText(offer)).toBeHidden();
 });
 
 test('signing out removes it, and asks first while something isn’t sent', async ({
@@ -651,7 +616,7 @@ test('a task that someone else did meanwhile stays theirs, and the app says so',
   await turnOn(page);
   await lose(page, context);
   await box(page, 'Dishes').check();
-  const device = await deviceOf(browser, 'alex', { flags });
+  const device = await deviceOf(browser, 'alex');
   try {
     const other = await device.newPage();
     await signIn(other, alex, `/households/${id}`);
@@ -682,7 +647,7 @@ test('signing out to use another account does the same as elsewhere', async ({
   accounts,
   account,
 }, testInfo) => {
-  await forceFlags(context, baseURL, { ...flags, 'access-keys': true, 'allow-assistants': true });
+  await forceFlags(context, baseURL, { 'access-keys': true, 'allow-assistants': true });
   const id = await household(accounts, account.email, `${testInfo.testId}-alex@example.org`);
   await signIn(page, account, `/households/${id}`);
   await turnOn(page);
@@ -826,7 +791,7 @@ test('a child’s task that a head approves says so, once sent and on the page w
   accounts,
   account,
 }, testInfo) => {
-  const approving = { ...flags, 'child-approval': true };
+  const approving = { 'child-approval': true };
   await forceFlags(context, baseURL, approving);
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');

@@ -9,7 +9,6 @@ import type { RequestHandler } from './$types';
  * have it refused, when someone else signed in meanwhile.
  */
 export const POST: RequestHandler = async ({ cookies, locals, request, url }) => {
-  if (!locals.flags['offline-tasks']) error(404);
   const { session } = locals;
   if (!session) error(401);
   requireSameOrigin(request, url);

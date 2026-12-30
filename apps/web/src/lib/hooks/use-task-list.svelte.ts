@@ -40,8 +40,6 @@ interface TaskListData {
   areas: { id: string; name: string }[];
   mayChangeTasks: boolean;
   mayAddOneOffs: boolean;
-  /** Whether they may bring in a list (ADR-0051 §1). */
-  offersList: boolean;
   locale: string;
   /** What to find, once a search was sent: the address has it. */
   search?: string | undefined;
@@ -108,7 +106,7 @@ export function useTaskList(data: () => TaskListData, household: () => string) {
   );
 
   const choices = $derived.by(() => {
-    const { mayChangeTasks, mayAddOneOffs, offersList } = data();
+    const { mayChangeTasks, mayAddOneOffs } = data();
     const params = { household: household() };
     const oneOff = {
       href: resolve('/households/[household]/tasks/one-off/new', params),
@@ -132,7 +130,7 @@ export function useTaskList(data: () => TaskListData, household: () => string) {
           ]
         : []),
       ...(mayAddOneOffs ? [oneOff] : []),
-      ...(offersList
+      ...(mayChangeTasks
         ? [
             {
               href: resolve('/households/[household]/tasks/from-list', params),

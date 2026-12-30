@@ -324,7 +324,7 @@
         </li>
       {/each}
     </ul>
-    {#if data.flags['offline-tasks'] && data.devices.some((device) => !device.current)}
+    {#if data.devices.some((device) => !device.current)}
       <p class="text-sm text-muted-foreground">{m['kept.security']()}</p>
     {/if}
     <!-- Also without other devices: one signed out by itself can have left a calendar address or an

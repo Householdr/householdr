@@ -68,7 +68,7 @@ it('shows finished weeks, with names in the reader’s language (ADR-0052 §1, A
   const scheduler = { ...test.context, householdId, member: 'scheduler' as const };
   await draftPlan(scheduler, { week: '2026-10-12' });
   await publishPlan(scheduler, { week: '2026-10-12' });
-  const locals = { flags: { insights: true }, membership: head };
+  const locals = { membership: head };
   expect(await opened(locals)).toEqual({
     weeks: [],
     sinceJoined: false,
@@ -89,7 +89,6 @@ it('shows finished weeks, with names in the reader’s language (ADR-0052 §1, A
       { id: added.taskId, name: 'De oven poetsen', minutes: 45 },
     ]) as unknown,
   });
-  // Behind its flag (CODE-20), and for members only.
-  expect(await opened({ ...locals, flags: { insights: false } })).toBe(404);
-  expect(await opened({ ...locals, membership: null })).toBe(404);
+  // For members only.
+  expect(await opened({ membership: null })).toBe(404);
 });

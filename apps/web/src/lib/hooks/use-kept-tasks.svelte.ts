@@ -21,8 +21,8 @@ export function useKeptTasks() {
   let Said = $state.raw<typeof KeptTasksSaid>();
   $effect(() => {
     // Another object each time the page loads anything, as its tasks may have changed.
-    const { tasksHere: now = null } = page.data;
-    if (!now?.keeps && !anythingStored()) return;
+    const { tasksHere: now } = page.data;
+    if (!now || (!now.keeps && !anythingStored())) return;
     Promise.all([
       import('#lib/kept-tasks.js'),
       import('#lib/components/KeptTasksSaid.svelte'),

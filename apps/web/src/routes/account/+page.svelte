@@ -142,17 +142,15 @@
       >
         <ThemeChoice current={data.theme} saved={data.themeSaved && !form} />
       </OpeningRow>
-      {#if data.keepsTasks !== null}
-        <OpeningRow
-          text={m['kept.title']()}
-          detail={data.keepsTasks ? m['kept.on']() : m['kept.off']()}
-          icon={deviceMobile}
-          heading={2}
-          open={data.tasksSaved && !form}
-        >
-          <KeepTasks on={data.keepsTasks} {...data.tasksDevice} saved={data.tasksSaved && !form} />
-        </OpeningRow>
-      {/if}
+      <OpeningRow
+        text={m['kept.title']()}
+        detail={data.keepsTasks ? m['kept.on']() : m['kept.off']()}
+        icon={deviceMobile}
+        heading={2}
+        open={data.tasksSaved && !form}
+      >
+        <KeepTasks on={data.keepsTasks} {...data.tasksDevice} saved={data.tasksSaved && !form} />
+      </OpeningRow>
       <Row
         text={m['notification-settings.title']()}
         icon={bell}

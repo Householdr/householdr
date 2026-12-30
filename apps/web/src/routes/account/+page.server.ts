@@ -64,7 +64,7 @@ export const load = (async ({ cookies, locals, url }) => {
     theme: themeOf(cookies),
     themeSaved: url.searchParams.get('theme') === 'saved',
     // Whether this browser keeps their tasks, and whether it can (ADR-0050 §1).
-    keepsTasks: tasksHere({ cookies, locals })?.keeps ?? null,
+    keepsTasks: tasksHere({ cookies, locals }).keeps,
     tasksDevice: { shared: sharedByChildren({ cookies, locals }), days: keptTaskDays },
     tasksSaved: url.searchParams.get('tasks') === 'saved',
     waitDays: await recoveryWaitDays(locals),
@@ -113,7 +113,6 @@ export const actions = {
   // Has this browser keep their own tasks, or not any more (ADR-0050 §1).
   keepTasks: async ({ cookies, locals, request }) => {
     const context = await ownAccount(locals);
-    if (!locals.flags['offline-tasks']) error(404);
     const keep = (await request.formData()).get('keep') === 'on';
     if (keep && sharedByChildren({ cookies, locals })) error(403);
     await keepTasksHere(context, context.session, keep);
