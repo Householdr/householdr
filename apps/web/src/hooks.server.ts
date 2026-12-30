@@ -1,8 +1,13 @@
 import { subscribe } from 'node:diagnostics_channel';
-import type { ServerResponse } from 'node:http';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import { stdoutLogger } from '@householdr/adapters';
 import { closedHouseholdOf, householdAccess, livesAlone } from '@householdr/application';
-import { currentSession, sessionCookie, useAccount } from '@householdr/auth';
+import {
+  currentSession,
+  readAuthorizationRequest,
+  sessionCookie,
+  useAccount,
+} from '@householdr/auth';
 import { error, redirect, type RequestEvent } from '@sveltejs/kit';
 import {
   sequence,
@@ -14,6 +19,7 @@ import { pageInLanguage } from './language-scripts';
 import { signInFor } from './lib/after-sign-in.js';
 import { cookieName } from './lib/paraglide/runtime.js';
 import { paraglideMiddleware } from './lib/paraglide/server.js';
+import { allowPath } from './lib/server/assistant-addresses';
 import { authContext, checkOrigin, checkSessionSecret, checkTotpKeys } from './lib/server/auth';
 import { currentFlags } from './lib/server/current-flags';
 import { dividingRoutes } from './lib/server/dividing-routes';
@@ -21,16 +27,19 @@ import { pageLanguage } from './lib/server/language';
 import { openRoutes } from './lib/server/open-routes';
 import { reportContact } from './lib/server/report-contact';
 import { themeOf } from './lib/server/theme';
+import { takeTokenRequest } from './lib/server/token-request';
 import { barMedia } from './lib/theme.js';
 import { securityHeaders } from './security';
 
 /**
  * Gives a response the browser hardening of ADR-0017 §4, before anything answers the request. What
  * answers can still set a header of its own. That covers what no hook sees: an error or a redirect
- * thrown in one, a form post from another site, and the files.
+ * thrown in one, a form post from another site, and the files. A request for an assistant's tokens is
+ * let past SvelteKit's origin check here, the only place that sees it before (ADR-0053 §5).
  */
 const harden = (message: unknown) => {
-  const { response } = message as { response: ServerResponse };
+  const { request, response } = message as { request: IncomingMessage; response: ServerResponse };
+  takeTokenRequest(request);
   for (const [name, value] of Object.entries(securityHeaders)) response.setHeader(name, value);
 };
 
@@ -69,6 +78,7 @@ const tokenLinkPages = new Set([
   '/approve-device/[code]',
   '/approve-device',
   '/calendar/[token].ics',
+  '/allow',
 ]);
 
 /**
@@ -79,6 +89,23 @@ export const keepReferrer: Handle = async ({ event, resolve }) => {
   const response = await resolve(event);
   if (tokenLinkPages.has(event.route.id ?? '')) {
     response.headers.set('referrer-policy', 'same-origin');
+  }
+  return response;
+};
+
+/**
+ * Lets the form of the page where someone allows an assistant lead on to the return address of the one
+ * that asks, which browsers hold to `form-action` too (ADR-0053 §5): that address, on that page alone.
+ */
+export const leadBack: Handle = async ({ event, resolve }) => {
+  const response = await resolve(event);
+  if (event.route.id !== allowPath) return response;
+  const asking = readAuthorizationRequest(event.url.searchParams, event.url.origin);
+  const policy = response.headers.get('content-security-policy');
+  if (asking.ok && policy !== null) {
+    const { returnTo } = asking.request.assistant;
+    const wider = policy.replace("form-action 'self'", `form-action 'self' ${returnTo}`);
+    response.headers.set('content-security-policy', wider);
   }
   return response;
 };
@@ -115,13 +142,17 @@ export const flag: Handle = ({ event, resolve }) => {
 
 /**
  * The routes that never look at a session: a calendar's address is for whoever has it (ADR-0041), and
- * the API's and the MCP server's take an access key, never cookies (ADR-0025 §4, ADR-0026 §2).
+ * the API's and the MCP server's take an access key, never cookies (ADR-0025 §4, ADR-0026 §2), and an
+ * assistant's server asks tokens with a code (ADR-0053 §5).
  */
 const withoutSession = new Set([
   '/calendar/[token].ics',
   '/api/v1/tasks',
   '/api/v1/tasks/[id]/done',
   '/mcp',
+  '/oauth/token',
+  '/.well-known/oauth-protected-resource/mcp',
+  '/.well-known/oauth-authorization-server',
 ]);
 
 /** Who the request is signed in as now, from its session cookie. */
@@ -204,7 +235,7 @@ export const guard: Handle = async ({ event, resolve }) => {
   return resolve(event);
 };
 
-export const handle = sequence(keepReferrer, flag, authenticate, localise, guard);
+export const handle = sequence(keepReferrer, leadBack, flag, authenticate, localise, guard);
 
 /**
  * An unexpected error is logged as the worker logs one, so without a failed query's values (SEC-3,

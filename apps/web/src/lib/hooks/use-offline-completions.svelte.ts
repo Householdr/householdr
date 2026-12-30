@@ -237,7 +237,7 @@ export function useOfflineCompletions(
     window.addEventListener(
       'submit',
       (event) => {
-        const signsOut = (event.target as HTMLElement).matches('form[action$="?/signOut"]');
+        const signsOut = (event.target as HTMLElement).matches('form[data-signs-out]');
         if (!signsOut || !anyWaits()) return;
         // What the device keeps outlives the page, but not the signing out (ADR-0050 §5).
         if (confirm(anyLost() ? m['plan.leave']() : m['kept.sign-out']())) {

@@ -22,6 +22,7 @@ export const load = (async ({ locals }) => {
   const result = await leaveOptions(await householdContext(locals), getLocale());
   if (!result.ok) error(403);
   const { household, name, successors, expected, support } = result;
+  const keys = await accessKeysFor(locals);
   return {
     household,
     name,
@@ -30,7 +31,8 @@ export const load = (async ({ locals }) => {
     support,
     // Both outlive the household (ADR-0041, ADR-0025).
     hasCalendar: await hasCalendar(locals),
-    hasKeys: Boolean((await accessKeysFor(locals))?.length),
+    hasKeys: Boolean(keys?.length),
+    hasConnections: Boolean(keys?.some(({ connection }) => connection)),
     waitDays: await recoveryWaitDays(locals),
   };
 }) satisfies PageServerLoad;

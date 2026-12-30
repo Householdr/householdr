@@ -35,6 +35,7 @@ import {
   deleteExpiredLinks,
   deleteExpiredSecurityRecords,
   deleteExpiredAccessKeys,
+  tidyConnection,
   deleteExpiredSessions,
   deleteForgottenCounts,
   deleteInactiveAccounts,
@@ -224,6 +225,10 @@ export async function workQueues(context: WorkerContext) {
   await queue.work<Jobs['expired-device-requests']>('expired-device-requests', () =>
     deleteOldDeviceRequests(context),
   );
+  // Like the other deletions, behind no flag (ADR-0053 §4).
+  await queue.work<Jobs['connection-tidy']>('connection-tidy', promptly, async (jobs) => {
+    for (const job of jobs) await tidyConnection(context, job.data.id);
+  });
   // With each job's tries, so the last one can give up.
   await queue.work<Jobs['data-export'], unknown, { includeMetadata: true }>(
     'data-export',

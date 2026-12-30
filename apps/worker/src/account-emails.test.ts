@@ -1040,6 +1040,22 @@ describe('the e-mail that an access key was made (ADR-0025 §2, ADR-0014 §2)', 
   });
 });
 
+describe('the e-mail that an assistant was connected (ADR-0053 §1, ADR-0014 §2)', () => {
+  it('leads to ending the connection', () => {
+    const link = 'https://householdr.example.org/security';
+    const mail = written({ kind: 'assistant-connected', to: 'robin@example.org', link });
+    expect(mail.subject).toBe('An AI assistant was connected to your Householdr account');
+    expect(mail.text).toBe(
+      [
+        'An AI assistant was just connected to your Householdr account. It can read your tasks of this week and the next. If that was allowed, it can also mark them as done.',
+        'Wasn’t it you? Then end the connection on the security page. From then on, the assistant can’t read your tasks any more.',
+        `Go to the security page:\n${link}`,
+        'Someone else may be signed in to your account too. On the same page, change your password if you have one, remove any passkeys you don’t recognise, and sign out all other devices.',
+      ].join('\n\n'),
+    );
+  });
+});
+
 describe('the e-mail that a calendar address was made (ADR-0041 §2, ADR-0014 §2)', () => {
   it('leads to ending it, whichever devices are signed in, without the address', () => {
     const link = 'https://householdr.example.org/account/calendar';

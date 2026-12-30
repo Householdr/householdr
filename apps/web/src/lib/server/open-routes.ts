@@ -45,6 +45,12 @@ export const openRoutes = new Set([
   '/api/v1/tasks/[id]/done',
   // Nor can their AI assistant, which sends one too (ADR-0026 §2).
   '/mcp',
+  // It finds there how to connect with "Allow", and its server gets the tokens (ADR-0053 §5).
+  '/.well-known/oauth-protected-resource/mcp',
+  '/.well-known/oauth-authorization-server',
+  '/oauth/token',
+  // Someone signs in from there and comes back, with what the assistant asked in a cookie (§3).
+  '/allow',
   // How to report a vulnerability, for anyone (ADR-0017 §11).
   '/.well-known/security.txt',
 ]);

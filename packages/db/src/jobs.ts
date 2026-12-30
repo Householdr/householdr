@@ -64,6 +64,11 @@ export interface Jobs {
   'expired-security-records': Record<string, never>;
   /** Deletes requests to sign in from another device, 7 days on: carries nothing (ADR-0012 §5). */
   'expired-device-requests': Record<string, never>;
+  /**
+   * Ends a connection with an assistant whose code wasn't used in time, or forgets the last answer it
+   * got: the ID of its row in `auth.access_keys` (ADR-0053 §4).
+   */
+  'connection-tidy': { id: string };
   /** Builds an account's export: the ID of its row in `auth.data_exports` (ADR-0012 §6). */
   'data-export': { id: string };
   /**
@@ -171,6 +176,8 @@ const queues: Record<QueueName, Parameters<PgBoss['createQueue']>[1]> = {
   'expired-account-emails': { retryLimit: 0 },
   'expired-security-records': { retryLimit: 0 },
   'expired-device-requests': { retryLimit: 0 },
+  // What the hourly deletion of ended keys would else leave until then is soon tried again.
+  'connection-tidy': { retryLimit: 5, retryDelay: 10, retryBackoff: true },
   'data-export': dataExport,
   'expired-data-exports': { retryLimit: 0 },
   // One tick at a time; a failed one waits for the next.

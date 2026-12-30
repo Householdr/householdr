@@ -17,9 +17,9 @@ import { codeSession, eitherCode } from './two-factor-sign-in';
 import { twoFactorOn } from './two-factor-step';
 
 /**
- * The changes to how an account signs in that ask for one of its factors, however recent the sign-in
- * is (ADR-0028 §3): in the request that makes them, or, to add a passkey, in one just before it
- * (`confirmAddingPasskey`).
+ * The changes to how an account signs in, and connecting an assistant (ADR-0053 §3), that ask for one
+ * of its factors, however recent the sign-in is (ADR-0028 §3): in the request that makes them, or, to
+ * add a passkey, in one just before it (`confirmAddingPasskey`).
  */
 const factorChanges = [
   'email',
@@ -30,6 +30,7 @@ const factorChanges = [
   'two-factor-off',
   'recovery-codes',
   'take-over',
+  'assistant',
 ] as const;
 
 export type FactorChange = (typeof factorChanges)[number];
@@ -41,6 +42,7 @@ const waitingChanges: readonly FactorChange[] = [
   'two-factor-on',
   'two-factor-off',
   'recovery-codes',
+  'assistant',
 ];
 
 /** Those of passkeys, the only sign-in method a managed account has (ADR-0010 §7). */
@@ -49,6 +51,8 @@ const passkeyChanges: readonly FactorChange[] = ['add-passkey', 'remove-passkey'
 /** What an account has to be allowed to make `change` to itself (ADR-0017 §2). */
 function actionOf(change: FactorChange) {
   if (change === 'take-over') return 'account.takeOver';
+  // As a key, which any adult can make, whatever their account; a child is refused before this.
+  if (change === 'assistant') return 'account.sessions';
   return passkeyChanges.includes(change) ? 'account.passkeys' : 'account.signIn';
 }
 

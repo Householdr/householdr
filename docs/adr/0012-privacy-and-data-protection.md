@@ -406,6 +406,13 @@ touches it, and how people exercise their rights.
 > devices on which the notice about it was seen. It is all kept until the key ends, a year after it was made
 > at the latest. How often a key is used is counted for an hour, as other limits are.
 
+> **Clarification (2026-12-30):** a **connection with an AI assistant** that someone allows
+> ([ADR-0053](0053-connect-an-assistant-with-allow.md)) is kept as an access key is, and as long. It also
+> has which assistant it is, and the hashes of its code and tokens with until when they work; for 30 seconds
+> its last answer, encrypted. *Download my data* lists it, without those hashes. A **cookie** keeps what the
+> assistant asked while someone signs in, for 10 minutes at most, and goes once it was used. Which companies
+> get the tasks is in §8, clarification.
+
 > **Clarification (2026-12-28):** for the **weekly summary**
 > ([ADR-0014](0014-notifications-and-reminders.md) §2, clarification), the **notification
 > preferences** also keep since when it is on, so that it starts with the next plan. A **member's**
@@ -889,6 +896,12 @@ Self-service wherever possible, so exercising a right never needs an e-mail to u
 > follow their own tasks ([ADR-0041](0041-your-own-tasks-in-your-calendar.md)). It gets the names and
 > times of those tasks, and the household's name if they belong to more than one. It fetches them at the
 > member's own request; we have no agreement with it.
+
+> **Clarification (2026-12-30):** an adult can also let an **AI assistant** read their own tasks: ChatGPT, of
+> **OpenAI**, and Claude, of **Anthropic**, both in the United States
+> ([ADR-0053](0053-connect-an-assistant-with-allow.md) §3). They get the names of those tasks and when they
+> can be done, the names of the person's households, and, if the person allows that, which tasks they did. They
+> get it because that person agreed to it, and may store it. We have no contract with them.
 
 No other third party receives personal data. Error reporting and monitoring, when added, are
 self-hosted or EU-hosted, and scrub personal data before anything leaves the application.

@@ -82,6 +82,11 @@ No SMS: it costs money per message and needs phone numbers, which we otherwise d
 > ([ADR-0025](0025-public-api-and-connected-apps.md) §2), to the account's owner, without the key. The app
 > also shows a notice on every device that is signed in, until it was seen there.
 
+> **Clarification (2026-12-30):** a **connection with an AI assistant**
+> ([ADR-0053](0053-connect-an-assistant-with-allow.md) §4) is told as an access key that was made is, with an
+> e-mail and a notice of its own, as soon as someone allows it. The notice names the assistant; the
+> e-mail says only that it is one.
+
 The Push and E-mail columns are the **defaults**. For every row marked *Yes*, each member chooses
 how they get it (§3). Rows marked **No** keep their channels: security and account messages always
 reach the person, and a member leaving is shown to heads in the app only, so that leaving stays

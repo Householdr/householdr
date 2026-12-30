@@ -22,6 +22,8 @@ type CounterKind =
   | 'access-keys:hour'
   | 'access-keys:day'
   | 'access-key-requests:hour'
+  | 'token-requests:hour'
+  | 'unknown-token-requests:minute'
   | 'invitations:day'
   | 'device-sign-in:device'
   | 'device-sign-in:address'
