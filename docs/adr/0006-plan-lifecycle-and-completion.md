@@ -3,7 +3,9 @@
 - **Status:** Accepted; in §2, for a household of one, the review of a draft is superseded by
   [ADR-0036](0036-a-household-of-one.md) §3; in §3 (clarification of 2026-10-13), that one-off tasks
   are added on the tasks page and the plan page themselves is superseded by
-  [ADR-0049](0049-one-place-for-each-kind-of-link.md) §1 (2026-12-29)
+  [ADR-0049](0049-one-place-for-each-kind-of-link.md) §1 (2026-12-29); in §5, that a miss shows only
+  in that member's balance is superseded by
+  [ADR-0052](0052-insights-for-a-household-and-for-the-operator.md) §1 (2026-12-30)
 - **Date:** 2026-10-03
 - **Deciders:** Jens
 - **Related:** [ADR-0001](0001-domain-model-and-weekly-allocation.md), [ADR-0002](0002-balance-ledger.md),
