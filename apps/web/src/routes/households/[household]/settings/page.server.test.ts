@@ -160,7 +160,9 @@ describe('the household settings page (ADR-0007 §2)', () => {
     expect(await switched(on, 'maybe')).toBe(400);
     expect(await switched(off, 'no')).toBe(404);
     const member = { ...on.membership.member, role: 'adult' };
-    expect(await switched({ ...on, membership: { ...on.membership, member } }, 'no')).toBe(403);
+    await whileThey({ ...test.context, ...on.membership }, { role: 'adult' }, async () => {
+      expect(await switched({ ...on, membership: { ...on.membership, member } }, 'no')).toBe(403);
+    });
   });
 
   it('is not found outside a household', async () => {
