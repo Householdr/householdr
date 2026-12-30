@@ -38,11 +38,18 @@ export async function keepingFocus(
   }
 }
 
-/** Whether nobody has gone on elsewhere on the page from `from`: nothing outside it has the focus. */
-export const staysAt = (from: Element | null) =>
-  !document.activeElement ||
-  document.activeElement === document.body ||
-  Boolean(from?.contains(document.activeElement));
+/** What had the focus when a form was sent: not always something in it, as when a task is dragged. */
+const focusedAt = new WeakMap<Element, Element | null>();
+
+/**
+ * Whether nobody has gone on elsewhere on the page from `from`: nothing outside it has the focus, or
+ * what had it already when `from`, a form, was sent.
+ */
+export function staysAt(from: Element | null) {
+  const focused = document.activeElement;
+  if (!focused || focused === document.body || !from) return true;
+  return from.contains(focused) || focused === focusedAt.get(from);
+}
 
 /**
  * Moves the focus to `target` once something is done, for what it leaves or shows next (UI-7). It stays
@@ -73,6 +80,7 @@ export function enhance<Success extends Data, Failure extends Data>(
   submit?: SubmitFunction<Success, Failure>,
 ) {
   return sendInPlace<Success, Failure>(form, async (input) => {
+    focusedAt.set(form, document.activeElement);
     const after = await submit?.(input);
     return async (answer) => {
       const focused = document.activeElement;

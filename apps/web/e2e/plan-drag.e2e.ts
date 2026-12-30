@@ -174,6 +174,25 @@ test.describe('a draft with Robin, a head, and Alex', () => {
     await expect(vacuum.locator('summary').first()).toBeFocused();
   });
 
+  test('a dragged task takes the focus from the one that had it (UI-7)', async ({
+    page,
+    accounts,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'Only a mouse drags.');
+    await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
+    await accounts.draftNextWeek(id);
+    await page.goto(`/households/${id}/plan`);
+    const robins = tasksOf(page, 'Robin (you)');
+    const dishes = robins.filter({ hasText: 'Dishes' }).locator('summary').first();
+    await dishes.focus();
+    await holdOver(page, robins.filter({ hasText: 'Vacuum' }), listOf(page, 'Alex'));
+    await expect(dishes).toBeFocused();
+    await page.mouse.up();
+    await expect(nextWeek(page).getByRole('status')).toHaveText('Vacuum is moved.');
+    await expect(tasksOf(page, 'Alex').locator('summary').first()).toBeFocused();
+  });
+
   test('is warned about a task that is never theirs, as by the form (ADR-0001 §7)', async ({
     page,
     accounts,
