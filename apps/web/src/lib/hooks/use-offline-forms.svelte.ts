@@ -19,7 +19,7 @@ export function showStopped({ by }: Stopped): Attachment<HTMLElement> {
   };
 }
 
-/** Brings what became of ticks sent after a while without a connection in view, or keeps what has the focus clear of it (UI-7). */
+/** Brings what became of tasks ticked without a connection in view, or clears it of the focus (UI-7). */
 export const showSaid = (said: HTMLElement) =>
   showStopped({ by: document.activeElement ?? said })(said);
 
