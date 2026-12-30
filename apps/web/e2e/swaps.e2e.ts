@@ -60,7 +60,7 @@ for (const javaScriptEnabled of [true, false]) {
       await accounts.addMember(alex.email, id, 'Alex');
       await accounts.setShare(id, account.email, 0);
       await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'daily' });
-      await accounts.addTask(id, { name: 'Vacuum', duration: 30, frequency: 'daily' });
+      await accounts.addTask(id, { name: 'Vacuum', duration: 30, frequency: 'weekly' });
       await accounts.publishThisWeek(id);
 
       const device = await deviceOf(browser, 'alex', flags, { javaScriptEnabled });
@@ -106,11 +106,11 @@ for (const javaScriptEnabled of [true, false]) {
           await expect(other.getByText(/It moves once they accept/)).toHaveCount(0);
         }
 
-        // Robin offers it back for one of Alex's vacuumings, which Alex declines: nothing moves.
-        await offer(page, 'Dishes', 'Alex', /^Vacuum \(.+\), from Alex$/);
+        // Robin offers it back for Alex's vacuuming, which Alex declines: nothing moves.
+        await offer(page, 'Dishes', 'Alex', 'Vacuum (any day this week), from Alex');
         await other.reload();
         await expect(waiting(other)).toContainText(
-          /Robin offers Alex \(you\): Dishes \(.+\), for Vacuum \(.+\)\./,
+          /Robin offers Alex \(you\): Dishes \(.+\), for Vacuum \(any day this week\)\./,
         );
         await waiting(other).getByRole('button', { name: 'Decline' }).click();
         await expect(waiting(other).getByRole('status')).toHaveText('The swap is declined.');

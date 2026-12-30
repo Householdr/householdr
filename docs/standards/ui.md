@@ -42,8 +42,9 @@
 - **UI-17 — `rem` for sizes, container queries for components, logical properties** (`ms-`, `ps-`,
   `margin-inline-start`) instead of left and right ([ADR-0016](../adr/0016-localisation.md) §8).
 - **UI-18 — At most 100 KB of compressed JavaScript per route** on first load: 100,000 bytes with
-  brotli in the production build, as browsers download it. The Bundle job enforces it
-  ([ADR-0011](../adr/0011-accessibility-and-responsive-baseline.md) §7, clarification).
+  brotli in the production build, as browsers download it, in every language. The Bundle job enforces it
+  ([ADR-0011](../adr/0011-accessibility-and-responsive-baseline.md) §7, clarification;
+  [ADR-0054](../adr/0054-each-reader-downloads-only-their-own-language.md) §4).
 - **UI-19 — Primary actions within thumb reach** on phones; navigation at the bottom. What people don't
   open a page for, such as *Add*, may stand beside its title
   ([ADR-0049](../adr/0049-one-place-for-each-kind-of-link.md) §1).

@@ -463,6 +463,12 @@ describe('moving a task to someone else (ADR-0006 §2–§3)', () => {
       version: String(item.move.version),
       member: alex.id,
     };
+    // Robin has it already, so it isn't said to be someone else's now.
+    const theirs = await move({ membership }, { ...fields, member: robin?.id ?? '' });
+    expect(isActionFailure(theirs) && theirs).toMatchObject({
+      status: 409,
+      data: { occurrence: item.occurrence, assignment: item.id, problem: 'already-theirs' },
+    });
     expect(await move({ membership }, fields)).toEqual({
       occurrence: item.occurrence,
       assignment: item.id,

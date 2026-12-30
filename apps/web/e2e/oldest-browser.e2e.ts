@@ -5,7 +5,7 @@ import { newerThanOldest } from './oldest-browser';
 /** What of `newerThanOldest` the app's own scripts still find on `page`. */
 const left = async (page: Page) => {
   // Looked for at the end of the app's first script, as the app would.
-  await page.route(/\/_app\/immutable\/entry\/start\./, async (route) => {
+  await page.route(/\/_app\/immutable\/en\/entry\/start\./, async (route) => {
     const response = await route.fetch();
     const look = `globalThis.found = ${JSON.stringify(Object.keys(newerThanOldest))}.filter((path) =>
       path.split('.').reduce((value, name) => value?.[name], globalThis) !== undefined);`;
