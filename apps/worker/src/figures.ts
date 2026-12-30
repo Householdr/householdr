@@ -12,8 +12,11 @@ const count = (value: number | null) => (value === null ? tooFew : String(value)
 /** Minutes come to a multiple of 5, so what is less than half of that comes to none. */
 const minutes = (value: number | null) =>
   value === null ? tooFew : value === 0 ? 'under 5 minutes' : `${String(value)} minutes`;
-const times = (value: number | null) =>
-  value === null ? tooFew : value === 0 ? 'less than once' : `${String(value)} times`;
+const timesInFourWeeks = (value: number | null) => {
+  if (value === null) return tooFew;
+  const times = value === 0 ? 'less than once' : value === 1 ? 'once' : `${String(value)} times`;
+  return `${times} in 4 weeks`;
+};
 
 /**
  * The operator's figures as the command prints them, in English, with what limits them (ADR-0052 §3,
@@ -41,8 +44,8 @@ export function figureLines({ month, figures }: FiguresReport): string[] {
     '',
     'Per ready-made task:',
     ...figures.tasks.map(
-      ({ template, households, minutes: set, timesInFourWeeks, done }) =>
-        `- ${templateName(template, 'en')}: in ${share(households)} of households, set to ${minutes(set)}, planned in 4 weeks ${times(timesInFourWeeks)}, done ${share(done)}`,
+      ({ template, households, minutes: set, timesInFourWeeks: times, done }) =>
+        `- ${templateName(template, 'en')}: in ${share(households)} of households, set to ${minutes(set)}, planned ${timesInFourWeeks(times)}, done ${share(done)}`,
     ),
     `- any other: ${tooFew}`,
     '',

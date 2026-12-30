@@ -600,9 +600,32 @@ describe('figureLines', () => {
         'Plans followed, planned tasks done in their week: 65%',
         'Changed by hand, swapped or given by a head: over 90%',
         '- Belgium: active 10, done 60%, planned per week under 5 minutes',
-        '- Vacuum the floors: in 40% of households, set to 30 minutes, planned in 4 weeks less than once, done too few households',
+        '- Vacuum the floors: in 40% of households, set to 30 minutes, planned less than once in 4 weeks, done too few households',
         '- Living spaces: planned per week 45 minutes, done 70%',
       ]),
+    );
+  });
+
+  it.each([
+    [1, 'planned once in 4 weeks'],
+    [4, 'planned 4 times in 4 weeks'],
+    [null, 'planned too few households'],
+  ])('says a task that is planned %s times in 4 weeks', (timesInFourWeeks, said) => {
+    const task = { template: 'vacuum', households: 40, minutes: 30, done: 60 } as const;
+    const lines = figureLines({
+      month: Temporal.PlainYearMonth.from('2026-10'),
+      figures: {
+        active: 15,
+        stayed: 50,
+        done: 65,
+        byHand: 20,
+        countries: [],
+        tasks: [{ ...task, timesInFourWeeks }],
+        areas: [],
+      },
+    });
+    expect(lines).toContain(
+      `- Vacuum the floors: in 40% of households, set to 30 minutes, ${said}, done 60%`,
     );
   });
 });
