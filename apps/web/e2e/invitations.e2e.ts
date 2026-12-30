@@ -483,11 +483,15 @@ test('someone new who chose a language on the page starts with that one (ADR-001
   await (await openBarMenu(invitee)).getByRole('button', { name: 'Nederlands' }).click();
   await expect(invitee.locator('html')).toHaveAttribute('lang', 'nl');
   await expect(invitee.getByLabel('Je taal')).toHaveValue('nl');
-  // And so is the household after signing up, though its own language is English.
+  // And so is all that follows signing up, though the household's own language is English.
   await invitee.getByRole('checkbox').check();
   await invitee.getByRole('button', { name: /passkey/ }).click();
   await expect(invitee.getByRole('link', { name: 'Verdergaan' })).toBeVisible();
   await invitee.getByRole('link', { name: 'Verdergaan' }).click();
+  // How the app works comes first (ADR-0007 §5).
+  await expect(invitee).toHaveURL('/how-it-works');
+  await expect(invitee.locator('html')).toHaveAttribute('lang', 'nl');
+  await invitee.getByRole('link', { name: 'Naar je huishouden' }).first().click();
   await expect(invitee).toHaveURL(`/households/${id}`);
   await expect(invitee.locator('html')).toHaveAttribute('lang', 'nl');
   await invitee.context().close();
