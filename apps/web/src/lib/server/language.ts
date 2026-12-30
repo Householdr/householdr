@@ -1,13 +1,7 @@
-import { languageFor } from '@householdr/application';
-import { languages, type Language } from '@householdr/domain';
+import { languageFor, offeredLanguages, type Flags } from '@householdr/application';
+import type { Language } from '@householdr/domain';
 import type { RequestEvent } from '@sveltejs/kit';
-import {
-  baseLocale,
-  cookieName,
-  extractLocaleFromHeader,
-  isLocale,
-  type Locale,
-} from '#lib/paraglide/runtime.js';
+import { baseLocale, cookieName, isLocale, type Locale } from '#lib/paraglide/runtime.js';
 import { flagsOf } from './flags-of';
 
 /**
@@ -19,9 +13,9 @@ export const languageCookie = {
   options: { path: '/', httpOnly: true, secure: true, sameSite: 'lax', maxAge: 365 * 24 * 60 * 60 },
 } as const;
 
-/** `code` as a language of the app, if it is one. */
-export const languageFrom = (code: unknown): Language | undefined =>
-  languages.find((language) => language === code);
+/** `code` as a language of the app, if it offers it (ADR-0016 §1, CODE-20). */
+export const languageFrom = (code: unknown, flags: Flags): Language | undefined =>
+  offeredLanguages(flags).find((language) => language === code);
 
 /**
  * The language that whoever sends a request chose for themselves (ADR-0016 §2): their account's, or
@@ -33,8 +27,24 @@ export function chosenLanguage({
   locals,
 }: Pick<RequestEvent, 'cookies' | 'locals'>): Language | undefined {
   if (!locals.flags['choose-language']) return undefined;
-  if (locals.session) return languageFor(locals.session.culture, flagsOf(locals));
-  return languageFrom(cookies.get(languageCookie.name));
+  const flags = flagsOf(locals);
+  if (locals.session) return languageFor(locals.session.culture, flags);
+  return languageFrom(cookies.get(languageCookie.name), flags);
+}
+
+/** The first language that a browser asks for and the app offers, whatever the country. */
+function askedLanguage({ locals, request }: Pick<RequestEvent, 'locals' | 'request'>) {
+  const asked = (request.headers.get('accept-language') ?? '').split(',').map((entry) => {
+    const [tag = '', ...parameters] = entry.split(';').map((part) => part.trim().toLowerCase());
+    const weight = parameters.find((parameter) => parameter.startsWith('q='))?.slice(2);
+    return { code: tag.split('-')[0], weight: Number(weight ?? 1) };
+  });
+  const flags = flagsOf(locals);
+  return asked
+    .filter(({ weight }) => weight > 0)
+    .sort((a, b) => b.weight - a.weight)
+    .map(({ code }) => languageFrom(code, flags))
+    .find((language) => language !== undefined);
 }
 
 /**
@@ -50,5 +60,5 @@ export function pageLanguage(event: RequestEvent): Locale {
     if (isLocale(forced)) return forced;
   }
   if (!event.locals.flags['choose-language']) return baseLocale;
-  return chosenLanguage(event) ?? extractLocaleFromHeader(event.request) ?? baseLocale;
+  return chosenLanguage(event) ?? askedLanguage(event) ?? baseLocale;
 }

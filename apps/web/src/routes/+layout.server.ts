@@ -1,7 +1,9 @@
+import { offeredLanguages } from '@householdr/application';
 import { formattingLocale } from '#lib/intl.js';
 import { getLocale } from '#lib/paraglide/runtime.js';
 import { newAccessKeys } from '#lib/server/access-keys.js';
 import { childrenStay, mayChangeChild } from '#lib/server/children-on-device.js';
+import { flagsOf } from '#lib/server/flags-of.js';
 import { openPage, openRoutes } from '#lib/server/open-routes.js';
 import { becomesOwn, becomesOwnNoMore } from '#lib/server/take-over.js';
 import { tasksHere } from '#lib/server/kept-tasks.js';
@@ -45,6 +47,8 @@ export const load: LayoutServerLoad = async ({ cookies, locals, route }) => ({
     openRoutes.has(route.id)
       ? openPage(route.id)
       : null,
+  // The languages it can be (ADR-0016 §1).
+  languages: offeredLanguages(flagsOf(locals)),
   // Whether another child may go on here, on a device several use (ADR-0010 §7, clarification).
   mayChangeChild: mayChangeChild(locals),
   // Said beside that button to an adult who signed in on one, who should use it.

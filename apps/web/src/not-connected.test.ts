@@ -39,7 +39,7 @@ describe('the page for when there is no connection', () => {
     const html = read(`../static/not-connected.${language}.html`);
     expect(html).toContain(`<html lang="${language}">`);
     const words = html.match(/[^<>]+(?=<\/(?:title|h1|p|a)>)/g) ?? [];
-    expect(words.map((text) => text.trim().replaceAll(/\s+/g, ' '))).toEqual(
+    expect(words.map((text) => text.trim().replaceAll(/[ \n]+/g, ' '))).toEqual(
       ['page-title', 'title', 'text', 'offer', 'old', 'waiting', 'again'].map((key) =>
         messages[`not-connected.${key}`]?.replace('{days}', String(keptTaskDays)),
       ),

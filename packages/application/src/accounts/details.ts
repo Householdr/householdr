@@ -1,10 +1,12 @@
 import { accounts, atVersion, nextVersion, ownAddress, type Database } from '@householdr/db';
-import { cultureCountries, languages } from '@householdr/domain';
+import { cultureCountries } from '@householdr/domain';
 import { eq } from 'drizzle-orm';
 import * as v from 'valibot';
 import { name } from '../households/name';
+import type { Flags } from '../ports';
 import type { AccountContext } from '../notifications/preferences';
 import { canForOwnAccount } from './account';
+import { offeredLanguages } from './language';
 
 /** An account's own details, as its page shows them (ADR-0012 §6, ADR-0010 §1). */
 export interface AccountDetails {
@@ -50,12 +52,13 @@ const version = v.pipe(v.number(), v.integer(), v.minValue(1));
 /** What correcting the name sends (CODE-12). */
 const correction = v.object({ name, version });
 
-/** What choosing a culture sends (CODE-12): a language of the app and any country (ADR-0016 §1). */
-const choice = v.object({
-  language: v.picklist(languages),
-  country: v.picklist(cultureCountries),
-  version,
-});
+/** What choosing a culture sends (CODE-12): an offered language and any country (ADR-0016 §1). */
+const choice = (flags: Flags) =>
+  v.object({
+    language: v.picklist(offeredLanguages(flags)),
+    country: v.picklist(cultureCountries),
+    version,
+  });
 
 type ChangeAccountResult =
   | { ok: true }
@@ -89,9 +92,10 @@ export async function changeAccountName(
 export async function changeCulture(
   context: AccountContext,
   input: unknown,
+  flags: Flags,
 ): Promise<ChangeAccountResult> {
   if (!(await mayCorrect(context))) return { ok: false, error: 'not-allowed' };
-  const parsed = v.safeParse(choice, input);
+  const parsed = v.safeParse(choice(flags), input);
   if (!parsed.success) return { ok: false, error: 'invalid' };
   const { language, country, version } = parsed.output;
   return changeFrom(context, version, { culture: `${language}-${country}` });

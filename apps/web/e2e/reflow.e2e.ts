@@ -3,8 +3,8 @@ import { expect, forceFlags, lowLinks, signIn, test } from './fixtures';
 import { forgetMail, resetLink } from './mail';
 import { openSignUpLink } from './sign-up';
 
-// Pages reflow in every language: Dutch has longer words than English, so it shows what English
-// doesn't (UI-16, ADR-0016 §3). As this comes past every kind of page, it also measures their links.
+// Pages reflow in every language: Dutch and French have longer words than English, so they show what
+// English doesn't (UI-16, ADR-0016 §3). As this comes past every kind of page, it also measures their links.
 
 /** Every release flag: add a new one here, so its pages are checked too. */
 const flags = {
@@ -20,6 +20,7 @@ const flags = {
   'calendar-address': true,
   'access-keys': true,
   'choose-language': true,
+  french: true,
   insights: true,
 };
 
@@ -76,6 +77,7 @@ async function expectAllFit(page: Page, locale: string, from: string[]) {
 for (const [language, locale] of [
   ['English', 'en'],
   ['Dutch', 'nl'],
+  ['French', 'fr'],
 ] as const) {
   test(`no page in ${language} scrolls sideways at 320 px, also with text at 200% (UI-16)`, async ({
     page,

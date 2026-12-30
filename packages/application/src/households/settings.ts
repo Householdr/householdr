@@ -12,10 +12,10 @@ import {
 import { can, countries, timeZonesOf } from '@householdr/domain';
 import { desc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import * as v from 'valibot';
+import { offeredLanguages } from '../accounts/language';
 import { holdHousehold } from './actor';
 import { reportTooYoung } from '../accounts/take-over';
 import type { Flags } from '../ports';
-import { offeredLanguages } from './create-household';
 import { shownName } from './former-members';
 import type { HouseholdContext } from './membership';
 import { name } from './name';

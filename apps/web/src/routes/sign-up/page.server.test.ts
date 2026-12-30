@@ -24,7 +24,11 @@ afterAll(async () => {
 });
 
 /** Sends the form from `address`, with the flag on unless said otherwise, and returns what came of it. */
-const submit = async (email: string, address = '192.0.2.1', flags = { onboarding: true }) => {
+const submit = async (
+  email: string,
+  address = '192.0.2.1',
+  flags: object = { onboarding: true },
+) => {
   const body = new FormData();
   body.set('email', email);
   const event = {
@@ -75,7 +79,9 @@ describe('the sign-up page (ADR-0010 §1)', () => {
   });
 
   it('queues it in the language of the page (ADR-0014 §6)', async () => {
-    await inLanguage('nl', () => submit('dutch@example.org'));
+    await inLanguage('nl', () =>
+      submit('dutch@example.org', undefined, { onboarding: true, 'choose-language': true }),
+    );
     const { rows } = await test.context.db.$client.query(
       "select language from auth.account_emails where kind = 'sign-up' order by created_at desc limit 1",
     );

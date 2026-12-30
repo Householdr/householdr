@@ -3,6 +3,7 @@ import { error, fail, redirect } from '@sveltejs/kit';
 import { accessKeysFor } from '#lib/server/access-keys.js';
 import { authContext } from '#lib/server/auth.js';
 import { hasCalendar } from '#lib/server/has-calendar.js';
+import { getLocale } from '#lib/paraglide/runtime.js';
 import { recoveryWaitDays } from '#lib/server/recovery-wait.js';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -18,7 +19,7 @@ async function householdContext(locals: App.Locals) {
 
 /** What the member is asked before they leave, and the support line (ADR-0018 §2, §8). */
 export const load = (async ({ locals }) => {
-  const result = await leaveOptions(await householdContext(locals));
+  const result = await leaveOptions(await householdContext(locals), getLocale());
   if (!result.ok) error(403);
   const { household, name, successors, expected, support } = result;
   const keys = await accessKeysFor(locals);

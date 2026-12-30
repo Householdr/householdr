@@ -1,4 +1,4 @@
-import type { WeekdayOfMonth } from '@householdr/domain';
+import { dateText, type WeekdayOfMonth } from '@householdr/domain';
 import { dayText, listOf, monthName, weekdayName } from '#lib/intl.js';
 import { m } from '#lib/paraglide/messages.js';
 import { daysIn, type RuleData, type ScheduleData } from '#lib/task-schedule.js';
@@ -21,7 +21,7 @@ function dayOfYear(day: string, locale: string) {
     timeZone: 'UTC',
   });
   // A year with a 29 February.
-  return format.format(Date.UTC(2028, month - 1, date));
+  return dateText(format, Date.UTC(2028, month - 1, date));
 }
 
 /**

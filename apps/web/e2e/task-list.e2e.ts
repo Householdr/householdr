@@ -1,5 +1,14 @@
 import type { Page } from '@playwright/test';
-import { addOn, expect, expectAccessible, forceFlags, openRow, signIn, test } from './fixtures';
+import {
+  addOn,
+  expect,
+  expectAccessible,
+  forceFlags,
+  openBarMenu,
+  openRow,
+  signIn,
+  test,
+} from './fixtures';
 
 // A head brings in a list of tasks from a spreadsheet or another app: pastes it or chooses a file, checks
 // what was read, adds the ticked ones at once, and can take that back (ADR-0051).
@@ -208,6 +217,29 @@ test('a list that is sent twice is added once, and can still be taken back (UI-1
   await page.getByRole('button', { name: 'Undo' }).evaluate(twice);
   await expect(status(page)).toHaveText('1 task is removed again.');
   expect(sent).toBe(2);
+});
+
+test('whoever opens the menu while the list is read keeps it open (UI-7)', async ({
+  page,
+  accounts,
+  account,
+}) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await signIn(page, account, `/households/${id}`);
+  await page.goto(`/households/${id}/tasks/from-list`);
+  const answer = Promise.withResolvers<undefined>();
+  await page.route(/\/from-list\?\/read$/, async (route) => {
+    await answer.promise;
+    await route.continue();
+  });
+  await listField(page).fill('Mop');
+  await read(page).click();
+  const bar = await openBarMenu(page);
+  answer.resolve(undefined);
+  await expect(check(page)).toBeVisible();
+  await expect(bar.locator('summary')).toBeFocused();
+  await expect(bar.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible();
 });
 
 test('isn’t there before it is released (CODE-20)', async ({

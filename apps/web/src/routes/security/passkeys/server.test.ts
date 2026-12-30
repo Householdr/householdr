@@ -55,6 +55,7 @@ const on = {
   'access-keys': false,
   'allow-assistants': false,
   'choose-language': false,
+  french: false,
   'task-list-import': false,
   insights: false,
   'push-notifications': true,

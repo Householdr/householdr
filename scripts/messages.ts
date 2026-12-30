@@ -12,12 +12,39 @@ export interface MessagesReport {
   needsReview: { key: string; locale: string }[];
 }
 
+/** A message that depends on a value, as the message format has it. */
+interface Variants {
+  declarations?: string[];
+  match: Record<string, string>;
+}
+
+/** Names the plural form of a value, such as `local countPlural = count: plural`. */
+const pluralDeclaration = /^local (\w+) = \w+: plural$/;
+
 const placeholder = /\{\s*([A-Za-z_]\w*)\s*\}/g;
 
 function placeholders(value: unknown) {
   return [...new Set(Array.from(JSON.stringify(value).matchAll(placeholder), (match) => match[1]))]
     .sort()
     .join(', ');
+}
+
+/**
+ * The plural forms of `locale` that a message with variants has no text for: Paraglide would show
+ * the message's key there. Only a message that counts has any.
+ */
+function missingForms(locale: string, message: unknown) {
+  if (!Array.isArray(message)) return [];
+  const forms = new Intl.PluralRules(locale).resolvedOptions().pluralCategories;
+  return (message as Variants[]).flatMap(({ declarations = [], match }) =>
+    declarations.flatMap((declaration) => {
+      const counted = pluralDeclaration.exec(declaration)?.[1];
+      if (counted === undefined) return [];
+      const has = (form: string) =>
+        Object.keys(match).some((key) => key.split(', ').includes(`${counted}=${form}`));
+      return has('*') ? [] : forms.filter((form) => !has(form)).map((form) => `${counted}=${form}`);
+    }),
+  );
 }
 
 function keys(catalogue: Catalogue) {
@@ -50,9 +77,22 @@ export function repeatedKeys(text: string): { key: string; line: number }[] {
 }
 
 /**
+ * French has a narrow no-break space (U+202F) before `: ; ! ? »` and after `«`: another space lets the
+ * line break there. A time (18:30) and an address have none.
+ */
+const wrongFrenchSpace = /[ \u00a0][:;!?»]|[^\u202f][:;!?»](?=[\s.,)”…«{]|$)|«(?!\u202f)/u;
+
+/** The texts of a message: itself, or those of its variants. */
+const textsOf = (message: unknown) =>
+  Array.isArray(message)
+    ? (message as Variants[]).flatMap(({ match }) => Object.values(match))
+    : [String(message)];
+
+/**
  * Checks that every maintained language has every message of the base language, with the same
- * placeholders, that every message has a note for translators (ADR-0016 §3, §4), and that none has
- * a straight apostrophe, as the others have a curly one.
+ * placeholders, that every message has a note for translators (ADR-0016 §3, §4), that none lacks a
+ * plural form of its language, that none has a straight apostrophe, as the others have a curly one, and
+ * that French has its narrow space beside punctuation.
  */
 export function checkMessages(
   base: Catalogue,
@@ -82,6 +122,14 @@ export function checkMessages(
     for (const [key, message] of Object.entries(messages)) {
       if (JSON.stringify(message).includes("'")) {
         problems.push(`${locale} "${key}" has a straight apostrophe: use ’.`);
+      }
+      if (locale === 'fr' && textsOf(message).some((text) => wrongFrenchSpace.test(text))) {
+        problems.push(
+          `${locale} "${key}" needs a narrow no-break space (U+202F) beside : ; ! ? « or ».`,
+        );
+      }
+      for (const form of missingForms(locale, message)) {
+        problems.push(`${locale} "${key}" has no text for ${form}.`);
       }
     }
   }
