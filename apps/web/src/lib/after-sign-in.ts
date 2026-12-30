@@ -50,6 +50,15 @@ export const onTheWayBack = <Step extends string>(step: Step, url: Address) => {
 };
 
 /**
+ * Where the page at `path` sends someone to confirm it's them for `confirm` first (ADR-0010 §6), with
+ * the way back to it, as `onTheWayBack` passes on.
+ */
+export const confirmFirst = (confirm: string, path: string) =>
+  onTheWayBack(`/security?confirm=${confirm}`, {
+    searchParams: new URLSearchParams({ next: path }),
+  });
+
+/**
  * Where whoever asks for the page at `path` goes to sign in, with the way back to it. What the rest
  * of its address says, such as that something was just saved, isn't kept.
  */
