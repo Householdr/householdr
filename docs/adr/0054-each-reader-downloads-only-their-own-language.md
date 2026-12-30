@@ -45,6 +45,7 @@ is no new dependency (CODE-22).
 
 - A transform in the browser's build marks, in each compiled message, the place where it picks its
   language. The step fills in that mark.
+- The minifier writes for the same browsers as the build (ADR-0011 §2), not for the newest.
 - The copies import each other by relative addresses, so a page that starts in one language's scripts
   stays in them. The absolute addresses of scripts in the build's own code are changed too. Styles and
   other files aren't copied, and neither is the service worker: it has no texts, and stays one file at
@@ -111,6 +112,8 @@ worker still keeps and answers with its three files only, never a script.
 - A page is lighter for everyone, also in English, and a new language costs the other readers nothing.
 - The build has as many more sets of scripts as there are languages. With English and Dutch, the web
   app's image goes from 67.5 to 69.9 MB to download, and its build takes about 4 seconds longer.
+- In the browser, a message is always in the page's language, also when code asks it for another one:
+  the other texts aren't there. A text in another language comes from the server, as all do today.
 - We own a small step at a place where two libraries meet, and updating them can mean updating it (§4).
 - The bundle check amends [ADR-0011](0011-accessibility-and-responsive-baseline.md) §7: the budget counts
   for a page in each language.
