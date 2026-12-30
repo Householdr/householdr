@@ -53,7 +53,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(main).toContainText('Nothing yet: a week shows here once it’s over.');
       if (javaScriptEnabled) await expectAccessible(page, 'insights, before a week is over');
 
-      // Robin does theirs and Alex doesn't, which nothing on the page tells.
+      // Robin does theirs and Alex doesn't: the page tells how much, not who (ADR-0052 §2).
       const start = await accounts.settleLastWeek(id, { tasks: chores, doneBy: [account.email] });
       await page.goto(`/households/${id}`);
       await row.click();
@@ -62,8 +62,15 @@ for (const javaScriptEnabled of [true, false]) {
       const rows = (name: string) => page.getByRole('list', { name }).getByRole('listitem');
       // In English with the test accounts' Belgian conventions (ADR-0008 §6). Each bar's value is in
       // words, and a screen reader hears nothing else for it (UI-15).
-      await expect(rows('Per week')).toHaveText([
-        new RegExp(`^\\s*${nearDays({ first: start, last }, 'en-BE')}\\s*2 hours 35 minutes\\s*$`),
+      const average = main.getByRole('region', { name: 'An average week' });
+      const times = /Planned\s*2 hours 35 minutes\s*Done\s*(\d+ hours?)?\s*(\d+ minutes?)?/;
+      await expect(average).toContainText(times);
+      await expect(average).toContainText('Over the last finished week.');
+      // The weeks are closed until someone opens them.
+      await expect(rows('Week by week')).toHaveCount(0);
+      await average.getByRole('heading', { name: 'Week by week' }).click();
+      await expect(rows('Week by week')).toHaveText([
+        new RegExp(`^\\s*${nearDays({ first: start, last }, 'en-BE')}\\s*${times.source}\\s*$`),
       ]);
       // None of the tasks has an area.
       await expect(rows('Per area')).toHaveCount(0);
@@ -71,7 +78,6 @@ for (const javaScriptEnabled of [true, false]) {
         /^\s*Dishes\s*2 hours 20 minutes\s*$/,
         /^\s*Bins\s*15 minutes\s*$/,
       ]);
-      await expect(main).toContainText('Over the week above.');
       await expect(main).not.toContainText(/Robin|Alex/);
       await expect(
         page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link'),
@@ -95,7 +101,10 @@ test('someone alone sees it in words about themselves (ADR-0036 §2)', async ({
   await signIn(page, account, `/households/${id}`);
   await page.goto(`/households/${id}/insights`);
   const main = page.getByRole('main');
-  await expect(main).toContainText('How much time the planned tasks take.');
+  await expect(main).toContainText(
+    'How much time the planned tasks take, and how much of it gets done.',
+  );
   await expect(main).toContainText('2 hours 35 minutes');
-  await expect(main).not.toContainText('household’s work');
+  await expect(main).toContainText(/Done\s*0 minutes/);
+  await expect(main).not.toContainText('your household’s');
 });

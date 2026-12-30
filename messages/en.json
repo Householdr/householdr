@@ -3205,9 +3205,13 @@
   ],
   "insights.page-title": "Insights · Householdr",
   "insights.title": "Insights",
-  "insights.intro": "How much time your household’s planned work takes, whoever does it.",
-  "insights.intro-alone": "How much time the planned tasks take.",
-  "insights.per-week": "Per week",
+  "insights.intro": "How much time your household’s planned work takes, and how much of it gets done.",
+  "insights.intro-alone": "How much time the planned tasks take, and how much of it gets done.",
+  "insights.average-week": "An average week",
+  "insights.planned": "Planned",
+  "insights.done": "Done",
+  "insights.what-is-done": "Planned work that was done later counts too. Extra work doesn’t.",
+  "insights.week-by-week": "Week by week",
   "insights.per-area": "Per area",
   "insights.per-task": "Tasks that take the most time",
   "insights.over-weeks": [
@@ -3215,8 +3219,8 @@
       "declarations": ["input count", "local countPlural = count: plural"],
       "selectors": ["countPlural"],
       "match": {
-        "countPlural=one": "Over the week above.",
-        "countPlural=other": "Over the {count} weeks above."
+        "countPlural=one": "Over the last finished week.",
+        "countPlural=other": "Over the last {count} finished weeks."
       }
     }
   ],

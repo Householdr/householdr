@@ -9363,15 +9363,31 @@
     "needsReview": ["nl"]
   },
   "insights.intro": {
-    "note": "The one sentence that introduces the insights (ADR-0052 §1, §2, ADR-0049 §9): it is about the work that was planned, not about what was done, and never about who did how much.",
+    "note": "The one sentence that introduces the insights (ADR-0052 §1, §2, ADR-0049 §9): it is about the work of the household as a whole, never about who did how much.",
     "needsReview": ["nl"]
   },
   "insights.intro-alone": {
     "note": "The same for someone who lives alone (ADR-0036 §2). Not “your tasks”: others may have lived there in the earlier weeks.",
     "needsReview": ["nl"]
   },
-  "insights.per-week": {
-    "note": "Heading of a list of weeks, newest first, each with the time planned for it (ADR-0052 §1).",
+  "insights.average-week": {
+    "note": "Heading above a bar with two lines: how much time the plan of an average week took, and how much of it got done (ADR-0052 §1).",
+    "needsReview": ["nl"]
+  },
+  "insights.planned": {
+    "note": "Beside the time that a week’s plan took, such as “5 hours 20 minutes”, above its line in a bar.",
+    "needsReview": ["nl"]
+  },
+  "insights.done": {
+    "note": "Beside how much of that time got done, such as “4 hours”, below its line in a bar. Of the whole household, never of one person.",
+    "needsReview": ["nl"]
+  },
+  "insights.what-is-done": {
+    "note": "Under the heading of the average week (ADR-0052 §1): what counts as done. Extra work is work that someone did without it being in the plan.",
+    "needsReview": ["nl"]
+  },
+  "insights.week-by-week": {
+    "note": "Opens a list of the finished weeks, newest first, each with the time planned and done (ADR-0052 §1).",
     "needsReview": ["nl"]
   },
   "insights.per-area": {
@@ -9383,7 +9399,7 @@
     "needsReview": ["nl"]
   },
   "insights.over-weeks": {
-    "note": "Under the headings of the areas and the tasks: which weeks they add up. {count} is how many finished weeks are in the list above, from 1 to 12.",
+    "note": "Under the headings of the areas and the tasks: which weeks they are about, also under that of the average week. {count} is how many finished weeks they are, from 1 to 12. Weeks without a plan aren’t in it.",
     "needsReview": ["nl"]
   },
   "insights.how": {

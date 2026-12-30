@@ -19,11 +19,15 @@ import type { HouseholdContext } from './membership';
 const weeksShown = 12;
 const tasksShown = 10;
 
-/** A finished plan week, from its first day until the day before `end`, and what it planned. */
+/**
+ * A finished plan week, from its first day until the day before `end`: the minutes it planned, and
+ * those of them that are done.
+ */
 interface PlannedWeek {
   start: Temporal.PlainDate;
   end: Temporal.PlainDate;
   minutes: number;
+  done: number;
 }
 
 type HouseholdInsightsResult =
@@ -42,10 +46,10 @@ type HouseholdInsightsResult =
 
 /**
  * How much time the household's work takes, for every member (ADR-0052 §1): the minutes set now for
- * what the published plans of its last finished weeks gave to someone. It says what the work is, and
- * nothing of who had it, or whether it was done (§2). So work carried over to later weeks counts
- * once, in the first week it was given in: twice would tell that it was left undone. It starts with
- * the week the reader joined in, whose plan they could see (§2).
+ * what the published plans of its last finished weeks gave to someone, and how much of each week's is
+ * done by now. It says nothing of who had it or did it (§2). Work carried over to later weeks counts
+ * once, in the first week it was given in, also as done. It starts with the week the reader joined
+ * in, whose plan they could see (§2).
  */
 export async function householdInsights(
   context: HouseholdContext,
@@ -75,6 +79,10 @@ export async function householdInsights(
       weeks.map(({ start }) => start),
     );
     const byWeek = totals(planned, ({ week }) => week);
+    const doneByWeek = totals(
+      planned.filter(({ status }) => status === 'done'),
+      ({ week }) => week,
+    );
     const byArea = totals(planned, ({ task }) => task.areaId);
     const byTask = totals(planned, ({ task }) => task.id);
     const named = new Map(planned.map(({ task }) => [task.id, task]));
@@ -88,6 +96,7 @@ export async function householdInsights(
         start: Temporal.PlainDate.from(start),
         end: Temporal.PlainDate.from(end),
         minutes: byWeek.get(start) ?? 0,
+        done: doneByWeek.get(start) ?? 0,
       })),
       sinceJoined: weeks.length < finished.length,
       areas: Array.from(byArea, ([id, minutes]) => ({
@@ -117,6 +126,7 @@ async function plannedIn(tx: Transaction, weeks: string[]) {
   return tx
     .select({
       week: first.week,
+      status: occurrences.status,
       task: {
         id: tasks.id,
         name: tasks.name,
