@@ -1,8 +1,8 @@
 import { inHousehold, tasks } from '@householdr/db';
 import { can, householdDate } from '@householdr/domain';
 import * as v from 'valibot';
+import { holdHousehold } from '../households/actor';
 import type { HouseholdContext } from '../households/membership';
-import { planningOf } from '../plans/planning';
 import { oneOffInput, refusedOneOffFields, type OneOffField } from './one-off-fields';
 import { placeOneOff, type PlacedOneOff } from './place-one-off';
 import { logOneOff } from './stored-one-off';
@@ -29,11 +29,11 @@ export async function addOneOff(
   context: HouseholdContext,
   input: unknown,
 ): Promise<AddOneOffResult> {
-  if (!can(context.member, { action: 'oneOff.add' })) return { ok: false, error: 'not-allowed' };
   const { householdId } = context;
   return inHousehold(context.db, householdId, async (tx): Promise<AddOneOffResult> => {
     // Locked, as drafting locks it, so a draft being made meanwhile sees it or allocates around it.
-    const planning = await planningOf(tx, { lock: true });
+    const { planning, actor } = await holdHousehold(tx, context);
+    if (!can(actor, { action: 'oneOff.add' })) return { ok: false, error: 'not-allowed' };
     const { calendar } = planning;
     const now = context.clock.now();
     const today = householdDate(now, calendar.timeZone);

@@ -8,7 +8,7 @@ import {
   publishPlan,
   viewPlan,
 } from '@householdr/application';
-import { settableClock } from '@householdr/application/testing';
+import { settableClock, whileThey } from '@householdr/application/testing';
 import { createTestAccount, startTestHousehold, testSignInContext } from '@householdr/auth/testing';
 import { isActionFailure, isHttpError } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -156,10 +156,18 @@ describe('the page where heads approve what children did (ADR-0006 §4)', () => 
   it('is there for heads with two factors only, and while it is released (CODE-20)', async () => {
     const h = await household();
     const fields = { member: h.kim, approval: 'on' };
-    const everything = async (as: Parameters<typeof event>[2]) => [
-      await opened(event(h, {}, as)),
-      await sent('set', event(h, fields, as)),
-    ];
+    const everything = ({
+      on,
+      ...are
+    }: {
+      on?: boolean;
+      role?: 'adult' | 'child';
+      twoFactor?: boolean;
+    }) =>
+      whileThey(h.head, are, async () => [
+        await opened(event(h, {}, { on, ...are })),
+        await sent('set', event(h, fields, { on, ...are })),
+      ]);
     expect(await everything({ role: 'adult' })).toEqual([403, 403]);
     expect(await everything({ role: 'child' })).toEqual([403, 403]);
     expect(await everything({ twoFactor: false })).toEqual([403, 403]);

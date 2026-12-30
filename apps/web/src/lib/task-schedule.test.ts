@@ -1,11 +1,14 @@
 import type { Repeat } from '@householdr/application';
+import { advancedSchedule } from '@householdr/domain';
 import { describe, expect, it } from 'vitest';
 import {
   calendarValues,
   newRule,
+  ruleField,
   scheduleFields,
   scheduleSoFar,
   scheduleValues,
+  sentSchedule,
 } from './task-schedule';
 
 // The advanced editor's fields, from and to the schedule they show (ADR-0004 §3).
@@ -112,4 +115,49 @@ describe('the advanced editor’s fields (ADR-0004 §3)', () => {
       exceptionDates: [],
     });
   });
+});
+
+describe('the rules a form sends', () => {
+  const formWith = (rules: number) => {
+    const form = new FormData();
+    for (let i = 0; i < rules; i++) form.set(ruleField(i, 'kind'), 'year');
+    return form;
+  };
+
+  it('are read up to one more than a schedule may have, so that too many are still refused', () => {
+    expect(sentSchedule(formWith(advancedSchedule.rules)).rules).toHaveLength(
+      advancedSchedule.rules,
+    );
+    expect(sentSchedule(formWith(20)).rules).toHaveLength(advancedSchedule.rules + 1);
+  });
+});
+
+describe('the dates a form sends', () => {
+  const days = (count: number) =>
+    Array.from({ length: count }, (_, i) =>
+      Temporal.PlainDate.from('2026-10-08').add({ days: i }).toString(),
+    );
+  const sent = (field: 'extraDates' | 'exceptionDates', dates: string[]) => {
+    const form = new FormData();
+    for (const date of dates) form.append(field, date);
+    return sentSchedule(form)[field];
+  };
+
+  it.each(['extraDates', 'exceptionDates'] as const)(
+    'are read up to one more than a schedule may have, so that too many are still refused: %s',
+    (field) => {
+      const most = advancedSchedule[field];
+      expect(sent(field, days(most))).toEqual(days(most));
+      expect(sent(field, days(most + 20))).toEqual(days(most + 1));
+    },
+  );
+
+  it.each(['extraDates', 'exceptionDates'] as const)(
+    'are all there when only rows left empty make them too many: %s',
+    (field) => {
+      const filled = days(advancedSchedule[field]);
+      expect(sent(field, ['', ...filled, ''])).toEqual(filled);
+      expect(sent(field, ['', '2026-10-08'])).toEqual(['', '2026-10-08']);
+    },
+  );
 });

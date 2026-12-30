@@ -11,7 +11,7 @@ import {
   setApproval,
   taskToEdit,
 } from '@householdr/application';
-import { followTemplate } from '@householdr/application/testing';
+import { followTemplate, whileThey } from '@householdr/application/testing';
 import { createTestAccount, startTestHousehold, testSignInContext } from '@householdr/auth/testing';
 import { isActionFailure, isHttpError } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -152,6 +152,7 @@ describe('a household’s plan page (ADR-0006 §2)', () => {
                 date: '2026-10-14',
                 anyDay: true,
                 forToday: false,
+                place: { in: 'later' },
                 over: false,
                 // A draft is never done from (ADR-0006 §4).
                 completable: false,
@@ -189,7 +190,9 @@ describe('a household’s plan page (ADR-0006 §2)', () => {
       nextWeek: { joinedSince: [{ id: added.memberId, name: 'Sam' }] },
     });
     const week = { week: '2026-10-12' };
-    expect(await redraft({ membership: asAdult(head) }, week)).toBe(403);
+    await whileThey({ ...test.context, ...head }, { role: 'adult' }, async () => {
+      expect(await redraft({ membership: asAdult(head) }, week)).toBe(403);
+    });
     expect(await redraft({ membership: head }, { week: 'next week' })).toBe(400);
     // Drafted again two hours later, after Sam joined.
     test.context.clock.advance({ hours: 2 });
@@ -281,7 +284,9 @@ describe('a household’s plan page (ADR-0006 §2)', () => {
       nextWeek: null,
       mayPublish: false,
     });
-    expect(await publish({ membership: adult }, { week: '2026-10-12', version: '1' })).toBe(403);
+    await whileThey({ ...test.context, ...head }, { role: 'adult' }, async () => {
+      expect(await publish({ membership: adult }, { week: '2026-10-12', version: '1' })).toBe(403);
+    });
     expect(await publish({ membership: head }, { week: '2026-10-12', version: '1' })).toEqual({
       week: '2026-10-12',
       published: true,
@@ -317,8 +322,12 @@ describe('a household’s plan page (ADR-0006 §2)', () => {
   it('is forbidden to a member who can’t view it', async () => {
     const { householdId, member } = await drafted();
     const profile = { householdId, member: { ...member, hasAccount: false } };
-    expect(await opened({ membership: profile })).toBe(403);
-    expect(await publish({ membership: profile }, { week: '2026-10-12', version: '1' })).toBe(403);
+    await whileThey({ ...test.context, householdId, member }, { hasAccount: false }, async () => {
+      expect(await opened({ membership: profile })).toBe(403);
+      expect(await publish({ membership: profile }, { week: '2026-10-12', version: '1' })).toBe(
+        403,
+      );
+    });
   });
 
   it('is not found outside a household', async () => {
@@ -380,6 +389,56 @@ const itemsOf = async (locals: object, name: string) => {
   return page.thisWeek?.members.find((member) => member.name === name)?.assignments ?? [];
 };
 
+describe('where a task stands today (ADR-0049 §3)', () => {
+  it('is said of the reader’s own only, as another’s would tell that they missed one (ADR-0006 §5)', async () => {
+    const { head } = await published();
+    const { clock } = test.context;
+    // Sunday: each has two of the four days, so at least one of an earlier day still open.
+    clock.advance({ hours: 72 });
+    try {
+      const robins = await itemsOf({ membership: head }, 'Robin');
+      expect(robins).toHaveLength(2);
+      for (const { date, place } of robins) {
+        expect(place).toEqual({ in: date === '2026-10-11' ? 'today' : 'earlier' });
+      }
+      const kims = await itemsOf({ membership: head }, 'Kim');
+      expect(kims.map(({ place }) => place)).toEqual([null, null]);
+    } finally {
+      clock.advance({ hours: -72 });
+    }
+  });
+
+  it('has the last day of what can wait, and whether that is today (ADR-0046)', async () => {
+    const head = await founded();
+    const { db, clock } = test.context;
+    await addTask(
+      { db, clock, ...head },
+      { name: 'Vacuum', duration: 30, frequency: 'weekly', onMiss: 'roll over' },
+    );
+    await startTestHousehold(db, head.householdId, '2026-10-05');
+    const scheduler = {
+      db,
+      clock,
+      householdId: head.householdId,
+      member: 'scheduler' as const,
+    };
+    await draftPlan(scheduler, { week: '2026-10-05' });
+    await publishPlan(scheduler, { week: '2026-10-05' });
+    const by = { in: 'can wait', by: '2026-10-11' };
+    expect(await itemsOf({ membership: head }, 'Robin')).toMatchObject([
+      { place: { ...by, isToday: false } },
+    ]);
+    clock.advance({ hours: 72 });
+    try {
+      expect(await itemsOf({ membership: head }, 'Robin')).toMatchObject([
+        { place: { ...by, isToday: true } },
+      ]);
+    } finally {
+      clock.advance({ hours: -72 });
+    }
+  });
+});
+
 describe('moving a task to someone else (ADR-0006 §2–§3)', () => {
   it('lets a head move a task of the draft, which then says a head assigned it', async () => {
     const membership = await drafted();
@@ -423,7 +482,9 @@ describe('moving a task to someone else (ADR-0006 §2–§3)', () => {
       data: { occurrence: item.occurrence, assignment: item.id, problem: 'move-conflict' },
     });
     expect(await move({ membership }, { ...fields, member: 'Alex' })).toBe(400);
-    expect(await move({ membership: asAdult(membership) }, fields)).toBe(403);
+    await whileThey({ ...test.context, ...membership }, { role: 'adult' }, async () => {
+      expect(await move({ membership: asAdult(membership) }, fields)).toBe(403);
+    });
   });
 
   it('lets a head take a task of the draft away from everyone', async () => {
@@ -758,7 +819,9 @@ describe('marking a task done, and undoing it (ADR-0006 §4)', () => {
     const profile = {
       membership: { ...membership, member: { ...membership.member, hasAccount: false } },
     };
-    expect(await send('complete', profile, { occurrence })).toBe(403);
+    await whileThey({ ...test.context, ...membership }, { hasAccount: false }, async () => {
+      expect(await send('complete', profile, { occurrence })).toBe(403);
+    });
   });
 
   it('is not found outside a household', async () => {

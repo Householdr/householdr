@@ -94,6 +94,18 @@ describe('layer boundaries (CODE-4, CODE-5, CODE-26)', () => {
     expect(await ruleIds(filePath, code)).toEqual(rules);
   });
 
+  it.each([
+    ['await holdHousehold(tx, context); can(context.member, x);', ['no-restricted-syntax']],
+    ['can(context.member, x); await tx.insert(tasks).values(y);', ['no-restricted-syntax']],
+    ['await planningOf(tx, { lock: true }); mayDraft(context.member);', ['no-restricted-syntax']],
+    ['const actor = context.member; await tx.delete(tasks);', ['no-restricted-syntax']],
+    ['const { actor } = await holdHousehold(tx, context); can(actor, x);', []],
+    ['await planningOf(tx); can(context.member, x);', []],
+  ])('a use case that does %s gives %j (ADR-0017 §2)', async (body, rules) => {
+    const useCase = `export const f = async (tx, context) => { ${body} };`;
+    expect(await ruleIds('packages/application/src/x.ts', useCase)).toEqual(rules);
+  });
+
   it('use cases cannot read the environment', async () => {
     expect(await ruleIds('packages/application/src/x.ts', 'process.env.X;')).toEqual([
       'no-restricted-globals',

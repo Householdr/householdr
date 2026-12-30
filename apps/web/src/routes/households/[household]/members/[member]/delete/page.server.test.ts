@@ -9,7 +9,7 @@ import {
   unlinkAccount,
   viewHousehold,
 } from '@householdr/application';
-import { onlyGuardian } from '@householdr/application/testing';
+import { onlyGuardian, whileThey } from '@householdr/application/testing';
 import { currentSession, signInWithPassword } from '@householdr/auth';
 import { createTestAccount, startTestQueue, testSignInContext } from '@householdr/auth/testing';
 import { isHttpError, isRedirect } from '@sveltejs/kit';
@@ -195,8 +195,10 @@ describe('deleting a profile (ADR-0012 §6)', () => {
     const { locals, householdId, sam } = await founded();
     const head = locals.membership.member;
     const adult = { ...locals, membership: { householdId, member: { ...head, role: 'adult' } } };
-    expect(await opened(adult, sam)).toBe(403);
-    expect(await deleted(adult, householdId, sam)).toBe(403);
+    await whileThey({ ...test.context, ...locals.membership }, { role: 'adult' }, async () => {
+      expect(await opened(adult, sam)).toBe(403);
+      expect(await deleted(adult, householdId, sam)).toBe(403);
+    });
     expect(await opened(locals, head.id)).toBe(403);
     expect(await opened(locals, crypto.randomUUID())).toBe(404);
     const outside = { ...locals, membership: null };

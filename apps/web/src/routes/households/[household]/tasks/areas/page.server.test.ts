@@ -1,5 +1,5 @@
 import { createHousehold, membership } from '@householdr/application';
-import { catalogueArea } from '@householdr/application/testing';
+import { catalogueArea, whileThey } from '@householdr/application/testing';
 import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
 import { isActionFailure, isHttpError } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -183,8 +183,10 @@ describe('a household’s areas page (ADR-0001 §1, clarification)', () => {
   it('shows other members the areas but changes none of theirs', async () => {
     const founding = await founded();
     const adult = { ...founding, member: { ...founding.member, role: 'adult' } };
-    expect(await opened({ membership: adult })).toMatchObject({ mayChange: false });
-    expect(await sent('add', { membership: adult }, { name: 'Garden' })).toBe(403);
+    await whileThey({ ...test.context, ...founding }, { role: 'adult' }, async () => {
+      expect(await opened({ membership: adult })).toMatchObject({ mayChange: false });
+      expect(await sent('add', { membership: adult }, { name: 'Garden' })).toBe(403);
+    });
   });
 
   it('is not found outside a household', async () => {

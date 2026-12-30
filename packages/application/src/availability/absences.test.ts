@@ -14,7 +14,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { householdActivity } from '../households/activity';
 import { createHousehold } from '../households/create-household';
 import { membership, type HouseholdContext } from '../households/membership';
-import { settableClock, startWithTask } from '../testing';
+import { settableClock, startWithTask, whileThey } from '../testing';
 import {
   addAbsence,
   addAwayPeriod,
@@ -243,12 +243,10 @@ describe('addAbsence (ADR-0005 §2)', () => {
 
   it('refuses a profile without an account, which can’t act (ADR-0018 §4)', async () => {
     const household = await founded();
-    const profile: Member = { ...household.head.member, hasAccount: false };
-    const own = days(profile.id, '2026-10-12', '2026-10-13');
-    expect(await addAbsence({ ...household.head, member: profile }, own)).toEqual({
-      ok: false,
-      error: 'not-allowed',
-    });
+    const own = days(household.head.member.id, '2026-10-12', '2026-10-13');
+    expect(
+      await whileThey(household.head, { hasAccount: false }, (profile) => addAbsence(profile, own)),
+    ).toEqual({ ok: false, error: 'not-allowed' });
   });
 
   it('needs two real days, the last not before the first (CODE-12)', async () => {
