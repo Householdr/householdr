@@ -5,6 +5,7 @@ import {
   expect,
   expectAccessible,
   forceFlags,
+  openBarMenu,
   signInWithForm,
   signOut,
   test,
@@ -70,6 +71,35 @@ test('adds a passkey, named after the device, and e-mails the member', async ({
   await expect(passkeys).toContainText('Added in the last 24 hours');
   await expectAccessible(page, 'passkey added');
   await mailTo(account.email, 'A passkey was added to your Householdr account');
+});
+
+test('whoever opens the menu while the passkey is added keeps it open (UI-7)', async ({
+  page,
+  context,
+  baseURL,
+  account,
+}) => {
+  await forceFlags(context, baseURL, flags);
+  await withAuthenticator(page);
+  await signInWithForm(page, account);
+  const section = page.getByRole('region', { name: 'Passkeys' });
+  await section.getByRole('button', { name: 'Add a passkey' }).click();
+  const confirming = section.getByRole('form', { name: 'Add a passkey' });
+  await confirming.getByLabel('Your current password').fill(account.password);
+  await confirming.getByRole('button', { name: 'Continue' }).click();
+  const answer = Promise.withResolvers<undefined>();
+  await page.route('**/security/passkeys', async (route) => {
+    await answer.promise;
+    await route.continue();
+  });
+  await section.getByRole('button', { name: 'Add the passkey' }).click();
+  const bar = await openBarMenu(page);
+  answer.resolve(undefined);
+  const passkeys = section.getByRole('list', { name: 'Passkeys' }).getByRole('listitem');
+  await expect(passkeys).toHaveCount(1);
+  await expect(bar.locator('summary')).toBeFocused();
+  await bar.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await expect(page).toHaveURL('/sign-in');
 });
 
 test('asks for a factor again once a passkey was refused, as its confirmation is used up', async ({

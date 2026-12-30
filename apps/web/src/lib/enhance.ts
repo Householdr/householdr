@@ -38,6 +38,21 @@ export async function keepingFocus(
   }
 }
 
+/** Whether nobody has gone on elsewhere on the page from `from`: nothing outside it has the focus. */
+export const staysAt = (from: Element | null) =>
+  !document.activeElement ||
+  document.activeElement === document.body ||
+  Boolean(from?.contains(document.activeElement));
+
+/**
+ * Moves the focus to `target` once something is done, for what it leaves or shows next (UI-7). It stays
+ * where it is when someone has gone on elsewhere on the page meanwhile, such as to the menu or another
+ * field; `from` is what they did it with.
+ */
+export function moveFocus(from: Element | null, target: HTMLElement | null | undefined) {
+  if (staysAt(from)) target?.focus();
+}
+
 /** What the page's header says became of what was sent, if it says anything. */
 const pageStatus = () => {
   const status = document.getElementById(pageStatusId);
@@ -51,7 +66,7 @@ type Data = Record<string, unknown> | undefined;
  * SvelteKit's `enhance`, for every form of the app (CODE-9). After a form went through, SvelteKit
  * moves the focus to the top of the page, as if it was another one; this keeps it where it was
  * (UI-7), or takes it to what the page's header says became of it, which may be out of view (UI-12). A
- * form whose focus belongs elsewhere moves it in its own `submit`, which goes first.
+ * form whose focus belongs elsewhere moves it in its own `submit`, which goes first, with `moveFocus`.
  */
 export function enhance<Success extends Data, Failure extends Data>(
   form: HTMLFormElement,
@@ -62,10 +77,13 @@ export function enhance<Success extends Data, Failure extends Data>(
     return async (answer) => {
       const focused = document.activeElement;
       // Someone may have gone on elsewhere on the page while the form was on its way.
-      const elsewhere = focused !== document.body && !form.contains(focused);
+      const elsewhere = !staysAt(form);
       const from = (elsewhere ? focused : null) ?? input.submitter ?? form;
       const said = answer.result.type === 'success' && !elsewhere ? pageStatus : undefined;
-      await keepingFocus(from, () => (after ? after(answer) : answer.update()), said);
+      // They have it back as soon as the page is updated, before `submit` would move it.
+      const update: typeof answer.update = (options) =>
+        elsewhere ? keepingFocus(focused, () => answer.update(options)) : answer.update(options);
+      await keepingFocus(from, () => (after ? after({ ...answer, update }) : update()), said);
     };
   });
 }
