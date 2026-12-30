@@ -404,6 +404,31 @@ describe('a token and its renewal (ADR-0053 §4)', () => {
     expect(await withRenewal(renewed.renewalToken)).toEqual(refused);
   });
 
+  it('ends the connection for an old renewal token or a used code, also over its limit', async () => {
+    const overLimit = async () => {
+      const who = await connected();
+      const renewed = await given(withRenewal(who.renewalToken));
+      const again = await given(withRenewal(renewed.renewalToken));
+      await context.db.update(rateLimits).set({ count: 60 });
+      const limited = { ok: false, error: 'limit' };
+      expect(await withRenewal(again.renewalToken)).toEqual(limited);
+      // One that may still be repeated isn't a sign of anything.
+      expect(await withRenewal(renewed.renewalToken)).toEqual(limited);
+      expect(await works(again.token)).toBe(true);
+      return { ...who, again, previous: renewed.renewalToken };
+    };
+    const old = await overLimit();
+    expect(await withRenewal(old.renewalToken)).toEqual(refused);
+    await isGone(old.id);
+    expect(await works(old.again.token)).toBe(false);
+    const late = await overLimit();
+    expect(await after({ seconds: 30 }, () => withRenewal(late.previous))).toEqual(refused);
+    await isGone(late.id);
+    const code = await overLimit();
+    expect(await withCode(code.code)).toEqual(refused);
+    await isGone(code.id);
+  });
+
   it('ends the connection when another assistant sends its renewal token', async () => {
     const { id, renewalToken } = await connected();
     expect(await withRenewal(renewalToken, { client_id: claude.clientId })).toEqual(refused);

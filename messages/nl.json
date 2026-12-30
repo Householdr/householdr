@@ -3174,6 +3174,7 @@
   "allow.gets-later": "Dat geldt voor elk huishouden waar je in zit, ook als je er later pas lid van wordt.",
   "allow.not": "{assistant} krijgt geen taken van anderen, geen punten en geen saldo’s, en kan je account niet wijzigen. Maar in de naam van een taak van jou kan wel iemands naam staan.",
   "allow.may-mark": "{assistant} mag mijn taken ook afvinken en dat ongedaan maken",
+  "allow.may-mark-help": "Zonder dit kan {assistant} ze alleen lezen. Met dit ziet {assistant} ook welke je al gedaan hebt.",
   "allow.agree-title": "Waar je mee akkoord gaat",
   "allow.agree-company": "{company}, het Amerikaanse bedrijf achter {assistant}, kan deze taken lezen en mogelijk bewaren. Je gegevens kunnen naar de Verenigde Staten gaan en zijn daar misschien minder goed beschermd dan in Europa. We hebben geen contract met {company}.",
   "allow.agree-assistants": "{assistant} handelt naar wat die leest, ook naar taaknamen die anderen in je huishouden typten. {assistant} kan zich vergissen, dus kijk na wat er gedaan is. In een werkaccount kan iedereen daar de verbinding misschien gebruiken.",

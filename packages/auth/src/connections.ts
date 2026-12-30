@@ -12,6 +12,7 @@ import {
   countAllowed,
   isSuspended,
   queueJob,
+  type Database,
   type Transaction,
 } from '@householdr/db';
 import { and, eq, isNotNull, lte, sql } from 'drizzle-orm';
@@ -218,11 +219,13 @@ async function exchange(
   const code = single(form, 'code');
   const verifier = single(form, 'code_verifier');
   if (!code || !verifier || !verifierForm.test(verifier)) return refuse(context, 'invalid_request');
-  return ofConnection(context, eq(connections.codeHash, hashOf(code)), async (tx, held) => {
+  const which = eq(connections.codeHash, hashOf(code));
+  const used = ({ codeChallenge }: Held) => codeChallenge === null;
+  return ofConnection(context, which, used, async (tx, held) => {
     const returnTo = single(form, 'redirect_uri');
     const right =
       held.assistant === assistant.id &&
-      // None once the code was used; its minute is looked at with the connection's year.
+      // None once the code was used, also a moment ago; its minute goes with the connection's year.
       held.codeChallenge !== null &&
       same(hashOf(verifier), held.codeChallenge) &&
       (returnTo === null || returnTo === assistant.returnTo);
@@ -255,10 +258,12 @@ async function renew(
   if (!token) return refuse(context, 'invalid_request');
   const family = renewalForm.exec(token)?.[1];
   if (!family) return refuse(context, 'invalid_grant');
-  return ofConnection(context, eq(connections.familyHash, hashOf(family)), async (tx, held) => {
-    const now = context.clock.now();
+  const which = eq(connections.familyHash, hashOf(family));
+  const hash = hashOf(token);
+  const now = context.clock.now();
+  const old = (held: Held) => hash !== held.renewalHash && !canRepeat(held, hash, now);
+  return ofConnection(context, which, old, async (tx, held) => {
     if (held.assistant !== assistant.id) return null;
-    const hash = hashOf(token);
     if (hash === held.renewalHash) {
       const given = newTokens(context, family);
       await tx
@@ -279,14 +284,24 @@ async function renew(
       );
       return given.answer;
     }
-    if (hash !== held.previousHash || held.answer === null || held.renewedAt === null) return null;
-    if (now.epochMilliseconds - held.renewedAt.getTime() >= repeatedFor * 1000) return null;
+    if (held.answer === null || !canRepeat(held, hash, now)) return null;
     const kept = unsealed(token, held.id, held.answer);
     // It lasts no longer than it did.
     const left = ((held.tokenUntil?.getTime() ?? 0) - now.epochMilliseconds) / 1000;
     return { ...kept, seconds: Math.floor(left) };
   });
 }
+
+/** Whether the renewal token with `hash` may still ask for the last answer once more (§4). */
+const canRepeat = (
+  { previousHash, answer, renewedAt }: Held,
+  hash: string,
+  now: Temporal.Instant,
+) =>
+  hash === previousHash &&
+  answer !== null &&
+  renewedAt !== null &&
+  now.epochMilliseconds - renewedAt.getTime() < repeatedFor * 1000;
 
 type Tokens = Omit<Extract<TokenResult, { ok: true }>, 'ok'>;
 
@@ -316,7 +331,17 @@ const heldColumns = {
   tokenUntil: connections.tokenUntil,
   answer: connections.answer,
 };
-type Held = NonNullable<Awaited<ReturnType<typeof hold>>>;
+type Held = NonNullable<Awaited<ReturnType<typeof connectionBy>>>;
+
+/** The connection found by `which`. */
+async function connectionBy(db: Database | Transaction, which: ReturnType<typeof eq>) {
+  const [connection] = await db
+    .select(heldColumns)
+    .from(accessKeys)
+    .innerJoin(connections, eq(connections.keyId, accessKeys.id))
+    .where(which);
+  return connection;
+}
 
 /** Holds a connection until `tx` ends: its key first, as whatever ends keys does. */
 async function hold(tx: Transaction, id: string) {
@@ -325,31 +350,29 @@ async function hold(tx: Transaction, id: string) {
     .from(accessKeys)
     .where(eq(accessKeys.id, id))
     .for('update');
-  const [connection] = await tx
-    .select(heldColumns)
-    .from(accessKeys)
-    .innerJoin(connections, eq(connections.keyId, accessKeys.id))
-    .where(eq(accessKeys.id, id));
-  return connection;
+  return connectionBy(tx, eq(accessKeys.id, id));
 }
 
 /**
  * Answers with the tokens that `give` returns for the connection found by `which`, which it holds. When
  * `give` returns none, the connection ends. Nothing is given, and nothing changes, while its account
- * can't use one: a child's, a suspended one, or one that waits after a recovery (§4).
+ * can't use one: a child's, a suspended one, or one that waits after a recovery (§4). What `isOld` says
+ * was replaced or used before always ends it, whatever the limit or the account: what is old stays so,
+ * so this needs no hold, and the next such request belongs to no connection.
  */
 async function ofConnection(
   context: TokenContext,
   which: ReturnType<typeof eq>,
+  isOld: (found: Held) => boolean,
   give: (tx: Transaction, held: Held) => Promise<Tokens | null>,
 ): Promise<TokenResult> {
   const { db, clock } = context;
-  const [found] = await db
-    .select({ id: accessKeys.id, accountId: accessKeys.accountId })
-    .from(connections)
-    .innerJoin(accessKeys, eq(accessKeys.id, connections.keyId))
-    .where(which);
+  const found = await connectionBy(db, which);
   if (!found) return refuse(context, 'invalid_grant');
+  if (isOld(found)) {
+    await db.delete(accessKeys).where(eq(accessKeys.id, found.id));
+    return { ok: false, error: 'invalid_grant' };
+  }
   if (!(await counted(context, 'token-requests:hour', found.id)))
     return { ok: false, error: 'limit' };
   const { accountId } = found;

@@ -9274,6 +9274,10 @@
     "note": "Checkbox, empty at first.",
     "needsReview": ["nl"]
   },
+  "allow.may-mark-help": {
+    "note": "Under that box.",
+    "needsReview": ["nl"]
+  },
   "allow.agree-title": {
     "note": "Heading above the next four paragraphs.",
     "needsReview": ["nl"]
