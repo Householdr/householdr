@@ -98,6 +98,13 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
+  'task-list-import': {
+    kind: 'release',
+    description:
+      'A head pastes a list of tasks or chooses a file, checks it, and adds them all at once, with an undo (ADR-0051).',
+    owner: 'Jens',
+    expires: '2027-03-31',
+  },
   'choose-language': {
     kind: 'release',
     description:
