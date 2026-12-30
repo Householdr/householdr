@@ -1,6 +1,6 @@
 # ADR-0051: Bringing in a list of tasks
 
-- **Status:** Draft
+- **Status:** Accepted (2026-12-30, Jens)
 - **Date:** 2026-12-29
 - **Deciders:** Jens
 - **Related:** [ADR-0004](0004-recurrence-schedules.md) §3, §8 (how often);
@@ -157,5 +157,5 @@ So most people will type or copy a list, and a reader for each app would help fe
 
 ## Open questions
 
-- Without minutes or how often in the list, do we fill in weekly and 15 minutes? Our advice: yes, and
-  say so. Otherwise a list of 30 names asks for 60 answers before it can be added.
+None. Decided on 2026-12-30: without minutes or how often in the list, the page fills in weekly and 15
+minutes, and says so.

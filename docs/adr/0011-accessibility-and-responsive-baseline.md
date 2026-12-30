@@ -163,6 +163,10 @@ Households use whatever phone they have, often old and on mobile data:
   > preload, each counted once; the service worker isn't part of it. An older client without brotli
   > gets gzip and downloads somewhat more.
 
+  > **Clarification (2026-12-30):** each reader downloads only their own language
+  > ([ADR-0054](0054-each-reader-downloads-only-their-own-language.md)), so the budget counts for a page
+  > in each language.
+
 - Server rendering and form actions mean core pages work before JavaScript arrives
   ([ADR-0008](0008-tech-stack.md) §4).
 
