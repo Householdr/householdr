@@ -415,6 +415,35 @@ test('signing out removes it, and asks first while something isn’t sent', asyn
   expect(await keys(page)).toEqual([]);
 });
 
+test('signing out without a connection removes it, and says so to whoever is still signed in', async ({
+  page,
+  context,
+  accounts,
+  account,
+}, testInfo) => {
+  const id = await household(accounts, account.email, `${testInfo.testId}-alex@example.org`);
+  await signIn(page, account, `/households/${id}`);
+  await turnOn(page);
+  await context.setOffline(true);
+  const bar = await openBarMenu(page);
+  await bar.getByRole('button', { name: 'Sign out', exact: true }).click();
+  const said = bar.getByRole('alert');
+  await expect(said).toContainText('There was no connection, so you’re still signed in here.');
+  await expect(said).toContainText('Your tasks are gone from this device until you open the app');
+  await expect(said).toBeInViewport({ ratio: 1 });
+  await expect(page.getByText('Something went wrong')).toHaveCount(0);
+  expect(await keys(page)).toEqual([]);
+  await open(page);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(offline);
+  await expect(items(page)).toHaveCount(0);
+
+  // Still signed in, so they are kept again.
+  await context.setOffline(false);
+  await page.goto('/account');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your account');
+  await copied(page);
+});
+
 test('once the session ended, names go and ids wait for the same person only', async ({
   page,
   context,

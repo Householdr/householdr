@@ -9390,6 +9390,10 @@
     "note": "Question before signing out while tasks that were ticked without a connection aren’t sent.",
     "needsReview": ["nl"]
   },
+  "kept.gone-here": {
+    "note": "Right after security.sign-out-unreached, on a device that kept someone’s own tasks: signing out removed those at once, though the person is still signed in (ADR-0050 §3).",
+    "needsReview": ["nl"]
+  },
   "kept.waiting": {
     "note": "With a task on the plan that the reader marked done without a connection, on a device that keeps their tasks, so the page may be closed (ADR-0050 §5). “plan.waiting” is for any other device.",
     "needsReview": ["nl"]

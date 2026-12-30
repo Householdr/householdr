@@ -3212,6 +3212,7 @@
   "kept.gone": "A task you ticked without a connection isn’t there any more.",
   "kept.not-yours": "{task} wasn’t marked done: it isn’t yours any more.",
   "kept.sign-out": "You ticked tasks that aren’t sent yet. If you sign out now, they are lost. Sign out anyway?",
+  "kept.gone-here": "Your tasks are gone from this device until you open the app here with a connection.",
   "kept.waiting": "Not sent yet. It’s kept on this device until it is.",
   "kept.waiting-status": "{task} isn’t marked done yet, as it couldn’t be sent. That happens by itself once the app is open with a connection, before the week is over.",
   "kept.security": "A device that keeps someone’s tasks shows them without a connection until the app is opened there with one, also after you sign it out here.",

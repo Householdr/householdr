@@ -3212,6 +3212,7 @@
   "kept.gone": "Een taak die je zonder verbinding hebt afgevinkt, bestaat niet meer.",
   "kept.not-yours": "{task} is niet afgevinkt: de taak is niet meer van jou.",
   "kept.sign-out": "Je hebt taken afgevinkt die nog niet verstuurd zijn. Als je nu uitlogt, ben je dat kwijt. Toch uitloggen?",
+  "kept.gone-here": "Je taken zijn van dit apparaat verwijderd, tot je de app hier weer met verbinding opent.",
   "kept.waiting": "Nog niet verstuurd. Het blijft tot dan op dit apparaat bewaard.",
   "kept.waiting-status": "{task} is nog niet afgevinkt, want het kon niet verstuurd worden. Dat gebeurt vanzelf zodra de app met verbinding open is, voor de week voorbij is.",
   "kept.security": "Een apparaat dat iemands taken bewaart, toont ze zonder verbinding tot de app daar met verbinding wordt geopend, ook nadat je het hier hebt uitgelogd.",
