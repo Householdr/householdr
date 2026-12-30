@@ -59,7 +59,8 @@ that their lengths compare. Each line has its name and its time in words.
   done until then.
 - Extra work wasn't planned, so it isn't in it. The page says so. Nor is work that nobody had in the
   plan, or that someone did before the plan with it was made: those are neither planned nor done here.
-- What was still open when its task was removed stays planned, and not done.
+- When a task is removed, what was still open in a finished week stays planned, and not done. What was
+  open in the running week leaves its plan, so it is in neither.
 
 A week that isn't over yet isn't shown.
 
