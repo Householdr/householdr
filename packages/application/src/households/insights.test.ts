@@ -1,7 +1,17 @@
-import { assignments, households, members, tasks, type Database } from '@householdr/db';
+import {
+  assignments,
+  completions,
+  households,
+  members,
+  tasks,
+  type Database,
+} from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { approveCompletion } from '../completions/approval';
+import { completeOccurrence } from '../completions/complete-occurrence';
+import { logExtra } from '../completions/log-extra';
 import { moveAssignment } from '../plans/move-assignment';
 import { draftPlan } from '../plans/draft-plan';
 import { publishPlan } from '../plans/publish-plan';
@@ -33,7 +43,7 @@ const insights = async (h: PlannedHousehold, context = h.head) => {
   const result = await householdInsights(context);
   if (!result.ok) throw new Error(result.error);
   return {
-    weeks: result.weeks.map(({ start, minutes }) => [start.toString(), minutes]),
+    weeks: result.weeks.map(({ start, minutes, done }) => [start.toString(), minutes, done]),
     areas: result.areas.map(({ area, minutes }) => [area?.area ?? area?.name ?? null, minutes]),
     tasks: result.tasks.map(({ task, minutes }) => [task.name ?? task.template, minutes]),
   };
@@ -54,7 +64,7 @@ describe('householdInsights (ADR-0052)', () => {
     expect(await insights(h)).toEqual({ weeks: [], areas: [], tasks: [] });
     until(h, '2026-10-19');
     const all = {
-      weeks: [['2026-10-12', 260]],
+      weeks: [['2026-10-12', 260, 0]],
       areas: [
         ['kitchen', 210],
         [null, 50],
@@ -76,7 +86,7 @@ describe('householdInsights (ADR-0052)', () => {
     expect(await insights(h, child)).toEqual(all);
   });
 
-  it('is the same whoever had the work, and whether it was done or not (§2)', async () => {
+  it('is the same whoever had the work or did it (§2)', async () => {
     const h = await plannedHousehold(db);
     await h.task('Dinner', 30, 'daily', weekAfter(0), 'lapse');
     await publish(h, weekAfter(0));
@@ -92,16 +102,19 @@ describe('householdInsights (ADR-0052)', () => {
     const other = assignment.memberId === h.robin ? h.alex : h.robin;
     const move = { assignment: assignment.id, version: assignment.version, member: other };
     expect(await moveAssignment(h.head, move)).toEqual({ ok: true });
-    const undone = await plannedHousehold(db);
-    await undone.task('Dinner', 30, 'daily', weekAfter(0), 'lapse');
-    await publish(undone, weekAfter(0));
-    until(undone, '2026-10-18');
-    await h.doEverything(weekAfter(0));
-    for (const one of [h, undone]) until(one, '2026-10-19');
-    expect(await insights(h)).toEqual(await insights(undone));
+    const unmoved = await plannedHousehold(db);
+    await unmoved.task('Dinner', 30, 'daily', weekAfter(0), 'lapse');
+    await publish(unmoved, weekAfter(0));
+    until(unmoved, '2026-10-18');
+    for (const one of [h, unmoved]) {
+      await one.doEverything(weekAfter(0));
+      until(one, '2026-10-19');
+    }
+    expect((await insights(h)).weeks).toEqual([['2026-10-12', 210, 210]]);
+    expect(await insights(h)).toEqual(await insights(unmoved));
   });
 
-  it('counts work carried over once, so it doesn’t tell what was left undone', async () => {
+  it('counts work carried over once, in the week it was planned for, also as done', async () => {
     const h = await plannedHousehold(db);
     await h.oneOff('Fix the shelf', 60, weekAfter(0));
     await publish(h, weekAfter(0));
@@ -112,12 +125,60 @@ describe('householdInsights (ADR-0052)', () => {
     until(h, '2026-10-26');
     expect(await insights(h)).toEqual({
       weeks: [
-        ['2026-10-19', 0],
-        ['2026-10-12', 60],
+        ['2026-10-19', 0, 0],
+        ['2026-10-12', 60, 0],
       ],
       areas: [[null, 60]],
       tasks: [['Fix the shelf', 60]],
     });
+    // Done in the third week, it is done in the first (§1).
+    await publish(h, weekAfter(2));
+    await h.doEverything(weekAfter(2));
+    expect((await insights(h)).weeks).toEqual([
+      ['2026-10-19', 0, 0],
+      ['2026-10-12', 60, 60],
+    ]);
+  });
+
+  it('counts what is done of the planned work, never more, so no extra work (§1)', async () => {
+    const h = await plannedHousehold(db);
+    const dinner = await h.task('Dinner', 30, 'daily', weekAfter(0), 'lapse');
+    await h.task('Bins', 5, 'weekly', weekAfter(0), 'lapse');
+    await publish(h, weekAfter(0));
+    until(h, '2026-10-18');
+    const extra = await logExtra(h.adult, { id: crypto.randomUUID(), task: dinner });
+    expect(extra.ok).toBe(true);
+    const bins = (await h.plan(weekAfter(0)))?.rows.find(({ task }) => task === 'Bins');
+    const done = await completeOccurrence(h.head, { occurrence: bins?.occurrence });
+    expect(done.ok).toBe(true);
+    until(h, '2026-10-19');
+    expect((await insights(h)).weeks).toEqual([['2026-10-12', 215, 5]]);
+  });
+
+  it.each([
+    ['a child did', (h: PlannedHousehold) => [h.alex]],
+    ['a child and an adult did together', (h: PlannedHousehold) => [h.alex, h.robin]],
+  ])('counts what %s as done once a head approved it (ADR-0006 §4)', async (_, by) => {
+    const h = await plannedHousehold(db);
+    await h.task('Bins', 5, 'weekly', weekAfter(0), 'lapse');
+    await publish(h, weekAfter(0));
+    until(h, '2026-10-18');
+    await h.inIt((tx) =>
+      tx
+        .update(members)
+        .set({ role: 'child', birthDate: '2014-10-13', needsApproval: true })
+        .where(eq(members.id, h.alex)),
+    );
+    const [bins] = (await h.plan(weekAfter(0)))?.rows ?? [];
+    const child = { ...h.adult, member: { ...h.adult.member, role: 'child' as const } };
+    const done = await completeOccurrence(child, { occurrence: bins?.occurrence, doers: by(h) });
+    if (!done.ok) throw new Error(`Not done: ${done.error}`);
+    until(h, '2026-10-19');
+    expect((await insights(h)).weeks).toEqual([['2026-10-12', 5, 0]]);
+    const [completion] = await h.inIt((tx) => tx.select().from(completions));
+    const approved = await approveCompletion(h.head, { completion: completion?.id });
+    expect(approved).toEqual({ ok: true });
+    expect((await insights(h)).weeks).toEqual([['2026-10-12', 5, 5]]);
   });
 
   it('leaves out drafts, and what was given to nobody', async () => {
@@ -128,7 +189,7 @@ describe('householdInsights (ADR-0052)', () => {
     await publish(h, weekAfter(0));
     await draftPlan(h.scheduler, { week: weekAfter(1) });
     until(h, '2026-10-26');
-    expect((await insights(h)).weeks).toEqual([['2026-10-12', 180]]);
+    expect((await insights(h)).weeks).toEqual([['2026-10-12', 180, 0]]);
   });
 
   it('shows the last 12 finished weeks and the ten tasks that take the most', async () => {
@@ -142,8 +203,8 @@ describe('householdInsights (ADR-0052)', () => {
     }
     const { weeks, areas, tasks: most } = await insights(h);
     expect(weeks).toHaveLength(12);
-    expect(weeks[0]).toEqual([weekAfter(12), 66]);
-    expect(weeks.at(-1)).toEqual([weekAfter(1), 66]);
+    expect(weeks[0]).toEqual([weekAfter(12), 66, 0]);
+    expect(weeks.at(-1)).toEqual([weekAfter(1), 66, 0]);
     expect(areas).toEqual([[null, 12 * 66]]);
     expect(most).toHaveLength(10);
     expect(most[0]).toEqual(['Task 11', 132]);
@@ -168,14 +229,14 @@ describe('householdInsights (ADR-0052)', () => {
     await joined('2026-10-25T22:59:00Z');
     expect(await insights(h, h.adult)).toEqual({
       weeks: [
-        [weekAfter(2), 210],
-        [weekAfter(1), 210],
+        [weekAfter(2), 210, 0],
+        [weekAfter(1), 210, 0],
       ],
       areas: [[null, 420]],
       tasks: [['Dinner', 420]],
     });
     await joined('2026-10-25T23:00:00Z');
-    expect((await insights(h, h.adult)).weeks).toEqual([[weekAfter(2), 210]]);
+    expect((await insights(h, h.adult)).weeks).toEqual([[weekAfter(2), 210, 0]]);
     expect((await insights(h)).weeks).toHaveLength(3);
     // Only who misses some of them is told so.
     expect(await householdInsights(h.adult)).toMatchObject({ sinceJoined: true });

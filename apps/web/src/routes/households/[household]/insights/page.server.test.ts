@@ -73,7 +73,7 @@ it('shows finished weeks, with names in the reader’s language (ADR-0052 §1, A
   test.context.clock.advance({ hours: 11 * 24 });
   const page = await opened(locals);
   if (typeof page === 'number') throw new Error(`Refused: ${String(page)}`);
-  expect(page.weeks).toMatchObject([{ start: '2026-10-12', last: '2026-10-18' }]);
+  expect(page.weeks).toMatchObject([{ start: '2026-10-12', last: '2026-10-18', done: 0 }]);
   expect(page.areas).toContainEqual({ id: areaId, name: 'Kitchen', minutes: 45 });
   expect(page.tasks).toContainEqual({ id: added.taskId, name: 'Clean the oven', minutes: 45 });
   const dutch = await inLanguage('nl', () => opened(locals));

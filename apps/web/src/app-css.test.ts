@@ -114,6 +114,8 @@ const controls: [string, string][] = [
   ['--ring', '--card'],
   // What is filled of a balance's bar, on the rest of it (ADR-0049 §5).
   ['--ring', '--muted'],
+  // The bars of planned time (ADR-0052 §1).
+  ['--planned', '--card'],
 ];
 
 describe('the design tokens (ADR-0011 §4)', () => {
@@ -136,6 +138,13 @@ describe('the design tokens (ADR-0011 §4)', () => {
       }
     });
   }
+
+  it('tell what is done from the rest of a bar with 3:1 (ADR-0052 §1)', () => {
+    // With more contrast, the rest is an outline instead (`DoneBar`).
+    for (const theme of [light, dark]) {
+      expect(contrast(theme, '--ring', '--border')).toBeGreaterThanOrEqual(3);
+    }
+  });
 
   it('have the browser draw its own controls, such as a date’s picker button, in the same theme', () => {
     // The dark tokens follow the system's setting, or someone's own choice (§3), so the browser's own

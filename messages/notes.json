@@ -9363,15 +9363,39 @@
     "needsReview": ["nl"]
   },
   "insights.intro": {
-    "note": "The one sentence that introduces the insights (ADR-0052 §1, §2, ADR-0049 §9): it is about the work that was planned, not about what was done, and never about who did how much.",
+    "note": "The one sentence that introduces the insights (ADR-0052 §1, §2, ADR-0049 §9): it is about the work of the household as a whole, never about who did how much.",
     "needsReview": ["nl"]
   },
   "insights.intro-alone": {
     "note": "The same for someone who lives alone (ADR-0036 §2). Not “your tasks”: others may have lived there in the earlier weeks.",
     "needsReview": ["nl"]
   },
-  "insights.per-week": {
-    "note": "Heading of a list of weeks, newest first, each with the time planned for it (ADR-0052 §1).",
+  "insights.average-week": {
+    "note": "Heading above a bar in two parts: how much time the plan of an average week took, and how much of it got done (ADR-0052 §1).",
+    "needsReview": ["nl"]
+  },
+  "insights.average-over": {
+    "note": "Under the heading of the average week: which weeks it is worked out over. {count} is how many finished weeks they are, from 1 to 12. Weeks without a plan aren’t in it.",
+    "needsReview": ["nl"]
+  },
+  "insights.planned": {
+    "note": "Beside the time that a week’s plan took, such as “5 hours 20 minutes”, in a row above a bar, and before it in a list: “Planned 5 hours 20 minutes”.",
+    "needsReview": ["nl"]
+  },
+  "insights.done": {
+    "note": "Beside how much of that time got done, such as “4 hours”, and in the legend of the bar. Of the whole household, never of one person.",
+    "needsReview": ["nl"]
+  },
+  "insights.not-done": {
+    "note": "In the legend under the bar, beside “Done”: the part of the planned time that isn’t done. A plain fact about the whole household, never a reproach (ADR-0052 §2).",
+    "needsReview": ["nl"]
+  },
+  "insights.what-is-done": {
+    "note": "Under the heading of the average week (ADR-0052 §1): after the sentence of `insights.average-over`: what counts as done. Extra work is work that someone did without it being in the plan.",
+    "needsReview": ["nl"]
+  },
+  "insights.week-by-week": {
+    "note": "Opens a list of the finished weeks, newest first, each with the time planned and done (ADR-0052 §1).",
     "needsReview": ["nl"]
   },
   "insights.per-area": {
@@ -9382,8 +9406,8 @@
     "note": "Heading of a list of at most ten tasks, each with the time planned for it, the most first (ADR-0052 §1).",
     "needsReview": ["nl"]
   },
-  "insights.over-weeks": {
-    "note": "Under the headings of the areas and the tasks: which weeks they add up. {count} is how many finished weeks are in the list above, from 1 to 12.",
+  "insights.planned-over": {
+    "note": "Under the headings of the areas and the tasks (ADR-0052 §1): the times are what was planned, not what was done, and which weeks they add up. {count} is how many finished weeks they are, from 1 to 12.",
     "needsReview": ["nl"]
   },
   "insights.how": {
