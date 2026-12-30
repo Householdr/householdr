@@ -97,7 +97,7 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
     why: 'only whether there is a password, never its hash; the tokens are always empty',
   },
   'auth.sessions': {
-    in: 'browser system created_at updated_at expires_at approved tapped',
+    in: 'browser system created_at updated_at expires_at approved tapped keeps_tasks',
     out: 'id token user_id ip_address user_agent',
     why: 'ids, a secret, and two that are always empty',
   },
@@ -522,6 +522,7 @@ describe('the account in its export (ADR-0012 §6, clarification)', () => {
           until: until.toISOString(),
           approvedOnOtherDevice: false,
           openedByTap: false,
+          keepsTasks: false,
         },
       ],
       signIns: [{ at: then, ipAddress: '192.0.2.1', ...device }],

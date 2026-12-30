@@ -50,10 +50,12 @@ const on = {
   'two-factor': false,
   walkthrough: false,
   'live-updates': true,
+  'offline-tasks': false,
   'calendar-address': false,
   'access-keys': false,
   'choose-language': false,
   'task-list-import': false,
+  insights: false,
 };
 let next = 0;
 

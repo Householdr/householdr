@@ -19,6 +19,7 @@ export {
   type ActivityEntry,
   type SetBeforeStartNames,
 } from './households/activity';
+export { householdInsights } from './households/insights';
 export { answerComparison } from './burdens/answer-comparison';
 export { comparisonGame, type ComparedTask } from './burdens/comparison-game';
 export { feedbackAsked, giveFeedback } from './burdens/feedback';
@@ -291,6 +292,14 @@ export {
   savePushSubscription,
 } from './notifications/push-subscriptions';
 export { isChildAnywhere } from './calendar/child-account';
+export {
+  keptTaskDays,
+  keptTasks,
+  sendTicked,
+  type KeptHousehold,
+  type KeptTask,
+  type Sent,
+} from './plans/kept-tasks';
 export { ownTasks, type OwnTask } from './plans/own-tasks';
 export { markOwnTask, unmarkOwnTask } from './completions/mark-own-task';
 export { calendarTokenHash, ownCalendar, type CalendarEntry } from './calendar/own-calendar';
@@ -307,6 +316,7 @@ export {
   type MemberPlan,
   type PlanCompletion,
   type PlannedAssignment,
+  type PlannedFor,
   type UnassignedOccurrence,
   type WeekPlan,
 } from './plans/view-plan';

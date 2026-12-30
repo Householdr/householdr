@@ -229,7 +229,7 @@ describe('who can have a key (ADR-0025 §3)', () => {
     const child = await addTestChild(context.db, created.householdId);
     const session = {
       ...{ id: crypto.randomUUID(), accountId: child, name: 'Robin', culture: 'en-BE' },
-      ...{ managed: true, approved: true },
+      ...{ managed: true, approved: true, keepsTasks: false },
     };
     expect(await accessKeysOf(context, session)).toBeNull();
     expect(await makeAccessKey(context, session, { name: 'Screen', mayMark: false })).toEqual({

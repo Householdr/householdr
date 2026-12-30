@@ -10,7 +10,7 @@
   import { Button } from '#lib/components/ui/button/index.js';
   import { Input } from '#lib/components/ui/input/index.js';
   import { Label } from '#lib/components/ui/label/index.js';
-  import { enhance } from '#lib/enhance.js';
+  import { enhance, moveFocus } from '#lib/enhance.js';
   import { dayText } from '#lib/intl.js';
   import { m } from '#lib/paraglide/messages.js';
   import { sectionLink } from '#lib/sections.js';
@@ -49,9 +49,9 @@
   /** Shows what is in the file, and moves the focus there, as the form's address does (UI-7). */
   const read: SubmitFunction =
     () =>
-    async ({ update }) => {
+    async ({ formElement, update }) => {
       await update({ reset: false });
-      titles?.focus();
+      moveFocus(formElement, titles);
     };
   /** Keeps what is ticked. */
   const save: SubmitFunction =

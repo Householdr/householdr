@@ -16,6 +16,7 @@ import {
   weekdayOn,
 } from '#lib/intl.js';
 import { limitWait } from '#lib/answer-limit.js';
+import { moveFocus, staysAt } from '#lib/enhance.js';
 import type { ItemOutcome } from '#lib/item-outcome.js';
 import { memberName, memberNames, type Named } from '#lib/member-names.js';
 import { m } from '#lib/paraglide/messages.js';
@@ -611,7 +612,9 @@ export function usePlan(
         waiting: kept
           ? {
               said: offline.waits(row.occurrence)
-                ? m['plan.waiting']()
+                ? offline.stays(row.occurrence)
+                  ? m['kept.waiting']()
+                  : m['plan.waiting']()
                 : m['plan.completed']({ task: row.task }),
               sent: !offline.waits(row.occurrence),
               undo: check ? null : m['plan.undo-label']({ task: row.task, day }),
@@ -746,11 +749,8 @@ export function usePlan(
         member.assignments.find(({ id: assignment }) => assignment === item.id)?.place;
       const done = base.items.filter((i) => i.done && doneBefore.has(i.occurrence));
       const rest = base.items.filter((i) => !done.includes(i));
-      const at = (...wanted: PlaceData['in'][]) =>
-        wanted.flatMap((place) => rest.filter((i) => placeOf(i)?.in === place));
-      const waits = at('can wait').toSorted((a, b) =>
-        (placeOf(a)?.by ?? '').localeCompare(placeOf(b)?.by ?? ''),
-      );
+      // They come in order already (`inDayOrder`).
+      const isLater = (item: ShownItem) => placeOf(item)?.in === 'later';
       const groups =
         id === 'next-week'
           ? [{ id: `${id}-own`, heading: null, items: rest }]
@@ -758,9 +758,9 @@ export function usePlan(
               {
                 id: `${id}-today`,
                 heading: m['plan.group-today'](),
-                items: [...at('today', 'earlier'), ...waits],
+                items: rest.filter((i) => !isLater(i)),
               },
-              { id: `${id}-later`, heading: m['plan.group-later'](), items: at('later') },
+              { id: `${id}-later`, heading: m['plan.group-later'](), items: rest.filter(isLater) },
             ];
       const allDone =
         id === 'this-week' &&
@@ -977,15 +977,16 @@ export function usePlan(
 
   /**
    * Moves the focus to the first of `targets`, by id, that is there, and opens what it is folded in,
-   * such as the list of the member a task was moved to.
+   * such as the list of the member a task was moved to. Not when someone has gone on elsewhere from
+   * `from`, what they did it with (`moveFocus`).
    */
-  const focusFirst = async (targets: readonly string[]) => {
+  const focusFirst = async (targets: readonly string[], from: Element | null) => {
     await tick();
     const target = targets.map((id) => document.getElementById(id)).find((found) => found);
     // A summary shows while its own part is closed.
     const within = target?.matches('summary') ? target.parentElement : target;
-    if (within) openAround(within);
-    target?.focus();
+    if (within && staysAt(from)) openAround(within);
+    moveFocus(from, target);
   };
 
   /**
@@ -993,7 +994,8 @@ export function usePlan(
    * may be done already.
    */
   const takeBack = async (occurrence: string, ...targets: string[]) => {
-    if (await offline.takeBack(occurrence)) await focusFirst(targets);
+    const from = document.activeElement;
+    if (await offline.takeBack(occurrence)) await focusFirst(targets, from);
     else await noAnswer();
   };
 
@@ -1083,9 +1085,11 @@ export function usePlan(
       if (lastItem?.week !== week || !last || last.problem) return '';
       const { task, feedback, offered } = lastItem.item;
       if (last.waiting) {
-        return offline.waits(lastItem.item.occurrence) && !offline.signedOut
-          ? m['plan.waiting-status']({ task })
-          : '';
+        const { occurrence } = lastItem.item;
+        if (!offline.waits(occurrence) || offline.signedOut) return '';
+        return offline.stays(occurrence)
+          ? m['kept.waiting-status']({ task })
+          : m['plan.waiting-status']({ task });
       }
       if (last.answeredFeedback) return m['plan.feedback-saved']();
       if (last.completed && feedback) return m['plan.completed-ask']({ task });
@@ -1188,7 +1192,7 @@ export function usePlan(
      */
     thenFocus:
       (...targets: string[]): SubmitFunction =>
-      ({ action, formData, cancel, controller }) => {
+      ({ action, formData, formElement, cancel, controller }) => {
         const marksDone = ['?/complete', '?/completeBy'].includes(action.search);
         const sent = formData.get('occurrence');
         const occurrence = typeof sent === 'string' ? sent : '';
@@ -1211,7 +1215,7 @@ export function usePlan(
             body: formData,
             tried,
           });
-          if (kept) await focusFirst(targets);
+          if (kept) await focusFirst(targets, formElement);
         };
         if (marksDone && offline.has(occurrence)) {
           cancel();
@@ -1252,7 +1256,7 @@ export function usePlan(
           }
           if (await leftOpen(result)) return;
           await update({ refreshAll: true });
-          if (result.type === 'success') await focusFirst(targets);
+          if (result.type === 'success') await focusFirst(targets, formElement);
         };
       },
     /**
@@ -1261,7 +1265,7 @@ export function usePlan(
      */
     skipFeedback: (completion: string, ...targets: string[]) => {
       skipped = completion;
-      void focusFirst(targets);
+      void focusFirst(targets, document.activeElement);
     },
     /**
      * Publishes a draft, then moves the focus to `target`, its week's heading, once the button is
@@ -1271,10 +1275,10 @@ export function usePlan(
     publishThenFocus:
       (target: () => HTMLElement | undefined): SubmitFunction =>
       () =>
-      async ({ result, update }) => {
+      async ({ formElement, result, update }) => {
         if (await leftOpen(result)) return;
         await update({ refreshAll: true });
-        if (result.type === 'success') target()?.focus();
+        if (result.type === 'success') moveFocus(formElement, target());
       },
     /**
      * Answers a swap, or withdraws it. The plan loads again after a refusal too, as without JavaScript: it may be

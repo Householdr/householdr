@@ -289,6 +289,8 @@ export const sessions = auth.table(
      * says nothing any more about who is using it (ADR-0010 §7, clarification).
      */
     tapped: boolean().notNull().default(false),
+    /** Whether its browser keeps a copy of the person's own tasks, as they chose (ADR-0050 §1). */
+    keepsTasks: boolean().notNull().default(false),
     userId: uuid()
       .notNull()
       .references(() => accounts.id, { onDelete: 'cascade' }),

@@ -1,4 +1,5 @@
 import type { SubmitFunction } from '$app/forms';
+import { moveFocus } from '#lib/enhance.js';
 import { calendarDay, weekDay } from '#lib/intl.js';
 
 /**
@@ -16,9 +17,9 @@ export function useAbsences(locale: () => string) {
     removeThenFocus:
       (target: () => HTMLElement | undefined): SubmitFunction =>
       () =>
-      async ({ update }) => {
+      async ({ formElement, update }) => {
         await update();
-        target()?.focus();
+        moveFocus(formElement, target());
       },
   };
 }

@@ -3186,6 +3186,44 @@
   "not-connected.title": "You’re not connected",
   "not-connected.text": "Householdr couldn’t be reached. Check your connection, then try again.",
   "not-connected.again": "Try again",
+  "not-connected.offer": "You can keep your own tasks on this device. Turn that on in your account once you’re connected.",
+  "not-connected.old": "Your tasks aren’t shown now. The app shows them here for {days} days after they were last updated, and only until their week is over. You see them here once you have opened the app with a connection.",
+  "not-connected.waiting": "Marked done here and not sent yet: {count}.",
+  "kept.title": "Keep my tasks on this device",
+  "kept.on": "On",
+  "kept.off": "Off",
+  "kept.what": "See your own tasks of this week without a connection, and mark them done. They are sent once you open the app with a connection. This browser then keeps the names of your tasks, when to do them and the names of your households. Never the tasks of others.",
+  "kept.who": "Anyone who can open this browser can see those tasks without a connection, without signing in. Also after you signed this device out from another device, until the app is opened here with a connection.",
+  "kept.how-long": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} day after your tasks were last updated here, or when the week is over, the app no longer shows them. They are only erased when the app is next opened here. Signing out here erases them at once.",
+        "countPlural=other": "{count} days after your tasks were last updated here, or when the week is over, the app no longer shows them. They are only erased when the app is next opened here. Signing out here erases them at once."
+      }
+    }
+  ],
+  "kept.shared": "Several children use this device, so it can’t keep tasks: without a connection, the app can’t ask who is using it.",
+  "kept.no-script": "Keeping your tasks needs JavaScript in this browser.",
+  "kept.turn-on": "Keep my tasks here",
+  "kept.turn-off": "Stop keeping them",
+  "kept.turned-on": "This device keeps your tasks now.",
+  "kept.turned-off": "This device doesn’t keep your tasks any more.",
+  "kept.as-of": "Your tasks as they were on {day} at {time}",
+  "kept.until": "Any day until {day}",
+  "kept.hint": "What you tick here is only kept on this device. It counts once you open the app with a connection, before the week is over.",
+  "kept.none": "There are no tasks for you this week.",
+  "kept.done": "Done",
+  "kept.not-sent": "Not sent yet",
+  "kept.not-kept": "This device couldn’t keep that. Mark it done once you have a connection.",
+  "kept.gone": "A task you ticked without a connection isn’t there any more.",
+  "kept.not-yours": "{task} wasn’t marked done: it isn’t yours any more.",
+  "kept.sign-out": "You ticked tasks that aren’t sent yet. If you sign out now, they are lost. Sign out anyway?",
+  "kept.gone-here": "Your tasks are gone from this device until you open the app here with a connection.",
+  "kept.waiting": "Not sent yet. It’s kept on this device until it is.",
+  "kept.waiting-status": "{task} isn’t marked done yet, as it couldn’t be sent. That happens by itself once the app is open with a connection, before the week is over.",
+  "kept.security": "A device that keeps someone’s tasks shows them without a connection until the app is opened there with one, also after you sign it out here.",
   "account.culture-title": "Language and country",
   "account.culture-page-title": "Language and country · Householdr",
   "account.culture-now": "{language}, {country}",
@@ -3304,5 +3342,42 @@
         "countPlural=other": "{count} tasks stay, as they were changed in the meantime."
       }
     }
-  ]
+  ],
+  "insights.page-title": "Insights · Householdr",
+  "insights.title": "Insights",
+  "insights.intro": "How much time your household’s planned work takes, and how much of it gets done.",
+  "insights.intro-alone": "How much time the planned tasks take, and how much of it gets done.",
+  "insights.average-week": "An average week",
+  "insights.average-over": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Over the last finished week.",
+        "countPlural=other": "Over the last {count} finished weeks."
+      }
+    }
+  ],
+  "insights.planned": "Planned",
+  "insights.done": "Done",
+  "insights.not-done": "Not done",
+  "insights.what-is-done": "Only planned work counts, also if it was done later. Extra work doesn’t.",
+  "insights.waits-for-approval": "What still waits for approval counts as done once a head approves it.",
+  "insights.week-by-week": "Week by week",
+  "insights.per-area": "Per area",
+  "insights.per-task": "Tasks that take the most time",
+  "insights.planned-over": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Planned over the last finished week.",
+        "countPlural=other": "Planned over the last {count} finished weeks."
+      }
+    }
+  ],
+  "insights.how": "This adds up the minutes set for each task that a plan gave to someone. If you change a task’s minutes, the earlier weeks change too.",
+  "insights.how-alone": "This adds up the minutes set for each task in the plans. If you change a task’s minutes, the earlier weeks change too.",
+  "insights.since-joined": "You see the weeks since you joined.",
+  "insights.none": "Nothing yet: a week shows here once it’s over."
 }

@@ -9322,6 +9322,122 @@
     "note": "Button on that page, a link to the same address. Written out in apps/web/static/not-connected.*.html: change it there too.",
     "needsReview": ["nl"]
   },
+  "not-connected.offer": {
+    "note": "On the page without a connection, on a device that doesn’t keep the reader’s tasks (ADR-0050 §4). The same words are in static/not-connected.*.html.",
+    "needsReview": ["nl"]
+  },
+  "not-connected.old": {
+    "note": "On the page without a connection, when the device has no copy that can be shown: too old, not made yet, or the clock is wrong (ADR-0050 §4). So it has to be true in each case. Written out in static/not-connected.*.html with the number of days in it: change it there too.",
+    "needsReview": ["nl"]
+  },
+  "not-connected.waiting": {
+    "note": "Under that, or where nobody is signed in any more, while tasks that were ticked aren’t sent. {count} is how many. Written out in static/not-connected.*.html: change it there too.",
+    "needsReview": ["nl"]
+  },
+  "kept.title": {
+    "note": "Row on the account page that opens to the choice to keep one’s own tasks in this browser, to see and mark them done without a connection (ADR-0050 §1). Off by default. Also the name of the setting.",
+    "needsReview": ["nl"]
+  },
+  "kept.on": {
+    "note": "Beside “Keep my tasks on this device”: it is on.",
+    "needsReview": ["nl"]
+  },
+  "kept.off": {
+    "note": "Beside “Keep my tasks on this device”: it is off.",
+    "needsReview": ["nl"]
+  },
+  "kept.what": {
+    "note": "First text above the button: what the browser keeps, and that nothing of others is in it (ADR-0050 §2).",
+    "needsReview": ["nl"]
+  },
+  "kept.who": {
+    "note": "Second text above the button. It must stay plain that someone with the browser open sees the tasks without signing in, also after signing out from another device (ADR-0050 §3).",
+    "needsReview": ["nl"]
+  },
+  "kept.how-long": {
+    "note": "Third text above the button. {count} is the number of days, counted from the last copy, also when the device was connected but the app stayed closed. It must not promise that the tasks are gone after that: they are only not shown (ADR-0050 §3).",
+    "needsReview": ["nl"]
+  },
+  "kept.shared": {
+    "note": "Instead of the button on a device where several children stay signed in (ADR-0050 §1).",
+    "needsReview": ["nl"]
+  },
+  "kept.no-script": {
+    "note": "On the account page, instead of the button that keeps one’s tasks, in a browser without JavaScript.",
+    "needsReview": ["nl"]
+  },
+  "kept.turn-on": {
+    "note": "Button that turns “Keep my tasks on this device” on.",
+    "needsReview": ["nl"]
+  },
+  "kept.turn-off": {
+    "note": "Button that turns “Keep my tasks on this device” off, which erases them from it.",
+    "needsReview": ["nl"]
+  },
+  "kept.turned-on": {
+    "note": "Status message after turning it on.",
+    "needsReview": ["nl"]
+  },
+  "kept.turned-off": {
+    "note": "Status message after turning it off.",
+    "needsReview": ["nl"]
+  },
+  "kept.as-of": {
+    "note": "Heading above the tasks on the page without a connection. {day} is such as “Wednesday 30 December” and {time} such as “18:20”: never “today”, as the page may be read days later.",
+    "needsReview": ["nl"]
+  },
+  "kept.until": {
+    "note": "When a task on the page without a connection can be done: any day of the week. {day} is the last one, such as “Sunday 3 January”.",
+    "needsReview": ["nl"]
+  },
+  "kept.hint": {
+    "note": "Above the tasks on the page without a connection: ticking one only counts once it was sent.",
+    "needsReview": ["nl"]
+  },
+  "kept.none": {
+    "note": "On the page without a connection, for a household where the reader has no task this week, also when there is no plan yet.",
+    "needsReview": ["nl"]
+  },
+  "kept.done": {
+    "note": "Beside a task on the page without a connection that the reader did already.",
+    "needsReview": ["nl"]
+  },
+  "kept.not-sent": {
+    "note": "Beside a task that was ticked on the page without a connection.",
+    "needsReview": ["nl"]
+  },
+  "kept.not-kept": {
+    "note": "Beside a task that was ticked on the page without a connection, when the browser refuses to store it, as when it is full.",
+    "needsReview": ["nl"]
+  },
+  "kept.gone": {
+    "note": "After connecting again: a task that was ticked without a connection can’t be found, for example as the reader isn’t in that household any more. Its name isn’t known.",
+    "needsReview": ["nl"]
+  },
+  "kept.not-yours": {
+    "note": "After connecting again: a task that was ticked without a connection went to someone else meanwhile, so it isn’t marked done (ADR-0050 §5). {task} is its name.",
+    "needsReview": ["nl"]
+  },
+  "kept.sign-out": {
+    "note": "Question before signing out while tasks that were ticked without a connection aren’t sent.",
+    "needsReview": ["nl"]
+  },
+  "kept.gone-here": {
+    "note": "Right after security.sign-out-unreached, on a device that kept someone’s own tasks: signing out removed those at once, though the person is still signed in (ADR-0050 §3).",
+    "needsReview": ["nl"]
+  },
+  "kept.waiting": {
+    "note": "With a task on the plan that the reader marked done without a connection, on a device that keeps their tasks, so the page may be closed (ADR-0050 §5). “plan.waiting” is for any other device.",
+    "needsReview": ["nl"]
+  },
+  "kept.waiting-status": {
+    "note": "Status message for the same, read out once. {task} is the task’s name.",
+    "needsReview": ["nl"]
+  },
+  "kept.security": {
+    "note": "On the security page, under the devices one can sign out from here (ADR-0050 §3).",
+    "needsReview": ["nl"]
+  },
   "account.culture-title": {
     "note": "Heading of the page where the account's language and country are chosen, and the row on the account page that leads there.",
     "needsReview": ["nl"]
@@ -9580,6 +9696,82 @@
   },
   "task-list.undone-kept": {
     "note": "After `task-list.undone`, about tasks that someone changed after they were added.",
+    "needsReview": ["nl"]
+  },
+  "insights.page-title": {
+    "note": "Browser tab title of the insights page. Householdr is the product name, not translated.",
+    "needsReview": ["nl"]
+  },
+  "insights.title": {
+    "note": "Heading of the page with how much time the household's work takes, and the link to it on the household's page (ADR-0052 §1).",
+    "needsReview": ["nl"]
+  },
+  "insights.intro": {
+    "note": "The one sentence that introduces the insights (ADR-0052 §1, §2, ADR-0049 §9): it is about the work of the household as a whole, never about who did how much.",
+    "needsReview": ["nl"]
+  },
+  "insights.intro-alone": {
+    "note": "The same for someone who lives alone (ADR-0036 §2). Not “your tasks”: others may have lived there in the earlier weeks.",
+    "needsReview": ["nl"]
+  },
+  "insights.average-week": {
+    "note": "Heading above a bar in two parts: how much time the plan of an average week took, and how much of it got done (ADR-0052 §1).",
+    "needsReview": ["nl"]
+  },
+  "insights.average-over": {
+    "note": "Under the heading of the average week: which weeks it is worked out over. {count} is how many finished weeks they are, from 1 to 12. Weeks without a plan aren’t in it.",
+    "needsReview": ["nl"]
+  },
+  "insights.planned": {
+    "note": "Beside the time that a week’s plan took, such as “5 hours 20 minutes”, in a row above a bar, and before it in a list: “Planned 5 hours 20 minutes”.",
+    "needsReview": ["nl"]
+  },
+  "insights.done": {
+    "note": "Beside how much of that time got done, such as “4 hours”, and in the legend of the bar. Of the whole household, never of one person.",
+    "needsReview": ["nl"]
+  },
+  "insights.not-done": {
+    "note": "In the legend under the bar, beside “Done”: the part of the planned time that isn’t done. A plain fact about the whole household, never a reproach (ADR-0052 §2).",
+    "needsReview": ["nl"]
+  },
+  "insights.what-is-done": {
+    "note": "Under the heading of the average week (ADR-0052 §1): after the sentence of `insights.average-over`: what counts as done. Extra work is work that someone did without it being in the plan.",
+    "needsReview": ["nl"]
+  },
+  "insights.waits-for-approval": {
+    "note": "After `insights.what-is-done`, only where work in those weeks still waits for a head to approve it (ADR-0006 §4), so that a child doesn’t read what they did as “not done”.",
+    "needsReview": ["nl"]
+  },
+  "insights.week-by-week": {
+    "note": "Opens a list of the finished weeks, newest first, each with the time planned and done (ADR-0052 §1).",
+    "needsReview": ["nl"]
+  },
+  "insights.per-area": {
+    "note": "Heading of a list of the household’s areas, such as Kitchen, each with the time planned for its tasks, the most first (ADR-0052 §1).",
+    "needsReview": ["nl"]
+  },
+  "insights.per-task": {
+    "note": "Heading of a list of at most ten tasks, each with the time planned for it, the most first (ADR-0052 §1).",
+    "needsReview": ["nl"]
+  },
+  "insights.planned-over": {
+    "note": "Under the headings of the areas and the tasks (ADR-0052 §1): the times are what was planned, not what was done, and which weeks they add up. {count} is how many finished weeks they are, from 1 to 12.",
+    "needsReview": ["nl"]
+  },
+  "insights.how": {
+    "note": "Below the lists (ADR-0052 §1): what is counted, and that it uses the minutes as they are set now.",
+    "needsReview": ["nl"]
+  },
+  "insights.how-alone": {
+    "note": "The same for someone who lives alone (ADR-0036 §2).",
+    "needsReview": ["nl"]
+  },
+  "insights.since-joined": {
+    "note": "Below the lists, only for someone who joined after some of the last 12 finished weeks (ADR-0052 §2), as their weeks and totals differ from the others’.",
+    "needsReview": ["nl"]
+  },
+  "insights.none": {
+    "note": "Shown instead of the lists until the first week with a plan is over.",
     "needsReview": ["nl"]
   }
 }

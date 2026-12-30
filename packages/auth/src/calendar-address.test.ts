@@ -169,7 +169,7 @@ describe('making an address (ADR-0041 §2)', () => {
     const child = await addTestChild(context.db, created.householdId);
     const session = {
       ...{ id: crypto.randomUUID(), accountId: child, name: 'Robin', culture: 'en-BE' },
-      ...{ managed: true, approved: true },
+      ...{ managed: true, approved: true, keepsTasks: false },
     };
     expect(await calendarAddressOf(context, session)).toBeNull();
     expect(await makeCalendarAddress(context, session)).toEqual({

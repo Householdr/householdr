@@ -5,6 +5,7 @@ import { tick, untrack } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
 import { limitWait } from '#lib/answer-limit.js';
 import type { ItemOutcome } from '#lib/item-outcome.js';
+import { tickKeeper } from '#lib/kept-copy.js';
 import { m } from '#lib/paraglide/messages.js';
 
 /** How often to try again while the browser thinks there is a connection, in milliseconds. */
@@ -29,6 +30,8 @@ interface Waiting {
   state: 'waiting' | 'sending' | 'sent';
   /** Whether it was sent without an answer, so that the server may have it. */
   tried: boolean;
+  /** Whether this device keeps it too, so that it stays when the page is left (ADR-0050 §5). */
+  stored?: boolean;
 }
 
 /** Why a task that was sent later couldn't be marked done after all. */
@@ -77,14 +80,17 @@ async function send(
  * (ADR-0019 §7, clarification). They are only in the open page's memory: nothing is stored on the
  * device, and leaving the page or signing out forgets them, which it asks about first, as the browser
  * does before closing it, where it can. A page also forgets what waits when someone else signs in on
- * it. `page` is its data, as each load of it means that the server can be reached. Live updates load
- * the page only once they are sent, when it is free; it does so itself only while they are off.
+ * it. `household` is its id and `page` its data, as each load of it means that the server can be
+ * reached. Live updates load the page only once they are sent, when it is free; it does so itself only
+ * while they are off. On a device that keeps the reader's own tasks, what they tick of those is stored
+ * too (ADR-0050 §5).
  */
 export function useOfflineCompletions(
   page: () => {
     you: string;
     flags: Pick<App.Locals['flags'], 'live-updates'>;
   },
+  household: () => string,
 ) {
   const queue = new SvelteMap<string, Waiting>();
   /** What came of the last ones sent. */
@@ -104,6 +110,8 @@ export function useOfflineCompletions(
     return state === 'waiting' || state === 'sending';
   };
   const anyWaits = () => [...queue.keys()].some(waits);
+  /** Whether any would be lost with the page. */
+  const anyLost = () => [...queue].some(([id, { stored }]) => !stored && waits(id));
 
   /**
    * Loads the page, to show what was sent, with the focus kept. Not while any still waits: when a
@@ -128,6 +136,7 @@ export function useOfflineCompletions(
     forgotten += 1;
     sending = false;
     request?.abort();
+    tickKeeper.current?.release();
     queue.clear();
     sent = [];
     refused = [];
@@ -176,6 +185,7 @@ export function useOfflineCompletions(
         await load();
         return;
       }
+      tickKeeper.current?.drop(occurrence);
       const outcome = result.type === 'failure' ? (result.data as ItemOutcome) : {};
       const success = result.type === 'success';
       // Done, by them or by someone else before: it stays so until the page's own data tells.
@@ -229,7 +239,8 @@ export function useOfflineCompletions(
       (event) => {
         const signsOut = (event.target as HTMLElement).matches('form[action$="?/signOut"]');
         if (!signsOut || !anyWaits()) return;
-        if (confirm(m['plan.leave']())) {
+        // What the device keeps outlives the page, but not the signing out (ADR-0050 §5).
+        if (confirm(anyLost() ? m['plan.leave']() : m['kept.sign-out']())) {
           queue.clear();
         } else {
           event.preventDefault();
@@ -243,12 +254,13 @@ export function useOfflineCompletions(
       clearTimeout(again);
       clearInterval(trying);
       listening.abort();
+      tickKeeper.current?.release();
     };
   });
 
   beforeNavigate(({ type, cancel }) => {
     // Closing the page or leaving the app, the browser asks by itself once this is cancelled.
-    if (anyWaits() && (type === 'leave' || !confirm(m['plan.leave']()))) cancel();
+    if (anyLost() && (type === 'leave' || !confirm(m['plan.leave']()))) cancel();
   });
 
   return {
@@ -256,6 +268,8 @@ export function useOfflineCompletions(
     has: (occurrence: string) => queue.has(occurrence),
     /** Whether task `occurrence` still waits to be sent. */
     waits,
+    /** Whether it stays on the device until then, also when the page is closed (ADR-0050 §5). */
+    stays: (occurrence: string) => queue.get(occurrence)?.stored === true,
     /** Whether any task still waits to be sent. */
     get waiting() {
       return anyWaits();
@@ -278,7 +292,11 @@ export function useOfflineCompletions(
       if (by !== page().you) return false;
       // They may still by the time it is sent.
       entry.body.set('by', by);
-      queue.set(occurrence, { ...entry, state: 'waiting' });
+      // Only what they did alone: anything else names others.
+      const stored =
+        entry.action.search === '?/complete' &&
+        tickKeeper.current?.hold(household(), occurrence) === true;
+      queue.set(occurrence, { ...entry, stored, state: 'waiting' });
       await answer({ occurrence, waiting: true });
       return true;
     },
@@ -290,6 +308,7 @@ export function useOfflineCompletions(
       const entry = queue.get(occurrence);
       const state = entry?.state;
       if (state === 'waiting') {
+        tickKeeper.current?.drop(occurrence);
         queue.delete(occurrence);
         if (entry?.tried) return false;
         await answer({ occurrence, undone: true });

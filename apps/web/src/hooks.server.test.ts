@@ -294,10 +294,12 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       'children-accounts': false,
       'child-approval': false,
       'live-updates': true,
+      'offline-tasks': false,
       'calendar-address': false,
       'access-keys': false,
       'choose-language': false,
       'task-list-import': false,
+      insights: false,
       'push-notifications': true,
       'morning-email': true,
       reminders: true,
@@ -328,10 +330,12 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       'children-accounts': false,
       'child-approval': false,
       'live-updates': true,
+      'offline-tasks': false,
       'calendar-address': false,
       'access-keys': false,
       'choose-language': false,
       'task-list-import': false,
+      insights: false,
       'push-notifications': true,
       'morning-email': true,
       reminders: true,
@@ -366,6 +370,7 @@ describe('who a request is signed in as (ADR-0010 §6)', () => {
       culture: 'en-BE',
       managed: false,
       approved: false,
+      keepsTasks: false,
     });
   });
 

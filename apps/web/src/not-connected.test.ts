@@ -1,7 +1,9 @@
 import { globSync, readFileSync } from 'node:fs';
+import { keptTaskDays } from '@householdr/application';
 import { languages } from '@householdr/domain';
 import type { ManifestRoute } from '$app/manifest';
 import { describe, expect, it } from 'vitest';
+import { keptForm, keptKeys } from '#lib/kept-copy.js';
 import { keptFiles, keptFor } from '#lib/not-connected.js';
 
 // The page for when there is no connection (ADR-0019 §7, clarification). It is a file of its own in
@@ -36,8 +38,11 @@ describe('the page for when there is no connection', () => {
     >;
     const html = read(`../static/not-connected.${language}.html`);
     expect(html).toContain(`<html lang="${language}">`);
-    expect(html.match(/[^<>]+(?=<\/(?:title|h1|p|a)>)/g)).toEqual(
-      ['page-title', 'title', 'text', 'again'].map((key) => messages[`not-connected.${key}`]),
+    const words = html.match(/[^<>]+(?=<\/(?:title|h1|p|a)>)/g) ?? [];
+    expect(words.map((text) => text.trim().replaceAll(/\s+/g, ' '))).toEqual(
+      ['page-title', 'title', 'text', 'offer', 'old', 'waiting', 'again'].map((key) =>
+        messages[`not-connected.${key}`]?.replace('{days}', String(keptTaskDays)),
+      ),
     );
   });
 
@@ -45,6 +50,12 @@ describe('the page for when there is no connection', () => {
     const html = read('../static/not-connected.en.html');
     const files = Array.from(html.matchAll(/(?:src|<link .*href)="(.+?)"/g), ([, file]) => file);
     expect(keptFiles('en')).toEqual(['/not-connected.en.html', ...files]);
+  });
+
+  it('reads what the app stores, in the same form and place (ADR-0050 §2)', () => {
+    const script = read('../static/not-connected.js');
+    expect(script).toContain(`const form = ${String(keptForm)};`);
+    for (const key of Object.values(keptKeys)) expect(script).toContain(`'${key}'`);
   });
 
   it.each([
@@ -84,8 +95,8 @@ describe('the page for when there is no connection', () => {
     }
   });
 
-  it('gets its style and logo', () => {
-    for (const file of ['/error.css', '/logo.svg']) {
+  it('gets its style, script and logo', () => {
+    for (const file of ['/error.css', '/not-connected.js', '/logo.svg']) {
       const url = `https://app.example${file}`;
       expect(keptOf({ method: 'GET', mode: 'no-cors', url })).toBe(file);
     }

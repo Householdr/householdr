@@ -4,6 +4,7 @@ import { newAccessKeys } from '#lib/server/access-keys.js';
 import { childrenStay, mayChangeChild } from '#lib/server/children-on-device.js';
 import { openPage, openRoutes } from '#lib/server/open-routes.js';
 import { becomesOwn, becomesOwnNoMore } from '#lib/server/take-over.js';
+import { tasksHere } from '#lib/server/kept-tasks.js';
 import { trailFrom } from '#lib/server/trail-from.js';
 import type { LayoutServerLoad } from './$types';
 
@@ -48,6 +49,8 @@ export const load: LayoutServerLoad = async ({ cookies, locals, route }) => ({
   mayChangeChild: mayChangeChild(locals),
   // Said beside that button to an adult who signed in on one, who should use it.
   childrenStay: childrenStay({ cookies, locals }),
+  // Whether this browser keeps the tasks of whoever is signed in (ADR-0050).
+  tasksHere: tasksHere({ cookies, locals }),
   // The access keys this device hasn't shown yet, on every page that needs a session (ADR-0025 §2).
   newKeys:
     route.id !== null && route.id !== handedOver && !openRoutes.has(route.id)
