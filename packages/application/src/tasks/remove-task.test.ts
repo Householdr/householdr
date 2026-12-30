@@ -8,7 +8,7 @@ import { membership } from '../households/membership';
 import { draftPlan } from '../plans/draft-plan';
 import { publishPlan } from '../plans/publish-plan';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
-import { settableClock } from '../testing';
+import { settableClock, whileThey } from '../testing';
 import { addTask } from './add-task';
 import { editTask } from './edit-task';
 import { listTasks } from './list-tasks';
@@ -174,17 +174,16 @@ describe('removeTask (ADR-0001 §2)', () => {
   it('is for heads with two factors only (ADR-0001 §2, ADR-0010 §3)', async () => {
     const head = await founded();
     const taskId = await added(head);
-    for (const member of [
-      { ...head.member, twoFactor: false },
-      { ...head.member, role: 'adult' as const },
-      { ...head.member, role: 'child' as const },
+    for (const are of [
+      { twoFactor: false },
+      { role: 'adult' },
+      { role: 'child' },
       // A profile without an account never acts for itself (ADR-0018 §4).
-      { ...head.member, hasAccount: false },
-    ]) {
-      expect(await removeTask({ ...head, member }, { taskId, version: 1 })).toEqual({
-        ok: false,
-        error: 'not-allowed',
-      });
+      { hasAccount: false },
+    ] as const) {
+      expect(
+        await whileThey(head, are, (someone) => removeTask(someone, { taskId, version: 1 })),
+      ).toEqual({ ok: false, error: 'not-allowed' });
     }
     expect(await left(head.householdId)).toEqual({ tasks: ['Vacuum'], schedules: 1 });
   });

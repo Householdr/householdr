@@ -1,5 +1,5 @@
 import { addAdult, addChild, createHousehold, membership } from '@householdr/application';
-import { keptConsents, onlyGuardian } from '@householdr/application/testing';
+import { keptConsents, onlyGuardian, whileThey } from '@householdr/application/testing';
 import {
   createTestAccount,
   passkeyInsteadOfPassword,
@@ -234,8 +234,10 @@ describe('correcting a profile (ADR-0012 §6)', () => {
       ...locals,
       membership: { householdId, member: { ...locals.membership.member, role: 'adult' } },
     };
-    expect(await opened(adult, sam)).toBe(403);
-    expect(await sent(adult, sam, fields)).toBe(403);
+    await whileThey({ ...test.context, ...locals.membership }, { role: 'adult' }, async () => {
+      expect(await opened(adult, sam)).toBe(403);
+      expect(await sent(adult, sam, fields)).toBe(403);
+    });
     expect(await opened(locals, crypto.randomUUID())).toBe(404);
     expect(await sent(locals, 'Sam', fields)).toBe(404);
     const outside = { ...locals, membership: null };
@@ -334,8 +336,10 @@ describe('invitation links on a member’s page (ADR-0010 §5)', () => {
     expect(await opened(locals, sam)).toMatchObject({ member: { invitationDaysLeft: null } });
     const adult = { ...locals.membership.member, role: 'adult' };
     const asAdult = { ...locals, membership: { householdId, member: adult } };
-    expect(await send('invite', asAdult, sam)).toBe(403);
-    expect(await send('revokeInvitation', asAdult, sam)).toBe(403);
+    await whileThey({ ...test.context, ...locals.membership }, { role: 'adult' }, async () => {
+      expect(await send('invite', asAdult, sam)).toBe(403);
+      expect(await send('revokeInvitation', asAdult, sam)).toBe(403);
+    });
   });
 
   it('says when a profile can’t be invited', async () => {

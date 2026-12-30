@@ -167,6 +167,11 @@ guardian approved for them, also when nobody else uses it yet, as it is where a 
 Signing out isn't in that menu: it stays on the security page, with its warning, as coming back takes a
 guardian ([ADR-0048](0048-the-look-of-the-app.md) §2).
 
+> **Clarification (2026-12-29):** the first sight of what waits is when a page opens. A head whose plan
+> is open already sees that a child's task newly waits for approval in the row of that task, once opened.
+> The line above the lists and the words beside the name come when the plan is opened again, so that no
+> row moves under a finger ([ADR-0019](0019-live-updates-and-concurrent-edits.md) §4).
+
 ### 9. The same everywhere
 
 - Icons stand beside words, never instead of them. A person's initials have the name beside them. Only the

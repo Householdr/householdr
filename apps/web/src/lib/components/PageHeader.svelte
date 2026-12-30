@@ -35,7 +35,7 @@
       <h1 {id} class="min-w-0 text-2xl font-semibold wrap-break-word">{title}</h1>
     </div>
     {#if actions}
-      <div class="flex flex-wrap gap-2">{@render actions()}</div>
+      <div class="flex flex-wrap gap-2 print:hidden">{@render actions()}</div>
     {/if}
   </div>
   <!-- In place while it is empty, so that it is announced (UI-12). A form that went through moves

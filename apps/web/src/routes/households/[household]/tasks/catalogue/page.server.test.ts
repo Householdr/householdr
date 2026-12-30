@@ -1,4 +1,5 @@
 import { addArea, createHousehold, listAreas, membership } from '@householdr/application';
+import { whileThey } from '@householdr/application/testing';
 import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
 import { isActionFailure, isHttpError, isRedirect } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -277,8 +278,10 @@ describe('the catalogue page (ADR-0007 §2 step 4, §6)', () => {
   it('is there for heads only', async () => {
     const founding = await founded();
     const adult = { ...founding, member: { ...founding.member, role: 'adult' } };
-    expect(await opened({ membership: adult })).toBe(403);
-    expect(await sent({ membership: adult }, [['template', 'mop']])).toBe(403);
+    await whileThey({ ...test.context, ...founding }, { role: 'adult' }, async () => {
+      expect(await opened({ membership: adult })).toBe(403);
+      expect(await sent({ membership: adult }, [['template', 'mop']])).toBe(403);
+    });
   });
 
   it('is not found outside a household', async () => {

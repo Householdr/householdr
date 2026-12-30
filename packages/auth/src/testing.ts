@@ -166,6 +166,24 @@ export async function setTestTimeZone(db: Database, householdId: string, timeZon
 }
 
 /**
+ * A time zone in which it is daytime at `now`, from 06:00 until 20:00, whatever the hour and the time
+ * of year: Brussels', or while it is evening or night there, Honolulu's, 11 or 12 hours behind.
+ */
+export function daytimeZone(now: Temporal.Instant): string {
+  const { hour } = now.toZonedDateTimeISO('Europe/Brussels');
+  return hour >= 6 && hour < 20 ? 'Europe/Brussels' : 'Pacific/Honolulu';
+}
+
+/** What day it is now in household `householdId`, in its time zone. */
+async function todayIn(db: Database, householdId: string): Promise<Temporal.PlainDate> {
+  const [household] = await inHousehold(db, householdId, (tx) =>
+    tx.select({ timeZone: households.timeZone }).from(households),
+  );
+  if (!household) throw new Error('No such household');
+  return Temporal.Now.plainDateISO(household.timeZone);
+}
+
+/**
  * Adds a child with a managed account (ADR-0010 §7) to household `householdId`, guarded by the accounts
  * `guardians`, and returns the account's ID.
  */
@@ -346,6 +364,16 @@ export async function testAccounts(url: string, totpKey?: string) {
       return result.householdId;
     },
     /**
+     * Moves household `householdId`, before it has tasks, to a time zone in which it is daytime now, so
+     * that neither its day nor its week ends during a test. Its settings don't offer that zone, so it
+     * isn't for a test that saves them. Returns the time zone.
+     */
+    moveToDaytime: async (householdId: string) => {
+      const timeZone = daytimeZone(Temporal.Now.instant());
+      await setTestTimeZone(db, householdId, timeZone);
+      return timeZone;
+    },
+    /**
      * Makes the account at `email` a member of household `householdId`, named `name`: an adult, as
      * accepting an invitation will (ADR-0010 §5), a head, or a child.
      */
@@ -487,12 +515,15 @@ export async function testAccounts(url: string, totpKey?: string) {
         });
       });
     },
-    /** Has the set times of task `name` in the plans of household `householdId` end once they began. */
-    letTimesPass: async (householdId: string, name: string) => {
+    /**
+     * Has the set times of task `name` in the plans of household `householdId` end `minutes` after
+     * they begin: over once they began, unless told otherwise.
+     */
+    letTimesPass: async (householdId: string, name: string, minutes = 1) => {
       await inHousehold(db, householdId, (tx) =>
         tx
           .update(assignments)
-          .set({ windowEnd: sql`${assignments.windowStart} + interval '1 minute'` })
+          .set({ windowEnd: sql`${assignments.windowStart} + make_interval(mins => ${minutes})` })
           .from(occurrences)
           .innerJoin(tasks, eq(tasks.id, occurrences.taskId))
           .where(and(eq(occurrences.id, assignments.occurrenceId), eq(tasks.name, name))),
@@ -636,8 +667,8 @@ export async function testAccounts(url: string, totpKey?: string) {
      * week's first day.
      */
     draftNextWeek: async (householdId: string) => {
-      const today = Temporal.Now.plainDateISO('Europe/Brussels');
-      // Weeks start on Mondays in Brussels, as `addHousehold` makes them.
+      const today = await todayIn(db, householdId);
+      // Weeks start on Mondays, as `addHousehold` makes them.
       const monday = today.subtract({ days: today.dayOfWeek - 1 });
       const week = monday.add({ weeks: 1 }).toString();
       await startTestHousehold(db, householdId, monday.toString());
@@ -657,8 +688,8 @@ export async function testAccounts(url: string, totpKey?: string) {
      * (ADR-0006 §2, ADR-0007 §3), without an entry in the activity log.
      */
     publishThisWeek: async (householdId: string) => {
-      const today = Temporal.Now.plainDateISO('Europe/Brussels');
-      // Weeks start on Mondays in Brussels, as `addHousehold` makes them.
+      const today = await todayIn(db, householdId);
+      // Weeks start on Mondays, as `addHousehold` makes them.
       const week = today.subtract({ days: today.dayOfWeek - 1 }).toString();
       await startTestHousehold(db, householdId, week);
       const scheduler = {
