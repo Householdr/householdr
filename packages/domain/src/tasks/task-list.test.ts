@@ -170,6 +170,25 @@ describe('a list with columns (ADR-0051 §2)', () => {
     expect(leftOut(wide)).toEqual({ headings: [], others: 1 });
   });
 
+  it('doesn’t take a column of times of day for minutes, unless its heading says so', () => {
+    for (const [early, late] of [
+      ['19h', '7h30'],
+      ['19u', '6u'],
+      ['19:00', '6:00'],
+    ]) {
+      expect(read(`Cook\t${early}\nMop\t${late}`)).toEqual([{ name: 'Cook' }, { name: 'Mop' }]);
+      expect(leftOut(`Cook\t${early}\nMop\t${late}`)).toEqual({ headings: [], others: 1 });
+    }
+    // One shorter amount, and it is how long each takes.
+    expect(read('Paint the hall\t8h\nMop\t20')).toEqual([
+      { name: 'Paint the hall', minutes: 480 },
+      { name: 'Mop', minutes: 20 },
+    ]);
+    expect(read('Task\tMinutes\nPaint the hall\t8h')).toEqual([
+      { name: 'Paint the hall', minutes: 480 },
+    ]);
+  });
+
   it('keeps a column of numbers in front apart from the names', () => {
     expect(read('Nr.\tTask\tMinutes\n1.\tMop\t10\n2.\tVacuum\t20')).toEqual([
       { name: 'Mop', minutes: 10 },
