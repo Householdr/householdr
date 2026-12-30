@@ -95,10 +95,11 @@ task and whether it is done. A balance afterwards says who did more or less than
 this. So for up to 12 weeks, this page tells the two **more than the rest of the app does**: how many
 hours the other left undone, week by week.
 
-We choose that knowingly, though the app otherwise never adds to what members see of each other
-(SEC-14). A household wants to see whether its plan works, and every member may already see everyone's
-completions and history (ADR-0012 §3). To keep it from becoming a reproach, the page gives no judgement:
-no percentage, no colour for a good or a bad week, and no goal.
+That was chosen knowingly on 30 December 2026, as an exception to SEC-14 (never add to anyone's
+exposure) and PRIN-11, after the two kinder choices for a household of two were turned down (see
+Alternatives). A household wants to see whether its plan works, and every member may already see
+everyone's completions and history (ADR-0012 §3). To keep it from becoming a reproach, the page gives no
+judgement: no percentage, no colour for a good or a bad week, and no goal.
 
 The plan page shows only this week and the next, so this page starts with the week the reader joined
 in: when their profile was added, which can be before they had an account and could open those plans.
@@ -226,10 +227,12 @@ under Plus; those aren't built.
 
 ## Alternatives considered
 
-- **Show only what was planned.** This was the first proposal, for what §2 says about a household of two.
-  It doesn't answer whether the plan works.
-- **Show what was done only from three members on.** Whoever did all of theirs still learns about the
-  other two, and the page would change when someone moves out.
+- **Show only what was planned**, in every household. This was the first proposal, for what §2 says about
+  a household of two. It doesn't answer whether the plan works.
+- **Show only what was planned in a household of two**, and what was done from three members on. Whoever
+  did all of theirs still learns about the other two, and the page would change when someone moves out.
+- **Show a household of two only the average week.** It tells less about the other than week by week, but
+  still how much they left undone.
 - **Count a week's work as done only if it was done in that week.** Then work that was done a day later
   would never count as done.
 - **Let each member see their own statistics.** They have their balance. More would invite comparing.
