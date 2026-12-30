@@ -101,8 +101,8 @@ So most people will type or copy a list, and a reader for each app would help fe
 - After adding, the page says how many tasks came in, with a button **"Undo"** beside the way to the
   tasks. It removes exactly those, as removing them one by one would, and the new areas that are then
   empty.
-- A task that someone changed since then stays, and the page says so. The list is then back in its field,
-  to go on with when a column was wrong.
+- A task that someone changed since then stays, and the page says so.
+- After **Undo**, the list is back in its field, to go on with when a column was wrong.
 - The button is there while that page is open. After that a task is removed on its own page.
 
 ### 6. Limits
