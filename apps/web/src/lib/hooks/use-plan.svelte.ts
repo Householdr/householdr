@@ -1072,7 +1072,7 @@ export function usePlan(
     statusOf: (week: string) => {
       const last = outcome();
       if (lastItem?.week !== week || !last || last.problem) return '';
-      const { task, feedback } = lastItem.item;
+      const { task, feedback, offered } = lastItem.item;
       if (last.waiting) {
         return offline.waits(lastItem.item.occurrence) && !offline.signedOut
           ? m['plan.waiting-status']({ task })
@@ -1084,7 +1084,8 @@ export function usePlan(
       if (last.undone) return m['plan.reopened']({ task });
       if (last.unassigned) return m['plan.unassigned-now']({ task });
       if (last.moved) return m['plan.moved']({ task });
-      if (last.proposed) return m['plan.swap-proposed']({ task });
+      // Only while it waits: once it is answered or withdrawn, the plan says how it went.
+      if (last.proposed && offered) return m['plan.swap-proposed']({ task });
       return '';
     },
     /** Why marking a task of `week` done, or undoing it, didn't go through, in words. */
