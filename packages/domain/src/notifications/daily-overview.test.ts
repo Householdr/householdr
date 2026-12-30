@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isOverviewTime, overviewOf, placeOn, type OverviewTask } from './daily-overview';
+import { byPlace, isOverviewTime, overviewOf, placeOn, type OverviewTask } from './daily-overview';
 
 // When a daily overview comes and what it counts (ADR-0014 §2, clarifications).
 
@@ -170,6 +170,14 @@ describe('overviewOf (ADR-0014 §2, clarification, ADR-0046)', () => {
       ...{ 'any day': 'by 2026-10-18', 'own day': 'today', 'other day': 'by 2026-10-15' },
       ...{ lapsed: 'earlier', 'not yet': 'later' },
     });
+    // That day's, then what is left of earlier ones, then what can wait, by its last day.
+    const inOrder = tasks.toSorted((a, b) =>
+      byPlace(placeOn(a, day, timeZone), placeOn(b, day, timeZone)),
+    );
+    expect(inOrder.map(({ id }) => id)).toEqual([
+      ...['its day', 'now', 'own day', 'day before', 'over', 'lapsed'],
+      ...['other day', 'any day', 'day after', 'ahead', 'not yet'],
+    ]);
     const is = (place: string) => places.filter(([, one]) => one?.startsWith(place));
     expect(counted(tasks)).toEqual(is('today').map(([id]) => id));
     expect(later(tasks)).toMatchObject({ count: is('by').length, by: '2026-10-15' });

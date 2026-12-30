@@ -249,6 +249,91 @@ test('what became of a tick never moves a page that was scrolled meanwhile', asy
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
 });
 
+test('the tasks are in the order of the plan, on a later day in the order of that day', async ({
+  page,
+  context,
+  accounts,
+  account,
+}) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  // The plan has these any day, after the ones for today, whatever their names.
+  await accounts.addTask(id, { name: 'Bathroom', duration: 20, frequency: 'weekly' });
+  await accounts.addTask(id, { name: 'Table', duration: 20, frequency: 'daily' });
+  await accounts.publishThisWeek(id);
+  await signIn(page, account, `/households/${id}/plan`);
+  const own = page.getByRole('checkbox', { name: /^Done: / });
+  await expect(own.first()).toBeVisible();
+  const labels = await own.evaluateAll((all) => all.map((one) => one.getAttribute('aria-label')));
+  const names = labels.map((label) => /Bathroom|Table/.exec(label ?? '')?.[0]);
+  expect(names[0]).toBe('Table');
+
+  await turnOn(page);
+  await lose(page, context);
+  await expect(items(page)).toHaveCount(names.length);
+  const shown = async () =>
+    (await items(page).allTextContents()).map((text) => /Bathroom|Table/.exec(text)?.[0]);
+  expect(await shown()).toEqual(names);
+
+  // Two hours on it is another day, on which they come the other way round.
+  await page.evaluate(() => {
+    const copy = JSON.parse(localStorage.getItem('householdr.tasks') ?? '') as {
+      at: number;
+      copy: { households: { lasts: number; days: { from: number; order: number[] }[] }[] };
+    };
+    const hour = 60 * 60 * 1000;
+    copy.at -= 2 * hour;
+    for (const one of copy.copy.households) {
+      one.lasts += 24 * hour;
+      const [first] = one.days;
+      one.days = first
+        ? [first, { from: hour, order: first.order.toReversed() }, { ...first, from: 3 * hour }]
+        : [];
+    }
+    localStorage.setItem('householdr.tasks', JSON.stringify(copy));
+  });
+  await open(page);
+  await expect(items(page).first()).toContainText(names.at(-1) ?? '');
+  expect(await shown()).toEqual(names.toReversed());
+});
+
+test('after another language was chosen, the whole page is in it', async ({
+  page,
+  context,
+  baseURL,
+  accounts,
+  account,
+}, testInfo) => {
+  await forceFlags(context, baseURL, { ...flags, 'choose-language': true });
+  const id = await household(accounts, account.email, `${testInfo.testId}-alex@example.org`);
+  await signIn(page, account, `/households/${id}`);
+  await turnOn(page);
+  await page.goto('/account/language');
+  await page.getByLabel('Your language').selectOption({ label: 'Nederlands' });
+  await page.getByRole('button', { name: 'Save your language and country' }).click();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
+  // Old enough for a new one, now in Dutch. The page kept in Dutch waits until the app is closed.
+  await page.evaluate(() => {
+    const copy = JSON.parse(localStorage.getItem('householdr.tasks') ?? '') as object;
+    localStorage.setItem('householdr.tasks', JSON.stringify({ ...copy, at: 1 }));
+  });
+  await page.goto('/account');
+  await expect
+    .poll(async () => (await stored(page))['householdr.tasks'] ?? '')
+    .toContain('"language":"nl"');
+  await expect
+    .poll(() => page.evaluate(async () => Boolean(await caches.match('/not-connected.nl.html'))))
+    .toBe(true);
+  await context.setOffline(true);
+  await open(page);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Je hebt geen verbinding');
+  await expect(page).toHaveTitle('Je hebt geen verbinding · Householdr');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText(/^Je taken zoals ze waren op /);
+  await expect(page.getByRole('link', { name: 'Opnieuw proberen' })).toBeVisible();
+  await expect(items(page)).toHaveCount(2);
+});
+
 test('without the flag, the page without a connection doesn’t offer it', async ({
   page,
   context,

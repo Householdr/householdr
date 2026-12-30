@@ -1,5 +1,5 @@
 // @ts-check
-/* global document, localStorage, navigator, window -- a script of the page's own */
+/* global caches, document, DOMParser, localStorage, navigator, window -- a script of the page's own */
 
 // The reader's own tasks on the page without a connection, on a device that keeps them (ADR-0050 §4).
 // This file is the same for everyone, and the service worker keeps it with the page. What it shows is
@@ -17,12 +17,6 @@ const copyKey = 'householdr.tasks';
 const tickedKey = 'householdr.ticked';
 /** How far a clock may be set back by itself, as when it is set right, in milliseconds. */
 const clockSlack = 5 * 60_000;
-
-const section = /** @type {HTMLElement} */ (document.getElementById('tasks'));
-const offer = /** @type {HTMLElement} */ (document.getElementById('offer'));
-const old = /** @type {HTMLElement} */ (document.getElementById('old'));
-const waiting = /** @type {HTMLElement} */ (document.getElementById('waiting'));
-const waitingWords = waiting.textContent;
 
 /** @type {(text: string) => { form?: unknown } | null} */
 const parse = JSON.parse;
@@ -138,14 +132,48 @@ function line(stored, household, task, ticked) {
   return element('li', {}, element('label', {}, box, name), about, state);
 }
 
-/** How many households the page shows; null without a copy. */
-/** @type {number | null} */
-let shown = null;
-const counted = () => current()?.copy.households.length ?? null;
+/**
+ * Has the page speak the language of the copy. Until the app is closed, the service worker gives the
+ * page of the language before, while the one that comes after it has kept this page already.
+ * @param {string} language
+ */
+async function speak(language) {
+  if (language === document.documentElement.lang || !('caches' in window)) return;
+  const kept = await caches.match(`/not-connected.${language}.html`);
+  if (!kept) return;
+  const page = new DOMParser().parseFromString(await kept.text(), 'text/html');
+  document.documentElement.lang = language;
+  document.title = page.title;
+  document.querySelector('main')?.replaceWith(...page.querySelectorAll('main'));
+}
+
+const language = current()?.copy.language;
+// When storage is refused, the page stays as it is.
+if (language) await speak(language).catch(() => undefined);
+
+const section = /** @type {HTMLElement} */ (document.getElementById('tasks'));
+const offer = /** @type {HTMLElement} */ (document.getElementById('offer'));
+const old = /** @type {HTMLElement} */ (document.getElementById('old'));
+const waiting = /** @type {HTMLElement} */ (document.getElementById('waiting'));
+const waitingWords = waiting.textContent;
+
+/**
+ * A household's tasks in the order of the day it is now, by how long ago the copy was made.
+ * @param {Shown} stored
+ * @param {Part} household
+ */
+const orderOf = ({ at }, { days }) =>
+  (days.findLast(({ from }) => from <= Date.now() - at) ?? days[0])?.order ?? [];
+
+/** What the page shows of which households, and in what order; empty without a copy. */
+let shown = '';
+/** @param {Shown | null} stored */
+const shows = (stored) =>
+  JSON.stringify(stored?.copy.households.map((one) => [one.id, orderOf(stored, one)]) ?? '');
 
 function show() {
   const stored = current();
-  shown = stored?.copy.households.length ?? null;
+  shown = shows(stored);
   // What was open and had the focus is so again, as another tab can change what is stored.
   const focused = document.activeElement?.id;
   const opened = new Set(Array.from(section.querySelectorAll('details[open]'), ({ id }) => id));
@@ -172,7 +200,14 @@ function show() {
   for (const household of copy.households) {
     const list =
       household.tasks.length > 0
-        ? element('ul', {}, ...household.tasks.map((task) => line(stored, household, task, ticked)))
+        ? element(
+            'ul',
+            {},
+            ...orderOf(stored, household).flatMap((index) => {
+              const task = household.tasks[index];
+              return task ? [line(stored, household, task, ticked)] : [];
+            }),
+          )
         : element('p', {}, copy.words.none);
     // Each household apart, folded under its name, so that one doesn't show the other's (§2).
     if (household.name === null) {
@@ -189,8 +224,8 @@ function show() {
 }
 
 show();
-// Another page signed out or ticked something, or this one was left open until a week was over.
+// Another page signed out or ticked something, or this one was left open until another day.
 window.addEventListener('storage', show);
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && shown !== counted()) show();
+  if (!document.hidden && shown !== shows(current())) show();
 });

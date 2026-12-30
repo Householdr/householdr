@@ -18,6 +18,7 @@ import {
   planTimes,
   planWeek,
   type DayPlace,
+  type OverviewTask,
   type Member,
   type PastDay,
   type PlanStatus,
@@ -88,6 +89,8 @@ export interface PlanItem {
    * today, still to do from an earlier day, able to wait until a last day, or for later.
    */
   place: DayPlace;
+  /** What that comes from, to tell where it stands on another day. */
+  times: OverviewTask;
   /**
    * Whether it is still open though its time is over. Of a task someone has, only at set times, and
    * only for them, or for a head who acts for them: a miss is told to nobody else (ADR-0006 §5). Of
@@ -217,12 +220,15 @@ type ViewPlanResult =
     }
   | { ok: false; error: 'not-allowed' };
 
+/** What says when a plan has it. */
+export type PlannedFor = Pick<PlanItem, 'fixed' | 'window' | 'date' | 'anyDay'>;
+
 /** From when it is for in its week: its time, or else its day. */
-const from = ({ fixed, window, date }: PlanItem) =>
+const from = ({ fixed, window, date }: PlannedFor) =>
   fixed ? window.start : date.toZonedDateTime({ timeZone: window.start.timeZoneId });
 
 /** The order a plan's tasks come in: what any day will do first, then each at its day and time. */
-export const byWhen = (a: PlanItem, b: PlanItem) =>
+export const byWhen = (a: PlannedFor, b: PlannedFor) =>
   Number(b.anyDay) - Number(a.anyDay) ||
   (a.anyDay ? 0 : Temporal.ZonedDateTime.compare(from(a), from(b)));
 
@@ -410,6 +416,7 @@ export async function viewPlan(context: HouseholdContext): Promise<ViewPlanResul
       return {
         anyDay,
         place: placeOn(counted, today, timeZone),
+        times: counted,
         over: row.status === 'open' && mayKnow && Temporal.Instant.compare(end, now) <= 0,
       };
     };

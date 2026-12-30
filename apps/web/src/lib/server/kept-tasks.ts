@@ -16,6 +16,7 @@ import { nameOf } from '#lib/template-names.js';
 import type { KeptCopy, TasksHere } from '#lib/kept-copy.js';
 import { authContext } from './auth';
 import { browserOf } from './client';
+import { inDayOrder } from './plan-order';
 
 type Here = Pick<RequestEvent, 'cookies' | 'locals'>;
 
@@ -51,6 +52,18 @@ function whenIn(task: KeptTask, timeZone: string, locale: string) {
 const whenDone = (task: KeptTask, approval: boolean) =>
   approval && task.waits ? m['plan.waits']() : m['kept.done']();
 
+/**
+ * The order of a household's tasks on each day the copy can be shown on, as the plan has them that day,
+ * open ones first (ADR-0050 §4).
+ */
+const ordersOf = ({ days, tasks, timeZone }: KeptHousehold, now: Temporal.Instant) =>
+  days.map((day, index) => ({
+    from: Math.max(0, day.toZonedDateTime(timeZone).toInstant().since(now).total('milliseconds')),
+    order: inDayOrder(tasks, ({ places }) => places[index] ?? { in: 'later' })
+      .sort((a, b) => Number(a.done) - Number(b.done))
+      .map((task) => tasks.indexOf(task)),
+  }));
+
 /** What this browser keeps of someone's `households`, in words, as the page that shows it has none. */
 function copyOf(
   households: KeptHousehold[],
@@ -76,15 +89,16 @@ function copyOf(
       notSent: m['kept.not-sent'](),
       notKept: m['kept.not-kept'](),
     },
-    households: households.map(({ id, name, ends, tasks, timeZone }) => ({
-      id,
+    households: households.map((household) => ({
+      id: household.id,
       // Only where there is something to tell apart (§2).
-      name: households.length > 1 ? name : null,
-      lasts: ends?.since(now).total('milliseconds') ?? lasts,
-      tasks: tasks.map((task) => ({
+      name: households.length > 1 ? household.name : null,
+      lasts: household.ends?.since(now).total('milliseconds') ?? lasts,
+      days: ordersOf(household, now),
+      tasks: household.tasks.map((task) => ({
         id: task.occurrence,
         name: nameOf(task.task),
-        when: whenIn(task, timeZone, locale),
+        when: whenIn(task, household.timeZone, locale),
         done: task.done ? whenDone(task, approval) : null,
       })),
     })),

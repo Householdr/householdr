@@ -137,6 +137,7 @@ export {
 export {
   isOverviewTime,
   overviewOf,
+  byPlace,
   placeOn,
   type DayPlace,
   type OverviewLater,

@@ -1,5 +1,6 @@
 import { inHousehold, occurrences, tasks } from '@householdr/db';
 import { eq } from 'drizzle-orm';
+import { placeOn, type DayPlace } from '@householdr/domain';
 import * as v from 'valibot';
 import { completeOccurrence } from '../completions/complete-occurrence';
 import type { HouseholdsContext } from '../households/context';
@@ -8,6 +9,7 @@ import type { Clock } from '../ports';
 import { taskNameOf, type TaskName } from '../tasks/task-name';
 import { didIt } from './own-tasks';
 import { isAnyTime, ownWeeks, whenOf, type When } from './own-weeks';
+import type { PlannedFor } from './view-plan';
 
 // Someone's own tasks on their device, for when it has no connection (ADR-0050).
 
@@ -24,7 +26,10 @@ export type KeptTask = {
   done: boolean;
   /** Whether a head has to approve that first, as for some children (ADR-0006 §4). */
   waits: boolean;
-} & When;
+  /** Where it stands on each of the household's `days`. */
+  places: DayPlace[];
+} & PlannedFor &
+  When;
 
 /** What a device keeps of one household: that, and nothing of anyone else in it (ADR-0050 §2). */
 export interface KeptHousehold {
@@ -33,12 +38,14 @@ export interface KeptHousehold {
   timeZone: string;
   /** When this plan week is over, and the copy of it with it (§3); null when it has no plan yet. */
   ends: Temporal.Instant | null;
+  /** The days a copy made now can be shown on, from today. */
+  days: Temporal.PlainDate[];
   tasks: KeptTask[];
 }
 
 /**
  * What the device of `accountId` keeps (ADR-0050 §2): their own tasks in this week's published plan,
- * in every household they belong to, open ones first. As in the API, one that someone else did for
+ * in every household they belong to. As in the API, one that someone else did for
  * them, or that closed, isn't there. Reading them isn't opening a household.
  */
 export async function keptTasks(
@@ -50,8 +57,11 @@ export async function keptTasks(
   return found.map(({ householdId, name, timeZone, member, weeks }): KeptHousehold => {
     const today = now.toZonedDateTimeISO(timeZone).toPlainDate();
     const current = weeks.find(({ week }) => Temporal.PlainDate.compare(week.start, today) <= 0);
-    if (!current) return { id: householdId, name, timeZone, ends: null, tasks: [] };
+    if (!current) return { id: householdId, name, timeZone, ends: null, days: [], tasks: [] };
     const { week, own } = current;
+    const days = Array.from({ length: keptTaskDays + 1 }, (_, day) =>
+      today.add({ days: day }),
+    ).filter((day) => Temporal.PlainDate.compare(day, week.end) < 0);
     const list = own
       .filter((task) => task.status === 'open' || didIt(task, member.id))
       .map((task): KeptTask => ({
@@ -60,11 +70,15 @@ export async function keptTasks(
         anyTime: isAnyTime(task, week),
         done: task.status === 'done',
         waits: task.completion?.waits ?? false,
+        places: days.map((day) => placeOn(task.times, day, timeZone)),
+        fixed: task.fixed,
+        window: task.window,
+        date: task.date,
+        anyDay: task.anyDay,
         ...whenOf(task, week),
-      }))
-      .toSorted((a, b) => Number(a.done) - Number(b.done));
+      }));
     const ends = week.end.toZonedDateTime(timeZone).toInstant();
-    return { id: householdId, name, timeZone, ends, tasks: list };
+    return { id: householdId, name, timeZone, ends, days, tasks: list };
   });
 }
 

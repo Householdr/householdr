@@ -315,6 +315,7 @@ export {
   type MemberPlan,
   type PlanCompletion,
   type PlannedAssignment,
+  type PlannedFor,
   type UnassignedOccurrence,
   type WeekPlan,
 } from './plans/view-plan';

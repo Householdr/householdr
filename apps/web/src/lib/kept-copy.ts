@@ -16,6 +16,8 @@ interface KeptPart {
   name: string | null;
   /** For how long after the copy was made its week goes on, in milliseconds. */
   lasts: number;
+  /** The order of its `tasks` from each day on, which begins `from` milliseconds after the copy. */
+  days: { from: number; order: number[] }[];
   tasks: {
     id: string;
     name: string;

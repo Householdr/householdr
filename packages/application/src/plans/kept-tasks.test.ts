@@ -21,15 +21,20 @@ afterAll(() => close());
 const week = '2026-10-12';
 const nextWeek = '2026-10-19';
 
-/** Ash Lane on Tuesday 13 October: Dust is Alex's in its published week, and Vacuum is Robin's. */
-const household = async () => {
+/**
+ * Ash Lane on Tuesday 13 October: Dust is Alex's in its published week, as is what they do `daily`, and
+ * Vacuum is Robin's.
+ */
+const household = async ({ daily }: { daily?: string } = {}) => {
   const h = await plannedHousehold(db);
   await h.task('Dust', 15, 'weekly', week);
   await h.task('Vacuum', 15, 'weekly', week);
+  if (daily) await h.task(daily, 15, 'daily', week);
   const publish = async (of: string) => {
     const made = await draftPlan(h.scheduler, { week: of });
     if (!made.ok) throw new Error(made.error);
-    for (const { id, task } of await planned()) await give(id, task === 'Dust' ? h.alex : h.robin);
+    for (const { id, task } of await planned())
+      await give(id, task === 'Vacuum' ? h.robin : h.alex);
     const published = await publishPlan(h.scheduler, { week: of });
     if (!published.ok) throw new Error(published.error);
   };
@@ -88,6 +93,31 @@ describe('keptTasks (ADR-0050 §2)', () => {
     const text = JSON.stringify(copy);
     for (const other of ['Vacuum', 'Robin', h.robin, h.alex]) expect(text).not.toContain(other);
     expect(await h.kept(h.robinsAccount)).toEqual([[['Vacuum', false]]]);
+  });
+
+  it('says where each stands on every day it can be shown, for the plan’s order that day (§4)', async () => {
+    const h = await household({ daily: 'Table' });
+    const days = async () => {
+      const [copy] = await h.copy();
+      const placesOf = (
+        wanted: (task: { task: { name: string | null }; date: Temporal.PlainDate }) => boolean,
+      ) => copy?.tasks.find(wanted)?.places.map((place) => place.in);
+      return {
+        days: copy?.days.map(String),
+        any: placesOf(({ task }) => task.name === 'Dust'),
+        one: placesOf(
+          ({ task, date }) => task.name === 'Table' && date.toString() === '2026-10-14',
+        ),
+      };
+    };
+    expect(await days()).toEqual({
+      days: ['2026-10-13', '2026-10-14', '2026-10-15', '2026-10-16'],
+      any: ['can wait', 'can wait', 'can wait', 'can wait'],
+      one: ['later', 'today', 'earlier', 'earlier'],
+    });
+    // Its week ends before the copy is too old.
+    h.clock.advance({ hours: 4 * 24 });
+    expect(await days()).toMatchObject({ days: ['2026-10-17', '2026-10-18'] });
   });
 
   it('leaves out next week, also once that is published', async () => {
