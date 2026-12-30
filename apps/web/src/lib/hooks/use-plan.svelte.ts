@@ -16,6 +16,7 @@ import {
   weekdayOn,
 } from '#lib/intl.js';
 import { limitWait } from '#lib/answer-limit.js';
+import { moveFocus, staysAt } from '#lib/enhance.js';
 import type { ItemOutcome } from '#lib/item-outcome.js';
 import { memberName, memberNames, type Named } from '#lib/member-names.js';
 import { m } from '#lib/paraglide/messages.js';
@@ -977,15 +978,16 @@ export function usePlan(
 
   /**
    * Moves the focus to the first of `targets`, by id, that is there, and opens what it is folded in,
-   * such as the list of the member a task was moved to.
+   * such as the list of the member a task was moved to. Not when someone has gone on elsewhere from
+   * `from`, what they did it with (`moveFocus`).
    */
-  const focusFirst = async (targets: readonly string[]) => {
+  const focusFirst = async (targets: readonly string[], from: Element | null) => {
     await tick();
     const target = targets.map((id) => document.getElementById(id)).find((found) => found);
     // A summary shows while its own part is closed.
     const within = target?.matches('summary') ? target.parentElement : target;
-    if (within) openAround(within);
-    target?.focus();
+    if (within && staysAt(from)) openAround(within);
+    moveFocus(from, target);
   };
 
   /**
@@ -993,7 +995,8 @@ export function usePlan(
    * may be done already.
    */
   const takeBack = async (occurrence: string, ...targets: string[]) => {
-    if (await offline.takeBack(occurrence)) await focusFirst(targets);
+    const from = document.activeElement;
+    if (await offline.takeBack(occurrence)) await focusFirst(targets, from);
     else await noAnswer();
   };
 
@@ -1188,7 +1191,7 @@ export function usePlan(
      */
     thenFocus:
       (...targets: string[]): SubmitFunction =>
-      ({ action, formData, cancel, controller }) => {
+      ({ action, formData, formElement, cancel, controller }) => {
         const marksDone = ['?/complete', '?/completeBy'].includes(action.search);
         const sent = formData.get('occurrence');
         const occurrence = typeof sent === 'string' ? sent : '';
@@ -1211,7 +1214,7 @@ export function usePlan(
             body: formData,
             tried,
           });
-          if (kept) await focusFirst(targets);
+          if (kept) await focusFirst(targets, formElement);
         };
         if (marksDone && offline.has(occurrence)) {
           cancel();
@@ -1252,7 +1255,7 @@ export function usePlan(
           }
           if (await leftOpen(result)) return;
           await update({ refreshAll: true });
-          if (result.type === 'success') await focusFirst(targets);
+          if (result.type === 'success') await focusFirst(targets, formElement);
         };
       },
     /**
@@ -1261,7 +1264,7 @@ export function usePlan(
      */
     skipFeedback: (completion: string, ...targets: string[]) => {
       skipped = completion;
-      void focusFirst(targets);
+      void focusFirst(targets, document.activeElement);
     },
     /**
      * Publishes a draft, then moves the focus to `target`, its week's heading, once the button is
@@ -1271,10 +1274,10 @@ export function usePlan(
     publishThenFocus:
       (target: () => HTMLElement | undefined): SubmitFunction =>
       () =>
-      async ({ result, update }) => {
+      async ({ formElement, result, update }) => {
         if (await leftOpen(result)) return;
         await update({ refreshAll: true });
-        if (result.type === 'success') target()?.focus();
+        if (result.type === 'success') moveFocus(formElement, target());
       },
     /**
      * Answers a swap, or withdraws it. The plan loads again after a refusal too, as without JavaScript: it may be

@@ -1,5 +1,6 @@
 import { tick } from 'svelte';
 import type { SubmitFunction } from '$app/forms';
+import { moveFocus } from '#lib/enhance.js';
 import { m } from '#lib/paraglide/messages.js';
 import { useOneSubmit } from './use-one-submit.svelte.js';
 
@@ -101,13 +102,13 @@ export function useFactor(data: () => FactorData, passkeys: PasskeyAttempts) {
     done: () => HTMLElement | undefined,
     asked?: () => HTMLElement | undefined,
   ): SubmitFunction =>
-    oneSubmit(async ({ result, update }) => {
+    oneSubmit(async ({ formElement, result, update }) => {
       passkeys.clear();
       await update({ refreshAll: true });
       await tick();
-      if (result.type === 'success' || result.status === 404) done()?.focus();
+      if (result.type === 'success' || result.status === 404) moveFocus(formElement, done());
       else if (result.type === 'failure') {
-        if (result.data?.factor === 'factor') asked?.()?.focus();
+        if (result.data?.factor === 'factor') moveFocus(formElement, asked?.());
         if (document.activeElement === document.body) done()?.focus();
       }
     });
