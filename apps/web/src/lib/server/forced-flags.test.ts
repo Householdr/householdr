@@ -14,6 +14,7 @@ describe('withForcedFlags (ADR-0015 §10)', () => {
     french: false,
     'task-list-import': false,
     insights: false,
+    'operator-figures': false,
     'push-notifications': true,
     'morning-email': true,
     reminders: true,

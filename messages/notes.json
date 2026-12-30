@@ -9975,6 +9975,46 @@
     "note": "Shown instead of the lists until the first week with a plan is over.",
     "needsReview": ["nl", "fr"]
   },
+  "help-improve.title": {
+    "note": "Heading in the household settings of the switch for the figures the operator can make over all households (ADR-0052 §5).",
+    "needsReview": ["nl", "fr"]
+  },
+  "help-improve.what": {
+    "note": "What the switch is about (ADR-0052 §3, §4, §5). “Whoever runs Householdr here” is the operator of this instance. “Never which household a figure comes from” is a promise that the privacy policy makes in the same words: a middle figure is one household’s own, so never “no figures about your household”.",
+    "needsReview": ["nl", "fr"]
+  },
+  "help-improve.objecting": {
+    "note": "The same in every household (ADR-0052 §5): someone who isn’t a head can object by writing to the operator, who then leaves the household out, and nothing in the app shows that it happened. “Them” is whoever runs Householdr here.",
+    "needsReview": ["nl", "fr"]
+  },
+  "help-improve.on": {
+    "note": "The state of the switch “Help improve Householdr”.",
+    "needsReview": ["nl", "fr"]
+  },
+  "help-improve.off": {
+    "note": "The state of the switch “Help improve Householdr”.",
+    "needsReview": ["nl", "fr"]
+  },
+  "help-improve.switch-off": {
+    "note": "Button that takes the household out of the figures.",
+    "needsReview": ["nl", "fr"]
+  },
+  "help-improve.switch-on": {
+    "note": "Button that has the household count in the figures again.",
+    "needsReview": ["nl", "fr"]
+  },
+  "help-improve.switched-off": {
+    "note": "Said once the switch is off.",
+    "needsReview": ["nl", "fr"]
+  },
+  "help-improve.switched-on": {
+    "note": "Said once the switch is on again. “Can”, not “will”: the operator may have left the household out, which the app never shows (ADR-0052 §5).",
+    "needsReview": ["nl", "fr"]
+  },
+  "activity.household-help-improve": {
+    "note": "Entry of the activity log: a head switched “Help improve Householdr” on or off, never which (ADR-0052 §5, ADR-0018 §5).",
+    "needsReview": ["nl", "fr"]
+  },
   "bar.language": {
     "note": "In the top bar for someone not signed in, heard but not seen: before the name of the language the page is in, which opens the choice of another. With the colon, spaced as the language does.",
     "needsReview": ["nl", "fr"]

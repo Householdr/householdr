@@ -562,6 +562,43 @@ is still there. Its holder does this in the app: they leave the household,
 choose to show as “Former member” or delete their account. When
 the account is suspended, use `leave` or `delete`, [as above](#suspending-an-account).
 
+## Figures over all households
+
+A command prints how well the app works over all the households of your instance, such as how much of
+the plans gets done ([ADR-0052](adr/0052-insights-for-a-household-and-for-the-operator.md)). They are
+for you: they stay on your server. It prints a figure only when at least 10 households are behind it,
+so with fewer you see “too few households” everywhere. Don't run it before you have 10: it would read
+every household and tell you nothing.
+
+The feature is still being built: until it is released, the command answers `not-released`.
+
+First say in your privacy policy what you use these figures for, and tell people ahead of the day the new
+text takes effect. Set that day in `.env`, as `FIGURES_SINCE=2027-03-15`, and run `docker compose up -d`:
+the day it **takes effect**, not the earlier one on which you told them. The command reports only on
+months that began after it.
+
+```sh
+docker compose exec worker /nodejs/bin/node build/operator.js figures
+```
+
+It is always over the last finished month, in UTC. The worker's log says that it was made and for which
+month, and nothing else is kept. Don't publish a report: a figure can still be close to one household's
+own.
+
+A head can switch it off for their household, with **Help improve Householdr** in the household
+settings. **Someone who isn't a head** can object to you. Their part can't be taken out alone, so leave
+out their whole household. Look up its id by the e-mail address of the person who asks:
+
+```sh
+docker compose exec postgres psql --username postgres --dbname householdr --command "
+  select m.household_id as household from members m join auth.accounts a on a.id = m.account_id
+  where a.email = 'person@example.org'"
+docker compose exec worker /nodejs/bin/node build/operator.js figures-out --household <id>
+```
+
+Add `--confirm` to do it. The app doesn't show it to anyone, so don't tell the household who asked. If
+they change their mind, `figures-in --household <id> --confirm` counts it again from the next full month.
+
 ## Signing everyone out
 
 When you can't tell whose session someone else may have, you can end every session of everyone

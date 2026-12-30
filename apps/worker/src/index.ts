@@ -301,6 +301,11 @@ export async function workQueues(context: WorkerContext) {
   await queue.work<Jobs['take-over-checks']>('take-over-checks', () =>
     logOpenChecks({ db: context.db, logger: stdoutLogger() }),
   );
+  // Behind no flag: only the operator's command queues it (ADR-0052 §5).
+  await queue.work<Jobs['figures-made']>('figures-made', (jobs) => {
+    for (const { data } of jobs) stdoutLogger().info('figures.made', { month: data.month });
+    return Promise.resolve();
+  });
   // Like the other deletions, behind no flag (ADR-0012 §5).
   await queue.work<Jobs['expired-pushes']>('expired-pushes', () => forgetSentPushes(context));
   await queue.work<Jobs['push-tick']>('push-tick', () =>

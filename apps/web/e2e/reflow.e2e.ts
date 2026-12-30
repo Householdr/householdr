@@ -16,6 +16,7 @@ const flags = {
   'choose-language': true,
   french: true,
   insights: true,
+  'operator-figures': true,
 };
 
 /** The pages of no household, and those that need no account's own state to show. */

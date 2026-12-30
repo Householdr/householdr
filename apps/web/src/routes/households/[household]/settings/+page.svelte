@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { refreshAll } from '$app/navigation';
   import { resolve } from '$app/paths';
   import Card from '#lib/components/Card.svelte';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
@@ -59,7 +60,7 @@
   <PageHeader
     title={m['settings.title']()}
     trail={[sectionLink('household', params.household)]}
-    status={form?.saved ? m['settings.saved']() : ''}
+    status={settings.status(form)}
   />
 
   <Card>
@@ -101,9 +102,10 @@
     <form
       method="POST"
       action="?/save"
-      use:enhance={() =>
-        ({ update }) =>
-          update({ reset: false })}
+      use:enhance={() => {
+        settings.switched(undefined);
+        return ({ update }) => update({ reset: false });
+      }}
       class="flex flex-col gap-4"
     >
       <input type="hidden" name="version" value={values.version} />
@@ -189,6 +191,33 @@
       />
     </ul>
   </Card>
+
+  {#if data.helpsImprove !== null}
+    <Card as="section" aria-labelledby="help-improve">
+      <h2 id="help-improve" class="text-lg font-semibold">{m['help-improve.title']()}</h2>
+      <p>{m['help-improve.what']()}</p>
+      <p>{m['help-improve.objecting']()}</p>
+      <p class="font-medium">
+        {data.helpsImprove ? m['help-improve.on']() : m['help-improve.off']()}
+      </p>
+      <!-- Without its answer as the page's, which what is typed in the settings above goes by (UI-10). -->
+      <form
+        method="POST"
+        action="?/helpImprove"
+        use:enhance={() =>
+          async ({ result, update }) => {
+            if (result.type !== 'success') return update();
+            settings.switched(result.data?.helping === true);
+            await refreshAll();
+          }}
+      >
+        <input type="hidden" name="on" value={data.helpsImprove ? 'no' : 'yes'} />
+        <Button type="submit" variant="outline" class="wide-on-phone">
+          {data.helpsImprove ? m['help-improve.switch-off']() : m['help-improve.switch-on']()}
+        </Button>
+      </form>
+    </Card>
+  {/if}
 
   <Card>
     <ul class="rows">

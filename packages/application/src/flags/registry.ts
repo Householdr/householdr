@@ -92,6 +92,13 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
+  'operator-figures': {
+    kind: 'release',
+    description:
+      'The operator’s figures over all households and the setting “Help improve Householdr” (ADR-0052 §3–§5). The command goes by this default, not by Flipt, so it refuses until the flag is removed and every household can switch it off (§7).',
+    owner: 'Jens',
+    expires: '2027-03-31',
+  },
   french: {
     kind: 'release',
     description:

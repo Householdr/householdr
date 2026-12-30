@@ -3442,5 +3442,24 @@
   "insights.how": "Nous additionnons ici les minutes indiquées pour chaque tâche qu’un planning a donnée à quelqu’un. Si tu modifies les minutes d’une tâche, les semaines précédentes changent aussi.",
   "insights.how-alone": "Nous additionnons ici les minutes indiquées pour chaque tâche des plannings. Si tu modifies les minutes d’une tâche, les semaines précédentes changent aussi.",
   "insights.since-joined": "Tu vois les semaines depuis que tu as rejoint le foyer.",
-  "insights.none": "Rien pour l’instant : une semaine apparaît ici une fois qu’elle est finie."
+  "insights.none": "Rien pour l’instant : une semaine apparaît ici une fois qu’elle est finie.",
+  "help-improve.title": "Aider à améliorer Householdr",
+  "help-improve.what": "La personne qui gère ce Householdr peut voir des chiffres sur tous les foyers ensemble, par exemple quelle proportion des plannings est faite. On n’y voit jamais de quel foyer vient un chiffre. Il n’y a aucun chiffre sur moins de 10 foyers, et rien sur ce que font les enfants.",
+  "help-improve.objecting": "Chaque membre d’un foyer peut aussi demander à la personne qui gère ce Householdr de ne pas compter ce foyer. L’application ne montre jamais si cela a été fait.",
+  "help-improve.on": "C’est activé.",
+  "help-improve.off": "C’est désactivé : ton foyer n’est pas compté.",
+  "help-improve.switch-off": "Désactiver",
+  "help-improve.switch-on": "Activer",
+  "help-improve.switched-off": "C’est désactivé : ton foyer n’est plus compté.",
+  "help-improve.switched-on": "C’est activé : ton foyer peut être compté à partir du mois prochain.",
+  "activity.household-help-improve": [
+    {
+      "declarations": ["input who", "input actor"],
+      "selectors": ["who"],
+      "match": {
+        "who=you": "Tu as modifié le choix du foyer d’aider ou non à améliorer Householdr.",
+        "who=*": "{actor} a modifié le choix du foyer d’aider ou non à améliorer Householdr."
+      }
+    }
+  ]
 }

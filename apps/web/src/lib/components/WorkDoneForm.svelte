@@ -46,6 +46,15 @@
         <NativeSelectOption value={choice.value}>{choice.label}</NativeSelectOption>
       {/each}
     </NativeSelect>
+    {#if work.choices.some(({ day }) => day)}
+      <!-- The day of the chosen one, which a closed list cuts off after a long name. All take the same
+           place, so another choice moves nothing. Without scripts it can't follow the choice. -->
+      <div class="grid text-sm [@media(scripting:none)]:hidden">
+        {#each work.choices as { value, day } (value)}
+          <p class={['col-start-1 row-start-1', value !== work.chosen && 'invisible']}>{day}</p>
+        {/each}
+      </div>
+    {/if}
     <p id="choice-hint" class="text-sm text-muted-foreground">{hint}</p>
   </div>
   {#if alone !== undefined}

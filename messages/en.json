@@ -3440,5 +3440,24 @@
   "insights.how": "This adds up the minutes set for each task that a plan gave to someone. If you change a task’s minutes, the earlier weeks change too.",
   "insights.how-alone": "This adds up the minutes set for each task in the plans. If you change a task’s minutes, the earlier weeks change too.",
   "insights.since-joined": "You see the weeks since you joined.",
-  "insights.none": "Nothing yet: a week shows here once it’s over."
+  "insights.none": "Nothing yet: a week shows here once it’s over.",
+  "help-improve.title": "Help improve Householdr",
+  "help-improve.what": "Whoever runs Householdr here can see figures over all households together, such as how much of the plans gets done. Never which household a figure comes from, no figures about fewer than 10 households, and nothing about what children do.",
+  "help-improve.objecting": "Anyone in a household can also ask them to leave it out. The app never shows whether that happened.",
+  "help-improve.on": "This is on.",
+  "help-improve.off": "This is off: your household isn’t counted.",
+  "help-improve.switch-off": "Switch off",
+  "help-improve.switch-on": "Switch on",
+  "help-improve.switched-off": "Switched off: your household isn’t counted any more.",
+  "help-improve.switched-on": "Switched on: your household can count from next month.",
+  "activity.household-help-improve": [
+    {
+      "declarations": ["input who", "input actor"],
+      "selectors": ["who"],
+      "match": {
+        "who=you": "You changed whether the household helps improve Householdr.",
+        "who=*": "{actor} changed whether the household helps improve Householdr."
+      }
+    }
+  ]
 }

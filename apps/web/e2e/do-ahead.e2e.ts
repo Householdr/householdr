@@ -32,6 +32,9 @@ for (const javaScriptEnabled of [true, false]) {
       // The dishes are still to do this week, which goes first.
       await expect(which.getByRole('option')).toHaveText([/^\s*Windows: /]);
       const firstChoice = await which.inputValue();
+      // The day below it follows the choice, so without scripts it isn't there.
+      const day = page.getByText(/^\w+day, \d+ \w+ \d{4}$/);
+      await expect(day).toBeVisible({ visible: javaScriptEnabled });
       await accessible('do ahead');
 
       // Nobody ticked: the summary leads to the boxes.
@@ -110,6 +113,36 @@ test('a task that someone else does meanwhile is not replaced by another', async
   await expect(which.locator(`option[value="${attic}"]`)).toHaveCount(0);
   await expect(which).toHaveValue('');
   await expect(which.getByRole('option', { name: /^Windows: / })).toHaveCount(1);
+});
+
+test('on a phone, the day of the chosen task shows after a long name too', async ({
+  page,
+  accounts,
+  account,
+}) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await accounts.publishThisWeek(id);
+  const long = 'Clean the windows on the ground floor, inside and outside';
+  await accounts.addTask(id, { name: long, duration: 60, frequency: 'weekly' });
+  await accounts.addTask(id, { name: 'Pay the bills', duration: 20, frequency: 'monthly' });
+  await signIn(page, account, `/households/${id}`);
+  await page.setViewportSize({ width: 390, height: 664 });
+  await page.goto(`/households/${id}/plan/ahead`);
+  const which = page.getByRole('combobox', { name: 'Which task?' });
+  await expect(which.locator('option:checked')).toHaveText(new RegExp(`^\\s*${long}: `));
+  const label = (await which.locator('option:checked').textContent()) ?? '';
+  const day = page.getByText(label.trim().slice(`${long}: `.length), { exact: true });
+  await expect(day).toBeVisible();
+  await expectAccessible(page, 'the day of a task with a long name');
+
+  // Another choice shows its own day, and moves nothing.
+  const button = page.getByRole('button', { name: 'Mark as done' });
+  const before = await button.boundingBox();
+  await which.selectOption({ index: 1 });
+  await expect(page.getByText(/^By \w+day, \d+ \w+ \d{4}$/)).toBeVisible();
+  await expect(day).toBeHidden();
+  expect(await button.boundingBox()).toEqual(before);
 });
 
 test('a task without a day of its own shows the last day it can be done (ADR-0004 §4)', async ({

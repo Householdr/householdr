@@ -55,6 +55,13 @@ export {
   type BurdenTask,
   type Evidence,
 } from './burdens/estimate';
+export {
+  figuresOver,
+  type Figures,
+  type HouseholdFigures,
+  type PlannedWork,
+  type RoundedShare,
+} from './figures/figures';
 export { ownDays } from './plans/own-days';
 export { asksFeedback } from './burdens/feedback';
 export { firstRound } from './burdens/first-round';

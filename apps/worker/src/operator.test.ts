@@ -1,8 +1,9 @@
 import { addChild, agreeToDeletion, createHousehold, membership } from '@householdr/application';
-import { managedTestAccount } from '@householdr/application/testing';
+import { managedTestAccount, settableFlags } from '@householdr/application/testing';
 import { signInWithPassword } from '@householdr/auth';
 import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { figureLines } from './figures';
 import { operate } from './operator';
 
 // The operator's commands as they are typed, and what they print (ADR-0018 §8, clarifications), on a
@@ -490,5 +491,141 @@ describe('the operator’s commands', () => {
         lines: [expect.stringMatching(/^Usage:/) as string],
       });
     }
+  });
+});
+
+describe('the operator’s figures (ADR-0052)', () => {
+  /** `line` in a later month, with the setting released and the privacy text in effect since September. */
+  const made = (line: string, more = {}) =>
+    operate(
+      {
+        db: test.context.db,
+        clock: { now: () => Temporal.Instant.from('2026-11-05T10:00:00Z') },
+        queue: test.context.queue,
+        origin: 'https://householdr.example.org',
+        flags: settableFlags({ 'operator-figures': true }),
+        figuresSince: '2026-09-15',
+        ...more,
+      },
+      line.split(' '),
+    );
+
+  it('refuses until every household can switch it off (§7)', async () => {
+    expect(await run('figures')).toEqual({ ok: false, lines: ['Refused: not-released'] });
+    expect(await made('figures', { figuresSince: undefined })).toEqual({
+      ok: false,
+      lines: ['Refused: no-day'],
+    });
+  });
+
+  it('takes no option that could tell households apart (§4)', async () => {
+    const { household } = await head();
+    for (const more of [`--household ${household}`, '--confirm', '--show-name', '--case 1']) {
+      const answer = await made(`figures ${more}`);
+      expect(answer.ok).toBe(false);
+      expect(answer.lines[0]).toContain('Usage:');
+    }
+  });
+
+  it('prints every figure as too few while there are few households', async () => {
+    const { ok, lines } = await made('figures');
+    expect(ok).toBe(true);
+    expect(lines[0]).toBe('Figures for 2026-10, in UTC, over the households that count');
+    expect(lines).toContain('Active households: too few households');
+    expect(lines).toContain(
+      '- other countries: active too few households, done too few households, planned per week too few households',
+    );
+    expect(lines.filter((line) => line === '- any other: too few households')).toHaveLength(2);
+  });
+
+  it('names the kind of error when a household can’t be read, and no household (§4)', async () => {
+    const { household } = await head();
+    await inHousehold(
+      household,
+      "update households set first_plan_week = '2026-08-17', time_zone = 'Nowhere/Land'",
+      [],
+    );
+    await expect(made('figures')).resolves.toEqual({
+      ok: false,
+      lines: ['Failed: a household couldn’t be read (RangeError), so there is no report.'],
+    });
+    await inHousehold(household, "update households set time_zone = 'Europe/Brussels'", []);
+  });
+
+  it('leaves a household out and counts it again, once confirmed (§5)', async () => {
+    const { household } = await head();
+    const nothing = 'Nothing has changed. Add --confirm to do it.';
+    expect(await run(`figures-out --household ${household}`)).toEqual({
+      ok: true,
+      lines: [`Would be: household ${household}, left out from the next report on`, nothing],
+    });
+    expect(await run(`figures-out --household ${household} --confirm`)).toEqual({
+      ok: true,
+      lines: [`Done: household ${household}, left out from the next report on`],
+    });
+    expect(await run(`figures-out --household ${household} --confirm`)).toEqual({
+      ok: true,
+      lines: ['It was left out already.'],
+    });
+    expect(await run(`figures-in --household ${household} --confirm`)).toEqual({
+      ok: true,
+      lines: [`Done: household ${household}, counted from the next full month`],
+    });
+    expect(await run('figures-out')).toEqual({ ok: false, lines: ['Refused: no-household'] });
+    const mixed = await run(`figures-out --household ${household} --case 1`);
+    expect(mixed.ok).toBe(false);
+  });
+});
+
+describe('figureLines', () => {
+  it('writes each figure, rounded, by the catalogue’s names (ADR-0052 §3, §4)', () => {
+    const lines = figureLines({
+      month: Temporal.PlainYearMonth.from('2026-10'),
+      figures: {
+        active: 15,
+        stayed: 'under 10',
+        done: 65,
+        byHand: 'over 90',
+        countries: [{ country: 'BE', active: 10, done: 60, minutesPerWeek: 0 }],
+        tasks: [
+          { template: 'vacuum', households: 40, minutes: 30, timesInFourWeeks: 0, done: null },
+        ],
+        areas: [{ area: 'living-spaces', minutesPerWeek: 45, done: 70 }],
+      },
+    });
+    expect(lines).toEqual(
+      expect.arrayContaining([
+        'Active households: 15',
+        'Staying power, still active in the 8th week after their first: under 10%',
+        'Plans followed, planned tasks done in their week: 65%',
+        'Changed by hand, swapped or given by a head: over 90%',
+        '- Belgium: active 10, done 60%, planned per week under 5 minutes',
+        '- Vacuum the floors: in 40% of households, set to 30 minutes, planned less than once in 4 weeks, done too few households',
+        '- Living spaces: planned per week 45 minutes, done 70%',
+      ]),
+    );
+  });
+
+  it.each([
+    [1, 'planned once in 4 weeks'],
+    [4, 'planned 4 times in 4 weeks'],
+    [null, 'planned too few households'],
+  ])('says a task that is planned %s times in 4 weeks', (timesInFourWeeks, said) => {
+    const task = { template: 'vacuum', households: 40, minutes: 30, done: 60 } as const;
+    const lines = figureLines({
+      month: Temporal.PlainYearMonth.from('2026-10'),
+      figures: {
+        active: 15,
+        stayed: 50,
+        done: 65,
+        byHand: 20,
+        countries: [],
+        tasks: [{ ...task, timesInFourWeeks }],
+        areas: [],
+      },
+    });
+    expect(lines).toContain(
+      `- Vacuum the floors: in 40% of households, set to 30 minutes, ${said}, done 60%`,
+    );
   });
 });
