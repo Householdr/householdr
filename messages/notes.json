@@ -7922,6 +7922,18 @@
     "note": "After that link. “sign out all other devices” is the button of security.sign-out-others.",
     "needsReview": ["nl"]
   },
+  "email.assistant-connected.subject": {
+    "note": "Subject of the e-mail sent when someone lets an AI assistant, such as ChatGPT, connect with the “Allow” button (ADR-0053).",
+    "needsReview": ["nl"]
+  },
+  "email.assistant-connected.done": {
+    "note": "First lines of that e-mail.",
+    "needsReview": ["nl"]
+  },
+  "email.assistant-connected.not-you": {
+    "note": "For someone who didn't do it. A link to that page follows, and then email.access-key-made.account.",
+    "needsReview": ["nl"]
+  },
   "language.title": {
     "note": "Heading above the choice of a language: on the account page, with the country, and on the sign-in page, with a button for each language in its own name (ADR-0016 §2).",
     "needsReview": ["nl"]

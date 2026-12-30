@@ -4,12 +4,13 @@ import {
   accessKeys,
   accessKeysSeen,
   accountSuspended,
+  connections,
   countAllowed,
   refusedBy,
   type Database,
   type JobQueue,
 } from '@householdr/db';
-import { and, asc, eq, inArray, isNull, not, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNull, not, sql } from 'drizzle-orm';
 import * as v from 'valibot';
 import { queueAccountEmail } from './account-emails';
 import type { CounterKey } from './counter-keys';
@@ -26,16 +27,26 @@ export const maxAccessKeys = 5;
 /** How many requests a key can make in an hour, for the API and MCP together (ADR-0025 §4). */
 const requestsAnHour = 300;
 
-const hashOf = (secret: string) => createHash('sha256').update(secret).digest('base64url');
+/** A random secret, as a key's, a code's or a token's (SEC-7). */
+export const newSecret = () => randomBytes(32).toString('base64url');
 
-/** Whether a key still works on `today`: for a year from the day it was made (ADR-0025 §2). */
-const works = (today: string) =>
-  sql<boolean>`${accessKeys.madeOn} + interval '1 year' > ${today}::date`;
+/** What is stored of one. */
+export const hashOf = (secret: string) => createHash('sha256').update(secret).digest('base64url');
 
-/** A key, as the security page lists it. */
+/**
+ * Whether a key still works: for a year from the day it was made (ADR-0025 §2). A connection with an
+ * assistant that didn't use its code in time doesn't (ADR-0053 §4).
+ */
+export const accessKeyWorks = (clock: SessionsContext['clock']) =>
+  sql<boolean>`(${accessKeys.madeOn} + interval '1 year' > ${utcDay(clock)}::date
+    and (${accessKeys.codeUntil} is null or ${accessKeys.codeUntil} > ${clock.now().toString()}::timestamptz))`;
+
+/** A key, or a connection with an assistant (ADR-0053 §1), as the security page lists it. */
 export interface AccessKey {
   id: string;
   name: string;
+  /** The assistant's id, for a connection. */
+  assistant: string | null;
   /** Whether it may mark tasks done and undo that, besides reading them. */
   mayMark: boolean;
   madeOn: Temporal.PlainDate;
@@ -51,6 +62,7 @@ const shown = ({ madeOn, ...key }: Omit<AccessKey, 'madeOn' | 'until'> & { madeO
 const listed = {
   id: accessKeys.id,
   name: accessKeys.name,
+  assistant: accessKeys.assistant,
   mayMark: accessKeys.mayMark,
   madeOn: accessKeys.madeOn,
 };
@@ -64,7 +76,7 @@ export async function accessKeysOf(
   const keys = await context.db
     .select(listed)
     .from(accessKeys)
-    .where(and(eq(accessKeys.accountId, accountId), works(utcDay(context.clock))))
+    .where(and(eq(accessKeys.accountId, accountId), accessKeyWorks(context.clock)))
     .orderBy(asc(accessKeys.madeOn), asc(accessKeys.name), asc(accessKeys.id));
   return keys.map(shown);
 }
@@ -89,36 +101,44 @@ type MakeAccessKeyResult =
   /** The account made too many in a short time (SEC-9). */
   | { ok: false; error: 'later' };
 
+export type NewAccessKeyContext = SessionsContext & { queue: JobQueue; counterKey: CounterKey };
+
+/** How many keys and connections an account can make: 3 in an hour and 12 a day (SEC-9). */
+export const newKeyAllowances = ({ counterKey }: NewAccessKeyContext, accountId: string) =>
+  [
+    { key: counterKey('access-keys:hour', accountId), max: 3, hours: 1 },
+    { key: counterKey('access-keys:day', accountId), max: 12, hours: 24 },
+  ].map(({ hours, ...limit }) => ({ ...limit, window: Temporal.Duration.from({ hours }) }));
+
 /**
  * Makes a key for one of the account's own tools, and e-mails its holder that one was made
  * (ADR-0025 §2). As with the address of a calendar, the session has to stand until the key is there,
  * and an account makes at most 3 in an hour and 12 a day.
  */
 export async function makeAccessKey(
-  context: SessionsContext & { queue: JobQueue; counterKey: CounterKey },
+  context: NewAccessKeyContext,
   session: Session,
   input: unknown,
 ): Promise<MakeAccessKeyResult> {
-  const { db, clock, queue, counterKey } = context;
+  const { db, clock, queue } = context;
   const { accountId } = session;
   const parsed = v.safeParse(newKey, input);
   if (!parsed.success) return { ok: false, error: 'invalid' };
   if (await isChildAnywhere(db, accountId)) return { ok: false, error: 'not-allowed' };
   if (await recoveryWait(context, accountId)) return { ok: false, error: 'recovery-wait' };
   if (!(await signedInRecently(context, session))) return { ok: false, error: 'not-recent' };
-  const secret = randomBytes(32).toString('base64url');
+  const secret = newSecret();
   const today = utcDay(clock);
-  const allowances = [
-    { key: counterKey('access-keys:hour', accountId), max: 3, hours: 1 },
-    { key: counterKey('access-keys:day', accountId), max: 12, hours: 24 },
-  ].map(({ hours, ...limit }) => ({ ...limit, window: Temporal.Duration.from({ hours }) }));
   const result = await whileSignedIn(context, session, async (tx, hold) => {
     // Whatever ends the keys, or the sessions, comes before or after; so does another key.
     await holdAccount(tx, accountId);
     await hold();
-    const has = await tx.$count(accessKeys, and(eq(accessKeys.accountId, accountId), works(today)));
+    const has = await tx.$count(
+      accessKeys,
+      and(eq(accessKeys.accountId, accountId), accessKeyWorks(clock)),
+    );
     if (has >= maxAccessKeys) return { ok: false, error: 'too-many' } as const;
-    if (!(await countAllowed(tx, allowances, clock.now()))) {
+    if (!(await countAllowed(tx, newKeyAllowances(context, accountId), clock.now()))) {
       return { ok: false, error: 'later' } as const;
     }
     await tx
@@ -160,7 +180,7 @@ export async function unseenAccessKeys(
       and(eq(accessKeysSeen.keyId, accessKeys.id), eq(accessKeysSeen.sessionId, id)),
     )
     .where(
-      and(eq(accessKeys.accountId, accountId), works(utcDay(clock)), isNull(accessKeysSeen.keyId)),
+      and(eq(accessKeys.accountId, accountId), accessKeyWorks(clock), isNull(accessKeysSeen.keyId)),
     )
     .orderBy(asc(accessKeys.madeOn), asc(accessKeys.name), asc(accessKeys.id));
   return keys.map(shown);
@@ -224,28 +244,36 @@ const bearer = /^Bearer ([\w-]{43})$/i;
 
 /**
  * Whose key is in a request's `Authorization` header (ADR-0025 §4). It counts the request. Using a key
- * isn't using the account.
+ * isn't using the account. With `connections`, a token of a connection with an assistant counts too,
+ * which only the MCP server takes (ADR-0053 §1).
  */
 export async function accessKeyHolder(
   { db, clock, counterKey }: SessionsContext & { counterKey: CounterKey },
   authorization: string | null,
+  { connections: orConnection = false } = {},
 ): Promise<AccessKeyResult> {
   const secret = bearer.exec(authorization ?? '')?.[1];
   if (!secret) return { ok: false, error: 'unknown' };
-  const [key] = await db
-    .select({
-      id: accessKeys.id,
-      accountId: accessKeys.accountId,
-      mayMark: accessKeys.mayMark,
-    })
+  const found = {
+    id: accessKeys.id,
+    accountId: accessKeys.accountId,
+    mayMark: accessKeys.mayMark,
+  };
+  const usable = and(accessKeyWorks(clock), not(accountSuspended(accessKeys.accountId)));
+  let [key] = await db
+    .select(found)
     .from(accessKeys)
-    .where(
-      and(
-        eq(accessKeys.secretHash, hashOf(secret)),
-        works(utcDay(clock)),
-        not(accountSuspended(accessKeys.accountId)),
-      ),
-    );
+    .where(and(eq(accessKeys.secretHash, hashOf(secret)), usable));
+  if (!key && orConnection) {
+    const now = new Date(clock.now().epochMilliseconds);
+    [key] = await db
+      .select(found)
+      .from(connections)
+      .innerJoin(accessKeys, eq(accessKeys.id, connections.keyId))
+      .where(
+        and(eq(connections.tokenHash, hashOf(secret)), gt(connections.tokenUntil, now), usable),
+      );
+  }
   // A child has none, whatever their other households (§3).
   if (!key || (await isChildAnywhere(db, key.accountId))) return { ok: false, error: 'unknown' };
   const allowance = {
@@ -258,11 +286,11 @@ export async function accessKeyHolder(
   return { ok: true, accountId: key.accountId, mayMark: key.mayMark };
 }
 
-/** Deletes the keys whose year is over, and returns how many (ADR-0025 §2). */
+/** Deletes the keys whose year is over, and connections whose code wasn't used in time (ADR-0053 §4), and returns how many (ADR-0025 §2). */
 export async function deleteExpiredAccessKeys({
   db,
   clock,
 }: SessionsContext & { db: Database }): Promise<number> {
-  const { rowCount } = await db.delete(accessKeys).where(not(works(utcDay(clock))));
+  const { rowCount } = await db.delete(accessKeys).where(not(accessKeyWorks(clock)));
   return rowCount ?? 0;
 }

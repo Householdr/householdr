@@ -953,6 +953,13 @@
       "when": 1798541339295,
       "tag": "0135_overview-later",
       "breakpoints": true
+    },
+    {
+      "idx": 136,
+      "version": "7",
+      "when": 1798596894645,
+      "tag": "0136_allow-assistants",
+      "breakpoints": true
     }
   ]
 }

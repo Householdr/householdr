@@ -26,6 +26,13 @@ export {
   type AccessKey,
   type KeyHolder,
 } from './access-keys';
+export { assistants, type Assistant } from './assistants';
+export {
+  assistantAnswer,
+  readAuthorizationRequest,
+  type AuthorizationRequest,
+} from './authorization-request';
+export { allowAssistant, giveTokens, tidyConnection, type TokenError } from './connections';
 export {
   calendarAddressOf,
   endCalendarAddress,

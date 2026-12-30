@@ -149,8 +149,12 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
   },
   'auth.access_keys': {
     in: 'name may_mark made_on',
-    out: 'id account_id secret_hash',
-    why: 'ids and a secret',
+    out: 'id account_id secret_hash assistant code_until',
+    why: 'ids and a secret; an assistant’s name is the name of its connection, which waits a minute for its code',
+  },
+  'auth.connections': {
+    out: 'key_id code_hash code_challenge token_hash token_until family_hash renewal_hash previous_hash renewed_at answer',
+    why: 'secrets of a connection, whose name and day are in the file as those of a key',
   },
   'auth.access_keys_seen': {
     out: 'key_id session_id',

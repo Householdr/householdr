@@ -133,6 +133,7 @@ describe('making a key (ADR-0025 §2)', () => {
       {
         id: keys[0]?.id,
         name: 'Kitchen screen',
+        assistant: null,
         mayMark: false,
         madeOn: Temporal.PlainDate.from('2026-10-08'),
         until: Temporal.PlainDate.from('2027-10-07'),

@@ -12,6 +12,7 @@ import {
   text,
   time,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
   type AnyPgColumn,
@@ -541,6 +542,7 @@ export type AccountEmailKind =
   | 'new-browser'
   | 'calendar-address-made'
   | 'access-key-made'
+  | 'assistant-connected'
   | 'account-inactive'
   | 'household-inactive'
   /** To a guardian, that a child's managed account isn't used and is deleted (ADR-0033). */
@@ -640,7 +642,7 @@ export const accountEmails = auth.table(
     ),
     check(
       'account_emails_kind',
-      sql`${t.kind} in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'email-change', 'email-changed', 'passkey-added', 'passkey-recovered', 'recovered-with-code', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed', 'account-unlinked', 'data-export-ready', 'device-approved', 'new-browser', 'calendar-address-made', 'access-key-made', 'account-inactive', 'household-inactive', 'child-device-approved', 'child-passkey-added', 'child-passkey-removed', 'child-new-browser', 'child-unlinked', 'child-removed', 'child-took-over', 'child-takes-over', 'child-take-over-ended', 'child-take-over-checking', 'child-take-over-goes-ahead', 'take-over-started', 'take-over-ended', 'take-over-checking', 'take-over-goes-ahead', 'took-over', 'child-inactive', 'guardians-asked', 'guardian-joined', 'guardian-left')`,
+      sql`${t.kind} in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'email-change', 'email-changed', 'passkey-added', 'passkey-recovered', 'recovered-with-code', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed', 'account-unlinked', 'data-export-ready', 'device-approved', 'new-browser', 'calendar-address-made', 'access-key-made', 'assistant-connected', 'account-inactive', 'household-inactive', 'child-device-approved', 'child-passkey-added', 'child-passkey-removed', 'child-new-browser', 'child-unlinked', 'child-removed', 'child-took-over', 'child-takes-over', 'child-take-over-ended', 'child-take-over-checking', 'child-take-over-goes-ahead', 'take-over-started', 'take-over-ended', 'take-over-checking', 'take-over-goes-ahead', 'took-over', 'child-inactive', 'guardians-asked', 'guardian-joined', 'guardian-left')`,
     ),
     // A sign-up's goes to an address, every other one to an account. A change of address is the
     // account's and holds the address it goes to: the new one to confirm, or the previous one to
@@ -848,15 +850,60 @@ export const accessKeys = auth.table(
     accountId: uuid()
       .notNull()
       .references(() => accounts.id, { onDelete: 'cascade' }),
-    secretHash: text().notNull().unique('access_keys_secret_hash'),
-    /** What its holder calls it. */
+    /** None for a connection, whose secrets are its own (`connections`). */
+    secretHash: text().unique('access_keys_secret_hash'),
+    /** What its holder calls it, or the assistant's name. */
     name: text().notNull(),
+    /** The assistant that a connection made with "Allow" is for (ADR-0053 §1); null for a key. */
+    assistant: text(),
+    /** Until when a connection waits for its code to be used, or it ends (§4); null once it was. */
+    codeUntil: timestamp({ withTimezone: true }),
     /** Whether it may mark tasks done and undo that, besides reading them. */
     mayMark: boolean().notNull(),
     /** The day it was made, in UTC. */
     madeOn: date().notNull(),
   },
-  (t) => [index('access_keys_account').on(t.accountId)],
+  (t) => [
+    index('access_keys_account').on(t.accountId),
+    // Each assistant has at most one connection to an account (ADR-0053 §1).
+    unique('access_keys_assistant').on(t.accountId, t.assistant),
+    check('access_keys_secret', sql`(${t.assistant} is null) = (${t.secretHash} is not null)`),
+    check('access_keys_code', sql`${t.assistant} is not null or ${t.codeUntil} is null`),
+  ],
+);
+
+/**
+ * The secrets of a connection with an assistant (ADR-0053 §4), which is an access key: only their
+ * hashes, but for the last answer, which is kept for 30 seconds.
+ */
+export const connections = auth.table(
+  'connections',
+  {
+    keyId: uuid()
+      .primaryKey()
+      .references(() => accessKeys.id, { onDelete: 'cascade' }),
+    /** The code that "Allow" gave. It stays, so using it again ends the connection. */
+    codeHash: text().notNull().unique('connections_code_hash'),
+    /** What the assistant proves it asked for that code with (PKCE); null once it did. */
+    codeChallenge: text(),
+    /** The token it works with now, and until when. */
+    tokenHash: text().unique('connections_token_hash'),
+    tokenUntil: timestamp({ withTimezone: true }),
+    /** What all renewal tokens of the connection start with, which finds an old one too. */
+    familyHash: text().unique('connections_family_hash'),
+    /** The renewal token that works, and the one before it. */
+    renewalHash: text(),
+    previousHash: text(),
+    renewedAt: timestamp({ withTimezone: true }),
+    /** The answer to the last renewal, encrypted with the token it was asked with. */
+    answer: text(),
+  },
+  (t) => [
+    check(
+      'connections_answer',
+      sql`${t.answer} is null or (${t.previousHash} is not null and ${t.renewedAt} is not null)`,
+    ),
+  ],
 );
 
 /** On which devices the notice that a key was made has been seen (ADR-0025 §2). */
