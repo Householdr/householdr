@@ -256,8 +256,9 @@ async function correct(
   const { householdId } = context;
   return inHousehold(context.db, householdId, async (tx): Promise<CorrectProfileResult> => {
     // Before the member's row, the order Start locks them in.
-    const { planning, actor } = await holdHousehold(tx, context);
-    const log = await changeLog(tx, context);
+    const held = await holdHousehold(tx, context);
+    const { planning, actor } = held;
+    const log = changeLog(tx, context, held);
     const row = await lockedProfile(tx, id);
     if (!row) return { ok: false, error: 'not-found' };
     const may = correctable(actor, row);

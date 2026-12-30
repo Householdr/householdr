@@ -17,6 +17,7 @@ import {
 } from '@householdr/domain';
 import { and, eq, gt, gte, inArray, isNotNull, or } from 'drizzle-orm';
 import * as v from 'valibot';
+import { holdHousehold } from '../households/actor';
 import type { HouseholdContext } from '../households/context';
 import { byShownName, isCurrentMember, type Named } from '../households/former-members';
 import { onlyMemberOf } from '../households/household-of-one';
@@ -215,14 +216,13 @@ export async function completeAhead(
 ): Promise<CompleteAheadResult> {
   const parsed = v.safeParse(aheadInput, input);
   if (!parsed.success) return { ok: false, error: 'invalid' };
-  const actor = context.member;
   const { task, date } = parsed.output;
-  const doerIds = [...new Set(parsed.output.doers ?? [actor.id])];
+  const doerIds = [...new Set(parsed.output.doers ?? [context.member.id])];
   const { householdId } = context;
   return inHousehold(context.db, householdId, async (tx): Promise<CompleteAheadResult> => {
     // As drafting and settling lock it, so that neither misses it, and of two at once the second
     // finds it done.
-    const planning = await planningOf(tx, { lock: true });
+    const { planning, actor } = await holdHousehold(tx, context);
     const doers = await membersOf(tx, doerIds);
     if (doers.length !== doerIds.length) return { ok: false, error: 'not-found' };
     if (!doers.every((member) => can(actor, { action: 'completion.log', member }))) {
@@ -243,7 +243,7 @@ export async function completeAhead(
     const occurrence = stored?.id ?? (await store(tx, householdId, time.occurrence));
     const result = await recordCompletion(
       tx,
-      context,
+      { householdId, actor },
       { planning, now, week },
       {
         occurrence: { id: occurrence, taskId: task, duration: time.task.duration },

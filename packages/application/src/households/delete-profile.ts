@@ -9,6 +9,7 @@ import {
 import { can, type Member } from '@householdr/domain';
 import { and, eq, ne, or, sql, type SQL } from 'drizzle-orm';
 import * as v from 'valibot';
+import { holdHousehold } from './actor';
 import {
   askOthers,
   isAskedOfProfile,
@@ -193,10 +194,11 @@ export async function askToDeleteProfile(
   if (!parsed.success) return { ok: false, error: 'not-found' };
   const { householdId, clock } = context;
   return inHousehold(context.db, householdId, async (tx): Promise<AskToDeleteResult> => {
+    const { actor } = await holdHousehold(tx, context);
     const row = await lockedDeletable(tx, parsed.output.member);
     // The operator decides about a former member's.
     if (!row || row.former) return { ok: false, error: 'not-found' };
-    if (!mayDelete(context.member, row)) return notAllowed(row);
+    if (!mayDelete(actor, row)) return notAllowed(row);
     const others = await othersWithASay(tx, { child: row.id, actor: context.member.id });
     if (others.length === 0) return { ok: false, error: 'alone' };
     if (!context.recentSignIn) return { ok: false, error: 'not-recent' };
@@ -224,12 +226,13 @@ export async function deleteProfile(
   if (!parsed.success) return { ok: false, error: 'not-found' };
   const { householdId } = context;
   return inHousehold(context.db, householdId, async (tx): Promise<DeleteProfileResult> => {
-    // Before the member's row, the order Start locks them in; it holds the planning lock too.
-    const log = await changeLog(tx, context);
-    const planning = await planningOf(tx, { lock: true });
+    // Before the member's row, the order Start locks them in.
+    const held = await holdHousehold(tx, context);
+    const { planning, actor } = held;
+    const log = changeLog(tx, context, held);
     const row = await lockedDeletable(tx, parsed.output.member);
     if (!row) return { ok: false, error: 'not-found' };
-    if (!mayDelete(context.member, row)) {
+    if (!mayDelete(actor, row)) {
       return notAllowed(row);
     }
     if (context.request !== undefined) {

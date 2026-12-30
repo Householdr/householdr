@@ -10,6 +10,16 @@ import tseslint from 'typescript-eslint';
 
 const domainIsPure = 'The domain package does no I/O: pass time, randomness and data in (CODE-5).';
 
+/** A use case that changes something: it writes, or holds the household to. */
+const changing =
+  ":function:has(CallExpression[callee.object.name='tx'][callee.property.name=/^(insert|update|delete)$/], CallExpression[callee.name='holdHousehold'], CallExpression[callee.name='planningOf'][arguments.length=2])";
+
+/** Who acts as the guard found them, given to a check or by another name. `self` acts on themself. */
+const asFound = [
+  "CallExpression > MemberExpression.arguments[object.name='context'][property.name='member']",
+  "VariableDeclarator:not([id.name='self']) > MemberExpression.init[object.name='context'][property.name='member']",
+];
+
 /**
  * Which layer may import which (CODE-4, ADR-0008 §3, ADR-0023 §2). Exported for its test.
  */
@@ -78,6 +88,11 @@ export const boundaries = defineConfig(
           message:
             'Select the id first: Drizzle makes the whole object null when its first column is null, as if nothing was joined.',
         },
+        ...asFound.map((selector) => ({
+          selector: `${changing} ${selector}`,
+          message:
+            'Take `actor` from `holdHousehold`: `context.member` is who acted when the request came in (ADR-0017 §2).',
+        })),
       ],
     },
   },

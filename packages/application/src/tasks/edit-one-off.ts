@@ -2,8 +2,8 @@ import { atVersion, inHousehold, nextVersion, tasks } from '@householdr/db';
 import { can, householdDate } from '@householdr/domain';
 import { and, eq } from 'drizzle-orm';
 import * as v from 'valibot';
+import { holdHousehold } from '../households/actor';
 import type { HouseholdContext } from '../households/membership';
-import { planningOf } from '../plans/planning';
 import { oneOffInput, refusedOneOffFields, type OneOffField } from './one-off-fields';
 import { replanOneOff, type PlacedOneOff } from './place-one-off';
 import { readOneOff, type EditableOneOff } from './stored-one-off';
@@ -46,7 +46,7 @@ export async function editOneOff(
   const { taskId } = target.output;
   return inHousehold(context.db, context.householdId, async (tx): Promise<EditOneOffResult> => {
     // Locked, as drafting locks it, so a draft being made meanwhile sees its new days.
-    const planning = await planningOf(tx, { lock: true });
+    const { planning, actor } = await holdHousehold(tx, context);
     const conflict = async (): Promise<EditOneOffResult> => {
       const now = await readOneOff(tx, taskId);
       return now
@@ -56,7 +56,7 @@ export async function editOneOff(
     const found = await readOneOff(tx, taskId);
     if (!found) return { ok: false, error: 'not-found' };
     const { oneOff: current, addedBy, done, closed } = found;
-    if (!can(context.member, { action: 'oneOff.edit', addedBy, done })) {
+    if (!can(actor, { action: 'oneOff.edit', addedBy, done })) {
       return { ok: false, error: 'not-allowed' };
     }
     if (closed) return { ok: false, error: 'closed' };

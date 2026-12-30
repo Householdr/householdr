@@ -2,10 +2,10 @@ import { assignments, inHousehold, occurrences, plans, scheduleDate, tasks } fro
 import { can } from '@householdr/domain';
 import { and, eq } from 'drizzle-orm';
 import * as v from 'valibot';
+import { holdHousehold } from '../households/actor';
 import type { HouseholdContext } from '../households/context';
 import type { Named } from '../households/former-members';
 import { onlyMemberOf } from '../households/household-of-one';
-import { planningOf } from '../plans/planning';
 import { membersOf, thisPlanWeek } from './completion-week';
 import { alreadyDone, recordCompletion } from './record-completion';
 
@@ -70,12 +70,11 @@ export async function completeOccurrence(
 ): Promise<CompleteOccurrenceResult> {
   const parsed = v.safeParse(completeInput, input);
   if (!parsed.success) return { ok: false, error: 'invalid' };
-  const actor = context.member;
-  const doerIds = [...new Set(parsed.output.doers ?? [actor.id])];
+  const doerIds = [...new Set(parsed.output.doers ?? [context.member.id])];
   const { householdId } = context;
   return inHousehold(context.db, householdId, async (tx): Promise<CompleteOccurrenceResult> => {
     // As settling locks it, so that a week never settles without what is being done in it.
-    const planning = await planningOf(tx, { lock: true });
+    const { planning, actor } = await holdHousehold(tx, context);
     const doers = await membersOf(tx, doerIds);
     if (doers.length !== doerIds.length) return { ok: false, error: 'not-found' };
     if (!doers.every((member) => can(actor, { action: 'completion.log', member }))) {
@@ -121,7 +120,7 @@ export async function completeOccurrence(
     const { taskId, duration } = occurrence;
     return recordCompletion(
       tx,
-      context,
+      { householdId, actor },
       { planning, now, week },
       {
         occurrence: { id: parsed.output.occurrence, taskId, duration },

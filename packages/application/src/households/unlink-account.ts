@@ -137,12 +137,16 @@ export async function unlinkAccount(
 ): Promise<UnlinkAccountResult> {
   return inHousehold(context.db, context.householdId, async (tx): Promise<UnlinkAccountResult> => {
     // The household before the member's row, the order Start locks them in.
-    const { actor } = await holdHousehold(tx, context);
+    const { planning, actor } = await holdHousehold(tx, context);
     const found = await unlinkable(tx, actor, input);
     if (!found.ok) return found;
     if (!context.recentSignIn) return { ok: false, error: 'not-recent' };
     const { id: memberId, accountId } = found.member;
-    await endAccountLink(tx, context, { memberId, accountId, by: context.member.id });
+    await endAccountLink(
+      tx,
+      { ...context, planning },
+      { memberId, accountId, by: context.member.id },
+    );
     return { ok: true };
   });
 }
