@@ -15,8 +15,9 @@
     balance: the household's own total of what got done shows it too, without saying whose (§1)
   - in [ADR-0012](0012-privacy-and-data-protection.md) §1, that usage figures come only from product
     events (§3); and in §2, for what §3 counts, the purpose and legal basis of household, membership
-    and chore records (§5); and in §3, that production data is opened only for a problem a member
-    reported or a security incident, for the command of §3 only (§5)
+    and chore records (§5)
+  - in [ADR-0039](0039-what-our-policies-promise.md) §3, when the operator opens production data, for
+    the command of §3 only (§5)
   - in [ADR-0015](0015-feature-flags-and-experiments.md) §8, what "Help improve Householdr" switches
     off: the figures of §3 too (§5)
 
@@ -39,8 +40,9 @@ off your own part, and theirs is left.
 
 ### 1. For a household: where the time goes
 
-A page **Insights** shows how much housework was **planned**, and how much of it **got done**, in hours
-and minutes. It covers the last 12 finished weeks that had a published plan:
+A page **Insights**, reached from the household's page, shows how much housework was **planned**, and
+how much of it **got done**, in hours and minutes. It covers the last 12 finished weeks that had a
+published plan:
 
 - **an average week**, at the top: planned and done;
 - **week by week**, the same for each of those weeks, closed until someone opens it;
@@ -50,10 +52,16 @@ and minutes. It covers the last 12 finished weeks that had a published plan:
 Planned and done share **one bar with two lines in it**, one above the other and on the same scale, so
 that their lengths compare. Each line has its name and its time in words.
 
-**Done** is the part of the planned work that was marked as done, in its week or later. So it is never
-more than what was planned. Work done in a later week counts in the week it was planned for, whose
-total can still grow. Extra work wasn't planned, so it isn't in it, and the page says so. A week that
-isn't over yet isn't shown.
+**Done** is the part of the planned work that is done, so it is never more than what was planned:
+
+- Work done in a later week counts in the week it was planned for, whose total can still grow.
+- What a head still has to approve ([ADR-0006](0006-plan-lifecycle-and-completion.md) §4) counts as not
+  done until then.
+- Extra work wasn't planned, so it isn't in it. The page says so. Nor is work that nobody had in the
+  plan, or that someone did before the plan with it was made: those are neither planned nor done here.
+- What was still open when its task was removed stays planned, and not done.
+
+A week that isn't over yet isn't shown.
 
 It adds up the minutes set for each task that the published plans gave to someone. It uses the minutes
 as they are set now, so changing a task's minutes changes earlier weeks too. The page says so. One-off
@@ -83,16 +91,21 @@ So the page is about the **household as a whole**: it names nobody, and never sa
 
 In a household of two, someone can still work out the other's part: whoever did all of theirs knows that
 the rest is the other's. The plan showed them that in the week itself, as every member sees who has which
-task and whether it is done, and each balance shows it afterwards. We accept that, because a household
-wants to see whether its plan works. For the same reason, the page gives no judgement: no percentage, no
-colour for a good or a bad week, and no goal.
+task and whether it is done. A balance afterwards says who did more or less than their portion, but not
+this. So for up to 12 weeks, this page tells the two **more than the rest of the app does**: how many
+hours the other left undone, week by week.
+
+We choose that knowingly, though the app otherwise never adds to what members see of each other
+(SEC-14). A household wants to see whether its plan works, and every member may already see everyone's
+completions and history (ADR-0012 §3). To keep it from becoming a reproach, the page gives no judgement:
+no percentage, no colour for a good or a bad week, and no goal.
 
 The plan page shows only this week and the next, so this page starts with the week the reader joined
 in: when their profile was added, which can be before they had an account and could open those plans.
 Whoever joined after some of its weeks reads that it shows the weeks since they joined.
 
-A task that counts from when it was last done comes back later when it waits, and work done ahead of its
-plan isn't planned any more. So it is planned a little less.
+A task that counts from when it was last done comes back later when it waits, so it is planned a
+little less.
 
 ### 3. For the operator: figures over all households
 
@@ -182,10 +195,10 @@ is stored.
 - **Purpose and basis.** Household, membership and chore records are also used to make these figures, on
   the basis of **legitimate interest** (f): knowing whether the app works, with only shares and middle
   figures over at least 10 households, and an opt-out. For everything else, their basis stays as it is.
-- **Reading for a report isn't opening data.** ADR-0012 §3 keeps opening production data for a reported
-  problem or a security incident. This command reads every household that counts, for another purpose,
-  and shows nobody a household. The worker's log says that a report was made and for which month, and
-  nothing else.
+- **Reading for a report isn't opening data.** ADR-0039 §3 keeps opening production data for a reported
+  problem, a security incident, a request about someone's data, or misuse. This command reads every
+  household that counts, for another purpose, and shows nobody a household. The worker's log says that a
+  report was made and for which month, and nothing else.
 - The day a household was last opened is **not** used: it is kept only for deleting inactive ones
   (ADR-0012 §2).
 - The **privacy policy** says all this, and members are told in *What's new*

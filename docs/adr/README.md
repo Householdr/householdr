@@ -40,7 +40,7 @@
 | [0036](0036-a-household-of-one.md) | A household of one | Accepted, superseded in part by 0049 |
 | [0037](0037-a-weaker-way-in-never-opens-a-stronger-one.md) | A weaker way in never opens what a stronger one guards | Accepted |
 | [0038](0038-tasks-that-come-several-times-a-week.md) | Tasks that come several times a week belong to their days | Accepted |
-| [0039](0039-what-our-policies-promise.md) | What our policies promise, the product does | Accepted, superseded in part by 0036 |
+| [0039](0039-what-our-policies-promise.md) | What our policies promise, the product does | Accepted, superseded in part by 0036 and 0052 |
 | [0040](0040-fair-over-many-weeks.md) | The division stays fair over many weeks | Accepted |
 | [0041](0041-your-own-tasks-in-your-calendar.md) | Your own tasks in your calendar | Accepted |
 | [0042](0042-dates-from-a-calendar-file.md) | A task's dates from a calendar file | Accepted |
