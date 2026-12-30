@@ -36,7 +36,7 @@ const assistantSite = async (context: BrowserContext) => {
     const request = route.request();
     const { searchParams } = new URL(request.url());
     visits.push({ answer: Object.fromEntries(searchParams), referrer: request.headers().referer });
-    await route.fulfill({ contentType: 'text/html', body: '<h1>The assistant</h1>' });
+    await route.fulfill({ contentType: 'text/html', body: '<html data-hydrated><h1>The assistant</h1></html>' });
   });
   return visits;
 };
@@ -96,7 +96,7 @@ for (const javaScriptEnabled of [true, false]) {
       await box.check();
       await page.getByLabel('Your current password').fill('not this one');
       await page.getByRole('button', { name: 'Allow', exact: true }).click();
-      await expect(page.getByRole('alert')).toContainText('ChatGPT isn’t connected');
+      await expect(page.getByRole('region', { name: 'ChatGPT isn’t connected' })).toBeVisible();
       await expect(box).toBeChecked();
       expect(visits).toEqual([]);
       if (javaScriptEnabled) await expectAccessible(page, 'refused');
@@ -121,7 +121,7 @@ for (const javaScriptEnabled of [true, false]) {
 
     test('someone doesn’t allow it, and it gets nothing', async ({ page, context, account }) => {
       const visits = await assistantSite(context);
-      await signIn(page, account);
+      await signIn(page, account, '/');
       await page.goto(asking());
       await page.getByRole('link', { name: 'Don’t allow' }).click();
       await arrived(page);
@@ -137,7 +137,7 @@ for (const javaScriptEnabled of [true, false]) {
     }) => {
       const otherAccount = { ...account, email: `other-${account.email}` };
       await accounts.add(otherAccount);
-      await signIn(page, account);
+      await signIn(page, account, '/');
       await page.goto(asking());
       await page.getByRole('button', { name: 'Use another account' }).click();
       await expect(page).toHaveURL('/sign-in?next=allow');
@@ -154,7 +154,7 @@ test('someone allows it with a passkey and the keyboard only', async ({
   account,
 }) => {
   const visits = await assistantSite(context);
-  await signIn(page, account);
+  await signIn(page, account, '/');
   await withAuthenticator(page);
   await addPasskeyOnPage(page, account.password);
   await page.goto(asking());
