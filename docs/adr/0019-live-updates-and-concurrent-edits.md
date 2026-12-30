@@ -1,6 +1,8 @@
 # ADR-0019: Live updates and concurrent edits
 
-- **Status:** Accepted
+- **Status:** Accepted; that viewing the plan offline isn't part of it, and that nothing of a completion
+  is stored on the device (§7), are superseded by
+  [ADR-0050](0050-your-own-tasks-without-a-connection.md) for a device with a copy
 - **Date:** 2026-10-04
 - **Deciders:** Jens
 - **Related:** [ADR-0006](0006-plan-lifecycle-and-completion.md) (plans, completions, swaps),

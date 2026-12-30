@@ -5,7 +5,8 @@
   short-lived (§4), for the address of a member's calendar, is superseded by
   [ADR-0041](0041-your-own-tasks-in-your-calendar.md); that endpoints accept only same-origin requests
   (§4), for the public API and the MCP server, is superseded by
-  [ADR-0025](0025-public-api-and-connected-apps.md)
+  [ADR-0025](0025-public-api-and-connected-apps.md); the origin check and `form-action` (§4), for one
+  address each, are superseded by [ADR-0053](0053-connect-an-assistant-with-allow.md) §5
 - **Date:** 2026-10-04
 - **Deciders:** Jens
 - **Related:** [ADR-0008](0008-tech-stack.md) §9 (row-level security),
