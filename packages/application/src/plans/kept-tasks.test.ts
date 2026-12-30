@@ -83,7 +83,7 @@ describe('keptTasks (ADR-0050 §2)', () => {
     expect(copy).toMatchObject({ id: h.householdId, tasks: [{ occurrence: h.dust, done: false }] });
     expect(copy?.tasks).toHaveLength(1);
     // Monday 19 October starts in Brussels.
-    expect(copy?.ends.toString()).toBe('2026-10-18T22:00:00Z');
+    expect(copy?.ends?.toString()).toBe('2026-10-18T22:00:00Z');
     // Nothing of anyone else is anywhere in it.
     const text = JSON.stringify(copy);
     for (const other of ['Vacuum', 'Robin', h.robin, h.alex]) expect(text).not.toContain(other);

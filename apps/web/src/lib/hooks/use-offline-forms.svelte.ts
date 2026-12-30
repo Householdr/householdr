@@ -19,6 +19,10 @@ export function showStopped({ by }: Stopped): Attachment<HTMLElement> {
   };
 }
 
+/** Brings what became of ticks sent after a while without a connection in view, or keeps what has the focus clear of it (UI-7). */
+export const showSaid = (said: HTMLElement) =>
+  showStopped({ by: document.activeElement ?? said })(said);
+
 /**
  * Stops every POST form from being sent without a connection, which would take its page away with
  * what was entered on it (ADR-0019 §7). One that is sent whatever the browser thinks of the

@@ -1,11 +1,6 @@
 import { afterNavigate } from '$app/navigation';
 import { page } from '$app/state';
 import type KeptTasksSaid from '#lib/components/KeptTasksSaid.svelte';
-import { showStopped } from '#lib/hooks/use-offline-forms.svelte.js';
-
-/** Brings what became of the ticks in view, or keeps what has the focus clear of it (UI-7). */
-export const showSaid = (said: HTMLElement) =>
-  showStopped({ by: document.activeElement ?? said })(said);
 
 /** Whether this browser has anything stored for the app, which it only has for this. */
 function anythingStored() {

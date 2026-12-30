@@ -657,7 +657,7 @@ test.describe('without JavaScript', () => {
     page,
     account,
   }) => {
-    await signIn(page, account, '/account');
+    await signIn(page, account, '/');
     await page.goto('/account');
     await page.locator('summary').filter({ hasText: setting }).click();
     await expect(page.getByText('Keeping your tasks needs JavaScript')).toBeVisible();
