@@ -61,8 +61,10 @@ So most people will type or copy a list, and a reader for each app would help fe
 - **Cells that were copied** have tabs, which always separate. Without a header, the first column is the
   name. How often and the minutes are the columns in which the most can be read so, and what can't be read
   there is shown as in §3.
-- Without a header, amounts don't count as minutes when all of them are 6 hours or more: "19u" is then a
-  time of day.
+- Without a header, an amount of 6 hours or more after a semicolon or comma stays in the name, and a column
+  of copied cells with only such amounts isn't the minutes: "19u" is as likely a time of day.
+- A bare number after a comma counts as minutes. So "Feed the cat, 5" is read as meant, but "Buy eggs, 12"
+  becomes "Buy eggs", 12 minutes. The row shows it, to be put right there or in the list.
 - A line with more in it than the header has columns can't be added until it is put right in the list,
   such as "Windows,1,5 uur" under "task,time": what it says has moved to another column.
 - Columns we don't use are left out, and the page says which. That includes any after the first 50. One can be who does it: the app divides

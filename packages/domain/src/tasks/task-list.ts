@@ -223,11 +223,11 @@ function headed(cells: readonly string[]): Places | undefined {
   return other < 0 ? undefined : { ...places, name: other };
 }
 
-/** From how many minutes amounts are taken for times of day, such as "19u", when none is less. */
-const timesOfDay = 6 * 60;
-/** Whether `cells` have an amount that is less, so that those they have are how long tasks take. */
-const saysHowLong = (cells: readonly string[]) =>
-  cells.some((cell) => (minutesOf(cell) ?? timesOfDay) < timesOfDay);
+/**
+ * Whether `cell` says how long a task takes without a heading that says so. From 6 hours it is as likely a
+ * time of day, such as "19u".
+ */
+const saysHowLong = (cell: string) => (minutesOf(cell) ?? 6 * 60) < 6 * 60;
 
 /**
  * The columns of copied cells without a header: the name first, and as how often and as minutes the
@@ -240,7 +240,7 @@ function guessed(rows: readonly string[][]): Places {
   for (let i = 1; i < Math.min(width, mostColumns); i++) {
     const cells = rows.map((row) => plain(row[i] ?? ''));
     const repeat = cells.filter((cell) => repeatOf(cell) !== undefined).length;
-    const minutes = saysHowLong(cells)
+    const minutes = cells.some(saysHowLong)
       ? cells.filter((cell) => minutesOf(cell) !== undefined).length
       : 0;
     const column = minutes > repeat ? 'minutes' : 'repeat';
@@ -276,18 +276,16 @@ function tableOf(rows: string[][]): Table {
 function partsTable(text: string): Table | undefined {
   const lines = partsOf(text);
   if (tooMany(lines)) return undefined;
-  /** What the part says, without the mark in front of it. */
-  const said = (part: string) => plain(part.slice(1));
-  const inMinutes = saysHowLong(lines.flatMap((parts) => parts.slice(1, mostColumns).map(said)));
   const rows = lines.map(([first = '', ...parts]) => {
     let repeat = '';
     let minutes = '';
     const name = parts.filter((part, i) => {
-      const cell = said(part);
+      // What it says, without the mark in front of it.
+      const cell = plain(part.slice(1));
       if (cell === '') return false;
       if (i >= mostColumns - 1) return true;
       if (repeat === '' && repeatOf(cell) !== undefined) repeat = cell;
-      else if (inMinutes && minutes === '' && minutesOf(cell) !== undefined) minutes = cell;
+      else if (minutes === '' && saysHowLong(cell)) minutes = cell;
       else return true;
       return false;
     });
