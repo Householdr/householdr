@@ -86,7 +86,7 @@ describe('moveAssignment (ADR-0006 §2–§3)', () => {
       expect(await moveAssignment(h.head, { assignment, version, member })).toEqual({ ok: true });
     };
     // Robin has it, whoever it was drafted for.
-    await move(h.robin);
+    if ((await vacuuming(h)).member !== 'Robin') await move(h.robin);
     await publishPlan(h.scheduler, { week });
     h.clock.advance({ hours: 4 * 24 });
     await move(h.alex);

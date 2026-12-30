@@ -181,17 +181,27 @@ const giveTo = (h: PlannedHousehold, task: string, day: string, member: string) 
     await tx.update(assignments).set({ memberId: member }).where(eq(assignments.id, row.id));
   });
 
-/** Robin, the head, gives `task`'s only occurrence to `member`, who is told unless they are Robin. */
+/**
+ * Robin, the head, gives `task`'s only occurrence to `member`, who is told unless they are Robin.
+ * Nothing if they have it already.
+ */
 const move = async (h: PlannedHousehold, task: string, member: string) => {
   const [row] = await h.inIt((tx) =>
     tx
-      .select({ assignment: assignments.id, version: assignments.version })
+      .select({
+        assignment: assignments.id,
+        version: assignments.version,
+        holder: assignments.memberId,
+      })
       .from(assignments)
       .innerJoin(occurrences, eq(occurrences.id, assignments.occurrenceId))
       .innerJoin(tasks, eq(tasks.id, occurrences.taskId))
       .where(eq(tasks.name, task)),
   );
-  expect(await moveAssignment(h.head, { ...row, member })).toEqual({ ok: true });
+  if (!row) throw new Error(`No ${task}`);
+  const { holder, ...seen } = row;
+  if (holder === member) return;
+  expect(await moveAssignment(h.head, { ...seen, member })).toEqual({ ok: true });
 };
 
 /** Robin says Monday's cooking is done. */
