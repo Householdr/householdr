@@ -35,7 +35,7 @@
     email: string;
     profile: string;
     languages: readonly string[];
-    /** The one it starts with: the household's (ADR-0016 §2). */
+    /** The one it starts with: the one they chose, or the household's (ADR-0016 §2). */
     language: string;
     terms: string | null;
     privacy: string | null;
