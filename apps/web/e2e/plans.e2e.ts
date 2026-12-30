@@ -385,6 +385,60 @@ test('a task from an earlier week can be done any day of the week it is in (ADR-
   await expectAccessible(page, 'any day');
 });
 
+test('a task whose time is over keeps its time in sight, at 320 px too (ADR-0049 §8)', async ({
+  page,
+  context,
+  accounts,
+  account,
+}) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  // The set times end today, so the day has to have some left.
+  await accounts.moveToDaytime(id);
+  // Someone to divide with, so that the task opens for its reason.
+  await accounts.addProfile(id, 'Kim', { share: 0 });
+  const window = { from: '00:00', to: '23:59' };
+  await accounts.addTask(id, { name: 'Bins', duration: 5, frequency: 'weekly', window });
+  await accounts.publishThisWeek(id);
+  await accounts.letTimesPass(id, 'Bins');
+  await signIn(page, account, `/households/${id}`);
+  const stream = page.waitForResponse((response) => response.url().endsWith('/live'));
+  await openPlan(page, id);
+  await stream;
+  const own = page.getByRole('region', { name: 'Robin (you)' });
+  const bins = own.getByRole('listitem').filter({ hasText: 'Bins' });
+  // On the line in sight, not only in the opened row.
+  const time = bins.locator('summary').getByText(/^From .+ until .+/);
+  const over = bins.getByText('Its time is over.');
+  await expect(time).toBeVisible();
+  await expect(over).toBeVisible();
+  for (const part of [time, over]) {
+    const place = await part.boundingBox();
+    expect((place?.x ?? 0) + (place?.width ?? 321)).toBeLessThanOrEqual(320);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  await expectAccessible(page, 'a task whose time is over, at 320 px');
+
+  // Marked done elsewhere, it stays as high as it was (UI-12).
+  const height = () => bins.evaluate((row) => row.getBoundingClientRect().height);
+  const before = await height();
+  const elsewhere = await context.newPage();
+  await elsewhere.goto(`/households/${id}/plan`);
+  const box = elsewhere.getByRole('checkbox', { name: /^Done: Bins, / });
+  await box.click();
+  await expect(bins).toContainText('Done today');
+  await expect(over).toHaveCount(0);
+  expect(await height()).toBe(before);
+
+  // Nor does it say so once it is open again with more time, which keeps its room too.
+  await accounts.letTimesPass(id, 'Bins', 24 * 60 - 1);
+  await box.click();
+  await expect(bins).not.toContainText('Done today');
+  await expect(time).toBeVisible();
+  await expect(bins.locator('[data-text="Its time is over."]')).toBeHidden();
+  expect(await height()).toBe(before);
+});
+
 test.describe('when each task is for', () => {
   const eachWay = [
     { how: 'with JavaScript', javaScriptEnabled: true },
@@ -400,6 +454,8 @@ test.describe('when each task is for', () => {
         account,
       }) => {
         const id = await accounts.addHousehold(account.email, 'Ash Lane');
+        // The set times end today, so the day has to have some left.
+        const timeZone = await accounts.moveToDaytime(id);
         await accounts.addTask(id, { name: 'Vacuum', duration: 30, frequency: 'weekly' });
         await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'daily' });
         const window = { from: '00:00', to: '23:59' };
@@ -415,13 +471,16 @@ test.describe('when each task is for', () => {
         await expect(bins).toContainText(/From .+ until .+/);
         await expect(bins).toContainText('Its time is over.');
         await expect(week.getByText('Its time is over.')).toHaveCount(1);
-        // The group says which day it is, and what can wait has its last day.
-        await expect(tasks.nth(1)).not.toContainText(/day/);
-        const isSunday = Temporal.Now.plainDateISO('Europe/Brussels').dayOfWeek === 7;
-        await expect(tasks.nth(2)).toContainText(isSunday ? 'By the end of today' : 'By Sunday');
+        const isSunday = Temporal.Now.plainDateISO(timeZone).dayOfWeek === 7;
+        const [dishes, vacuum] = [tasks.nth(1), tasks.nth(2)];
+        // The group says which day it is, and what can wait has its last day. A plan made on Sunday has
+        // the dishes once, so for any day that is left.
+        if (isSunday) await expect(dishes).toContainText('By the end of today');
+        else await expect(dishes).not.toContainText(/day/);
+        await expect(vacuum).toContainText(isSunday ? 'By the end of today' : 'By Sunday');
         // One serving of dishes for each day that is left.
         const later = week.getByRole('list', { name: 'Later this week' });
-        const left = 7 - Temporal.Now.plainDateISO('Europe/Brussels').dayOfWeek;
+        const left = 7 - Temporal.Now.plainDateISO(timeZone).dayOfWeek;
         await expect(later.getByRole('listitem')).toHaveCount(left);
         if (javaScriptEnabled) await expectAccessible(page, 'when each task is for');
 

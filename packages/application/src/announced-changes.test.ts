@@ -1,10 +1,11 @@
-import { assignments, plans, type Database } from '@householdr/db';
+import { assignments, members, plans, type Database } from '@householdr/db';
 import { announcements, idleQueue, testDatabase } from '@householdr/db/testing';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { addAbsence } from './availability/absences';
 import { reportUnavailable } from './availability/unavailability';
 import { answerComparison } from './burdens/answer-comparison';
+import { approveCompletion, setApproval } from './completions/approval';
 import { completeOccurrence } from './completions/complete-occurrence';
 import { undoCompletion } from './completions/undo-completion';
 import type { HouseholdContext } from './households/context';
@@ -105,6 +106,43 @@ describe('what open pages hear of (ADR-0019 §1)', () => {
     expect(await announced(() => undoCompletion(h.head, { completion }))).toEqual([
       { household: h.householdId, type: 'completion', by: h.robin },
     ]);
+  });
+
+  it('what waited approved: by a head, by marking it done again, or by turning approval off', async () => {
+    const h = await household();
+    await h.inIt((tx) =>
+      tx
+        .update(members)
+        .set({ role: 'child', birthDate: '2016-03-01' })
+        .where(eq(members.id, h.alex)),
+    );
+    const child: HouseholdContext = { ...h.adult, member: { ...h.adult.member, role: 'child' } };
+    const set = (on: boolean) => announced(() => setApproval(h.head, { member: h.alex, on }));
+    const [first, second, third] = await assigned(h);
+    const wait = async (occurrence?: string) => {
+      const result = await completeOccurrence(child, { occurrence });
+      if (!result.ok) throw new Error(`Not done: ${result.error}`);
+      return result.completionId;
+    };
+    const heard = [{ household: h.householdId, type: 'completion', by: h.robin }];
+
+    // Turned on, or off again with nothing waiting, no task changed.
+    expect(await set(true)).toEqual([]);
+    expect(await set(false)).toEqual([]);
+    await set(true);
+
+    const completion = await wait(first?.occurrence);
+    const approve = () => announced(() => approveCompletion(h.head, { completion }));
+    expect(await approve()).toEqual(heard);
+    // Approved already, so nothing changes.
+    expect(await approve()).toEqual([]);
+
+    await wait(second?.occurrence);
+    const again = { occurrence: second?.occurrence, doers: [h.alex] };
+    expect(await announced(() => completeOccurrence(h.head, again))).toEqual(heard);
+
+    await wait(third?.occurrence);
+    expect(await set(false)).toEqual(heard);
   });
 
   it('a draft made by the scheduler, then published by it, by nobody', async () => {

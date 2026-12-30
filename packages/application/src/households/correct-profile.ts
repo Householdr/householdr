@@ -24,6 +24,7 @@ import { notifyGuardianshipEnded } from '../notifications/notify';
 import { planningOf } from '../plans/planning';
 import { basisOf, seen, shareColumns, type ShareRow } from '../shares/member-share';
 import { keepDefaultShare } from '../shares/share-changes';
+import { holdHousehold } from './actor';
 import { changeLog } from './change-log';
 import type { HouseholdContext } from './context';
 import { mayDelete } from './delete-profile';
@@ -255,10 +256,11 @@ async function correct(
   const { householdId } = context;
   return inHousehold(context.db, householdId, async (tx): Promise<CorrectProfileResult> => {
     // Before the member's row, the order Start locks them in.
+    const { planning, actor } = await holdHousehold(tx, context);
     const log = await changeLog(tx, context);
     const row = await lockedProfile(tx, id);
     if (!row) return { ok: false, error: 'not-found' };
-    const may = correctable(context.member, row);
+    const may = correctable(actor, row);
     if (!may.name) return { ok: false, error: 'not-allowed' };
     const { request } = context;
     if (request === undefined) {
@@ -269,7 +271,6 @@ async function correct(
       }
     }
 
-    const planning = await planningOf(tx);
     const now = context.clock.now();
     const sent = {
       ...input,

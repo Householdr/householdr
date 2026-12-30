@@ -19,6 +19,7 @@ import { tellGuardian } from '../accounts/account-email';
 import { planningOf } from '../plans/planning';
 import type { Clock } from '../ports';
 import { endAccountLink } from './account-link';
+import { holdHousehold } from './actor';
 import { consentAgeColumns, hasConsentAge } from './consent-age';
 import type { HouseholdContext } from './context';
 import { isCurrentMember } from './former-members';
@@ -103,13 +104,12 @@ export async function invite(
   context: HouseholdContext & InvitingContext,
   input: unknown,
 ): Promise<InviteResult> {
-  if (!can(context.member, { action: 'household.invite' })) {
-    return { ok: false, error: 'not-allowed' };
-  }
   const parsed = v.safeParse(whom, input);
-  if (!parsed.success) return { ok: false, error: 'not-found' };
-  const memberId = parsed.output.member;
   return inHousehold(context.db, context.householdId, async (tx) => {
+    const { actor } = await holdHousehold(tx, context);
+    if (!can(actor, { action: 'household.invite' })) return { ok: false, error: 'not-allowed' };
+    if (!parsed.success) return { ok: false, error: 'not-found' };
+    const memberId = parsed.output.member;
     const [invitable] = await tx
       .select({ accountId: members.accountId, role: members.role, ...consentAgeColumns })
       .from(members)
