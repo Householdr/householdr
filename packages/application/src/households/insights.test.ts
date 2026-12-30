@@ -155,7 +155,10 @@ describe('householdInsights (ADR-0052)', () => {
     expect((await insights(h)).weeks).toEqual([['2026-10-12', 215, 5]]);
   });
 
-  it('counts what a child did as done once a head approved it (ADR-0006 §4)', async () => {
+  it.each([
+    ['a child did', (h: PlannedHousehold) => [h.alex]],
+    ['a child and an adult did together', (h: PlannedHousehold) => [h.alex, h.robin]],
+  ])('counts what %s as done once a head approved it (ADR-0006 §4)', async (_, by) => {
     const h = await plannedHousehold(db);
     await h.task('Bins', 5, 'weekly', weekAfter(0), 'lapse');
     await publish(h, weekAfter(0));
@@ -168,7 +171,7 @@ describe('householdInsights (ADR-0052)', () => {
     );
     const [bins] = (await h.plan(weekAfter(0)))?.rows ?? [];
     const child = { ...h.adult, member: { ...h.adult.member, role: 'child' as const } };
-    const done = await completeOccurrence(child, { occurrence: bins?.occurrence });
+    const done = await completeOccurrence(child, { occurrence: bins?.occurrence, doers: by(h) });
     if (!done.ok) throw new Error(`Not done: ${done.error}`);
     until(h, '2026-10-19');
     expect((await insights(h)).weeks).toEqual([['2026-10-12', 5, 0]]);

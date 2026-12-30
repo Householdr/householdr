@@ -1,7 +1,8 @@
 <script lang="ts">
   /**
-   * How much `value` is of `full`, as a bar from the start, in the colour of what was
-   * planned (`PlannedAndDone`, ADR-0052 §1). Only beside the value in words, so a screen reader skips it (UI-15).
+   * How much `value` is of `full`, as a bar from the start, in the colour of what was planned
+   * (`PlannedAndDone`, ADR-0052 §1). Only beside the value in words, so a screen reader skips it
+   * (UI-15).
    */
   let { value, full }: { value: number; full: number } = $props();
 </script>

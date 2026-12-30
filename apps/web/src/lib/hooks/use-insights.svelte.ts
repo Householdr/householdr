@@ -18,7 +18,10 @@ export interface InsightsData {
   tasks: TimeData[];
 }
 
-/** The time a week planned and what is done of it, in words, with the minutes for their lines, of which `full` fill one. */
+/**
+ * The time a week planned and what is done of it, in words, with the minutes for their lines, of
+ * which `full` fill one.
+ */
 export interface ShownWeek {
   planned: { minutes: number; time: string };
   done: { minutes: number; time: string };
