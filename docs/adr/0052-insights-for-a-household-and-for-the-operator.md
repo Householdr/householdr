@@ -1,7 +1,7 @@
 # ADR-0052: Insights for a household, and for the operator
 
-- **Status:** Draft
-- **Date:** 2026-12-29
+- **Status:** Accepted
+- **Date:** 2026-12-30
 - **Deciders:** Jens
 - **Related:** [ADR-0003](0003-burden-estimation.md) §5, §6 (private answers),
   [ADR-0006](0006-plan-lifecycle-and-completion.md) §5 (a miss is never broadcast),
@@ -10,11 +10,14 @@
   [ADR-0021](0021-self-hosted-edition.md) §5 (self-hosted instances),
   [ADR-0034](0034-no-household-average.md) (no household average),
   [ADR-0040](0040-fair-over-many-weeks.md) (balances)
-- **Supersedes**, once accepted:
+- **Supersedes:**
+  - in [ADR-0006](0006-plan-lifecycle-and-completion.md) §5, that a miss shows only in that member's
+    balance: the household's own total of what got done shows it too, without saying whose (§1)
   - in [ADR-0012](0012-privacy-and-data-protection.md) §1, that usage figures come only from product
     events (§3); and in §2, for what §3 counts, the purpose and legal basis of household, membership
-    and chore records (§5); and in §3, that production data is opened only for a problem a member
-    reported or a security incident, for the command of §3 only (§5)
+    and chore records (§5)
+  - in [ADR-0039](0039-what-our-policies-promise.md) §3, when the operator opens production data, for
+    the command of §3 only (§5)
   - in [ADR-0015](0015-feature-flags-and-experiments.md) §8, what "Help improve Householdr" switches
     off: the figures of §3 too (§5)
 
@@ -30,25 +33,42 @@ Earlier decisions set the limits. How hard someone finds a task is theirs alone 
 ADR-0034). There are no rankings of members (ADR-0018 §7), and nobody is told what someone else missed
 (ADR-0006 §5). The operator has no screen with household content (ADR-0012 §3).
 
-Many households have two members. There, a total for the household gives the other person away: take
+Many households have two members. There, a total for the household can give the other person away: take
 off your own part, and theirs is left.
 
 ## Decision
 
 ### 1. For a household: where the time goes
 
-A page **Insights** shows how much housework was **planned**, in hours and minutes:
+A page **Insights**, reached from the household's page, shows how much housework was **planned**, and
+how much of it **got done**, in hours and minutes. It covers the last 12 finished weeks that had a
+published plan:
 
-- **per week**, for the last 12 finished weeks that had a published plan;
-- **per area**, over those weeks;
-- **the tasks that take the most time**, over those weeks, up to ten.
+- **an average week**, at the top: planned and done;
+- **week by week**, the same for each of those weeks, closed until someone opens it;
+- **per area**, over those weeks: planned only;
+- **the tasks that take the most time**, over those weeks, up to ten: planned only.
+
+Planned and done share **one bar with two lines in it**, one above the other and on the same scale, so
+that their lengths compare. Each line has its name and its time in words.
+
+**Done** is the part of the planned work that is done, so it is never more than what was planned:
+
+- Work done in a later week counts in the week it was planned for, whose total can still grow.
+- What a head still has to approve ([ADR-0006](0006-plan-lifecycle-and-completion.md) §4) counts as not
+  done until then.
+- Extra work wasn't planned, so it isn't in it. The page says so. Nor is work that nobody had in the
+  plan, or that someone did before the plan with it was made: those are neither planned nor done here.
+- What was still open when its task was removed stays planned, and not done.
+
+A week that isn't over yet isn't shown.
 
 It adds up the minutes set for each task that the published plans gave to someone. It uses the minutes
 as they are set now, so changing a task's minutes changes earlier weeks too. The page says so. One-off
 tasks count, and so does a task that was removed since, by its name, as its work was planned.
 
 Work that is carried over to later weeks **counts once**, in the first week it was given to someone.
-Counted in each week, it would tell that it was left undone.
+Counted in each week, it would look like more work than it is.
 
 **Everyone in the household sees it**, children included, as they see the plan and the tasks. It is the
 same for everyone, but starts for each with the week they joined in (§2). It is there in a household of
@@ -62,22 +82,31 @@ The same rule holds for every household, whatever its size:
 | Left out | Why |
 |---|---|
 | Anything per member | It would become a ranking. The balance stays the only measure |
-| How much was done, or not done | In a household of two, whoever did all of theirs knows the rest is the other's |
-| Tasks that are often left undone | They point at whoever usually has them |
+| How much was done of one task or in one area | It points at whoever usually has them |
 | Points | They hold how hard each member finds a task |
 | Swaps | With two members, both know who gave the task away |
-| Extra work and work done ahead | They say what someone did, not what the work is |
+| Extra work | It says what someone did besides the plan |
 
-So the page says what the **work** is, not how well anyone did it. In a household of two, someone can
-still work out how much time was planned for the other. The plan showed them that in the week itself:
-every member sees who has which task, and each task's minutes. The plan page shows only this week and the
-next, so this page starts with the week the reader joined in: when their profile was added, which can be
-before they had an account and could open those plans. Whoever joined after some of its weeks reads that
-it shows the weeks since they joined.
+So the page is about the **household as a whole**: it names nobody, and never says who did what.
 
-One trace of what was done can't be taken out: a task that counts from when it was last done comes back
-later when it waits, and work done ahead isn't planned any more. So it is planned a little less. That
-says nothing the tasks page and the plan don't show already.
+In a household of two, someone can still work out the other's part: whoever did all of theirs knows that
+the rest is the other's. The plan showed them that in the week itself, as every member sees who has which
+task and whether it is done. A balance afterwards says who did more or less than their portion, but not
+this. So for up to 12 weeks, this page tells the two **more than the rest of the app does**: how many
+hours the other left undone, week by week.
+
+That was chosen knowingly on 30 December 2026, as an exception to SEC-14 (never add to anyone's
+exposure) and PRIN-11, after the two kinder choices for a household of two were turned down (see
+Alternatives). A household wants to see whether its plan works, and every member may already see
+everyone's completions and history (ADR-0012 §3). To keep it from becoming a reproach, the page gives no
+judgement: no percentage, no colour for a good or a bad week, and no goal.
+
+The plan page shows only this week and the next, so this page starts with the week the reader joined
+in: when their profile was added, which can be before they had an account and could open those plans.
+Whoever joined after some of its weeks reads that it shows the weeks since they joined.
+
+A task that counts from when it was last done comes back later when it waits, so it is planned a
+little less.
 
 ### 3. For the operator: figures over all households
 
@@ -94,8 +123,8 @@ month, in UTC, or whole plan weeks that ended in it:
 | **Per ready-made task** | The share of households that have it, the minutes they set, how often it was planned where it was, and the share done |
 | **Per area of the catalogue** | Minutes planned per week, and the share done |
 
-- **Planned work counts once**, in the first week it was given to someone, as in §1. Work done in a later
-  week doesn't count as done, so a report doesn't change with the day it is made.
+- **Planned work counts once**, in the first week it was given to someone, as in §1. Unlike there, work
+  done in a later week doesn't count as done, so a report doesn't change with the day it is made.
 - **Each household counts once.** Its own figure is worked out first, and the command prints the middle
   one (the median), so a large household doesn't outweigh the others.
 - **Only ready-made tasks** are named, by their name in the catalogue, also where a household renamed its
@@ -167,10 +196,10 @@ is stored.
 - **Purpose and basis.** Household, membership and chore records are also used to make these figures, on
   the basis of **legitimate interest** (f): knowing whether the app works, with only shares and middle
   figures over at least 10 households, and an opt-out. For everything else, their basis stays as it is.
-- **Reading for a report isn't opening data.** ADR-0012 §3 keeps opening production data for a reported
-  problem or a security incident. This command reads every household that counts, for another purpose,
-  and shows nobody a household. The worker's log says that a report was made and for which month, and
-  nothing else.
+- **Reading for a report isn't opening data.** ADR-0039 §3 keeps opening production data for a reported
+  problem, a security incident, a request about someone's data, or misuse. This command reads every
+  household that counts, for another purpose, and shows nobody a household. The worker's log says that a
+  report was made and for which month, and nothing else.
 - The day a household was last opened is **not** used: it is kept only for deleting inactive ones
   (ADR-0012 §2).
 - The **privacy policy** says all this, and members are told in *What's new*
@@ -198,8 +227,14 @@ under Plus; those aren't built.
 
 ## Alternatives considered
 
-- **Show what was done only from three members on.** Whoever did all of theirs still learns about the
-  other two, and the page would change when someone moves out.
+- **Show only what was planned**, in every household. This was the first proposal, for what §2 says about
+  a household of two. It doesn't answer whether the plan works.
+- **Show only what was planned in a household of two**, and what was done from three members on. Whoever
+  did all of theirs still learns about the other two, and the page would change when someone moves out.
+- **Show a household of two only the average week.** It tells less about the other than week by week, but
+  still how much they left undone.
+- **Count a week's work as done only if it was done in that week.** Then work that was done a day later
+  would never count as done.
 - **Let each member see their own statistics.** They have their balance. More would invite comparing.
 - **Product events for the operator's figures.** They would store again what plans and completions
   already say.
@@ -216,21 +251,5 @@ under Plus; those aren't built.
 - With fewer than 10 households, the operator sees no figures. Asking them says more.
 - New data per household: whether it helps improve Householdr, the day it counts from, and whether the
   operator left it out. It joins the data inventory (ADR-0012 §2) and goes with the household.
-- On acceptance, the superseded ADRs' status lines say so, and `docs/self-hosting.md` explains the
-  command.
+- `docs/self-hosting.md` explains the command.
 - The legitimate interest has to be weighed in writing before the first report, as for the others.
-
-## Open questions
-
-1. **May the household page show only how much time the housework takes, and not how much got done?**
-   With two people at home, "80% done" tells you what your partner didn't do.
-   *Advice: yes, only the time.*
-2. **May we count over all households, without a head first having to say yes?** You see only shares and
-   middle figures, and only when at least 10 households are behind a number. What children do isn't
-   counted, nor how hard people find a task. A head can switch it off. During the private beta you would
-   see few or no numbers.
-   *Advice: yes.*
-3. **You asked for administrators who see this in the app. Is a command on the server enough instead?** It
-   prints the same figures. A page in the app needs an account that can look across all households. That
-   is a new way in: whoever steals that account can use it too.
-   *Advice: yes, start with the command.*
