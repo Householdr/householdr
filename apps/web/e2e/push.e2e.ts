@@ -259,7 +259,12 @@ for (const newer of [false, true]) {
     });
 
     if (newer) {
-      // As after a release: the newer one waits until no page is open, and the one before it still runs.
+      // As after a release: the newer one waits until no page uses the one before it, which still runs.
+      // This page does only once it is opened after that one was ready: the first may have been sooner.
+      await page.reload();
+      await expect
+        .poll(() => page.evaluate(() => navigator.serviceWorker.controller?.state))
+        .toBe('activated');
       const states = await page.evaluate(async () => {
         const registration = await navigator.serviceWorker.register(
           '/service-worker.js?language=nl',
