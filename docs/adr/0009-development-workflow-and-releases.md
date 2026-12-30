@@ -169,6 +169,12 @@ releases and title checks (about 230 once on Pro). Not requiring branches to be 
 > four jobs run side by side. One job came close to its limit of 15 minutes, which stays as it is.
 > Every test still runs on every pull request that ran them before.
 
+> **Clarification (2026-12-30):** each size is split into **quarters** instead, so eight jobs run side
+> by side: a half had reached 14 minutes and 55 seconds. The limit stays 15 minutes. With Verify, a
+> pull request has nine jobs at once, of the 20 that GitHub's Free plan gives, so a third one at the
+> same time waits. The jobs no longer install system libraries: the runner's image has what Chromium
+> needs, and that step waited on a package mirror.
+
 Private repositories also have limited artifact and package **storage** (500 MB on Free), so the build
 artifact is kept for **one day**, and old container image versions are pruned to the last few
 releases.
