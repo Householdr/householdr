@@ -3143,6 +3143,8 @@
   "access-keys.notice-seen": "OK, I’ve seen it",
   "allow.page-title": "Allow {assistant} · Householdr",
   "allow.title": "Allow {assistant} to see your tasks?",
+  "allow.cannot-page-title": "You can’t connect {assistant} now · Householdr",
+  "allow.cannot-title": "You can’t connect {assistant} now",
   "allow.only-if": "Only allow this if you just started it yourself in {assistant}.",
   "allow.signed-in-as": "You are signed in as {account}",
   "allow.households": [
@@ -3155,30 +3157,25 @@
       }
     }
   ],
-  "allow.other-account": "Use another account",
-  "allow.gets": "{assistant}, of {company} in the United States, gets:",
-  "allow.gets-tasks": "the names of your own tasks and when they can be done",
-  "allow.gets-household": [
-    {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
-      "match": {
-        "countPlural=one": "your household’s name",
-        "countPlural=other": "your households’ names"
-      }
-    }
-  ],
-  "allow.not": "It doesn’t get other people’s tasks or names, points or balances, and it can’t change your account.",
-  "allow.may-mark": "It may also mark my tasks as done, and undo that",
-  "allow.agree-company": "{company} can read these tasks and may store them. It is in the United States, where your data may be less well protected. We have no contract with it.",
+  "allow.other-account": "Sign out and use another account",
+  "allow.already": "{assistant} is already connected. If you allow it again, this replaces that connection, also what it may do.",
+  "allow.gets": "What {assistant} gets",
+  "allow.gets-tasks": "the names of your own tasks of this week and the next, and when they can be done",
+  "allow.gets-household": "the names of your households",
+  "allow.gets-later": "That is for every household you’re in, also ones you join later.",
+  "allow.not": "{assistant} doesn’t get other people’s tasks, points or balances, and it can’t change your account. But the name of one of your tasks can have someone’s name in it.",
+  "allow.may-mark": "{assistant} may also mark my tasks as done and undo that",
+  "allow.agree-title": "What you agree to",
+  "allow.agree-company": "{company} is the company behind {assistant}. It can read these tasks and may store them. It is in the United States, where your data may be less well protected. We have no contract with it.",
   "allow.agree-assistants": "{assistant} acts on what it reads, also on task names that others in your household typed. It can get things wrong, so check what it did. In a work account, everyone there may be able to use the connection.",
   "allow.agree-ends": "The connection works for a year at most. You can end it at any time on your security page. End it in {assistant} too, as ending it there may not reach us.",
-  "allow.agree": "If you press “Allow”, you agree to this. You then go back to {address}.",
+  "allow.agree": "If you allow this, with the button or with a passkey, you agree to this. You then go back to {address}.",
+  "allow.confirm": "Confirm it’s you",
   "allow.submit": "Allow",
   "allow.cancel": "Don’t allow",
   "allow.failed": "{assistant} isn’t connected",
   "allow.later": "You made several connections or keys in a short time. Try again later.",
-  "allow.adults": "Only adults can connect {assistant}. This is the account of a child.",
+  "allow.adults": "Only adults can connect {assistant}, and this is the account of a child.",
   "allow.full": "You have {count} access keys and connections, as many as you can have. End one first, then start again in {assistant}.",
   "allow.full-link": "See them on the security page",
   "allow.back": "Back to {assistant}",

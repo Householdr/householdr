@@ -32,13 +32,17 @@ function needsAllowing(locals: App.Locals) {
 
 /**
  * Why the account of `session` can't allow it, before anything is asked of them: it is a child's (§3),
- * or has as many keys and connections as it can, of which one with this assistant doesn't count.
+ * or has as many keys and connections as it can, of which one with this assistant doesn't count. Also
+ * whether it has one with this assistant, which allowing it replaces (§1).
  */
-async function hindrance(session: Session, { assistant }: AuthorizationRequest) {
+async function keysBeside(session: Session, { assistant }: AuthorizationRequest) {
   const keys = await accessKeysOf(await authContext(), session);
-  if (keys === null) return 'child';
+  if (keys === null) return { hindrance: 'child' as const, already: false };
   const others = keys.filter((key) => key.assistant !== assistant.id);
-  return others.length >= maxAccessKeys ? 'too-many' : null;
+  return {
+    hindrance: others.length >= maxAccessKeys ? ('too-many' as const) : null,
+    already: others.length < keys.length,
+  };
 }
 
 /** What an assistant asks of whoever is signed in, who signs in first otherwise (ADR-0053 §3). */
@@ -62,7 +66,7 @@ export const load = (async ({ cookies, locals, url }) => {
       // A child's account, once signed out, needs a guardian to sign in again (ADR-0010 §7).
       managed: session.managed,
       households: households.map((household) => household.name),
-      hindrance: await hindrance(session, request),
+      ...(await keysBeside(session, request)),
       waitDays: await recoveryWaitDays(locals),
       factor: {
         password: await accountHasPassword(context, session),
@@ -85,7 +89,7 @@ export const actions = {
     const form = await request.formData();
     const input = { mayMark: form.get('mayMark') === 'on' };
     // Before the factor, so that no recovery code is used for nothing.
-    if ((await hindrance(session, asking)) === 'too-many') {
+    if ((await keysBeside(session, asking)).hindrance === 'too-many') {
       return fail(409, { problem: 'too-many' as const, ...input });
     }
     const factor = factorOf(form, request, getClientAddress());

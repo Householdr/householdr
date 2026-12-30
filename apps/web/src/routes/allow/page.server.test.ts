@@ -262,8 +262,9 @@ describe('allowing (ADR-0053 §3, §4)', () => {
   it('doesn’t count the connection that it replaces', async () => {
     const { id, session } = await someone();
     for (let made = 0; made < 4; made++) await giveTestAccessKey(context.db, id);
+    expect(await asking({ session })).toMatchObject({ already: false });
     await allow({ session });
-    expect(await asking({ session })).toMatchObject({ hindrance: null });
+    expect(await asking({ session })).toMatchObject({ hindrance: null, already: true });
     expect((await allow({ session })).to).toContain('code=');
     expect(await keysOf(session)).toHaveLength(5);
   });

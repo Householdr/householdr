@@ -15,8 +15,8 @@
    * account without a password, that is the button that sends the change. Where the browser can't
    * use passkeys, or runs no JavaScript, such an account is told so in place of the fields (UI-10);
    * `passkey` is null until the browser has said. `problem` is why the
-   * last factor wasn't taken, next to the field it is about, `field`. `children` is what goes beside
-   * the button, such as a way not to do it.
+   * last factor wasn't taken, next to the field it is about, `field`. `legend` goes above the fields in
+   * place of what they ask for, and `children` after the buttons, such as a way not to do it.
    */
   let {
     id,
@@ -27,6 +27,7 @@
     onpasskey,
     problem,
     field,
+    legend: title,
     children,
   }: {
     id: string;
@@ -37,6 +38,7 @@
     onpasskey: (form: HTMLFormElement | null) => void;
     problem?: string;
     field?: 'password' | 'code';
+    legend?: string;
     children?: Snippet;
   } = $props();
   let fields = $state<HTMLFieldSetElement>();
@@ -47,6 +49,7 @@
 
   /** What the fields ask for, by what the account can give here: its own words, not the confirm step's. */
   const legend = $derived.by(() => {
+    if (title !== undefined) return title;
     if (!password) return m['security.factor-legend-passkey']();
     return passkey ? m['security.factor']() : m['security.factor-legend-password']();
   });
@@ -105,7 +108,6 @@
 <div class="flex flex-wrap gap-3">
   {#if password}
     <Button type="submit">{submit}</Button>
-    {@render children?.()}
     {#if passkey}
       <Button type="button" variant="outline" onclick={withPasskey}>
         {m['security.factor-passkey']()}
@@ -115,8 +117,6 @@
     <Button type="button" onclick={withPasskey}>
       {submit}
     </Button>
-    {@render children?.()}
-  {:else}
-    {@render children?.()}
   {/if}
+  {@render children?.()}
 </div>

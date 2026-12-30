@@ -9186,6 +9186,14 @@
     "note": "Heading of that page.",
     "needsReview": ["nl"]
   },
+  "allow.cannot-page-title": {
+    "note": "Title of the page instead, when this account can’t: a child’s, one that was just recovered, or one with five keys and connections.",
+    "needsReview": ["nl"]
+  },
+  "allow.cannot-title": {
+    "note": "Heading then.",
+    "needsReview": ["nl"]
+  },
   "allow.only-if": {
     "note": "First thing on the page, as a warning.",
     "needsReview": ["nl"]
@@ -9202,28 +9210,40 @@
     "note": "Button under that: signs out, and comes back to this page after signing in.",
     "needsReview": ["nl"]
   },
+  "allow.already": {
+    "note": "For someone who allowed this assistant before.",
+    "needsReview": ["nl"]
+  },
   "allow.gets": {
-    "note": "Introduces the next two, in a list. {company} is OpenAI or Anthropic, here and below.",
+    "note": "Heading above what the assistant gets.",
     "needsReview": ["nl"]
   },
   "allow.gets-tasks": {
-    "note": "In that list.",
+    "note": "In a list under that heading.",
     "needsReview": ["nl"]
   },
   "allow.gets-household": {
     "note": "In that list.",
     "needsReview": ["nl"]
   },
+  "allow.gets-later": {
+    "note": "Under that list. “That” is what stands in it.",
+    "needsReview": ["nl"]
+  },
   "allow.not": {
-    "note": "Under that list. “It” is the assistant.",
+    "note": "Under that.",
     "needsReview": ["nl"]
   },
   "allow.may-mark": {
-    "note": "Checkbox, empty at first. “It” is the assistant.",
+    "note": "Checkbox, empty at first.",
+    "needsReview": ["nl"]
+  },
+  "allow.agree-title": {
+    "note": "Heading above the next four paragraphs.",
     "needsReview": ["nl"]
   },
   "allow.agree-company": {
-    "note": "What someone agrees to with the button below, in four paragraphs. This is the first.",
+    "note": "What someone agrees to by allowing it, in four paragraphs. This is the first. {company} is OpenAI or Anthropic.",
     "needsReview": ["nl"]
   },
   "allow.agree-assistants": {
@@ -9235,7 +9255,11 @@
     "needsReview": ["nl"]
   },
   "allow.agree": {
-    "note": "The last. {address} is a web address such as chatgpt.com. “Allow” is the button below.",
+    "note": "The last. {address} is a web address such as chatgpt.com.",
+    "needsReview": ["nl"]
+  },
+  "allow.confirm": {
+    "note": "Heading above the password.",
     "needsReview": ["nl"]
   },
   "allow.submit": {
@@ -9243,7 +9267,7 @@
     "needsReview": ["nl"]
   },
   "allow.cancel": {
-    "note": "Button beside it: goes back to the assistant, which gets nothing.",
+    "note": "Button after the ones that allow it: goes back to the assistant, which gets nothing.",
     "needsReview": ["nl"]
   },
   "allow.failed": {
@@ -9255,11 +9279,11 @@
     "needsReview": ["nl"]
   },
   "allow.adults": {
-    "note": "Instead of the button, for a child.",
+    "note": "Then why, for a child.",
     "needsReview": ["nl"]
   },
   "allow.full": {
-    "note": "Instead of the button. {count} is 5.",
+    "note": "Then why, for someone with the most they can have. {count} is 5.",
     "needsReview": ["nl"]
   },
   "allow.full-link": {
