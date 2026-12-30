@@ -1,5 +1,6 @@
 import type { BrowserContext, Page } from '@playwright/test';
 import {
+  addOn,
   expect,
   expectAccessible,
   forceFlags,
@@ -180,6 +181,80 @@ for (const javaScriptEnabled of [true, false]) {
     });
   });
 }
+
+test('an open plan comes in the language chosen in another tab, once it loads again', async ({
+  page,
+  context,
+  accounts,
+  account,
+}) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'daily' });
+  await accounts.publishThisWeek(id);
+  await signIn(page, account, `/households/${id}`);
+  await page.goto(`/households/${id}/plan`);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Plan');
+
+  const other = await context.newPage();
+  await other.goto('/account/language');
+  await other.getByLabel('Your language').selectOption({ label: 'Nederlands' });
+  await other.getByRole('button', { name: 'Save your language and country' }).click();
+  await expect(other.locator('html')).toHaveAttribute('lang', 'nl');
+
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await page
+    .getByRole('checkbox', { name: /^Done: Dishes, / })
+    .first()
+    .click();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Planning');
+  await expect(page.getByRole('main')).toContainText(/1 van \d gedaan/);
+});
+
+test('an open plan stays as it is while the browser translates it', async ({
+  page,
+  accounts,
+  account,
+}) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'daily' });
+  await accounts.publishThisWeek(id);
+  await signIn(page, account, `/households/${id}`);
+  await page.goto(`/households/${id}/plan`);
+  // As a browser's own translation does. Only a page that didn't load anew keeps it.
+  await page.evaluate(() => {
+    document.documentElement.lang = 'fr';
+  });
+  const done = page.getByRole('checkbox', { checked: true });
+  await page
+    .getByRole('checkbox', { name: /^Done: Dishes, / })
+    .first()
+    .click();
+  await expect(done).toHaveCount(1);
+  // By the second answer, a page that loaded anew at the first is there.
+  await done.click();
+  await expect(done).toHaveCount(0);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
+});
+
+test('a form says in which language its page was written, whatever the browser translates it to', async ({
+  page,
+  accounts,
+  account,
+}) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await signIn(page, account, `/households/${id}`);
+  await page.evaluate(() => {
+    document.documentElement.lang = 'nl';
+  });
+  await addOn(page, 'A child');
+  await expect(page.getByLabel('Birth date')).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
+  await expect(page.locator('input[name="shown-in"]')).toHaveValue('en');
+});
 
 test('a browser in French gets French only while its own flag is on', async ({
   browser,
