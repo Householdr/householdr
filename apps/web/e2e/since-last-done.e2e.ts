@@ -1,11 +1,7 @@
-import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { expect, expectAccessible, signIn, test } from './fixtures';
 
 // A task counted from when it was last done, on the plan page: marking it done brings its next time
 // into the plans already made, and taking that back takes it away again (ADR-0004 §8).
-
-test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, { 'sign-in': true, onboarding: true });
-});
 
 test('a chore that is done is due again in the plans already made', async ({
   page,

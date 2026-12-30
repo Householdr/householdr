@@ -8,7 +8,6 @@ import {
   membership,
 } from '@householdr/application';
 import { startWithTask } from '@householdr/application/testing';
-import { createAuth } from '@householdr/auth';
 import {
   createTestAccount,
   startTestHousehold,
@@ -17,6 +16,7 @@ import {
 } from '@householdr/auth/testing';
 import { isActionFailure, isHttpError } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { withoutKeys } from '#lib/testing.js';
 import { actions, load } from './+page.server';
 
 // A household's page maps what its members see to the page, or to a status (TEST-4), against a
@@ -65,20 +65,14 @@ const founded = async () => {
 const opened = async (locals: object, address = 'https://householdr.example.org/households/x') => {
   try {
     const url = new URL(address);
-    return await load({ locals, url } as unknown as Parameters<typeof load>[0]);
+    return await load({ locals: { flags: {}, ...locals }, url } as unknown as Parameters<
+      typeof load
+    >[0]);
   } catch (thrown) {
     if (isHttpError(thrown)) return thrown.status;
     throw thrown;
   }
 };
-
-/** The library of an instance whose operator set no TOTP keys (ADR-0017 §7). */
-const keylessAuth = () =>
-  createAuth({
-    db: test.context.db,
-    baseUrl: 'https://householdr.example.org',
-    secret: test.secret,
-  });
 
 /** A head signed in with two factors, as the guard finds them once their account has a passkey. */
 const withTwoFactor = ({ householdId, member }: Awaited<ReturnType<typeof founded>>) => ({
@@ -97,8 +91,7 @@ const addMia = async (membership: Awaited<ReturnType<typeof founded>>, birthDate
 describe('a household’s page (ADR-0007 §1)', () => {
   it('shows the household’s name and members, and which one is you', async () => {
     const membership = await founded();
-    const flags = { onboarding: true, 'two-factor': false };
-    expect(await opened({ flags, membership })).toEqual({
+    expect(await opened({ membership })).toEqual({
       live: ['household'],
       name: 'Ash Lane',
       members: [
@@ -126,7 +119,7 @@ describe('a household’s page (ADR-0007 §1)', () => {
       // Robin signs in with a password alone in this test (ADR-0010 §3).
       needsTwoFactors: true,
       waitDays: null,
-      twoFactorOffered: false,
+      twoFactorOffered: true,
       started: null,
       removed: false,
       deleted: false,
@@ -142,21 +135,21 @@ describe('a household’s page (ADR-0007 §1)', () => {
   it('offers leaving to anyone but a child (ADR-0010 §10)', async () => {
     const { householdId, member } = await founded();
     const child = { householdId, member: { ...member, role: 'child' as const } };
-    expect(await opened({ flags: { onboarding: true }, membership: child })).toMatchObject({
+    expect(await opened({ membership: child })).toMatchObject({
       mayLeave: false,
     });
   });
 
   it('lets a head with two factors add members (ADR-0001 §2, ADR-0010 §3)', async () => {
     const membership = withTwoFactor(await founded());
-    expect(await opened({ flags: { onboarding: true }, membership })).toMatchObject({
+    expect(await opened({ membership })).toMatchObject({
       mayAddMembers: true,
     });
   });
 
   it('lets a head start it while in setup, then says when the first plan comes (ADR-0007 §3)', async () => {
     const membership = withTwoFactor(await founded());
-    const locals = { flags: { onboarding: true }, membership };
+    const locals = { membership };
     expect(await opened(locals)).toMatchObject({ mayStart: true, hasTasks: false, started: null });
     const { db, clock } = test.context;
     await startWithTask({ db, clock, ...membership }, 'week start');
@@ -179,7 +172,7 @@ describe('a household’s page (ADR-0007 §1)', () => {
 
   it('leads to the insights once released and started (ADR-0052 §1, CODE-20)', async () => {
     const membership = await founded();
-    const flags = { onboarding: true, insights: true };
+    const flags = { insights: true };
     expect(await opened({ flags, membership })).toMatchObject({ insights: false });
     // The clock reads 8 October 2026: before its first week, and in one.
     for (const week of ['2026-10-12', '2026-09-28']) {
@@ -192,7 +185,7 @@ describe('a household’s page (ADR-0007 §1)', () => {
 
   it('leads a head with two factors to approval, once released, started and with a child (ADR-0006 §4)', async () => {
     const membership = withTwoFactor(await founded());
-    const flags = { onboarding: true, 'child-approval': true };
+    const flags = { 'child-approval': true };
     expect(await opened({ flags, membership })).toMatchObject({ mayApprove: false });
     await addMia(membership, '2016-03-01');
     expect(await opened({ flags, membership })).toMatchObject({ mayApprove: false });
@@ -204,16 +197,14 @@ describe('a household’s page (ADR-0007 §1)', () => {
     expect(await opened({ flags, membership: oneFactor })).toMatchObject({ mayApprove: false });
   });
 
-  it('is not found until onboarding’s flag is on (CODE-20), or outside a household', async () => {
-    const membership = await founded();
-    expect(await opened({ flags: { onboarding: false }, membership })).toBe(404);
-    expect(await opened({ flags: { onboarding: true }, membership: null })).toBe(404);
+  it('is not found outside a household', async () => {
+    expect(await opened({ membership: null })).toBe(404);
   });
 
   it('is forbidden to a member who can’t view it', async () => {
     const { householdId, member } = await founded();
     const profile = { ...member, hasAccount: false };
-    const locals = { flags: { onboarding: true }, membership: { householdId, member: profile } };
+    const locals = { membership: { householdId, member: profile } };
     expect(await opened(locals)).toBe(403);
   });
 });
@@ -224,7 +215,7 @@ describe('who a household’s page offers to invite (ADR-0010 §5)', () => {
     const context = { ...test.context, ...membership };
     const kim = await addProfile(context, { name: 'Kim' });
     if (!kim.ok) throw new Error('No profile');
-    const locals = { flags: { onboarding: true }, membership };
+    const locals = { membership };
     const listed = async () => {
       const page = await opened(locals);
       return typeof page === 'object' ? page.members.find(({ id }) => id === kim.memberId) : page;
@@ -236,8 +227,8 @@ describe('who a household’s page offers to invite (ADR-0010 §5)', () => {
 
   it('is a child of the consent age only while children’s accounts are released (CODE-20)', async () => {
     const membership = withTwoFactor(await founded());
-    const off = { flags: { onboarding: true, 'children-accounts': false }, membership };
-    const on = { flags: { onboarding: true, 'children-accounts': true }, membership };
+    const off = { flags: { 'children-accounts': false }, membership };
+    const on = { flags: { 'children-accounts': true }, membership };
     // Belgium's age is 13, and the clock says 2026.
     await addMia(membership, '2012-03-01');
     expect(await opened(off)).toMatchObject({ members: [{}, { invitable: false }] });
@@ -279,11 +270,9 @@ describe('a member the last head named head (ADR-0018 §2, clarification)', () =
     if (!member) throw new Error('Not a member');
     return { householdId: head.householdId, member };
   };
-  const flags = { onboarding: true, 'two-factor': false };
-
   it('asks them whether they take it on, and to set up two factors', async () => {
     const membership = await named();
-    expect(await opened({ flags, membership })).toMatchObject({
+    expect(await opened({ membership })).toMatchObject({
       namedHead: { mayDecline: false },
       needsTwoFactors: true,
       waitDays: null,
@@ -292,37 +281,30 @@ describe('a member the last head named head (ADR-0018 §2, clarification)', () =
 
   it('says so where two-factor isn’t offered, for want of keys (ADR-0010 §3)', async () => {
     const membership = await named();
-    const { auth } = test.context;
-    test.context.auth = keylessAuth();
-    const on = { ...flags, 'two-factor': true };
-    const keyless = await opened({ flags: on, membership }).finally(() => {
-      test.context.auth = auth;
-    });
-    expect(await opened({ flags: on, membership })).toMatchObject({ twoFactorOffered: true });
-    // Nor while its flag is off (CODE-20).
-    expect(await opened({ flags, membership })).toMatchObject({ twoFactorOffered: false });
+    const keyless = await withoutKeys(test, () => opened({ membership }));
+    expect(await opened({ membership })).toMatchObject({ twoFactorOffered: true });
     expect(keyless).toMatchObject({ needsTwoFactors: true, twoFactorOffered: false });
   });
 
   it('takes it on, and says so', async () => {
     const membership = await named();
     // The only adult with an account can't decline it.
-    const refused = await answerHeadRole({ flags, membership }, 'decline');
+    const refused = await answerHeadRole({ membership }, 'decline');
     expect(isActionFailure(refused) && refused).toMatchObject({
       status: 409,
       data: { headProblem: 'only-adult' },
     });
-    expect(await answerHeadRole({ flags, membership }, 'take on')).toEqual({
+    expect(await answerHeadRole({ membership }, 'take on')).toEqual({
       answered: 'took on',
     });
-    expect(await opened({ flags, membership })).toMatchObject({ namedHead: null });
+    expect(await opened({ membership })).toMatchObject({ namedHead: null });
     // Asked once only.
-    expect(await answerHeadRole({ flags, membership }, 'take on')).toBe(403);
+    expect(await answerHeadRole({ membership }, 'take on')).toBe(403);
   });
 
   it('refuses what isn’t an answer', async () => {
     const membership = await named();
-    const refused = await answerHeadRole({ flags, membership }, 'maybe');
+    const refused = await answerHeadRole({ membership }, 'maybe');
     expect(isActionFailure(refused) && refused).toMatchObject({
       status: 400,
       data: { headProblem: 'invalid' },

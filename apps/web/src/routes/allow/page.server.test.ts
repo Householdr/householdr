@@ -53,7 +53,7 @@ const asks = {
 };
 const query = (changes: Record<string, string> = {}) =>
   `?${new URLSearchParams({ ...asks, ...changes }).toString()}`;
-const on = { 'sign-in': true, 'access-keys': true, 'allow-assistants': true };
+const on = { 'access-keys': true, 'allow-assistants': true };
 
 const sessionOf = async (id: string) => (await testSessionOf(context.auth, id)).session;
 let next = 0;

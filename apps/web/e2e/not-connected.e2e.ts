@@ -6,8 +6,6 @@ import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 
 test.beforeEach(async ({ context, baseURL }) => {
   await forceFlags(context, baseURL, {
-    'sign-in': true,
-    onboarding: true,
     'choose-language': true,
   });
 });

@@ -29,7 +29,7 @@ afterAll(async () => {
   await test.close();
 });
 
-const released = { 'sign-in': true, 'children-accounts': true };
+const released = { 'children-accounts': true };
 let next = 0;
 
 /** An adult signed in, with two factors unless said otherwise. */

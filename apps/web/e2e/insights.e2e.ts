@@ -5,7 +5,7 @@ import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 // How much time a household's work takes, from its finished weeks, and nothing about who did it
 // (ADR-0052 §1, §2).
 
-const flags = { 'sign-in': true, onboarding: true, insights: true };
+const flags = { insights: true };
 
 test.beforeEach(async ({ context, baseURL }) => {
   await forceFlags(context, baseURL, flags);

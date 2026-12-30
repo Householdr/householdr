@@ -14,13 +14,11 @@ import { getLocale } from '#lib/paraglide/runtime.js';
 import { authContext } from '#lib/server/auth.js';
 import { consentIn } from '#lib/server/consent.js';
 import { deviceCodeCookie } from '#lib/server/device-code.js';
-import { needsDeviceSignIn } from '#lib/server/device-sign-in.js';
 import { recoveryWaitDays } from '#lib/server/recovery-wait.js';
 import type { Actions, PageServerLoad } from './$types';
 
 /** What approving needs, for whoever is signed in and may approve (ADR-0010 §4, §7). */
 async function approver(locals: App.Locals) {
-  needsDeviceSignIn(locals);
   if (!locals.session) redirect(303, '/sign-in');
   const context = await authContext();
   if (!(await mayApproveDevices(context, locals.session))) error(403);

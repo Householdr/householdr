@@ -1,13 +1,5 @@
 import type { Page } from '@playwright/test';
-import {
-  deviceOf,
-  expect,
-  expectAccessible,
-  forceFlags,
-  signIn,
-  test,
-  openSetting,
-} from './fixtures';
+import { deviceOf, expect, expectAccessible, signIn, test, openSetting } from './fixtures';
 
 // A household's tasks: every member sees them, and heads add custom tasks on a simple frequency
 // (ADR-0001 §1, ADR-0004 §3, ADR-0007 §2).
@@ -24,11 +16,6 @@ const rows = (page: Page) =>
     .getByRole('table', { name: 'Tasks', exact: true })
     .getByRole('row')
     .filter({ has: page.getByRole('link') });
-
-const flags = { 'sign-in': true, onboarding: true };
-test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, flags);
-});
 
 for (const javaScriptEnabled of [true, false]) {
   test.describe(javaScriptEnabled ? 'with JavaScript' : 'without JavaScript (CODE-13)', () => {
@@ -218,7 +205,7 @@ for (const javaScriptEnabled of [true, false]) {
       await page.getByRole('button', { name: 'Save the task' }).click();
       await expect(page.getByRole('status')).toHaveText('The task is saved.');
 
-      const theirs = await deviceOf(browser, 'alex', flags, { javaScriptEnabled });
+      const theirs = await deviceOf(browser, 'alex', { javaScriptEnabled });
       try {
         const other = await theirs.newPage();
         await signIn(other, alex, `/households/${id}`);

@@ -38,7 +38,7 @@ afterAll(async () => {
   await test.close();
 });
 
-const released = { 'sign-in': true, 'children-accounts': true, 'two-factor': false };
+const released = { 'children-accounts': true };
 let next = 0;
 
 /** An adult signed in, with two factors unless said otherwise. */
@@ -122,13 +122,8 @@ describe('the devices of a guardian’s children', () => {
     const pending = await adult({ twoFactor: false });
     const { child: theirs } = await mia(pending);
     const waiting = { children: [], guards: true };
-    expect(await given(load, pending)).toMatchObject({ ...waiting, twoFactorOffered: false });
-    // Turning it on is offered once it is released (CODE-20, ADR-0037 §1).
-    const on = { ...released, 'two-factor': true };
-    expect(await given(load, pending, {}, on)).toMatchObject({
-      ...waiting,
-      twoFactorOffered: true,
-    });
+    // Turning it on is offered (ADR-0037 §1).
+    expect(await given(load, pending)).toMatchObject({ ...waiting, twoFactorOffered: true });
     // But that a child takes the account over is said to every guardian (ADR-0043 §3).
     await context.db.$client.query(
       `insert into auth.take_overs (account_id, email, started_at)

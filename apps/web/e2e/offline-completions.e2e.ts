@@ -15,12 +15,6 @@ import { openDone, toggleChoices, unfold } from './plan';
 
 // Tasks marked done without a connection wait in the open page, and are sent later (ADR-0019 §7).
 
-const flags = { 'sign-in': true, onboarding: true };
-
-test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, flags);
-});
-
 const box = (page: Page, task: string) =>
   page.getByRole('checkbox', { name: new RegExp(`^Done: ${task}, `) });
 /** `task` in this week's plan: from Saturday on, a head sees next week's draft as well (ADR-0006 §2). */
@@ -133,7 +127,7 @@ test('a task that someone else did meanwhile stays theirs, and the page says so'
   await expect(dishes).toContainText(waits);
   await expect(dishes.getByRole('button', { name: /^Undo/ })).toBeFocused();
 
-  const device = await deviceOf(browser, 'alex', flags);
+  const device = await deviceOf(browser, 'alex');
   try {
     const other = await device.newPage();
     await signIn(other, alex, `/households/${id}`);
@@ -158,7 +152,7 @@ test('what a child did says that it waits for approval once it is sent (ADR-0006
   accounts,
   account,
 }, testInfo) => {
-  const withApproval = { ...flags, 'child-approval': true };
+  const withApproval = { 'child-approval': true };
   await forceFlags(context, baseURL, withApproval);
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
@@ -173,7 +167,7 @@ test('what a child did says that it waits for approval once it is sent (ADR-0006
   await page.getByRole('button', { name: 'Turn on approval for Kim' }).click();
   await expect(page.getByRole('status')).toHaveText('Approval is on for Kim.');
 
-  const device = await deviceOf(browser, 'kim', withApproval);
+  const device = await deviceOf(browser, 'kim', { flags: withApproval });
   try {
     const child = await device.newPage();
     await signIn(child, kim, `/households/${id}`);
@@ -214,7 +208,7 @@ test('two tasks of the same name that someone else did are both said', async ({
   await box(page, 'Dishes').nth(1).click();
   await expect(page.getByText(waits)).toHaveCount(2);
 
-  const device = await deviceOf(browser, 'alex', flags);
+  const device = await deviceOf(browser, 'alex');
   try {
     const other = await device.newPage();
     await signIn(other, alex, `/households/${id}`);
@@ -380,7 +374,7 @@ test('once sent, a task looks done while the mouse on a list holds the plan back
   await expect(alexs).toContainText('0 of 3 done');
 
   // Meanwhile Alex does one of them, and next week's plan is drafted, which may reorder the lists.
-  const device = await deviceOf(browser, 'alex', flags);
+  const device = await deviceOf(browser, 'alex');
   try {
     const other = await device.newPage();
     await signIn(other, alex, `/households/${id}`);
@@ -498,7 +492,7 @@ test('undoing what someone else had done keeps the focus at the task (UI-7)', as
   await accounts.addTask(id, { name: 'Vacuum', duration: 20, frequency: 'weekly' });
   await accounts.publishThisWeek(id);
 
-  const device = await deviceOf(browser, 'alex', flags);
+  const device = await deviceOf(browser, 'alex');
   try {
     const other = await device.newPage();
     await signIn(other, alex, `/households/${id}`);
@@ -592,7 +586,7 @@ test('without live updates, the plan loads once a task is sent', async ({
   accounts,
   account,
 }) => {
-  await forceFlags(context, baseURL, { ...flags, 'live-updates': false });
+  await forceFlags(context, baseURL, { 'live-updates': false });
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   await accounts.addProfile(id, 'Kim', { share: 0 });
@@ -714,7 +708,7 @@ test('live updates load the plan only once nothing waits to be sent any more', a
   await box(page, 'Dishes').click();
   await expect(itemOf(page, 'Dishes')).toContainText(waits);
 
-  const device = await deviceOf(browser, 'other', flags);
+  const device = await deviceOf(browser, 'other');
   try {
     const other = await device.newPage();
     await signIn(other, account, `/households/${id}`);

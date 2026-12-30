@@ -1,5 +1,5 @@
 import { signInWithPassword } from '@householdr/auth';
-import { error, fail, redirect } from '@sveltejs/kit';
+import { fail, redirect } from '@sveltejs/kit';
 import { afterSignIn, onTheWayBack } from '#lib/after-sign-in.js';
 import { accessibilityStatement } from '#lib/server/accessibility-statement.js';
 import { authContext } from '#lib/server/auth.js';
@@ -7,13 +7,7 @@ import { childrenOnDevice } from '#lib/server/children-on-device.js';
 import { clientOf, startSession } from '#lib/server/client.js';
 import type { Actions, PageServerLoad } from './$types';
 
-/** The page exists only while its release flag is on (CODE-20). */
-function needsFlag(locals: App.Locals) {
-  if (!locals.flags['sign-in']) error(404);
-}
-
 export const load: PageServerLoad = async ({ cookies, locals, url }) => {
-  needsFlag(locals);
   // After a new password was saved through a reset link (ADR-0010 §8).
   return {
     passwordChanged: url.searchParams.get('password') === 'changed',
@@ -33,7 +27,6 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 export const actions = {
   // Signs in with an e-mail address and a password (ADR-0010 §2), asked one after the other (ADR-0048).
   default: async ({ locals, request, cookies, getClientAddress, url }) => {
-    needsFlag(locals);
     const form = await request.formData();
     const email = form.get('email');
     const typed = typeof email === 'string' ? email : '';

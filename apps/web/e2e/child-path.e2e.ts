@@ -18,8 +18,8 @@ import { emailChangeLink, forgetMail, mailTo, takenOverLink } from './mail';
 // one checks that they join up. Each parent and the child have a browser of their own.
 
 const flags = {
-  ...{ 'sign-in': true, onboarding: true, passkeys: true, 'password-reset': true },
-  ...{ 'children-accounts': true, 'child-approval': true, walkthrough: true },
+  'children-accounts': true,
+  'child-approval': true,
 };
 
 const yearsAgo = (years: number) =>
@@ -55,9 +55,9 @@ test('a child of two parents, from the first device to an account of their own',
   const ash = await accounts.addHousehold(account.email, 'Ash Lane');
   const elm = await accounts.addHousehold(other.email, 'Elm Street');
   await forceFlags(context, baseURL, flags);
-  const second = await deviceOf(browser, 'other', flags);
+  const second = await deviceOf(browser, 'other', { flags });
   const theirs = await second.newPage();
-  const tablet = await deviceOf(browser, 'tablet', flags);
+  const tablet = await deviceOf(browser, 'tablet', { flags });
   const mia = await tablet.newPage();
   await withAuthenticator(mia);
 

@@ -21,7 +21,7 @@ const loaded = (locals: object, route: string | null = '/security', resting?: st
     ...{ locals, route: { id: route } },
     cookies: { get: (name: string) => (name === restingCookie ? resting : undefined) },
   } as unknown as Parameters<typeof load>[0]);
-const flags = { 'sign-in': true, 'children-accounts': false };
+const flags = { reminders: true, 'children-accounts': false };
 const session = {
   id: 'session',
   accountId: crypto.randomUUID(),
@@ -108,8 +108,11 @@ describe('the layout data', () => {
   it('lets a child a guardian approved change with another, and nobody else (§7)', async () => {
     const released = { ...flags, 'children-accounts': true };
     const may = async (as: object, on: object = released) =>
-      ((await loaded({ flags: on, session: { ...session, ...as } })) as { mayChangeChild: boolean })
-        .mayChangeChild;
+      (
+        (await loaded({ flags: on, session: { ...session, ...as } })) as object as {
+          mayChangeChild: boolean;
+        }
+      ).mayChangeChild;
     expect(await may({ managed: true, approved: true })).toBe(true);
     // Signed in with a passkey, an adult approved on another device, and not released (CODE-20).
     expect(await may({ managed: true, approved: false })).toBe(false);
@@ -120,8 +123,11 @@ describe('the layout data', () => {
   it('tells an adult on a device that children use that they stay on it (§7)', async () => {
     const released = { ...flags, 'children-accounts': true };
     const said = async (as: object | null, resting = 'a-session', on: object = released) =>
-      ((await loaded({ flags: on, session: as }, '/', resting)) as { childrenStay: boolean })
-        .childrenStay;
+      (
+        (await loaded({ flags: on, session: as }, '/', resting)) as object as {
+          childrenStay: boolean;
+        }
+      ).childrenStay;
     expect(await said(session)).toBe(true);
     expect(await said(session, '')).toBe(false);
     expect(await said({ ...session, managed: true, approved: true })).toBe(false);
@@ -131,7 +137,7 @@ describe('the layout data', () => {
 
   it('tells of new access keys on every page that needs a session, and on no other (ADR-0025 §2)', async () => {
     const told = async (route: string | null, as: object | null = session) =>
-      ((await loaded({ flags, session: as }, route)) as { newKeys: object[] }).newKeys;
+      ((await loaded({ flags, session: as }, route)) as object as { newKeys: object[] }).newKeys;
     for (const route of ['/', '/security', '/households/[household]/plan'])
       expect(await told(route), route).toEqual([kitchen]);
     for (const route of ['/sign-in', '/invitation', null])
@@ -144,7 +150,8 @@ describe('the layout data', () => {
     const child = await managedTestAccount(db);
     const taking = { ...session, accountId: child, managed: true };
     const said = async (route: string, as: object = taking) =>
-      ((await loaded({ flags, session: as }, route)) as { becomesOwn: object | null }).becomesOwn;
+      ((await loaded({ flags, session: as }, route)) as object as { becomesOwn: object | null })
+        .becomesOwn;
     expect(await said('/')).toBeNull();
     await db.$client.query(
       `insert into auth.take_overs (account_id, email, started_at)
@@ -163,7 +170,7 @@ describe('the layout data', () => {
       child,
     ]);
     const ended = async (route: string, as: object = taking) =>
-      ((await loaded({ flags, session: as }, route)) as { becomesOwnNoMore: boolean })
+      ((await loaded({ flags, session: as }, route)) as object as { becomesOwnNoMore: boolean })
         .becomesOwnNoMore;
     for (const route of ['/', '/paused']) expect(await ended(route), route).toBe(true);
     expect(await ended('/security')).toBe(false);
@@ -173,7 +180,7 @@ describe('the layout data', () => {
 
   it('says who is signed in, and signs them out, on every page that needs a session (ADR-0048 §2)', async () => {
     const personOn = async (route: string | null, as: object | null = session) =>
-      ((await loaded({ flags, session: as }, route)) as { person: object | null }).person;
+      ((await loaded({ flags, session: as }, route)) as object as { person: object | null }).person;
     for (const route of [
       '/',
       '/account',
@@ -200,8 +207,11 @@ describe('the layout data', () => {
   it('offers another language on the pages anyone may open, once it is released (ADR-0016 §2)', async () => {
     const released = { ...flags, 'choose-language': true };
     const from = async (route: string | null, on: object = released, as: object | null = null) =>
-      ((await loaded({ flags: on, session: as }, route)) as { languageFrom: string | null })
-        .languageFrom;
+      (
+        (await loaded({ flags: on, session: as }, route)) as object as {
+          languageFrom: string | null;
+        }
+      ).languageFrom;
     expect(await from('/sign-in')).toBe('/sign-in');
     expect(await from('/sign-up/household')).toBe('/sign-up/household');
     // One with a token in its address isn't somewhere to come back to.

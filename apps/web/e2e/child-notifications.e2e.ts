@@ -3,8 +3,8 @@ import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 // A guardian chooses what a child gets notifications of (ADR-0014 §3).
 
 const flags = {
-  ...{ 'sign-in': true, onboarding: true, passkeys: true, reminders: true },
-  ...{ 'children-accounts': true },
+  reminders: true,
+  'children-accounts': true,
 };
 
 for (const javaScriptEnabled of [true, false]) {

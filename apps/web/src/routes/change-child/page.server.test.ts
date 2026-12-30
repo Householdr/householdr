@@ -27,7 +27,7 @@ beforeAll(async () => {
 });
 afterAll(() => test.close());
 
-const released = { 'sign-in': true, 'children-accounts': true };
+const released = { 'children-accounts': true };
 
 /** A browser with its cookies, which signs in as the app does. */
 class Browser {
@@ -184,7 +184,7 @@ describe('the page to change to another child (ADR-0010 §7, clarification)', ()
         }),
       );
     expect(await said()).toEqual([true, true, true]);
-    expect(await said({ 'sign-in': true })).toEqual([false, false, false]);
+    expect(await said({})).toEqual([false, false, false]);
     const resting = browser.jar.get(restingCookie) ?? '';
     browser.jar.delete(restingCookie);
     expect(await said()).toEqual([false, false, false]);
@@ -201,7 +201,7 @@ describe('the page to change to another child (ADR-0010 §7, clarification)', ()
   it('doesn’t exist while children’s accounts aren’t released (CODE-20)', async () => {
     const { browser, kim } = await shared();
     const [mia] = await offered(browser, 'change');
-    const off = { 'sign-in': true, 'children-accounts': false };
+    const off = { 'children-accounts': false };
     const at = (fields = {}) => browser.event('/change-child', fields, off);
     expect(await outcome(() => load(at()))).toBe(404);
     expect(await outcome(() => actions.default(at({ child: mia?.id ?? '' })))).toBe(404);

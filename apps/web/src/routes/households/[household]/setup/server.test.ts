@@ -44,11 +44,10 @@ const inSetup = async () => {
   if (!member) throw new Error('Not a member');
   const head = { householdId, member: { ...member, twoFactor: true } };
   await addAdult({ ...test.context, ...head }, { name: 'Alex' });
-  return { flags: { onboarding: true }, membership: head };
+  return { membership: head };
 };
 type Locals = Awaited<ReturnType<typeof inSetup>>;
-const adult = ({ flags, membership: { householdId, member } }: Locals) => ({
-  flags,
+const adult = ({ membership: { householdId, member } }: Locals) => ({
   membership: { householdId, member: { ...member, role: 'adult' as const } },
 });
 
@@ -126,17 +125,9 @@ describe('setting up a household, step by step (ADR-0007 §2, clarification)', (
     expect(await shown(locals)).toEqual({ alone: false, menu: true, setup: null });
   });
 
-  it('is not there while onboarding is off, nor without a household (CODE-20)', async () => {
-    const off = { ...(await inSetup()), flags: { onboarding: false } };
-    const nowhere = { flags: { onboarding: true } };
-    for (const locals of [off, nowhere]) {
-      expect(await resumed(locals)).toBe(404);
-      expect(await finished(locals, '2')).toBe(404);
-      expect(await shown(locals)).toEqual({
-        alone: false,
-        menu: locals.flags.onboarding,
-        setup: null,
-      });
-    }
+  it('is not there without a household', async () => {
+    expect(await resumed({})).toBe(404);
+    expect(await finished({}, '2')).toBe(404);
+    expect(await shown({})).toEqual({ alone: false, menu: true, setup: null });
   });
 });

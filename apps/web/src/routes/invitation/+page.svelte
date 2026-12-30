@@ -55,9 +55,7 @@
       codes={joined.recoveryCodes}
       level={1}
       next={{
-        href: data.flags.walkthrough
-          ? resolve('/how-it-works')
-          : resolve('/households/[household]', { household: joined.household }),
+        href: resolve('/how-it-works'),
         text: m['recovery-codes.continue'](),
       }}
     />
@@ -121,7 +119,7 @@
       <!-- An account is created by confirming an address first (ADR-0010 §1, clarification); the
            link in that e-mail comes back here. -->
       <a
-        href={resolve('/sign-up')}
+        href={resolve('/sign-up?next=invitation')}
         class="flex min-h-11 items-center self-start underline underline-offset-4"
       >
         {m['invitation.create-account']()}

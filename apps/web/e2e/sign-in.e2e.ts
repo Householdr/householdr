@@ -1,13 +1,8 @@
 import type { Page } from '@playwright/test';
-import { expect, expectAccessible, forceFlags, test, typeSignIn } from './fixtures';
+import { expect, expectAccessible, test, typeSignIn } from './fixtures';
 import { accessibilityUrl } from './global-setup';
 
-// Signing in with a password (ADR-0010 §2), while its release flag is off by default (CODE-20).
-
-test('the sign-in page isn’t there while its flag is off', async ({ page }) => {
-  const response = await page.goto('/sign-in');
-  expect(response?.status()).toBe(404);
-});
+// Signing in with a password (ADR-0010 §2).
 
 /** An address without an account, of this test's own, so failures elsewhere don't count. */
 const unknownAddress = () => `nobody-${test.info().testId}@example.org`;
@@ -15,14 +10,15 @@ const unknownAddress = () => `nobody-${test.info().testId}@example.org`;
 for (const javaScriptEnabled of [true, false]) {
   test.describe(javaScriptEnabled ? 'with JavaScript' : 'without JavaScript (CODE-13)', () => {
     test.use({ javaScriptEnabled });
-    test.beforeEach(async ({ context, baseURL }) => {
-      await forceFlags(context, baseURL, { 'sign-in': true });
-    });
 
     test('signs in, with a password manager’s help', async ({ page, context, account }) => {
       await page.goto('/sign-in');
       await expect(page).toHaveTitle('Sign in to Householdr');
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sign in to Householdr');
+      // For whoever opens the address without knowing what it is.
+      await expect(
+        page.getByText('Householdr divides household chores fairly among the members'),
+      ).toBeVisible();
       // What password managers fill in (UI-14).
       await expect(page.getByRole('textbox', { name: 'E-mail address' })).toHaveAttribute(
         'autocomplete',
@@ -48,7 +44,7 @@ for (const javaScriptEnabled of [true, false]) {
       if (javaScriptEnabled) await expectAccessible(page, 'the password');
       await field.fill(account.password);
       await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-      await expect(page).toHaveURL('/security');
+      await expect(page).toHaveURL('/');
       const session = (await context.cookies()).find(
         (cookie) => cookie.name === '__Host-householdr.session_token',
       );
@@ -85,7 +81,7 @@ for (const javaScriptEnabled of [true, false]) {
       await typeSignIn(page, account);
       await expect(summary).toHaveCount(0);
       await page.keyboard.press('Enter');
-      await expect(page).toHaveURL('/security');
+      await expect(page).toHaveURL('/');
     });
 
     test('goes back with the browser’s own button', async ({ page, account }) => {
@@ -107,11 +103,8 @@ const addressOn = (page: Page) => page.getByRole('textbox', { name: 'E-mail addr
 
 test('coming back from another page starts at the e-mail address, and stays there while typing', async ({
   page,
-  context,
-  baseURL,
   account,
 }) => {
-  await forceFlags(context, baseURL, { 'sign-in': true, 'password-reset': true });
   await page.goto('/sign-in');
   await addressOn(page).fill(account.email);
   await page.getByRole('button', { name: 'Continue' }).click();
@@ -125,16 +118,13 @@ test('coming back from another page starts at the e-mail address, and stays ther
   await expect(page.getByLabel('Password')).toHaveCount(0);
   await typeSignIn(page, account);
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL('/security');
+  await expect(page).toHaveURL('/');
 });
 
 test('after a reload at the password, the browser’s Back leads to the e-mail address', async ({
   page,
-  context,
-  baseURL,
   account,
 }) => {
-  await forceFlags(context, baseURL, { 'sign-in': true });
   await page.goto('/sign-in');
   await typeSignIn(page, account);
   await page.reload();
@@ -150,11 +140,8 @@ test('after a reload at the password, the browser’s Back leads to the e-mail a
 
 test('going forward again is about the e-mail address that was tried', async ({
   page,
-  context,
-  baseURL,
   account,
 }) => {
-  await forceFlags(context, baseURL, { 'sign-in': true });
   const tried = unknownAddress();
   await page.goto('/sign-in');
   await typeSignIn(page, { email: tried, password: 'not the password' });

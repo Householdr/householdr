@@ -28,13 +28,6 @@ afterAll(() => test.close());
 
 const site = 'https://householdr.example.org';
 const firefox = 'Mozilla/5.0 (X11; Linux x86_64; rv:143.0) Gecko/20100101 Firefox/143.0';
-const on = {
-  'sign-in': true,
-  'password-reset': false,
-  onboarding: true,
-  passkeys: true,
-  'two-factor': false,
-};
 const signUpCookie = '__Host-householdr.sign-up';
 let next = 0;
 
@@ -58,8 +51,8 @@ const call = async (
     origin = site,
     cookies = [] as Sent[],
     body = {},
-    flags = on,
     session = null as Session | null,
+    flags = {},
   } = {},
 ) => {
   const set = vi.fn();
@@ -73,7 +66,7 @@ const call = async (
     cookie: cookies.map(({ name, value }) => `${name}=${encodeURIComponent(value)}`).join('; '),
   });
   const event = {
-    locals: { flags, session },
+    locals: { session, flags },
     request: new Request(`${site}${path}`, { method: 'POST', headers, body: JSON.stringify(body) }),
     url: new URL(`${site}${path}`),
     getClientAddress: () => '192.0.2.1',
@@ -98,14 +91,6 @@ const linkCookie = async () => ({
 });
 
 describe('creating a household through the endpoints', () => {
-  it('aren’t there while the onboarding flag is off (CODE-20)', async () => {
-    const off = { ...on, onboarding: false };
-    for (const endpoint of [start, create]) {
-      const { thrown } = await call(endpoint, { cookies: [await linkCookie()], flags: off });
-      expect(isHttpError(thrown, 404)).toBe(true);
-    }
-  });
-
   it('refuse a request from another site (ADR-0017 §4)', async () => {
     for (const endpoint of [start, create]) {
       const from = { origin: 'https://elsewhere.example.org', cookies: [await linkCookie()] };
@@ -182,6 +167,41 @@ describe('creating a household through the endpoints', () => {
       });
       expect(expired.response?.status).toBe(400);
       expect(await expired.response?.json()).toEqual({ error: 'expired' });
+    }
+  });
+
+  it('create a household and an account in Dutch, once a language can be chosen (ADR-0016 §2)', async () => {
+    const link = await linkCookie();
+    const flags = { 'choose-language': true };
+    const dutch = { ...fields, language: 'nl', headLanguage: 'nl' };
+    const started = await call(start, { cookies: [link], flags, body: dutch });
+    expect(started.response?.status).toBe(200);
+    const options = (await started.response?.json()) as Parameters<
+      TestAuthenticator['register']
+    >[0];
+    const [[name, value]] = started.set.mock.calls as [[string, string, unknown]];
+    const created = await call(create, {
+      ...{ flags, cookies: [link, { name, value }] },
+      body: { ...dutch, response: testAuthenticator().register(options, site) },
+    });
+    expect(created.response?.status).toBe(200);
+    const { rows } = await test.context.db.$client.query(
+      'select culture from auth.accounts where email = $1',
+      [`person-${String(next)}@example.org`],
+    );
+    expect(rows).toEqual([{ culture: 'nl-BE' }]);
+  });
+
+  it('refuse Dutch while the flag is off (CODE-20)', async () => {
+    const link = await linkCookie();
+    for (const endpoint of [start, create]) {
+      const body = { ...fields, language: 'nl', headLanguage: 'nl' };
+      const { response } = await call(endpoint, { cookies: [link], body });
+      expect(response?.status).toBe(400);
+      expect(await response?.json()).toEqual({
+        error: 'invalid',
+        fields: ['language', 'headLanguage'],
+      });
     }
   });
 

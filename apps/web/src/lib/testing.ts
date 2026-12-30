@@ -1,3 +1,5 @@
+import { createAuth } from '@householdr/auth';
+import type { testSignInContext } from '@householdr/auth/testing';
 import { paraglideMiddleware } from '#lib/paraglide/server.js';
 import { cookieName, type Locale } from '#lib/paraglide/runtime.js';
 
@@ -14,4 +16,16 @@ export function inLanguage<T>(locale: Locale, run: () => Promise<T>): Promise<T>
     request,
     run as unknown as () => Promise<Response>,
   ) as Promise<unknown> as Promise<T>;
+}
+
+/** Runs `run` as on an instance whose operator set no TOTP keys (ADR-0017 §7). */
+export async function withoutKeys<T>(
+  { context, secret }: Awaited<ReturnType<typeof testSignInContext>>,
+  run: () => Promise<T>,
+): Promise<T> {
+  const { auth, db } = context;
+  context.auth = createAuth({ db, baseUrl: 'https://householdr.example.org', secret });
+  return run().finally(() => {
+    context.auth = auth;
+  });
 }

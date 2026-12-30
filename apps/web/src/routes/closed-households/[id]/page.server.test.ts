@@ -58,7 +58,6 @@ const closed = async (twoFactor = true) => {
 };
 
 const localsOf = (accountId: string) => ({
-  flags: { onboarding: true },
   session: { id: 'session', accountId },
 });
 

@@ -19,8 +19,6 @@ afterAll(async () => {
   await test.close();
 });
 
-const on = { 'sign-in': true };
-
 /** A signed-in account of its own, and its address. */
 const signedIn = async () => {
   const email = `robin-${crypto.randomUUID()}@example.org`;
@@ -106,7 +104,7 @@ describe('the households the account has left (ADR-0018 §2, clarifications)', (
 
   it('are listed, and show the person as they choose', async () => {
     const { session, sent } = await withLeft();
-    const locals = { flags: on, session };
+    const locals = { session };
     expect(await opened(locals)).toMatchObject({
       formerHouseholds: [{ household: 'Ash Lane', name: 'Robin', shownAs: 'former member' }],
     });
@@ -121,7 +119,7 @@ describe('the households the account has left (ADR-0018 §2, clarifications)', (
 
   it('keep the choice sent when it is refused, with why', async () => {
     const { session, sent } = await withLeft();
-    const locals = { flags: on, session };
+    const locals = { session };
     const refused = (status: number, problem: string, shownAs = 'name', now?: string) => ({
       status,
       data: { member: sent.member, shownAs, problem, now: now ?? null },
@@ -131,14 +129,12 @@ describe('the households the account has left (ADR-0018 §2, clarifications)', (
       refused(409, 'conflict', 'name', 'former member'),
     );
     const other = await signedIn();
-    expect(await chosen({ flags: on, session: other.session }, sent)).toEqual(
-      refused(404, 'not-found'),
-    );
+    expect(await chosen({ session: other.session }, sent)).toEqual(refused(404, 'not-found'));
   });
 
   it('can’t be changed by whoever isn’t signed in', async () => {
     const { sent } = await withLeft();
-    expect(await opened({ flags: on, session: null })).toBe('/sign-in');
-    expect(await chosen({ flags: on, session: null }, sent)).toBe('/sign-in');
+    expect(await opened({ session: null })).toBe('/sign-in');
+    expect(await chosen({ session: null }, sent)).toBe('/sign-in');
   });
 });

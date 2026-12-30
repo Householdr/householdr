@@ -5,7 +5,7 @@ import {
   type OpenInvitation,
 } from '@householdr/application';
 import { joinWithPassword, offersTwoFactor, signUpLinkAddress } from '@householdr/auth';
-import { error, fail, redirect } from '@sveltejs/kit';
+import { fail, redirect } from '@sveltejs/kit';
 import { clientOf, startSession } from '#lib/server/client.js';
 import { flagsOf } from '#lib/server/flags-of.js';
 import { invitationContext, invitationCookie } from '#lib/server/invitation-link.js';
@@ -13,11 +13,6 @@ import { chosenLanguage } from '#lib/server/language.js';
 import { privacyPolicy } from '#lib/server/privacy-policy.js';
 import { signUpCookie } from '#lib/server/sign-up-link.js';
 import type { Actions, PageServerLoad, RequestEvent } from './$types';
-
-/** The page exists only while onboarding's release flag is on (CODE-20). */
-function needsFlag(locals: App.Locals) {
-  if (!locals.flags.onboarding) error(404);
-}
 
 /**
  * The languages a new account can have, and the one it starts with: the one chosen on this browser, or
@@ -39,7 +34,6 @@ function languagesFor(
  * asks (§1, clarification).
  */
 export const load = (async ({ locals, cookies }) => {
-  needsFlag(locals);
   const context = await invitationContext(locals);
   const link = cookies.get(invitationCookie.name);
   // Joining forgets the link: loading the page again after it leads on, to the start page.
@@ -63,7 +57,7 @@ export const load = (async ({ locals, cookies }) => {
       terms: context.terms?.url ?? null,
       privacy: privacyPolicy(),
       // A head with a password can't do what heads do without it (ADR-0037 §1).
-      twoFactorOffered: locals.flags['two-factor'] && (await offersTwoFactor(context)),
+      twoFactorOffered: await offersTwoFactor(context),
     },
   };
 }) satisfies PageServerLoad;
@@ -75,7 +69,6 @@ export const actions = {
   // it takes endpoints of their own. The password never comes back into the page (ADR-0011 §6,
   // clarification).
   create: async ({ locals, request, cookies, getClientAddress }) => {
-    needsFlag(locals);
     const form = await request.formData();
     const values = {
       name: text(form.get('name')),
@@ -109,7 +102,6 @@ export const actions = {
   },
   // Joins the household as the profile the link is for (ADR-0010 §5).
   accept: async ({ locals, cookies }) => {
-    needsFlag(locals);
     if (!locals.session) redirect(303, '/sign-in?next=invitation');
     const result = await acceptInvitation(
       await invitationContext(locals),

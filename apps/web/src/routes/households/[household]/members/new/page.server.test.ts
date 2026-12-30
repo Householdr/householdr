@@ -95,29 +95,27 @@ describe('the pages to add someone (ADR-0049 §6)', () => {
     const opened = (locals: object) => outcome(() => page.load({ locals } as never));
     const oneFactor = await founded();
     const head = withTwoFactor(oneFactor);
-    const flags = { onboarding: true };
-    expect(await opened({ flags, membership: head })).toEqual({
+    expect(await opened({ membership: head })).toEqual({
       household: 'Ash Lane',
       privacy: null,
     });
     // The instance's own policy, where there is one, for the head to pass on (ADR-0012 §9).
     vi.stubEnv('PRIVACY_URL', 'https://householdr.example.org/privacy');
-    expect(await opened({ flags, membership: head })).toMatchObject({
+    expect(await opened({ membership: head })).toMatchObject({
       privacy: 'https://householdr.example.org/privacy',
     });
     vi.unstubAllEnvs();
-    expect(await opened({ flags, membership: oneFactor })).toBe(403);
+    expect(await opened({ membership: oneFactor })).toBe(403);
     const notHead = { ...head, member: { ...head.member, role: 'adult' } };
-    expect(await opened({ flags, membership: notHead })).toBe(403);
-    expect(await opened({ flags, membership: null })).toBe(404);
-    expect(await opened({ flags: { onboarding: false }, membership: head })).toBe(404);
+    expect(await opened({ membership: notHead })).toBe(403);
+    expect(await opened({ membership: null })).toBe(404);
   });
 });
 
 describe('adding an adult (ADR-0007 §1, §2)', () => {
   it('adds an adult, and says who was added (ADR-0012 §9)', async () => {
     const membership = withTwoFactor(await founded());
-    const locals = { flags: { onboarding: true }, membership };
+    const locals = { membership };
     expect(await addAdult(locals, ' Sam ')).toEqual({ added: 'Sam' });
     expect(await members(membership)).toMatchObject([
       { name: 'Robin' },
@@ -127,23 +125,22 @@ describe('adding an adult (ADR-0007 §1, §2)', () => {
 
   it('keeps a name that isn’t valid in the form, and refuses anyone but a head', async () => {
     const membership = withTwoFactor(await founded());
-    const refused = await addAdult({ flags: { onboarding: true }, membership }, 'x'.repeat(101));
+    const refused = await addAdult({ membership }, 'x'.repeat(101));
     expect(isActionFailure(refused) && refused).toMatchObject({
       status: 400,
       data: { invalid: true, name: 'x'.repeat(101) },
     });
     const adult = { ...membership, member: { ...membership.member, role: 'adult' } };
     await whileThey({ ...test.context, ...membership }, { role: 'adult' }, async () => {
-      expect(await addAdult({ flags: { onboarding: true }, membership: adult }, 'Sam')).toBe(403);
+      expect(await addAdult({ membership: adult }, 'Sam')).toBe(403);
     });
-    expect(await addAdult({ flags: { onboarding: false }, membership }, 'Sam')).toBe(404);
   });
 });
 
 describe('adding a child (ADR-0007 §2, ADR-0039 §2)', () => {
   it('adds a child, keeping the consent in the words the page showed (ADR-0010 §9)', async () => {
     const membership = withTwoFactor(await founded());
-    const locals = { flags: { onboarding: true }, membership };
+    const locals = { membership };
     expect(await addChild(locals, { ...kim, name: ' Kim ' })).toEqual({ added: 'Kim' });
     expect(await members(membership)).toMatchObject([
       { name: 'Robin' },
@@ -164,7 +161,7 @@ describe('adding a child (ADR-0007 §2, ADR-0039 §2)', () => {
 
   it('keeps the consent in the language the page was in, also once they read in another (ADR-0010 §9)', async () => {
     const membership = withTwoFactor(await founded());
-    const locals = { flags: { onboarding: true }, membership };
+    const locals = { membership };
     const kept = () => keptConsents(test.context.db, membership.householdId);
     // They chose Dutch in another tab while this page was open in English.
     await inLanguage('nl', () => addChild(locals, kim));
@@ -182,7 +179,7 @@ describe('adding a child (ADR-0007 §2, ADR-0039 §2)', () => {
 
   it('keeps no consent from a page that doesn’t say its language', async () => {
     const membership = withTwoFactor(await founded());
-    const locals = { flags: { onboarding: true }, membership };
+    const locals = { membership };
     for (const language of ['', 'xx']) {
       expect(await addChild(locals, { ...kim, 'shown-in': language })).toBe(400);
     }
@@ -191,7 +188,7 @@ describe('adding a child (ADR-0007 §2, ADR-0039 §2)', () => {
 
   it('keeps what was entered for a child, and says what needs changing', async () => {
     const membership = withTwoFactor(await founded());
-    const locals = { flags: { onboarding: true }, membership };
+    const locals = { membership };
     // 18 today in Brussels, by the test's clock; the box left empty.
     const refused = await addChild(locals, { name: ' ', birthDate: '2008-10-08' });
     expect(isActionFailure(refused) && refused).toMatchObject({
@@ -211,13 +208,12 @@ describe('adding a child (ADR-0007 §2, ADR-0039 §2)', () => {
 
   it('lets only a head with two factors add a child', async () => {
     const membership = await founded();
-    expect(await addChild({ flags: { onboarding: true }, membership }, kim)).toBe(403);
+    expect(await addChild({ membership }, kim)).toBe(403);
     const head = withTwoFactor(membership);
     const adult = { ...head, member: { ...head.member, role: 'adult' } };
     await whileThey({ ...test.context, ...head }, { role: 'adult' }, async () => {
-      expect(await addChild({ flags: { onboarding: true }, membership: adult }, kim)).toBe(403);
+      expect(await addChild({ membership: adult }, kim)).toBe(403);
     });
-    expect(await addChild({ flags: { onboarding: false }, membership: head }, kim)).toBe(404);
     expect(await keptConsents(test.context.db, head.householdId)).toEqual([]);
   });
 });

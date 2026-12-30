@@ -52,7 +52,7 @@ const founded = async () => {
   const sam = await addAdult({ db, clock, householdId, member: head }, { name: 'Sam' });
   if (!sam.ok) throw new Error('No Sam');
   const locals = {
-    flags: { onboarding: true, 'children-accounts': false },
+    flags: { 'children-accounts': false },
     session: { accountId },
     membership: { householdId, member: head },
   };
@@ -185,7 +185,7 @@ describe('correcting a profile (ADR-0012 §6)', () => {
       .subtract({ years: 17 })
       .toPlainDate()
       .toString();
-    const released = { ...locals, flags: { onboarding: true, 'children-accounts': true } };
+    const released = { ...locals, flags: { 'children-accounts': true } };
     expect(await opened(released, kim.memberId)).toMatchObject({ device: 'set-up' });
     expect(await opened(released, sam)).toMatchObject({ device: null });
     // From the consent age, it says why not (§9).
@@ -270,7 +270,7 @@ describe('correcting a profile (ADR-0012 §6)', () => {
     );
     if (!kim.ok) throw new Error('No Kim');
     await guardedByAnother(householdId, kim.memberId);
-    const released = { ...locals, flags: { onboarding: true, 'children-accounts': true } };
+    const released = { ...locals, flags: { 'children-accounts': true } };
     const fields = { name: 'Kimi', role: 'child', birthDate: '2016-03-01', version: '1' };
     // Not before (CODE-20), nor while it is only saved.
     const refused = { status: 403, data: { guarded: true } };
@@ -323,7 +323,7 @@ describe('invitation links on a member’s page (ADR-0010 §5)', () => {
     if (!mia.ok) throw new Error('No Mia');
     const released = {
       ...locals,
-      flags: { onboarding: true, 'children-accounts': true },
+      flags: { 'children-accounts': true },
     };
     expect(await send('invite', locals, mia.memberId)).toMatchObject({ status: 404 });
     expect(await send('invite', released, mia.memberId)).toHaveProperty('link');
@@ -363,13 +363,6 @@ describe('invitation links on a member’s page (ADR-0010 §5)', () => {
 });
 
 describe('a member’s page (ADR-0049 §6)', () => {
-  it('is no page before its release, for reading or for sending (CODE-20)', async () => {
-    const { locals, sam } = await founded();
-    const off = { ...locals, flags: { onboarding: false } };
-    expect(await opened(off, sam)).toBe(404);
-    expect(await send('invite', off, sam)).toBe(404);
-  });
-
   it('says what was just done on a page that led back to it', async () => {
     const { locals, sam } = await founded();
     expect(await opened(locals, sam, '?unlinked')).toMatchObject({ unlinked: true });

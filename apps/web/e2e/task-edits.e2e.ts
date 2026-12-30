@@ -1,24 +1,12 @@
 import type { testAccounts, TestAccount } from '@householdr/auth/testing';
 import type { Page } from '@playwright/test';
-import {
-  deviceOf,
-  expect,
-  expectAccessible,
-  forceFlags,
-  signIn,
-  test,
-  openSetting,
-} from './fixtures';
+import { deviceOf, expect, expectAccessible, signIn, test, openSetting } from './fixtures';
 
 // Heads change and remove a household's tasks (ADR-0001 §2, ADR-0004 §3–§4), from what they saw
 // (ADR-0019 §5).
 
 const rollOver = { name: 'It moves on to the next week' };
 const lapse = { name: 'It’s dropped: the moment has passed' };
-
-test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, { 'sign-in': true, onboarding: true });
-});
 
 /** Adds a weekly task of 30 minutes called `name` on its page, as a head. */
 async function addTask(page: Page, name: string) {
@@ -402,7 +390,7 @@ test('the activity log says for whom a head changed who a task goes to, never wh
     /^\s*You changed which tasks Alex can get\./,
     /^\s*You started the household\.\s*Before the start, rules about who does which tasks were set for Alex\./,
   ]);
-  const theirs = await deviceOf(browser, 'alex', { 'sign-in': true, onboarding: true });
+  const theirs = await deviceOf(browser, 'alex');
   try {
     const other = await theirs.newPage();
     await signIn(other, alex, `/households/${id}`);

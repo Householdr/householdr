@@ -3,18 +3,15 @@ import {
   deviceOf,
   expect,
   expectAccessible,
-  forceFlags,
-  signInWithForm,
+  signInToSecurity,
   signOut,
   test,
   withAuthenticator,
 } from './fixtures';
-import { create, fillIn, household, openSignUpLink, passRecoveryCodes } from './sign-up';
+import { create, fillIn, goToNewHousehold, openSignUpLink } from './sign-up';
 
-// The security page's signed-in devices (ADR-0010 §6, ADR-0018 §2), behind sign-in's flag
-// (CODE-20).
+// The security page's signed-in devices (ADR-0010 §6, ADR-0018 §2).
 
-const flags = { 'sign-in': true };
 const firefoxOnLinux = 'Mozilla/5.0 (X11; Linux x86_64; rv:143.0) Gecko/20100101 Firefox/143.0';
 const safariOnIphone =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1';
@@ -24,10 +21,6 @@ const signedIn = (page: Page) => page.getByRole('region', { name: 'Signed-in dev
 /** The devices themselves, without the rows below them that lead elsewhere. */
 const devicesOn = (page: Page) =>
   page.getByRole('list', { name: 'Signed-in devices' }).getByRole('listitem');
-
-test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, flags);
-});
 
 test('without a session, the page sends to the sign-in page (ADR-0017 §2)', async ({ page }) => {
   await page.goto('/security');
@@ -43,13 +36,13 @@ for (const javaScriptEnabled of [true, false]) {
       browser,
       account,
     }) => {
-      const laptop = await deviceOf(browser, 'laptop', flags, {
+      const laptop = await deviceOf(browser, 'laptop', {
         javaScriptEnabled,
         userAgent: firefoxOnLinux,
       });
       const elsewhere = await laptop.newPage();
-      await signInWithForm(elsewhere, account);
-      await signInWithForm(page, account);
+      await signInToSecurity(elsewhere, account);
+      await signInToSecurity(page, account);
 
       const devices = page.getByRole('list', { name: 'Signed-in devices' });
       const here = devices.getByRole('listitem').first();
@@ -78,13 +71,13 @@ for (const javaScriptEnabled of [true, false]) {
       browser,
       account,
     }) => {
-      const laptop = await deviceOf(browser, 'laptop', flags, {
+      const laptop = await deviceOf(browser, 'laptop', {
         javaScriptEnabled,
         userAgent: firefoxOnLinux,
       });
       const elsewhere = await laptop.newPage();
-      await signInWithForm(elsewhere, account);
-      await signInWithForm(page, account);
+      await signInToSecurity(elsewhere, account);
+      await signInToSecurity(page, account);
       const other = page.getByRole('listitem').filter({ hasText: 'Firefox on Linux' });
       await expect(other).toHaveCount(1);
 
@@ -104,7 +97,7 @@ for (const javaScriptEnabled of [true, false]) {
     });
 
     test('signs this device out', async ({ page, account }) => {
-      await signInWithForm(page, account);
+      await signInToSecurity(page, account);
       await signOut(page);
       await expect(page).toHaveURL('/sign-in');
       await page.goto('/security');
@@ -119,14 +112,14 @@ test('signing in again leaves one session on this device, and the other devices�
   browser,
   account,
 }) => {
-  const laptop = await deviceOf(browser, 'laptop', flags, { userAgent: firefoxOnLinux });
-  await signInWithForm(await laptop.newPage(), account);
-  await signInWithForm(page, account);
+  const laptop = await deviceOf(browser, 'laptop', { userAgent: firefoxOnLinux });
+  await signInToSecurity(await laptop.newPage(), account);
+  await signInToSecurity(page, account);
   const tab = await context.newPage();
   await tab.goto('/security');
   await expect(devicesOn(tab)).toHaveCount(2);
 
-  await signInWithForm(page, account);
+  await signInToSecurity(page, account);
   await expect(devicesOn(page)).toHaveCount(2);
   await expect(devicesOn(page).filter({ hasText: 'This device' })).toHaveCount(1);
   await expect(devicesOn(page).filter({ hasText: 'Firefox on Linux' })).toHaveCount(1);
@@ -137,11 +130,11 @@ test('signing in again leaves one session on this device, and the other devices�
 });
 
 test('signs every other device out at once', async ({ page, browser, account }) => {
-  const laptop = await deviceOf(browser, 'laptop', flags, { userAgent: firefoxOnLinux });
-  const phone = await deviceOf(browser, 'phone', flags, { userAgent: safariOnIphone });
+  const laptop = await deviceOf(browser, 'laptop', { userAgent: firefoxOnLinux });
+  const phone = await deviceOf(browser, 'phone', { userAgent: safariOnIphone });
   const others = [await laptop.newPage(), await phone.newPage()];
-  for (const other of others) await signInWithForm(other, account);
-  await signInWithForm(page, account);
+  for (const other of others) await signInToSecurity(other, account);
+  await signInToSecurity(page, account);
   await expect(devicesOn(page)).toHaveCount(3);
 
   await page.getByRole('button', { name: 'Sign out all other devices' }).click();
@@ -164,17 +157,13 @@ test.describe('an account with only a passkey', () => {
     page,
     context,
     browser,
-    baseURL,
     accounts,
   }) => {
-    const withPasskeys = { ...flags, passkeys: true };
-    await forceFlags(context, baseURL, { ...withPasskeys, onboarding: true });
     await withAuthenticator(page);
     const { email: address } = await openSignUpLink(page);
     await fillIn(page);
     await create(page).click();
-    await passRecoveryCodes(page);
-    await expect(page).toHaveURL(household);
+    await goToNewHousehold(page);
     const why =
       'Confirming this needs one of your passkeys, which this browser can’t use. Try another browser or device, with JavaScript on.';
 
@@ -208,7 +197,7 @@ test.describe('an account with only a passkey', () => {
 
     // The same sign-in without JavaScript. What `<noscript>` holds shows, but Playwright's text and
     // role locators skip it, so it is found by its element.
-    const plain = await deviceOf(browser, 'plain', withPasskeys, { javaScriptEnabled: false });
+    const plain = await deviceOf(browser, 'plain', { javaScriptEnabled: false });
     const { cookies } = await context.storageState();
     await plain.addCookies(cookies.filter(({ httpOnly }) => httpOnly));
     const there = await plain.newPage();
@@ -223,14 +212,11 @@ test.describe('an account with only a passkey', () => {
 
 test('adding a passkey and setting up two-factor fit 320 px, also with text at 200% (UI-16)', async ({
   page,
-  context,
-  baseURL,
   account,
 }) => {
-  await forceFlags(context, baseURL, { ...flags, passkeys: true, 'two-factor': true });
   await withAuthenticator(page);
   await page.setViewportSize({ width: 320, height: 800 });
-  await signInWithForm(page, account);
+  await signInToSecurity(page, account);
   /** What sticks out of the page's right side, with text at `size`. */
   const sticksOut = (size: string) =>
     page.evaluate((fontSize) => {

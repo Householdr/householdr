@@ -28,7 +28,7 @@ afterAll(async () => {
   await test.close();
 });
 
-const on = { 'sign-in': true, 'calendar-address': true };
+const on = { 'calendar-address': true };
 
 /** A signed-in account of its own, and its address. */
 const signedIn = async () => {
@@ -107,7 +107,7 @@ describe('the address of the member’s own calendar (ADR-0041)', () => {
 
   it('is only for whoever is signed in, and not there while its flag is off (CODE-20)', async () => {
     const { session } = await signedIn();
-    const off = { ...on, 'calendar-address': false };
+    const off = { 'calendar-address': false };
     expect(await opened({ flags: on, session: null })).toBe('/sign-in');
     expect(await opened({ flags: off, session })).toBe(404);
     for (const action of ['make', 'end'] as const) {

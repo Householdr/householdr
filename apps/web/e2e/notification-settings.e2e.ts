@@ -6,15 +6,6 @@ import { forgetMail, mailTo } from './mail';
 // category, the locked rows, quiet hours and the e-mail fallback, saved from the version
 // the form was loaded with (ADR-0019 §5).
 
-const flags = {
-  'sign-in': true,
-  onboarding: true,
-};
-
-test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, flags);
-});
-
 const published = (page: Page) => page.getByLabel('The week’s plan is published');
 const drafted = (page: Page) => page.getByLabel('A draft plan is ready to check');
 const fallback = (page: Page) =>
@@ -122,7 +113,7 @@ for (const javaScriptEnabled of [true, false]) {
       await signIn(page, account, `/households/${id}`);
       await page.goto('/notification-settings');
 
-      const device = await deviceOf(browser, 'other', flags, { javaScriptEnabled });
+      const device = await deviceOf(browser, 'other', { javaScriptEnabled });
       try {
         const other = await device.newPage();
         await signIn(other, account, `/households/${id}`);
@@ -238,7 +229,7 @@ test('what a guardian is always told of a child shows as a locked row, once chil
   await page.goto('/notification-settings');
   await expect(page.getByText('Always by e-mail')).toBeVisible();
   await expect(page.getByText(name)).toHaveCount(0);
-  await forceFlags(context, baseURL, { ...flags, 'children-accounts': true });
+  await forceFlags(context, baseURL, { 'children-accounts': true });
   await page.reload();
   await expect(page.getByText(name)).toBeVisible();
   await expect(page.getByText('Always by push and e-mail')).toBeVisible();

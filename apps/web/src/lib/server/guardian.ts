@@ -14,7 +14,6 @@ export async function guardian(locals: App.Locals) {
  * their account over, and reports it, while one is open, as the worker goes on too (ADR-0043 §3).
  */
 export async function reporter(locals: App.Locals) {
-  if (!locals.flags['sign-in']) error(404);
   if (!locals.session) redirect(303, '/sign-in');
   const context = await authContext();
   if (!(await mayApproveDevices(context, locals.session))) error(403);

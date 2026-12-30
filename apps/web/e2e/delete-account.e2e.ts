@@ -1,17 +1,8 @@
 import type { Page, TestInfo } from '@playwright/test';
-import { expect, expectAccessible, forceFlags, signIn, test, typeSignIn } from './fixtures';
+import { expect, expectAccessible, signIn, test, typeSignIn } from './fixtures';
 
 // Someone deletes their own account, from the account page, after reading what it does to each of
 // their households (ADR-0010 §10, ADR-0012 §6, clarifications).
-
-const flags = {
-  'sign-in': true,
-  onboarding: true,
-};
-
-test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, flags);
-});
 
 type Accounts = Parameters<Parameters<typeof test>[2]>[0]['accounts'];
 
@@ -208,7 +199,7 @@ test('after an old sign-in, they confirm it’s them first', async ({ page, acco
   );
   await confirm.getByLabel('Password').fill(account.password);
   await confirm.getByLabel('Code from your authenticator app').fill(await accounts.appCode());
-  await confirm.getByRole('button', { name: 'Confirm' }).click();
+  await confirm.getByRole('button', { name: 'Confirm', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Confirmed.' })).toContainText(
     'you can delete your account without confirming again',
   );

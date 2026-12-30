@@ -87,7 +87,7 @@ const cookiesWith = (token: string | undefined, remove = vi.fn(), set = vi.fn())
   set,
 });
 
-const on = { 'children-accounts': true, 'password-reset': true };
+const on = { 'children-accounts': true };
 
 const opened = async (token: string | undefined, session: Session | null, flags = on) => {
   try {
@@ -275,14 +275,12 @@ describe('the page that has a child take over their account (ADR-0010 §7)', () 
     }
   });
 
-  it('changes nothing while either isn’t released (CODE-20)', async () => {
+  it('changes nothing while children’s accounts aren’t released (CODE-20)', async () => {
     const { id, session, to, token } = await asked();
-    for (const off of ['children-accounts', 'password-reset']) {
-      const flags = { ...on, [off]: false };
-      expect((await opened(token, session, flags)).returned).toMatchObject({ address: null });
-      const { returned } = await confirmed(token, session, flags);
-      expect(isActionFailure(returned) && returned.data).toEqual({ error: 'expired' });
-      expect(await addressOf(id)).not.toBe(to);
-    }
+    const off = { 'children-accounts': false };
+    expect((await opened(token, session, off)).returned).toMatchObject({ address: null });
+    const { returned } = await confirmed(token, session, off);
+    expect(isActionFailure(returned) && returned.data).toEqual({ error: 'expired' });
+    expect(await addressOf(id)).not.toBe(to);
   });
 });

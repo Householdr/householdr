@@ -91,7 +91,7 @@
   /** The passkey whose removal asks for a factor (ADR-0028 §3), while it is still there. */
   const removing = $derived(
     form?.change === 'remove-passkey'
-      ? data.passkeys?.find((passkey) => passkey.id === form.passkey)
+      ? data.passkeys.find((passkey) => passkey.id === form.passkey)
       : undefined,
   );
 
@@ -427,7 +427,7 @@
           {/if}
         {/key}
       {/key}
-      {#if data.passkeys && data.passkeys.length > 0 && passkeys.supported}
+      {#if data.passkeys.length > 0 && passkeys.supported}
         <Button type="button" variant="outline" onclick={confirmWithPasskey}>
           {m['security.confirm-passkey']()}
         </Button>
@@ -730,161 +730,159 @@
     </Card>
   {/if}
 
-  {#if data.passkeys}
-    <Card as="section" aria-labelledby="passkeys">
-      <h2 id="passkeys" tabindex="-1" bind:this={passkeysHeading} class="text-lg font-semibold">
-        {m['security.passkeys']()}
-      </h2>
-      <p>{m['security.passkeys-intro']()}</p>
-      {#if data.shares}
-        <p>{m['security.passkeys-shared']()}</p>
+  <Card as="section" aria-labelledby="passkeys">
+    <h2 id="passkeys" tabindex="-1" bind:this={passkeysHeading} class="text-lg font-semibold">
+      {m['security.passkeys']()}
+    </h2>
+    <p>{m['security.passkeys-intro']()}</p>
+    {#if data.shares}
+      <p>{m['security.passkeys-shared']()}</p>
+    {/if}
+    {#key form}
+      {#if passkeysProblem}
+        <ErrorSummary heading={m['security.passkey-remove-failed']()} message={passkeysProblem} />
       {/if}
-      {#key form}
-        {#if passkeysProblem}
-          <ErrorSummary heading={m['security.passkey-remove-failed']()} message={passkeysProblem} />
-        {/if}
-      {/key}
-      {#if data.passkeys.length > 0}
-        <ul aria-labelledby="passkeys" class="rows">
-          {#each data.passkeys as passkey, index (passkey.id)}
-            <li class="flex flex-wrap items-center justify-between gap-3 p-4">
-              <div id="passkey-{passkey.id}">
-                <p class="font-medium">{deviceName(passkey)}</p>
-                <p class="text-sm text-muted-foreground">{added(passkey.daysSinceAdded)}</p>
-                <!-- The first is. Two added on one day in the same browser read the same otherwise. -->
-                {#if index === 0 && data.passkeys.length > 1}
-                  <p class="text-sm text-muted-foreground">{m['security.newest-passkey']()}</p>
-                {/if}
-              </div>
-              <!-- Asks for a factor first, below the list (ADR-0028 §3). -->
-              <form
-                method="POST"
-                action="?/removePasskey"
-                use:enhance={afterChange(
-                  () => passkeysHeading,
-                  () => removeHeading,
-                )}
-              >
-                <input type="hidden" name="passkey" value={passkey.id} />
-                <Button type="submit" variant="outline" aria-describedby="passkey-{passkey.id}">
-                  {m['security.remove-passkey']()}
-                </Button>
-              </form>
-            </li>
-          {/each}
-        </ul>
-      {:else}
-        <p>{m['security.no-passkeys']()}</p>
-      {/if}
-      {#if removing}
+    {/key}
+    {#if data.passkeys.length > 0}
+      <ul aria-labelledby="passkeys" class="rows">
+        {#each data.passkeys as passkey, index (passkey.id)}
+          <li class="flex flex-wrap items-center justify-between gap-3 p-4">
+            <div id="passkey-{passkey.id}">
+              <p class="font-medium">{deviceName(passkey)}</p>
+              <p class="text-sm text-muted-foreground">{added(passkey.daysSinceAdded)}</p>
+              <!-- The first is. Two added on one day in the same browser read the same otherwise. -->
+              {#if index === 0 && data.passkeys.length > 1}
+                <p class="text-sm text-muted-foreground">{m['security.newest-passkey']()}</p>
+              {/if}
+            </div>
+            <!-- Asks for a factor first, below the list (ADR-0028 §3). -->
+            <form
+              method="POST"
+              action="?/removePasskey"
+              use:enhance={afterChange(
+                () => passkeysHeading,
+                () => removeHeading,
+              )}
+            >
+              <input type="hidden" name="passkey" value={passkey.id} />
+              <Button type="submit" variant="outline" aria-describedby="passkey-{passkey.id}">
+                {m['security.remove-passkey']()}
+              </Button>
+            </form>
+          </li>
+        {/each}
+      </ul>
+    {:else}
+      <p>{m['security.no-passkeys']()}</p>
+    {/if}
+    {#if removing}
+      <form
+        method="POST"
+        action="?/removePasskey"
+        use:enhance={afterChange(() => passkeysHeading)}
+        aria-labelledby="remove-passkey"
+        class="flex flex-col gap-4"
+      >
+        <h3 id="remove-passkey" tabindex="-1" bind:this={removeHeading} class="font-semibold">
+          {m['security.remove-passkey-heading']({ device: deviceName(removing) })}
+        </h3>
+        {#key form}
+          {#key passkeys.attempts}
+            {#if removeFactor}
+              <ErrorSummary
+                heading={m['security.passkey-remove-failed']()}
+                message={removeFactor.message}
+                fields={factorField('remove-factor', removeFactor)}
+              />
+            {/if}
+          {/key}
+        {/key}
+        <input type="hidden" name="passkey" value={removing.id} />
+        <FactorFields
+          id="remove-factor"
+          password={data.factor.password}
+          code={data.factor.code}
+          passkey={withPasskey}
+          submit={m['security.remove-passkey']()}
+          onpasskey={confirmWith('remove-passkey')}
+          problem={removeFactor?.message}
+          field={removeFactor?.field}
+        />
+      </form>
+    {/if}
+    {#if passkeys.supported}
+      {#if addConfirmed}
+        <div class="flex flex-col gap-4">
+          <h3 id="add-passkey" tabindex="-1" bind:this={addHeading} class="font-semibold">
+            {m['security.add-passkey-now']()}
+          </h3>
+          <p id="add-passkey-intro">{m['security.add-passkey-now-intro']()}</p>
+          <Button type="button" onclick={addPasskey} aria-describedby="add-passkey-intro">
+            {m['security.add-passkey-now']()}
+          </Button>
+        </div>
+      {:else if asking('add-passkey')}
         <form
           method="POST"
-          action="?/removePasskey"
-          use:enhance={afterChange(() => passkeysHeading)}
-          aria-labelledby="remove-passkey"
+          action="?/addPasskey"
+          use:enhance={afterChange(() => addHeading)}
+          aria-labelledby="add-passkey"
           class="flex flex-col gap-4"
         >
-          <h3 id="remove-passkey" tabindex="-1" bind:this={removeHeading} class="font-semibold">
-            {m['security.remove-passkey-heading']({ device: deviceName(removing) })}
+          <h3 id="add-passkey" tabindex="-1" bind:this={addHeading} class="font-semibold">
+            {m['security.add-passkey']()}
           </h3>
           {#key form}
             {#key passkeys.attempts}
-              {#if removeFactor}
+              {#if addFactor}
                 <ErrorSummary
-                  heading={m['security.passkey-remove-failed']()}
-                  message={removeFactor.message}
-                  fields={factorField('remove-factor', removeFactor)}
+                  heading={m['security.passkey-add-failed']()}
+                  message={addFactor.message}
+                  fields={factorField('add-factor', addFactor)}
                 />
               {/if}
             {/key}
           {/key}
-          <input type="hidden" name="passkey" value={removing.id} />
-          <FactorFields
-            id="remove-factor"
-            password={data.factor.password}
-            code={data.factor.code}
-            passkey={withPasskey}
-            submit={m['security.remove-passkey']()}
-            onpasskey={confirmWith('remove-passkey')}
-            problem={removeFactor?.message}
-            field={removeFactor?.field}
-          />
+          {#if data.takeOver?.by === 'adult' && !data.factor.passkey}
+            <p>{m['take-over.no-passkey']()}</p>
+          {:else if !data.mayApprove && !data.factor.passkey}
+            <!-- A child's account has nothing to confirm with but a new approval (ADR-0010 §7). -->
+            <p>{m['security.add-passkey-ask']()}</p>
+            <a
+              href={resolve('/sign-in/device?child')}
+              class="flex min-h-11 items-center self-start underline underline-offset-4"
+            >
+              {m['device.child-title']()}
+            </a>
+          {:else}
+            <FactorFields
+              id="add-factor"
+              password={data.factor.password}
+              code={data.factor.code}
+              passkey={withPasskey}
+              submit={m['security.add-passkey-continue']()}
+              onpasskey={confirmWith('add-passkey')}
+              problem={addFactor?.message}
+              field={addFactor?.field}
+            />
+          {/if}
+        </form>
+      {:else}
+        <!-- Asks for a factor first, here (ADR-0028 §3). -->
+        <form
+          method="POST"
+          action="?/addPasskey"
+          use:enhance={afterChange(
+            () => addHeading,
+            () => addHeading,
+          )}
+        >
+          <Button type="submit">{m['security.add-passkey']()}</Button>
         </form>
       {/if}
-      {#if passkeys.supported}
-        {#if addConfirmed}
-          <div class="flex flex-col gap-4">
-            <h3 id="add-passkey" tabindex="-1" bind:this={addHeading} class="font-semibold">
-              {m['security.add-passkey-now']()}
-            </h3>
-            <p id="add-passkey-intro">{m['security.add-passkey-now-intro']()}</p>
-            <Button type="button" onclick={addPasskey} aria-describedby="add-passkey-intro">
-              {m['security.add-passkey-now']()}
-            </Button>
-          </div>
-        {:else if asking('add-passkey')}
-          <form
-            method="POST"
-            action="?/addPasskey"
-            use:enhance={afterChange(() => addHeading)}
-            aria-labelledby="add-passkey"
-            class="flex flex-col gap-4"
-          >
-            <h3 id="add-passkey" tabindex="-1" bind:this={addHeading} class="font-semibold">
-              {m['security.add-passkey']()}
-            </h3>
-            {#key form}
-              {#key passkeys.attempts}
-                {#if addFactor}
-                  <ErrorSummary
-                    heading={m['security.passkey-add-failed']()}
-                    message={addFactor.message}
-                    fields={factorField('add-factor', addFactor)}
-                  />
-                {/if}
-              {/key}
-            {/key}
-            {#if data.takeOver?.by === 'adult' && !data.factor.passkey}
-              <p>{m['take-over.no-passkey']()}</p>
-            {:else if !data.mayApprove && !data.factor.passkey}
-              <!-- A child's account has nothing to confirm with but a new approval (ADR-0010 §7). -->
-              <p>{m['security.add-passkey-ask']()}</p>
-              <a
-                href={resolve('/sign-in/device?child')}
-                class="flex min-h-11 items-center self-start underline underline-offset-4"
-              >
-                {m['device.child-title']()}
-              </a>
-            {:else}
-              <FactorFields
-                id="add-factor"
-                password={data.factor.password}
-                code={data.factor.code}
-                passkey={withPasskey}
-                submit={m['security.add-passkey-continue']()}
-                onpasskey={confirmWith('add-passkey')}
-                problem={addFactor?.message}
-                field={addFactor?.field}
-              />
-            {/if}
-          </form>
-        {:else}
-          <!-- Asks for a factor first, here (ADR-0028 §3). -->
-          <form
-            method="POST"
-            action="?/addPasskey"
-            use:enhance={afterChange(
-              () => addHeading,
-              () => addHeading,
-            )}
-          >
-            <Button type="submit">{m['security.add-passkey']()}</Button>
-          </form>
-        {/if}
-      {/if}
-      <p role="status">{passkeysStatus}</p>
-    </Card>
-  {/if}
+    {/if}
+    <p role="status">{passkeysStatus}</p>
+  </Card>
 
   {#if data.twoFactor}
     <Card as="section" aria-labelledby="two-factor">

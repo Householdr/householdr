@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createInterface } from 'node:readline';
 import { securityHeaders } from '../src/security';
-import { expect, forceFlags, signIn, test } from './fixtures';
+import { expect, signIn, test } from './fixtures';
 
 // Every response of the built server carries the headers of ADR-0017 §4, whoever answers: a page,
 // a hook that throws, SvelteKit before any hook, or the files.
@@ -16,14 +16,7 @@ const wrong = (response: APIResponse, own: Record<string, string> = {}) => {
   return names.length > 0 ? names : null;
 };
 
-test('every response carries the security headers', async ({
-  page,
-  context,
-  baseURL,
-  accounts,
-  account,
-}) => {
-  await forceFlags(context, baseURL, { 'sign-in': true, onboarding: true, 'password-reset': true });
+test('every response carries the security headers', async ({ page, accounts, account }) => {
   const household = await accounts.addHousehold(account.email, 'Ash Lane');
   const asked = async (address: string, options: Parameters<typeof page.request.fetch>[1] = {}) =>
     page.request.fetch(address, { maxRedirects: 0, ...options });

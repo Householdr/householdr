@@ -2,7 +2,7 @@ import { totpCode } from '@householdr/auth/testing';
 import {
   expect,
   expectAccessible,
-  forceFlags,
+  signInToSecurity,
   signInWithForm,
   signOut,
   test,
@@ -10,26 +10,21 @@ import {
   withAuthenticator,
 } from './fixtures';
 import { forgetMail, mailTo } from './mail';
-import { create, fillIn, household, openSignUpLink, passRecoveryCodes } from './sign-up';
+import { create, fillIn, goToNewHousehold, openSignUpLink } from './sign-up';
 
 // Setting a new password on the security page, with the current password or a passkey (ADR-0010
 // §2, ADR-0018 §2, ADR-0028 §3), and the e-mail that says so (ADR-0014 §2).
 
-const flags = { 'sign-in': true };
-
 for (const javaScriptEnabled of [true, false]) {
   test.describe(javaScriptEnabled ? 'with JavaScript' : 'without JavaScript (CODE-13)', () => {
     test.use({ javaScriptEnabled });
-    test.beforeEach(async ({ context, baseURL }) => {
-      await forceFlags(context, baseURL, flags);
-    });
 
     test('a member changes their password, and is e-mailed that it was', async ({
       page,
       account,
     }) => {
       await forgetMail(account.email);
-      await signInWithForm(page, account);
+      await signInToSecurity(page, account);
       const section = page.getByRole('region', { name: 'Password', exact: true });
       await expect(section).toContainText('Your password signs in with your e-mail address.');
       const field = section.getByLabel('New password');
@@ -68,11 +63,11 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page.getByRole('region', { name: 'Signing in didn’t work' })).toHaveText(
         /The e-mail address or the password is incorrect\./,
       );
-      await signInWithForm(page, { ...account, password: newPassword });
+      await signInToSecurity(page, { ...account, password: newPassword });
     });
 
     test('says why a new password is refused', async ({ page, account }) => {
-      await signInWithForm(page, account);
+      await signInToSecurity(page, account);
       const section = page.getByRole('region', { name: 'Password', exact: true });
       // The browser's own check comes first (UI-2); the server's is what a browser without one sees.
       const field = section.getByLabel('New password');
@@ -110,7 +105,7 @@ for (const javaScriptEnabled of [true, false]) {
       // The old password still signs in.
       await signOut(page);
       await expect(page).toHaveURL('/sign-in');
-      await signInWithForm(page, account);
+      await signInToSecurity(page, account);
     });
   });
 }
@@ -119,14 +114,12 @@ test.describe('an account with only a passkey', () => {
   // A browser in Brussels: the household's country is filled in from its time zone.
   test.use({ timezoneId: 'Europe/Brussels' });
 
-  test('adds a password, which then signs in', async ({ page, context, baseURL }) => {
-    await forceFlags(context, baseURL, { ...flags, onboarding: true, passkeys: true });
+  test('adds a password, which then signs in', async ({ page }) => {
     await withAuthenticator(page);
     const { email } = await openSignUpLink(page);
     await fillIn(page);
     await create(page).click();
-    await passRecoveryCodes(page);
-    await expect(page).toHaveURL(household);
+    await goToNewHousehold(page);
     const home = new URL(page.url()).pathname;
 
     await page.goto('/security');
@@ -157,17 +150,12 @@ test.describe('an account with only a passkey', () => {
 
   test('a head who adds one can do what heads do once two-factor is on too (ADR-0037 §1)', async ({
     page,
-    context,
-    baseURL,
   }) => {
-    const all = { ...flags, onboarding: true, passkeys: true, 'two-factor': true };
-    await forceFlags(context, baseURL, all);
     await withAuthenticator(page);
     await openSignUpLink(page);
     await fillIn(page);
     await create(page).click();
-    await passRecoveryCodes(page);
-    await expect(page).toHaveURL(household);
+    await goToNewHousehold(page);
     const home = new URL(page.url()).pathname;
     const secure = page.getByRole('region', { name: 'Secure your account' });
     const settings = page.getByRole('link', { name: 'Settings', exact: true });

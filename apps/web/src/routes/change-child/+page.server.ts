@@ -5,9 +5,9 @@ import { childrenOnDevice } from '#lib/server/children-on-device.js';
 import { browserOf } from '#lib/server/client.js';
 import type { Actions, PageServerLoad } from './$types';
 
-/** The page exists while signing in and children's accounts are released (CODE-20). */
+/** The page exists while children's accounts are released (CODE-20). */
 function needsFlags({ flags }: App.Locals) {
-  if (!flags['sign-in'] || !flags['children-accounts']) error(404);
+  if (!flags['children-accounts']) error(404);
 }
 
 /**

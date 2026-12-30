@@ -15,11 +15,10 @@ import type { Actions, PageServerLoad } from './$types';
 
 /**
  * The household's context for the member opening the page; the guard has checked that they are one of
- * its members (ADR-0017 §2). The page exists only while onboarding's release flag is on, as the
- * household's page that leads to it (CODE-20).
+ * its members (ADR-0017 §2).
  */
 async function memberContext(locals: App.Locals) {
-  if (!locals.flags.onboarding || !locals.membership) error(404);
+  if (!locals.membership) error(404);
   const { db, clock, queue, counterKey } = await authContext();
   const children = locals.flags['children-accounts'];
   return { db, clock, queue, counterKey, children, ...locals.membership };

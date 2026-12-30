@@ -16,7 +16,7 @@ import {
   turnOnTestTwoFactor,
   startTestQueue,
 } from '@householdr/auth/testing';
-import { isActionFailure, isHttpError, isRedirect } from '@sveltejs/kit';
+import { isActionFailure, isRedirect } from '@sveltejs/kit';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { browserCookie } from '#lib/server/client.js';
 import { actions, load } from './+page.server';
@@ -99,16 +99,9 @@ async function addPasskeyTo(email: string) {
 }
 
 /**
- * Sends the form with `token` in the cookie, and `code` when given, the flag on unless said
- * otherwise.
+ * Sends the form with `token` in the cookie, and `code` when given.
  */
-const submit = async (
-  token: string | undefined,
-  typed: string,
-  flags = { 'password-reset': true },
-  code?: string,
-  query = '',
-) => {
+const submit = async (token: string | undefined, typed: string, code?: string, query = '') => {
   const url = new URL(`https://householdr.example.org/reset-password${query}`);
   const body = new FormData();
   body.set('password', typed);
@@ -116,7 +109,6 @@ const submit = async (
   const remove = vi.fn();
   const set = vi.fn();
   const event = {
-    locals: { flags },
     url,
     request: new Request(url, { method: 'POST', body }),
     cookies: { get: (name: string) => (name === cookie ? token : undefined), set, delete: remove },
@@ -129,12 +121,8 @@ const submit = async (
   }
 };
 
-const opened = (
-  token: string | undefined,
-  flags: Record<string, boolean> = { 'password-reset': true, 'sign-in': true, passkeys: true },
-) =>
+const opened = (token: string | undefined) =>
   load({
-    locals: { flags },
     cookies: { get: (name: string) => (name === cookie ? token : undefined) },
   } as unknown as Parameters<typeof load>[0]);
 
@@ -142,13 +130,6 @@ const signsIn = async (email: string, typed: string) =>
   (await signInWithPassword(test.context, { email, password: typed }, client)).ok;
 
 describe('the new-password page (ADR-0010 §8)', () => {
-  it('isn’t there while its flag is off (CODE-20)', async () => {
-    const off = { 'password-reset': false };
-    await expect(opened('token', off)).rejects.toMatchObject({ status: 404 });
-    const { thrown } = await submit('token', newPassword, off);
-    expect(isHttpError(thrown, 404)).toBe(true);
-  });
-
   it('says beforehand whether the link still works, and whose account it is for', async () => {
     const { email, token } = await linked();
     expect(await opened(token)).toEqual({
@@ -182,7 +163,7 @@ describe('the new-password page (ADR-0010 §8)', () => {
     });
   });
 
-  it('also takes a new passkey for an account that has one, while both flags are on (CODE-20)', async () => {
+  it('also takes a new passkey for an account that has one', async () => {
     const { email, token } = await linked(false, true);
     expect(await opened(token)).toEqual({
       account: email,
@@ -191,15 +172,11 @@ describe('the new-password page (ADR-0010 §8)', () => {
       first: false,
       passkey: true,
     });
-    for (const off of ['sign-in', 'passkeys']) {
-      const flags = { 'password-reset': true, 'sign-in': true, passkeys: true, [off]: false };
-      expect(await opened(token, flags)).toMatchObject({ account: email, passkey: false });
-    }
   });
 
   it('keeps the way back to the page someone wanted (ADR-0010 §2, clarification)', async () => {
     const { token } = await linked();
-    const { thrown } = await submit(token, newPassword, undefined, undefined, '?next=/account');
+    const { thrown } = await submit(token, newPassword, undefined, '?next=/account');
     expect(isRedirect(thrown) && thrown.location).toBe('/sign-in?password=changed&next=/account');
   });
 
@@ -254,7 +231,6 @@ describe('the new-password page (ADR-0010 §8)', () => {
 });
 
 describe('the new-password page with two-factor on (ADR-0010 §8)', () => {
-  const on = { 'password-reset': true };
   const wrongCode = (key: string) =>
     String((Number(totpCode(key, test.context.clock.now())) + 1) % 1_000_000).padStart(6, '0');
 
@@ -278,13 +254,13 @@ describe('the new-password page with two-factor on (ADR-0010 §8)', () => {
 
   it('keeps the link without a code, or with a wrong one, and never sends it back', async () => {
     const { email, token, key } = await linked(true);
-    const missing = await submit(token, newPassword, on, '');
+    const missing = await submit(token, newPassword, '');
     expect(isActionFailure(missing.returned) && missing.returned).toMatchObject({
       status: 400,
       data: { error: 'needs-code' },
     });
     const wrong = wrongCode(key);
-    const refused = await submit(token, newPassword, on, wrong);
+    const refused = await submit(token, newPassword, wrong);
     expect(isActionFailure(refused.returned) && refused.returned).toMatchObject({
       status: 400,
       data: { error: 'incorrect-code' },
@@ -307,7 +283,7 @@ describe('the new-password page with two-factor on (ADR-0010 §8)', () => {
 
   it('saves the new password with a recovery code, and goes to the sign-in page', async () => {
     const { token, recoveryCodes } = await linked(true);
-    const { thrown, remove } = await submit(token, newPassword, on, recoveryCodes[0]);
+    const { thrown, remove } = await submit(token, newPassword, recoveryCodes[0]);
     expect(isRedirect(thrown) && thrown).toMatchObject({
       status: 303,
       location: '/sign-in?password=changed',
@@ -318,19 +294,18 @@ describe('the new-password page with two-factor on (ADR-0010 §8)', () => {
   it('shows ten new recovery codes after the last one, before the sign-in page (ADR-0030 §1)', async () => {
     const { id, token, recoveryCodes } = await linked(true);
     const last = await lastTestRecoveryCode(test.context, id, recoveryCodes);
-    const { returned } = await submit(token, newPassword, on, last);
+    const { returned } = await submit(token, newPassword, last);
     expect(returned).toMatchObject({ saved: true });
     expect((returned as { recoveryCodes: string[] }).recoveryCodes).toHaveLength(10);
   });
 
   it('says in whole seconds how long to wait after wrong codes', async () => {
     const { token, key } = await linked(true);
-    for (let i = 0; i < 6; i++) await submit(token, newPassword, on, wrongCode(key));
+    for (let i = 0; i < 6; i++) await submit(token, newPassword, wrongCode(key));
     test.context.clock.advance({ milliseconds: 300 });
     const { returned, remove } = await submit(
       token,
       newPassword,
-      on,
       totpCode(key, test.context.clock.now()),
     );
     expect(isActionFailure(returned) && returned).toMatchObject({

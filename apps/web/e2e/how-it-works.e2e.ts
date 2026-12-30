@@ -1,45 +1,20 @@
 import type { Page } from '@playwright/test';
-import {
-  expect,
-  expectAccessible,
-  forceFlags,
-  openBarMenu,
-  signIn,
-  test,
-  withAuthenticator,
-} from './fixtures';
+import { expect, expectAccessible, signIn, test, withAuthenticator, openBarMenu } from './fixtures';
 import { privacyUrl } from './global-setup';
 import { create, fillIn, household, openSignUpLink, passRecoveryCodes } from './sign-up';
 
 // How the app works, once a new account has its recovery codes, and later from the household's page
-// (ADR-0007 §5), behind the walkthrough flag (CODE-20). Someone who joins through an invitation gets
+// (ADR-0007 §5). Someone who joins through an invitation gets
 // it too: see invitations.e2e.ts.
 
 /** What opens or folds a section. */
 const sectionOf = (page: Page, title: string) =>
   page.locator('summary').filter({ has: page.getByRole('heading', { name: title }) });
 
-const flags = { 'sign-in': true, onboarding: true, passkeys: true, walkthrough: true };
-
 // A browser in Brussels: its time zone is all the sign-up page uses to fill in the country.
 test.use({ timezoneId: 'Europe/Brussels' });
 
-test('isn’t there while its flag is off', async ({ page, context, baseURL, accounts, account }) => {
-  await forceFlags(context, baseURL, { ...flags, walkthrough: false });
-  const id = await accounts.addHousehold(account.email, 'Ash Lane');
-  await signIn(page, account, `/households/${id}`);
-  const bar = await openBarMenu(page);
-  await expect(bar.getByRole('link', { name: 'Your account' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'How it works' })).toHaveCount(0);
-  expect((await page.goto('/how-it-works'))?.status()).toBe(404);
-});
-
-test('a new head reads it once, then sets up their household', async ({
-  page,
-  context,
-  baseURL,
-}) => {
-  await forceFlags(context, baseURL, flags);
+test('a new head reads it once, then sets up their household', async ({ page }) => {
   await withAuthenticator(page);
   await openSignUpLink(page);
   await fillIn(page);
@@ -74,12 +49,9 @@ for (const javaScriptEnabled of [true, false]) {
 
     test('a child finds it on their household’s page, in simpler words', async ({
       page,
-      context,
-      baseURL,
       accounts,
       account,
     }, testInfo) => {
-      await forceFlags(context, baseURL, flags);
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
       const sam = {
         email: `${testInfo.testId}-sam@example.org`,
@@ -106,11 +78,8 @@ for (const javaScriptEnabled of [true, false]) {
 
     test('its sections open by keyboard, from a link and on paper; only the first is open at first', async ({
       page,
-      context,
-      baseURL,
       account,
     }) => {
-      await forceFlags(context, baseURL, flags);
       await signIn(page, account, '/');
       await page.goto('/how-it-works');
       const plan = page.getByText('Every week, the app shares out the tasks fairly.');

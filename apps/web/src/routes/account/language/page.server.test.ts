@@ -18,7 +18,7 @@ afterAll(async () => {
   await test.close();
 });
 
-const on = { 'sign-in': true, 'choose-language': true };
+const on = { 'choose-language': true };
 
 /** A signed-in account of its own, and its address. */
 const signedIn = async () => {
@@ -128,7 +128,7 @@ describe('the language and country (ADR-0016 §2)', () => {
   it('can’t be chosen while the flag is off (CODE-20), nor without signing in', async () => {
     const { session } = await signedIn();
     const fields = { language: 'nl', country: 'BE', version: '1' };
-    const off = { ...on, 'choose-language': false };
+    const off = { 'choose-language': false };
     expect(await opened({ flags: off, session })).toBe(404);
     expect((await choose({ flags: off, session }, fields)).result).toBe(404);
     expect(await opened({ flags: on, session: null })).toBe('/sign-in');

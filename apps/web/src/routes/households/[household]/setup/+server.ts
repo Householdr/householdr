@@ -7,10 +7,10 @@ import type { RequestHandler } from './$types';
 
 /**
  * The household's context for the head setting it up; the guard has checked that they are one of
- * its members (ADR-0017 §2). There only while onboarding's release flag is on (CODE-20).
+ * its members (ADR-0017 §2).
  */
 async function setupContext(locals: App.Locals) {
-  if (!locals.flags.onboarding || !locals.membership) error(404);
+  if (!locals.membership) error(404);
   const { db, clock } = await authContext();
   return { db, clock, ...locals.membership };
 }

@@ -12,7 +12,6 @@ import {
 // Inviting a co-guardian, who accepts, and stepping down (ADR-0010 §9, ADR-0018 §6).
 
 const flags = {
-  ...{ 'sign-in': true, onboarding: true, passkeys: true, 'two-factor': true },
   'children-accounts': true,
 };
 

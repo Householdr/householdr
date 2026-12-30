@@ -12,8 +12,6 @@ import {
 // Every page that needs a sign-in has a menu in the bar at the top, to sign out among others (ADR-0048
 // §2).
 
-const flags = { 'sign-in': true, onboarding: true, walkthrough: true };
-
 /** Two tests, as each page takes a sign-in of its own. */
 const pages = {
   'in a household': ['', '/plan', '/tasks', '/balances', '/settings', '/availability'].map(
@@ -32,12 +30,9 @@ for (const javaScriptEnabled of [true, false]) {
     for (const [where, paths] of Object.entries(pages)) {
       test(`signs out from any page that needs a sign-in, ${where}`, async ({
         page,
-        context,
-        baseURL,
         accounts,
         account,
       }) => {
-        await forceFlags(context, baseURL, flags);
         await accounts.addSecondFactor(account.email);
         const id = await accounts.addHousehold(account.email, 'Ash Lane');
         for (const path of paths) {
@@ -60,7 +55,7 @@ test('the menu works with the keyboard, and fits 320 px at 200% (UI-7, UI-16)', 
   accounts,
   account,
 }) => {
-  await forceFlags(context, baseURL, { ...flags, 'choose-language': true });
+  await forceFlags(context, baseURL, { 'choose-language': true });
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   await signIn(page, account, `/households/${id}`);
@@ -108,7 +103,7 @@ test('the menu closes on the next page and when someone presses elsewhere', asyn
   accounts,
   account,
 }) => {
-  await forceFlags(context, baseURL, { ...flags, 'choose-language': true });
+  await forceFlags(context, baseURL, { 'choose-language': true });
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   await signIn(page, account, `/households/${id}`);
@@ -137,12 +132,9 @@ test('the menu closes on the next page and when someone presses elsewhere', asyn
 
 test('a menu opened before the page’s scripts run stays open once they do', async ({
   page,
-  context,
-  baseURL,
   accounts,
   account,
 }) => {
-  await forceFlags(context, baseURL, flags);
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   await signIn(page, account, `/households/${id}`);
@@ -164,12 +156,9 @@ test('a menu opened before the page’s scripts run stays open once they do', as
 
 test('comes and goes with the pages, without loading them anew', async ({
   page,
-  context,
-  baseURL,
   accounts,
   account,
 }) => {
-  await forceFlags(context, baseURL, flags);
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   const menu = page.getByRole('banner').locator('summary');
@@ -197,11 +186,9 @@ for (const from of ['the menu', 'the page of a new device']) {
   test(`without a connection, ${from} says that they are still signed in`, async ({
     page,
     context,
-    baseURL,
     accounts,
     account,
   }) => {
-    await forceFlags(context, baseURL, flags);
     await accounts.addSecondFactor(account.email);
     const id = await accounts.addHousehold(account.email, 'Ash Lane');
     const path = from === 'the menu' ? `/households/${id}` : '/signed-in';
@@ -237,12 +224,9 @@ for (const from of ['the menu', 'the page of a new device']) {
 
 test('a fault of the server while signing out is no lost connection', async ({
   page,
-  context,
-  baseURL,
   accounts,
   account,
 }) => {
-  await forceFlags(context, baseURL, flags);
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   await signIn(page, account, `/households/${id}`);

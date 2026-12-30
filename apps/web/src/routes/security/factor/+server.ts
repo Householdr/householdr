@@ -8,10 +8,9 @@ import type { RequestHandler } from './$types';
  * Starts confirming one change on the security page with a passkey (ADR-0028 §3): a challenge only
  * the account's own passkeys can answer, for that change of this session alone. The answer goes
  * with the change's form. A WebAuthn step needs JavaScript anyway, so this is an endpoint
- * (ADR-0023 §2, clarification); it is there while the security page is (CODE-20).
+ * (ADR-0023 §2, clarification).
  */
 export const POST: RequestHandler = async ({ locals, request, url, cookies }) => {
-  if (!locals.flags['sign-in']) error(404);
   if (!locals.session) error(401);
   requireSameOrigin(request, url);
   const body: unknown = await request.json().catch(() => null);

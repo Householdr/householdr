@@ -18,10 +18,10 @@ import type { Actions, PageServerLoad } from './$types';
 
 /**
  * The household's context for the member opening it; the guard has checked that they are one
- * (ADR-0017 §2). The page exists only while onboarding's release flag is on (CODE-20).
+ * (ADR-0017 §2).
  */
 async function householdContext(locals: App.Locals) {
-  if (!locals.flags.onboarding || !locals.membership) error(404);
+  if (!locals.membership) error(404);
   const { db, clock } = await authContext();
   return { db, clock, ...locals.membership };
 }
@@ -71,8 +71,8 @@ export const load = (async ({ locals, url, cookies }) => {
     needsTwoFactors: result.needsTwoFactors,
     // A head's powers wait after a recovery with a code (ADR-0030 §2).
     waitDays: await recoveryWaitDays(locals),
-    // Without it, a head with a password can't do what heads do (ADR-0037, CODE-20).
-    twoFactorOffered: locals.flags['two-factor'] && (await offersTwoFactor(await authContext())),
+    // Without it, a head with a password can't do what heads do (ADR-0037).
+    twoFactorOffered: await offersTwoFactor(await authContext()),
     started:
       url.searchParams.has('started') && firstPlan
         ? {

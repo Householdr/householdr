@@ -38,3 +38,11 @@ export async function passRecoveryCodes(page: Page) {
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your recovery codes');
   await page.getByRole('link', { name: 'Continue' }).click();
 }
+
+/** Passes the recovery codes and how the app works (ADR-0007 §5), to the new head's household. */
+export async function goToNewHousehold(page: Page) {
+  await passRecoveryCodes(page);
+  await expect(page).toHaveURL('/how-it-works');
+  await page.getByRole('link', { name: 'To your household' }).first().click();
+  await expect(page).toHaveURL(household);
+}

@@ -1,17 +1,11 @@
 import type { TestAccount } from '@householdr/auth/testing';
 import type { Page, TestInfo } from '@playwright/test';
-import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { deviceOf, expect, expectAccessible, signIn, test } from './fixtures';
 import { toggleChoices, unfold } from './plan';
 
 // A plan to take in at a glance: whoever looks at it finds their own tasks open and everyone else's
 // folded to a name and how far they are, side by side where there is room (ADR-0011 §2). What someone
 // opens stays open, and what a head has to act on is never folded.
-
-const flags = { 'sign-in': true, onboarding: true };
-
-test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, flags);
-});
 
 type Accounts = Parameters<Parameters<typeof test>[2]>[0]['accounts'];
 
@@ -245,7 +239,7 @@ test('a list stays open or folded as its reader left it when the plan changes (A
   await unfold(alexs);
   await page.mouse.move(0, 0);
 
-  const device = await deviceOf(browser, 'alex', flags);
+  const device = await deviceOf(browser, 'alex');
   try {
     const other = await device.newPage();
     await signIn(other, alex, `/households/${id}`);
@@ -330,7 +324,7 @@ test('a head goes to next week’s draft from the top, and sees what nobody has 
     .filter({ hasText: /^\s*Add\s*$/ });
   await expect(add).not.toHaveCSS('background-color', filled);
 
-  const device = await deviceOf(browser, 'alex', flags);
+  const device = await deviceOf(browser, 'alex');
   try {
     const other = await device.newPage();
     await signIn(other, alex, `/households/${id}`);

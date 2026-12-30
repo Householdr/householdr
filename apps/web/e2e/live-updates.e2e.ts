@@ -15,12 +15,6 @@ import { toggleChoices, unfold } from './plan';
 // Open pages follow what others change, without moving anything under their reader (ADR-0019 §1–§4).
 // The test helpers change the household from a process other than the server's, as the worker does.
 
-const flags = { 'sign-in': true, onboarding: true };
-
-test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, flags);
-});
-
 /** Opens `path` and waits until the page's stream is open, so it hears whatever comes next. */
 const openLive = async (page: Page, path: string) => {
   const stream = page.waitForResponse((response) => response.url().endsWith('/live'));
@@ -68,7 +62,7 @@ const unfoldThisWeek = (page: Page, member: string) =>
 
 /** Has `alex`, a head of household `id`, take Vacuum over from Robin on a device of their own. */
 const takeVacuum = async (browser: Browser, alex: TestAccount, id: string) => {
-  const device = await deviceOf(browser, 'alex', flags);
+  const device = await deviceOf(browser, 'alex');
   try {
     const other = await device.newPage();
     await signIn(other, alex, `/households/${id}`);
@@ -105,7 +99,7 @@ test('a plan shows what another member does, as it happens', async ({
   await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
   await accounts.addTask(id, { name: 'Vacuum', duration: 30, frequency: 'weekly' });
 
-  const device = await deviceOf(browser, 'alex', flags);
+  const device = await deviceOf(browser, 'alex');
   try {
     const other = await device.newPage();
     await signIn(other, alex, `/households/${id}`);
@@ -202,7 +196,7 @@ test('a tap lands on the task it was meant for, whatever someone else does meanw
   const box = await rows.last().getByRole('checkbox').boundingBox();
   if (!box) throw new Error('No box to tick');
 
-  const device = await deviceOf(browser, 'alex', flags);
+  const device = await deviceOf(browser, 'alex');
   try {
     const other = await device.newPage();
     await signIn(other, alex, `/households/${id}`);
@@ -246,7 +240,7 @@ for (const [size, frequency] of [
     account,
     isMobile,
   }, testInfo) => {
-    const approval = { ...flags, 'child-approval': true };
+    const approval = { 'child-approval': true };
     await forceFlags(context, baseURL, approval);
     await accounts.addSecondFactor(account.email);
     const id = await accounts.addHousehold(account.email, 'Ash Lane');
@@ -284,7 +278,7 @@ for (const [size, frequency] of [
     const before = await top();
     const kims = page.getByRole('region', { name: 'Kim' });
 
-    const device = await deviceOf(browser, 'kim', approval);
+    const device = await deviceOf(browser, 'kim', { flags: approval });
     try {
       const other = await device.newPage();
       await signIn(other, kim, `/households/${id}`);
@@ -319,7 +313,7 @@ test('approving what a child did takes away only that it waits (UI-12)', async (
   account,
 }, testInfo) => {
   test.slow();
-  const approval = { ...flags, 'child-approval': true };
+  const approval = { 'child-approval': true };
   await forceFlags(context, baseURL, approval);
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
@@ -348,8 +342,8 @@ test('approving what a child did takes away only that it waits (UI-12)', async (
   const topOf = (on: Page) =>
     itemOf(on, 'Vacuum').evaluate((row) => Math.round(row.getBoundingClientRect().top));
   const [kims, alexs] = [
-    await deviceOf(browser, 'kim', approval),
-    await deviceOf(browser, 'alex', approval),
+    await deviceOf(browser, 'kim', { flags: approval }),
+    await deviceOf(browser, 'alex', { flags: approval }),
   ];
   try {
     // Kim did one with Robin, and is asked how hard another was, which half of the times are.
@@ -429,7 +423,7 @@ test('a form being filled in is never replaced: a message offers to load the pag
   await accounts.addMember(alex.email, id, 'Alex', 'head');
   await accounts.addSecondFactor(alex.email);
 
-  const device = await deviceOf(browser, 'alex', flags);
+  const device = await deviceOf(browser, 'alex');
   try {
     const other = await device.newPage();
     await signIn(other, alex, `/households/${id}`);
@@ -1180,7 +1174,7 @@ test('a choice someone has open stays open, and the plan follows once they close
   answer();
   await (await loaded).finished();
 
-  const device = await deviceOf(browser, 'alex', flags);
+  const device = await deviceOf(browser, 'alex');
   try {
     const other = await device.newPage();
     await signIn(other, alex, `/households/${id}`);
@@ -1286,7 +1280,7 @@ test('a member who is removed no longer sees the plan they had open', async ({
   await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
   await accounts.publishThisWeek(id);
 
-  const device = await deviceOf(browser, 'alex', flags);
+  const device = await deviceOf(browser, 'alex');
   try {
     const other = await device.newPage();
     await signIn(other, alex, `/households/${id}`);
@@ -1334,7 +1328,7 @@ test('what didn’t change on a page stays as it is, focus and all, when the res
     }).observe(element, { childList: true, characterData: true, subtree: true });
   });
 
-  const device = await deviceOf(browser, 'alex', flags);
+  const device = await deviceOf(browser, 'alex');
   try {
     const other = await device.newPage();
     await signIn(other, alex, `/households/${id}`);
@@ -1389,7 +1383,7 @@ test('a page whose stream is refused for good loads once more, after what is ope
   await summary.click();
   await page.getByText('Done together, or by someone else?').click();
 
-  const device = await deviceOf(browser, 'alex', flags);
+  const device = await deviceOf(browser, 'alex');
   try {
     const other = await device.newPage();
     await signIn(other, alex, `/households/${id}`);
@@ -1420,7 +1414,7 @@ test('with live updates switched off, a page opens no stream and shows nothing o
   accounts,
   account,
 }) => {
-  await forceFlags(context, baseURL, { ...flags, 'live-updates': false });
+  await forceFlags(context, baseURL, { 'live-updates': false });
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   const streams: string[] = [];
   page.on('request', (request) => {

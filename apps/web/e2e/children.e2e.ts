@@ -11,7 +11,6 @@ import {
 // A guardian's page of their children's devices (ADR-0010 §7, ADR-0018 §6).
 
 const flags = {
-  ...{ 'sign-in': true, onboarding: true, passkeys: true },
   'children-accounts': true,
 };
 
@@ -153,7 +152,7 @@ test('two children of one name are told apart by their household, also as a devi
   await expect(signOut).toHaveAccessibleDescription(/^Mia Oak Road Chrome on Android/);
   await expectAccessible(page, 'two children of one name');
 
-  const phone = await deviceOf(browser, 'phone', flags);
+  const phone = await deviceOf(browser, 'phone', { flags });
   const theirs = await phone.newPage();
   await theirs.goto('/sign-in/device?child');
   await theirs.getByRole('button', { name: 'Show a code' }).click();

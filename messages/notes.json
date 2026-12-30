@@ -35,6 +35,10 @@
     "note": "The sign-in page's heading and browser tab title. Householdr is the product name, not translated.",
     "needsReview": ["nl", "fr"]
   },
+  "sign-in.about": {
+    "note": "Below the sign-in page's heading: what Householdr is, for whoever opens the address without knowing it. Householdr is the product name, not translated.",
+    "needsReview": ["nl", "fr"]
+  },
   "sign-in.passkey": {
     "note": "Button that signs in with a passkey, shown first where the browser supports passkeys (ADR-0011 §6).",
     "needsReview": ["nl", "fr"]
@@ -860,7 +864,7 @@
     "needsReview": ["nl", "fr"]
   },
   "sign-up.title": {
-    "note": "Heading of the sign-up page: signing up creates a household; the other way in is an invitation (ADR-0010 §1).",
+    "note": "Heading of the sign-up page, for someone who creates a household and for someone invited: both confirm their address here first (ADR-0010 §1).",
     "needsReview": ["nl", "fr"]
   },
   "sign-up.intro": {
@@ -1052,7 +1056,7 @@
     "needsReview": ["nl", "fr"]
   },
   "email.sign-up.request": {
-    "note": "First line of the sign-up e-mail. It doesn't say who asked: anyone can type any address.",
+    "note": "First line of the sign-up e-mail, for someone who creates a household and for someone invited. It doesn't say who asked: anyone can type any address.",
     "needsReview": ["nl", "fr"]
   },
   "email.sign-up.action": {

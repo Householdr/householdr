@@ -1,5 +1,5 @@
 import { openInvitation } from '@householdr/application';
-import { error, redirect } from '@sveltejs/kit';
+import { redirect } from '@sveltejs/kit';
 import { invitationContext, invitationCookie } from '#lib/server/invitation-link.js';
 import { signUpCookie } from '#lib/server/sign-up-link.js';
 import type { RequestHandler } from './$types';
@@ -11,7 +11,6 @@ import type { RequestHandler } from './$types';
  * a household: the two ways in (ADR-0010 §1).
  */
 export const GET: RequestHandler = async ({ locals, params, cookies }) => {
-  if (!locals.flags.onboarding) error(404);
   cookies.set(signUpCookie.name, params.token, signUpCookie.options);
   const invited = await openInvitation(
     await invitationContext(locals),

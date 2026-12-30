@@ -25,9 +25,9 @@ import { factorFailed, factorOf, factorProblem } from '#lib/server/factor.js';
 import { recoveryWaitDays } from '#lib/server/recovery-wait.js';
 import type { Actions, PageServerLoad } from './$types';
 
-/** The page exists while someone can sign in and connect an assistant (CODE-20). */
+/** The page exists while someone can connect an assistant (CODE-20). */
 function needsAllowing(locals: App.Locals) {
-  if (!locals.flags['sign-in'] || !allowsAssistants(locals)) error(404);
+  if (!allowsAssistants(locals)) error(404);
 }
 
 /**

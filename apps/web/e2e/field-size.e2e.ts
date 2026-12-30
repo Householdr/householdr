@@ -1,14 +1,11 @@
-import { expect, forceFlags, signIn, test } from './fixtures';
+import { expect, signIn, test } from './fixtures';
 
 test('fields have text of 16 px on a touch screen, however wide, so Safari doesn’t zoom in on them', async ({
   page,
   accounts,
   account,
   hasTouch,
-  context,
-  baseURL,
 }) => {
-  await forceFlags(context, baseURL, { 'sign-in': true, onboarding: true });
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   await accounts.addProfile(id, 'Kim');
   // As wide as a phone held sideways.

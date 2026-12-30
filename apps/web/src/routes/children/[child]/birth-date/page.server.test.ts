@@ -35,7 +35,7 @@ afterAll(async () => {
   await test.close();
 });
 
-const released = { 'sign-in': true, 'children-accounts': true };
+const released = { 'children-accounts': true };
 let next = 0;
 
 /** An adult signed in, with two factors unless said otherwise. */
@@ -122,7 +122,7 @@ describe('the birth date of a child’s account', () => {
     expect(await given(load, session, child)).toBe(403);
     expect(await given(correct, session, child, input)).toBe(403);
     expect(await given(load, null, child)).toBe('/sign-in');
-    expect(await given(load, robin, child, {}, { 'sign-in': true })).toBe(404);
+    expect(await given(load, robin, child, {}, {})).toBe(404);
     const alone = await adult({ twoFactor: false });
     const theirs = await mia(alone);
     expect(await given(load, alone, theirs)).toBe('/children');

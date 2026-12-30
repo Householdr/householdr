@@ -14,8 +14,7 @@ for (const javaScriptEnabled of [true, false]) {
       accounts,
       account,
     }) => {
-      const flags = { 'sign-in': true, onboarding: true };
-      await forceFlags(context, baseURL, { ...flags, 'operator-figures': true });
+      await forceFlags(context, baseURL, { 'operator-figures': true });
       await accounts.addSecondFactor(account.email);
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
       await signIn(page, account, `/households/${id}`);
@@ -47,7 +46,7 @@ for (const javaScriptEnabled of [true, false]) {
         page.getByText('You changed whether the household helps improve Householdr.'),
       ).toHaveCount(2);
       // Not while its flag is off (CODE-20).
-      await forceFlags(context, baseURL, flags);
+      await forceFlags(context, baseURL, { 'operator-figures': false });
       await page.goto(`/households/${id}/settings`);
       await expect(part).toHaveCount(0);
     });

@@ -14,7 +14,7 @@ import type { Actions, PageServerLoad } from './$types';
 
 /** The page exists only while children's accounts are released (CODE-20). */
 function needsFlag(locals: App.Locals) {
-  if (!locals.flags['sign-in'] || !locals.flags['children-accounts']) error(404);
+  if (!locals.flags['children-accounts']) error(404);
 }
 
 /**
@@ -39,7 +39,7 @@ export const load = (async ({ locals, cookies }) => {
     works: true,
     invitation,
     waitDays: await recoveryWaitDays(locals),
-    twoFactorOffered: locals.flags['two-factor'] && (await offersTwoFactor(context)),
+    twoFactorOffered: await offersTwoFactor(context),
     // An older sign-in confirms it's you first (ADR-0010 §6).
     confirm: session !== null && !(await signedInRecently(context, session)),
   };

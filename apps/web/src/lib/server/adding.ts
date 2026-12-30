@@ -5,10 +5,10 @@ import { privacyPolicy } from './privacy-policy.js';
 
 /**
  * The household's context for a head who adds someone; the guard has checked that they are a member
- * (ADR-0017 §2). The pages exist only while onboarding's release flag is on (CODE-20).
+ * (ADR-0017 §2).
  */
 export async function addingContext(locals: App.Locals) {
-  if (!locals.flags.onboarding || !locals.membership) error(404);
+  if (!locals.membership) error(404);
   const { db, clock } = await authContext();
   return { db, clock, ...locals.membership };
 }

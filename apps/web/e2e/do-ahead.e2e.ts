@@ -1,9 +1,7 @@
-import { addOn, expect, expectAccessible, forceFlags, signIn, stepUp, test } from './fixtures';
+import { addOn, expect, expectAccessible, signIn, stepUp, test } from './fixtures';
 
 // A task of a later week done now (ADR-0002 §4, clarification): from the plan, on a page of its own,
 // and taken back from this week's plan.
-
-const flags = { 'sign-in': true, onboarding: true };
 
 for (const javaScriptEnabled of [true, false]) {
   test.describe(javaScriptEnabled ? 'with JavaScript' : 'without JavaScript (CODE-13)', () => {
@@ -11,15 +9,12 @@ for (const javaScriptEnabled of [true, false]) {
 
     test('someone marks a task done ahead of its week, and undoes it', async ({
       page,
-      context,
-      baseURL,
       accounts,
       account,
     }) => {
       const accessible = async (state: string) => {
         if (javaScriptEnabled) await expectAccessible(page, state);
       };
-      await forceFlags(context, baseURL, flags);
       await accounts.addSecondFactor(account.email);
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
       await accounts.addProfile(id, 'Kim');
@@ -93,11 +88,9 @@ for (const javaScriptEnabled of [true, false]) {
 test('a task that someone else does meanwhile is not replaced by another', async ({
   page,
   context,
-  baseURL,
   accounts,
   account,
 }) => {
-  await forceFlags(context, baseURL, flags);
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'daily' });
@@ -124,12 +117,9 @@ test('a task that someone else does meanwhile is not replaced by another', async
 
 test('on a phone, the day of the chosen task shows after a long name too', async ({
   page,
-  context,
-  baseURL,
   accounts,
   account,
 }) => {
-  await forceFlags(context, baseURL, flags);
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   await accounts.publishThisWeek(id);
@@ -157,12 +147,9 @@ test('on a phone, the day of the chosen task shows after a long name too', async
 
 test('a task without a day of its own shows the last day it can be done (ADR-0004 §4)', async ({
   page,
-  context,
-  baseURL,
   accounts,
   account,
 }) => {
-  await forceFlags(context, baseURL, flags);
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   await accounts.publishThisWeek(id);

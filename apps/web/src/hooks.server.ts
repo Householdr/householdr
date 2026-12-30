@@ -20,7 +20,7 @@ import { signInFor } from './lib/after-sign-in.js';
 import { cookieName } from './lib/paraglide/runtime.js';
 import { paraglideMiddleware } from './lib/paraglide/server.js';
 import { allowPath } from './lib/server/assistant-addresses';
-import { authContext, checkOrigin, checkSessionSecret, checkTotpKeys } from './lib/server/auth';
+import { authContext, checkSettings } from './lib/server/auth';
 import { currentFlags } from './lib/server/current-flags';
 import { dividingRoutes } from './lib/server/dividing-routes';
 import { pageLanguage } from './lib/server/language';
@@ -45,11 +45,9 @@ const harden = (message: unknown) => {
 
 /** Runs once, before the server takes requests: an error here stops it. */
 export const init: ServerInit = () => {
+  checkSettings();
   // Node announces here every request its server takes.
   subscribe('http.server.request.start', harden);
-  checkOrigin();
-  checkSessionSecret();
-  checkTotpKeys();
   reportContact();
 };
 

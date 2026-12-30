@@ -38,7 +38,7 @@ const given = async (route: (event: never) => unknown, fields: Record<string, st
   for (const [name, value] of Object.entries(fields)) body.set(name, value);
   const url = new URL('https://householdr.example.org/');
   const event = {
-    locals: { flags: { 'sign-in': true, passkeys: true, 'two-factor': true }, session },
+    locals: { flags: {}, session },
     url,
     request: new Request(url, { method: 'POST', body }),
     cookies: { get: vi.fn(), set: vi.fn(), delete: vi.fn() },

@@ -11,9 +11,8 @@ import { authContext } from '#lib/server/auth.js';
 import { recoveryWaitDays } from '#lib/server/recovery-wait.js';
 import type { Actions, PageServerLoad } from './$types';
 
-/** The page exists while signing in does (CODE-20), for whoever is signed in. */
+/** The page is for whoever is signed in. */
 function signedIn(locals: App.Locals): Session {
-  if (!locals.flags['sign-in']) error(404);
   if (!locals.session) redirect(303, '/sign-in');
   return locals.session;
 }

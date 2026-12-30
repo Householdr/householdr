@@ -55,6 +55,9 @@
 
 <main class="mx-auto flex w-full max-w-sm flex-col gap-6 px-4 py-12">
   <h1 class="text-2xl font-semibold">{m['sign-in.title']()}</h1>
+  {#if steps.step === 'email'}
+    <p>{m['sign-in.about']()}</p>
+  {/if}
 
   {#if data.passwordChanged && !steps.moved}
     <p role="status">{m['sign-in.password-changed']()}</p>
@@ -91,7 +94,7 @@
 
   {#if steps.step === 'email'}
     <!-- Passkeys first, where the browser has them (ADR-0010 §1, ADR-0011 §6). -->
-    {#if data.flags.passkeys && passkeys.supported}
+    {#if passkeys.supported}
       <Button type="button" class="w-full" onclick={signInWithPasskey}>
         {m['sign-in.passkey']()}
       </Button>
@@ -117,7 +120,7 @@
            has its quiet look already, so it doesn't change colour as the page opens. -->
       <Button
         type="submit"
-        variant={data.flags.passkeys && passkeys.supported !== false ? 'outline' : 'default'}
+        variant={passkeys.supported !== false ? 'outline' : 'default'}
         class="mt-2 w-full"
       >
         {m['sign-in.continue']()}
@@ -170,12 +173,10 @@
 
   <!-- Two next to each other, where they fit (ADR-0048). -->
   <div class="flex flex-wrap gap-x-4">
-    {#if data.flags['password-reset']}
-      <SmallLink
-        href={onTheWayBack(resolve('/forgot-password'), page.url)}
-        text={m['sign-in.forgot-password']()}
-      />
-    {/if}
+    <SmallLink
+      href={onTheWayBack(resolve('/forgot-password'), page.url)}
+      text={m['sign-in.forgot-password']()}
+    />
     <SmallLink
       href={onTheWayBack(resolve('/sign-in/device'), page.url)}
       text={m['sign-in.device']()}
@@ -186,9 +187,7 @@
         text={m['sign-in.child-device']()}
       />
     {/if}
-    {#if data.flags.onboarding}
-      <SmallLink href={resolve('/sign-up')} text={m['sign-in.create-household']()} />
-    {/if}
+    <SmallLink href={resolve('/sign-up')} text={m['sign-in.create-household']()} />
   </div>
   <AccessibilityLink href={data.accessibility} quiet />
 </main>

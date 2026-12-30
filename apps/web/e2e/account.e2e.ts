@@ -15,12 +15,6 @@ import type { TestAccount } from '@householdr/auth/testing';
 // The account's own page, where its holder corrects their name (ADR-0012 §6, ADR-0010 §1,
 // clarification), saved from the version the form was loaded with (ADR-0019 §5).
 
-const flags = { 'sign-in': true, onboarding: true };
-
-test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, flags);
-});
-
 /** The name field: the error summary's heading also says "Your name". */
 const nameField = (page: Page) => page.getByRole('textbox', { name: 'Your name' });
 
@@ -103,7 +97,7 @@ for (const javaScriptEnabled of [true, false]) {
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
       await openAccountPage(page, account, id);
 
-      const device = await deviceOf(browser, 'other', flags, { javaScriptEnabled });
+      const device = await deviceOf(browser, 'other', { javaScriptEnabled });
       try {
         const other = await device.newPage();
         await openAccountPage(other, account, id);
@@ -135,7 +129,6 @@ for (const javaScriptEnabled of [true, false]) {
       account,
     }) => {
       await forceFlags(context, baseURL, {
-        ...flags,
         'choose-language': true,
         'calendar-address': true,
       });

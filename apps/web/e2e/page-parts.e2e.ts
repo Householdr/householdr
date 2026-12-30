@@ -1,13 +1,8 @@
-import { addOn, expect, expectAccessible, forceFlags, signIn, stepUp, test } from './fixtures';
+import { addOn, expect, expectAccessible, signIn, stepUp, test } from './fixtures';
 
 // What every page is made of (ADR-0049 §1, §2): its header with a breadcrumb and Add, and its rows.
 
-const flags = { 'sign-in': true, onboarding: true, walkthrough: true };
 const breadcrumb = { name: 'Breadcrumb' };
-
-test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, flags);
-});
 
 for (const javaScriptEnabled of [true, false]) {
   test.describe(javaScriptEnabled ? 'with JavaScript' : 'without JavaScript (CODE-13)', () => {

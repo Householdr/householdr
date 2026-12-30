@@ -80,7 +80,7 @@ const elmStreet = async (session: Session, birthDate = born) => {
   if (!added.ok) throw new Error('No Mia');
   return {
     locals: {
-      flags: { onboarding: true, 'children-accounts': true },
+      flags: { 'children-accounts': true },
       session,
       membership: { householdId, member },
     },
@@ -156,7 +156,7 @@ describe('linking a child’s account to their profile (ADR-0010 §9)', () => {
     const { locals, params } = home;
     const off = {
       params,
-      locals: { ...locals, flags: { onboarding: true, 'children-accounts': false } },
+      locals: { ...locals, flags: { 'children-accounts': false } },
     };
     expect(await given(profilePage, off)).toMatchObject({ accountToLink: false });
     expect(await given(load, off)).toBe(404);

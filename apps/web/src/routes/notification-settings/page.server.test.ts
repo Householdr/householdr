@@ -14,8 +14,6 @@ beforeAll(async () => {
 });
 afterAll(() => test.close());
 
-const on = { 'sign-in': true };
-
 /** A signed-in account of its own. */
 const signedIn = async () => {
   const accountId = await createTestAccount(test.context.auth, {
@@ -73,7 +71,7 @@ const form = (version: string) => ({
 
 describe('the notification settings page (ADR-0014 §3)', () => {
   it('shows the defaults, saves the form, and shows what was saved', async () => {
-    const locals = { flags: on, session: await signedIn() };
+    const locals = { flags: {}, session: await signedIn() };
     expect(await opened(locals)).toEqual({
       preferences: {
         'plan.published': 'push',
@@ -92,7 +90,7 @@ describe('the notification settings page (ADR-0014 §3)', () => {
         weekSummary: false,
         version: 0,
       },
-      // No reminders, as `on` leaves their switch out.
+      // No reminders, as their switch isn’t on here.
       offered: [
         'plan.published',
         'daily-overview',
@@ -146,7 +144,7 @@ describe('the notification settings page (ADR-0014 §3)', () => {
 
   it('has nothing to choose for a managed account, which at 18 first needs an address (ADR-0010 §7)', async () => {
     const accountId = await managedTestAccount(test.context.db);
-    const locals = { flags: on, session: { id: 'a-session', accountId, culture: 'en-BE' } };
+    const locals = { flags: {}, session: { id: 'a-session', accountId, culture: 'en-BE' } };
     expect(await opened(locals)).toMatchObject({ preferences: null, needsAddress: false });
     await test.context.db.$client.query(
       'update auth.accounts set birth_date = null where id = $1',
@@ -157,7 +155,7 @@ describe('the notification settings page (ADR-0014 §3)', () => {
   });
 
   it('offers reminders while they are switched on (ADR-0015 §4)', async () => {
-    const locals = { flags: { ...on, reminders: true }, session: await signedIn() };
+    const locals = { flags: { reminders: true }, session: await signedIn() };
     expect(await opened(locals)).toMatchObject({
       offered: [
         'plan.published',
@@ -173,7 +171,7 @@ describe('the notification settings page (ADR-0014 §3)', () => {
   });
 
   it('keeps the choice of the weekly summary (ADR-0014 §2)', async () => {
-    const locals = { flags: on, session: await signedIn() };
+    const locals = { flags: {}, session: await signedIn() };
     expect(await saved(locals, { ...form('0'), weekSummary: 'on' })).toEqual({ saved: true });
     expect(await opened(locals)).toMatchObject({ preferences: { weekSummary: true } });
     expect(await saved(locals, form('1'))).toEqual({ saved: true });
@@ -181,7 +179,7 @@ describe('the notification settings page (ADR-0014 §3)', () => {
   });
 
   it('offers approvals once they are released (CODE-20)', async () => {
-    const locals = { flags: { ...on, 'child-approval': true }, session: await signedIn() };
+    const locals = { flags: { 'child-approval': true }, session: await signedIn() };
     expect(await opened(locals)).toMatchObject({
       offered: [
         'plan.published',
@@ -197,7 +195,7 @@ describe('the notification settings page (ADR-0014 §3)', () => {
   });
 
   it('keeps what was entered with the fields that need changing', async () => {
-    const locals = { flags: on, session: await signedIn() };
+    const locals = { flags: {}, session: await signedIn() };
     const result = await saved(locals, { ...form('0'), quietEnd: '22:00' });
     expect(result).toMatchObject({
       status: 400,
@@ -206,7 +204,7 @@ describe('the notification settings page (ADR-0014 §3)', () => {
   });
 
   it('keeps the choices over a change from another device, at the version saved now', async () => {
-    const locals = { flags: on, session: await signedIn() };
+    const locals = { flags: {}, session: await signedIn() };
     await saved(locals, form('0'));
     const result = await saved(locals, { ...form('0'), 'plan.drafted': 'push' });
     expect(result).toMatchObject({
@@ -218,12 +216,8 @@ describe('the notification settings page (ADR-0014 §3)', () => {
     });
   });
 
-  it('isn’t there while signing in is off (CODE-20), and sends whoever isn’t signed in to sign in', async () => {
-    const session = await signedIn();
-    const off = { 'sign-in': false };
-    expect(await opened({ flags: off, session })).toBe(404);
-    expect(await saved({ flags: off, session }, form('0'))).toBe(404);
-    expect(await opened({ flags: on, session: null })).toBe('/sign-in');
-    expect(await saved({ flags: on, session: null }, form('0'))).toBe('/sign-in');
+  it('sends whoever isn’t signed in to sign in', async () => {
+    expect(await opened({ flags: {}, session: null })).toBe('/sign-in');
+    expect(await saved({ flags: {}, session: null }, form('0'))).toBe('/sign-in');
   });
 });

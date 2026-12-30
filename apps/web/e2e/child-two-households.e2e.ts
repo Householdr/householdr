@@ -14,7 +14,6 @@ import {
 // child have a browser of their own.
 
 const flags = {
-  ...{ 'sign-in': true, onboarding: true, passkeys: true },
   'children-accounts': true,
 };
 
@@ -66,7 +65,7 @@ for (const javaScriptEnabled of [true, false]) {
       await forceFlags(context, baseURL, flags);
 
       // The child's own device, which Ash Lane's parent approves.
-      const tablet = await deviceOf(browser, 'tablet', flags, { javaScriptEnabled });
+      const tablet = await deviceOf(browser, 'tablet', { flags, javaScriptEnabled });
       const childs = await tablet.newPage();
       await childs.goto('/sign-in/device?child');
       await childs.getByRole('button', { name: 'Show a code' }).click();
@@ -82,7 +81,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(childs.getByText('the account of Mia')).toBeVisible({ timeout: 15_000 });
 
       // Elm Street's parent has nothing to link until they look after the account too.
-      const second = await deviceOf(browser, 'other', flags, { javaScriptEnabled });
+      const second = await deviceOf(browser, 'other', { flags, javaScriptEnabled });
       const theirs = await second.newPage();
       await theirs.setViewportSize({ width: 320, height: 800 });
       await signIn(theirs, other, `/households/${elm}`);

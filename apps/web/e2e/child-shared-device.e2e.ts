@@ -16,7 +16,6 @@ import { unfold } from './plan';
 // clarification).
 
 const flags = {
-  ...{ 'sign-in': true, onboarding: true, passkeys: true },
   'children-accounts': true,
 };
 
@@ -112,7 +111,7 @@ for (const javaScriptEnabled of [true, false]) {
       await signIn(page, account, `/households/${id}`);
       await expect(page.getByRole('link', { name: 'Who’s using this device?' })).toHaveCount(0);
 
-      const tablet = await deviceOf(browser, 'tablet', flags, { javaScriptEnabled });
+      const tablet = await deviceOf(browser, 'tablet', { flags, javaScriptEnabled });
       const theirs = await tablet.newPage();
       await theirs.setViewportSize({ width: 320, height: 800 });
       const members = theirs.getByRole('list', { name: 'Members' });
@@ -209,7 +208,7 @@ test('a task one child marked done without a connection never counts for another
   await accounts.publishThisWeek(id);
   await accounts.addChild(id, 'Mia', nineYearsAgo, account.email);
   await signIn(page, account, `/households/${id}`);
-  const tablet = await deviceOf(browser, 'tablet', flags);
+  const tablet = await deviceOf(browser, 'tablet', { flags });
   const first = await tablet.newPage();
   await putOn(first, page, 'Mia');
   await putOn(first, page, 'Kim');
@@ -259,7 +258,7 @@ for (const javaScriptEnabled of [true, false]) {
       const names = ['Mia', 'Kim', 'Lee'];
       for (const name of names) await accounts.addChild(id, name, nineYearsAgo, account.email);
       await signIn(page, account, `/households/${id}`);
-      const tablet = await deviceOf(browser, 'tablet', flags, { javaScriptEnabled });
+      const tablet = await deviceOf(browser, 'tablet', { flags, javaScriptEnabled });
       const theirs = await tablet.newPage();
       for (const name of names) await putOn(theirs, page, name, javaScriptEnabled);
       const signOut = async (name: string) => {
@@ -307,13 +306,13 @@ for (const javaScriptEnabled of [true, false]) {
         await accounts.addChild(id, name, nineYearsAgo, email);
         homes.push(`/households/${id}`);
       }
-      const tablet = await deviceOf(browser, 'tablet', flags, { javaScriptEnabled });
+      const tablet = await deviceOf(browser, 'tablet', { flags, javaScriptEnabled });
       const theirs = await tablet.newPage();
-      await signIn(page, account, homes[0]);
+      await signIn(page, account, homes[0] ?? '');
       await putOn(theirs, page, 'Mia', javaScriptEnabled);
-      const phone = await deviceOf(browser, 'sam', flags, { javaScriptEnabled });
+      const phone = await deviceOf(browser, 'sam', { flags, javaScriptEnabled });
       const other = await phone.newPage();
-      await signIn(other, sam, homes[1]);
+      await signIn(other, sam, homes[1] ?? '');
       await theirs.goto('/sign-in/device?child');
       await theirs.getByRole('button', { name: 'Show a code' }).click();
       await findsIt(other, theirs);
@@ -348,13 +347,12 @@ test('someone who turned 18 reads that the others can open their account there u
   accounts,
   account,
 }) => {
-  const released = { ...flags, 'password-reset': true };
-  await forceFlags(context, baseURL, released);
+  await forceFlags(context, baseURL, flags);
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   for (const name of ['Mia', 'Kim']) await accounts.addChild(id, name, nineYearsAgo, account.email);
   await signIn(page, account, `/households/${id}`);
-  const tablet = await deviceOf(browser, 'tablet', released);
+  const tablet = await deviceOf(browser, 'tablet', { flags });
   const theirs = await tablet.newPage();
   await theirs.setViewportSize({ width: 320, height: 800 });
   await putOn(theirs, page, 'Mia');

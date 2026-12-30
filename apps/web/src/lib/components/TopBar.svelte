@@ -29,8 +29,6 @@
     language: string;
     languages: readonly string[];
     languageAction: string | undefined;
-    /** Whether the app offers more than one language, and an explanation of how it works. */
-    offers: { languages: boolean; walkthrough: boolean };
   }
   /** The bar at the top of every page (ADR-0048 §2). */
   let {
@@ -41,7 +39,6 @@
     language,
     languages,
     languageAction,
-    offers,
   }: Props = $props();
 
   const links = $derived([
@@ -50,10 +47,8 @@
       : []),
     { href: resolve('/account'), text: m['account.title'](), icon: userCircle },
     { href: resolve('/security'), text: m['security.title'](), icon: shieldCheck },
-    ...(offers.walkthrough
-      ? [{ href: resolve('/how-it-works'), text: m['how-it-works.link'](), icon: question }]
-      : []),
-    ...(offers.languages
+    { href: resolve('/how-it-works'), text: m['how-it-works.link'](), icon: question },
+    ...(languages.length > 1
       ? [{ href: resolve('/account/language'), text: m['language.title'](), icon: translate }]
       : []),
   ]);

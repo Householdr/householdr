@@ -2,7 +2,6 @@ import type { Page } from '@playwright/test';
 import {
   expect,
   expectAccessible,
-  forceFlags,
   openMember,
   openSetting,
   signIn,
@@ -12,12 +11,6 @@ import {
 
 // A household of one (ADR-0036): its pages leave out what is only about dividing, until someone
 // joins.
-
-const flags = { 'sign-in': true, onboarding: true };
-
-test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, flags);
-});
 
 /** Removes Kim, whose profile has nothing to keep, so that the head lives alone. */
 const removeKim = async (page: Page, household: string) => {

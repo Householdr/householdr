@@ -12,12 +12,6 @@ import {
 // A head unlinks a member's account from their profile, or invites a member again who lost their
 // account, after a recent sign-in (ADR-0010 §5, §6, §8; ADR-0030 §3).
 
-const flags = { 'sign-in': true, onboarding: true };
-
-test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, flags);
-});
-
 /** Ash Lane, started, whose head is the test's account, with Alex, with an account. */
 const household = async (
   { accounts, account }: Pick<Parameters<Parameters<typeof test>[2]>[0], 'accounts' | 'account'>,
@@ -83,7 +77,7 @@ for (const javaScriptEnabled of [true, false]) {
 
       const again = { email: `${testInfo.testId}-again@example.org`, password: account.password };
       await accounts.add(again);
-      const device = await deviceOf(browser, 'invitee', flags, { javaScriptEnabled });
+      const device = await deviceOf(browser, 'invitee', { javaScriptEnabled });
       const invitee = await device.newPage();
       await signIn(invitee, again, '/');
       await invitee.goto(address);
@@ -119,7 +113,7 @@ test('after an old sign-in, the head confirms it’s them first', async ({
   await expect(confirm).toContainText('Unlinking a member’s account and inviting them again');
   await confirm.getByLabel('Password').fill(account.password);
   await confirm.getByLabel('Code from your authenticator app').fill(await accounts.appCode());
-  await confirm.getByRole('button', { name: 'Confirm' }).click();
+  await confirm.getByRole('button', { name: 'Confirm', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Confirmed.' })).toContainText(
     'you can unlink a member’s account or invite them again',
   );
@@ -133,7 +127,7 @@ test('a head unlinks a child’s managed account, and reads how the child gets o
   accounts,
   account,
 }) => {
-  const children = { ...flags, passkeys: true, 'children-accounts': true };
+  const children = { 'children-accounts': true };
   await forceFlags(context, baseURL, children);
   await page.setViewportSize({ width: 320, height: 800 });
   await accounts.addSecondFactor(account.email);
@@ -167,7 +161,7 @@ test('a head unlinks a child’s managed account, and reads how the child gets o
   );
 
   // Who approves a device sees that the account is in no household any more.
-  const tablet = await deviceOf(browser, 'tablet', children);
+  const tablet = await deviceOf(browser, 'tablet', { flags: children });
   const asking = await tablet.newPage();
   await asking.goto('/sign-in/device?child');
   await asking.getByRole('button', { name: 'Show a code' }).click();
@@ -188,7 +182,7 @@ test('unlinking a managed account at 18 promises nobody an e-mail (ADR-0010 §7)
   accounts,
   account,
 }) => {
-  await forceFlags(context, baseURL, { ...flags, 'children-accounts': true });
+  await forceFlags(context, baseURL, { 'children-accounts': true });
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   await accounts.addChildAccount(account.email, [], { household: id });

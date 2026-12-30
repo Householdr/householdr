@@ -1,15 +1,11 @@
 import type { Page } from '@playwright/test';
-import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { expect, expectAccessible, signIn, test } from './fixtures';
 
 // A household's areas group its tasks (ADR-0001 §1 with its clarification): heads add, rename and
 // remove them, and give tasks one.
 
 /** The page that adds a task (ADR-0049 §1). */
 const adding = (page: Page) => page.getByRole('main');
-
-test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, { 'sign-in': true, onboarding: true });
-});
 
 for (const javaScriptEnabled of [true, false]) {
   test.describe(javaScriptEnabled ? 'with JavaScript' : 'without JavaScript (CODE-13)', () => {

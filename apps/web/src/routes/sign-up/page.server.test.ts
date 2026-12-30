@@ -1,6 +1,6 @@
 import { type JobQueue } from '@householdr/application';
 import { createTestAccount, testSignInContext, startTestQueue } from '@householdr/auth/testing';
-import { isActionFailure, isHttpError } from '@sveltejs/kit';
+import { isActionFailure } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { inLanguage } from '#lib/testing.js';
 import { actions, load } from './+page.server';
@@ -23,18 +23,14 @@ afterAll(async () => {
   await test.close();
 });
 
-/** Sends the form from `address`, with the flag on unless said otherwise, and returns what came of it. */
-const submit = async (
-  email: string,
-  address = '192.0.2.1',
-  flags: object = { onboarding: true },
-) => {
+/** Sends the form from `address`, with `flags` on, and returns what came of it. */
+const submit = async (email: string, address = '192.0.2.1', flags: object = {}) => {
   const body = new FormData();
   body.set('email', email);
   const event = {
-    locals: { flags },
     request: new Request('https://householdr.example.org/sign-up', { method: 'POST', body }),
     getClientAddress: () => address,
+    locals: { flags },
   } as unknown as Parameters<typeof actions.default>[0];
   try {
     return { returned: await actions.default(event) };
@@ -52,18 +48,8 @@ const waiting = async () => {
 };
 
 describe('the sign-up page (ADR-0010 §1)', () => {
-  it('isn’t there while its flag is off (CODE-20)', async () => {
-    const off = { onboarding: false };
-    expect(() => load({ locals: { flags: off } } as unknown as Parameters<typeof load>[0])).toThrow(
-      expect.objectContaining({ status: 404 }) as Error,
-    );
-    const { thrown } = await submit('person@example.org', '192.0.2.1', off);
-    expect(isHttpError(thrown, 404)).toBe(true);
-  });
-
   it('links to the instance’s privacy policy, where it has one (ADR-0021 §5, clarification)', () => {
-    const open = () =>
-      load({ locals: { flags: { onboarding: true } } } as unknown as Parameters<typeof load>[0]);
+    const open = () => load({} as Parameters<typeof load>[0]);
     expect(open()).toEqual({ privacy: null });
     vi.stubEnv('PRIVACY_URL', 'https://householdr.example.org/privacy');
     expect(open()).toEqual({ privacy: 'https://householdr.example.org/privacy' });
@@ -80,7 +66,7 @@ describe('the sign-up page (ADR-0010 §1)', () => {
 
   it('queues it in the language of the page (ADR-0014 §6)', async () => {
     await inLanguage('nl', () =>
-      submit('dutch@example.org', undefined, { onboarding: true, 'choose-language': true }),
+      submit('dutch@example.org', undefined, { 'choose-language': true }),
     );
     const { rows } = await test.context.db.$client.query(
       "select language from auth.account_emails where kind = 'sign-up' order by created_at desc limit 1",

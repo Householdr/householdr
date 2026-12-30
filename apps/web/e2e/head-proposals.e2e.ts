@@ -1,23 +1,8 @@
 import type { TestInfo } from '@playwright/test';
-import {
-  deviceOf,
-  expect,
-  expectAccessible,
-  forceFlags,
-  openMember,
-  signIn,
-  stepUp,
-  test,
-} from './fixtures';
+import { deviceOf, expect, expectAccessible, openMember, signIn, stepUp, test } from './fixtures';
 
 // A head asks a member to become head, who accepts, and a head steps down (ADR-0010 §3, ADR-0018
 // §4, with their clarifications).
-
-const flags = { 'sign-in': true, onboarding: true };
-
-test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, flags);
-});
 
 /** Ash Lane, whose head is the test's account, and Alex, both with two factors. */
 const household = async (
@@ -58,7 +43,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page.getByText(`Joined as Robin, ${alex.email}`)).toBeVisible();
       if (javaScriptEnabled) await expectAccessible(page, 'asked');
 
-      const device = await deviceOf(browser, 'alex', flags, { javaScriptEnabled });
+      const device = await deviceOf(browser, 'alex', { javaScriptEnabled });
       const other = await device.newPage();
       await signIn(other, alex, `/households/${id}`);
       const question = other.getByRole('region', { name: 'Will you become head?' });
@@ -149,7 +134,7 @@ test('after an old sign-in, the head confirms it’s them first', async ({
   await expect(confirm).toContainText('Asking someone to become head and stepping down');
   await confirm.getByLabel('Password').fill(account.password);
   await confirm.getByLabel('Code from your authenticator app').fill(await accounts.appCode());
-  await confirm.getByRole('button', { name: 'Confirm' }).click();
+  await confirm.getByRole('button', { name: 'Confirm', exact: true }).click();
   await expect(page).toHaveURL(`/security?confirm=head-role&confirmed&next=${asking}`);
   await expect(
     page.getByRole('status').filter({ hasText: 'Confirmed. For the next 10 minutes' }),

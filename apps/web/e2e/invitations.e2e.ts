@@ -15,24 +15,19 @@ import {
 } from './fixtures';
 import { privacyUrl, termsUrl } from './global-setup';
 import { forgetMail, mailTo, signUpLink } from './mail';
-import { passRecoveryCodes } from './sign-up';
+import { goToNewHousehold, passRecoveryCodes } from './sign-up';
 
 // Invitation links (ADR-0010 §5): a head makes one for a profile, someone with an account accepts
-// it and joins as that profile, and the head sees who did. Behind onboarding's flag (CODE-20).
+// it and joins as that profile, and the head sees who did.
 
-const flags = { 'sign-in': true, onboarding: true };
 const password = 'correct horse battery staple';
-
-test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, flags);
-});
 
 /** The members as the list shows them. */
 const membersOf = (page: Page) => page.getByRole('list', { name: 'Members' }).getByRole('listitem');
 
 /** A page in another person's browser, with or without JavaScript. */
 async function someoneElse(browser: Browser, javaScriptEnabled = true) {
-  const context = await deviceOf(browser, 'invitee', flags, { javaScriptEnabled });
+  const context = await deviceOf(browser, 'invitee', { javaScriptEnabled });
   return context.newPage();
 }
 
@@ -104,6 +99,50 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(
         invitee.getByText('This invitation has expired or was used already.'),
       ).toBeVisible();
+      await invitee.context().close();
+    });
+
+    test('leads back from signing up, for someone who has an account after all', async ({
+      page,
+      browser,
+      accounts,
+      account,
+    }, testInfo) => {
+      const { id, link } = await inviteKim(page, accounts, account);
+      const sam = { email: `${testInfo.testId}-sam@example.org`, password };
+      await accounts.add(sam);
+      await accounts.addSecondFactor(sam.email);
+      const invitee = await someoneElse(browser, javaScriptEnabled);
+      await invitee.goto(link);
+      await invitee.getByRole('link', { name: 'New here? Create an account' }).click();
+      // The page's name only: the invitation's token stays in its cookie (ADR-0017 §4).
+      await expect(invitee).toHaveURL('/sign-up?next=invitation');
+
+      // An address that is refused, and one that isn't.
+      await invitee.locator('form').evaluate((form: HTMLFormElement) => {
+        form.noValidate = true;
+      });
+      await invitee.getByLabel('E-mail address').fill('sam');
+      await invitee.getByRole('button', { name: 'Send the link' }).click();
+      await expect(
+        invitee.getByRole('region', { name: 'Sending the link didn’t work' }),
+      ).toBeVisible();
+      await expect(invitee).toHaveURL('/sign-up?next=invitation');
+      await invitee.getByLabel('E-mail address').fill(sam.email);
+      await invitee.getByRole('button', { name: 'Send the link' }).click();
+      await expect(invitee.getByRole('status')).toContainText(sam.email);
+
+      // Signing in with a password and a code leads back to the invitation too (ADR-0010 §5).
+      await invitee.getByRole('link', { name: 'Already have an account? Sign in' }).click();
+      await expect(invitee).toHaveURL('/sign-in?next=invitation');
+      await typeSignIn(invitee, sam);
+      await invitee.getByRole('button', { name: 'Sign in', exact: true }).click();
+      await expect(invitee).toHaveURL('/sign-in/two-factor?next=invitation');
+      await invitee.getByLabel('Code from your authenticator app').fill(await accounts.appCode());
+      await invitee.getByRole('button', { name: 'Sign in', exact: true }).click();
+      await expect(invitee).toHaveURL('/invitation');
+      await invitee.getByRole('button', { name: 'Join the household' }).click();
+      await expect(invitee).toHaveURL(`/households/${id}`);
       await invitee.context().close();
     });
 
@@ -212,7 +251,7 @@ for (const javaScriptEnabled of [true, false]) {
     }, testInfo) => {
       const { id, link } = await inviteKim(page, accounts, account);
       // Live updates are off, so nothing loads the page in between and shows who joined (ADR-0019 §1).
-      await forceFlags(context, baseURL, { ...flags, 'live-updates': false });
+      await forceFlags(context, baseURL, { 'live-updates': false });
       await page.goto(`/households/${id}`);
       await openMember(page, 'Kim');
       const sam = { email: `${testInfo.testId}-sam@example.org`, password };
@@ -264,7 +303,7 @@ async function confirmNewAddress(invitee: Page, link: string, email: string) {
   // What most who are invited need, so as easy to tap as anything else (UI-8).
   expect((await newHere.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   await newHere.click();
-  await expect(invitee).toHaveURL('/sign-up');
+  await expect(invitee).toHaveURL('/sign-up?next=invitation');
   await invitee.getByLabel('E-mail address').fill(email);
   await invitee.getByRole('button', { name: 'Send the link' }).click();
   await expect(invitee.getByRole('status')).toContainText(email);
@@ -278,11 +317,9 @@ test('someone new creates an account with a passkey from the link, and joins', a
   browser,
   accounts,
   account,
-  baseURL,
 }, testInfo) => {
   const { id, link } = await inviteKim(page, accounts, account);
   const invitee = await someoneElse(browser);
-  await forceFlags(invitee.context(), baseURL, { ...flags, walkthrough: true });
   await withAuthenticator(invitee);
   const email = `${testInfo.testId}-sam@example.org`;
   await confirmNewAddress(invitee, link, email);
@@ -335,7 +372,7 @@ test('a child from the consent age joins with an account of their own, and their
   account,
   baseURL,
 }, testInfo) => {
-  const withChildren = { ...flags, 'children-accounts': true };
+  const withChildren = { 'children-accounts': true };
   await forceFlags(context, baseURL, withChildren);
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
@@ -372,6 +409,14 @@ test('a child from the consent age joins with an account of their own, and their
   await invitee.getByRole('checkbox', { name: 'I accept the terms' }).check();
   await invitee.getByRole('button', { name: 'Create my account with a passkey and join' }).click();
   await passRecoveryCodes(invitee);
+  // How the app works comes first, in a child's words, with nothing about a guardian: the account
+  // is their own (ADR-0007 §5).
+  await expect(invitee).toHaveURL('/how-it-works');
+  await expect(invitee.getByText('Your parent or guardian looks after your account.')).toHaveCount(
+    0,
+  );
+  await expectAccessible(invitee, 'how it works, for a child');
+  await invitee.getByRole('link', { name: 'To your household' }).first().click();
   await expect(invitee).toHaveURL(`/households/${id}`);
   await expect(membersOf(invitee)).toHaveText([/Robin\s*Head/, /Mia \(you\)\s*Child/]);
   const notice = await mailTo(account.email, 'Your child now runs their own Householdr account');
@@ -387,7 +432,7 @@ test('someone new starts with the household’s language, and reads the app in i
   baseURL,
   context,
 }, testInfo) => {
-  const inDutch = { ...flags, 'choose-language': true };
+  const inDutch = { 'choose-language': true };
   await forceFlags(context, baseURL, inDutch);
   const { id, link } = await inviteKim(page, accounts, account);
   await page.goto(`/households/${id}/settings`);
@@ -407,6 +452,10 @@ test('someone new starts with the household’s language, and reads the app in i
   await invitee.getByRole('checkbox', { name: 'I accept the terms' }).check();
   await invitee.getByRole('button', { name: 'Create my account with a passkey and join' }).click();
   await passRecoveryCodes(invitee);
+  // How the app works comes first (ADR-0007 §5), in it already.
+  await expect(invitee).toHaveURL('/how-it-works');
+  await expect(invitee.locator('html')).toHaveAttribute('lang', 'nl');
+  await invitee.getByRole('link', { name: 'Naar je huishouden' }).first().click();
   await expect(invitee).toHaveURL(`/households/${id}`);
   await expect(invitee.locator('html')).toHaveAttribute('lang', 'nl');
   await expect(invitee.getByRole('list', { name: 'Leden' })).toBeVisible();
@@ -422,7 +471,7 @@ test('someone new who chose a language on the page starts with that one (ADR-001
   baseURL,
   context,
 }, testInfo) => {
-  const withLanguages = { ...flags, 'choose-language': true };
+  const withLanguages = { 'choose-language': true };
   await forceFlags(context, baseURL, withLanguages);
   const { id, link } = await inviteKim(page, accounts, account);
   const invitee = await someoneElse(browser);
@@ -434,11 +483,15 @@ test('someone new who chose a language on the page starts with that one (ADR-001
   await (await openBarMenu(invitee)).getByRole('button', { name: 'Nederlands' }).click();
   await expect(invitee.locator('html')).toHaveAttribute('lang', 'nl');
   await expect(invitee.getByLabel('Je taal')).toHaveValue('nl');
-  // And so is the household after signing up, though its own language is English.
+  // And so is all that follows signing up, though the household's own language is English.
   await invitee.getByRole('checkbox').check();
   await invitee.getByRole('button', { name: /passkey/ }).click();
   await expect(invitee.getByRole('link', { name: 'Verdergaan' })).toBeVisible();
   await invitee.getByRole('link', { name: 'Verdergaan' }).click();
+  // How the app works comes first (ADR-0007 §5).
+  await expect(invitee).toHaveURL('/how-it-works');
+  await expect(invitee.locator('html')).toHaveAttribute('lang', 'nl');
+  await invitee.getByRole('link', { name: 'Naar je huishouden' }).first().click();
   await expect(invitee).toHaveURL(`/households/${id}`);
   await expect(invitee.locator('html')).toHaveAttribute('lang', 'nl');
   await invitee.context().close();
@@ -451,7 +504,7 @@ test('a new link stays while the language was changed in another tab', async ({
   baseURL,
   context,
 }) => {
-  await forceFlags(context, baseURL, { ...flags, 'choose-language': true });
+  await forceFlags(context, baseURL, { 'choose-language': true });
   const first = await inviteKim(page, accounts, account);
   const other = await context.newPage();
   await other.goto('/account/language');
@@ -570,7 +623,7 @@ test('someone new can use a password instead, and signs in with it (ADR-0010 §1
   await expect(
     invitee.getByRole('list', { name: 'Your recovery codes' }).getByRole('listitem'),
   ).toHaveCount(10);
-  await passRecoveryCodes(invitee);
+  await goToNewHousehold(invitee);
   await expect(invitee).toHaveURL(`/households/${id}`);
   await expect(membersOf(invitee)).toHaveText([/Robin\s*Head/, /Kim \(you\)\s*Adult/]);
   await invitee.context().close();
@@ -595,7 +648,7 @@ test('a browser that can’t make a passkey starts with the password', async ({
   await invitee.getByRole('checkbox', { name: 'I accept the terms' }).check();
   await invitee.getByLabel('Choose a password').fill(password);
   await invitee.getByRole('button', { name: joinWithPassword }).click();
-  await passRecoveryCodes(invitee);
+  await goToNewHousehold(invitee);
   await expect(invitee).toHaveURL(`/households/${id}`);
   await invitee.context().close();
 });
@@ -626,7 +679,7 @@ test('without JavaScript a password is the way in, and works (CODE-13)', async (
 
   await invitee.getByLabel('Choose a password').fill(password);
   await invitee.getByRole('button', { name: joinWithPassword }).click();
-  await passRecoveryCodes(invitee);
+  await goToNewHousehold(invitee);
   await expect(invitee).toHaveURL(`/households/${id}`);
   await invitee.context().close();
 });
@@ -634,7 +687,7 @@ test('without JavaScript a password is the way in, and works (CODE-13)', async (
 test('the password fits in Dutch too', async ({ page, browser, accounts, account, baseURL }) => {
   const { link } = await inviteKim(page, accounts, account);
   const { invitee } = await newAtKims(browser, link);
-  const inDutch = { ...flags, 'choose-language': true };
+  const inDutch = { 'choose-language': true };
   await forceFlags(invitee.context(), baseURL, inDutch);
   await invitee.goto('/sign-in');
   await (await openBarMenu(invitee)).getByRole('button', { name: 'Nederlands' }).click();

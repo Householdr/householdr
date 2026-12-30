@@ -6,12 +6,6 @@ import { toggleChoices, unfold } from './plan';
 // to their own balance alone before they answer (ADR-0002 §5, clarification). `notifications.e2e.ts`
 // has what they hear of it.
 
-const flags = { 'sign-in': true, onboarding: true };
-
-test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, flags);
-});
-
 const waiting = (page: Page) => page.getByRole('region', { name: 'Swaps waiting for an answer' });
 const balance = /^Your balance: .+ now, about .+ once it’s done$/;
 
@@ -63,7 +57,7 @@ for (const javaScriptEnabled of [true, false]) {
       await accounts.addTask(id, { name: 'Vacuum', duration: 30, frequency: 'weekly' });
       await accounts.publishThisWeek(id);
 
-      const device = await deviceOf(browser, 'alex', flags, { javaScriptEnabled });
+      const device = await deviceOf(browser, 'alex', { javaScriptEnabled });
       try {
         // Alex offers Robin one of their dishes, for nothing in return, and waits.
         const other = await device.newPage();
@@ -134,7 +128,7 @@ for (const javaScriptEnabled of [true, false]) {
       account,
     }, testInfo) => {
       // Live updates are off, so nothing loads the page in between and drops the swap (ADR-0019 §1).
-      await forceFlags(context, baseURL, { ...flags, 'live-updates': false });
+      await forceFlags(context, baseURL, { 'live-updates': false });
       await accounts.addSecondFactor(account.email);
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
       const alex = { email: `${testInfo.testId}-alex@example.org`, password: account.password };
@@ -144,7 +138,7 @@ for (const javaScriptEnabled of [true, false]) {
       await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'daily' });
       await accounts.publishThisWeek(id);
 
-      const device = await deviceOf(browser, 'alex', flags, { javaScriptEnabled });
+      const device = await deviceOf(browser, 'alex', { javaScriptEnabled });
       try {
         const other = await device.newPage();
         await signIn(other, alex, `/households/${id}`);
@@ -219,7 +213,7 @@ for (const javaScriptEnabled of [true, false]) {
         account,
       }, testInfo) => {
         // Live updates are off, so Alex's page still shows the offer once it is withdrawn.
-        const on = { ...flags, 'live-updates': false };
+        const on = { 'live-updates': false };
         await forceFlags(context, baseURL, on);
         const id = await accounts.addHousehold(account.email, 'Ash Lane');
         const alex = { email: `${testInfo.testId}-alex@example.org`, password: account.password };
@@ -232,7 +226,7 @@ for (const javaScriptEnabled of [true, false]) {
         await page.goto(`/households/${id}/plan`);
         await offer(page, 'Dishes', 'Alex', 'Nothing in return, to Alex');
 
-        const device = await deviceOf(browser, 'alex', on, { javaScriptEnabled });
+        const device = await deviceOf(browser, 'alex', { flags: on, javaScriptEnabled });
         try {
           const other = await device.newPage();
           await signIn(other, alex, `/households/${id}`);

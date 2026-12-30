@@ -1,17 +1,12 @@
 import type { Page } from '@playwright/test';
-import { expect, expectAccessible, forceFlags, openRow, signIn, signOut, test } from './fixtures';
+import { expect, expectAccessible, openRow, signIn, signOut, test } from './fixtures';
 
 // Someone chooses light or dark themselves on the account page, whatever their device says (ADR-0011
 // §3). The page comes from the server in it, so it never shows the other one first.
 
-const flags = { 'sign-in': true };
 const colours = { light: 'oklch(0.972 0.006 225)', dark: 'oklch(0.185 0.018 235)' };
 /** The same, as `app.html` gives them to the browser's own bar (ADR-0048 §1). */
 const bars = { light: '#f2f7f9', dark: '#0b141a' };
-
-test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, flags);
-});
 
 const choice = (page: Page) =>
   page.getByRole('group', { name: 'How the app looks on this device' });
@@ -58,7 +53,7 @@ for (const javaScriptEnabled of [true, false]) {
       account,
     }) => {
       await page.emulateMedia({ colorScheme: 'light' });
-      await signIn(page, account);
+      await signIn(page, account, '/');
       await page.goto('/account');
       await openRow(page, 'Light or dark');
       await expect(
@@ -92,7 +87,7 @@ for (const javaScriptEnabled of [true, false]) {
       await signOut(page);
       await expect(page).toHaveURL('/sign-in');
       await expectTheme(page, 'light');
-      await signIn(page, account);
+      await signIn(page, account, '/');
       await page.goto('/account');
       await choose(page, 'As set on this device');
       await expectTheme(page, 'dark');

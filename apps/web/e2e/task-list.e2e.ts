@@ -15,8 +15,6 @@ import {
 
 test.beforeEach(async ({ context, baseURL }) => {
   await forceFlags(context, baseURL, {
-    'sign-in': true,
-    onboarding: true,
     'task-list-import': true,
   });
 });
@@ -249,7 +247,7 @@ test('isn’t there before it is released (CODE-20)', async ({
   accounts,
   account,
 }) => {
-  await forceFlags(context, baseURL, { 'sign-in': true, onboarding: true });
+  await forceFlags(context, baseURL, { 'task-list-import': false });
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   await signIn(page, account, `/households/${id}`);

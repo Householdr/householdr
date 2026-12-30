@@ -1,4 +1,4 @@
-import { expect, forceFlags, test } from './fixtures';
+import { expect, test } from './fixtures';
 
 // The app can be installed on the home screen (ADR-0008 §7), which push on an iPhone or iPad needs:
 // its manifest and icons are there for anyone, and name nothing but the app.
@@ -12,7 +12,6 @@ test('the app has what installing it needs, signed out', async ({
   baseURL,
   request,
 }) => {
-  await forceFlags(context, baseURL, { 'sign-in': true });
   await page.goto('/sign-in');
   // As the browser itself reads it from the page, under the page's security policy (SEC-6).
   const browser = await context.newCDPSession(page);

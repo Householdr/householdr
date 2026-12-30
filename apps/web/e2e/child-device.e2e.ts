@@ -15,7 +15,6 @@ import {
 // §4, §7). The child's device is a browser of its own, from another network.
 
 const flags = {
-  ...{ 'sign-in': true, onboarding: true, passkeys: true },
   'children-accounts': true,
 };
 
@@ -57,7 +56,7 @@ for (const javaScriptEnabled of [true, false]) {
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
       await accounts.addChild(id, 'Mia', nineYearsAgo, account.email);
 
-      const tablet = await deviceOf(browser, 'tablet', flags, { javaScriptEnabled });
+      const tablet = await deviceOf(browser, 'tablet', { flags, javaScriptEnabled });
       const asking = await tablet.newPage();
       if (javaScriptEnabled) await withAuthenticator(asking);
       // On the way to a page, which signing in leads back to (ADR-0010 §2, clarification).
@@ -123,7 +122,7 @@ test('someone who guards no child can’t approve a child’s device, and reads 
   account,
 }) => {
   await forceFlags(context, baseURL, flags);
-  const tablet = await deviceOf(browser, 'tablet', flags);
+  const tablet = await deviceOf(browser, 'tablet', { flags });
   const asking = await tablet.newPage();
   await asking.goto('/sign-in/device?child');
   await asking.getByRole('button', { name: 'Show a code' }).click();
@@ -162,7 +161,7 @@ test('a guardian reads why there is no account to make for a child of the consen
   await expectAccessible(page, 'the profile of a child of the consent age');
   await fits(page, 'the profile of a child of the consent age');
 
-  const tablet = await deviceOf(browser, 'tablet', flags);
+  const tablet = await deviceOf(browser, 'tablet', { flags });
   const asking = await tablet.newPage();
   await asking.goto('/sign-in/device?child');
   await asking.getByRole('button', { name: 'Show a code' }).click();
@@ -211,7 +210,7 @@ test('works with the keyboard only, and fits 320 px, also with text at 200% (UI-
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   await accounts.addChild(id, 'Mia', nineYearsAgo, account.email);
 
-  const tablet = await deviceOf(browser, 'tablet', flags);
+  const tablet = await deviceOf(browser, 'tablet', { flags });
   const asking = await tablet.newPage();
   await asking.setViewportSize({ width: 320, height: 800 });
   await asking.goto('/sign-in/device?child');

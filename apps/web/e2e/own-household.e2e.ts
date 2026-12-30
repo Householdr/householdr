@@ -1,21 +1,9 @@
 import { totpCode } from '@householdr/auth/testing';
-import {
-  expect,
-  expectAccessible,
-  forceFlags,
-  openBarMenu,
-  signIn,
-  stepUp,
-  test,
-} from './fixtures';
+import { expect, expectAccessible, openBarMenu, signIn, stepUp, test } from './fixtures';
 import { household } from './sign-up';
 
 // Someone with an account starts a household, such as after leaving another (ADR-0018 §4) or next to
 // one they are in (ADR-0005 §1), with the fields of the first step of onboarding (ADR-0007 §2).
-
-test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, { 'sign-in': true, 'two-factor': true, onboarding: true });
-});
 
 for (const javaScriptEnabled of [true, false]) {
   test.describe(javaScriptEnabled ? 'with JavaScript' : 'without JavaScript (CODE-13)', () => {

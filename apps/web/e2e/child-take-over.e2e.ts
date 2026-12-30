@@ -18,8 +18,7 @@ import { emailChangeLink, forgetMail, mailTo, stopTakeOverLink, takenOverLink } 
 // (ADR-0043).
 
 const flags = {
-  ...{ 'sign-in': true, passkeys: true },
-  ...{ 'children-accounts': true, 'password-reset': true },
+  'children-accounts': true,
 };
 
 /**
@@ -69,14 +68,14 @@ const childOnTheirPhone = async (
   const birthDate = Temporal.Now.plainDateISO().subtract({ years: 16, days: 1 }).toString();
   await accounts.addChildAccount(account.email, [], { birthDate });
 
-  const phone = await deviceOf(browser, 'phone', flags, { javaScriptEnabled });
+  const phone = await deviceOf(browser, 'phone', { flags, javaScriptEnabled });
   const theirs = await phone.newPage();
   await theirs.setViewportSize({ width: 320, height: 800 });
   if (javaScriptEnabled) await withAuthenticator(theirs);
   await theirs.goto('/sign-in/device?child');
   await theirs.getByRole('button', { name: 'Show a code' }).click();
   const code = (await theirs.getByRole('code').textContent()) ?? '';
-  await signIn(page, account);
+  await signIn(page, account, '/');
   await page.goto('/approve-device');
   await page.getByLabel('Code on the new device').fill(code);
   await page.getByRole('button', { name: 'Continue' }).click();
@@ -303,13 +302,13 @@ test('someone who turned 18 with a managed account gives it an address of their 
   const birthDate = Temporal.Now.plainDateISO().subtract({ years: 9 }).toString();
   await accounts.addChild(id, 'Mia', birthDate, account.email);
 
-  const phone = await deviceOf(browser, 'phone', flags);
+  const phone = await deviceOf(browser, 'phone', { flags });
   const theirs = await phone.newPage();
   await theirs.setViewportSize({ width: 320, height: 800 });
   await theirs.goto('/sign-in/device?child');
   await theirs.getByRole('button', { name: 'Show a code' }).click();
   const code = (await theirs.getByRole('code').textContent()) ?? '';
-  await signIn(page, account);
+  await signIn(page, account, `/households/${id}`);
   await page.goto('/approve-device');
   await page.getByLabel('Code on the new device').fill(code);
   await page.getByRole('button', { name: 'Continue' }).click();

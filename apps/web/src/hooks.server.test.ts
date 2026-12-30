@@ -18,7 +18,7 @@ import {
 import { addTestChild, createTestAccount, testSignInContext } from '@householdr/auth/testing';
 import { isHttpError, isRedirect, type RequestEvent } from '@sveltejs/kit';
 import type { CaughtError, Handle, ResolveOptions } from '@sveltejs/kit/hooks';
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   authenticate,
   flag,
@@ -92,8 +92,18 @@ const respond = (
 };
 
 describe('the start of the server', () => {
+  beforeEach(() => {
+    vi.stubEnv('DATABASE_URL', 'postgres://localhost/householdr');
+    vi.stubEnv('ORIGIN', 'https://householdr.example.org');
+    vi.stubEnv('SESSION_SECRET', 'a-secret-of-at-least-32-characters');
+  });
   afterEach(() => {
     vi.unstubAllEnvs();
+  });
+
+  it('stops on a setting it needs that is missing', () => {
+    vi.stubEnv('DATABASE_URL', '');
+    expect(() => init()).toThrow('Set DATABASE_URL (.env.example).');
   });
 
   it('stops on an origin with anything after the host', () => {
@@ -333,12 +343,6 @@ describe('the flags of a request (ADR-0015 §3)', () => {
     const locals = {} as App.Locals;
     await respond(flag, {}, locals);
     expect(locals.flags).toEqual({
-      'sign-in': false,
-      'password-reset': false,
-      onboarding: false,
-      passkeys: false,
-      'two-factor': false,
-      walkthrough: false,
       'children-accounts': false,
       'child-approval': false,
       'live-updates': true,
@@ -370,14 +374,8 @@ describe('the flags of a request (ADR-0015 §3)', () => {
 
   it('can be forced by a test, in the test build (ADR-0015 §10)', async () => {
     const locals = {} as App.Locals;
-    await respond(flag, {}, locals, { 'test-flags': 'sign-in=on' });
+    await respond(flag, {}, locals, { 'test-flags': 'reminders=off' });
     expect(locals.flags).toEqual({
-      'sign-in': true,
-      'password-reset': false,
-      onboarding: false,
-      passkeys: false,
-      'two-factor': false,
-      walkthrough: false,
       'children-accounts': false,
       'child-approval': false,
       'live-updates': true,
@@ -392,7 +390,7 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       'operator-figures': false,
       'push-notifications': true,
       'morning-email': true,
-      reminders: true,
+      reminders: false,
     });
   });
 });

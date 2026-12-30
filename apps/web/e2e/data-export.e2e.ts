@@ -1,13 +1,11 @@
 import { readFile } from 'node:fs/promises';
-import { expect, expectAccessible, forceFlags, openRow, signIn, test } from './fixtures';
+import { expect, expectAccessible, openRow, signIn, test } from './fixtures';
 import type { Page } from '@playwright/test';
 import { forgetMail, mailTo } from './mail';
 
 // Download my data on the account's own page (ADR-0012 §6, clarification): asked for, built by the
 // worker, announced by e-mail (ADR-0014 §2) and downloaded while signed in, after a recent sign-in
 // (ADR-0010 §6, clarification).
-
-const flags = { 'sign-in': true, onboarding: true };
 
 const rowOf = (page: Page) =>
   page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Your data' }) });
@@ -16,14 +14,7 @@ for (const javaScriptEnabled of [true, false]) {
   test.describe(javaScriptEnabled ? 'with JavaScript' : 'without JavaScript (CODE-13)', () => {
     test.use({ javaScriptEnabled });
 
-    test('a member downloads everything kept about them', async ({
-      page,
-      context,
-      baseURL,
-      accounts,
-      account,
-    }) => {
-      await forceFlags(context, baseURL, flags);
+    test('a member downloads everything kept about them', async ({ page, accounts, account }) => {
       await forgetMail(account.email);
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
       await signIn(page, account, `/households/${id}`);
@@ -67,12 +58,9 @@ for (const javaScriptEnabled of [true, false]) {
 
     test('after an old sign-in, they confirm it’s them to ask for it and to download it', async ({
       page,
-      context,
-      baseURL,
       accounts,
       account,
     }) => {
-      await forceFlags(context, baseURL, flags);
       await forgetMail(account.email);
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
       await signIn(page, account, `/households/${id}`);
@@ -90,7 +78,7 @@ for (const javaScriptEnabled of [true, false]) {
         );
         if (javaScriptEnabled) await expectAccessible(page, 'confirming for a copy');
         await confirm.getByLabel('Password').fill(account.password);
-        await confirm.getByRole('button', { name: 'Confirm' }).click();
+        await confirm.getByRole('button', { name: 'Confirm', exact: true }).click();
         await expect(page).toHaveURL('/security?confirm=data-export&confirmed');
         await expect(
           page.getByRole('status').filter({ hasText: 'Confirmed. For the next 10 minutes' }),

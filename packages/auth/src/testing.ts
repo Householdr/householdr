@@ -243,8 +243,8 @@ const testAppSecret = 'anauthenticatorappsownsecretofit';
 
 /**
  * Adds accounts to the database at `url` from a process other than the server's, such as an
- * end-to-end test's. Until sign-up exists, this is how an account comes to be. `totpKey` is the
- * server's own key for two-factor secrets, version 1, for `addSecondFactor`.
+ * end-to-end test's, without going through sign-up. `totpKey` is the server's own key for two-factor
+ * secrets, version 1, for `addSecondFactor`.
  */
 export async function testAccounts(url: string, totpKey?: string) {
   const { db, close } = await connect(url, (error) => {

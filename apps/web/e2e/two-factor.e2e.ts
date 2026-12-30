@@ -5,9 +5,8 @@ import {
   deviceOf,
   expect,
   expectAccessible,
-  forceFlags,
   signIn,
-  signInWithForm,
+  signInToSecurity,
   signOut,
   test,
   typeSignIn,
@@ -17,11 +16,9 @@ import { forgetMail, mailTo, resetLink } from './mail';
 
 // Two-factor codes from an authenticator app: turning them on and off on the security page, signing
 // in with them or a recovery code, confirming a change with one, and choosing a new password with
-// one (ADR-0010 §2, §3, §8, ADR-0028 §3), behind their release flag (CODE-20). The tests compute
+// one (ADR-0010 §2, §3, §8, ADR-0028 §3). The tests compute
 // the app's codes from the key the page shows, as an app would. Axe needs JavaScript in the page,
 // so it checks the pages with it.
-
-const flags = { 'sign-in': true, 'two-factor': true };
 
 /** The section of the security page about recovery codes. */
 const codesSection = (page: Page) =>
@@ -68,24 +65,9 @@ async function password(page: Page, { email, password }: { email: string; passwo
   await expect(page).toHaveURL('/sign-in/two-factor');
 }
 
-test('the security page shows nothing of two-factor while its flag is off', async ({
-  page,
-  context,
-  baseURL,
-  account,
-}) => {
-  await forceFlags(context, baseURL, { 'sign-in': true });
-  await signInWithForm(page, account);
-  await expect(page.getByRole('heading', { name: 'Two-factor authentication' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /two-factor/ })).toHaveCount(0);
-});
-
 for (const javaScriptEnabled of [true, false]) {
   test.describe(javaScriptEnabled ? 'with JavaScript' : 'without JavaScript (CODE-13)', () => {
     test.use({ javaScriptEnabled });
-    test.beforeEach(async ({ context, baseURL }) => {
-      await forceFlags(context, baseURL, flags);
-    });
 
     test('turns two-factor on with the app’s first code, and e-mails the member', async ({
       page,
@@ -93,10 +75,10 @@ for (const javaScriptEnabled of [true, false]) {
       account,
     }) => {
       await forgetMail(account.email);
-      const other = await deviceOf(browser, 'other', flags, { javaScriptEnabled });
+      const other = await deviceOf(browser, 'other', { javaScriptEnabled });
       const elsewhere = await other.newPage();
-      await signIn(elsewhere, account);
-      await signInWithForm(page, account);
+      await signIn(elsewhere, account, '/');
+      await signInToSecurity(page, account);
       await expect(section(page).getByRole('status')).toHaveText(
         'Two-factor authentication is off.',
       );
@@ -177,7 +159,7 @@ for (const javaScriptEnabled of [true, false]) {
       context,
       account,
     }) => {
-      await signInWithForm(page, account);
+      await signInToSecurity(page, account);
       const start = { name: 'Turn on two-factor authentication' };
       await section(page).getByRole('button', start).click();
       const key = ((await section(page).getByRole('code').textContent()) ?? '').replaceAll(' ', '');
@@ -202,7 +184,7 @@ for (const javaScriptEnabled of [true, false]) {
       page,
       account,
     }) => {
-      await signInWithForm(page, account);
+      await signInToSecurity(page, account);
       const { key } = await turnOn(page, account.password);
       await signOut(page);
 
@@ -230,14 +212,15 @@ for (const javaScriptEnabled of [true, false]) {
 
       await page.getByLabel('Code from your authenticator app').fill(nextCode(key));
       await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-      await expect(page).toHaveURL('/security');
+      await expect(page).toHaveURL('/');
+      await page.goto('/security');
       await expect(section(page).getByRole('status')).toHaveText(
         'Two-factor authentication is on.',
       );
     });
 
     test('signs in with a recovery code, which works once', async ({ page, accounts, account }) => {
-      await signInWithForm(page, account);
+      await signInToSecurity(page, account);
       await turnOn(page, account.password);
       const [code = ''] = await accounts.giveRecoveryCodes(account.email);
       await signOut(page);
@@ -250,7 +233,8 @@ for (const javaScriptEnabled of [true, false]) {
         await field.fill(code.toUpperCase());
         await page.getByRole('button', { name: 'Sign in with the recovery code' }).click();
         if (attempt === 'first') {
-          await expect(page).toHaveURL('/security');
+          await expect(page).toHaveURL('/');
+          await page.goto('/security');
           await signOut(page);
         }
       }
@@ -324,13 +308,10 @@ for (const javaScriptEnabled of [true, false]) {
 
     test('asks for a code with a new password from a reset link (ADR-0010 §8)', async ({
       page,
-      context,
-      baseURL,
       accounts,
       account,
     }) => {
-      await forceFlags(context, baseURL, { ...flags, 'password-reset': true });
-      await signInWithForm(page, account);
+      await signInToSecurity(page, account);
       const { key } = await turnOn(page, account.password);
       const [recoveryCode = ''] = await accounts.giveRecoveryCodes(account.email);
       await signOut(page);
@@ -375,7 +356,7 @@ for (const javaScriptEnabled of [true, false]) {
       await password(page, { ...account, password: newPassword });
       await page.getByLabel('Code from your authenticator app').fill(nextCode(key));
       await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-      await expect(page).toHaveURL('/security');
+      await expect(page).toHaveURL('/');
     });
 
     test('asks for the password and a code to turn it off, however old the sign-in (ADR-0028 §3)', async ({
@@ -383,7 +364,7 @@ for (const javaScriptEnabled of [true, false]) {
       accounts,
       account,
     }) => {
-      await signInWithForm(page, account);
+      await signInToSecurity(page, account);
       const { key } = await turnOn(page, account.password);
       await accounts.signedInLongAgo(account.email);
       await page.goto('/security');
@@ -421,7 +402,7 @@ for (const javaScriptEnabled of [true, false]) {
       );
       // The password signs in on its own again.
       await signOut(page);
-      await signInWithForm(page, account);
+      await signInToSecurity(page, account);
     });
   });
 }
@@ -432,14 +413,11 @@ for (const javaScriptEnabled of [true, false]) {
 
     test('are made anew, shown once, and the old ones stop working (ADR-0030 §1)', async ({
       page,
-      context,
-      baseURL,
       accounts,
       account,
     }) => {
-      await forceFlags(context, baseURL, flags);
       const [old = '', other = ''] = await accounts.giveRecoveryCodes(account.email);
-      await signInWithForm(page, account);
+      await signInToSecurity(page, account);
       await turnOn(page, account.password);
       await forgetMail(account.email);
       const status = codesSection(page).getByRole('status').first();
@@ -476,13 +454,10 @@ for (const javaScriptEnabled of [true, false]) {
 
     test('are ten new ones after signing in with the last (ADR-0030 §1)', async ({
       page,
-      context,
-      baseURL,
       accounts,
       account,
     }) => {
-      await forceFlags(context, baseURL, flags);
-      await signInWithForm(page, account);
+      await signInToSecurity(page, account);
       await turnOn(page, account.password);
       const last = await accounts.leaveOneRecoveryCode(account.email);
       await signOut(page);
@@ -496,20 +471,17 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(codes.getByRole('listitem')).toHaveCount(10);
       if (javaScriptEnabled) await expectAccessible(page, 'ten new recovery codes');
       await page.getByRole('link', { name: 'Continue' }).click();
-      await expect(page).toHaveURL('/security');
+      await expect(page).toHaveURL('/');
     });
   });
 }
 
 test('keeps it on for a head without a passkey, and says why (ADR-0010 §3)', async ({
   page,
-  context,
-  baseURL,
   accounts,
   account,
 }) => {
-  await forceFlags(context, baseURL, flags);
-  await signInWithForm(page, account);
+  await signInToSecurity(page, account);
   const { key } = await turnOn(page, account.password);
   await accounts.addHousehold(account.email, 'Ash Lane');
   await section(page).getByRole('button', { name: 'Turn off two-factor authentication' }).click();
@@ -528,18 +500,15 @@ test('keeps it on for a head without a passkey, and says why (ADR-0010 §3)', as
 
 test('never asks a passkey for a code, since it is two factors already', async ({
   page,
-  context,
-  baseURL,
   accounts,
   account,
 }) => {
-  await forceFlags(context, baseURL, { ...flags, passkeys: true });
   await withAuthenticator(page);
-  await signInWithForm(page, account);
+  await signInToSecurity(page, account);
   await addPasskeyOnPage(page, account.password);
   const [recoveryCode] = await accounts.giveRecoveryCodes(account.email);
   await turnOn(page, account.password, recoveryCode);
   await signOut(page);
   await page.getByRole('button', { name: 'Sign in with a passkey' }).click();
-  await expect(page).toHaveURL('/security');
+  await expect(page).toHaveURL('/');
 });

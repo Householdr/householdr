@@ -5,32 +5,18 @@ import {
   deviceOf,
   expect,
   expectAccessible,
-  forceFlags,
+  signInToSecurity,
   signInWithForm,
   test,
   withAuthenticator,
 } from './fixtures';
 import { forgetMail, mailTo, resetLink } from './mail';
 
-// Choosing a new password through an e-mailed link (ADR-0010 §8), while its release flag is off by
-// default (CODE-20).
-
-test('the reset pages aren’t there while their flag is off', async ({ page, context, baseURL }) => {
-  await forceFlags(context, baseURL, { 'sign-in': true });
-  for (const path of ['/forgot-password', '/reset-password', '/reset-password/a-token']) {
-    const response = await page.goto(path);
-    expect(response?.status()).toBe(404);
-  }
-  await page.goto('/sign-in');
-  await expect(page.getByRole('link', { name: 'Forgot your password?' })).toHaveCount(0);
-});
+// Choosing a new password through an e-mailed link (ADR-0010 §8).
 
 for (const javaScriptEnabled of [true, false]) {
   test.describe(javaScriptEnabled ? 'with JavaScript' : 'without JavaScript (CODE-13)', () => {
     test.use({ javaScriptEnabled });
-    test.beforeEach(async ({ context, baseURL }) => {
-      await forceFlags(context, baseURL, { 'sign-in': true, 'password-reset': true });
-    });
 
     test('sends a link that sets a new password once', async ({ page, account }) => {
       await forgetMail(account.email);
@@ -77,7 +63,7 @@ for (const javaScriptEnabled of [true, false]) {
       );
       if (javaScriptEnabled) await expectAccessible(page, 'password changed');
       await mailTo(account.email, 'Your Householdr password was changed');
-      await signInWithForm(page, { ...account, password: newPassword });
+      await signInToSecurity(page, { ...account, password: newPassword });
 
       // A link works once.
       await page.goto(link);
@@ -130,8 +116,6 @@ for (const javaScriptEnabled of [true, false]) {
 }
 
 test.describe('a new passkey with the link (ADR-0010 §8)', () => {
-  const flags = { 'sign-in': true, 'password-reset': true, passkeys: true };
-
   /** Asks for a link on `page` for `email`, and opens it there. */
   const openLink = async (page: Page, email: string) => {
     await page.goto('/forgot-password');
@@ -150,14 +134,13 @@ test.describe('a new passkey with the link (ADR-0010 §8)', () => {
     account,
   }) => {
     // The device whose passkey is lost, still signed in.
-    const old = await deviceOf(browser, 'old', flags);
+    const old = await deviceOf(browser, 'old');
     const there = await old.newPage();
     await withAuthenticator(there);
-    await signInWithForm(there, account);
+    await signInToSecurity(there, account);
     await addPasskeyOnPage(there, account.password);
     const [recoveryCode = ''] = await accounts.giveRecoveryCodes(account.email);
 
-    await forceFlags(page.context(), test.info().project.use.baseURL, flags);
     await withAuthenticator(page);
     await forgetMail(account.email);
     await openLink(page, account.email);
@@ -169,7 +152,7 @@ test.describe('a new passkey with the link (ADR-0010 §8)', () => {
     await expect(page.getByText('Don’t have a code? Then a head of your household')).toBeVisible();
     // Without JavaScript no passkey can be made, and the page says so. Playwright's text locators
     // skip what is inside <noscript> (TEST-3 exception).
-    const plain = await deviceOf(browser, 'plain', flags, { javaScriptEnabled: false });
+    const plain = await deviceOf(browser, 'plain', { javaScriptEnabled: false });
     const plainPage = await plain.newPage();
     await plainPage.goto(await resetLink(account.email));
     await expect(plainPage.locator('noscript p')).toBeVisible();
@@ -197,7 +180,8 @@ test.describe('a new passkey with the link (ADR-0010 §8)', () => {
     await there.goto('/security');
     await expect(there).toHaveURL('/sign-in?next=/security');
     await page.getByRole('button', { name: 'Sign in with a passkey' }).click();
-    await expect(page).toHaveURL('/security');
+    await expect(page).toHaveURL('/');
+    await page.goto('/security');
     await expect(page.getByRole('list', { name: 'Passkeys' }).getByRole('listitem')).toHaveCount(2);
     await old.close();
   });
@@ -212,7 +196,7 @@ test.describe('a new passkey with the link (ADR-0010 §8)', () => {
     const [recoveryCode = ''] = await accounts.giveRecoveryCodes(account.email);
     await forgetMail(account.email);
     // Also without JavaScript (CODE-13).
-    const plain = await deviceOf(browser, 'plain', flags, { javaScriptEnabled: false });
+    const plain = await deviceOf(browser, 'plain', { javaScriptEnabled: false });
     await page.close();
     const form = await plain.newPage();
     await openLink(form, account.email);
@@ -236,11 +220,10 @@ test.describe('a new passkey with the link (ADR-0010 §8)', () => {
     accounts,
     account,
   }) => {
-    const both = { ...flags, 'two-factor': true };
-    const old = await deviceOf(browser, 'old', both);
+    const old = await deviceOf(browser, 'old');
     const there = await old.newPage();
     await withAuthenticator(there);
-    await signInWithForm(there, account);
+    await signInToSecurity(there, account);
     await addPasskeyOnPage(there, account.password);
     const [first = ''] = await accounts.giveRecoveryCodes(account.email);
     const twoFactor = there.getByRole('region', { name: 'Two-factor authentication' });
@@ -254,7 +237,6 @@ test.describe('a new passkey with the link (ADR-0010 §8)', () => {
     const [recoveryCode = ''] = await accounts.giveRecoveryCodes(account.email);
     await old.close();
 
-    await forceFlags(page.context(), test.info().project.use.baseURL, both);
     await withAuthenticator(page);
     await forgetMail(account.email);
     await openLink(page, account.email);
@@ -297,6 +279,6 @@ test.describe('a new passkey with the link (ADR-0010 §8)', () => {
     await expectAccessible(page, 'a passkey that may have been added');
     await page.goto('/sign-in');
     await page.getByRole('button', { name: 'Sign in with a passkey' }).click();
-    await expect(page).toHaveURL('/security');
+    await expect(page).toHaveURL('/');
   });
 });

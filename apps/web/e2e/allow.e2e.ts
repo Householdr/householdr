@@ -13,10 +13,7 @@ import {
 // Allowing an assistant to see your tasks (ADR-0053 §3): signing in first and coming back, allowing it
 // or not, and an app that can't connect. The assistant's own site is a page of the test.
 
-const flags = {
-  ...{ 'sign-in': true, onboarding: true, passkeys: true, 'two-factor': true },
-  ...{ 'access-keys': true, 'allow-assistants': true },
-};
+const flags = { 'access-keys': true, 'allow-assistants': true };
 // The browser never finds the assistant's real site, also where a redirect passes the test's page by.
 // Only Chromium can be told so: another browser would open the real one.
 test.skip(({ browserName }) => browserName !== 'chromium', 'It would open the real site.');

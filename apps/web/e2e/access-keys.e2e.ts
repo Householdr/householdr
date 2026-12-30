@@ -5,7 +5,7 @@ import { forgetMail, mailTo } from './mail';
 // An access key for someone's own tools (ADR-0025): made on the security page, shown once, used by a
 // tool, told of on every device, and ended.
 
-const flags = { 'sign-in': true, onboarding: true, 'two-factor': true, 'access-keys': true };
+const flags = { 'access-keys': true };
 
 /** What making a key agrees to, above the button. */
 const agreement =
@@ -143,7 +143,7 @@ for (const javaScriptEnabled of [true, false]) {
       browser,
       account,
     }) => {
-      const laptop = await deviceOf(browser, 'laptop', flags, { javaScriptEnabled });
+      const laptop = await deviceOf(browser, 'laptop', { flags, javaScriptEnabled });
       const elsewhere = await laptop.newPage();
       await signIn(elsewhere, account, '/');
       await signIn(page, account, '/');

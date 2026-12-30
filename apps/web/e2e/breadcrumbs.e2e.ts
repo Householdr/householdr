@@ -3,8 +3,6 @@ import { expect, forceFlags, signIn, test } from './fixtures';
 // Every page below the four of the menu says where it belongs (ADR-0049 §2).
 
 const flags = {
-  'sign-in': true,
-  onboarding: true,
   'child-approval': true,
   'children-accounts': true,
 };

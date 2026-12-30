@@ -7,16 +7,12 @@ import {
 import { error, fail, redirect } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
 import { clientOf, startSession } from '#lib/server/client.js';
+import { flagsOf } from '#lib/server/flags-of.js';
 import { chosenLanguage } from '#lib/server/language.js';
 import { privacyPolicy } from '#lib/server/privacy-policy.js';
 import { signUpCookie } from '#lib/server/sign-up-link.js';
 import { qrCode } from '#lib/server/qr-code.js';
 import type { Actions, PageServerLoad } from './$types';
-
-/** The page exists only while its release flag is on (CODE-20). */
-const needsFlag = (locals: App.Locals) => {
-  if (!locals.flags.onboarding) error(404);
-};
 
 /** The app's setup as the page shows it, with what the form sends back. */
 const shown = ({ uri, key, sealed }: { uri: string; key: string; sealed: string }) => ({
@@ -24,7 +20,6 @@ const shown = ({ uri, key, sealed }: { uri: string; key: string; sealed: string 
 });
 
 export const load = (async ({ locals, cookies }) => {
-  needsFlag(locals);
   const context = await authContext();
   const token = cookies.get(signUpCookie.name);
   const email = await signUpLinkAddress(context, token);
@@ -32,13 +27,13 @@ export const load = (async ({ locals, cookies }) => {
   // their recovery codes again: the start page leads on.
   if (!email && locals.session) redirect(303, '/');
   // A head needs two-factor with a password: without it, there is only the passkey (ADR-0010 §3).
-  const setup = locals.flags['two-factor'] ? await householdTwoFactorSetup(context, token) : null;
+  const setup = await householdTwoFactorSetup(context, token);
   return {
     // The address the link confirmed; a link that no longer works says so before anything is
     // filled in (ADR-0010 §1, clarification).
     email,
     // The languages a household and its head can choose (ADR-0016 §1, §2).
-    languages: offeredLanguages(),
+    languages: offeredLanguages(flagsOf(locals)),
     // The one they chose already, which the form starts with (ADR-0016 §2).
     chosenLanguage: chosenLanguage({ cookies, locals }) ?? null,
     // The instance's terms, if it has any, for the head to accept (ADR-0007 §2, clarification).
@@ -56,8 +51,6 @@ export const actions = {
   // §2, ADR-0010 §3). With a passkey it takes endpoints of their own. Neither the password nor the
   // code comes back into the page (ADR-0011 §6, clarification).
   create: async ({ locals, request, cookies, getClientAddress }) => {
-    needsFlag(locals);
-    if (!locals.flags['two-factor']) error(404);
     const form = await request.formData();
     const values = {
       name: text(form.get('name')),
@@ -70,7 +63,7 @@ export const actions = {
       adult: form.has('adult'),
       terms: form.has('terms'),
     };
-    const context = await authContext();
+    const context = { ...(await authContext()), flags: flagsOf(locals) };
     const client = clientOf({ request, cookies, getClientAddress });
     const result = await createHouseholdWithPassword(
       context,

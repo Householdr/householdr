@@ -1,10 +1,8 @@
-import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { deviceOf, expect, expectAccessible, signIn, test } from './fixtures';
 import { forgetMail, unsubscribeLink } from './mail';
 
 // Stopping e-mails with the link in one (ADR-0014 §6, clarification): it works without signing in,
 // and changes nothing before its button is pressed.
-
-const flags = { 'sign-in': true, onboarding: true };
 
 for (const javaScriptEnabled of [true, false]) {
   test.describe(javaScriptEnabled ? 'with JavaScript' : 'without JavaScript (CODE-13)', () => {
@@ -12,13 +10,10 @@ for (const javaScriptEnabled of [true, false]) {
 
     test('the link in a morning e-mail turns e-mails off, once its button is pressed', async ({
       page,
-      context,
-      baseURL,
       browser,
       accounts,
       account,
     }) => {
-      await forceFlags(context, baseURL, flags);
       await forgetMail(account.email);
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
       await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
@@ -36,7 +31,7 @@ for (const javaScriptEnabled of [true, false]) {
       const link = await unsubscribeLink(account.email);
 
       // On a device that isn't signed in.
-      const device = await deviceOf(browser, 'mail', flags, { javaScriptEnabled });
+      const device = await deviceOf(browser, 'mail', { javaScriptEnabled });
       try {
         const opened = await device.newPage();
         await opened.goto(link);

@@ -1,25 +1,16 @@
-import { addOn, expect, expectAccessible, forceFlags, signIn, stepUp, test } from './fixtures';
+import { addOn, expect, expectAccessible, signIn, stepUp, test } from './fixtures';
 
 // Work that no plan had (ADR-0002 §4, clarification): logged from the plan, on a page of its own, and
 // taken back from this week's plan.
-
-const flags = { 'sign-in': true, onboarding: true };
 
 for (const javaScriptEnabled of [true, false]) {
   test.describe(javaScriptEnabled ? 'with JavaScript' : 'without JavaScript (CODE-13)', () => {
     test.use({ javaScriptEnabled });
 
-    test('someone logs extra work twice, and undoes one', async ({
-      page,
-      context,
-      baseURL,
-      accounts,
-      account,
-    }) => {
+    test('someone logs extra work twice, and undoes one', async ({ page, accounts, account }) => {
       const accessible = async (state: string) => {
         if (javaScriptEnabled) await expectAccessible(page, state);
       };
-      await forceFlags(context, baseURL, flags);
       await accounts.addSecondFactor(account.email);
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
       await accounts.addProfile(id, 'Kim');

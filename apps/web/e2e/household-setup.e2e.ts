@@ -10,24 +10,22 @@ import {
   typeSignIn,
   withAuthenticator,
 } from './fixtures';
-import { privacyUrl, termsUrl } from './global-setup';
+import { privacyUrl, termsUrl, withoutTwoFactorUrl } from './global-setup';
 import { subjectsTo } from './mail';
-import { create, fillIn, household, openSignUpLink, passRecoveryCodes } from './sign-up';
 import { totpCode } from '@householdr/auth/testing';
 import type { Page } from '@playwright/test';
+import { create, fillIn, goToNewHousehold, household, openSignUpLink } from './sign-up';
 
 // The first step of setting up a household: its settings, the head's name and language, and the
 // account secured with a passkey, all created at once (ADR-0007 §2; ADR-0010 §1, §3,
-// clarifications), behind the onboarding flag (CODE-20).
+// clarifications).
 
-const flags = { 'sign-in': true, onboarding: true, passkeys: true };
+/** The page on the server that offers no two-factor. The sign-up link's cookie is there too: cookies are the host's, whatever the port. */
+const withoutTwoFactor = new URL('/sign-up/household', withoutTwoFactorUrl).href;
 
 test.describe('with JavaScript and passkeys', () => {
   // A browser in Brussels: its time zone is all the page uses to fill in the country.
   test.use({ timezoneId: 'Europe/Brussels' });
-  test.beforeEach(async ({ context, baseURL }) => {
-    await forceFlags(context, baseURL, flags);
-  });
 
   test('creates the household and signs in with its new passkey', async ({ page }) => {
     await withAuthenticator(page);
@@ -160,23 +158,20 @@ test.describe('with JavaScript and passkeys', () => {
 
     await fillIn(page);
     await create(page).click();
-    await passRecoveryCodes(page);
-    await expect(page).toHaveURL(household);
+    await goToNewHousehold(page);
     expect(await authenticator.passkeys()).toHaveLength(1);
   });
 });
 
 test('says so where the browser can’t make a passkey and there is no two-factor', async ({
   page,
-  context,
-  baseURL,
 }) => {
-  await forceFlags(context, baseURL, flags);
   // A browser without WebAuthn.
   await page.addInitScript(() => {
     Reflect.deleteProperty(globalThis, 'PublicKeyCredential');
   });
   await openSignUpLink(page);
+  await page.goto(withoutTwoFactor);
   await expect(
     page.getByText('Creating a household needs a passkey, which this browser can’t make.', {
       exact: false,
@@ -193,11 +188,9 @@ test.describe('without JavaScript (PRIN-5)', () => {
 
   test('says the household needs JavaScript and a passkey without two-factor, with no button', async ({
     page,
-    context,
-    baseURL,
   }) => {
-    await forceFlags(context, baseURL, flags);
     await openSignUpLink(page);
+    await page.goto(withoutTwoFactor);
     await expect(page.getByRole('group', { name: 'Your household' })).toBeVisible();
     // What `<noscript>` holds shows, but Playwright's text and role locators skip it, so this one
     // is found by its element.
@@ -211,7 +204,6 @@ test.describe('without JavaScript (PRIN-5)', () => {
 });
 
 test.describe('with a password and an authenticator app instead (ADR-0007 §2, ADR-0010 §3)', () => {
-  const withTwoFactor = { ...flags, 'two-factor': true };
   const password = 'correct horse battery staple';
   const submit = (page: Page) =>
     page.getByRole('button', { name: 'Create the household with a password' });
@@ -237,12 +229,7 @@ test.describe('with a password and an authenticator app instead (ADR-0007 §2, A
   test.describe('with JavaScript', () => {
     test.use({ timezoneId: 'Europe/Brussels' });
 
-    test('creates the household, whose head can do what heads do at once', async ({
-      page,
-      context,
-      baseURL,
-    }) => {
-      await forceFlags(context, baseURL, withTwoFactor);
+    test('creates the household, whose head can do what heads do at once', async ({ page }) => {
       const { email } = await openSignUpLink(page);
       await page.getByRole('button', { name: 'Use a password instead' }).press('Enter');
       const field = page.getByLabel('Choose a password');
@@ -276,8 +263,7 @@ test.describe('with a password and an authenticator app instead (ADR-0007 §2, A
       await expect(
         page.getByRole('list', { name: 'Your recovery codes' }).getByRole('listitem'),
       ).toHaveCount(10);
-      await passRecoveryCodes(page);
-      await expect(page).toHaveURL(household);
+      await goToNewHousehold(page);
       // Nothing waits for a second factor: they can add someone right away.
       await addAdult(page, 'Kim');
 
@@ -289,10 +275,9 @@ test.describe('with a password and an authenticator app instead (ADR-0007 §2, A
       await expect(page).toHaveURL('/sign-in/two-factor');
     });
 
-    test('fits in Dutch too', async ({ page, context, baseURL }) => {
-      await forceFlags(context, baseURL, withTwoFactor);
+    test('fits and works in Dutch too', async ({ page, context, baseURL }) => {
       await openSignUpLink(page);
-      await forceFlags(context, baseURL, { ...withTwoFactor, 'choose-language': true });
+      await forceFlags(context, baseURL, { 'choose-language': true });
       await page.goto('/sign-in');
       await (await openBarMenu(page)).getByRole('button', { name: 'Nederlands' }).click();
       await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
@@ -301,14 +286,33 @@ test.describe('with a password and an authenticator app instead (ADR-0007 §2, A
       await expect(page.getByLabel('Kies een wachtwoord')).toBeFocused();
       await expectAccessible(page, 'a password instead, in Dutch');
       await expectFits(page);
+
+      // The household and its head start in the language chosen (ADR-0016 §1, §2).
+      await expect(page.getByLabel('Taal van het huishouden')).toHaveValue('nl');
+      await expect(page.getByLabel('Je taal')).toHaveValue('nl');
+      await page.getByLabel('Naam van het huishouden').fill('Essenlaan');
+      await page.getByLabel('Je naam').fill('Robin');
+      await page.getByRole('checkbox', { name: 'Ik ben 18 jaar of ouder' }).check();
+      await page.getByRole('checkbox', { name: 'Ik ga akkoord met de voorwaarden' }).check();
+      await page.getByLabel('Kies een wachtwoord').fill(password);
+      await page.getByLabel('Code uit de app').fill(totpCode(await keyOf(page)));
+      await page
+        .getByRole('button', { name: 'Het huishouden aanmaken met een wachtwoord' })
+        .click();
+      await expect(page.getByRole('list', { name: 'Je herstelcodes' })).toBeVisible();
+      await page.getByRole('link', { name: 'Verdergaan' }).click();
+      await expect(page).toHaveURL('/how-it-works');
+      await page.getByRole('link', { name: 'Naar je huishouden' }).first().click();
+      await expect(page).toHaveURL(household);
+      await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Essenlaan');
     });
   });
 
   test.describe('without JavaScript (CODE-13)', () => {
     test.use({ javaScriptEnabled: false });
 
-    test('creates the household all the same', async ({ page, context, baseURL }) => {
-      await forceFlags(context, baseURL, withTwoFactor);
+    test('creates the household all the same', async ({ page }) => {
       await openSignUpLink(page);
       // Playwright's text locators skip what is inside <noscript> (TEST-3 exception).
       await expect(
@@ -333,8 +337,7 @@ test.describe('with a password and an authenticator app instead (ADR-0007 §2, A
       await page.getByLabel('Choose a password').fill(password);
       await page.getByLabel('Code from the app').fill(totpCode(key));
       await submit(page).click();
-      await passRecoveryCodes(page);
-      await expect(page).toHaveURL(household);
+      await goToNewHousehold(page);
     });
   });
 });

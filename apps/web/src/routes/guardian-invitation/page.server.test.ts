@@ -42,7 +42,7 @@ afterAll(async () => {
   await test.close();
 });
 
-const released = { 'sign-in': true, 'children-accounts': true, 'two-factor': false };
+const released = { 'children-accounts': true };
 let next = 0;
 
 /** An adult signed in, with two factors unless said otherwise. */
@@ -140,7 +140,7 @@ describe('a co-guardian', () => {
     expect(stranger.jar.get(cookie)).toBe(token);
     expect(await stranger.given(invitationPage.load)).toEqual({
       ...{ works: true, invitation: null, waitDays: null },
-      ...{ twoFactorOffered: false, confirm: false },
+      ...{ twoFactorOffered: true, confirm: false },
     });
     expect(await stranger.given(accept)).toBe('/sign-in?next=guardian-invitation');
 
@@ -149,7 +149,7 @@ describe('a co-guardian', () => {
     // The child by name, and nothing else: no id, no household.
     expect(await invited.given(invitationPage.load)).toEqual({
       ...{ works: true, invitation: { child: 'Mia', problem: null } },
-      ...{ waitDays: null, twoFactorOffered: false, confirm: false },
+      ...{ waitDays: null, twoFactorOffered: true, confirm: false },
     });
     expect(await invited.given(accept)).toEqual({ status: 400, data: { consent: true } });
     // Nor from a page that doesn't say its language.
@@ -204,13 +204,10 @@ describe('a co-guardian', () => {
     const token = await tokenOf(browserOf(robin), child);
     const invited = browserOf(alex);
     await invited.given(GET, { token });
+    // Turning it on is offered (ADR-0037 §1).
     expect(await invited.given(invitationPage.load)).toMatchObject({
-      ...{ invitation: { problem: 'two-factors' }, twoFactorOffered: false },
+      ...{ invitation: { problem: 'two-factors' }, twoFactorOffered: true },
     });
-    // Turning it on is offered once it is released (CODE-20, ADR-0037 §1).
-    const offered = browserOf(alex, { ...released, 'two-factor': true });
-    await offered.given(GET, { token });
-    expect(await offered.given(invitationPage.load)).toMatchObject({ twoFactorOffered: true });
     expect(await invited.given(accept, {}, ticked)).toBe('/guardian-invitation');
     later = 11;
     const sam = browserOf(await adult());

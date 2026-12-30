@@ -1,12 +1,10 @@
 import type { Page } from '@playwright/test';
-import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { expect, expectAccessible, signIn, test } from './fixtures';
 
 // A head takes a task's dates from a calendar file, such as a waste collection's, and picks which of
 // its titles are the task (ADR-0042 §1, §2). The files are made up, in the shape collectors use.
 
 test.use({ timezoneId: 'Europe/Brussels' });
-
-const flags = { 'sign-in': true, onboarding: true };
 
 /** A day `days` from now, as a calendar file has it. */
 const fromNow = (days: number) =>
@@ -54,12 +52,9 @@ for (const javaScriptEnabled of [true, false]) {
 
     test('a head picks which titles of a file are the task', async ({
       page,
-      context,
-      baseURL,
       accounts,
       account,
     }) => {
-      await forceFlags(context, baseURL, flags);
       await accounts.addSecondFactor(account.email);
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
       await signIn(page, account, `/households/${id}`);
@@ -136,12 +131,9 @@ for (const javaScriptEnabled of [true, false]) {
 
 test('a head hears on the plan that a task runs out of dates, until it has new ones (§3)', async ({
   page,
-  context,
-  baseURL,
   accounts,
   account,
 }) => {
-  await forceFlags(context, baseURL, flags);
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   await signIn(page, account, `/households/${id}`);

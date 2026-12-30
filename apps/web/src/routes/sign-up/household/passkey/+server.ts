@@ -1,7 +1,7 @@
 import { createHouseholdWithPasskey } from '@householdr/auth';
-import { error } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
 import { clientOf, startSession } from '#lib/server/client.js';
+import { flagsOf } from '#lib/server/flags-of.js';
 import { requireSameOrigin } from '#lib/server/same-origin.js';
 import { signUpCookie } from '#lib/server/sign-up-link.js';
 import type { RequestHandler } from './$types';
@@ -11,11 +11,9 @@ import type { RequestHandler } from './$types';
  * it was given, and signs in with the new session (ADR-0007 §2, ADR-0010 §1, §3).
  */
 export const POST: RequestHandler = async ({ locals, request, url, cookies, getClientAddress }) => {
-  // There while its release flag is on (CODE-20).
-  if (!locals.flags.onboarding) error(404);
   requireSameOrigin(request, url);
   const body: unknown = await request.json().catch(() => null);
-  const context = await authContext();
+  const context = { ...(await authContext()), flags: flagsOf(locals) };
   const client = clientOf({ request, cookies, getClientAddress });
   const result = await createHouseholdWithPasskey(
     context,

@@ -1,24 +1,10 @@
 import type { Locator, Page } from '@playwright/test';
-import {
-  deviceOf,
-  expect,
-  expectAccessible,
-  forceFlags,
-  signIn,
-  test,
-  openSetting,
-} from './fixtures';
+import { deviceOf, expect, expectAccessible, signIn, test, openSetting } from './fixtures';
 import { toggleChoices, unfold } from './plan';
 
 // A head drags a task of a draft to another member with a mouse, which sends the form “Move to
 // someone else” (ADR-0006 §2, ADR-0011 §6, UI-11). `plans.e2e.ts` tests that form itself. A phone
 // has only the form.
-
-const flags = { 'sign-in': true, onboarding: true };
-
-test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, flags);
-});
 
 const nextWeek = (page: Page) => page.getByRole('region', { name: /^Next week: / });
 const listOf = (page: Page, name: string) => nextWeek(page).getByRole('region', { name });
@@ -351,7 +337,7 @@ test('shows nothing of it to a member who isn’t a head', async ({
   await accounts.addTask(id, { name: 'Vacuum', duration: 30, frequency: 'weekly' });
   await accounts.draftNextWeek(id);
 
-  const device = await deviceOf(browser, 'alex', flags);
+  const device = await deviceOf(browser, 'alex');
   try {
     const other = await device.newPage();
     await signIn(other, alex, `/households/${id}`);

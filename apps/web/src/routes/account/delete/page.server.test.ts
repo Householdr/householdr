@@ -24,7 +24,6 @@ afterAll(async () => {
   await test.close();
 });
 
-const on = { 'sign-in': true };
 const password = 'correct horse battery staple';
 
 /** A new account, signed in, and the headers of its requests. */
@@ -88,7 +87,7 @@ describe('the page to delete the account (ADR-0010 §10, clarification)', () => 
   it('says what it does, deletes the account, and signs out', async () => {
     const { session, headers } = await signedIn();
     await household(session.accountId);
-    const locals = { flags: on, session };
+    const locals = { session };
     const page = await opened(locals);
     expect(page).toMatchObject({
       households: [{ household: 'Ash Lane', closes: true, nextHead: null }],
@@ -120,12 +119,12 @@ describe('the page to delete the account (ADR-0010 §10, clarification)', () => 
       counterKey: (kind, id) => `${kind}:${id}`,
     });
     expect(asked).toMatchObject({ ok: true });
-    expect(await opened({ flags: on, session })).toMatchObject({ exportWaits: true });
+    expect(await opened({ session })).toMatchObject({ exportWaits: true });
   });
 
   it('keeps the choice when what it does has changed, or when none was sent', async () => {
     const { session } = await signedIn();
-    const locals = { flags: on, session };
+    const locals = { session };
     const { expected } = (await opened(locals)) as { expected: string };
     await household(session.accountId);
     expect(await sent(locals, { shownAs: 'name', expected })).toEqual({
@@ -147,7 +146,7 @@ describe('the page to delete the account (ADR-0010 §10, clarification)', () => 
 
   it('asks to confirm it’s you after an old sign-in (ADR-0010 §6)', async () => {
     const { session } = await signedIn();
-    const locals = { flags: on, session };
+    const locals = { session };
     const { expected } = (await opened(locals)) as { expected: string };
     clock.advance({ minutes: 11 });
     expect(await opened(locals)).toMatchObject({ confirm: true });
@@ -158,7 +157,7 @@ describe('the page to delete the account (ADR-0010 §10, clarification)', () => 
 
   it('deletes nothing once this device is signed out, and asks to sign in', async () => {
     const { session } = await signedIn();
-    const locals = { flags: on, session };
+    const locals = { session };
     const { expected } = (await opened(locals)) as { expected: string };
     await signOut(test.context, session);
     // Signed out, no sign-in of it is recent either: back to the page, which asks to sign in.
@@ -166,14 +165,7 @@ describe('the page to delete the account (ADR-0010 §10, clarification)', () => 
   });
 
   it('sends whoever isn’t signed in to sign in', async () => {
-    expect(await opened({ flags: on, session: null })).toBe('/sign-in');
-    expect(await sent({ flags: on, session: null }, {})).toBe('/sign-in');
-  });
-
-  it('doesn’t exist without sign-in (CODE-20)', async () => {
-    const { session } = await signedIn();
-    const locals = { flags: { 'sign-in': false }, session };
-    expect(await opened(locals)).toBe(404);
-    expect(await sent(locals, { shownAs: 'name', expected: '' })).toBe(404);
+    expect(await opened({ session: null })).toBe('/sign-in');
+    expect(await sent({ session: null }, {})).toBe('/sign-in');
   });
 });

@@ -1,9 +1,7 @@
-import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { expect, expectAccessible, signIn, test } from './fixtures';
 
 // A head sets the day weeks start on (ADR-0006 §1), when plans are drafted and published (§2) and how fast balances even out
 // (ADR-0002 §3), and the activity log shows that they did (ADR-0018 §5, clarification).
-
-const flags = { 'sign-in': true, onboarding: true };
 
 const draftChoice = 'When heads can see the draft';
 const publishChoice = 'When everyone sees the plan';
@@ -15,12 +13,9 @@ for (const javaScriptEnabled of [true, false]) {
 
     test('a head chooses when plans are made and how fast balances even out', async ({
       page,
-      context,
-      baseURL,
       accounts,
       account,
     }) => {
-      await forceFlags(context, baseURL, flags);
       await accounts.addSecondFactor(account.email);
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
       await accounts.addProfile(id, 'Kim');
@@ -52,12 +47,9 @@ for (const javaScriptEnabled of [true, false]) {
 
     test('a head changes the day weeks start on, and reads which week changes (ADR-0006 §1)', async ({
       page,
-      context,
-      baseURL,
       accounts,
       account,
     }) => {
-      await forceFlags(context, baseURL, flags);
       await accounts.addSecondFactor(account.email);
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
       await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'daily' });
@@ -99,11 +91,9 @@ test.describe('without JavaScript, so a page doesn’t follow the other', () => 
   test('someone else’s change comes with a message, and nothing is lost (ADR-0019 §5)', async ({
     page,
     context,
-    baseURL,
     accounts,
     account,
   }) => {
-    await forceFlags(context, baseURL, flags);
     await accounts.addSecondFactor(account.email);
     const id = await accounts.addHousehold(account.email, 'Ash Lane');
     await accounts.addProfile(id, 'Kim');
@@ -129,12 +119,9 @@ test.describe('without JavaScript, so a page doesn’t follow the other', () => 
 
 test('someone alone only chooses when they see next week’s plan (ADR-0036 §2, §3)', async ({
   page,
-  context,
-  baseURL,
   accounts,
   account,
 }) => {
-  await forceFlags(context, baseURL, flags);
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   await signIn(page, account, `/households/${id}`);

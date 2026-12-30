@@ -16,6 +16,7 @@ import {
 } from '@householdr/auth/testing';
 import { isActionFailure, isHttpError, isRedirect } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { withoutKeys } from '#lib/testing.js';
 import { actions, load } from './+page.server';
 
 // The page an invitation link leads to maps the invitation to the page, a redirect or a status
@@ -111,14 +112,13 @@ const invited = async (who: 'adult' | 'child' = 'adult', language = 'en') => {
 const request = (
   token: string | undefined,
   accountId?: string,
-  onboarding = true,
   signUpToken?: string,
   language?: string,
 ) => {
   const deleted = vi.fn();
   const event = {
     locals: {
-      flags: { onboarding },
+      flags: {},
       session: accountId ? { id: crypto.randomUUID(), accountId } : null,
     },
     cookies: {
@@ -150,12 +150,6 @@ const accepted = (event: object) =>
   run(() => actions.accept(event as Parameters<typeof actions.accept>[0]));
 
 describe('the invitation page (ADR-0010 §5)', () => {
-  it('isn’t there while onboarding’s flag is off (CODE-20)', async () => {
-    const { token } = await invited();
-    expect(await opened(request(token, undefined, false).event)).toBe(404);
-    expect(await accepted(request(token, undefined, false).event)).toBe(404);
-  });
-
   it('shows what the link invites to, and whether someone is signed in to accept it', async () => {
     const { token } = await invited();
     expect(await opened(request(token).event)).toEqual({
@@ -171,26 +165,26 @@ describe('the invitation page (ADR-0010 §5)', () => {
   it('asks someone signed out with a confirmed address to create their account (ADR-0010 §1)', async () => {
     const { token } = await invited();
     const signUpToken = await signUpLinkTo(test.context, 'sam@example.org');
-    expect(await opened(request(token, undefined, true, signUpToken).event)).toMatchObject({
+    expect(await opened(request(token, undefined, signUpToken).event)).toMatchObject({
       signUp: { email: 'sam@example.org', languages: ['en'], terms: null, privacy: null },
     });
     // A head with a password has to know when the server has no two-factor (ADR-0037 §1).
-    const { event: offering } = request(token, undefined, true, signUpToken);
-    const flags = { ...offering.locals.flags, 'two-factor': true };
-    expect(await opened({ ...offering, locals: { ...offering.locals, flags } })).toMatchObject({
-      signUp: { twoFactorOffered: true },
+    const offering = () => opened(request(token, undefined, signUpToken).event);
+    expect(await offering()).toMatchObject({ signUp: { twoFactorOffered: true } });
+    expect(await withoutKeys(test, offering)).toMatchObject({
+      signUp: { twoFactorOffered: false },
     });
     // Signed in, the account accepts as it is.
-    const signedIn = request(token, await newAccount(), true, signUpToken);
+    const signedIn = request(token, await newAccount(), signUpToken);
     expect(await opened(signedIn.event)).toMatchObject({ signUp: null });
   });
 
   it('starts the account with the household’s language, once it is offered (ADR-0016 §1, §2)', async () => {
     const { token } = await invited('adult', 'nl');
     const signUpToken = await signUpLinkTo(test.context, 'dutch@example.org');
-    const { event } = request(token, undefined, true, signUpToken);
+    const { event } = request(token, undefined, signUpToken);
     expect(await opened(event)).toMatchObject({ signUp: { languages: ['en'], language: 'en' } });
-    const flags = { ...event.locals.flags, 'choose-language': true };
+    const flags = { 'choose-language': true };
     const offered = { ...event, locals: { ...event.locals, flags } };
     expect(await opened(offered)).toMatchObject({
       signUp: { languages: ['en', 'nl'], language: 'nl' },
@@ -200,7 +194,7 @@ describe('the invitation page (ADR-0010 §5)', () => {
   it('starts it with the language chosen on this browser instead, if one is (ADR-0016 §2, CODE-20)', async () => {
     const { token } = await invited('adult', 'nl');
     const signUpToken = await signUpLinkTo(test.context, 'sam@example.org');
-    const { event } = request(token, undefined, true, signUpToken, 'en');
+    const { event } = request(token, undefined, signUpToken, 'en');
     const flags = { ...event.locals.flags, 'choose-language': true };
     expect(await opened({ ...event, locals: { ...event.locals, flags } })).toMatchObject({
       signUp: { languages: ['en', 'nl'], language: 'en' },
@@ -211,11 +205,11 @@ describe('the invitation page (ADR-0010 §5)', () => {
     const { token } = await invited();
     const signUpToken = await signUpLinkTo(test.context, 'terms@example.org');
     terms = { url: 'https://householdr.example.org/terms', version: '2026-10-01' };
-    expect(await opened(request(token, undefined, true, signUpToken).event)).toMatchObject({
+    expect(await opened(request(token, undefined, signUpToken).event)).toMatchObject({
       signUp: { terms: 'https://householdr.example.org/terms' },
     });
     terms = null;
-    expect(await opened(request(token, undefined, true, signUpToken).event)).toMatchObject({
+    expect(await opened(request(token, undefined, signUpToken).event)).toMatchObject({
       signUp: { terms: null },
     });
   });
@@ -224,7 +218,7 @@ describe('the invitation page (ADR-0010 §5)', () => {
     const { token } = await invited();
     const signUpToken = await signUpLinkTo(test.context, 'privacy@example.org');
     vi.stubEnv('PRIVACY_URL', 'https://householdr.example.org/privacy');
-    expect(await opened(request(token, undefined, true, signUpToken).event)).toMatchObject({
+    expect(await opened(request(token, undefined, signUpToken).event)).toMatchObject({
       signUp: { privacy: 'https://householdr.example.org/privacy' },
     });
     vi.unstubAllEnvs();
@@ -319,16 +313,11 @@ describe('creating the account with a password there (ADR-0010 §1, §5)', () =>
     return { result, set, deleted, locals: posted.locals };
   };
 
-  it('isn’t there while onboarding’s flag is off (CODE-20)', async () => {
-    const { token } = await invited();
-    expect((await send(request(token, undefined, false))).result).toBe(404);
-  });
-
   it('joins, signed in, shows the codes and forgets both links', async () => {
     const { token, householdId } = await invited();
     const signUpToken = await signUpLinkTo(test.context, 'geese@example.org');
     const other = await newAccount();
-    const joined = await send(request(token, other, true, signUpToken));
+    const joined = await send(request(token, other, signUpToken));
     expect(joined.result).toMatchObject({ joined: { household: householdId } });
     const { recoveryCodes } = (joined.result as { joined: { recoveryCodes: string[] } }).joined;
     expect(recoveryCodes).toHaveLength(10);
@@ -344,10 +333,20 @@ describe('creating the account with a password there (ADR-0010 §1, §5)', () =>
     expect(joined.locals.session).toBeNull();
   });
 
+  it('joins in Dutch, once a language can be chosen (ADR-0016 §1, §2, CODE-20)', async () => {
+    const { token, householdId } = await invited('adult', 'nl');
+    const signUpToken = await signUpLinkTo(test.context, 'ganzen@example.org');
+    const { event, deleted } = request(token, undefined, signUpToken);
+    const flags = { 'choose-language': true };
+    const inDutch = { event: { ...event, locals: { ...event.locals, flags } }, deleted };
+    const { result } = await send(inDutch, { language: 'nl' });
+    expect(result).toMatchObject({ joined: { household: householdId } });
+  });
+
   it('keeps what was entered, except the password', async () => {
     const { token } = await invited();
     const signUpToken = await signUpLinkTo(test.context, 'kept@example.org');
-    const { result, set } = await send(request(token, undefined, true, signUpToken), {
+    const { result, set } = await send(request(token, undefined, signUpToken), {
       name: ' ',
       password: 'too short',
     });
@@ -372,7 +371,7 @@ describe('creating the account with a password there (ADR-0010 §1, §5)', () =>
       data: { refused: { error: 'expired' } },
     });
     const signUpToken = await signUpLinkTo(test.context, 'gone@example.org');
-    const gone = await send(request('x'.repeat(43), undefined, true, signUpToken));
+    const gone = await send(request('x'.repeat(43), undefined, signUpToken));
     expect(isActionFailure(gone.result) && gone.result).toMatchObject({
       status: 410,
       data: { refused: { error: 'invitation' } },
@@ -383,7 +382,7 @@ describe('creating the account with a password there (ADR-0010 §1, §5)', () =>
     const { token } = await invited();
     const signUpToken = await signUpLinkTo(test.context, 'tries@example.org');
     breached = true;
-    const again = () => send(request(token, undefined, true, signUpToken));
+    const again = () => send(request(token, undefined, signUpToken));
     for (let tries = 0; tries < 10; tries++) await again();
     breached = false;
     const { result } = await again();

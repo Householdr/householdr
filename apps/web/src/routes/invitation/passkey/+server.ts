@@ -1,5 +1,4 @@
 import { joinWithPasskey } from '@householdr/auth';
-import { error } from '@sveltejs/kit';
 import { clientOf, startSession } from '#lib/server/client.js';
 import { invitationContext, invitationCookie } from '#lib/server/invitation-link.js';
 import { requireSameOrigin } from '#lib/server/same-origin.js';
@@ -11,8 +10,6 @@ import type { RequestHandler } from './$types';
  * household as the invited profile, and signs in with the new session (ADR-0010 §1, §5).
  */
 export const POST: RequestHandler = async ({ locals, request, url, cookies, getClientAddress }) => {
-  // There while onboarding's release flag is on (CODE-20).
-  if (!locals.flags.onboarding) error(404);
   requireSameOrigin(request, url);
   const body: unknown = await request.json().catch(() => null);
   const context = await invitationContext(locals);
@@ -33,6 +30,5 @@ export const POST: RequestHandler = async ({ locals, request, url, cookies, getC
   // Both links are used up (ADR-0010 §1, §5).
   cookies.delete(signUpCookie.name, signUpCookie.options);
   cookies.delete(invitationCookie.name, invitationCookie.options);
-  const { householdId: household, recoveryCodes } = result;
-  return Response.json({ household, recoveryCodes });
+  return Response.json({ recoveryCodes: result.recoveryCodes });
 };

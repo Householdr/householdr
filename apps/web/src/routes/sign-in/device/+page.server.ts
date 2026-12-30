@@ -3,7 +3,7 @@ import { fail, redirect } from '@sveltejs/kit';
 import { onTheWayBack } from '#lib/after-sign-in.js';
 import { authContext } from '#lib/server/auth.js';
 import { everyChildHere } from '#lib/server/children-on-device.js';
-import { collect, needsDeviceSignIn } from '#lib/server/device-sign-in.js';
+import { collect } from '#lib/server/device-sign-in.js';
 import { qrCode } from '#lib/server/qr-code.js';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -12,8 +12,7 @@ const isChilds = (locals: App.Locals, url: URL) =>
   url.searchParams.has('child') && locals.flags['children-accounts'];
 
 /** The code this browser waits with, and the link to approve it as a QR code (ADR-0010 §4). */
-export const load = (async ({ locals, cookies, url }) => {
-  needsDeviceSignIn(locals);
+export const load = (async ({ cookies, locals, url }) => {
   const asked = await askedToSignIn(await authContext(), cookies.get(deviceCookie));
   const child = isChilds(locals, url);
   // The address alone says which: a code for a child isn't one for an adult, nor the other way.
@@ -25,7 +24,6 @@ export const load = (async ({ locals, cookies, url }) => {
 export const actions = {
   // Asks for a code, or for a new one in place of the last.
   ask: async ({ locals, cookies, request, getClientAddress, url }) => {
-    needsDeviceSignIn(locals);
     const client = {
       address: getClientAddress(),
       userAgent: request.headers.get('user-agent'),
@@ -42,7 +40,6 @@ export const actions = {
   },
   // Goes on once the other device approved it; the page does so by itself where scripts run.
   collect: async (event) => {
-    needsDeviceSignIn(event.locals);
     const result = await collect(event);
     if (result === 'signed-in') redirect(303, onTheWayBack('/signed-in', event.url));
     return fail(result === 'waiting' ? 409 : 410, { error: result });

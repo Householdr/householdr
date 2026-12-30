@@ -264,11 +264,11 @@ export async function forceFlags(
 const codeStep = '/sign-in/two-factor';
 
 /**
- * Signs in on `page`, landing on `landing`: the security page while onboarding's flag is off. It
+ * Signs in on `page`, landing on `landing`: its household, or the list of them (ADR-0005 §1). It
  * sends what the sign-in page's form sends without loading the page, for tests about something
  * else; tests about signing in use `signInWithForm`. With two-factor on, it uses a recovery code.
  */
-export async function signIn(page: Page, { email, password }: TestAccount, landing = '/security') {
+export async function signIn(page: Page, { email, password }: TestAccount, landing: string) {
   const send = (path: string, form: Record<string, string>) =>
     page.request.post(path, {
       form,
@@ -297,13 +297,9 @@ export async function typeSignIn(page: Page, { email, password }: TestAccount) {
 
 /**
  * Signs in on `page` with the sign-in page's form, and a recovery code with two-factor on, landing on
- * `landing`: the security page while onboarding's flag is off.
+ * `landing`: the start page for an account without a household.
  */
-export async function signInWithForm(
-  page: Page,
-  { email, password }: TestAccount,
-  landing = '/security',
-) {
+export async function signInWithForm(page: Page, { email, password }: TestAccount, landing = '/') {
   await page.goto('/sign-in');
   await typeSignIn(page, { email, password });
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
@@ -314,6 +310,12 @@ export async function signInWithForm(
     await page.getByRole('button', { name: 'Sign in with the recovery code' }).click();
   }
   await expect(page).toHaveURL(landing);
+}
+
+/** Signs an account without a household in on `page` with the form, then opens the security page. */
+export async function signInToSecurity(page: Page, account: TestAccount) {
+  await signInWithForm(page, account);
+  await page.goto('/security');
 }
 
 /** Opens the page of member `name` from the household's page, which `page` shows (ADR-0049 §6). */
@@ -384,11 +386,11 @@ export async function signOut(page: Page) {
 
 /**
  * `who`'s device, another person's or another of the account's own: a browser context of its own,
- * set up as the test sets devices up, from a network of its own (`ownNetwork`), with `flags` forced,
- * and without what our oldest supported browser lacks (`likeOldestBrowser`). It runs JavaScript
- * unless `javaScriptEnabled` is false. With JavaScript, `goto` and `reload` on its pages wait until
- * the app has run its scripts on the page (`waitsForHydration`). `userAgent` makes it another
- * browser.
+ * set up as the test sets devices up, from a network of its own (`ownNetwork`) and without what our
+ * oldest supported browser lacks (`likeOldestBrowser`). It runs JavaScript unless
+ * `javaScriptEnabled` is false. With JavaScript, `goto` and `reload` on its pages wait until the app
+ * has run its scripts on the page (`waitsForHydration`). `userAgent` makes it another browser, and
+ * `flags` are forced on it.
  *
  * Playwright gives a context a test makes every option of the test's own that it doesn't set, such
  * as the project's viewport and `javaScriptEnabled`, so this always sets `javaScriptEnabled` and
@@ -397,8 +399,15 @@ export async function signOut(page: Page) {
 export async function deviceOf(
   browser: Browser,
   who: string,
-  flags: Partial<Record<FlagKey, boolean>>,
-  { javaScriptEnabled = true, userAgent }: { javaScriptEnabled?: boolean; userAgent?: string } = {},
+  {
+    flags,
+    javaScriptEnabled = true,
+    userAgent,
+  }: {
+    flags?: Partial<Record<FlagKey, boolean>>;
+    javaScriptEnabled?: boolean;
+    userAgent?: string;
+  } = {},
 ) {
   const { testId, project } = test.info();
   const context = await browser.newContext({
@@ -409,7 +418,7 @@ export async function deviceOf(
   });
   await likeOldestBrowser(context);
   if (javaScriptEnabled) waitsForHydration(context);
-  await forceFlags(context, project.use.baseURL, flags);
+  if (flags) await forceFlags(context, project.use.baseURL, flags);
   return context;
 }
 

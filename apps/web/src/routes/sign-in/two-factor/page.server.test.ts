@@ -19,7 +19,7 @@ import {
   turnOnTestTwoFactor,
   startTestQueue,
 } from '@householdr/auth/testing';
-import { isActionFailure, isHttpError, isRedirect } from '@sveltejs/kit';
+import { isActionFailure, isRedirect } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { browserCookie } from '#lib/server/client.js';
 import { actions, load } from './+page.server';
@@ -75,14 +75,12 @@ const step = async (email: string) => {
   return header(result.cookies);
 };
 
-const flags = { 'sign-in': true };
-
 const address = 'https://householdr.example.org/sign-in/two-factor';
 
-const opened = async (cookie: string, on = flags, query = '') => {
+const opened = async (cookie: string, query = '') => {
   try {
     return await load({
-      locals: { flags: on },
+      locals: {},
       url: new URL(address + query),
       request: new Request(address, { headers: { cookie } }),
     } as unknown as Parameters<typeof load>[0]);
@@ -96,14 +94,13 @@ const submit = async (
   action: keyof typeof actions,
   cookie: string,
   fields: Record<string, string>,
-  on = flags,
   session?: Session,
   query = '',
 ) => {
   const body = new FormData();
   for (const [name, value] of Object.entries(fields)) body.set(name, value);
   const set = vi.fn();
-  const locals: { flags: typeof on; session?: Session } = { flags: on, session };
+  const locals: { session?: Session } = { session };
   const event = {
     locals,
     url: new URL(address + query),
@@ -123,16 +120,6 @@ const submit = async (
 };
 
 describe('the code step (ADR-0010 §2)', () => {
-  it('belongs to signing in, and isn’t there while its flag is off (CODE-20)', async () => {
-    const person = await withTwoFactor();
-    const cookie = await step(person.email);
-    expect(isHttpError(await opened(cookie, { 'sign-in': false }), 404)).toBe(true);
-    const { thrown } = await submit('code', cookie, { code: '123456' }, { 'sign-in': false });
-    expect(isHttpError(thrown, 404)).toBe(true);
-    // An account that turned two-factor on keeps being asked for a code.
-    expect(await opened(cookie)).toBeUndefined();
-  });
-
   it('goes to the page that says the account is suspended, after a right code (ADR-0018 §8)', async () => {
     const { email, key } = await withTwoFactor();
     const suspending = { email, reason: 'taken-over', caseNumber: '1' };
@@ -180,19 +167,19 @@ describe('the code step (ADR-0010 §2)', () => {
       const recoveryCode = recovering.recoveryCodes.pop() ?? '';
       const cookie = await step(recovering.email);
       const wrong = { recoveryCode: 'AAAA-AAAA-BBBB-BBBB' };
-      await submit('recoveryCode', cookie, wrong, flags, undefined, query);
+      await submit('recoveryCode', cookie, wrong, undefined, query);
       const { thrown } = await submit(
-        ...(['recoveryCode', cookie, { recoveryCode }, flags, undefined, query] as const),
+        ...(['recoveryCode', cookie, { recoveryCode }, undefined, query] as const),
       );
       expect(isRedirect(thrown) && thrown.location).toBe(location);
     }
     const { email, key } = await withTwoFactor();
     const code = { code: totpCode(key) };
     const query = '?/code&next=invitation';
-    const { thrown } = await submit('code', await step(email), code, flags, undefined, query);
+    const { thrown } = await submit('code', await step(email), code, undefined, query);
     expect(isRedirect(thrown) && thrown.location).toBe('/invitation');
     // Starting again with the password keeps the way back.
-    const over = await opened('', flags, '?next=invitation');
+    const over = await opened('', '?next=invitation');
     expect(isRedirect(over) && over.location).toBe('/sign-in?next=invitation');
   });
 
@@ -224,9 +211,9 @@ describe('the code step (ADR-0010 §2)', () => {
       const browser = await signedInBrowser(test.context);
       const cookie = await step(person.email);
       const wrong = { [action]: 'AAAA-AAAA-BBBB-BBBB' };
-      await submit(action, cookie, wrong, flags, browser.session);
+      await submit(action, cookie, wrong, browser.session);
       expect(await browser.left()).toEqual(hereAndElsewhere);
-      const { set } = await submit(action, cookie, fields, flags, browser.session);
+      const { set } = await submit(action, cookie, fields, browser.session);
       expect(set).toHaveBeenCalled();
       expect(await browser.left()).toEqual(onlyElsewhere);
     }

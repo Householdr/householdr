@@ -58,7 +58,6 @@
     language={data.language}
     languages={data.languages}
     {languageAction}
-    offers={{ languages: data.flags['choose-language'], walkthrough: data.flags.walkthrough }}
   />
 
   <!-- In a wide window the menu and the page stand in the middle together, as wide as the bar (ADR-0048

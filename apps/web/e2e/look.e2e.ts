@@ -1,12 +1,8 @@
 import type { Page } from '@playwright/test';
-import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { expect, expectAccessible, signIn, test } from './fixtures';
 
 // The look of the app (ADR-0048): its logo where someone signs in, and what is on a page in cards,
 // never one inside another.
-
-test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, { 'sign-in': true, onboarding: true });
-});
 
 /** How many cards the page has, itself included, once none is in another and nothing sticks out. */
 const cardsOf = async (page: Page) => {

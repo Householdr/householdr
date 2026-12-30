@@ -34,8 +34,6 @@ afterAll(async () => {
   await test.close();
 });
 
-const on = { 'sign-in': true, onboarding: false };
-
 /** A signed-in account of its own, and its address. */
 const signedIn = async () => {
   const email = `robin-${crypto.randomUUID()}@example.org`;
@@ -69,7 +67,11 @@ const outcome = async <T>(work: () => Promise<T>) => {
 const opened = (locals: object, search = '', kept: Record<string, string> = {}) => {
   const url = new URL(`https://householdr.example.org/account${search}`);
   const cookies = { get: (name: string) => kept[name] };
-  return outcome(() => load({ cookies, locals, url } as unknown as Parameters<typeof load>[0]));
+  return outcome(() =>
+    load({ cookies, locals: { flags: {}, ...locals }, url } as unknown as Parameters<
+      typeof load
+    >[0]),
+  );
 };
 
 const named = (locals: object, fields: Record<string, string>) => {
@@ -98,7 +100,7 @@ describe('light or dark (ADR-0011 §3)', () => {
 
   it('is kept for this browser, and shown on the page that comes anew', async () => {
     const { session } = await signedIn();
-    const locals = { flags: on, session };
+    const locals = { flags: {}, session };
     expect(await opened(locals)).toMatchObject({ theme: 'system', themeSaved: false });
     const dark = await choose(locals, 'dark');
     expect(dark.result).toBe('/account?theme=saved');
@@ -117,8 +119,8 @@ describe('light or dark (ADR-0011 §3)', () => {
   it('is one of the three, for someone signed in', async () => {
     const { session } = await signedIn();
     const refused = [
-      await choose({ flags: on, session }, 'pink'),
-      await choose({ flags: on, session: null }, 'dark'),
+      await choose({ flags: {}, session }, 'pink'),
+      await choose({ flags: {}, session: null }, 'dark'),
     ];
     expect(refused.map(({ result }) => result)).toEqual([400, '/sign-in']);
     for (const { cookies } of refused) expect(cookies.set).not.toHaveBeenCalled();
@@ -128,11 +130,11 @@ describe('light or dark (ADR-0011 §3)', () => {
 describe('the language and country (ADR-0016 §2)', () => {
   it('are there with their page’s flag only (CODE-20)', async () => {
     const { session } = await signedIn();
-    const offered = { ...on, 'choose-language': true };
+    const offered = { 'choose-language': true };
     expect(await opened({ flags: offered, session })).toMatchObject({
       culture: { language: 'en', country: 'BE' },
     });
-    expect(await opened({ flags: on, session })).toMatchObject({ culture: null });
+    expect(await opened({ flags: {}, session })).toMatchObject({ culture: null });
   });
 });
 
@@ -140,7 +142,7 @@ describe('the language and country (ADR-0016 §2)', () => {
 const tasksOff = { keepsTasks: null, tasksDevice: { shared: false, days: 3 }, tasksSaved: false };
 
 describe('keeping their tasks on this device (ADR-0050 §1)', () => {
-  const released = { ...on, 'offline-tasks': true };
+  const released = { 'offline-tasks': true };
   const choose = (locals: object, keep: string, kept: Record<string, string> = {}) => {
     const body = new FormData();
     body.set('keep', keep);
@@ -169,7 +171,7 @@ describe('keeping their tasks on this device (ADR-0050 §1)', () => {
     expect(await opened(locals, '', shared)).toMatchObject({ tasksDevice: { shared: true } });
     expect([
       await choose(locals, 'on', shared),
-      await choose({ flags: on, session }, 'on'),
+      await choose({ flags: {}, session }, 'on'),
       await choose({ flags: released, session: null }, 'on'),
     ]).toEqual([403, 404, '/sign-in']);
     expect(await keeps()).toBe(false);
@@ -179,7 +181,7 @@ describe('keeping their tasks on this device (ADR-0050 §1)', () => {
 describe('the account page (ADR-0012 §6)', () => {
   it('shows the name and e-mail address, saves a corrected name, and shows it', async () => {
     const { session, email } = await signedIn();
-    const locals = { flags: on, session };
+    const locals = { session };
     expect(await opened(locals)).toEqual({
       details: { name: 'Robin', email, version: 1 },
       culture: null,
@@ -192,7 +194,7 @@ describe('the account page (ADR-0012 §6)', () => {
       calendar: null,
       waitDays: null,
       formerHouseholds: 0,
-      mayStart: false,
+      mayStart: true,
       privacy: null,
       accessibility: null,
     });
@@ -212,7 +214,7 @@ describe('the account page (ADR-0012 §6)', () => {
       calendar: null,
       waitDays: null,
       formerHouseholds: 0,
-      mayStart: false,
+      mayStart: true,
       privacy: null,
       accessibility: null,
     });
@@ -222,26 +224,24 @@ describe('the account page (ADR-0012 §6)', () => {
     const { session } = await signedIn();
     vi.stubEnv('PRIVACY_URL', 'https://householdr.example.org/privacy');
     vi.stubEnv('ACCESSIBILITY_URL', 'https://householdr.example.org/accessibility');
-    expect(await opened({ flags: on, session })).toMatchObject({
+    expect(await opened({ session })).toMatchObject({
       privacy: 'https://householdr.example.org/privacy',
       accessibility: 'https://householdr.example.org/accessibility',
     });
     vi.unstubAllEnvs();
   });
 
-  it('links to starting a household, not for a child, nor while the flag is off (ADR-0010 §1, CODE-20)', async () => {
+  it('links to starting a household, not for a child (ADR-0010 §1)', async () => {
     const { db, auth } = test.context;
     const { session } = await signedIn();
-    const flags = { ...on, onboarding: true };
-    expect(await opened({ flags, session })).toMatchObject({ mayStart: true });
-    expect(await opened({ flags: on, session })).toMatchObject({ mayStart: false });
+    expect(await opened({ session })).toMatchObject({ mayStart: true });
     const child = await testSessionOf(auth, await managedTestAccount(db));
-    expect(await opened({ flags, session: child.session })).toMatchObject({ mayStart: false });
+    expect(await opened({ session: child.session })).toMatchObject({ mayStart: false });
   });
 
   it('keeps what was typed when the name is refused', async () => {
     const { session } = await signedIn();
-    expect(await named({ flags: on, session }, { name: ' ', version: '1' })).toEqual({
+    expect(await named({ session }, { name: ' ', version: '1' })).toEqual({
       status: 400,
       data: { values: { name: ' ', version: 1 }, invalid: true },
     });
@@ -249,7 +249,7 @@ describe('the account page (ADR-0012 §6)', () => {
 
   it('keeps the name typed at the current version, and shows the name now, after a conflict', async () => {
     const { session } = await signedIn();
-    const locals = { flags: on, session };
+    const locals = { session };
     await named(locals, { name: 'Rob', version: '1' });
     expect(await named(locals, { name: 'Robbie', version: '1' })).toEqual({
       status: 409,
@@ -258,17 +258,8 @@ describe('the account page (ADR-0012 §6)', () => {
   });
 
   it('sends whoever isn’t signed in to sign in', async () => {
-    expect(await opened({ flags: on, session: null })).toBe('/sign-in');
-    expect(await named({ flags: on, session: null }, { name: 'Rob', version: '1' })).toBe(
-      '/sign-in',
-    );
-  });
-
-  it('doesn’t exist without sign-in (CODE-20)', async () => {
-    const flags = { 'sign-in': false };
-    const { session } = await signedIn();
-    expect(await opened({ flags, session })).toBe(404);
-    expect(await named({ flags, session }, { name: 'Rob', version: '1' })).toBe(404);
+    expect(await opened({ session: null })).toBe('/sign-in');
+    expect(await named({ session: null }, { name: 'Rob', version: '1' })).toBe('/sign-in');
   });
 });
 
@@ -294,7 +285,7 @@ describe('Download my data on the account page (ADR-0012 §6, clarification)', (
 
   it('is asked for, prepared, downloaded as a file no cache keeps, and can be asked for again', async () => {
     const { session, email } = await signedIn();
-    const locals = { flags: on, session };
+    const locals = { session };
     expect(await opened(locals)).toMatchObject({ dataExport: { state: 'none' } });
     expect(await download(locals)).toBe('/account?data');
     expect(await asked(locals)).toEqual({ exportLater: false });
@@ -318,7 +309,7 @@ describe('Download my data on the account page (ADR-0012 §6, clarification)', (
 
   it('asks to confirm it’s them after an old sign-in, to ask for it and to download it (ADR-0010 §6)', async () => {
     const { session } = await signedIn();
-    const locals = { flags: on, session };
+    const locals = { session };
     /** Moves the session's sign-in to `minutes` ago, by the context's clock. */
     const signedInAgo = async (minutes: number) => {
       const at = new Date(test.context.clock.now().subtract({ minutes }).epochMilliseconds);
@@ -348,7 +339,7 @@ describe('Download my data on the account page (ADR-0012 §6, clarification)', (
 
   it('is downloaded by same-origin requests only (ADR-0017 §4)', async () => {
     const { session } = await signedIn();
-    const locals = { flags: on, session };
+    const locals = { session };
     await asked(locals);
     await built(session.accountId);
     for (const site of ['cross-site', 'same-site']) {
@@ -363,18 +354,18 @@ describe('Download my data on the account page (ADR-0012 §6, clarification)', (
 
   it('gives nobody another account’s', async () => {
     const { session } = await signedIn();
-    await asked({ flags: on, session });
+    await asked({ session });
     await built(session.accountId);
     const other = await signedIn();
-    expect(await download({ flags: on, session: other.session })).toBe('/account?data');
-    expect(await opened({ flags: on, session: other.session })).toMatchObject({
+    expect(await download({ flags: {}, session: other.session })).toBe('/account?data');
+    expect(await opened({ flags: {}, session: other.session })).toMatchObject({
       dataExport: { state: 'none' },
     });
   });
 
   it('says to try later once the account has asked too often (ADR-0017 §5)', async () => {
     const { session } = await signedIn();
-    const locals = { flags: on, session };
+    const locals = { session };
     for (let time = 0; time < 3; time++) {
       await asked(locals);
       await built(session.accountId);
@@ -384,28 +375,21 @@ describe('Download my data on the account page (ADR-0012 §6, clarification)', (
   });
 
   it('sends whoever isn’t signed in to sign in', async () => {
-    const locals = { flags: on, session: null };
+    const locals = { session: null };
     expect(await asked(locals)).toBe('/sign-in');
     expect(await download(locals)).toBe('/sign-in');
-  });
-
-  it('doesn’t exist without sign-in (CODE-20)', async () => {
-    const { session } = await signedIn();
-    const locals = { flags: { 'sign-in': false }, session };
-    expect(await asked(locals)).toBe(404);
-    expect(await download(locals)).toBe(404);
   });
 });
 
 describe('the address of the member’s own calendar (ADR-0041)', () => {
   it('is there with its page’s flag only (CODE-20), not for a child', async () => {
     const { db, auth } = test.context;
-    const flags = { ...on, 'calendar-address': true };
+    const flags = { 'calendar-address': true };
     const { session } = await signedIn();
     expect(await opened({ flags, session })).toMatchObject({ calendar: { madeOn: null } });
     await makeCalendarAddress(test.context, session);
     expect(await opened({ flags, session })).toMatchObject({ calendar: { madeOn: '2026-10-08' } });
-    expect(await opened({ flags: on, session })).toMatchObject({ calendar: null });
+    expect(await opened({ flags: {}, session })).toMatchObject({ calendar: null });
     const child = await testSessionOf(auth, await managedTestAccount(db));
     expect(await opened({ flags, session: child.session })).toMatchObject({ calendar: null });
   });

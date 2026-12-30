@@ -59,7 +59,6 @@ beforeEach(async () => {
 const site = 'https://householdr.example.org';
 const password = 'correct horse battery staple';
 const userAgent = 'Mozilla/5.0 (X11; Linux x86_64; rv:143.0) Gecko/20100101 Firefox/143.0';
-const on = { 'sign-in': true };
 let next = 0;
 
 /** A browser: its cookies, and who is signed in on it. */
@@ -68,7 +67,7 @@ class Device {
   constructor(
     readonly address: string,
     public session: Session | null = null,
-    readonly flags: Record<string, boolean> = on,
+    readonly flags: Record<string, boolean> = {},
   ) {}
 
   /** A request to `path`, with `fields` as a form's if any. */
@@ -154,7 +153,7 @@ const laptop = async ({
   child = false,
   before,
 }: { child?: boolean; before?: (device: Device) => Promise<void> } = {}) => {
-  const flags = { ...on, 'children-accounts': child };
+  const flags = { 'children-accounts': child };
   const device = new Device(child ? '203.0.113.9' : '198.51.100.7', null, flags);
   const path = child ? '/sign-in/device?child' : '/sign-in/device';
   await before?.(device);
@@ -228,7 +227,7 @@ describe('signing in a new device from another one (ADR-0010 §4)', () => {
 
   it('signs in a child, chosen by their guardian, who is asked for consent the first time (§7)', async () => {
     const guardian = await phone();
-    const flags = { ...on, 'children-accounts': true };
+    const flags = { 'children-accounts': true };
     const own = guardian.device.session;
     if (!own) throw new Error('Not signed in.');
     const { householdId, mia } = await childOf(own);
@@ -288,7 +287,7 @@ describe('signing in a new device from another one (ADR-0010 §4)', () => {
 
   it('signs in no child whose guardian doesn’t look after those on the device (§7, clarification)', async () => {
     const guardian = await phone();
-    const flags = { ...on, 'children-accounts': true };
+    const flags = { 'children-accounts': true };
     const own = guardian.device.session;
     if (!own) throw new Error('Not signed in.');
     const { householdId, mia } = await childOf(own);
@@ -316,7 +315,7 @@ describe('signing in a new device from another one (ADR-0010 §4)', () => {
 
   it('says before approving that children use the device, and offers none to who may not (§7)', async () => {
     const guardian = await phone();
-    const flags = { ...on, 'children-accounts': true };
+    const flags = { 'children-accounts': true };
     const own = guardian.device.session;
     if (!own) throw new Error('Not signed in.');
     const { householdId, mia } = await childOf(own);
@@ -353,7 +352,7 @@ describe('signing in a new device from another one (ADR-0010 §4)', () => {
 
   it('says nothing of the children on a device to someone who guards none (§7)', async () => {
     const { device } = await phone();
-    const adult = new Device('192.0.2.1', device.session, { ...on, 'children-accounts': true });
+    const adult = new Device('192.0.2.1', device.session, { 'children-accounts': true });
     for (const child of [false, true]) {
       const { code } = await laptop({ child, before: (asking) => put(asking, [], true) });
       await outcome(() => link(adult.event(`/approve-device/${code}`)));
@@ -365,7 +364,7 @@ describe('signing in a new device from another one (ADR-0010 §4)', () => {
 
   it('offers someone who guards no child nothing for a device that asked for a parent (§4)', async () => {
     const { device } = await phone();
-    const adult = new Device('192.0.2.1', device.session, { ...on, 'children-accounts': true });
+    const adult = new Device('192.0.2.1', device.session, { 'children-accounts': true });
     const tablet = await laptop({ child: true });
     // By the link of the QR code, and by the code typed.
     await outcome(() => link(adult.event(`/approve-device/${tablet.code}`)));
@@ -403,11 +402,11 @@ describe('signing in a new device from another one (ADR-0010 §4)', () => {
         outcome(() => ask.ask(device.event('/sign-in/device?child', {}))),
       ]);
     };
-    expect(await at({ ...on, 'children-accounts': true })).toEqual([
+    expect(await at({ 'children-accounts': true })).toEqual([
       { child: true, asked: null },
       '/sign-in/device?child',
     ]);
-    expect(await at({ ...on, 'children-accounts': false })).toEqual([
+    expect(await at({ 'children-accounts': false })).toEqual([
       { child: false, asked: null },
       '/sign-in/device',
     ]);
@@ -521,23 +520,5 @@ describe('signing in a new device from another one (ADR-0010 §4)', () => {
     const { device } = await laptop();
     const elsewhere = device.event('/sign-in/device/session', {}, 'https://example.com');
     expect(await outcome(() => poll(elsewhere))).toBe(403);
-  });
-
-  it('isn’t there while signing in is off (CODE-20)', async () => {
-    const { device: signedIn } = await phone();
-    const device = new Device('192.0.2.1', signedIn.session, { 'sign-in': false });
-    for (const answer of [
-      () => waiting(device.event('/sign-in/device')),
-      () => ask.ask(device.event('/sign-in/device', {})),
-      () => ask.collect(device.event('/sign-in/device', {})),
-      () => poll(device.event('/sign-in/device/session', {})),
-      () => link(device.event('/approve-device/ABCD-EFGH')),
-      () => load(device.event('/approve-device')),
-      () => actions.find(device.event('/approve-device', { code: 'ABCD-EFGH' })),
-      () => actions.approve(device.event('/approve-device', { device: 'x' })),
-      () => signedInAs(device.event('/signed-in')),
-    ]) {
-      expect(await outcome(answer)).toBe(404);
-    }
   });
 });

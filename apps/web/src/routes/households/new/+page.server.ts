@@ -14,8 +14,6 @@ import type { Actions, PageServerLoad } from './$types';
 
 /** The account signed in, which starts the household. */
 async function ownContext(locals: App.Locals) {
-  // The page exists only while its release flag is on (CODE-20).
-  if (!locals.flags.onboarding) error(404);
   if (!locals.session) redirect(303, '/sign-in');
   const { db, clock, terms } = await authContext();
   return { db, clock, terms, account: locals.session.accountId, flags: flagsOf(locals) };
@@ -43,7 +41,7 @@ export const load = (async ({ cookies, locals }) => {
     // The one they chose already, which the form starts with (ADR-0016 §2).
     chosenLanguage: chosenLanguage({ cookies, locals }) ?? null,
     waitDays: await recoveryWaitDays(locals),
-    twoFactorOffered: locals.flags['two-factor'] && (await offersTwoFactor(await authContext())),
+    twoFactorOffered: await offersTwoFactor(await authContext()),
   };
 }) satisfies PageServerLoad;
 

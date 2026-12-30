@@ -15,7 +15,7 @@ import { toggleChoices, unfold } from './plan';
 
 // A device keeps someone's own tasks for when it has no connection, once they chose that (ADR-0050).
 
-const flags = { 'sign-in': true, onboarding: true, 'offline-tasks': true };
+const flags = { 'offline-tasks': true };
 
 test.beforeEach(async ({ context, baseURL }) => {
   await forceFlags(context, baseURL, flags);
@@ -651,7 +651,7 @@ test('a task that someone else did meanwhile stays theirs, and the app says so',
   await turnOn(page);
   await lose(page, context);
   await box(page, 'Dishes').check();
-  const device = await deviceOf(browser, 'alex', flags);
+  const device = await deviceOf(browser, 'alex', { flags });
   try {
     const other = await device.newPage();
     await signIn(other, alex, `/households/${id}`);
@@ -840,7 +840,7 @@ test('a child’s task that a head approves says so, once sent and on the page w
   await page.goto(`/households/${id}/approvals`);
   await page.getByRole('button', { name: 'Turn on approval for Kim' }).click();
   await expect(page.getByRole('status')).toHaveText('Approval is on for Kim.');
-  const device = await deviceOf(browser, 'kim', approving);
+  const device = await deviceOf(browser, 'kim', { flags: approving });
   try {
     const child = await device.newPage();
     await signIn(child, kim, `/households/${id}`);

@@ -3,7 +3,6 @@ import {
   deviceOf,
   expect,
   expectAccessible,
-  forceFlags,
   signIn,
   signInWithForm,
   signOut,
@@ -14,18 +13,6 @@ import {
 
 // The page someone wanted is where signing in leads, whichever way they sign in (ADR-0010 §2,
 // clarification).
-
-const flags = {
-  'sign-in': true,
-  onboarding: true,
-  passkeys: true,
-  'two-factor': true,
-  'password-reset': true,
-};
-
-test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, flags);
-});
 
 for (const javaScriptEnabled of [true, false]) {
   test.describe(javaScriptEnabled ? 'with JavaScript' : 'without JavaScript (CODE-13)', () => {
@@ -124,7 +111,7 @@ test('a passkey leads back to where setting up a household resumes, which has no
 
 test('a device approved on another one goes on to the page', async ({ page, browser, account }) => {
   await signIn(page, account, '/');
-  const laptop = await deviceOf(browser, 'laptop', flags);
+  const laptop = await deviceOf(browser, 'laptop');
   try {
     const asking = await laptop.newPage();
     await asking.goto('/account');

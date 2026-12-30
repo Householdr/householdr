@@ -73,8 +73,7 @@ export const load = (async ({ cookies, locals, url }) => {
     dataOpen: url.searchParams.has('data'),
     calendar: await calendar(locals),
     formerHouseholds: await formerHouseholds(locals),
-    // Behind onboarding's flag, as the page it leads to (CODE-20).
-    mayStart: locals.flags.onboarding && (await linksToStarting(context.account)),
+    mayStart: await linksToStarting(context.account),
     privacy: privacyPolicy(),
     accessibility: accessibilityStatement(),
   };

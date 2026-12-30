@@ -1,10 +1,6 @@
-import { expect, expectAccessible, forceFlags, signInWithForm, test } from './fixtures';
+import { expect, expectAccessible, signInWithForm, test } from './fixtures';
 
 // Signing in to a suspended account says that it is, and nothing else (ADR-0018 §8, clarifications).
-
-test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, { 'sign-in': true });
-});
 
 for (const javaScriptEnabled of [true, false]) {
   test.describe(javaScriptEnabled ? 'with JavaScript' : 'without JavaScript (CODE-13)', () => {

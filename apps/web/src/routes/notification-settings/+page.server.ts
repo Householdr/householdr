@@ -4,7 +4,7 @@ import {
   notificationPreferencesOf,
 } from '@householdr/application';
 import { notificationCategories } from '@householdr/domain';
-import { error, redirect } from '@sveltejs/kit';
+import { redirect } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
 import { sharesDevice } from '#lib/server/children-on-device.js';
 import { formValues, offeredNow, savePreferences } from '#lib/server/notification-form.js';
@@ -15,7 +15,6 @@ import type { Actions, PageServerLoad } from './$types';
  * The account's own notification settings (ADR-0014 §3, clarification), for whoever is signed in.
  */
 async function accountContext(locals: App.Locals) {
-  if (!locals.flags['sign-in']) error(404);
   if (!locals.session) redirect(303, '/sign-in');
   const { db, clock } = await authContext();
   return { db, clock, account: locals.session.accountId, session: locals.session.id };

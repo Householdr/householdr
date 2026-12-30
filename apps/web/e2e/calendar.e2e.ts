@@ -5,7 +5,7 @@ import { forgetMail, mailTo } from './mail';
 // The private address of someone's own calendar (ADR-0041): made on the account page, shown once,
 // fetched by a calendar app, and ended.
 
-const flags = { 'sign-in': true, onboarding: true, 'two-factor': true, 'calendar-address': true };
+const flags = { 'calendar-address': true };
 
 /** What making an address agrees to, above the button. */
 const agreement =
@@ -126,7 +126,7 @@ for (const javaScriptEnabled of [true, false]) {
         account,
       }) => {
         await forgetMail(account.email);
-        const laptop = await deviceOf(browser, 'laptop', flags, { javaScriptEnabled });
+        const laptop = await deviceOf(browser, 'laptop', { flags, javaScriptEnabled });
         const elsewhere = await laptop.newPage();
         await signIn(elsewhere, account, '/');
         await elsewhere.goto('/account/calendar');

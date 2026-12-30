@@ -8,15 +8,6 @@ import { openDone, toggleChoices, unfold } from './plan';
 // once (TEST-10). The test helpers publish this week's plan as starting now and publishing it do
 // (`start.e2e.ts`).
 
-const flags = {
-  'sign-in': true,
-  onboarding: true,
-};
-
-test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, flags);
-});
-
 /** Opens the plan from the household's page, and returns this week's. */
 const thisWeek = async (page: Page, id: string) => {
   await page.getByRole('link', { name: 'Plan', exact: true }).click();
@@ -89,7 +80,7 @@ for (const javaScriptEnabled of [true, false]) {
       }
 
       // Another member sees the day it was done, never the time, and can't undo it.
-      const theirs = await deviceOf(browser, 'alex', flags, { javaScriptEnabled });
+      const theirs = await deviceOf(browser, 'alex', { javaScriptEnabled });
       try {
         const other = await theirs.newPage();
         await signIn(other, alex, `/households/${id}`);
@@ -149,7 +140,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(own).toContainText('Logged by you.');
 
       // Alex is credited too, so sees the time, and may undo it (ADR-0006 §4, clarification).
-      const theirs = await deviceOf(browser, 'alex', flags, { javaScriptEnabled });
+      const theirs = await deviceOf(browser, 'alex', { javaScriptEnabled });
       try {
         const other = await theirs.newPage();
         await signIn(other, alex, `/households/${id}`);
@@ -183,7 +174,7 @@ test('of two members marking a task done at once, the second is told who did it 
   account,
 }, testInfo) => {
   // Live updates would show it done first (ADR-0019 §1): Robin's page hasn't heard yet.
-  await forceFlags(context, baseURL, { ...flags, 'live-updates': false });
+  await forceFlags(context, baseURL, { 'live-updates': false });
   const { id, alex } = await household(accounts, account.email, testInfo, account.password);
   await signIn(page, account, `/households/${id}`);
   const week = await thisWeek(page, id);
@@ -192,7 +183,7 @@ test('of two members marking a task done at once, the second is told who did it 
   await expect(box).not.toBeChecked();
 
   // Alex picks it up on a device of their own, while Robin's page still shows it open.
-  const theirs = await deviceOf(browser, 'alex', flags);
+  const theirs = await deviceOf(browser, 'alex');
   try {
     const other = await theirs.newPage();
     await signIn(other, alex, `/households/${id}`);
@@ -261,7 +252,7 @@ test('a member’s own task done by someone else shows ticked, and they may not 
   await expect(picked).toContainText(new RegExp(`Done today at ${time} by you\\.`));
 
   // Alex sees their task ticked, but neither logged it nor did it, so can't untick it.
-  const theirs = await deviceOf(browser, 'alex', flags);
+  const theirs = await deviceOf(browser, 'alex');
   try {
     const other = await theirs.newPage();
     await signIn(other, alex, `/households/${id}`);
