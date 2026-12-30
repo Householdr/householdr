@@ -311,9 +311,9 @@ jobs:
         run: echo "End-to-end tests (${{ matrix.project }}, ${{ matrix.part }}) failed, see the [Playwright report]($URL)." >> "$GITHUB_STEP_SUMMARY"
 
   # One image per service, from the artifact Verify and the tests passed, for releases only
-  # (ADR-0008 §13, ADR-0009 §5, §6). Docker builds nothing: the Dockerfile only copies the build output. The images
-  # are scanned, then handed on as an artifact, `<repository>-<service>:<sha>`, for the caller to push:
-  # this job may not write packages (§8).
+  # (ADR-0008 §13, ADR-0009 §5, §6). Docker builds nothing: the Dockerfile only copies the build
+  # output. The images are scanned, then handed on as an artifact, `<repository>-<service>:<sha>`, for
+  # the caller to push: this job may not write packages (§8).
   container:
     name: 🐳 Container
     needs: [bundle, verify, unit, e2e]
