@@ -122,7 +122,7 @@
   "security.factor-needed": "Confirm it’s you to make this change.",
   "security.factor-incorrect-code": "The code is incorrect. Enter the newest one your authenticator app shows, or a recovery code you haven’t used yet.",
   "security.factor-passkey-failed": "Confirming with a passkey didn’t work. Try again.",
-  "security.remove-passkey-heading": "Remove the passkey on {device}",
+  "security.remove-passkey-heading": "Remove the passkey: {device}",
   "security.confirm-intro-member": "Removing a member from a household asks for a sign-in in the last 10 minutes. Confirm it’s you here, then go back and remove them.",
   "security.confirm-intro-profile": "Deleting a member’s profile asks for a sign-in in the last 10 minutes. Confirm it’s you here, then go back and delete it.",
   "security.confirm-intro-export": "Asking for a copy of your data and downloading it ask for a sign-in in the last 10 minutes. Confirm it’s you here, then go back to your account.",
@@ -172,7 +172,7 @@
   "security.factor-last-code": "This is your last recovery code. Make new recovery codes with it first.",
   "security.turn-off": "Turn off two-factor authentication",
   "email.password-reset.subject": "Choose a new password for Householdr",
-  "email.password-reset.request": "Someone asked to reset the password of your Householdr account. If you lost your passkey, you can add a new one with the same link. If your account has a passkey, you also need one of your recovery codes, or a code from your authenticator app.",
+  "email.password-reset.request": "Someone asked to reset the password of your Householdr account. If you lost your passkey, you can add a new one with the same link. If your account has two-factor authentication or a passkey, you also need one of your recovery codes, or a code from your authenticator app.",
   "email.password-reset.action": "Choose a new password",
   "email.password-reset.expiry": "The link works once, within 30 minutes.",
   "email.password-reset.not-you": "Wasn’t it you? Then ignore this e-mail: your password stays as it is.",
@@ -589,7 +589,7 @@
   "comparisons.why": "The app learns which tasks each of you finds hard, so plans can give each task to whoever minds it least. Nobody else sees your answers, not even the household’s heads.",
   "comparisons.question": "Which is harder for you?",
   "comparisons.skip": "Skip this one",
-  "comparisons.answered": "Saved: {harder} is harder for you than {easier}.",
+  "comparisons.answered": "Saved: “{harder}” is harder for you than “{easier}”.",
   "comparisons.not-saved": "Your answer wasn’t saved",
   "comparisons.changed": "The tasks may have changed in the meantime. Here’s a new question.",
   "comparisons.none": "There’s nothing to compare yet. Once your household has at least two tasks, you can say here which ones you find harder.",
@@ -709,6 +709,7 @@
   "availability.usually-away": "Usually away in the next four weeks: {days}.",
   "availability.cant-legend": "Can’t today?",
   "availability.cant-intro": "If something comes up, say so here, until the end of today or a later day this week. You won’t fall behind for the time you can’t. Others see only until which day, never why.",
+  "availability.cant-intro-for": "If something comes up, say so here, until the end of today or a later day this week. {name} won’t fall behind for that time. Others see only until which day, never why.",
   "availability.cant-last-day": "Until the end of",
   "availability.cant-today-option": "Today",
   "availability.i-cant": "I can’t",
@@ -741,6 +742,7 @@
   "plan.by-end-of-today": "By the end of today",
   "plan.from-day": "From {day}",
   "plan.due-from": "Due from {day}",
+  "plan.due-from-inside": "due from {day}",
   "plan.all-done": "All done for this week.",
   "plan.nothing-for-you": "Nothing for you this week.",
   "plan.none": "There’s no plan to show yet.",
@@ -754,6 +756,8 @@
   "plan.next-draft": "Next week’s draft",
   "plan.any-day-this-week": "Any day this week",
   "plan.any-day-next-week": "Any day next week",
+  "plan.any-day-this-week-inside": "any day this week",
+  "plan.any-day-next-week-inside": "any day next week",
   "plan.why": "Why",
   "plan.nothing": "Nothing this week.",
   "plan.nothing-yet": "Nothing this week. You join in from the next plan that’s made.",
@@ -1158,6 +1162,7 @@
   "notifications.that-day": "that day",
   "notifications.end-of-today": "the end of today",
   "notifications.end-of-that-day": "the end of that day",
+  "notifications.end-of-the-day": "the end of the day",
   "notifications.daily-overview-today": [
     {
       "declarations": ["input count", "local countPlural = count: plural"],
@@ -1204,7 +1209,7 @@
   "notification-settings.page-title": "Notification settings · Householdr",
   "notification-settings.title": "Notification settings",
   "notification-settings.intro": "Choose how you hear of what happens in your households. Everything is in each household’s notifications too, whatever you choose.",
-  "notification-settings.channels": "How you get them",
+  "notification-settings.channels": "How they arrive",
   "notification-settings.plan-published": "The week’s plan is published",
   "notification-settings.plan-published-who": "For everyone with tasks in it.",
   "notification-settings.reminders": "Reminders of tasks at set times",
@@ -1449,6 +1454,8 @@
   "tasks.days-before": "{count} days before",
   "tasks.days-after": "{count} days after",
   "tasks.window-words": "From {from} at {fromTime} to {to} at {toTime}",
+  "tasks.window-words-one-day": "On {day}, from {from} to {to}",
+  "tasks.window-words-days-off": "{day}, from {from} to {to}",
   "tasks.invalid-when": "Choose whether it’s done any time that week or at set times.",
   "tasks.invalid-window": "Choose when it starts and ends, within 3 days of its date. It must end after it starts.",
   "tasks.advanced": "Advanced schedule",
@@ -1638,11 +1645,12 @@
   "plan.move-button": "Move",
   "plan.move-label": "Move: {task}, {day}",
   "plan.drag": "With a mouse, you can also drag a task by its dots to someone else’s list, instead of “{move}”.",
-  "plan.moved": "{task} is moved.",
+  "plan.moved": "“{task}” is moved.",
   "plan.unassigned-now": "{task} isn’t given to anyone now.",
   "plan.move-failed": "Moving it didn’t work",
   "plan.move-changed": "{task} changed since you opened the plan. The plan shows it as it is now.",
   "plan.not-movable": "{task} can’t be moved any more: it’s done, or its week is over.",
+  "plan.already-theirs": "Nothing changed: “{task}” was already with whoever you chose.",
   "plan.move-check": "Check who does it first",
   "plan.move-excluded": "{task} is set to never go to {name}.",
   "plan.move-too-young": "{name} is younger than the minimum age of {task}.",
@@ -3200,6 +3208,100 @@
       "match": {
         "countPlural=one": "{count} household",
         "countPlural=other": "{count} households"
+      }
+    }
+  ],
+  "task-list.page-title": "Bring in a list · {household} · Householdr",
+  "task-list.title": "Bring in a list",
+  "task-list.intro": "Do you have your tasks in another app, a spreadsheet or a note? Paste them here, one on each line, or choose a file. You check them before anything is added.",
+  "task-list.columns": "Names alone are enough. With columns, put a word above each: task, how often, minutes, area. For example:",
+  "task-list.example": "Task; How often; Minutes; Area\nVacuum; weekly; 20; Living room\nClean the oven; every 10 weeks; 45; Kitchen",
+  "task-list.list": "Your list",
+  "task-list.file": "Or choose a file",
+  "task-list.file-hint": "A .csv or .txt file of up to 100 KB. From Excel or another spreadsheet, you can also copy the cells and paste them above.",
+  "task-list.file-instead": "A file takes the place of what’s in the field above.",
+  "task-list.read": "Check the list",
+  "task-list.read-again": "Check the list again",
+  "task-list.not-read": "The list wasn’t read",
+  "task-list.empty": "Paste a list with at least one task, or choose a file.",
+  "task-list.too-large": "This list is too large. It can be up to 100 KB.",
+  "task-list.too-many": "This list has more than 100 tasks. Split it into parts.",
+  "task-list.unreadable": "This isn’t a text file. In Excel or another spreadsheet, copy the cells and paste them here, or save the sheet as CSV.",
+  "task-list.check-title": "Check the tasks",
+  "task-list.nothing-yet": "Nothing is added yet.",
+  "task-list.check-intro": "Untick what you don’t want. A name or an area that isn’t right, you change in your list below.",
+  "task-list.filled-in": "Your list doesn’t say everything about how often and how long. There we filled in every week and 15 minutes: change what doesn’t fit.",
+  "task-list.unclear": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "1 task needs something from you: we couldn’t read how often or how long.",
+        "countPlural=other": "{count} tasks need something from you: we couldn’t read how often or how long."
+      }
+    }
+  ],
+  "task-list.left-out": "We don’t use these columns: {columns}.",
+  "task-list.left-out-count": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "We don’t use 1 column without a word above it that we know.",
+        "countPlural=other": "We don’t use {count} columns without a word above them that we know."
+      }
+    }
+  ],
+  "task-list.said": "Your list says: “{words}”.",
+  "task-list.area": "Area: {area}",
+  "task-list.known-household": "You already have a task with this name.",
+  "task-list.known-list": "This name is in your list twice.",
+  "task-list.no-name": "A line without a name",
+  "task-list.no-name-hint": "This can’t be added. Put a name in your list below.",
+  "task-list.long-name": "This name is longer than 100 characters. Shorten it in your list below.",
+  "task-list.long-area": "The name of its area is longer than 50 characters. Shorten it in your list below.",
+  "task-list.more-cells": "This line has more columns than the first line, so what’s in it moved. In your list below, put text with a comma or semicolon in it between quotes.",
+  "task-list.minutes": "Minutes",
+  "task-list.add": "Add the ticked tasks",
+  "task-list.add-failed": "Nothing is added yet",
+  "task-list.fields": "Fill these in, or untick the task:",
+  "task-list.repeat-missing": "{task}: choose how often",
+  "task-list.minutes-missing": "{task}: fill in a whole number of minutes, from 1 to 1,440",
+  "task-list.known-title": "Some of these tasks are there already",
+  "task-list.known-since": "Tasks with some of these names are there now, so we unticked them. Add the rest, or tick them again if you want them twice.",
+  "task-list.change": "Change your list",
+  "task-list.change-hint": "What you changed in the rows above starts anew when you check the list again.",
+  "task-list.added": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "1 task is added.",
+        "countPlural=other": "{count} tasks are added."
+      }
+    }
+  ],
+  "task-list.added-next": "Not what you wanted? You can take it back here as long as this page is open. Later, you remove a task on its own page.",
+  "task-list.see": "To the tasks",
+  "task-list.undo": "Undo",
+  "task-list.undone-before": "These tasks are already removed.",
+  "task-list.undone": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "1 task is removed again.",
+        "countPlural=other": "{count} tasks are removed again."
+      }
+    }
+  ],
+  "task-list.undone-kept": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "1 task stays, as it was changed in the meantime.",
+        "countPlural=other": "{count} tasks stay, as they were changed in the meantime."
       }
     }
   ],

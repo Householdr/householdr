@@ -15,6 +15,7 @@ describe('withForcedFlags (ADR-0015 §10)', () => {
     'calendar-address': false,
     'access-keys': false,
     'choose-language': false,
+    'task-list-import': false,
     insights: false,
     'push-notifications': true,
     'morning-email': true,

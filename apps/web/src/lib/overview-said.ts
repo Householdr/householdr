@@ -27,7 +27,9 @@ export function overviewSaid(
       : m['notifications.daily-overview-first-by'](alone);
   }
   const that = isToday ? m['notifications.today']() : m['notifications.that-day']();
-  const both = { count, that, later: later.count, day };
+  // Its own day is said once.
+  const by = later.said === 'today' ? m['notifications.end-of-the-day']() : day;
+  const both = { count, that, later: later.count, day: by };
   return later.all
     ? m['notifications.daily-overview-and-by'](both)
     : m['notifications.daily-overview-and-first-by'](both);

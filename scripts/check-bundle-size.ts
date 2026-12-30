@@ -1,10 +1,11 @@
 // Reports the JavaScript each route of the built web app loads first, and fails above the budget
-// (ADR-0011 §7, UI-18). Run by Node directly after `pnpm build`, so the files it imports may import
+// in any language (ADR-0011 §7, ADR-0054 §4, UI-18). Run by Node directly after `pnpm build`, so the files it imports may import
 // types only.
 import { appendFileSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { brotliCompressSync } from 'node:zlib';
-import { budgetReport, changed, parseManifest, routeSizes } from './bundle-size.ts';
+import { codeInLanguage } from '../apps/web/src/language-scripts.ts';
+import { budgetReport, changed, heaviest, parseManifest, routeSizes } from './bundle-size.ts';
 
 const build = 'apps/web/build';
 
@@ -21,6 +22,13 @@ const nodeImports = (node: number): string[] => {
   return JSON.parse(imports) as string[];
 };
 
+/** A page's own language's copy of a script, which the browser loads. */
+const scriptIn = (language: string, file: string) => {
+  const own = codeInLanguage(language, `"/${file}`).slice(2);
+  if (own === file) throw new Error(`${file} has no copy per language. ${changed}`);
+  return own;
+};
+
 // Brotli at its highest quality, as the build precompresses; most files are shared by many routes.
 const compressed = new Map<string, number>();
 const size = (file: string) => {
@@ -32,7 +40,15 @@ const size = (file: string) => {
   return bytes;
 };
 
-const { summary, errors } = budgetReport(routeSizes(parseManifest(manifest), nodeImports, size));
+const { locales } = JSON.parse(readFileSync('project.inlang/settings.json', 'utf8')) as {
+  locales: string[];
+};
+const built = parseManifest(manifest);
+const { summary, errors } = budgetReport(
+  heaviest(locales, (language) =>
+    routeSizes(built, nodeImports, (file) => size(scriptIn(language, file))),
+  ),
+);
 
 console.log(summary);
 const runSummary = process.env.GITHUB_STEP_SUMMARY;
