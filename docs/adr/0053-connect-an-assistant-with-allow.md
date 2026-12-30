@@ -12,6 +12,7 @@
   [ADR-0030](0030-recovery-codes-for-every-account.md) §2 (risky actions wait);
   [ADR-0037](0037-a-weaker-way-in-never-opens-a-stronger-one.md) (every way in)
 - **Supersedes:**
+  - in ADR-0008 §8, that none of authentication is written by hand, for this part (§6)
   - in ADR-0025 §5, that apps with an "Allow" button aren't there, for the assistants of §2
   - in ADR-0026 §2, that `/mcp` publishes no OAuth metadata, and that an "Allow" button would serve the
     API too
