@@ -135,7 +135,9 @@ test('a task without a day of its own shows the last day it can be done (ADR-000
   await signIn(page, account, `/households/${id}`);
   await page.goto(`/households/${id}/plan/ahead`);
   const which = page.getByRole('combobox', { name: 'Which task?' });
-  await expect(which.getByRole('option')).toHaveText([/^\s*Pay the bills: by \w+ \d+ \w+/]);
+  await expect(which.getByRole('option')).toHaveText([
+    /^\s*Pay the bills: by Sunday, \d+ \w+ \d{4}\s*$/,
+  ]);
   await expect(
     page.getByText(/once a month or less often shows the last day to do it/),
   ).toBeVisible();

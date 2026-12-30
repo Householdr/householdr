@@ -100,6 +100,8 @@ for (const javaScriptEnabled of [true, false]) {
         await expect(robins).toContainText('Dishes');
         // Alex's page, still open, follows: nothing says any more that the offer waits.
         if (javaScriptEnabled) {
+          // A mouse left on a list keeps it from changing under it (ADR-0019 §4).
+          await other.mouse.move(0, 0);
           await expect(other.getByText('Waiting for Robin to answer.')).toHaveCount(0);
           await expect(other.getByText(/It moves once they accept/)).toHaveCount(0);
         }
