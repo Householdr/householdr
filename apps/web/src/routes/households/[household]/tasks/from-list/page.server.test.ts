@@ -1,4 +1,5 @@
 import { createHousehold, membership } from '@householdr/application';
+import { whileThey } from '@householdr/application/testing';
 import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
 import { taskList } from '@householdr/domain';
 import { isActionFailure, isHttpError } from '@sveltejs/kit';
@@ -110,9 +111,7 @@ interface Added {
 describe('the page to bring in a list (ADR-0051 §1)', () => {
   it('is for a head, once it is released (ADR-0001 §2, CODE-20)', async () => {
     const membership = await founded();
-    const adult = { ...membership, member: { ...membership.member, role: 'adult' } };
     expect(await opened({ membership })).toEqual({ household: 'Ash Lane' });
-    expect(await opened({ membership: adult })).toBe(403);
     expect(await opened({})).toBe(404);
     const off = { membership, flags: { 'task-list-import': false } };
     expect(await opened(off)).toBe(404);
@@ -121,8 +120,12 @@ describe('the page to bring in a list (ADR-0051 §1)', () => {
       ['add', rows],
       ['undo', { task: crypto.randomUUID() }],
     ] as const) {
-      expect(await send(action, { membership: adult }, fields)).toBe(403);
       expect(await send(action, off, fields)).toBe(404);
+      await whileThey({ ...test.context, ...membership }, { role: 'adult' }, async (context) => {
+        const { householdId, member } = context;
+        expect(await opened({ membership: { householdId, member } })).toBe(403);
+        expect(await send(action, { membership: { householdId, member } }, fields)).toBe(403);
+      });
     }
     expect(await listed(membership)).toEqual([]);
   });

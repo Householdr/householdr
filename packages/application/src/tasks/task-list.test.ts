@@ -14,7 +14,12 @@ import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHousehold } from '../households/create-household';
 import { membership } from '../households/membership';
-import { areaNamesByLanguage as areaNames, catalogueArea, settableClock } from '../testing';
+import {
+  areaNamesByLanguage as areaNames,
+  catalogueArea,
+  settableClock,
+  whileThey,
+} from '../testing';
 import { addTemplates } from './add-templates';
 import { editTask } from './edit-task';
 import { removeTask } from './remove-task';
@@ -131,10 +136,14 @@ const shown = async (head: Head, taskId = '') => {
   return result.task;
 };
 
-const notHeads = (head: Head) => [
-  { ...head, member: { ...head.member, twoFactor: false } },
-  { ...head, member: { ...head.member, role: 'adult' as const } },
+/** What `work` gives to each who isn't a head with two factors, as of when it changes something. */
+const notHeads = async <Result>(head: Head, work: (context: Head) => Promise<Result>) => [
+  await work({ ...head, member: { ...head.member, twoFactor: false } }),
+  await whileThey(head, { role: 'adult' }, work),
+  await whileThey(head, { role: 'child' }, work),
+  await whileThey(head, { hasAccount: false }, work),
 ];
+const refused = Array.from({ length: 4 }, () => ({ ok: false, error: 'not-allowed' }));
 
 describe('readList (ADR-0051 §1, §3)', () => {
   it('shows what the list says, and adds nothing', async () => {
@@ -182,9 +191,7 @@ describe('readList (ADR-0051 §1, §3)', () => {
   });
 
   it('is for heads with two factors only (ADR-0001 §2, ADR-0010 §3)', async () => {
-    for (const other of notHeads(await founded())) {
-      expect(await read(other)).toEqual({ ok: false, error: 'not-allowed' });
-    }
+    expect(await notHeads(await founded(), (other) => read(other))).toEqual(refused);
   });
 
   it('takes the text of a file up to its limit (§6)', () => {
@@ -287,9 +294,9 @@ describe('addList (ADR-0051 §4)', () => {
 
   it('is for heads with two factors only (ADR-0001 §2, ADR-0010 §3)', async () => {
     const head = await founded();
-    for (const other of notHeads(head)) {
-      expect(await add(other)).toEqual({ ok: false, error: 'not-allowed' });
-    }
+    expect(await notHeads(head, (other) => add(other))).toEqual(refused);
+    // Someone who was a head when the form came in, but isn't any more (ADR-0017 §2).
+    expect(await whileThey(head, { role: 'adult' }, () => add(head))).toEqual(refused[0]);
     expect((await stored(head)).tasks).toEqual([]);
   });
 });
@@ -336,9 +343,10 @@ describe('undoList (ADR-0051 §5)', () => {
   it('is for heads with two factors only, and refuses what no form sends', async () => {
     const head = await founded();
     const result = await added(head);
-    for (const other of notHeads(head)) {
-      expect(await undoList(other, result)).toEqual({ ok: false, error: 'not-allowed' });
-    }
+    expect(await notHeads(head, (other) => undoList(other, result))).toEqual(refused);
+    expect(await whileThey(head, { role: 'adult' }, () => undoList(head, result))).toEqual(
+      refused[0],
+    );
     for (const input of [{}, { taskIds: [], areaIds: [] }, { taskIds: ['1'], areaIds: [] }]) {
       expect(await undoList(head, input)).toEqual({ ok: false, error: 'invalid' });
     }

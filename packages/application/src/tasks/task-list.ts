@@ -16,8 +16,8 @@ import {
 } from '@householdr/domain';
 import { and, eq, inArray, isNull, notExists } from 'drizzle-orm';
 import * as v from 'valibot';
+import { holdHousehold } from '../households/actor';
 import type { HouseholdContext } from '../households/membership';
-import { planningOf } from '../plans/planning';
 import { areaNamed, catalogueAreaNames, namesIn } from './areas';
 import { textOf } from './file-text';
 import { removeClaimed } from './removal';
@@ -159,9 +159,6 @@ interface Chosen {
  * household's area by the name the list gives, whatever the case, or a new one.
  */
 export async function addList(context: HouseholdContext, input: unknown): Promise<AddListResult> {
-  if (!can(context.member, { action: 'household.tasks' })) {
-    return { ok: false, error: 'not-allowed' };
-  }
   const parsed = v.safeParse(chosen, input);
   if (!parsed.success) return { ok: false, error: 'invalid' };
   const { list, lines, seen, areaNames, templateNames: names } = parsed.output;
@@ -186,7 +183,9 @@ export async function addList(context: HouseholdContext, input: unknown): Promis
   return inHousehold(context.db, householdId, async (tx): Promise<AddListResult> => {
     // Locked, as adding an area or a task locks it, so that of two lists sent at once the second sees
     // what the first added (CODE-3).
-    const { calendar } = await planningOf(tx, { lock: true });
+    const { planning, actor } = await holdHousehold(tx, context);
+    if (!can(actor, { action: 'household.tasks' })) return { ok: false, error: 'not-allowed' };
+    const { calendar } = planning;
     const [household] = await tx.select({ language: households.language }).from(households);
     const catalogue = household && namesIn(areaNames, household.language);
     if (!catalogue) return { ok: false, error: 'invalid' };
@@ -290,15 +289,14 @@ type UndoListResult =
  * removed is left at that. It doesn't check that they came from a list: a head may remove each anyway.
  */
 export async function undoList(context: HouseholdContext, input: unknown): Promise<UndoListResult> {
-  if (!can(context.member, { action: 'household.tasks' })) {
-    return { ok: false, error: 'not-allowed' };
-  }
   const parsed = v.safeParse(listAdded, input);
   if (!parsed.success) return { ok: false, error: 'invalid' };
   const { taskIds, areaIds } = parsed.output;
   return inHousehold(context.db, context.householdId, async (tx): Promise<UndoListResult> => {
     // Locked, as drafting locks it, so no draft being made meanwhile plans them again.
-    const { calendar } = await planningOf(tx, { lock: true });
+    const { planning, actor } = await holdHousehold(tx, context);
+    if (!can(actor, { action: 'household.tasks' })) return { ok: false, error: 'not-allowed' };
+    const { calendar } = planning;
     const today = householdDate(context.clock.now(), calendar.timeZone);
     const found = await tx
       .select({ id: tasks.id, scheduleId: tasks.scheduleId, version: tasks.version })
