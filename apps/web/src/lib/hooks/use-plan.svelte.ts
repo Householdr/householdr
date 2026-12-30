@@ -33,6 +33,8 @@ interface ItemData {
   date: string;
   /** Whether any day of its week will do, so that its date says nothing (ADR-0004 §4). */
   anyDay: boolean;
+  /** Whether it is due from its date on, a later day than its week's first (ADR-0004 §8). */
+  isDueLater: boolean;
   /** Whether it is for today: its date, or at set times a part of them (ADR-0014 §2). */
   forToday: boolean;
   /** Whether its time is over while it is open, as far as the reader may know (ADR-0006 §5). */
@@ -518,6 +520,11 @@ export function usePlan(
     // A longer week, as when its first day changes (ADR-0006 §1), has a weekday twice.
     const long = Date.parse(week.last) - Date.parse(week.start) > 6 * 24 * 60 * 60 * 1000;
     const shortDay = (day: string) => (long ? weekDay(day, locale) : weekdayOn(day, locale));
+    /** The day of a task, in words: from when it is due, or whichever will do (ADR-0004 §4, §8). */
+    const dayOf = (row: ItemData, inWords: (day: string) => string) => {
+      if (row.isDueLater) return m['plan.due-from']({ day: inWords(row.date) });
+      return row.anyDay ? anyDay() : inWords(row.date);
+    };
     /** What a task's second line says of when it is, by where it stands for the reader. */
     const whenOf = (row: ItemData, place: PlaceData | null): Pick<ShownItem, 'when' | 'by'> => {
       if (row.window) {
@@ -535,9 +542,10 @@ export function usePlan(
           : m['plan.by-day']({ day: shortDay(place.by) });
         return { when: null, by };
       }
-      if (row.anyDay) return { when: anyDay(), by: null };
-      const day = shortDay(row.date);
-      return { when: place?.in === 'earlier' ? m['plan.from-day']({ day }) : day, by: null };
+      if (place?.in === 'earlier' && !row.anyDay) {
+        return { when: m['plan.from-day']({ day: shortDay(row.date) }), by: null };
+      }
+      return { when: dayOf(row, shortDay), by: null };
     };
     const item = (
       row: ItemData,
@@ -547,7 +555,7 @@ export function usePlan(
       place: PlaceData | null = null,
     ) => {
       // Its date shows only where it is for that day (ADR-0004 §4, ADR-0038 §1).
-      const day = row.anyDay ? anyDay() : weekDay(row.date, locale);
+      const day = dayOf(row, (date) => weekDay(date, locale));
       const own = assignee === you;
       const last = outcome();
       const warned =
@@ -668,7 +676,7 @@ export function usePlan(
                           label: m['plan.swap-trade']({
                             name,
                             task: a.task,
-                            day: a.anyDay ? anyDay() : weekDay(a.date, locale),
+                            day: dayOf(a, (date) => weekDay(date, locale)),
                           }),
                         })),
                     ];
@@ -1064,7 +1072,7 @@ export function usePlan(
     statusOf: (week: string) => {
       const last = outcome();
       if (lastItem?.week !== week || !last || last.problem) return '';
-      const { task, feedback } = lastItem.item;
+      const { task, feedback, offered } = lastItem.item;
       if (last.waiting) {
         return offline.waits(lastItem.item.occurrence) && !offline.signedOut
           ? m['plan.waiting-status']({ task })
@@ -1076,7 +1084,8 @@ export function usePlan(
       if (last.undone) return m['plan.reopened']({ task });
       if (last.unassigned) return m['plan.unassigned-now']({ task });
       if (last.moved) return m['plan.moved']({ task });
-      if (last.proposed) return m['plan.swap-proposed']({ task });
+      // Only while it waits: once it is answered or withdrawn, the plan says how it went.
+      if (last.proposed && offered) return m['plan.swap-proposed']({ task });
       return '';
     },
     /** Why marking a task of `week` done, or undoing it, didn't go through, in words. */

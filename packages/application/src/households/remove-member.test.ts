@@ -384,11 +384,16 @@ describe('memberToRemove (ADR-0005 §4)', () => {
       household: 'Ash Lane',
       name: 'Alex',
       role: 'adult',
+      hasAccount: true,
       confirm: false,
       logged: true,
     });
     expect(await memberToRemove(recently(h.head, false), { member: h.alex })).toMatchObject({
       confirm: true,
+    });
+    await h.inIt((tx) => tx.update(members).set({ accountId: null }).where(eq(members.id, h.alex)));
+    expect(await memberToRemove(recently(h.head), { member: h.alex })).toMatchObject({
+      hasAccount: false,
     });
     expect(await memberToRemove(recently(h.adult), { member: h.robin })).toEqual({
       ok: false,

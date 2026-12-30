@@ -1,6 +1,6 @@
 import { occurrences, tasks, type Transaction, scheduleDate } from '@householdr/db';
 import { ownDays, type OverviewTask, type PlanWeek } from '@householdr/domain';
-import { and, eq, gte, isNotNull, lt } from 'drizzle-orm';
+import { and, eq, gte, isNotNull, lt, sql } from 'drizzle-orm';
 
 /**
  * The days each occurrence of the plan of `week` is for, where its task comes more than once in it
@@ -35,6 +35,20 @@ export async function ownDaysIn(tx: Transaction, week: PlanWeek, timeZone: strin
   };
 }
 
+/** Whether a task is counted from when it was last done (ADR-0004 §8), as part of a query. */
+export const isSinceLastDone = sql<boolean>`${tasks.everyCount} is not null`;
+
+/**
+ * The day an occurrence dated `date` is due, if its task is counted from when it was last done and that
+ * is after the plan week from `start` began: it can be done ahead of it, but isn't for any day of that
+ * week (ADR-0004 §8, clarification). Overdue or carried over, it is.
+ */
+export const dueWithin = (
+  sinceLastDone: boolean,
+  date: Temporal.PlainDate,
+  { start }: Pick<PlanWeek, 'start'>,
+) => (sinceLastDone && Temporal.PlainDate.compare(date, start) > 0 ? date : null);
+
 /**
  * Whether an occurrence of the plan of `week` can be done any day of it: open all of it (ADR-0004 §4),
  * as one at set times is too once carried over (ADR-0002 §2, clarification), and not for days of its
@@ -68,15 +82,19 @@ export function isForAnyDay(
  * When an occurrence of the plan of `week` counts in a daily overview (ADR-0014 §2, clarification,
  * ADR-0046): apart from today's when any day will do (`isForAnyDay`), and otherwise at its set times
  * or on its day. A one-off with a deadline has a day, and can be done until that deadline too, and
- * after it if it rolls over.
+ * after it if it rolls over. One counted from when it was last done counts from the day it is due.
  */
 export function overviewTimes(
-  occurrence: Parameters<typeof isForAnyDay>[0] & { onMiss: 'roll over' | 'lapse' },
+  occurrence: Parameters<typeof isForAnyDay>[0] & {
+    onMiss: 'roll over' | 'lapse';
+    /** Whether its task is counted from when it was last done (ADR-0004 §8). */
+    sinceLastDone: boolean;
+  },
   week: PlanWeek,
   timeZone: string,
   daysOf: Awaited<ReturnType<typeof ownDaysIn>>,
 ): Omit<OverviewTask, 'id'> {
-  const { task, timing, onMiss, windowStart, windowEnd } = occurrence;
+  const { task, timing, onMiss, sinceLastDone, windowStart, windowEnd } = occurrence;
   const instant = (at: Date) => Temporal.Instant.fromEpochMilliseconds(at.getTime());
   const date = Temporal.PlainDate.from(occurrence.date);
   const anyDay = isForAnyDay(occurrence, week, timeZone, daysOf);
@@ -86,6 +104,7 @@ export function overviewTimes(
     window: { start: instant(windowStart), end: instant(windowEnd) },
     setTimes,
     date: anyDay ? null : date,
+    dueOn: sinceLastDone ? date : null,
     waits,
     rollsUntil:
       waits && onMiss === 'roll over' ? week.end.toZonedDateTime({ timeZone }).toInstant() : null,

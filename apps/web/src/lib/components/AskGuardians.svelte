@@ -1,6 +1,8 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { resolve } from '$app/paths';
+  import { page } from '$app/state';
+  import { confirmFirst } from '#lib/after-sign-in.js';
   import { m } from '#lib/paraglide/messages.js';
 
   /**
@@ -30,7 +32,7 @@
 {:else if confirm}
   <p>{m['remove.confirm']()}</p>
   <a
-    href={resolve('/security?confirm=child-request')}
+    href={resolve(confirmFirst('child-request', page.url.pathname))}
     class="flex min-h-11 items-center self-start underline underline-offset-4"
   >
     {m['remove.confirm-link']()}

@@ -140,6 +140,20 @@ describe('ownCalendar (ADR-0041 §1)', () => {
     expect(new Set(entries?.map(({ id }) => id)).size).toBe(9);
   });
 
+  it('shows one counted from when it was last done from the day it is due (ADR-0004 §8)', async () => {
+    const h = await plannedHousehold(db);
+    await h.task('Dust', 15, 'weekly', week);
+    await h.sinceLastDone('Laundry', 30, { count: 9, unit: 'days' }, '2026-10-15');
+    await h.sinceLastDone('Oven', 30, { count: 9, unit: 'days' }, week);
+    await drafted(h);
+    await giveAll(h, h.alex);
+    await publish(h);
+    expect((await seenBy(h, await address(h, h.alex)))?.map(shown).sort()).toEqual([
+      'days Laundry 2026-10-15 2026-10-19',
+      'week Dust+Oven 2026-10-12 2026-10-19',
+    ]);
+  });
+
   it('puts one at set times that was carried over with those of any time that week', async () => {
     const h = await plannedHousehold(db);
     await cook(h, 'biweekly');
