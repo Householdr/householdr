@@ -181,6 +181,113 @@ for (const javaScriptEnabled of [true, false]) {
   });
 }
 
+test('keeps the address and the step when another language is chosen while signing in', async ({
+  page,
+  context,
+  accounts,
+  account,
+}) => {
+  await accounts.addHousehold(account.email, 'Ash Lane');
+  await page.goto('/sign-in?next=/account');
+  await page.getByLabel('E-mail address').fill(account.email);
+  await (await openBarMenu(page)).getByRole('button', { name: 'Nederlands' }).click();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
+  await expect(page.getByLabel('E-mailadres')).toHaveValue(account.email);
+  await page.getByRole('button', { name: 'Verdergaan' }).click();
+  await page.getByLabel('Wachtwoord').fill(account.password);
+
+  await (await openBarMenu(page)).getByRole('button', { name: 'English' }).click();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(page.getByLabel('E-mail address')).toHaveValue(account.email);
+  // The password never comes along, nor does any of it stay on the device or in an address.
+  await expect(page.getByLabel('Password')).toHaveValue('');
+  await expect(page).toHaveURL('/sign-in?next=/account');
+  const kept = () =>
+    page.evaluate(() =>
+      JSON.stringify([Object.entries(sessionStorage), Object.entries(localStorage)]),
+    );
+  expect(await kept()).not.toContain(account.email);
+  expect(JSON.stringify(await context.cookies())).not.toContain(account.email);
+  await expectAccessible(page, 'the password in another language');
+
+  // The step before is still there, with the address, and so is the next.
+  await page.getByRole('button', { name: 'Change the e-mail address' }).click();
+  await expect(page.getByLabel('E-mail address')).toHaveValue(account.email);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByLabel('Password').fill(account.password);
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page).toHaveURL('/account');
+});
+
+test('keeps the address on any page that asks for one, but not a recovery code', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await forceFlags(context, baseURL, { ...flags, 'password-reset': true });
+  await page.goto('/recovery-code');
+  await page.getByLabel('E-mail address').fill('sam@example.org');
+  await page.getByLabel('Recovery code').fill('not-a-real-code');
+  await (await openBarMenu(page)).getByRole('button', { name: 'Nederlands' }).click();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
+  await expect(page.locator('#email')).toHaveValue('sam@example.org');
+  await expect(page.locator('#code')).toHaveValue('');
+  // Only that once: not on the page as it is opened again.
+  await page.reload();
+  await expect(page.locator('#email')).toHaveValue('');
+});
+
+test('keeps what a new household’s form had, in the chosen language', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await forceFlags(context, baseURL, { ...flags, passkeys: true });
+  await withAuthenticator(page);
+  await openSignUpLink(page);
+  await fillIn(page);
+  await page.getByLabel('Country').selectOption({ label: 'Spain' });
+  await page.getByLabel('Time zone').selectOption('Atlantic/Canary');
+  await (await openBarMenu(page)).getByRole('button', { name: 'Nederlands' }).click();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
+  await expect(page.getByLabel('Naam van het huishouden')).toHaveValue('Ash Lane');
+  await expect(page.getByLabel('Land', { exact: true })).toHaveValue('ES');
+  await expect(page.getByLabel('Tijdzone')).toHaveValue('Atlantic/Canary');
+  await expect(page.getByLabel('Taal van het huishouden')).toHaveValue('nl');
+  await expect(page.getByLabel('Je taal', { exact: true })).toHaveValue('nl');
+  await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(2);
+});
+
+test('an open plan comes in the language chosen in another tab, once it loads again', async ({
+  page,
+  context,
+  accounts,
+  account,
+}) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'daily' });
+  await accounts.publishThisWeek(id);
+  await signIn(page, account, `/households/${id}`);
+  await page.goto(`/households/${id}/plan`);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Plan');
+
+  const other = await context.newPage();
+  await other.goto('/account/language');
+  await other.getByLabel('Your language').selectOption({ label: 'Nederlands' });
+  await other.getByRole('button', { name: 'Save your language and country' }).click();
+  await expect(other.locator('html')).toHaveAttribute('lang', 'nl');
+
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await page
+    .getByRole('checkbox', { name: /^Done: Dishes, / })
+    .first()
+    .click();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Planning');
+  await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(1);
+});
+
 test.describe('a browser in Dutch', () => {
   test.use({ locale: 'nl-BE' });
 

@@ -1,5 +1,6 @@
 import { onMount, tick } from 'svelte';
 import { passkeysSupported } from '#lib/hooks/use-passkeys.svelte.js';
+import { keepStep } from '#lib/kept-typed.js';
 import { m } from '#lib/paraglide/messages.js';
 
 /** Why a new password wasn't taken (ADR-0010 §2). */
@@ -25,6 +26,11 @@ export function useWayIn(chosen: 'passkey' | 'password') {
   onMount(() => {
     supported = passkeysSupported();
     if (!supported) way = 'password';
+  });
+
+  keepStep('way-in', {
+    at: () => (way === 'password' ? way : null),
+    goTo: () => (way = 'password'),
   });
 
   return {
