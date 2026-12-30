@@ -55,6 +55,9 @@ one other. On the plan, the tasks and the household's page that button is **Add*
   there is no button.
 - On a narrow screen or with large text, the button goes under the title.
 
+> **Clarification (2026-12-30):** on the tasks' page, Add also offers bringing in a list of tasks
+> ([ADR-0051](0051-bringing-in-a-list-of-tasks.md)).
+
 **A row that is a link.** A person, a task, a setting or a related page is a row in a card: an icon or
 the person's initials, the name, at most a line of detail, and an arrow. The whole row is the link. A
 row that opens in place has an arrow down. A row the reader can't open is no link and has no arrow.
