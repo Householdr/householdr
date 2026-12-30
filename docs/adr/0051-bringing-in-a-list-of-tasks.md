@@ -59,7 +59,9 @@ So most people will type or copy a list, and a reader for each app would help fe
   > language. They are read whatever the reader's language, such as "tâche", "fréquence", "durée" and
   > "pièce" over a column, "une semaine sur deux" and "une demi-heure". Two expressions don't mean what
   > they count: "tous les 15 jours" is every two weeks, and "tous les huit jours" every week. "Heure"
-  > over a column isn't read as the minutes, as it is a time of day.
+  > over a column isn't read as the minutes, as it is a time of day. A list in English or Dutch is
+  > read as before: a word that means something else there, or is a first name, such as "sem" and "an",
+  > only counts with other French words or a number, or not at all.
 
 - **Without a header, a semicolon or comma is usually part of the name.** Only a piece after one that can
   be read as how often or as minutes is taken out, line by line. So "Kitchen: sink, stove" stays one name,

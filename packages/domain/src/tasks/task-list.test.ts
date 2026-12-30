@@ -228,6 +228,41 @@ describe('a list with columns (ADR-0051 §2)', () => {
     ]);
   });
 
+  // The words of one language change nothing about a list in another.
+  it('leaves first names and words that French also has as they are', () => {
+    expect(
+      read('Stofzuigen, Sem\nAfwas, An, 10 min\nKoken, onze week\nRamen, Ans; elke week'),
+    ).toEqual([
+      { name: 'Stofzuigen, Sem' },
+      { name: 'Afwas, An', minutes: 10 },
+      { name: 'Koken, onze week' },
+      { name: 'Ramen, Ans', repeat: 'weekly' },
+    ]);
+    const cells = 'Stofzuigen\tSem\nAfwas\tAn\nRamen\tKim';
+    expect(read(cells)).toEqual([{ name: 'Stofzuigen' }, { name: 'Afwas' }, { name: 'Ramen' }]);
+    expect(leftOut(cells)).toEqual({ headings: [], others: 1 });
+    expect(names('Corvee\nAfwas')).toEqual(['Corvee', 'Afwas']);
+    const columns = 'Task;Pieces;Room;Repetition\nMop;3;Hall;daily';
+    expect(read(columns)).toEqual([{ name: 'Mop', area: 'Hall' }]);
+    expect(leftOut(columns)).toEqual({ headings: ['Pieces', 'Repetition'], others: 0 });
+  });
+
+  it.each([
+    [
+      'Task; How often; Minutes; Area\nVacuum; weekly; 20; Living room\nClean the oven; every 10 weeks; 45; Kitchen',
+      ['Vacuum', 'Living room', 'Clean the oven', 'Kitchen'],
+    ],
+    [
+      'Taak; Hoe vaak; Minuten; Categorie\nStofzuigen; elke week; 20; Woonkamer\nOven schoonmaken; om de 10 weken; 45; Keuken',
+      ['Stofzuigen', 'Woonkamer', 'Oven schoonmaken', 'Keuken'],
+    ],
+  ])('reads the example of the page in English and Dutch', (list, [first, its, second, other]) => {
+    expect(read(list)).toEqual([
+      { name: first, area: its, repeat: 'weekly', minutes: 20 },
+      { name: second, area: other, repeat: '10 weeks', minutes: 45 },
+    ]);
+  });
+
   it('says what it can’t read in copied cells where others can be read (§3)', () => {
     expect(read('Cat\tdaily\t5 min\nWindows\twhen needed\t\nMop\tweekly\tlong')).toEqual([
       { name: 'Cat', repeat: 'daily', minutes: 5 },
@@ -315,6 +350,10 @@ describe('how often (ADR-0051 §2)', () => {
     ['tous les douze mois', 'yearly'],
     ['chaque semestre', '6 months'],
     ['every 15 days', '15 days'],
+    ['par an', 'yearly'],
+    ['1 an', 'yearly'],
+    ['toutes les deux sem.', 'biweekly'],
+    ['tous les onze jours', '11 days'],
   ])('reads “%s”', (said, expected) => {
     expect(repeat(said)).toBe(expected);
   });
@@ -343,6 +382,11 @@ describe('how often (ADR-0051 §2)', () => {
     'biannuel',
     'le mois',
     'un jour sur cent',
+    'Sem',
+    'An',
+    'Ans',
+    'onze week',
+    'sept days',
   ])('doesn’t guess what “%s” means', (said) => {
     expect(repeat(said)).toEqual({ said });
   });
@@ -382,7 +426,7 @@ describe('minutes (ADR-0051 §2)', () => {
     ['1 heure et 15 minutes', 75],
     ['1 h 30 mn', 90],
     ['Une demi-heure', 30],
-    ['1/2 h', 30],
+    ['1/2 heure', 30],
     ['quart d’heure', 15],
     ["trois quarts d'heure", 45],
     ['une heure', 60],
@@ -412,6 +456,7 @@ describe('minutes (ADR-0051 §2)', () => {
     '2.5 min',
     'environ 20',
     '1,30 heure',
+    '1/2 h',
   ])('doesn’t guess what “%s” means', (said) => {
     expect(minutes(said)).toEqual({ said });
   });
