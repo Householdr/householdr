@@ -22,6 +22,8 @@ export type KeptTask = {
   anyTime: boolean;
   /** Whether they did it. */
   done: boolean;
+  /** Whether a head has to approve that first, as for some children (ADR-0006 §4). */
+  waits: boolean;
 } & When;
 
 /** What a device keeps of one household: that, and nothing of anyone else in it (ADR-0050 §2). */
@@ -29,8 +31,8 @@ export interface KeptHousehold {
   id: string;
   name: string;
   timeZone: string;
-  /** When this plan week is over, and the copy of it with it (§3). */
-  ends: Temporal.Instant;
+  /** When this plan week is over, and the copy of it with it (§3); null when it has no plan yet. */
+  ends: Temporal.Instant | null;
   tasks: KeptTask[];
 }
 
@@ -45,10 +47,10 @@ export async function keptTasks(
 ): Promise<KeptHousehold[]> {
   const now = context.clock.now();
   const found = await ownWeeks(context, accountId, { forChildren: true });
-  return found.flatMap(({ householdId, name, timeZone, member, weeks }) => {
+  return found.map(({ householdId, name, timeZone, member, weeks }): KeptHousehold => {
     const today = now.toZonedDateTimeISO(timeZone).toPlainDate();
     const current = weeks.find(({ week }) => Temporal.PlainDate.compare(week.start, today) <= 0);
-    if (!current) return [];
+    if (!current) return { id: householdId, name, timeZone, ends: null, tasks: [] };
     const { week, own } = current;
     const list = own
       .filter((task) => task.status === 'open' || didIt(task, member.id))
@@ -57,11 +59,12 @@ export async function keptTasks(
         task: task.task,
         anyTime: isAnyTime(task, week),
         done: task.status === 'done',
+        waits: task.completion?.waits ?? false,
         ...whenOf(task, week),
       }))
       .toSorted((a, b) => Number(a.done) - Number(b.done));
     const ends = week.end.toZonedDateTime(timeZone).toInstant();
-    return [{ id: householdId, name, timeZone, ends, tasks: list }];
+    return { id: householdId, name, timeZone, ends, tasks: list };
   });
 }
 

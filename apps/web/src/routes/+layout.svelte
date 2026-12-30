@@ -3,7 +3,6 @@
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import { onTheWayBack } from '#lib/after-sign-in.js';
-  import KeptTasksSaid from '#lib/components/KeptTasksSaid.svelte';
   import Menu from '#lib/components/Menu.svelte';
   import NewAccessKeys from '#lib/components/NewAccessKeys.svelte';
   import OfflineForms from '#lib/components/OfflineForms.svelte';
@@ -86,7 +85,7 @@
 
       {@render children()}
 
-      <KeptTasksSaid said={kept.said} />
+      {#if kept.Said}<kept.Said said={kept.said} />{/if}
       <OfflineForms stopped={forms.stopped} />
     </div>
   </div>

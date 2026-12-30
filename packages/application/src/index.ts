@@ -291,7 +291,14 @@ export {
   savePushSubscription,
 } from './notifications/push-subscriptions';
 export { isChildAnywhere } from './calendar/child-account';
-export { keptTaskDays, keptTasks, sendTicked, type KeptTask, type Sent } from './plans/kept-tasks';
+export {
+  keptTaskDays,
+  keptTasks,
+  sendTicked,
+  type KeptHousehold,
+  type KeptTask,
+  type Sent,
+} from './plans/kept-tasks';
 export { ownTasks, type OwnTask } from './plans/own-tasks';
 export { markOwnTask, unmarkOwnTask } from './completions/mark-own-task';
 export { calendarTokenHash, ownCalendar, type CalendarEntry } from './calendar/own-calendar';

@@ -15,11 +15,17 @@
     <main>
       <h1>You’re not connected</h1>
       <p>Householdr couldn’t be reached. Check your connection, then try again.</p>
-      <!-- To the address that couldn't be opened, where this page stands in. -->
+      <!-- One of these, as this device has it (ADR-0050 §4). -->
       <p id="offer" hidden>
         You can keep your own tasks on this device. Turn that on in your account once you’re
         connected.
       </p>
+      <p id="old" hidden>
+        Your tasks aren’t shown, as they were last updated here more than 3 days ago or their week
+        is over. They come back when you open the app with a connection.
+      </p>
+      <p id="waiting" hidden>Marked done here and not sent yet: {count}.</p>
+      <!-- To the address that couldn't be opened, where this page stands in. -->
       <a href="">Try again</a>
       <!-- What this device keeps of the reader's own tasks, if anything (ADR-0050). -->
       <section id="tasks" hidden></section>

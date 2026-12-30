@@ -26,6 +26,7 @@ type Accounts = Parameters<Parameters<typeof test>[2]>[0]['accounts'];
 const setting = 'Keep my tasks on this device';
 const offline = 'You’re not connected';
 const offer = /You can keep your own tasks on this device/;
+const old = /Your tasks aren’t shown, as they were last updated here more than 3 days ago/;
 const notSent = 'Not sent yet';
 /** A name that would be markup, were it not shown as text only. */
 const markup = '<img src=x onerror=alert(1)>Dishes';
@@ -148,8 +149,12 @@ test('own tasks show without a connection, and what is ticked is sent after the 
   await expect(box(again, 'Vacuum')).not.toBeChecked();
 
   await context.setOffline(false);
+  // Also in view in a low window, where the message stands after the page.
+  const size = again.viewportSize();
+  await again.setViewportSize({ width: 640, height: 360 });
   await again.getByRole('link', { name: 'Try again' }).click();
-  await expect(again.getByText(`Sent and marked done: ${markup}.`)).toBeVisible();
+  await expect(again.getByText(`Sent and marked done: ${markup}.`)).toBeInViewport();
+  if (size) await again.setViewportSize(size);
   expect(await keys(again)).toEqual(['householdr.tasks']);
   await lose(again, context);
   await expect(items(again).filter({ hasText: 'Dishes' })).toContainText('Done');
@@ -331,13 +336,16 @@ test('it shows for three days, whatever the clock says, and what was ticked stil
   await expect(items(page)).toHaveCount(2);
   // Set back to before it was made: not shown, and back once the clock is right.
   await madeAgo(-1);
-  await expect(page.getByText(offer)).toBeVisible();
+  await expect(page.getByText(old)).toBeVisible();
   await expect(items(page)).toHaveCount(0);
   await madeAgo(1);
   await expect(items(page)).toHaveCount(2);
   // The week ended before the three days did.
   await madeAgo(5, 4);
-  await expect(page.getByText(offer)).toBeVisible();
+  await expect(page.getByText(old)).toBeVisible();
+  await expect(page.getByText(offer)).toBeHidden();
+  await expect(page.getByText('Marked done here and not sent yet: 1.')).toBeVisible();
+  await expectAccessible(page, 'a copy that is too old');
   await expect(items(page)).toHaveCount(0);
   // The names are gone, not only out of sight; the ids are still there.
   expect((await stored(page))['householdr.tasks']).not.toContain('Dishes');
@@ -349,7 +357,8 @@ test('it shows for three days, whatever the clock says, and what was ticked stil
   await copied(page);
   await lose(page, context);
   await madeAgo(73);
-  await expect(page.getByText(offer)).toBeVisible();
+  await expect(page.getByText(old)).toBeVisible();
+  await expect(page.getByText(/not sent yet/)).toBeHidden();
   expect((await stored(page))['householdr.tasks']).not.toContain('Vacuum');
 });
 
@@ -552,6 +561,10 @@ test('a child in two households has each folded under its name, until a second c
   // With the keyboard, as any disclosure.
   await page.locator('summary').filter({ hasText: 'Ash Lane' }).press('Enter');
   await expect(box(page, 'Dishes')).toBeVisible();
+  // Another tab ticks something: what is open stays open, with the focus.
+  await box(page, 'Dishes').focus();
+  await page.evaluate(() => dispatchEvent(new StorageEvent('storage')));
+  await expect(box(page, 'Dishes')).toBeFocused();
   await expect(box(page, 'Vacuum')).toBeHidden();
   await expectAccessible(page, 'two households');
 
@@ -577,4 +590,77 @@ test('a child in two households has each folded under its name, until a second c
   await openSetting(page, setting);
   await expect(page.getByText(/^Several children use this device/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Keep my tasks here' })).toHaveCount(0);
+});
+
+test('a child’s task that a head approves says so, once sent and on the page without a connection', async ({
+  page,
+  context,
+  baseURL,
+  browser,
+  accounts,
+  account,
+}, testInfo) => {
+  const approving = { ...flags, 'child-approval': true };
+  await forceFlags(context, baseURL, approving);
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  const kim = { email: `${testInfo.testId}-kim@example.org`, password: account.password };
+  await accounts.add(kim);
+  await accounts.addMember(kim.email, id, 'Kim', 'child');
+  await accounts.setShare(id, account.email, 0);
+  await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
+  await accounts.publishThisWeek(id);
+  await signIn(page, account, `/households/${id}`);
+  await page.goto(`/households/${id}/approvals`);
+  await page.getByRole('button', { name: 'Turn on approval for Kim' }).click();
+  await expect(page.getByRole('status')).toHaveText('Approval is on for Kim.');
+  const device = await deviceOf(browser, 'kim', approving);
+  try {
+    const child = await device.newPage();
+    await signIn(child, kim, `/households/${id}`);
+    await turnOn(child);
+    await lose(child, device);
+    await box(child, 'Dishes').check();
+    await device.setOffline(false);
+    await child.getByRole('link', { name: 'Try again' }).click();
+    const waits = 'This counts once a head approves it.';
+    await expect(child.getByText(`Sent and marked done: Dishes. ${waits}`)).toBeVisible();
+    await lose(child, device);
+    await expect(items(child)).toContainText(waits);
+  } finally {
+    await device.close();
+  }
+});
+
+test('without a plan this week it says that there is nothing', async ({
+  page,
+  context,
+  accounts,
+  account,
+}) => {
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await signIn(page, account, `/households/${id}`);
+  await turnOn(page);
+  await lose(page, context);
+  // In the household's own time, and with no year (ADR-0049 §9).
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText(
+    /^Your tasks as they were on \w+,? \d+ \w+ at \d\d:\d\d$/,
+  );
+  await expect(page.getByText('There are no tasks for you this week.')).toBeVisible();
+  await expect(page.getByText(/What you tick here/)).toHaveCount(0);
+});
+
+test.describe('without JavaScript', () => {
+  test.use({ javaScriptEnabled: false });
+
+  test('the account page says that it can’t keep tasks, with nothing to turn on', async ({
+    page,
+    account,
+  }) => {
+    await signIn(page, account, '/account');
+    await page.goto('/account');
+    await page.locator('summary').filter({ hasText: setting }).click();
+    await expect(page.getByText('Keeping your tasks needs JavaScript')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Keep my tasks here' })).toHaveCount(0);
+  });
 });

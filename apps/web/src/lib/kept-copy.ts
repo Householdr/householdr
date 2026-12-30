@@ -16,7 +16,13 @@ interface KeptPart {
   name: string | null;
   /** For how long after the copy was made its week goes on, in milliseconds. */
   lasts: number;
-  tasks: { id: string; name: string; when: string; done: boolean }[];
+  tasks: {
+    id: string;
+    name: string;
+    when: string;
+    /** What it says once they did it; null while it is open. */
+    done: string | null;
+  }[];
 }
 
 /** The copy as the server makes it, in words. */
@@ -24,7 +30,7 @@ export interface KeptCopy {
   /** For how long after it was made it is shown, in milliseconds. */
   lasts: number;
   language: string;
-  words: Record<'title' | 'hint' | 'none' | 'done' | 'notSent' | 'notKept', string>;
+  words: Record<'title' | 'hint' | 'none' | 'notSent' | 'notKept', string>;
   households: KeptPart[];
 }
 

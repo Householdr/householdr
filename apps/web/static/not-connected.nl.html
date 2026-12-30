@@ -15,11 +15,17 @@
     <main>
       <h1>Je hebt geen verbinding</h1>
       <p>Householdr is niet bereikbaar. Controleer je verbinding en probeer het opnieuw.</p>
-      <!-- To the address that couldn't be opened, where this page stands in. -->
+      <!-- One of these, as this device has it (ADR-0050 §4). -->
       <p id="offer" hidden>
-        Je kunt je eigen taken op dit toestel bewaren. Zet dat aan in je account zodra je verbinding
-        hebt.
+        Je kunt je eigen taken op dit apparaat bewaren. Zet dat aan in je account zodra je
+        verbinding hebt.
       </p>
+      <p id="old" hidden>
+        Je taken worden niet getoond, omdat ze hier meer dan 3 dagen geleden voor het laatst zijn
+        bijgewerkt of omdat hun week voorbij is. Ze komen terug als je de app met verbinding opent.
+      </p>
+      <p id="waiting" hidden>Hier afgevinkt en nog niet verstuurd: {count}.</p>
+      <!-- To the address that couldn't be opened, where this page stands in. -->
       <a href="">Opnieuw proberen</a>
       <!-- What this device keeps of the reader's own tasks, if anything (ADR-0050). -->
       <section id="tasks" hidden></section>

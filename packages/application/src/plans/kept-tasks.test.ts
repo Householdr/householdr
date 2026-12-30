@@ -97,6 +97,12 @@ describe('keptTasks (ADR-0050 §2)', () => {
     expect(await h.kept()).toEqual([[['Dust', false]]]);
   });
 
+  it('has a household without a plan this week, with nothing in it', async () => {
+    const h = await household();
+    h.clock.advance({ hours: 14 * 24 });
+    expect(await h.copy()).toMatchObject([{ id: h.householdId, ends: null, tasks: [] }]);
+  });
+
   it('has what they did, but not what someone else did for them', async () => {
     const h = await household();
     expect(await completeOccurrence(h.adult, { occurrence: h.dust })).toMatchObject({ ok: true });

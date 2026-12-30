@@ -3170,6 +3170,8 @@
   "not-connected.text": "Householdr couldn’t be reached. Check your connection, then try again.",
   "not-connected.again": "Try again",
   "not-connected.offer": "You can keep your own tasks on this device. Turn that on in your account once you’re connected.",
+  "not-connected.old": "Your tasks aren’t shown, as they were last updated here more than {days} days ago or their week is over. They come back when you open the app with a connection.",
+  "not-connected.waiting": "Marked done here and not sent yet: {count}.",
   "kept.title": "Keep my tasks on this device",
   "kept.on": "On",
   "kept.off": "Off",
@@ -3180,20 +3182,21 @@
       "declarations": ["input count", "local countPlural = count: plural"],
       "selectors": ["countPlural"],
       "match": {
-        "countPlural=one": "After 1 day without a connection, or when the week is over, the app no longer shows them. They are only erased when the app is next opened here. Signing out here erases them at once.",
-        "countPlural=other": "After {count} days without a connection, or when the week is over, the app no longer shows them. They are only erased when the app is next opened here. Signing out here erases them at once."
+        "countPlural=one": "{count} day after your tasks were last updated here, or when the week is over, the app no longer shows them. They are only erased when the app is next opened here. Signing out here erases them at once.",
+        "countPlural=other": "{count} days after your tasks were last updated here, or when the week is over, the app no longer shows them. They are only erased when the app is next opened here. Signing out here erases them at once."
       }
     }
   ],
   "kept.shared": "Several children use this device, so it can’t keep tasks: without a connection, the app can’t ask who is using it.",
+  "kept.no-script": "Keeping your tasks needs JavaScript in this browser.",
   "kept.turn-on": "Keep my tasks here",
   "kept.turn-off": "Stop keeping them",
   "kept.turned-on": "This device keeps your tasks now.",
   "kept.turned-off": "This device doesn’t keep your tasks any more.",
-  "kept.as-of": "Your tasks as they were on {moment}",
+  "kept.as-of": "Your tasks as they were on {day} at {time}",
   "kept.until": "Any day until {day}",
   "kept.hint": "What you tick here is only kept on this device. It counts once you open the app with a connection, before the week is over.",
-  "kept.none": "Nothing for you in this week’s plan.",
+  "kept.none": "There are no tasks for you this week.",
   "kept.done": "Done",
   "kept.not-sent": "Not sent yet",
   "kept.not-kept": "This device couldn’t keep that. Mark it done once you have a connection.",

@@ -1,4 +1,5 @@
 import { globSync, readFileSync } from 'node:fs';
+import { keptTaskDays } from '@householdr/application';
 import { languages } from '@householdr/domain';
 import type { ManifestRoute } from '$app/manifest';
 import { describe, expect, it } from 'vitest';
@@ -39,8 +40,8 @@ describe('the page for when there is no connection', () => {
     expect(html).toContain(`<html lang="${language}">`);
     const words = html.match(/[^<>]+(?=<\/(?:title|h1|p|a)>)/g) ?? [];
     expect(words.map((text) => text.trim().replaceAll(/\s+/g, ' '))).toEqual(
-      ['page-title', 'title', 'text', 'offer', 'again'].map(
-        (key) => messages[`not-connected.${key}`],
+      ['page-title', 'title', 'text', 'offer', 'old', 'waiting', 'again'].map((key) =>
+        messages[`not-connected.${key}`]?.replace('{days}', String(keptTaskDays)),
       ),
     );
   });

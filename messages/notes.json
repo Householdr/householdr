@@ -9258,6 +9258,14 @@
     "note": "On the page without a connection, on a device that doesn’t keep the reader’s tasks (ADR-0050 §4). The same words are in static/not-connected.*.html.",
     "needsReview": ["nl"]
   },
+  "not-connected.old": {
+    "note": "On the page without a connection, when what the device kept is too old to show (ADR-0050 §4). Written out in static/not-connected.*.html with the number of days in it: change it there too.",
+    "needsReview": ["nl"]
+  },
+  "not-connected.waiting": {
+    "note": "Under that, or where nobody is signed in any more, while tasks that were ticked aren’t sent. {count} is how many. Written out in static/not-connected.*.html: change it there too.",
+    "needsReview": ["nl"]
+  },
   "kept.title": {
     "note": "Row on the account page that opens to the choice to keep one’s own tasks in this browser, to see and mark them done without a connection (ADR-0050 §1). Off by default. Also the name of the setting.",
     "needsReview": ["nl"]
@@ -9279,11 +9287,15 @@
     "needsReview": ["nl"]
   },
   "kept.how-long": {
-    "note": "Third text above the button. {count} is the number of days. It must not promise that the tasks are gone after that: they are only not shown (ADR-0050 §3).",
+    "note": "Third text above the button. {count} is the number of days, counted from the last copy, also when the device was connected but the app stayed closed. It must not promise that the tasks are gone after that: they are only not shown (ADR-0050 §3).",
     "needsReview": ["nl"]
   },
   "kept.shared": {
     "note": "Instead of the button on a device where several children stay signed in (ADR-0050 §1).",
+    "needsReview": ["nl"]
+  },
+  "kept.no-script": {
+    "note": "On the account page, instead of the button that keeps one’s tasks, in a browser without JavaScript.",
     "needsReview": ["nl"]
   },
   "kept.turn-on": {
@@ -9303,7 +9315,7 @@
     "needsReview": ["nl"]
   },
   "kept.as-of": {
-    "note": "Heading above the tasks on the page without a connection. {moment} is a day and time, such as “Tuesday 29 December at 18:20”: never “today”, as the page may be read days later.",
+    "note": "Heading above the tasks on the page without a connection. {day} is such as “Wednesday 30 December” and {time} such as “18:20”: never “today”, as the page may be read days later.",
     "needsReview": ["nl"]
   },
   "kept.until": {
@@ -9315,7 +9327,7 @@
     "needsReview": ["nl"]
   },
   "kept.none": {
-    "note": "On the page without a connection, for a household where the reader has no task this week.",
+    "note": "On the page without a connection, for a household where the reader has no task this week, also when there is no plan yet.",
     "needsReview": ["nl"]
   },
   "kept.done": {

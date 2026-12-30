@@ -20,6 +20,9 @@ const clockSlack = 5 * 60_000;
 
 const section = /** @type {HTMLElement} */ (document.getElementById('tasks'));
 const offer = /** @type {HTMLElement} */ (document.getElementById('offer'));
+const old = /** @type {HTMLElement} */ (document.getElementById('old'));
+const waiting = /** @type {HTMLElement} */ (document.getElementById('waiting'));
+const waitingWords = waiting.textContent;
 
 /** @type {(text: string) => { form?: unknown } | null} */
 const parse = JSON.parse;
@@ -62,9 +65,10 @@ function current() {
   const age = Date.now() - stored.at;
   if (age < -clockSlack) return null;
   const all = kept.households;
-  const households = age < kept.lasts ? all.filter(({ lasts }) => age < lasts) : [];
-  if (households.length < all.length) {
-    const copy = households.length > 0 ? { ...kept, households } : null;
+  const households = all.filter(({ lasts }) => age < lasts);
+  const over = age >= kept.lasts || (all.length > 0 && households.length === 0);
+  if (over || households.length < all.length) {
+    const copy = over ? null : { ...kept, households };
     write(copyKey, { ...stored, copy });
     return copy && { ...stored, copy };
   }
@@ -116,11 +120,13 @@ function line(stored, household, task, ticked) {
   const { words } = stored.copy;
   const id = `task-${task.id}`;
   const about = element('small', { id: `${id}-when` }, task.when);
-  const name = element('span', {}, task.name);
-  if (task.done) return element('li', {}, name, about, element('small', {}, words.done));
+  const name = element('span', { id: `${id}-name` }, task.name);
+  if (task.done !== null) return element('li', {}, name, about, element('small', {}, task.done));
   const box = document.createElement('input');
   Object.assign(box, { type: 'checkbox', id, checked: ticked.has(task.id) });
-  box.setAttribute('aria-describedby', `${id}-when ${id}-state`);
+  // By its day too, as a daily task is there more than once.
+  box.setAttribute('aria-labelledby', `${id}-name ${id}-when`);
+  box.setAttribute('aria-describedby', `${id}-state`);
   const state = element('small', { id: `${id}-state` });
   state.setAttribute('role', 'status');
   state.textContent = box.checked ? words.notSent : '';
@@ -132,22 +138,35 @@ function line(stored, household, task, ticked) {
   return element('li', {}, element('label', {}, box, name), about, state);
 }
 
-/** How many households the page shows. */
-let shown = 0;
+/** How many households the page shows; null without a copy. */
+/** @type {number | null} */
+let shown = null;
+const counted = () => current()?.copy.households.length ?? null;
 
 function show() {
   const stored = current();
-  shown = stored?.copy.households.length ?? 0;
+  shown = stored?.copy.households.length ?? null;
+  // What was open and had the focus is so again, as another tab can change what is stored.
+  const focused = document.activeElement?.id;
+  const opened = new Set(Array.from(section.querySelectorAll('details[open]'), ({ id }) => id));
   section.hidden = !stored;
   section.replaceChildren();
   // The worker's address says whether tasks can be kept, as this page can't ask (CODE-20).
   const scriptURL = navigator.serviceWorker.controller?.scriptURL;
-  offer.hidden = Boolean(stored) || !scriptURL || !new URL(scriptURL).searchParams.has('tasks');
+  const offered = Boolean(scriptURL && new URL(scriptURL).searchParams.has('tasks'));
+  // What this device kept is over, which isn't the same as keeping nothing.
+  const keeps = read(copyKey) !== null;
+  offer.hidden = !offered || keeps;
+  old.hidden = !keeps || Boolean(stored);
+  const left = /** @type {StoredTicked | null} */ (read(tickedKey))?.ticked.length ?? 0;
+  waiting.hidden = left === 0 || Boolean(stored);
+  waiting.textContent = waitingWords.replace('{count}', String(left));
   if (!stored) return;
   const { copy, account } = stored;
   const ticked = new Set(tickedBy(account).map(({ occurrence }) => occurrence));
   section.lang = copy.language;
   section.append(element('h2', {}, copy.words.title));
+  if (copy.households.length === 0) return;
   const open = copy.households.some(({ tasks }) => tasks.some(({ done }) => !done));
   if (open) section.append(element('p', {}, copy.words.hint));
   for (const household of copy.households) {
@@ -156,17 +175,22 @@ function show() {
         ? element('ul', {}, ...household.tasks.map((task) => line(stored, household, task, ticked)))
         : element('p', {}, copy.words.none);
     // Each household apart, folded under its name, so that one doesn't show the other's (§2).
-    section.append(
-      household.name === null
-        ? list
-        : element('details', {}, element('summary', {}, household.name), list),
-    );
+    if (household.name === null) {
+      section.append(list);
+      continue;
+    }
+    const id = `household-${household.id}`;
+    const summary = element('summary', { id: `${id}-name` }, household.name);
+    const part = element('details', { id }, summary, list);
+    part.toggleAttribute('open', opened.has(id));
+    section.append(part);
   }
+  if (focused) document.getElementById(focused)?.focus();
 }
 
 show();
 // Another page signed out or ticked something, or this one was left open until a week was over.
 window.addEventListener('storage', show);
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && shown !== (current()?.copy.households.length ?? 0)) show();
+  if (!document.hidden && shown !== counted()) show();
 });

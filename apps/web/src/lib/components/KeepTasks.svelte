@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Button } from '#lib/components/ui/button/index.js';
   import { enhance } from '#lib/enhance.js';
+  import { useScripted } from '#lib/hooks/use-scripted.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
 
   interface Props {
@@ -15,6 +16,8 @@
   }
   // Whether this browser keeps the reader's own tasks, on the account page (ADR-0050 §1).
   let { on, shared, days, saved }: Props = $props();
+  // Only a browser that runs scripts can keep anything (ADR-0050 §4).
+  const page = useScripted();
 </script>
 
 <p role="status" class="empty:hidden">
@@ -25,6 +28,8 @@
 <p>{m['kept.how-long']({ count: days })}</p>
 {#if shared}
   <p>{m['kept.shared']()}</p>
+{:else if !page.scripted}
+  <noscript><p>{m['kept.no-script']()}</p></noscript>
 {:else}
   <form method="POST" action="?/keepTasks" use:enhance class="flex flex-col print:hidden">
     <input type="hidden" name="keep" value={on ? 'off' : 'on'} />

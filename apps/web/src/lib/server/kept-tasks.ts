@@ -2,19 +2,13 @@ import {
   keptTaskDays,
   keptTasks,
   sendTicked,
+  type KeptHousehold,
   type KeptTask,
   type Sent,
 } from '@householdr/application';
 import type { Session } from '@householdr/auth';
 import type { RequestEvent } from '@sveltejs/kit';
-import {
-  dayAndTime,
-  formattingLocale,
-  listOf,
-  momentsBetween,
-  nearDays,
-  weekDay,
-} from '#lib/intl.js';
+import { formattingLocale, listOf, momentsBetween, nearDays, timeOf, weekDay } from '#lib/intl.js';
 import { memberNames } from '#lib/member-names.js';
 import { m } from '#lib/paraglide/messages.js';
 import { getLocale } from '#lib/paraglide/runtime.js';
@@ -53,37 +47,49 @@ function whenIn(task: KeptTask, timeZone: string, locale: string) {
   return first === last ? weekDay(first, locale) : nearDays({ first, last }, locale);
 }
 
-/** What this browser keeps of `session`'s own tasks, in words, as the page that shows it has none. */
-async function copyFor(session: Session): Promise<KeptCopy> {
-  const context = await authContext();
-  const now = context.clock.now();
-  const locale = formattingLocale(getLocale(), session.culture);
-  const households = await keptTasks(context, session.accountId);
-  const timeZone = households[0]?.timeZone ?? 'UTC';
-  return {
-    lasts: Temporal.Duration.from({ hours: 24 * keptTaskDays }).total('milliseconds'),
+/** What a task that they did says, such as that a head has to approve it first (ADR-0006 §4). */
+const whenDone = (task: KeptTask, approval: boolean) =>
+  approval && task.waits ? m['plan.waits']() : m['kept.done']();
+
+/** What this browser keeps of someone's `households`, in words, as the page that shows it has none. */
+function copyOf(
+  households: KeptHousehold[],
+  now: Temporal.Instant,
+  locale: string,
+  approval: boolean,
+) {
+  const lasts = Temporal.Duration.from({ hours: 24 * keptTaskDays }).total('milliseconds');
+  const [first] = households;
+  const zoned = first && now.toZonedDateTimeISO(first.timeZone);
+  const copy: KeptCopy = {
+    lasts,
     language: getLocale(),
     words: {
-      title: m['kept.as-of']({ moment: dayAndTime(now.epochMilliseconds, timeZone, locale) }),
+      title: zoned
+        ? m['kept.as-of']({
+            day: weekDay(zoned.toPlainDate().toString(), locale),
+            time: timeOf(now.epochMilliseconds, first.timeZone, locale),
+          })
+        : m['kept.none'](),
       hint: m['kept.hint'](),
       none: m['kept.none'](),
-      done: m['kept.done'](),
       notSent: m['kept.not-sent'](),
       notKept: m['kept.not-kept'](),
     },
-    households: households.map(({ id, name, ends, tasks, timeZone: zone }) => ({
+    households: households.map(({ id, name, ends, tasks, timeZone }) => ({
       id,
       // Only where there is something to tell apart (§2).
       name: households.length > 1 ? name : null,
-      lasts: ends.since(now).total('milliseconds'),
+      lasts: ends?.since(now).total('milliseconds') ?? lasts,
       tasks: tasks.map((task) => ({
         id: task.occurrence,
         name: nameOf(task.task),
-        when: whenIn(task, zone, locale),
-        done: task.done,
+        when: whenIn(task, timeZone, locale),
+        done: task.done ? whenDone(task, approval) : null,
       })),
     })),
   };
+  return copy;
 }
 
 /** Why one wasn't marked done, in words (ADR-0050 §5). */
@@ -105,15 +111,30 @@ function whyNot({ task, result }: Sent) {
  * isn't what a device sends.
  */
 export async function exchange(here: Here, session: Session, ticked: unknown) {
-  const sent = await sendTicked(await authContext(), session.accountId, ticked);
+  const context = await authContext();
+  const sent = await sendTicked(context, session.accountId, ticked);
   if (!sent) return null;
-  const done = sent.flatMap(({ task, done: isDone }) => (task && isDone ? [nameOf(task)] : []));
-  const not = sent.filter((one) => !one.done);
+  const now = context.clock.now();
+  const households = await keptTasks(context, session.accountId);
+  const approval = here.locals.flags['child-approval'];
+  const waiting = new Set(
+    households.flatMap(({ tasks }) =>
+      tasks.filter(({ waits }) => approval && waits).map(({ occurrence }) => occurrence),
+    ),
+  );
+  const names = (waits: boolean) =>
+    sent.flatMap(({ occurrence, task, done }) =>
+      task && done && waiting.has(occurrence) === waits ? [nameOf(task)] : [],
+    );
+  const said = (list: string[]) => m['plan.sent']({ tasks: listOf(list, getLocale()) });
+  const [counts, waits] = [names(false), names(true)];
+  const locale = formattingLocale(getLocale(), session.culture);
   return {
     said: [
-      ...(done.length > 0 ? [m['plan.sent']({ tasks: listOf(done, getLocale()) })] : []),
-      ...new Set(not.map(whyNot)),
+      ...(counts.length > 0 ? [said(counts)] : []),
+      ...(waits.length > 0 ? [`${said(waits)} ${m['plan.waits']()}`] : []),
+      ...new Set(sent.filter(({ done }) => !done).map(whyNot)),
     ],
-    copy: keepsHere(here) ? await copyFor(session) : null,
+    copy: keepsHere(here) ? copyOf(households, now, locale, approval) : null,
   };
 }
