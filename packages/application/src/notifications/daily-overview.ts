@@ -16,7 +16,7 @@ import { householdDate, isOverviewTime, overviewOf, type OverviewLater } from '@
 import { and, eq, gt, gte, inArray, isNotNull, isNull, lte, or, sql } from 'drizzle-orm';
 import { eachHousehold } from '../households/each-household';
 import { onlyMemberOf } from '../households/household-of-one';
-import { overviewTimes, ownDaysIn } from '../plans/own-days';
+import { isSinceLastDone, overviewTimes, ownDaysIn } from '../plans/own-days';
 import { awayPeriodsOf, planningOf } from '../plans/planning';
 import type { Clock, Logger } from '../ports';
 import type { HouseholdsContext } from '../households/context';
@@ -59,6 +59,7 @@ async function counts(
       task: occurrences.taskId,
       timing: tasks.timing,
       onMiss: tasks.onMiss,
+      sinceLastDone: isSinceLastDone,
       date: scheduleDate,
       windowStart: assignments.windowStart,
       windowEnd: assignments.windowEnd,

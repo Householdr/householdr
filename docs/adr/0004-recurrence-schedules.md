@@ -231,6 +231,17 @@ time it was done, not on the first Monday of the month. These tasks use a second
 > occurrence, now done or missed, moves to the next day at home, as when it was done ahead of the day
 > it was due.
 
+> **Clarification (2026-12-30):** in the week it is due, such a task is shown **from the day it is
+> due**. Until then the plan has it under "Later this week" and says from which day it is due, and the daily
+> overview doesn't count it as one that can wait. From that day on it is for any day until the week ends.
+> Elsewhere it has the days from its due day on: in someone's calendar
+> ([ADR-0041](0041-your-own-tasks-in-your-calendar.md)), in their own tools
+> ([ADR-0025](0025-public-api-and-connected-apps.md)) and in the weekly e-mail. It can still be done ahead of
+> its day, which resets the clock as always.
+>
+> When several completions are taken back, the next one is the one **due first** among those open again,
+> in whatever order they are taken back.
+
 The task editor offers it next to the simple frequencies: *every N days/weeks/months, counted from
 when it was last done*. Template tasks without a natural date default to it.
 

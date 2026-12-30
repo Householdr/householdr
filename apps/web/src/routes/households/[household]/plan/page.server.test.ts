@@ -151,6 +151,7 @@ describe('a household’s plan page (ADR-0006 §2)', () => {
                 task: 'Vacuum',
                 date: '2026-10-14',
                 anyDay: true,
+                isDueLater: false,
                 forToday: false,
                 place: { in: 'later' },
                 over: false,
