@@ -86,10 +86,6 @@ const vacuum = {
   start: '2026-10-08',
   onMiss: 'roll over',
 };
-const asAdult = ({ householdId, member }: Membership) => ({
-  householdId,
-  member: { ...member, role: 'adult' },
-});
 
 describe('the page to add a task (ADR-0049 §1, ADR-0001 §1)', () => {
   it('shows a head the days a new task can start on, and what it can be part of', async () => {
