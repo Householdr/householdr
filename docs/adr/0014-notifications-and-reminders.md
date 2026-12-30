@@ -84,7 +84,7 @@ No SMS: it costs money per message and needs phone numbers, which we otherwise d
 
 > **Clarification (2026-12-30):** a **connection with an AI assistant**
 > ([ADR-0053](0053-connect-an-assistant-with-allow.md) §4) is told as an access key that was made is, with an
-> e-mail and a notice of its own, once the assistant has taken it up. The notice names the assistant; the
+> e-mail and a notice of its own, as soon as someone allows it. The notice names the assistant; the
 > e-mail says only that it is one.
 
 The Push and E-mail columns are the **defaults**. For every row marked *Yes*, each member chooses

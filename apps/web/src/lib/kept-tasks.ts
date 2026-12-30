@@ -198,8 +198,7 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('storage', ({ key, newValue }) => {
   if (key === null || (key === keptKeys.copy && newValue === null)) removed += 1;
 });
-const signsOut = ({ target }: Event) =>
-  (target as HTMLElement).matches('form[action$="?/signOut"]');
+const signsOut = ({ target }: Event) => (target as HTMLElement).matches('form[data-signs-out]');
 // The question comes before it is sent. An open plan asks about its own.
 window.addEventListener(
   'submit',

@@ -4,6 +4,7 @@
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FactorFields from '#lib/components/FactorFields.svelte';
   import PageHeader from '#lib/components/PageHeader.svelte';
+  import SignOutForm from '#lib/components/SignOutForm.svelte';
   import { Button, buttonClasses } from '#lib/components/ui/button/index.js';
   import { enhance } from '#lib/enhance.js';
   import { useFactor } from '#lib/hooks/use-factor.svelte.js';
@@ -89,9 +90,9 @@
         {/if}
       </div>
       {#if !asking.managed}
-        <form method="POST" action="?/other&{asking.fields}" use:enhance>
+        <SignOutForm action="?/other&{asking.fields}">
           <Button type="submit" variant="outline">{m['allow.other-account']()}</Button>
-        </form>
+        </SignOutForm>
       {/if}
     </div>
   {/if}
