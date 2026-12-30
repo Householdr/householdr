@@ -13,6 +13,7 @@
   import barbell from '#lib/icons/barbell.js';
   import bell from '#lib/icons/bell.js';
   import calendarCheck from '#lib/icons/calendar-check.js';
+  import chartBar from '#lib/icons/chart-bar.js';
   import chartPieSlice from '#lib/icons/chart-pie-slice.js';
   import checkCircle from '#lib/icons/check-circle.js';
   import clockCounterClockwise from '#lib/icons/clock-counter-clockwise.js';
@@ -405,6 +406,13 @@
           href={resolve('/households/[household]/comparisons', params)}
           text={m['comparisons.title']()}
           icon={barbell}
+        />
+      {/if}
+      {#if data.insights}
+        <Row
+          href={resolve('/households/[household]/insights', params)}
+          text={m['insights.title']()}
+          icon={chartBar}
         />
       {/if}
       <Row

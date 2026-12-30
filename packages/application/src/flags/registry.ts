@@ -112,6 +112,13 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
+  insights: {
+    kind: 'release',
+    description:
+      'The page with how much time the household’s work takes, and how much of it got done (ADR-0052 §1).',
+    owner: 'Jens',
+    expires: '2027-03-31',
+  },
 } as const satisfies Record<string, Flag>;
 
 export type FlagKey = keyof typeof flags;

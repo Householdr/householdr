@@ -19,6 +19,7 @@ export {
   type ActivityEntry,
   type SetBeforeStartNames,
 } from './households/activity';
+export { householdInsights } from './households/insights';
 export { answerComparison } from './burdens/answer-comparison';
 export { comparisonGame, type ComparedTask } from './burdens/comparison-game';
 export { feedbackAsked, giveFeedback } from './burdens/feedback';

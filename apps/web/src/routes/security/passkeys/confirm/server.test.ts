@@ -54,6 +54,7 @@ const on = {
   'access-keys': false,
   'choose-language': false,
   'task-list-import': false,
+  insights: false,
 };
 let next = 0;
 
