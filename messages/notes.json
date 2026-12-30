@@ -343,7 +343,7 @@
     "needsReview": ["nl"]
   },
   "security.remove-passkey-heading": {
-    "note": "Heading of the form that asks for a factor before a passkey is removed (ADR-0028 §3). {device} is its browser and system, as the list names it.",
+    "note": "Heading of the form that asks for a factor before a passkey is removed (ADR-0028 §3). {device} is its browser and system, as the list names it, with a capital, so it comes after a colon.",
     "needsReview": ["nl"]
   },
   "security.confirm-intro-member": {
@@ -2314,6 +2314,10 @@
     "note": "Explains “I can't today” (ADR-0005 §3): the fair portion shrinks by that time, so it's an absence, not a deficit (ADR-0002 §1); others see only the days (ADR-0018 §3). No reason is asked. Kind and plain, never guilt (UI-24).",
     "needsReview": ["nl"]
   },
+  "availability.cant-intro-for": {
+    "note": "availability.cant-intro for whoever says it for someone else, such as a parent for a child. {name} is that member.",
+    "needsReview": ["nl"]
+  },
   "availability.cant-last-day": {
     "note": "Label of the choice of the last day someone can't: today, or a later day of this plan week, each written as a weekday and date. Read together with the chosen day.",
     "needsReview": ["nl"]
@@ -2442,6 +2446,10 @@
     "note": "For a task counted from when it was last done, in place of its day: from which day of the week it is due, such as “Saturday”. It can be done until the week ends, and before that day too.",
     "needsReview": ["nl"]
   },
+  "plan.due-from-inside": {
+    "note": "plan.due-from inside a sentence or a label, such as plan.swap-task: “Mow the lawn (due from Saturday)”. Lower case.",
+    "needsReview": ["nl"]
+  },
   "plan.all-done": {
     "note": "Above the reader's own tasks once all of them are done, as a friendly word.",
     "needsReview": ["nl"]
@@ -2492,6 +2500,14 @@
   },
   "plan.any-day-next-week": {
     "note": "In next week's plan, instead of a day, for a task from an earlier week that can be done any day of that one.",
+    "needsReview": ["nl"]
+  },
+  "plan.any-day-this-week-inside": {
+    "note": "plan.any-day-this-week inside a sentence or a label, such as plan.swap-task: “Vacuum (any day this week)”. Lower case.",
+    "needsReview": ["nl"]
+  },
+  "plan.any-day-next-week-inside": {
+    "note": "plan.any-day-next-week inside a label, such as plan.move-label. Lower case.",
     "needsReview": ["nl"]
   },
   "plan.why": {
@@ -3198,6 +3214,10 @@
     "note": "As notifications.end-of-today, in the list once that day is over.",
     "needsReview": ["nl"]
   },
+  "notifications.end-of-the-day": {
+    "note": "{day} in the notifications.daily-overview messages that also say how many tasks are for that day, on the last day itself. They name the day already, so this doesn't again. It follows “by” (“uiterlijk”).",
+    "needsReview": ["nl"]
+  },
   "notifications.daily-overview-today": {
     "note": "The same, as a push, whose title is the household's name, and as a line of the morning e-mail. It can show on a lock screen, so it names no task.",
     "needsReview": ["nl"]
@@ -3335,7 +3355,7 @@
     "needsReview": ["nl"]
   },
   "notification-settings.channels": {
-    "note": "Heading of the group with a channel to choose for each kind of notification (ADR-0014 §3).",
+    "note": "Heading of the group with a channel to choose for each kind of notification (ADR-0014 §3). It speaks to no one, as a guardian sees it on a child's page too.",
     "needsReview": ["nl"]
   },
   "notification-settings.plan-published": {
@@ -3990,6 +4010,14 @@
     "note": "A task's set times in words. {from} and {to} are days such as “the day before”; {fromTime} and {toTime} are times as HH:MM.",
     "needsReview": ["nl"]
   },
+  "tasks.window-words-one-day": {
+    "note": "tasks.window-words when both days are the same: the day itself, the day before or the day after. {day} is that day, such as “the day itself”; {from} and {to} are times as HH:MM.",
+    "needsReview": ["nl"]
+  },
+  "tasks.window-words-days-off": {
+    "note": "The same for a day that is 2 or 3 days away, which starts with its number: “2 days before, from 17:00 to 18:00”.",
+    "needsReview": ["nl"]
+  },
   "tasks.invalid-when": {
     "note": "Problem: neither choice of when the task is done was sent.",
     "needsReview": ["nl"]
@@ -4584,6 +4612,10 @@
   },
   "plan.not-movable": {
     "note": "When a task can no longer be moved: it is done, or its plan week is over.",
+    "needsReview": ["nl"]
+  },
+  "plan.already-theirs": {
+    "note": "When a head gave a task to whoever has it already, as from a page that was open for a while. {task} is the task's name.",
     "needsReview": ["nl"]
   },
   "plan.move-check": {

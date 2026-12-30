@@ -101,13 +101,13 @@ describe('moveAssignment (ADR-0006 §2–§3)', () => {
     ]);
   });
 
-  it('changes nothing when moved to whoever has it (CODE-19)', async () => {
+  it('says so when moved to whoever has it, and changes nothing', async () => {
     const h = await drafted();
     const before = await vacuuming(h);
     const to = before.member === 'Robin' ? h.robin : h.alex;
     expect(
       await moveAssignment(h.head, { assignment: before.id, version: before.version, member: to }),
-    ).toEqual({ ok: true });
+    ).toEqual({ ok: false, error: 'already-theirs' });
     expect(await vacuuming(h)).toEqual(before);
   });
 
