@@ -7,8 +7,8 @@ export const changesChannel = 'household_changes';
 
 /**
  * What changed in a household, for its open pages to load again (ADR-0019 §1, clarification): a
- * task done or undone, the published plan, a draft, which only heads hear of, or the household's
- * settings.
+ * task done, approved or undone, the published plan, a draft, which only heads hear of, or the
+ * household's settings.
  */
 export type ChangeType = (typeof changeTypes)[number];
 const changeTypes = ['completion', 'plan', 'draft', 'household'] as const;

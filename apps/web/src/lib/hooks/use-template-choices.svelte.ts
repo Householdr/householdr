@@ -5,7 +5,7 @@ import { flushSync, onMount } from 'svelte';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { listOf } from '#lib/intl.js';
 import { m } from '#lib/paraglide/messages.js';
-import { foundId, matches, searchId } from '#lib/search.js';
+import { foundId, searchFor, searchId } from '#lib/search.js';
 import { templateName } from '#lib/template-names.js';
 
 /** Why adding from the catalogue didn't go through, from the form action's error code. */
@@ -89,10 +89,11 @@ export function useTemplateChoices<G extends Group>(
   });
   const first = $derived(listed[0]?.templates[0]?.key);
   const all = $derived(listed.flatMap(({ templates }) => templates.map(({ key }) => key)));
+  const isFound = $derived(searchFor(search));
   const shown = $derived(
     listed.flatMap((group) =>
       group.templates
-        .filter((t) => matches(search, [t.name, t.description, group.name]))
+        .filter((t) => isFound([t.name, t.description, group.name]))
         .map(({ key }) => key),
     ),
   );
