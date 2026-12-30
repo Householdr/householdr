@@ -143,6 +143,29 @@ describe('nextTime', () => {
     expect(next.closes).toEqual([]);
   });
 
+  it('is the one due first of those taken back, also when none of them is due now', () => {
+    // Every 3 days, last done on Wednesday: Thursday's and Sunday's, done after that, are open again.
+    const next = nextTime({
+      recurrence: everyDays(3, '2026-10-14', ['2026-10-12', '2026-10-17']),
+      away: [],
+      open: open('2026-10-15', '2026-10-18'),
+      plans: [plan(week1, '2026-10-12', '2026-10-15', '2026-10-17', '2026-10-18')],
+      takenBack: '2026-10-18',
+    });
+    expect(shown(next)).toEqual({ date: '2026-10-15', enters: [], leaves: ['2026-10-18'] });
+  });
+
+  it('is the first day again when it was done before that and is taken back', () => {
+    const next = nextTime({
+      recurrence: { ...everyDays(1), start: date('2026-10-15') },
+      away: [],
+      open: open('2026-10-13', '2026-10-15'),
+      plans: [plan(week1, '2026-10-13', '2026-10-15')],
+      takenBack: '2026-10-15',
+    });
+    expect(shown(next)).toEqual({ date: '2026-10-15', enters: [], leaves: ['2026-10-13'] });
+  });
+
   it('keeps the one taken back, whatever its interval is by now', () => {
     const next = nextTime({
       recurrence: everyDays(30, '2026-10-10'),

@@ -112,6 +112,29 @@ describe('nextTime, whatever is marked done and taken back', () => {
     );
   });
 
+  it('is the same in whatever order two of those done are taken back', async () => {
+    await fc.assert(
+      fc.property(chores, ({ order: [one = 0, other = 0], ...input }) => {
+        const steps = input.steps.map((step) => ({ ...step, back: false }));
+        const [first, second] = [after({ ...input, steps }), after({ ...input, steps })];
+        const done = first.dates('done');
+        const a = pick(done, one);
+        const b = pick(
+          done.filter((date) => date !== a),
+          other,
+        );
+        fc.pre(a !== undefined && b !== undefined);
+        if (a === undefined || b === undefined) return;
+        first.takeBack(a);
+        first.takeBack(b);
+        second.takeBack(b);
+        second.takeBack(a);
+        expect(second.next).toEqual(first.next);
+      }),
+      { numRuns: 1000 },
+    );
+  });
+
   it('is as before once all of it is taken back, in any order', async () => {
     await fc.assert(
       fc.property(chores, ({ order, ...input }) => {
