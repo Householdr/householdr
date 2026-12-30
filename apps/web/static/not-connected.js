@@ -142,6 +142,8 @@ async function speak(language) {
   const kept = await caches.match(`/not-connected.${language}.html`);
   if (!kept) return;
   const page = new DOMParser().parseFromString(await kept.text(), 'text/html');
+  // Of another release, it may not have what is filled in below.
+  if (!page.querySelector('main #tasks')) return;
   document.documentElement.lang = language;
   document.title = page.title;
   document.querySelector('main')?.replaceWith(...page.querySelectorAll('main'));
