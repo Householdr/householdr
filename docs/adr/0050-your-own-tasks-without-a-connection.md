@@ -45,6 +45,7 @@ short time.
 **Your own tasks** in this week's published plan, in every household you belong to:
 
 - the task's name, when it can be done, and whether it is still open or done by you;
+- the order of the tasks on each day the copy can be shown on;
 - the household's name, if you belong to more than one, and its time zone;
 - the ids that are needed to mark a task done;
 - when the copy was made, and until when it is shown;
