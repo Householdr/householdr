@@ -58,7 +58,8 @@ So most people will type or copy a list, and a reader for each app would help fe
   the minutes, the area. Each has a few usual words, such as "task", "chore", "taak" or "klus". They
   are the same in every language of the app.
 - Without a header, the first column is the name. Another column counts as how often or as minutes when
-  everything in it can be read so.
+  everything in it can be read so. One with only amounts of 6 hours or more doesn't count as minutes: "19u"
+  is then a time of day.
 - A line with more in it than the header has columns can't be added until it is put right in the list,
   such as "Windows,1,5 uur" under "task,time": what it says has moved to another column.
 - Columns we don't use are left out, and the page says which. That includes any after the first 50. One can be who does it: the app divides
