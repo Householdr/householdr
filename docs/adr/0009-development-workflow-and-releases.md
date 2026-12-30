@@ -209,7 +209,8 @@ building again:
 
 > **Clarification (2026-12-30):** the unit, database and API tests moved from Verify to a job of their
 > own, `🧪 Test: Unit`, that runs beside it. Together they had taken 12 of the 15 minutes. Verify keeps
-> every other check, and a release's container images wait for both.
+> every other check, and a release's container images wait for both. With the parts of §4, a pull
+> request has ten jobs at once.
 
 ### 6. Releases with release-please
 

@@ -188,6 +188,11 @@ jobs:
       - name: '🗃️ Artifact: Restore'
         uses: ./.github/actions/restore-build
 
+      # The test build left its messages compiled with the pseudo-locale; the unit tests are about the
+      # languages people get.
+      - name: '🛠️ Bundle: Messages'
+        run: pnpm --filter @householdr/web prepare
+
       - name: '🧪 Test: Unit'
         id: unit
         env:
