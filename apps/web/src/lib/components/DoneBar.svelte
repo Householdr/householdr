@@ -21,14 +21,14 @@
     width="100%"
     height="100%"
     rx="5"
-    class="fill-border stroke-2 contrast-more:fill-card contrast-more:stroke-input forced-colors:fill-[Canvas] forced-colors:stroke-[CanvasText]"
+    class="fill-border stroke-2 [rx:--spacing(1.25)] contrast-more:fill-card contrast-more:stroke-input forced-colors:fill-[Canvas] forced-colors:stroke-[CanvasText]"
   />
   {#if done > 0}
     <rect
       width="{part}%"
       height="100%"
       rx="5"
-      class="fill-ring stroke-card stroke-6 [paint-order:stroke] forced-colors:fill-[CanvasText] forced-colors:stroke-[Canvas]"
+      class="fill-ring stroke-card stroke-6 [paint-order:stroke] [rx:--spacing(1.25)] forced-colors:fill-[CanvasText] forced-colors:stroke-[Canvas]"
     />
   {/if}
 </svg>

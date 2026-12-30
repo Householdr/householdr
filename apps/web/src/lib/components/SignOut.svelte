@@ -33,6 +33,9 @@
   </form>
   {#if signingOut.unreached}
     <!-- The menu may be higher than a small window, with this at its end. -->
-    <p role="alert" {@attach inView}>{m['security.sign-out-unreached']()}</p>
+    <p role="alert" {@attach inView}>
+      {m['security.sign-out-unreached']()}
+      {signingOut.tasksGone ? m['kept.gone-here']() : ''}
+    </p>
   {/if}
 </div>

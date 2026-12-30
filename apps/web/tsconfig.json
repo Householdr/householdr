@@ -4,8 +4,11 @@
     "src",
     "src/routes/.well-known/**/*.ts",
     "e2e",
+    "static/*.js",
     "vite.config.ts",
     "playwright.config.ts",
+    "per-language.ts",
+    "per-language.test.ts",
     "pseudo-locale.ts",
     "pseudo-locale.test.ts"
   ],

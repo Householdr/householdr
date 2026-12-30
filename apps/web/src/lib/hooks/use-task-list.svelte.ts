@@ -1,6 +1,7 @@
 import type { Repeat } from '@householdr/application';
 import type { Dueness, Interval } from '@householdr/domain';
 import { resolve } from '$app/paths';
+import downloadSimple from '#lib/icons/download-simple.js';
 import listChecks from '#lib/icons/list-checks.js';
 import notePencil from '#lib/icons/note-pencil.js';
 import pushPin from '#lib/icons/push-pin.js';
@@ -39,6 +40,8 @@ interface TaskListData {
   areas: { id: string; name: string }[];
   mayChangeTasks: boolean;
   mayAddOneOffs: boolean;
+  /** Whether they may bring in a list (ADR-0051 §1). */
+  offersList: boolean;
   locale: string;
   /** What to find, once a search was sent: the address has it. */
   search?: string | undefined;
@@ -105,7 +108,7 @@ export function useTaskList(data: () => TaskListData, household: () => string) {
   );
 
   const choices = $derived.by(() => {
-    const { mayChangeTasks, mayAddOneOffs } = data();
+    const { mayChangeTasks, mayAddOneOffs, offersList } = data();
     const params = { household: household() };
     const oneOff = {
       href: resolve('/households/[household]/tasks/one-off/new', params),
@@ -129,6 +132,15 @@ export function useTaskList(data: () => TaskListData, household: () => string) {
           ]
         : []),
       ...(mayAddOneOffs ? [oneOff] : []),
+      ...(offersList
+        ? [
+            {
+              href: resolve('/households/[household]/tasks/from-list', params),
+              text: m['task-list.title'](),
+              icon: downloadSimple,
+            },
+          ]
+        : []),
     ];
   });
 

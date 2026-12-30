@@ -135,6 +135,33 @@ test('the menu closes on the next page and when someone presses elsewhere', asyn
   await expect(page).toHaveURL(`/households/${id}`);
 });
 
+test('a menu opened before the page’s scripts run stays open once they do', async ({
+  page,
+  context,
+  baseURL,
+  accounts,
+  account,
+}) => {
+  await forceFlags(context, baseURL, flags);
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await signIn(page, account, `/households/${id}`);
+  const scripts = Promise.withResolvers<undefined>();
+  await page.route(/\/_app\/immutable\/en\/entry\/start\./, async (route) => {
+    await scripts.promise;
+    await route.continue();
+  });
+  const root = page.locator('html');
+  const opened = page.goto('/security');
+  await expect(page).toHaveURL('/security');
+  const bar = await openBarMenu(page);
+  await expect(root).not.toHaveAttribute('data-hydrated');
+  scripts.resolve(undefined);
+  await opened;
+  await bar.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await expect(page).toHaveURL('/sign-in');
+});
+
 test('comes and goes with the pages, without loading them anew', async ({
   page,
   context,

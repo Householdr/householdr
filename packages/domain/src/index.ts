@@ -144,6 +144,7 @@ export {
 export {
   isOverviewTime,
   overviewOf,
+  byPlace,
   placeOn,
   type DayPlace,
   type OverviewLater,
@@ -307,6 +308,16 @@ export {
   taskDuration,
   taskInterval,
 } from './tasks/task';
+export {
+  readTaskList,
+  repeatFrom,
+  repeatValue,
+  taskList,
+  type Listed,
+  type ListedRepeat,
+  type ListedTask,
+  type TaskList,
+} from './tasks/task-list';
 export {
   appliesToHome,
   isTemplateKey,

@@ -3,8 +3,8 @@ import type { Attachment } from 'svelte/attachments';
 
 /** A form that wasn't sent, as there is no connection. */
 export interface Stopped {
-  /** What sent it: what has the focus in it, or else the button that was pressed. */
-  by: Element;
+  /** What sent it: what has the focus in it, or else the button that was pressed. Null for neither. */
+  by: Element | null;
 }
 
 /**
@@ -15,9 +15,19 @@ export function showStopped({ by }: Stopped): Attachment<HTMLElement> {
   return (said) => {
     const bar = said.parentElement;
     const inView = bar !== null && getComputedStyle(bar).position === 'sticky';
-    (inView ? by : said).scrollIntoView({ block: 'nearest' });
+    (inView ? by : said)?.scrollIntoView({ block: 'nearest' });
   };
 }
+
+/**
+ * Brings what became of tasks ticked without a connection in view, or clears it of the focus (UI-7). It
+ * comes by itself, so it never goes back to a focus that was scrolled away from (UI-12).
+ */
+export const showSaid = (said: HTMLElement) => {
+  const { top = 0, bottom = 0 } = document.activeElement?.getBoundingClientRect() ?? {};
+  const seen = bottom > 0 && top < window.innerHeight;
+  showStopped({ by: seen ? document.activeElement : null })(said);
+};
 
 /**
  * Stops every POST form from being sent without a connection, which would take its page away with

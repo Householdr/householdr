@@ -175,10 +175,13 @@ describe('householdInsights (ADR-0052)', () => {
     if (!done.ok) throw new Error(`Not done: ${done.error}`);
     until(h, '2026-10-19');
     expect((await insights(h)).weeks).toEqual([['2026-10-12', 5, 0]]);
+    // The page says that it still waits.
+    expect(await householdInsights(child)).toMatchObject({ waits: true });
     const [completion] = await h.inIt((tx) => tx.select().from(completions));
     const approved = await approveCompletion(h.head, { completion: completion?.id });
     expect(approved).toEqual({ ok: true });
     expect((await insights(h)).weeks).toEqual([['2026-10-12', 5, 5]]);
+    expect(await householdInsights(child)).toMatchObject({ waits: false });
   });
 
   it('leaves out drafts, and what was given to nobody', async () => {

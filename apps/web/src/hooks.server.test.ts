@@ -28,6 +28,7 @@ import {
   keepReferrer,
   localise,
 } from './hooks.server';
+import { cookieName } from './lib/paraglide/runtime.js';
 import * as currentFlags from './lib/server/current-flags';
 import { securityHeaders } from './security';
 
@@ -43,7 +44,7 @@ beforeAll(async () => {
 afterAll(() => test.close());
 
 const page =
-  '<html lang="%paraglide.lang%" data-theme="%householdr.theme%"><meta media="%householdr.light%"><meta media="%householdr.dark%"></html>';
+  '<html lang="%paraglide.lang%" data-theme="%householdr.theme%"><meta media="%householdr.light%"><meta media="%householdr.dark%"><script>import("/_app/immutable/entry/start.js")</script></html>';
 
 /**
  * Runs `work` with the clock far on, given that day in UTC: later than today, the day the database
@@ -184,6 +185,21 @@ describe('the language of a page (ADR-0016 §1)', () => {
     expect(await languageOf({}, chosen('fr'))).toBe('nl');
   });
 
+  it('is the only one in the scripts the page asks for (ADR-0054 §2)', async () => {
+    const locals = { flags: { 'choose-language': true }, session: null };
+    const scripts = async (cookies = {}) => {
+      const html = await (await respond(localise, dutch, locals, cookies)).text();
+      return /import\("([^"]*)"\)/.exec(html)?.[1];
+    };
+    expect(await scripts()).toBe('/_app/immutable/nl/entry/start.js');
+    // Never what else a cookie says: only a language the app has names a folder.
+    for (const code of ['../nl', 'xx', '"><b>']) {
+      expect(await scripts({ ...chosen(code), [cookieName]: code })).toBe(
+        '/_app/immutable/nl/entry/start.js',
+      );
+    }
+  });
+
   it('is the account’s once signed in, whatever the browser says (§2)', async () => {
     expect(await languageOf(signedIn('en-BE'), chosen('nl'))).toBe('en');
     expect(await languageOf(signedIn('nl-NL'), chosen('en'), {})).toBe('nl');
@@ -278,9 +294,11 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       'children-accounts': false,
       'child-approval': false,
       'live-updates': true,
+      'offline-tasks': false,
       'calendar-address': false,
       'access-keys': false,
       'choose-language': false,
+      'task-list-import': false,
       insights: false,
       'operator-figures': false,
       'push-notifications': true,
@@ -313,9 +331,11 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       'children-accounts': false,
       'child-approval': false,
       'live-updates': true,
+      'offline-tasks': false,
       'calendar-address': false,
       'access-keys': false,
       'choose-language': false,
+      'task-list-import': false,
       insights: false,
       'operator-figures': false,
       'push-notifications': true,
@@ -352,6 +372,7 @@ describe('who a request is signed in as (ADR-0010 §6)', () => {
       culture: 'en-BE',
       managed: false,
       approved: false,
+      keepsTasks: false,
     });
   });
 

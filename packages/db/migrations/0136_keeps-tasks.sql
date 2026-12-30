@@ -1,0 +1,1 @@
+ALTER TABLE "auth"."sessions" ADD COLUMN "keeps_tasks" boolean DEFAULT false NOT NULL;

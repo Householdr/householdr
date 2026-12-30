@@ -5,6 +5,7 @@ import {
   expect,
   expectAccessible,
   forceFlags,
+  openBarMenu,
   signInWithForm,
   signOut,
   test,
@@ -70,6 +71,62 @@ test('adds a passkey, named after the device, and e-mails the member', async ({
   await expect(passkeys).toContainText('Added in the last 24 hours');
   await expectAccessible(page, 'passkey added');
   await mailTo(account.email, 'A passkey was added to your Householdr account');
+});
+
+test('whoever opens the menu while the passkey is added keeps it open (UI-7)', async ({
+  page,
+  context,
+  baseURL,
+  account,
+}) => {
+  await forceFlags(context, baseURL, flags);
+  await withAuthenticator(page);
+  await signInWithForm(page, account);
+  const section = page.getByRole('region', { name: 'Passkeys' });
+  await section.getByRole('button', { name: 'Add a passkey' }).click();
+  const confirming = section.getByRole('form', { name: 'Add a passkey' });
+  await confirming.getByLabel('Your current password').fill(account.password);
+  await confirming.getByRole('button', { name: 'Continue' }).click();
+  const answer = Promise.withResolvers<undefined>();
+  await page.route('**/security/passkeys', async (route) => {
+    await answer.promise;
+    await route.continue();
+  });
+  await section.getByRole('button', { name: 'Add the passkey' }).click();
+  const bar = await openBarMenu(page);
+  answer.resolve(undefined);
+  const passkeys = section.getByRole('list', { name: 'Passkeys' }).getByRole('listitem');
+  await expect(passkeys).toHaveCount(1);
+  await expect(bar.locator('summary')).toBeFocused();
+  await bar.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await expect(page).toHaveURL('/sign-in');
+});
+
+test('where a press leaves the focus in another field, what it asks still gets it (UI-7)', async ({
+  page,
+  context,
+  baseURL,
+  account,
+}) => {
+  await forceFlags(context, baseURL, flags);
+  await withAuthenticator(page);
+  await signInWithForm(page, account);
+  // Some browsers don't give a button the focus when it is pressed.
+  await page.evaluate(() => {
+    document.addEventListener('mousedown', (event) => {
+      event.preventDefault();
+    });
+  });
+  const before = page.getByLabel('New password');
+  await before.focus();
+  const section = page.getByRole('region', { name: 'Passkeys' });
+  const button = section.getByRole('button', { name: 'Add a passkey' });
+  await button.hover();
+  await page.mouse.down();
+  await expect(before).toBeFocused();
+  await page.mouse.up();
+  const confirming = section.getByRole('form', { name: 'Add a passkey' });
+  await expect(confirming.getByRole('heading')).toBeFocused();
 });
 
 test('asks for a factor again once a passkey was refused, as its confirmation is used up', async ({
@@ -158,7 +215,7 @@ test('says when a passkey doesn’t sign in, and keeps the password', async ({
     .getByRole('list', { name: 'Passkeys' })
     .getByRole('button', { name: 'Remove' })
     .click();
-  const removing = page.getByRole('form', { name: /^Remove the passkey on / });
+  const removing = page.getByRole('form', { name: /^Remove the passkey: / });
   await expect(removing.getByRole('heading')).toBeFocused();
   await expectAccessible(page, 'a factor to remove a passkey');
   await removing.getByRole('button', { name: 'Use a passkey instead' }).click();
@@ -250,7 +307,7 @@ for (const javaScriptEnabled of [true, false]) {
       await remove.click();
       // It asks for a factor first, for that passkey (ADR-0028 §3).
       const removing = section.getByRole('form', {
-        name: 'Remove the passkey on Firefox on Linux',
+        name: 'Remove the passkey: Firefox on Linux',
       });
       if (javaScriptEnabled) await expect(removing.getByRole('heading')).toBeFocused();
       // The password needs a recovery code, as the account has a passkey (ADR-0037 §1).
@@ -290,7 +347,7 @@ for (const javaScriptEnabled of [true, false]) {
       const askToRemove = async (on: Page, code = '') => {
         const section = on.getByRole('region', { name: 'Passkeys' });
         await section.getByRole('listitem').getByRole('button', { name: 'Remove' }).click();
-        const removing = section.getByRole('form', { name: /^Remove the passkey on / });
+        const removing = section.getByRole('form', { name: /^Remove the passkey: / });
         await removing.getByLabel('Your current password').fill(account.password);
         await removing.getByLabel('One of your recovery codes').fill(code);
         return { section, confirm: removing.getByRole('button', { name: 'Remove' }) };
@@ -323,7 +380,7 @@ for (const javaScriptEnabled of [true, false]) {
       await elsewhere.goto('/security');
       const there = elsewhere.getByRole('region', { name: 'Passkeys' });
       await there.getByRole('listitem').getByRole('button', { name: 'Remove' }).click();
-      const removing = there.getByRole('form', { name: /^Remove the passkey on / });
+      const removing = there.getByRole('form', { name: /^Remove the passkey: / });
       const [code = ''] = await accounts.giveRecoveryCodes(account.email);
       await removing.getByLabel('Your current password').fill(account.password);
       await removing.getByLabel('One of your recovery codes').fill(code);
@@ -353,7 +410,7 @@ for (const javaScriptEnabled of [true, false]) {
       const passkeys = section.getByRole('list', { name: 'Passkeys' }).getByRole('listitem');
       await expect(passkeys).toHaveCount(1);
       await passkeys.getByRole('button', { name: 'Remove' }).click();
-      const removing = section.getByRole('form', { name: /^Remove the passkey on / });
+      const removing = section.getByRole('form', { name: /^Remove the passkey: / });
       const [code = ''] = await accounts.giveRecoveryCodes(account.email);
       await removing.getByLabel('Your current password').fill(account.password);
       await removing.getByLabel('One of your recovery codes').fill(code);

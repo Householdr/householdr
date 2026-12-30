@@ -503,7 +503,6 @@
                 type="radio"
                 name="member"
                 value={choice.id}
-                checked={choice.checked}
                 required
                 class="size-5 shrink-0 accent-primary"
               />

@@ -27,9 +27,9 @@ describe('overviewSaid (ADR-0046)', () => {
     const last = { ...more, said: 'today' as const };
     expect(said(0, last)).toBe('Your daily overview: 3 tasks to do by the end of today.');
     expect(said(0, last, false)).toBe('Your daily overview: 3 tasks to do by the end of that day.');
-    expect(said(2, last)).toBe('Your daily overview: 2 for today, 3 to do by the end of today.');
+    expect(said(2, last)).toBe('Your daily overview: 2 for today, 3 to do by the end of the day.');
     expect(said(2, last, false)).toBe(
-      'Your daily overview: 2 for that day, 3 to do by the end of that day.',
+      'Your daily overview: 2 for that day, 3 to do by the end of the day.',
     );
   });
 

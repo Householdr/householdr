@@ -160,6 +160,7 @@ describe('turning two-factor on (ADR-0010 §2)', () => {
       culture: 'en-BE',
       managed: false,
       approved: false,
+      keepsTasks: false,
     };
     expect(await accountTwoFactor(context, session)).toBeNull();
     expect(await startTwoFactor(context, session)).toEqual({ ok: false, error: 'unavailable' });

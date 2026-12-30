@@ -179,6 +179,8 @@ export function createAuth({ db, baseUrl, secret, totpKeys, clearExpired = true 
         system: { type: 'string', required: false, input: false },
         // Whether another device approved it (ADR-0010 §4).
         approved: { type: 'boolean', required: false, input: false },
+        // Whether its browser keeps the person's own tasks (ADR-0050 §1).
+        keepsTasks: { type: 'boolean', required: false, input: false },
       },
     },
     advanced: {

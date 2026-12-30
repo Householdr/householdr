@@ -22,6 +22,7 @@ export const load = (async ({ locals }) => {
       done,
     })),
     sinceJoined: result.sinceJoined,
+    waits: result.waits,
     areas: result.areas.map(({ area, minutes }) => ({
       id: area?.id ?? 'none',
       name: area && areaNameText(area),

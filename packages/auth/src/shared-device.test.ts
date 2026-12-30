@@ -4,7 +4,7 @@ import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Cookie } from './cookies';
 import { approvedByGuardian, confirmAddingPasskey, passkeyOptions } from './passkeys';
-import { sessionCookie, type Session } from './sessions';
+import { keepTasksHere, sessionCookie, type Session } from './sessions';
 import {
   changeChild,
   childUsing,
@@ -79,7 +79,8 @@ class Tablet {
     const result = await changeChild(context, this, { child: next?.id });
     if (result.ok && next) {
       this.take(result.cookies);
-      this.session = { ...next, culture: 'en-BE', managed: true, approved: true };
+      const account = { culture: 'en-BE', managed: true, approved: true };
+      this.session = { ...next, ...account, keepsTasks: false };
     }
     return result.ok ? 'changed' : result.error;
   }
@@ -161,6 +162,26 @@ describe('makeWay (ADR-0010 §6, §7, clarifications)', () => {
       .from(pushSubscriptions)
       .where(eq(pushSubscriptions.endpoint, endpoint));
     expect(kept).toEqual([{ session: again.id }]);
+  });
+
+  it('goes on keeping tasks for who signs in again, and not for anyone else (ADR-0050 §1)', async () => {
+    const tablet = new Tablet();
+    const [mia, kim] = [await child('Mia'), await child('Kim')];
+    const keeps = async ({ id }: { id: string }) => {
+      const [row] = await context.db
+        .select({ keeps: sessions.keepsTasks })
+        .from(sessions)
+        .where(eq(sessions.id, id));
+      return row?.keeps;
+    };
+    const first = await tablet.start(await signIn(mia));
+    expect(await keeps(first)).toBe(false);
+    await keepTasksHere(context, first, true);
+    const kims = await tablet.start(await signIn(kim));
+    const again = await tablet.start(await signIn(mia));
+    expect([await keeps(kims), await keeps(again)]).toEqual([false, true]);
+    await keepTasksHere(context, again, false);
+    expect(await keeps(await tablet.start(await signIn(mia)))).toBe(false);
   });
 
   it('ends the session of who rested longest once it is full, and never refuses a sign-in', async () => {

@@ -1,5 +1,5 @@
 {
-  "id": "a4d2fe30-8a46-470d-9a97-dc66683b2e7e",
+  "id": "a1ac1835-b27d-45df-8360-55d07b7c4e08",
   "prevId": "756a5dce-215b-4d89-96c5-1cb8d7189bc2",
   "version": "7",
   "dialect": "postgresql",
@@ -277,7 +277,7 @@
       "checkConstraints": {
         "activity_log_action": {
           "name": "activity_log_action",
-          "value": "\"activity_log\".\"action\" in ('household.name', 'household.timeZone', 'household.language',\n        'household.country', 'household.planTimes', 'household.rebalance',\n        'household.weekStart', 'household.helpImprove', 'household.started', 'completion.logged', 'completion.undone',\n        'completion.picked-up', 'share.changed', 'temporary-share.added',\n        'temporary-share.removed', 'absence.added', 'absence.removed', 'unavailable.reported',\n        'unavailable.ended', 'away.added', 'away.removed', 'member.removed', 'one-off.added',\n        'one-off.removed', 'assignment.given', 'assignment.taken', 'swap.proposed',\n        'swap.answered', 'swap.withdrawn', 'profile.corrected', 'member.promoted',\n        'profile.deleted', 'account.unlinked', 'member.succeeded', 'balance.corrected',\n        'deletion.started', 'deletion.confirmed', 'deletion.cancelled',\n        'deletion.restored', 'approval.changed', 'pattern.changed', 'limits.changed')"
+          "value": "\"activity_log\".\"action\" in ('household.name', 'household.timeZone', 'household.language',\n        'household.country', 'household.planTimes', 'household.rebalance',\n        'household.weekStart', 'household.started', 'completion.logged', 'completion.undone',\n        'completion.picked-up', 'share.changed', 'temporary-share.added',\n        'temporary-share.removed', 'absence.added', 'absence.removed', 'unavailable.reported',\n        'unavailable.ended', 'away.added', 'away.removed', 'member.removed', 'one-off.added',\n        'one-off.removed', 'assignment.given', 'assignment.taken', 'swap.proposed',\n        'swap.answered', 'swap.withdrawn', 'profile.corrected', 'member.promoted',\n        'profile.deleted', 'account.unlinked', 'member.succeeded', 'balance.corrected',\n        'deletion.started', 'deletion.confirmed', 'deletion.cancelled',\n        'deletion.restored', 'approval.changed', 'pattern.changed', 'limits.changed')"
         },
         "activity_log_task_name": {
           "name": "activity_log_task_name",
@@ -1711,26 +1711,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'normal'"
-        },
-        "helps_improve": {
-          "name": "helps_improve",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
-        },
-        "left_out_of_figures": {
-          "name": "left_out_of_figures",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "figures_from": {
-          "name": "figures_from",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
         },
         "version": {
           "name": "version",
@@ -6556,6 +6536,13 @@
         },
         "tapped": {
           "name": "tapped",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "keeps_tasks": {
+          "name": "keeps_tasks",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,

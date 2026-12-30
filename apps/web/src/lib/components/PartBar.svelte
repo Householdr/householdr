@@ -12,6 +12,6 @@
     width="{(100 * value) / full}%"
     height="100%"
     rx="5"
-    class="fill-planned forced-colors:fill-[CanvasText]"
+    class="fill-planned [rx:--spacing(1.25)] forced-colors:fill-[CanvasText]"
   />
 </svg>
