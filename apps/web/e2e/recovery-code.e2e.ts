@@ -98,6 +98,12 @@ test('a code gets someone back in, who adds a new passkey', async ({
   await old.close();
   await page.getByRole('button', { name: 'Sign in with a passkey' }).click();
   await expect(page).toHaveURL('/security');
+  // Both were added today, in the same browser: the new one is told from the lost device's.
+  const passkeys = page.getByRole('list', { name: 'Passkeys' }).getByRole('listitem');
+  await expect(passkeys).toHaveCount(2);
+  await expect(passkeys.first()).toContainText('The newest of your passkeys');
+  await expect(passkeys.last()).not.toContainText('newest');
+  await expectAccessible(page, 'two passkeys');
 });
 
 test('what is risky waits 7 days, and a link from an e-mail undoes it (ADR-0030 §2)', async ({

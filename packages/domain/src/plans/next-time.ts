@@ -34,7 +34,8 @@ export interface NextTime {
  * those after it, as it is when these are drafted: until it is done, it is carried over. The one
  * that was next until now gives way to it. An occurrence taken back is the next one itself, unless
  * the task was done again since, on its day or later: then the next stays as it is, and the one taken
- * back can be done until its week is over (ADR-0006 §2, clarification).
+ * back can be done until its week is over (ADR-0006 §2, clarification). Of several taken back, it is
+ * the one due first, which stays when one from before it is taken back after it.
  */
 export function nextTime({ recurrence, away, open, plans, takenBack }: NextTimeInput): NextTime {
   const { lastDone } = recurrence;
@@ -42,7 +43,16 @@ export function nextTime({ recurrence, away, open, plans, takenBack }: NextTimeI
   const isLater = ({ date }: { date: Temporal.PlainDate }) =>
     !lastDone || Temporal.PlainDate.compare(date, lastDone) > 0;
   const later = open.filter(isLater);
-  const date = later.find(({ id }) => id === takenBack)?.date ?? nextDate(recurrence, away);
+  const due = nextDate(recurrence, away);
+  const [first] = later.map((o) => o.date).toSorted((a, b) => Temporal.PlainDate.compare(a, b));
+  const isNext = later.some(({ id }) => id === takenBack);
+  // Done before its first day, that day is the next again, not the one that brought.
+  const isFirstDay = !lastDone && later.some((o) => o.date.equals(due));
+  const isFirstOpen =
+    takenBack !== undefined &&
+    first !== undefined &&
+    (isNext ? !isFirstDay : Temporal.PlainDate.compare(first, due) < 0);
+  const date = isFirstOpen ? first : due;
   return {
     date,
     enters: plans

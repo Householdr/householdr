@@ -3,17 +3,19 @@ import {
   inHousehold,
   occurrences,
   plans,
+  scheduleDate,
   tasks,
   unavailabilities,
   type Transaction,
 } from '@householdr/db';
-import { can, suddenUnavailability } from '@householdr/domain';
-import { and, asc, eq, gt, lt } from 'drizzle-orm';
+import { can, placeOn, suddenUnavailability } from '@householdr/domain';
+import { and, asc, eq, gt } from 'drizzle-orm';
 import * as v from 'valibot';
 import { holdHousehold } from '../households/actor';
 import { thisPlanWeek } from '../completions/completion-week';
 import { changeLog } from '../households/change-log';
 import type { HouseholdContext } from '../households/context';
+import { isSinceLastDone, overviewTimes, ownDaysIn } from '../plans/own-days';
 import { planningOf, weekInput } from '../plans/planning';
 import { releaseReminders } from '../notifications/reminders';
 import { reallocateUnavailable } from '../plans/reallocate';
@@ -143,14 +145,24 @@ export async function endUnavailable(
 
 /**
  * The tasks of member `memberId` in this week's published plan that are open and can still be done
- * between `now` and the end of the day, each once, soonest due first (ADR-0005 §3, clarification).
+ * between `now` and the end of the day, each once, soonest due first (ADR-0005 §3, clarification):
+ * not one that is for a later day, as the plan page shows it (ADR-0046).
  */
 async function stillToday(tx: Transaction, memberId: string, now: Temporal.Instant) {
   const { calendar } = await planningOf(tx);
-  const { today, start } = await thisPlanWeek(tx, now);
-  const tomorrow = today.add({ days: 1 }).toZonedDateTime(calendar.timeZone);
+  const { today, ...week } = await thisPlanWeek(tx, now);
   const rows = await tx
-    .select({ id: tasks.id, name: tasks.name, template: tasks.template })
+    .select({
+      task: tasks.id,
+      name: tasks.name,
+      template: tasks.template,
+      timing: tasks.timing,
+      onMiss: tasks.onMiss,
+      sinceLastDone: isSinceLastDone,
+      date: scheduleDate,
+      windowStart: assignments.windowStart,
+      windowEnd: assignments.windowEnd,
+    })
     .from(assignments)
     .innerJoin(plans, eq(plans.id, assignments.planId))
     .innerJoin(occurrences, eq(occurrences.id, assignments.occurrenceId))
@@ -158,15 +170,19 @@ async function stillToday(tx: Transaction, memberId: string, now: Temporal.Insta
     .where(
       and(
         eq(assignments.memberId, memberId),
-        eq(plans.weekStart, start.toString()),
+        eq(plans.weekStart, week.start.toString()),
         eq(plans.status, 'published'),
         eq(occurrences.status, 'open'),
-        lt(assignments.windowStart, new Date(tomorrow.epochMilliseconds)),
         gt(assignments.windowEnd, new Date(now.epochMilliseconds)),
       ),
     )
     .orderBy(asc(assignments.windowEnd), asc(tasks.name), asc(tasks.id));
-  return [...new Map(rows.map((row) => [row.id, taskNameOf(row)])).values()];
+  const daysOf = await ownDaysIn(tx, week, calendar.timeZone);
+  const forToday = rows.filter((row) => {
+    const times = overviewTimes(row, week, calendar.timeZone, daysOf);
+    return placeOn({ id: row.task, ...times }, today, calendar.timeZone).in !== 'later';
+  });
+  return [...new Map(forToday.map((row) => [row.task, taskNameOf(row)])).values()];
 }
 
 /**

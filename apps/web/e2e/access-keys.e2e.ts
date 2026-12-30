@@ -199,6 +199,9 @@ for (const javaScriptEnabled of [true, false]) {
       await accounts.signedInLongAgo(account.email);
       await section.getByRole('button', { name: 'I agree, make a key' }).click();
       await expect(page).toHaveURL('/security?confirm=access-key');
+      // It is on this same page, so it sends nobody to another one.
+      await expect(section).toContainText('Do that first, then you can make it here.');
+      await expect(section).not.toContainText('on the security page');
       const confirm = page.getByRole('region', { name: 'Confirm it’s you' });
       await expect(confirm).toContainText('Making an access key asks for a sign-in');
       await confirm.getByLabel('Password').fill(account.password);
