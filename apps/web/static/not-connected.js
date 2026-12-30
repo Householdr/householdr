@@ -154,7 +154,7 @@ function show() {
   // The worker's address says whether tasks can be kept, as this page can't ask (CODE-20).
   const scriptURL = navigator.serviceWorker.controller?.scriptURL;
   const offered = Boolean(scriptURL && new URL(scriptURL).searchParams.has('tasks'));
-  // What this device kept is over, which isn't the same as keeping nothing.
+  // This device keeps tasks but has none to show: too old, not here yet, or the clock is wrong.
   const keeps = read(copyKey) !== null;
   offer.hidden = !offered || keeps;
   old.hidden = !keeps || Boolean(stored);

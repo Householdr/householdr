@@ -3170,7 +3170,7 @@
   "not-connected.text": "Householdr couldn’t be reached. Check your connection, then try again.",
   "not-connected.again": "Try again",
   "not-connected.offer": "You can keep your own tasks on this device. Turn that on in your account once you’re connected.",
-  "not-connected.old": "Your tasks aren’t shown, as they were last updated here more than {days} days ago or their week is over. They come back when you open the app with a connection.",
+  "not-connected.old": "Your tasks aren’t shown now. The app shows them here for {days} days after they were last updated, and only until their week is over. You see them here once you have opened the app with a connection.",
   "not-connected.waiting": "Marked done here and not sent yet: {count}.",
   "kept.title": "Keep my tasks on this device",
   "kept.on": "On",

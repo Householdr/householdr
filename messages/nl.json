@@ -3170,7 +3170,7 @@
   "not-connected.text": "Householdr is niet bereikbaar. Controleer je verbinding en probeer het opnieuw.",
   "not-connected.again": "Opnieuw proberen",
   "not-connected.offer": "Je kunt je eigen taken op dit apparaat bewaren. Zet dat aan in je account zodra je verbinding hebt.",
-  "not-connected.old": "Je taken worden niet getoond, omdat ze hier meer dan {days} dagen geleden voor het laatst zijn bijgewerkt of omdat hun week voorbij is. Ze komen terug als je de app met verbinding opent.",
+  "not-connected.old": "Je taken worden nu niet getoond. De app toont ze hier tot {days} dagen nadat ze voor het laatst zijn bijgewerkt, en alleen tot hun week voorbij is. Je ziet ze hier zodra je de app met verbinding hebt geopend.",
   "not-connected.waiting": "Hier afgevinkt en nog niet verstuurd: {count}.",
   "kept.title": "Mijn taken op dit apparaat bewaren",
   "kept.on": "Aan",

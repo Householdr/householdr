@@ -26,7 +26,7 @@ type Accounts = Parameters<Parameters<typeof test>[2]>[0]['accounts'];
 const setting = 'Keep my tasks on this device';
 const offline = 'You’re not connected';
 const offer = /You can keep your own tasks on this device/;
-const old = /Your tasks aren’t shown, as they were last updated here more than 3 days ago/;
+const old = /Your tasks aren’t shown now\. The app shows them here for 3 days after/;
 const notSent = 'Not sent yet';
 /** A name that would be markup, were it not shown as text only. */
 const markup = '<img src=x onerror=alert(1)>Dishes';
@@ -215,6 +215,38 @@ test('nothing is stored while the choice or the flag is off', async ({
   await expect.poll(() => keys(page)).toEqual([]);
   await page.goto('/account');
   await expect(page.getByText(setting)).toHaveCount(0);
+});
+
+test('what became of a tick never moves a page that was scrolled meanwhile', async ({
+  page,
+  context,
+  accounts,
+  account,
+}, testInfo) => {
+  const id = await household(accounts, account.email, `${testInfo.testId}-alex@example.org`);
+  await signIn(page, account, `/households/${id}`);
+  await turnOn(page);
+  await lose(page, context);
+  await box(page, 'Dishes').check();
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route('**/kept-tasks', async (route) => {
+    await held;
+    await route.continue();
+  });
+  await context.setOffline(false);
+  const asked = page.waitForRequest('**/kept-tasks');
+  await page.goto('/account');
+  await asked;
+  const last = page.getByRole('link', { name: 'Delete your account' });
+  await last.focus();
+  await page.evaluate(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  });
+  await expect(last).not.toBeInViewport();
+  answer();
+  await expect(page.getByText('Sent and marked done: Dishes.')).toBeInViewport();
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
 });
 
 test('without the flag, the page without a connection doesn’t offer it', async ({

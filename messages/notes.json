@@ -9259,7 +9259,7 @@
     "needsReview": ["nl"]
   },
   "not-connected.old": {
-    "note": "On the page without a connection, when what the device kept is too old to show (ADR-0050 §4). Written out in static/not-connected.*.html with the number of days in it: change it there too.",
+    "note": "On the page without a connection, when the device has no copy that can be shown: too old, not made yet, or the clock is wrong (ADR-0050 §4). So it has to be true in each case. Written out in static/not-connected.*.html with the number of days in it: change it there too.",
     "needsReview": ["nl"]
   },
   "not-connected.waiting": {
