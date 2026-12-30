@@ -16,6 +16,7 @@ export const hello = (inputs = {}, options = {}) => {
   if (locale === "nl") return nl_hello(inputs)
   return en_hello(inputs)
 };`;
+const target = ['safari16.4'];
 const built = marked(message, 'hello.js');
 
 let client: string;
@@ -43,29 +44,34 @@ describe('marked', () => {
 
 describe('inOneLanguage', () => {
   it('leaves only the texts of that language', () => {
-    const nl = inOneLanguage('a.js', built, 'nl');
+    const nl = inOneLanguage('a.js', built, 'nl', target);
     expect(nl).toContain('Hallo');
     expect(nl).not.toContain('Hello');
-    expect(inOneLanguage('a.js', built, 'en')).not.toContain('Hallo');
+    expect(inOneLanguage('a.js', built, 'en', target)).not.toContain('Hallo');
   });
 
   it('asks for scripts from its own folder, and for styles from where they are', () => {
     const asks = 'load(["/_app/immutable/chunks/a.js","/_app/immutable/assets/a.css"])';
-    const nl = inOneLanguage('b.js', asks, 'nl');
+    const nl = inOneLanguage('b.js', asks, 'nl', target);
     expect(nl).toContain('/_app/immutable/nl/chunks/a.js');
     expect(nl).toContain('/_app/immutable/assets/a.css');
   });
 
   it('stops the build when a script asks for one with every language in another way', () => {
-    expect(() => inOneLanguage('b.js', "load('./_app/immutable/chunks/a.js')", 'nl')).toThrow(
-      'b.js asks for a script in every language',
-    );
+    expect(() =>
+      inOneLanguage('b.js', "load('./_app/immutable/chunks/a.js')", 'nl', target),
+    ).toThrow('b.js asks for a script in every language');
   });
+});
+
+it('a copy has no newer syntax than the browsers the build is for (ADR-0011 §2)', () => {
+  const code = 'export const f = (o) => { o.a ?? (o.a = 1); return o.a; };';
+  expect(inOneLanguage('a.js', code, 'nl', ['es2020'])).not.toContain('??=');
 });
 
 describe('writeScripts', () => {
   it('writes every script once per language, and leaves the ones with all languages', () => {
-    writeScripts(client, ['en', 'nl']);
+    writeScripts(client, ['en', 'nl'], target);
     const read = (file: string) => readFileSync(join(client, '_app/immutable', file), 'utf8');
     expect(read('nl/chunks/a.js')).toContain('Hallo');
     expect(read('en/chunks/a.js')).toContain('Hello');
@@ -74,7 +80,7 @@ describe('writeScripts', () => {
   });
 
   it('leaves the service worker one file', () => {
-    writeScripts(client, ['en', 'nl']);
+    writeScripts(client, ['en', 'nl'], target);
     const files = readdirSync(client, { recursive: true, encoding: 'utf8' });
     expect(files.filter((file) => file.includes('service-worker'))).toEqual(['service-worker.js']);
     expect(readFileSync(join(client, 'service-worker.js'), 'utf8')).toBe('worker');
@@ -83,14 +89,14 @@ describe('writeScripts', () => {
   it('stops the build when no script has a message to fill in', () => {
     writeFileSync(join(client, '_app/immutable/chunks/a.js'), message);
     expect(() => {
-      writeScripts(client, ['en', 'nl']);
+      writeScripts(client, ['en', 'nl'], target);
     }).toThrow('No script has a message');
   });
 });
 
 describe('checkPage', () => {
   beforeEach(() => {
-    writeScripts(client, ['en', 'nl']);
+    writeScripts(client, ['en', 'nl'], target);
   });
   const check = (page: string) => () => {
     checkPage(page, client, ['en', 'nl']);

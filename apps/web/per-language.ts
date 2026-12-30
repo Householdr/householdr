@@ -13,7 +13,11 @@ import { codeInLanguage, scriptsFolder } from './src/language-scripts.ts';
 const marker = 'globalThis.__HOUSEHOLDR_LANGUAGE__';
 const picks = 'const locale = experimentalStaticLocale ?? options.locale ?? getLocale()';
 
-/** A message as Paraglide compiled it, picking its language by the marker if that is filled in. */
+/**
+ * A message as Paraglide compiled it, picking its language by the marker if that is filled in. The
+ * marker goes before the `locale` a message may be given, or the other texts could still be reached:
+ * so in the browser a message is always in the page's language, whatever it is given.
+ */
 export function marked(code: string, file: string) {
   if (!code.includes(picks)) {
     throw new Error(`${file} no longer picks its language as apps/web/per-language.ts expects.`);
@@ -23,11 +27,17 @@ export function marked(code: string, file: string) {
 
 const messageFile = /\/src\/lib\/paraglide\/messages\/[^_/][^/]*\.js$/;
 
+/** The browsers the build is for, as Vite resolved them: `markLanguage` hears it, before any adapter. */
+let browsers: string[] | undefined;
+
 /** Marks where each message in the browser's scripts picks its language. */
 export const markLanguage = (): Plugin => ({
   name: 'householdr:mark-language',
   apply: 'build',
   applyToEnvironment: ({ name }) => name === 'client',
+  configResolved({ build: { target } }) {
+    if (target) browsers = [target].flat();
+  },
   transform: {
     // The messages themselves, not the index that exports them all.
     filter: { id: messageFile },
@@ -39,14 +49,15 @@ const sharedScript = /\/immutable\/(?:entry|nodes|chunks)\//;
 
 /**
  * A built script in `language` alone: the marker filled in, the texts nothing can reach any more
- * removed, and the scripts it asks for from the same folder.
+ * removed, and the scripts it asks for from the same folder. It is written for the browsers of the
+ * `target`, as the minifier would otherwise use the newest syntax.
  */
-export function inOneLanguage(file: string, code: string, language: string) {
+export function inOneLanguage(file: string, code: string, language: string, target: string[]) {
   const filled = codeInLanguage(language, code.replaceAll(marker, JSON.stringify(language)));
   if (sharedScript.test(filled)) {
     throw new Error(`${file} asks for a script in every language.`);
   }
-  const { code: small, errors } = minifySync(file, filled, { module: true });
+  const { code: small, errors } = minifySync(file, filled, { module: true, compress: { target } });
   if (errors.length > 0) throw new Error(`${file} in ${language}: ${JSON.stringify(errors)}`);
   return small;
 }
@@ -78,7 +89,7 @@ export function checkPage(page: string, client: string, languages: readonly stri
  * Writes the scripts of each of the `languages` beside the ones with all, under `client`. The service
  * worker isn't among them: it has no messages, and stays one file with one address.
  */
-export function writeScripts(client: string, languages: readonly string[]) {
+export function writeScripts(client: string, languages: readonly string[], target: string[]) {
   const root = join(client, '_app/immutable');
   const files = readdirSync(root, { recursive: true, encoding: 'utf8' });
   const scripts = files
@@ -91,7 +102,7 @@ export function writeScripts(client: string, languages: readonly string[]) {
     for (const { file, code } of scripts) {
       const to = join(root, scriptsFolder(language), file);
       mkdirSync(dirname(to), { recursive: true });
-      writeFileSync(to, inOneLanguage(file, code, language));
+      writeFileSync(to, inOneLanguage(file, code, language, target));
     }
   }
 }
@@ -128,7 +139,8 @@ export const perLanguage = (
 ): Adapter => ({
   ...adapter,
   async adapt(builder) {
-    writeScripts(builder.getClientDirectory(), languages);
+    if (!browsers) throw new Error('The build names no browsers it is for.');
+    writeScripts(builder.getClientDirectory(), languages, browsers);
     await adapter.adapt(builder);
     checkPage(builtPage(out), join(out, 'client'), languages);
   },
