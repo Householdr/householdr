@@ -98,6 +98,11 @@ for (const javaScriptEnabled of [true, false]) {
         const robins = page.getByRole('region', { name: 'Robin (you)' }).getByRole('listitem');
         await expect(robins).toHaveCount(1);
         await expect(robins).toContainText('Dishes');
+        // Alex's page, still open, follows: nothing says any more that the offer waits.
+        if (javaScriptEnabled) {
+          await expect(other.getByText('Waiting for Robin to answer.')).toHaveCount(0);
+          await expect(other.getByText(/It moves once they accept/)).toHaveCount(0);
+        }
 
         // Robin offers it back for one of Alex's vacuumings, which Alex declines: nothing moves.
         await offer(page, 'Dishes', 'Alex', /^Vacuum \(.+\), from Alex$/);
