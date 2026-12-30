@@ -204,19 +204,19 @@ jobs:
           path: test-results/unit.xml
           title: Unit tests
 
-  # End-to-end and accessibility tests in Chromium, against the built app (ADR-0009 §4, §5): two jobs
-  # for each Playwright project, each with half of the test files, side by side (ADR-0009 §4,
-  # clarification).
+  # End-to-end and accessibility tests in Chromium, against the built app (ADR-0009 §4, §5): four jobs
+  # for each Playwright project, each with a quarter of the tests, by whole files, side by side
+  # (ADR-0009 §4, clarification).
   e2e:
-    name: '🧪 Test: E2E (${{ matrix.project }}, ${{ matrix.half }})'
+    name: '🧪 Test: E2E (${{ matrix.project }}, ${{ matrix.part }})'
     needs: bundle
     if: inputs.e2e
     strategy:
-      # One failing doesn't stop the other, so one run reports every problem.
+      # One failing doesn't stop the others, so one run reports every problem.
       fail-fast: false
       matrix:
         project: [phone, desktop]
-        half: [1/2, 2/2]
+        part: [1/4, 2/4, 3/4, 4/4]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     # The test server's database, as for the unit tests: throwaway, and reachable only from this job.
@@ -257,7 +257,8 @@ jobs:
       - name: '🗃️ Artifact: Restore'
         uses: ./.github/actions/restore-build
 
-      # The browser is cached per Playwright version; the system libraries it needs are not.
+      # The browser is cached per Playwright version. The runner's image has the system libraries it
+      # needs; without one of them the browser doesn't start and the tests fail.
       - name: '📦 Dependencies: Playwright version'
         id: playwright
         run: echo "version=$(pnpm --filter @householdr/web exec playwright --version)" >> "$GITHUB_OUTPUT"
@@ -270,20 +271,14 @@ jobs:
           key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
 
       - name: '📦 Dependencies: Browser'
-        run: |
-          if [[ "$CACHED" == true ]]; then
-            pnpm --filter @householdr/web exec playwright install-deps chromium
-          else
-            pnpm --filter @householdr/web exec playwright install --with-deps chromium
-          fi
-        env:
-          CACHED: ${{ steps.browser.outputs.cache-hit }}
+        if: steps.browser.outputs.cache-hit != 'true'
+        run: pnpm --filter @householdr/web exec playwright install chromium
 
       - name: '🧪 Test: E2E'
         id: e2e
         env:
           TEST_DATABASE_URL: postgres://postgres@localhost:5432/postgres
-        run: pnpm test:e2e --project=${{ matrix.project }} --shard=${{ matrix.half }}
+        run: pnpm test:e2e --project=${{ matrix.project }} --shard=${{ matrix.part }}
 
       # The results in the run summary, with the accessibility violations by page (ADR-0009 §9).
       - name: '🧪 Test: Report'
@@ -291,7 +286,7 @@ jobs:
         uses: ./.github/actions/test-report
         with:
           path: apps/web/test-results/e2e.xml
-          title: End-to-end tests (${{ matrix.project }}, ${{ matrix.half }})
+          title: End-to-end tests (${{ matrix.project }}, ${{ matrix.part }})
 
       # Traces and screenshots of the failures, for a few days (ADR-0009 §9).
       - name: '🗃️ Artifact: Upload report'
@@ -299,7 +294,7 @@ jobs:
         if: ${{ failure() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          # A name can't hold the slash of the half.
+          # A name can't hold the slash of the part.
           name: playwright-report-${{ matrix.project }}-${{ strategy.job-index }}
           path: apps/web/playwright-report
           retention-days: 3
@@ -308,7 +303,7 @@ jobs:
         if: ${{ failure() && steps.report.outputs.artifact-url }}
         env:
           URL: ${{ steps.report.outputs.artifact-url }}
-        run: echo "End-to-end tests (${{ matrix.project }}, ${{ matrix.half }}) failed, see the [Playwright report]($URL)." >> "$GITHUB_STEP_SUMMARY"
+        run: echo "End-to-end tests (${{ matrix.project }}, ${{ matrix.part }}) failed, see the [Playwright report]($URL)." >> "$GITHUB_STEP_SUMMARY"
 
   # One image per service, from the artifact Verify and the tests passed, for releases only
   # (ADR-0008 §13, ADR-0009 §5, §6). Docker builds nothing: the Dockerfile only copies the build output. The images
