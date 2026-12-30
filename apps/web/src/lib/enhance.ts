@@ -38,7 +38,7 @@ export async function keepingFocus(
   }
 }
 
-/** What had the focus when a form was sent: not always something in it, as when a task is dragged. */
+/** What had the focus when a form was sent: some browsers leave it where it was on a press. */
 const focusedAt = new WeakMap<Element, Element | null>();
 
 /**
