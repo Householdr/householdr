@@ -102,6 +102,12 @@ server ([ADR-0026](adr/0026-mcp-server.md)) over Streamable HTTP. Choose an assi
 server of your own and send it a key as a bearer token. It then has three tools: `my_tasks`, and for a key
 that may mark tasks done also `mark_done` and `undo`. Every request counts for the limit above.
 
+ChatGPT and Claude, in the versions on their own sites, can connect without a key
+([ADR-0053](adr/0053-connect-an-assistant-with-allow.md)). Add the same address there and leave out the
+key: the assistant opens a page of the instance, where you allow it. It works for a year at most, only on
+`/mcp`, and is listed with your keys on the security page. Every other tool needs a key. The assistant has to
+be able to reach the instance over the internet.
+
 Besides the errors above, it answers `403` with `other-origin` to the page of another website, and `400`
 with `one-at-a-time` to several calls in one request.
 

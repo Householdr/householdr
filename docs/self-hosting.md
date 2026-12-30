@@ -210,6 +210,11 @@ general: that is up to your proxy, per address
 to the internet, and count an IPv6 address by its /64 prefix. Caddy can't do it as it comes, so this
 `Caddyfile` doesn't: it needs a build with a rate-limit module.
 
+If your members can connect an assistant with "Allow"
+([ADR-0053](adr/0053-connect-an-assistant-with-allow.md)), its requests come from its company's own
+servers, so many people share an address. Give `/mcp` and `/oauth/token` a limit that leaves room for all of
+them. The app limits both by itself, for each connection.
+
 The app's logs name a page by its route, never by its address, and leave out the page someone came
 from. If your proxy keeps an access log, keep neither the full address nor the `Referer` header in
 it ([ADR-0012](adr/0012-privacy-and-data-protection.md) §2). Caddy's error log would keep addresses

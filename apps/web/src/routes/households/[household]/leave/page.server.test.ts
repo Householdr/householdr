@@ -109,6 +109,7 @@ describe('the leave page (ADR-0005 §4, ADR-0018 §2, §8)', () => {
       expected: 'closes',
       hasCalendar: false,
       hasKeys: false,
+      hasConnections: false,
       waitDays: null,
       support: { name: '1712', phone: '1712', website: 'https://www.1712.be' },
     });
@@ -134,6 +135,12 @@ describe('the leave page (ADR-0005 §4, ADR-0018 §2, §8)', () => {
     expect(await page(true)).toMatchObject({ hasCalendar: false, hasKeys: false });
     await giveTestAccessKey(db, accountId);
     expect(await page(true)).toMatchObject({ hasCalendar: false, hasKeys: true });
+    expect(await page(true)).toMatchObject({ hasConnections: false });
+    await db.$client.query(
+      "update auth.access_keys set assistant = 'claude', secret_hash = null where account_id = $1",
+      [accountId],
+    );
+    expect(await page(true)).toMatchObject({ hasKeys: true, hasConnections: true });
     await giveTestCalendar(db, accountId);
     expect(await page(true)).toMatchObject({ hasCalendar: true, hasKeys: true });
     expect(await page(false)).toMatchObject({ hasCalendar: false, hasKeys: false });

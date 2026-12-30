@@ -71,6 +71,13 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
+  'allow-assistants': {
+    kind: 'release',
+    description:
+      'Connecting ChatGPT or Claude to an adult’s own tasks with an “Allow” button instead of an access key (ADR-0053). It needs `access-keys`: while that is off, this is off too.',
+    owner: 'Jens',
+    expires: '2027-03-31',
+  },
   'choose-language': {
     kind: 'release',
     description:

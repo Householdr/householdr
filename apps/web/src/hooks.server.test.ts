@@ -26,6 +26,7 @@ import {
   handleError,
   init,
   keepReferrer,
+  leadBack,
   localise,
 } from './hooks.server';
 import { cookieName } from './lib/paraglide/runtime.js';
@@ -296,6 +297,7 @@ describe('the security headers (ADR-0017 §4)', () => {
       '/stop-take-over/[token]',
       '/stop-take-over',
       '/calendar/[token].ics',
+      '/allow',
     ]) {
       const headers = (await respond(keepReferrer, {}, {}, {}, route)).headers;
       expect(headers.get('referrer-policy')).toBe('same-origin');
@@ -304,6 +306,35 @@ describe('the security headers (ADR-0017 §4)', () => {
       const elsewhere = (await respond(keepReferrer, {}, {}, {}, route)).headers;
       expect(elsewhere.get('referrer-policy')).toBeNull();
     }
+  });
+});
+
+describe('the page where someone allows an assistant (ADR-0053 §5)', () => {
+  const formAction = async (route: string, changes: Record<string, string> = {}) => {
+    const url = new URL('https://householdr.example.org/allow');
+    const fields = {
+      client_id: 'https://claude.ai/oauth/mcp-oauth-client-metadata',
+      redirect_uri: 'https://claude.ai/api/mcp/auth_callback',
+      ...{ response_type: 'code', code_challenge: 'a'.repeat(43), code_challenge_method: 'S256' },
+      ...changes,
+    };
+    url.search = new URLSearchParams(fields).toString();
+    const headers = { 'content-security-policy': "base-uri 'none'; form-action 'self'; img-src *" };
+    const response = await leadBack({
+      event: { url, route: { id: route } } as unknown as RequestEvent,
+      resolve: () => Promise.resolve(new Response('', { headers })),
+    });
+    return response.headers.get('content-security-policy');
+  };
+
+  it('lets its form lead back to the assistant that asks, and to nothing else', async () => {
+    expect(await formAction('/allow')).toBe(
+      "base-uri 'none'; form-action 'self' https://claude.ai/api/mcp/auth_callback; img-src *",
+    );
+    const same = "base-uri 'none'; form-action 'self'; img-src *";
+    expect(await formAction('/sign-in')).toBe(same);
+    expect(await formAction('/allow', { redirect_uri: 'https://evil.example/' })).toBe(same);
+    expect(await formAction('/allow', { client_id: 'https://evil.example/' })).toBe(same);
   });
 });
 
@@ -318,6 +349,7 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       'offline-tasks': false,
       'calendar-address': false,
       'access-keys': false,
+      'allow-assistants': false,
       'choose-language': false,
       french: false,
       'task-list-import': false,
@@ -349,6 +381,7 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       'offline-tasks': false,
       'calendar-address': false,
       'access-keys': false,
+      'allow-assistants': false,
       'choose-language': false,
       french: false,
       'task-list-import': false,
@@ -464,6 +497,9 @@ describe('who a request is signed in as (ADR-0010 §6)', () => {
     ['the API (ADR-0025 §4)', '/api/v1/tasks'],
     ['the API’s way to mark one done', '/api/v1/tasks/[id]/done'],
     ['the MCP server (ADR-0026 §2)', '/mcp'],
+    ['the address for an assistant’s tokens (ADR-0053 §5)', '/oauth/token'],
+    ['what it says of itself', '/.well-known/oauth-protected-resource/mcp'],
+    ['what it says of its tokens', '/.well-known/oauth-authorization-server'],
   ])('is no one at %s, where the cookie isn’t read', async (_, id) => {
     const reads = vi.fn(() => 'sent');
     const route = { id };
@@ -637,6 +673,10 @@ describe('the guard (ADR-0017 §2)', () => {
       '/api/v1/tasks',
       '/api/v1/tasks/[id]/done',
       '/mcp',
+      '/.well-known/oauth-protected-resource/mcp',
+      '/.well-known/oauth-authorization-server',
+      '/oauth/token',
+      '/allow',
       '/unsubscribe/[token]',
       '/unsubscribe',
       '/stop-take-over/[token]',

@@ -675,6 +675,54 @@ test('a task that someone else did meanwhile stays theirs, and the app says so',
   await expect(items(page)).toHaveCount(1);
 });
 
+test('signing out to use another account does the same as elsewhere', async ({
+  page,
+  context,
+  baseURL,
+  accounts,
+  account,
+}, testInfo) => {
+  await forceFlags(context, baseURL, { ...flags, 'access-keys': true, 'allow-assistants': true });
+  const id = await household(accounts, account.email, `${testInfo.testId}-alex@example.org`);
+  await signIn(page, account, `/households/${id}`);
+  await turnOn(page);
+  await context.route('**/kept-tasks', (route) => route.abort());
+  await lose(page, context);
+  await box(page, 'Dishes').check();
+  await context.setOffline(false);
+  const asks = {
+    response_type: 'code',
+    client_id: 'https://chatgpt.com/oauth/client.json',
+    redirect_uri: 'https://chatgpt.com/connector_platform_oauth_redirect',
+    code_challenge: 'a'.repeat(43),
+    code_challenge_method: 'S256',
+    state: 'theirs',
+  };
+  await page.goto(`/allow?${new URLSearchParams(asks).toString()}`);
+  const other = page.getByRole('button', { name: 'Sign out and use another account' });
+
+  // It asks about what isn't sent yet, and staying keeps it.
+  const questions: string[] = [];
+  page.once('dialog', async (dialog) => {
+    questions.push(dialog.message());
+    await dialog.dismiss();
+  });
+  await other.click();
+  await expect.poll(() => questions).toEqual([expect.stringContaining('aren’t sent yet')]);
+  await expect(page).toHaveURL(/\/allow\?/);
+  expect(await keys(page)).toEqual(ticked);
+
+  // Going on removes everything at once, also when the signing out has to be done again.
+  await context.setOffline(true);
+  page.once('dialog', (dialog) => dialog.accept());
+  await other.click();
+  await expect(page.getByRole('alert')).toContainText('you’re still signed in here');
+  expect(await keys(page)).toEqual([]);
+  await context.setOffline(false);
+  await other.click();
+  await expect(page).toHaveURL('/sign-in?next=allow');
+});
+
 test('an answer still on its way when someone signs out stores nothing', async ({
   page,
   context,

@@ -7991,6 +7991,18 @@
     "note": "After that link. “sign out all other devices” is the button of security.sign-out-others.",
     "needsReview": ["nl", "fr"]
   },
+  "email.assistant-connected.subject": {
+    "note": "Subject of the e-mail sent when someone lets an AI assistant, such as ChatGPT, connect with the “Allow” button (ADR-0053).",
+    "needsReview": ["nl", "fr"]
+  },
+  "email.assistant-connected.done": {
+    "note": "First lines of that e-mail.",
+    "needsReview": ["nl", "fr"]
+  },
+  "email.assistant-connected.not-you": {
+    "note": "For someone who didn't do it. A link to that page follows, and then email.access-key-made.account.",
+    "needsReview": ["nl", "fr"]
+  },
   "language.title": {
     "note": "Heading above the choice of a language: on the account page, with the country, and on the sign-in page, with a button for each language in its own name (ADR-0016 §2).",
     "needsReview": ["nl", "fr"]
@@ -9239,8 +9251,188 @@
     "note": "Button in the notice: it doesn’t show again on this device.",
     "needsReview": ["nl", "fr"]
   },
+  "access-keys.notice-connection": {
+    "note": "Name of that notice when an AI assistant was connected and no key was made.",
+    "needsReview": ["nl", "fr"]
+  },
+  "access-keys.notice-connection-reads": {
+    "note": "In that notice, for each. {name} is ChatGPT or Claude.",
+    "needsReview": ["nl", "fr"]
+  },
+  "access-keys.notice-connection-marks": {
+    "note": "The same, of one that may do more.",
+    "needsReview": ["nl", "fr"]
+  },
+  "access-keys.allows": {
+    "note": "Under the two addresses on the security page, of which one is for an AI assistant.",
+    "needsReview": ["nl", "fr"]
+  },
+  "access-keys.connection-reads": {
+    "note": "In the list of keys, under the name of an AI assistant. “Allow” is the button they pressed. {assistant} is ChatGPT or Claude.",
+    "needsReview": ["nl", "fr"]
+  },
+  "access-keys.connection-marks": {
+    "note": "The same, of one that may do more.",
+    "needsReview": ["nl", "fr"]
+  },
+  "access-keys.connection-end": {
+    "note": "Button for an assistant in that list.",
+    "needsReview": ["nl", "fr"]
+  },
+  "access-keys.connection-ended": {
+    "note": "Said after that. {assistant} is ChatGPT or Claude.",
+    "needsReview": ["nl", "fr"]
+  },
+  "access-keys.full-connections": {
+    "note": "Instead of the form, once someone has the most they can have. {count} is 5.",
+    "needsReview": ["nl", "fr"]
+  },
+  "allow.page-title": {
+    "note": "Title of the page where someone lets an AI assistant see their tasks. The assistant opened it. {assistant} is ChatGPT or Claude, here and below.",
+    "needsReview": ["nl", "fr"]
+  },
+  "allow.title": {
+    "note": "Heading of that page.",
+    "needsReview": ["nl", "fr"]
+  },
+  "allow.cannot-page-title": {
+    "note": "Title of the page instead, when this account can’t: a child’s, one that was just recovered, or one with five keys and connections.",
+    "needsReview": ["nl", "fr"]
+  },
+  "allow.cannot-title": {
+    "note": "Heading then.",
+    "needsReview": ["nl", "fr"]
+  },
+  "allow.only-if": {
+    "note": "First thing on the page, as a warning.",
+    "needsReview": ["nl", "fr"]
+  },
+  "allow.signed-in-as": {
+    "note": "Under it. {account} is their e-mail address, or their name.",
+    "needsReview": ["nl", "fr"]
+  },
+  "allow.households": {
+    "note": "Under that. {names} are the names of their households, with commas between them.",
+    "needsReview": ["nl", "fr"]
+  },
+  "allow.other-account": {
+    "note": "Button under that: signs out, and comes back to this page after signing in.",
+    "needsReview": ["nl", "fr"]
+  },
+  "allow.already": {
+    "note": "For someone who allowed this assistant before.",
+    "needsReview": ["nl", "fr"]
+  },
+  "allow.gets": {
+    "note": "Heading above what the assistant gets.",
+    "needsReview": ["nl", "fr"]
+  },
+  "allow.gets-tasks": {
+    "note": "In a list under that heading.",
+    "needsReview": ["nl", "fr"]
+  },
+  "allow.gets-household": {
+    "note": "In that list.",
+    "needsReview": ["nl", "fr"]
+  },
+  "allow.gets-later": {
+    "note": "Under that list. “That” is what stands in it.",
+    "needsReview": ["nl", "fr"]
+  },
+  "allow.not": {
+    "note": "Under that.",
+    "needsReview": ["nl", "fr"]
+  },
+  "allow.may-mark": {
+    "note": "Checkbox, empty at first.",
+    "needsReview": ["nl", "fr"]
+  },
+  "allow.may-mark-help": {
+    "note": "Under that box.",
+    "needsReview": ["nl", "fr"]
+  },
+  "allow.agree-title": {
+    "note": "Heading above the next four paragraphs.",
+    "needsReview": ["nl", "fr"]
+  },
+  "allow.agree-company": {
+    "note": "What someone agrees to by allowing it, in four paragraphs. This is the first. {company} is OpenAI or Anthropic.",
+    "needsReview": ["nl", "fr"]
+  },
+  "allow.agree-assistants": {
+    "note": "The second. A work account is one with the assistant’s company.",
+    "needsReview": ["nl", "fr"]
+  },
+  "allow.agree-ends": {
+    "note": "The third.",
+    "needsReview": ["nl", "fr"]
+  },
+  "allow.agree": {
+    "note": "The last. {address} is a web address such as chatgpt.com.",
+    "needsReview": ["nl", "fr"]
+  },
+  "allow.confirm": {
+    "note": "Heading above the password.",
+    "needsReview": ["nl", "fr"]
+  },
+  "allow.submit": {
+    "note": "The one filled button: whoever presses it agrees to the text above it, and connects the assistant.",
+    "needsReview": ["nl", "fr"]
+  },
+  "allow.cancel": {
+    "note": "Button after the ones that allow it: goes back to the assistant, which gets nothing.",
+    "needsReview": ["nl", "fr"]
+  },
+  "allow.failed": {
+    "note": "Heading of the summary when it didn’t go through.",
+    "needsReview": ["nl", "fr"]
+  },
+  "allow.later": {
+    "note": "Why.",
+    "needsReview": ["nl", "fr"]
+  },
+  "allow.adults": {
+    "note": "Then why, for a child.",
+    "needsReview": ["nl", "fr"]
+  },
+  "allow.full": {
+    "note": "Then why, for someone with the most they can have. {count} is 5.",
+    "needsReview": ["nl", "fr"]
+  },
+  "allow.full-link": {
+    "note": "Link under that.",
+    "needsReview": ["nl", "fr"]
+  },
+  "allow.back": {
+    "note": "Button, where the assistant can’t be allowed: goes back to it.",
+    "needsReview": ["nl", "fr"]
+  },
+  "allow.unknown-page-title": {
+    "note": "Title of the page instead, when the app that opened it isn’t one we know, or when signing in took more than 10 minutes.",
+    "needsReview": ["nl", "fr"]
+  },
+  "allow.unknown-title": {
+    "note": "Heading then.",
+    "needsReview": ["nl", "fr"]
+  },
+  "allow.unknown": {
+    "note": "Then.",
+    "needsReview": ["nl", "fr"]
+  },
+  "allow.unknown-key": {
+    "note": "Then.",
+    "needsReview": ["nl", "fr"]
+  },
+  "allow.unknown-home": {
+    "note": "Button then: leads to the first page.",
+    "needsReview": ["nl", "fr"]
+  },
   "security.sign-out-others-keys": {
     "note": "Under the button to sign out all other devices, only while there is a key.",
+    "needsReview": ["nl", "fr"]
+  },
+  "security.sign-out-others-connections": {
+    "note": "Under the button to sign out all other devices, instead of the one before, while an AI assistant is connected.",
     "needsReview": ["nl", "fr"]
   },
   "security.confirm-intro-key": {
@@ -9253,6 +9445,10 @@
   },
   "leave.keys": {
     "note": "On the page to leave a household, only for someone with one or more access keys. Keep it calm and neutral: others may see the screen.",
+    "needsReview": ["nl", "fr"]
+  },
+  "leave.connections": {
+    "note": "On the page to leave a household, instead of the one before, for someone with an AI assistant connected. Keep it calm and neutral: others may see the screen.",
     "needsReview": ["nl", "fr"]
   },
   "activity.household-week-start": {

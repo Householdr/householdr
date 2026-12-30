@@ -42,6 +42,7 @@ import { error, fail, redirect } from '@sveltejs/kit';
 import { onTheWayBack } from '#lib/after-sign-in.js';
 import { accessKeysFor } from '#lib/server/access-keys.js';
 import { addingPasskeyCookie } from '#lib/server/adding-passkey.js';
+import { allowsAssistants } from '#lib/server/assistant-addresses.js';
 import { authContext } from '#lib/server/auth.js';
 import { daysSince } from '#lib/server/days-since.js';
 import { factorFailed, factorOf, factorProblem } from '#lib/server/factor.js';
@@ -127,6 +128,7 @@ export const load = (async ({ cookies, locals, url }) => {
     keys: keys && {
       list: keys,
       max: maxAccessKeys,
+      allows: allowsAssistants(locals),
       addresses: {
         assistant: new URL('/mcp', url.origin).href,
         tool: new URL('/api/v1', url.origin).href,
@@ -429,8 +431,8 @@ export const actions = {
     const session = keysSession(locals);
     const form = await request.formData();
     // One that isn't there any more has ended too.
-    await endAccessKey(await authContext(), session, { key: form.get('key') });
-    return { key: { ended: true } };
+    const result = await endAccessKey(await authContext(), session, { key: form.get('key') });
+    return { key: { ended: true, connection: result.ok ? result.connection : null } };
   },
   // From the notice on every page: this device doesn't tell of these keys again (ADR-0025 §2).
   seeKeys: async ({ locals, request }) => {

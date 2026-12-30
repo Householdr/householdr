@@ -61,7 +61,7 @@
       </a>
     {/if}
     {#if data.hasKeys}
-      <p>{m['leave.keys']()}</p>
+      <p>{data.hasConnections ? m['leave.connections']() : m['leave.keys']()}</p>
       <a
         href={resolve('/security#access-keys')}
         class="flex min-h-11 items-center self-start underline underline-offset-4"
