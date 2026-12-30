@@ -44,6 +44,11 @@ the plan, and household settings. Private data, such as burden answers, never pr
 > to others, which shows when a page next loads ([ADR-0018](0018-household-safety.md) §8). "I can't
 > today" that moves tasks says only that the plan changed, never whose doing it was or why.
 
+> **Clarification (2026-12-29):** approving what a child did ([ADR-0006](0006-plan-lifecycle-and-completion.md)
+> §4) gives the event of a task done or undone, as that is when it counts: when a head approves it,
+> marks it done again, or turns approval off for the child, and only if something waited. A child who
+> becomes an adult, leaves or is removed gives none for it.
+
 ### 2. Fan-out between server instances: PostgreSQL `LISTEN`/`NOTIFY`
 
 - The transaction that makes a change also issues a `NOTIFY` with the household and the event; it is
