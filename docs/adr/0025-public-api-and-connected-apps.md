@@ -1,6 +1,7 @@
 # ADR-0025: A public API for your own tasks
 
-- **Status:** Accepted (2026-12-28, Jens)
+- **Status:** Accepted (2026-12-28, Jens); that apps with an "Allow" button aren't there (§5) is
+  superseded by [ADR-0053](0053-connect-an-assistant-with-allow.md), for the assistants it names
 - **Date:** 2026-10-08, revised 2026-12-28
 - **Deciders:** Jens
 - **Related:** [ADR-0006](0006-plan-lifecycle-and-completion.md) §4 (completing and undoing);

@@ -1,5 +1,10 @@
 import type { AreaName, TaskName } from '@householdr/application';
-import { catalogueAreas, type CatalogueArea, type TemplateKey } from '@householdr/domain';
+import {
+  catalogueAreas,
+  templateKeys,
+  type CatalogueArea,
+  type TemplateKey,
+} from '@householdr/domain';
 import { m } from '#lib/paraglide/messages.js';
 import { getLocale, type Locale } from '#lib/paraglide/runtime.js';
 
@@ -133,6 +138,16 @@ const areaNamesIn = (locale: Locale) =>
  */
 export function catalogueAreaNames(): Record<Locale, Record<CatalogueArea, string>> {
   return { en: areaNamesIn('en'), nl: areaNamesIn('nl') };
+}
+
+/**
+ * The catalogue’s task names in every maintained language, for the use cases that compare names in a
+ * list with those of a household’s copies (ADR-0051 §3).
+ */
+export function templateNames(): Record<Locale, Record<string, string>> {
+  const namesIn = (locale: Locale) =>
+    Object.fromEntries(templateKeys.map((key) => [key, templateName(key, { locale })]));
+  return { en: namesIn('en'), nl: namesIn('nl') };
 }
 
 /** A task’s name as the reader reads it: its own, or its template’s in their language. */

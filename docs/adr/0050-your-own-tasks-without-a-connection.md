@@ -1,6 +1,6 @@
 # ADR-0050: Your own tasks without a connection
 
-- **Status:** Draft
+- **Status:** Accepted (2026-12-30, Jens)
 - **Date:** 2026-12-29
 - **Deciders:** Jens
 - **Related:** [ADR-0006](0006-plan-lifecycle-and-completion.md) §4 (completions);
@@ -8,7 +8,7 @@
   [ADR-0012](0012-privacy-and-data-protection.md) §1 (what a browser keeps);
   [ADR-0014](0014-notifications-and-reminders.md) §7 (a choice per device);
   [ADR-0025](0025-public-api-and-connected-apps.md) §1 (your own tasks)
-- **Supersedes, once accepted:** in [ADR-0008](0008-tech-stack.md) §7, that the plan seen offline is the
+- **Supersedes:** in [ADR-0008](0008-tech-stack.md) §7, that the plan seen offline is the
   whole plan, from the Cache API; in [ADR-0019](0019-live-updates-and-concurrent-edits.md) §7, that
   viewing the plan offline isn't part of it and that nothing of a completion is stored on the device, for
   a device with a copy (§1)
@@ -167,14 +167,12 @@ so it isn't part of the JavaScript a page loads first (UI-18).
   before it is released. **New with the account** (ADR-0012 §2): whether a session keeps a copy.
 - One new request gives the copy. It has the same guard as every page and calls one use case, next to the
   one for the API.
-- ADR-0008 §7 and ADR-0019 §7 get a line that points here once this is accepted.
+- ADR-0008 §7 and ADR-0019 §7 point here.
 - Tests with a browser that goes offline: every row of §3, a closed and reopened app, two people on one
   browser, and a clock that is wrong.
 - What someone sees can be up to 3 days old. The page says from when it is, and the app is always right.
 
 ## Open questions
 
-1. Only your own tasks (§2), or the plan of the whole household? Advice: only your own.
-2. Off until someone turns it on for a device (§1), or on by itself? Advice: off until turned on, with the
-   line on the page without a connection to find it.
-3. How many days after the last update does it stop (§3)? Advice: 3.
+None. Decided on 2026-12-30: only your own tasks, off until someone turns it on for a device, and gone from
+the page 3 days after the last update.

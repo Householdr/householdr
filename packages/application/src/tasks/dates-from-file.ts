@@ -4,6 +4,7 @@ import * as v from 'valibot';
 import type { HouseholdContext } from '../households/membership';
 import { editDays } from './edit-days';
 import type { EditTaskResult } from './edit-task';
+import { textOf } from './file-text';
 import { day, taskReference } from './task-fields';
 
 /** Today for the household `context` works in, and its time zone. */
@@ -14,21 +15,6 @@ async function todayIn({ db, clock, householdId }: HouseholdContext) {
   if (!household) throw new Error('The household of a member is gone.');
   const { timeZone } = household;
   return { timeZone, today: clock.now().toZonedDateTimeISO(timeZone).toPlainDate() };
-}
-
-/**
- * The text of a file, whatever it is written in: as its first bytes say, or UTF-8, which the format
- * asks for, or what Windows used before if it can't be that.
- */
-function textOf(bytes: Uint8Array): string {
-  const [first, second] = bytes;
-  if (first === 0xff && second === 0xfe) return new TextDecoder('utf-16le').decode(bytes);
-  if (first === 0xfe && second === 0xff) return new TextDecoder('utf-16be').decode(bytes);
-  try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-  } catch {
-    return new TextDecoder('windows-1252').decode(bytes);
-  }
 }
 
 /**

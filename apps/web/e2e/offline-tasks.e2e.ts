@@ -628,7 +628,9 @@ test('what is ticked on an open plan stays when it is closed, and two tabs send 
 
   await context.setOffline(false);
   await page.goto(plan);
-  await expect(page.getByRole('checkbox', { name: /^Done: Dishes, / })).toBeChecked();
+  // When the other tab sent it first, it is folded under "Done" already.
+  const sent = page.getByRole('checkbox', { name: /^Done: Dishes, /, includeHidden: true });
+  await expect(sent).toBeChecked();
   await expect.poll(() => keys(second)).toEqual(['householdr.tasks']);
   // Neither says that it went wrong.
   for (const tab of [page, second]) {

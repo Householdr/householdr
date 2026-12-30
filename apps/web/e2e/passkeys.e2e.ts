@@ -158,7 +158,7 @@ test('says when a passkey doesn’t sign in, and keeps the password', async ({
     .getByRole('list', { name: 'Passkeys' })
     .getByRole('button', { name: 'Remove' })
     .click();
-  const removing = page.getByRole('form', { name: /^Remove the passkey on / });
+  const removing = page.getByRole('form', { name: /^Remove the passkey: / });
   await expect(removing.getByRole('heading')).toBeFocused();
   await expectAccessible(page, 'a factor to remove a passkey');
   await removing.getByRole('button', { name: 'Use a passkey instead' }).click();
@@ -250,7 +250,7 @@ for (const javaScriptEnabled of [true, false]) {
       await remove.click();
       // It asks for a factor first, for that passkey (ADR-0028 §3).
       const removing = section.getByRole('form', {
-        name: 'Remove the passkey on Firefox on Linux',
+        name: 'Remove the passkey: Firefox on Linux',
       });
       if (javaScriptEnabled) await expect(removing.getByRole('heading')).toBeFocused();
       // The password needs a recovery code, as the account has a passkey (ADR-0037 §1).
@@ -290,7 +290,7 @@ for (const javaScriptEnabled of [true, false]) {
       const askToRemove = async (on: Page, code = '') => {
         const section = on.getByRole('region', { name: 'Passkeys' });
         await section.getByRole('listitem').getByRole('button', { name: 'Remove' }).click();
-        const removing = section.getByRole('form', { name: /^Remove the passkey on / });
+        const removing = section.getByRole('form', { name: /^Remove the passkey: / });
         await removing.getByLabel('Your current password').fill(account.password);
         await removing.getByLabel('One of your recovery codes').fill(code);
         return { section, confirm: removing.getByRole('button', { name: 'Remove' }) };
@@ -323,7 +323,7 @@ for (const javaScriptEnabled of [true, false]) {
       await elsewhere.goto('/security');
       const there = elsewhere.getByRole('region', { name: 'Passkeys' });
       await there.getByRole('listitem').getByRole('button', { name: 'Remove' }).click();
-      const removing = there.getByRole('form', { name: /^Remove the passkey on / });
+      const removing = there.getByRole('form', { name: /^Remove the passkey: / });
       const [code = ''] = await accounts.giveRecoveryCodes(account.email);
       await removing.getByLabel('Your current password').fill(account.password);
       await removing.getByLabel('One of your recovery codes').fill(code);
@@ -353,7 +353,7 @@ for (const javaScriptEnabled of [true, false]) {
       const passkeys = section.getByRole('list', { name: 'Passkeys' }).getByRole('listitem');
       await expect(passkeys).toHaveCount(1);
       await passkeys.getByRole('button', { name: 'Remove' }).click();
-      const removing = section.getByRole('form', { name: /^Remove the passkey on / });
+      const removing = section.getByRole('form', { name: /^Remove the passkey: / });
       const [code = ''] = await accounts.giveRecoveryCodes(account.email);
       await removing.getByLabel('Your current password').fill(account.password);
       await removing.getByLabel('One of your recovery codes').fill(code);
