@@ -367,26 +367,29 @@ describe('a token and its renewal (ADR-0053 §4)', () => {
     expect(other).toEqual(one);
   });
 
-  it('keeps that answer so that only who has the old renewal token can read it, for 30 seconds', async () => {
-    const { id, renewalToken } = await connected();
-    const renewed = await given(withRenewal(renewalToken));
-    const [key] = await keysOf(id);
-    const stored = async () =>
-      (
-        await context.db
-          .select()
-          .from(connections)
-          .where(eq(connections.keyId, key?.id ?? ''))
-      )[0];
-    const answer = (await stored())?.answer ?? '';
-    expect(answer).not.toBe('');
-    expect(Buffer.from(answer, 'base64url').toString('latin1')).not.toContain(renewed.token);
-    await after({ seconds: 29 }, () => tidyConnection(context, key?.id ?? ''));
-    expect((await stored())?.answer).toBe(answer);
-    await after({ seconds: 30 }, () => tidyConnection(context, key?.id ?? ''));
-    expect((await stored())?.answer).toBeNull();
-    expect(await works(renewed.token)).toBe(true);
-  });
+  it.each([
+    ['the job of the connection', (id: string): Promise<unknown> => tidyConnection(context, id)],
+    ['the hourly deletion', () => deleteExpiredAccessKeys(context)],
+  ])(
+    'keeps that answer readable only with the old token, for 30 seconds, by %s',
+    async (_, tidy) => {
+      const { id, renewalToken } = await connected();
+      const renewed = await given(withRenewal(renewalToken));
+      const key = (await keysOf(id))[0]?.id ?? '';
+      const stored = async () => {
+        const rows = await context.db.select().from(connections).where(eq(connections.keyId, key));
+        return rows[0]?.answer;
+      };
+      const answer = (await stored()) ?? '';
+      expect(answer).not.toBe('');
+      expect(Buffer.from(answer, 'base64url').toString('latin1')).not.toContain(renewed.token);
+      await after({ seconds: 29 }, () => tidy(key));
+      expect(await stored()).toBe(answer);
+      await after({ seconds: 30 }, () => tidy(key));
+      expect(await stored()).toBeNull();
+      expect(await works(renewed.token)).toBe(true);
+    },
+  );
 
   it.each([
     ['after 30 seconds', false, { seconds: 30 }],

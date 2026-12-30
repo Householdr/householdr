@@ -17,9 +17,9 @@ import { codeSession, eitherCode } from './two-factor-sign-in';
 import { twoFactorOn } from './two-factor-step';
 
 /**
- * The changes to how an account signs in, and connecting an assistant (ADR-0053 §3), that ask for one of its factors, however recent the sign-in
- * is (ADR-0028 §3): in the request that makes them, or, to add a passkey, in one just before it
- * (`confirmAddingPasskey`).
+ * The changes to how an account signs in, and connecting an assistant (ADR-0053 §3), that ask for one
+ * of its factors, however recent the sign-in is (ADR-0028 §3): in the request that makes them, or, to
+ * add a passkey, in one just before it (`confirmAddingPasskey`).
  */
 const factorChanges = [
   'email',

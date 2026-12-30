@@ -52,6 +52,7 @@ const on = {
   'live-updates': true,
   'calendar-address': false,
   'access-keys': false,
+  'allow-assistants': false,
   'choose-language': false,
 };
 let next = 0;

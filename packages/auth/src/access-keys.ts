@@ -10,7 +10,7 @@ import {
   type Database,
   type JobQueue,
 } from '@householdr/db';
-import { and, asc, eq, gt, inArray, isNull, not, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNotNull, isNull, lte, not, sql } from 'drizzle-orm';
 import * as v from 'valibot';
 import { queueAccountEmail } from './account-emails';
 import type { CounterKey } from './counter-keys';
@@ -23,6 +23,9 @@ import type { Session, SessionsContext } from './sessions';
 
 /** How many keys an account can have at once (ADR-0025 §2). */
 export const maxAccessKeys = 5;
+
+/** For how many seconds a renewal that comes twice gets the same answer (ADR-0053 §4). */
+export const repeatedFor = 30;
 
 /** How many requests a key can make in an hour, for the API and MCP together (ADR-0025 §4). */
 const requestsAnHour = 300;
@@ -286,11 +289,28 @@ export async function accessKeyHolder(
   return { ok: true, accountId: key.accountId, mayMark: key.mayMark };
 }
 
-/** Deletes the keys whose year is over, and connections whose code wasn't used in time (ADR-0053 §4), and returns how many (ADR-0025 §2). */
+/**
+ * Whether the last answer a connection got is older than a repeat still gets, 30 seconds (ADR-0053 §4).
+ */
+export const answerIsOld = (clock: SessionsContext['clock']) =>
+  lte(
+    connections.renewedAt,
+    new Date(clock.now().subtract({ seconds: repeatedFor }).epochMilliseconds),
+  );
+
+/**
+ * Deletes the keys whose year is over, and returns how many (ADR-0025 §2). That includes connections
+ * whose code wasn't used in time, and it forgets old answers to the others, which `tidyConnection` does
+ * sooner if all goes well (ADR-0053 §4).
+ */
 export async function deleteExpiredAccessKeys({
   db,
   clock,
 }: SessionsContext & { db: Database }): Promise<number> {
   const { rowCount } = await db.delete(accessKeys).where(not(accessKeyWorks(clock)));
+  await db
+    .update(connections)
+    .set({ answer: null })
+    .where(and(isNotNull(connections.answer), answerIsOld(clock)));
   return rowCount ?? 0;
 }

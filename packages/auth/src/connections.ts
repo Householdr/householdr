@@ -18,10 +18,12 @@ import { and, eq, isNotNull, lte, sql } from 'drizzle-orm';
 import * as v from 'valibot';
 import {
   accessKeyWorks,
+  answerIsOld,
   hashOf,
   maxAccessKeys,
   newKeyAllowances,
   newSecret,
+  repeatedFor,
   type NewAccessKeyContext,
 } from './access-keys';
 import { origin, queueAccountEmail } from './account-emails';
@@ -46,9 +48,6 @@ const codeLifetime = Temporal.Duration.from({ minutes: 1 });
 
 /** How long an assistant's token works. */
 const tokenLifetime = Temporal.Duration.from({ hours: 1 });
-
-/** For how long a renewal that comes twice gets the same answer. */
-const repeatWindow = Temporal.Duration.from({ seconds: 30 });
 
 const asDate = (at: Temporal.Instant) => new Date(at.epochMilliseconds);
 
@@ -271,19 +270,23 @@ async function renew(
           answer: sealed(token, held.id, given.answer),
         })
         .where(eq(connections.keyId, held.id));
-      await queueJob(context.queue, tx, 'connection-tidy', { id: held.id }, now.add(repeatWindow));
+      await queueJob(
+        context.queue,
+        tx,
+        'connection-tidy',
+        { id: held.id },
+        now.add({ seconds: repeatedFor }),
+      );
       return given.answer;
     }
     if (hash !== held.previousHash || held.answer === null || held.renewedAt === null) return null;
-    if (now.epochMilliseconds - held.renewedAt.getTime() >= inMs(repeatWindow)) return null;
+    if (now.epochMilliseconds - held.renewedAt.getTime() >= repeatedFor * 1000) return null;
     const kept = unsealed(token, held.id, held.answer);
     // It lasts no longer than it did.
     const left = ((held.tokenUntil?.getTime() ?? 0) - now.epochMilliseconds) / 1000;
     return { ...kept, seconds: Math.floor(left) };
   });
 }
-
-const inMs = (duration: Temporal.Duration) => duration.total('milliseconds');
 
 type Tokens = Omit<Extract<TokenResult, { ok: true }>, 'ok'>;
 
@@ -420,10 +423,5 @@ export async function tidyConnection(
   await db
     .update(connections)
     .set({ answer: null })
-    .where(
-      and(
-        eq(connections.keyId, id),
-        lte(connections.renewedAt, asDate(now.subtract(repeatWindow))),
-      ),
-    );
+    .where(and(eq(connections.keyId, id), answerIsOld(clock)));
 }
