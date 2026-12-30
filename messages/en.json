@@ -722,6 +722,7 @@
   "availability.cant-invalid-day": "Choose today or a later day of this week.",
   "bar.menu": "Menu of {name}",
   "bar.links": "Your account and more",
+  "bar.language": "Language:",
   "breadcrumb.title": "Breadcrumb",
   "cancel": "Cancel",
   "add.title": "Add",

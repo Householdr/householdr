@@ -1,4 +1,5 @@
 import {
+  dateText,
   partsOf,
   type NotificationAbout,
   type ReminderWindow,
@@ -22,14 +23,18 @@ export const sayIn = (culture: string) => ({ locale: partsOf(culture).language ?
  * plan's week.
  */
 const daysOf = (first: Temporal.PlainDate, last: Temporal.PlainDate, locale: string) =>
-  new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' }).formatRange(
+  dateText(
+    new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' }),
     Date.UTC(first.year, first.month - 1, first.day),
     Date.UTC(last.year, last.month - 1, last.day),
   );
 
 /** The day `day` for an account of `culture`, such as “12 October 2026”, as the app writes one. */
 export const longDay = (day: string, culture: string) =>
-  new Intl.DateTimeFormat(culture, { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(day));
+  dateText(
+    new Intl.DateTimeFormat(culture, { dateStyle: 'long', timeZone: 'UTC' }),
+    Date.parse(day),
+  );
 
 /** The weekday and time of `at` in `locale`, such as “Tuesday 07:00”, as the app writes them. */
 const dayTime = (at: Temporal.PlainDateTime, locale: string) =>
@@ -242,12 +247,15 @@ const weekdayOf = (day: Temporal.PlainDate, locale: string) =>
 
 /** The day `day` in `locale`, such as “Tuesday, 13 October”. */
 const dayName = (day: Temporal.PlainDate, locale: string) =>
-  new Intl.DateTimeFormat(locale, {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    timeZone: 'UTC',
-  }).format(Date.UTC(day.year, day.month - 1, day.day));
+  dateText(
+    new Intl.DateTimeFormat(locale, {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      timeZone: 'UTC',
+    }),
+    Date.UTC(day.year, day.month - 1, day.day),
+  );
 
 /** The time of `at` in `timeZone`, in `locale`, such as “18:00”. */
 const timeName = (at: Temporal.Instant, timeZone: string, locale: string) =>
@@ -257,14 +265,17 @@ const timeName = (at: Temporal.Instant, timeZone: string, locale: string) =>
 
 /** The day and time of `at` in `timeZone`, in `locale`, such as “Tuesday, 13 October at 18:00”. */
 const dayAndTime = (at: Temporal.Instant, timeZone: string, locale: string) =>
-  new Intl.DateTimeFormat(locale, {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone,
-  }).format(at.epochMilliseconds);
+  dateText(
+    new Intl.DateTimeFormat(locale, {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      hour: '2-digit',
+      minute: '2-digit',
+      timeZone,
+    }),
+    at.epochMilliseconds,
+  );
 
 /**
  * A task at set times with its window, in the household's `timeZone`, for an account of `culture`:

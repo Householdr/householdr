@@ -62,6 +62,34 @@ describe('checkMessages (ADR-0016 §4)', () => {
     ]);
   });
 
+  it('finds a space beside French punctuation that isn’t the narrow one', () => {
+    const problems = (text: string) =>
+      checkMessages(
+        { locale: 'en', messages: { a: 'A: b' } },
+        [{ locale: 'fr', messages: { a: text } }],
+        { a: { note: 'A.' } },
+      ).problems;
+    const wrong = ['fr "a" needs a narrow no-break space (U+202F) beside : ; ! ? « or ».'];
+    for (const text of [
+      'Langue:',
+      'Langue : fr',
+      'Vrai\u00a0?',
+      '« oui\u202f»',
+      '«\u202foui »',
+      '(oui):',
+      '«\u202foui ».',
+    ]) {
+      expect(problems(text)).toEqual(wrong);
+    }
+    for (const text of [
+      'Langue\u202f:',
+      '«\u202foui\u202f».',
+      'À 18:30, sur https://example.org',
+    ]) {
+      expect(problems(text)).toEqual([]);
+    }
+  });
+
   it('finds a plural form a language has and a message doesn’t', () => {
     const counted = (locale: string, forms: string[]): Catalogue => ({
       locale,

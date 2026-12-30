@@ -2367,6 +2367,10 @@
     "note": "Accessible name of the links in that menu: account, security, how it works and language.",
     "needsReview": ["nl", "fr"]
   },
+  "bar.language": {
+    "note": "In the top bar for someone not signed in, heard but not seen: before the name of the language the page is in, which opens the choice of another. With the colon, spaced as the language does.",
+    "needsReview": ["nl", "fr"]
+  },
   "breadcrumb.title": {
     "note": "Accessible name of the links above a page's title to the pages above it.",
     "needsReview": ["nl", "fr"]

@@ -179,7 +179,7 @@ export {
   type SavedPreferences,
 } from './notifications/preferences';
 export { accountCode } from './households/sign-in-methods';
-export { partsOf, type CodeBeside, type Language } from '@householdr/domain';
+export { dateText, partsOf, type CodeBeside, type Language } from '@householdr/domain';
 export { recoveryWait, recoveryWaitTime, type RecoveryWaits } from './accounts/recovery-wait';
 export { accountNamed, isAccountNamed } from './accounts/named-account';
 export { accountOf, canForGuarded, canForOwnAccount } from './accounts/account';

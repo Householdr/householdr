@@ -94,7 +94,7 @@
       <div class="relative in-[body:has([data-shown-once])]:hidden">
         <DropDown class={opens}>
           {#snippet opener()}
-            <span class="sr-only">{m['language.title']()}:</span>
+            <span class="sr-only">{m['bar.language']()}</span>
             <span class="flex items-center gap-1.5 px-1">
               {languageName(language)}
               <Icon path={caretDown} class="size-4" />

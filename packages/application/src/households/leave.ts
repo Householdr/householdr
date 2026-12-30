@@ -1,5 +1,5 @@
 import { households, inHousehold, members } from '@householdr/db';
-import { can, supportServiceIn, type SupportService } from '@householdr/domain';
+import { can, supportServiceIn, type Language, type SupportService } from '@householdr/domain';
 import { and, eq } from 'drizzle-orm';
 import * as v from 'valibot';
 import { memberWaits, type MayWait, type RecoveryWaits } from '../accounts/recovery-wait';
@@ -101,7 +101,7 @@ type LeaveOptionsResult =
       successors: { id: string; name: string }[] | null;
       /** What the page says leaving does to the household, which it sends back (`leavingOutcome`). */
       expected: string;
-      /** The support service of the household's country, if there is one (ADR-0018 §8). */
+      /** The support service of the household's country for the reader, if there is one (ADR-0018 §8). */
       support: SupportService | null;
     }
   /** Not a member who can leave on their own (ADR-0010 §10). */
@@ -111,9 +111,12 @@ type LeaveOptionsResult =
  * What the leave page shows the member acting before they leave (ADR-0018 §2, §8, with their
  * clarifications): the household, their name for the choice of how its history shows them, who can
  * become head if they are the last head, and the support service for domestic violence of its
- * country.
+ * country, in the reader's `language` if it has one of its own.
  */
-export async function leaveOptions(context: HouseholdContext): Promise<LeaveOptionsResult> {
+export async function leaveOptions(
+  context: HouseholdContext,
+  language?: Language,
+): Promise<LeaveOptionsResult> {
   const self = context.member;
   if (!can(self, { action: 'member.leave', member: self })) {
     return { ok: false, error: 'not-allowed' };
@@ -136,7 +139,7 @@ export async function leaveOptions(context: HouseholdContext): Promise<LeaveOpti
       name: own.name,
       successors: candidates,
       expected: outcome,
-      support: supportServiceIn(household.country) ?? null,
+      support: supportServiceIn(household.country, language) ?? null,
     };
   });
 }

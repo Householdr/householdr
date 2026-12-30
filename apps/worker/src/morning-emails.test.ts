@@ -123,6 +123,14 @@ describe('morningEmail (ADR-0014 §5–§6, clarifications)', () => {
     expect(unsubscribe).toBe(`${origin}/unsubscribe/a-token`);
   });
 
+  it('writes the first of a month as each language does', () => {
+    const day = Temporal.PlainDate.from('2027-01-01');
+    const subject = (culture: string) =>
+      morningEmail({ ...prepared, culture, day }, 'h-1', origin).subject;
+    expect(subject('fr-BE')).toContain('vendredi 1er janvier 2027');
+    expect(subject('nl-BE')).toContain('vrijdag 1 januari 2027');
+  });
+
   it('has an accessible HTML part with a list, and nothing that tracks', () => {
     const { html } = morningEmail(prepared, 'h-1', origin);
     expect(html).toContain('<html lang="en"');

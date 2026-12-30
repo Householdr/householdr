@@ -316,3 +316,4 @@ export {
   type HomeFeature,
 } from './templates/lists';
 export { cultureCountries, languages, partsOf, type Language } from './cultures/culture';
+export { dateText } from './cultures/dates';

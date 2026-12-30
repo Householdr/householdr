@@ -14,6 +14,7 @@ import {
 } from '@householdr/auth/testing';
 import { isHttpError, isRedirect } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { inLanguage } from '#lib/testing.js';
 import { actions, load } from './+page.server';
 
 // The leave page maps what a member is asked before leaving to the page, and the form that leaves
@@ -110,6 +111,13 @@ describe('the leave page (ADR-0005 §4, ADR-0018 §2, §8)', () => {
       hasKeys: false,
       waitDays: null,
       support: { name: '1712', phone: '1712', website: 'https://www.1712.be' },
+    });
+  });
+
+  it('names the French Community’s service to who reads it in French (ADR-0018 §8)', async () => {
+    const membership = await founded();
+    expect(await inLanguage('fr', () => opened({ membership }))).toMatchObject({
+      support: { name: 'Écoute violences conjugales', phone: '0800 30 030' },
     });
   });
 
