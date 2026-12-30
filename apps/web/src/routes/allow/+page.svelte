@@ -72,7 +72,7 @@
           />
         {/if}
       {/key}
-      <p class="font-medium">{m['allow.only-if'](who)}</p>
+      <p class="font-semibold">{m['allow.only-if'](who)}</p>
 
       <div class="flex flex-col gap-1 rounded-lg bg-muted p-4">
         <p class="wrap-anywhere">{m['allow.signed-in-as']({ account: asking.account })}</p>

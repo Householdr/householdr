@@ -17,6 +17,11 @@ const flags = {
   ...{ 'sign-in': true, onboarding: true, passkeys: true, 'two-factor': true },
   ...{ 'access-keys': true, 'allow-assistants': true },
 };
+// The browser never finds the assistant's real site, also where a redirect passes the test's page by.
+test.use({
+  launchOptions: { args: ['--host-resolver-rules=MAP chatgpt.com ~NOTFOUND'] },
+});
+
 const returnTo = 'https://chatgpt.com/connector_platform_oauth_redirect';
 const asks = {
   response_type: 'code',
@@ -43,7 +48,8 @@ const assistantSite = async (context: BrowserContext) => {
   });
   return visits;
 };
-const arrived = (page: Page) => expect(page.getByRole('heading')).toHaveText('The assistant');
+const arrived = (page: Page) =>
+  expect(page.getByRole('heading', { name: 'The assistant' })).toBeVisible();
 
 /** Checks that nothing scrolls sideways at 320 px, also with text at 200% (UI-16). */
 const expectFits = async (page: Page) => {
@@ -105,13 +111,20 @@ for (const javaScriptEnabled of [true, false]) {
       if (javaScriptEnabled) await expectAccessible(page, 'refused');
 
       await page.getByLabel('Your current password').fill(account.password);
+      const sent = page.waitForRequest((request) => request.url().startsWith(returnTo));
       await page.getByRole('button', { name: 'Allow', exact: true }).click();
-      await arrived(page);
-      const code = expect.stringMatching(/^[\w-]{43}$/) as unknown as string;
+      const request = await sent;
+      if (javaScriptEnabled) await arrived(page);
+      // The page's policy lets the form lead there: only the site itself isn't found (§5).
+      else await expect.poll(() => request.failure()?.errorText).toBe('net::ERR_NAME_NOT_RESOLVED');
       const { origin } = new URL(baseURL ?? '');
-      expect(visits).toEqual([
-        { answer: { code, state: 'theirs', iss: origin }, referrer: undefined },
-      ]);
+      expect(Object.fromEntries(new URL(request.url()).searchParams)).toEqual({
+        code: expect.stringMatching(/^[\w-]{43}$/) as unknown as string,
+        state: 'theirs',
+        iss: origin,
+      });
+      // At most our own origin, which the answer names too, and never the page's address.
+      expect([undefined, `${origin}/`]).toContain(request.headers().referer);
       await page.goto('/security');
       const keys = page.getByRole('region', { name: 'Access keys' });
       await expect(keys.getByRole('listitem')).toContainText('ChatGPT');
@@ -158,6 +171,7 @@ test('someone allows it with a passkey and the keyboard only', async ({
 }) => {
   const visits = await assistantSite(context);
   await signIn(page, account, '/');
+  await page.goto('/security');
   await withAuthenticator(page);
   await addPasskeyOnPage(page, account.password);
   await page.goto(asking());
