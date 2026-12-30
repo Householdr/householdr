@@ -78,7 +78,7 @@ its way, or another open tab, stores it again. What follows from that, and from 
 | The session ended elsewhere, a suspension, or the account was deleted on another device | Goes when the app is next opened with a connection |
 | Someone else signs in | Goes, and they choose for themselves |
 | Removed from a household, left it, or it is closed or paused | Its tasks are gone from the next copy |
-| **3 days** without a new copy, or the end of the plan week if that is sooner | Not shown any more, and erased when the app is next opened there, with or without a connection |
+| **3 days** after the copy was last updated, also when the device was connected but the app stayed closed, or the end of the plan week if that is sooner | Not shown any more, and erased when the app is next opened there, with or without a connection |
 | The device's clock is before the moment the copy was made | Not shown |
 
 We can't change or remove a copy while its device has no connection. That is why it holds only your own
@@ -96,12 +96,19 @@ and it works whichever page of the app is opened.
 - It says **when it was made**: "Your tasks as they were on Tuesday at 18:20". Days are dates, never
   "today", as the copy may be from another day.
 - Tasks are in the order of the plan, open ones first. *Try again* stays.
+- When the copy is **too old**, the page says so instead: the tasks aren't shown, as they were last updated
+  more than 3 days ago or their week is over, and they come back when the app is opened with a connection.
+  If ticked tasks still wait, it says how many.
+- Without a task this week, or without a plan, it says that there are none.
+- What was done and waits for a head's approval says so, in the words of the plan (ADR-0006 §4). So does the
+  message after sending it.
 - What a task is called is shown as text, never as markup. A copy that this version of the page can't read
   counts as no copy.
 - Without a copy it is the page of now, with one line: "You can keep your own tasks on this device. Turn
   that on in your account once you're connected."
 - It keeps the look, the keyboard use and the sizes of every other page
-  ([ADR-0011](0011-accessibility-and-responsive-baseline.md)). Without JavaScript there is no copy.
+  ([ADR-0011](0011-accessibility-and-responsive-baseline.md)). Without JavaScript there is no copy, and
+  the account page says so instead of offering it.
 
 ### 5. Marking done without a connection
 
@@ -168,4 +175,4 @@ so it isn't part of the JavaScript a page loads first (UI-18).
 1. Only your own tasks (§2), or the plan of the whole household? Advice: only your own.
 2. Off until someone turns it on for a device (§1), or on by itself? Advice: off until turned on, with the
    line on the page without a connection to find it.
-3. After how many days without a connection does it stop (§3)? Advice: 3.
+3. How many days after the last update does it stop (§3)? Advice: 3.
