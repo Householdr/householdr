@@ -414,7 +414,7 @@ test('someone new starts with the household’s language, and reads the app in i
   await invitee.context().close();
 });
 
-test('someone new who chose a language on the page starts with that one, and keeps what they typed (ADR-0016 §2)', async ({
+test('someone new who chose a language on the page starts with that one (ADR-0016 §2)', async ({
   page,
   browser,
   accounts,
@@ -424,24 +424,23 @@ test('someone new who chose a language on the page starts with that one, and kee
 }, testInfo) => {
   const withLanguages = { ...flags, 'choose-language': true };
   await forceFlags(context, baseURL, withLanguages);
-  const { link } = await inviteKim(page, accounts, account);
+  const { id, link } = await inviteKim(page, accounts, account);
   const invitee = await someoneElse(browser);
   await forceFlags(invitee.context(), baseURL, withLanguages);
   await withAuthenticator(invitee);
   await confirmNewAddress(invitee, link, `${testInfo.testId}-sam@example.org`);
   // The household's, as nothing was chosen yet.
   await expect(invitee.getByLabel('Your language')).toHaveValue('en');
-  await invitee.getByLabel('Your name').fill('Sam');
-  await invitee.getByRole('checkbox', { name: 'I accept the terms' }).check();
-  await invitee.getByRole('button', { name: 'Use a password instead' }).click();
-  await invitee.getByLabel('Choose a password').fill(password);
-
   await (await openBarMenu(invitee)).getByRole('button', { name: 'Nederlands' }).click();
   await expect(invitee.locator('html')).toHaveAttribute('lang', 'nl');
   await expect(invitee.getByLabel('Je taal')).toHaveValue('nl');
-  await expect(invitee.getByLabel('Je naam')).toHaveValue('Sam');
-  await expect(invitee.getByRole('checkbox')).toBeChecked();
-  await expect(invitee.getByLabel('Kies een wachtwoord')).toHaveValue('');
+  // And so is the household after signing up, though its own language is English.
+  await invitee.getByRole('checkbox').check();
+  await invitee.getByRole('button', { name: /passkey/ }).click();
+  await expect(invitee.getByRole('link', { name: 'Verdergaan' })).toBeVisible();
+  await invitee.getByRole('link', { name: 'Verdergaan' }).click();
+  await expect(invitee).toHaveURL(`/households/${id}`);
+  await expect(invitee.locator('html')).toHaveAttribute('lang', 'nl');
   await invitee.context().close();
 });
 

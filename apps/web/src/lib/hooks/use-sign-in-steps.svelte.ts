@@ -3,7 +3,6 @@ import { goto } from '$app/navigation';
 import { resolve } from '$app/paths';
 import { page } from '$app/state';
 import { onTheWayBack } from '#lib/after-sign-in.js';
-import { keepStep } from '#lib/kept-typed.js';
 
 /** What the sign-in page's form comes back with: where it goes on, and with which address. */
 interface Answer {
@@ -34,17 +33,7 @@ export function useSignInSteps<Given extends Answer>(answer: () => Given | null 
    */
   const visit = Date.now();
   const taken = $derived(page.state.signIn?.visit === visit ? page.state.signIn.step : null);
-  /** Where the page starts: at the step it came back with, or was at in another language. */
-  let start = $state(first?.step ?? 'email');
-  const step = $derived(taken ?? start);
-  keepStep('sign-in', {
-    at: () => (step === 'password' ? email : null),
-    goTo: (address) => {
-      email = address;
-      moved = true;
-      start = 'password';
-    },
-  });
+  const step = $derived(taken ?? first?.step ?? 'email');
 
   async function go(next: Answer['step']) {
     moved = true;

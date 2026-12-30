@@ -1,18 +1,12 @@
 import { flushSync } from 'svelte';
 
 /** A control of a form that someone enters something in. */
-export type Control = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
+type Control = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
 
-export const isControl = (target: EventTarget | null): target is Control =>
+const isControl = (target: EventTarget | null): target is Control =>
   (target instanceof HTMLInputElement && target.type !== 'file') ||
   target instanceof HTMLSelectElement ||
   target instanceof HTMLTextAreaElement;
-
-/** Tells whoever listens to `control`, such as a `bind:`, that it holds something else. */
-export function tell(control: Control) {
-  for (const type of ['input', 'change']) control.dispatchEvent(new Event(type, { bubbles: true }));
-  flushSync();
-}
 
 /** What `control` holds now: whether it still does, and what puts it back. */
 function holding(control: Control) {
@@ -59,10 +53,13 @@ export function keepEntered() {
       const all = [...kept];
       kept.clear();
       if (all.every(([, { holds }]) => holds())) return;
-      // All of it, in the order it was entered.
+      // All of it, in the order it was entered, telling whoever listens, such as a `bind:`.
       for (const [control, { holds, putBack }] of all) {
         if (!holds()) putBack();
-        tell(control);
+        for (const type of ['input', 'change']) {
+          control.dispatchEvent(new Event(type, { bubbles: true }));
+        }
+        flushSync();
       }
     },
   };
