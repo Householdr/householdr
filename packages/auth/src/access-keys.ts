@@ -156,18 +156,20 @@ export async function makeAccessKey(
 
 const keyToEnd = v.object({ key: v.pipe(v.string(), v.uuid()) });
 
-/** Ends one of the account's keys (ADR-0025 §2). */
+/** Ends one of the account's keys, or a connection, whose name it gives (ADR-0025 §2, ADR-0053 §1). */
 export async function endAccessKey(
   { db }: SessionsContext,
   { accountId }: Session,
   input: unknown,
-): Promise<{ ok: true } | { ok: false; error: 'not-found' }> {
+): Promise<{ ok: true; connection: string | null } | { ok: false; error: 'not-found' }> {
   const parsed = v.safeParse(keyToEnd, input);
   if (!parsed.success) return { ok: false, error: 'not-found' };
-  const { rowCount } = await db
+  const [ended] = await db
     .delete(accessKeys)
-    .where(and(eq(accessKeys.id, parsed.output.key), eq(accessKeys.accountId, accountId)));
-  return rowCount ? { ok: true } : { ok: false, error: 'not-found' };
+    .where(and(eq(accessKeys.id, parsed.output.key), eq(accessKeys.accountId, accountId)))
+    .returning({ name: accessKeys.name, assistant: accessKeys.assistant });
+  if (!ended) return { ok: false, error: 'not-found' };
+  return { ok: true, connection: ended.assistant === null ? null : ended.name };
 }
 
 /** The keys that weren't seen on the device of `session` yet, which its pages tell of (§2). */

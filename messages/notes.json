@@ -9178,6 +9178,42 @@
     "note": "Button in the notice: it doesn’t show again on this device.",
     "needsReview": ["nl"]
   },
+  "access-keys.notice-connection": {
+    "note": "Name of that notice when an AI assistant was connected and no key was made.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.notice-connection-reads": {
+    "note": "In that notice, for each. {name} is ChatGPT or Claude.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.notice-connection-marks": {
+    "note": "The same, of one that may do more.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.allows": {
+    "note": "Under the two addresses on the security page. The first is that for an AI assistant.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.connection-reads": {
+    "note": "In the list of keys, under the name of an AI assistant. “Allow” is the button they pressed.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.connection-marks": {
+    "note": "The same, of one that may do more.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.connection-end": {
+    "note": "Button for an assistant in that list.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.connection-ended": {
+    "note": "Said after that. {assistant} is ChatGPT or Claude.",
+    "needsReview": ["nl"]
+  },
+  "access-keys.full-connections": {
+    "note": "Instead of the form, once someone has the most they can have. {count} is 5.",
+    "needsReview": ["nl"]
+  },
   "allow.page-title": {
     "note": "Title of the page where someone lets an AI assistant see their tasks. The assistant opened it. {assistant} is ChatGPT or Claude, here and below.",
     "needsReview": ["nl"]
@@ -9294,6 +9330,10 @@
     "note": "Under the button to sign out all other devices, only while there is a key.",
     "needsReview": ["nl"]
   },
+  "security.sign-out-others-connections": {
+    "note": "Under the button to sign out all other devices, instead of the one before, while an AI assistant is connected.",
+    "needsReview": ["nl"]
+  },
   "security.confirm-intro-key": {
     "note": "On the security page, when someone came from the part about access keys, further down.",
     "needsReview": ["nl"]
@@ -9304,6 +9344,10 @@
   },
   "leave.keys": {
     "note": "On the page to leave a household, only for someone with one or more access keys. Keep it calm and neutral: others may see the screen.",
+    "needsReview": ["nl"]
+  },
+  "leave.connections": {
+    "note": "On the page to leave a household, instead of the one before, for someone with an AI assistant connected. Keep it calm and neutral: others may see the screen.",
     "needsReview": ["nl"]
   },
   "activity.household-week-start": {

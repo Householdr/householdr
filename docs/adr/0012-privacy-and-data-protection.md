@@ -397,6 +397,13 @@ touches it, and how people exercise their rights.
 > devices on which the notice about it was seen. It is all kept until the key ends, a year after it was made
 > at the latest. How often a key is used is counted for an hour, as other limits are.
 
+> **Clarification (2026-12-30):** a **connection with an AI assistant** that someone allows
+> ([ADR-0053](0053-connect-an-assistant-with-allow.md)) is kept as an access key is, and as long. It also
+> has which assistant it is, and the hashes of its code and tokens with until when they work; for 30 seconds
+> its last answer, encrypted. *Download my data* lists it, without those hashes. A **cookie** keeps what the
+> assistant asked while someone signs in, for 10 minutes at most. OpenAI and Anthropic get those tasks because
+> someone chose so. We have no contract with them, so they aren't in the table of §8.
+
 > **Clarification (2026-12-28):** for the **weekly summary**
 > ([ADR-0014](0014-notifications-and-reminders.md) §2, clarification), the **notification
 > preferences** also keep since when it is on, so that it starts with the next plan. A **member's**

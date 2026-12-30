@@ -223,9 +223,15 @@ async function aboutAccount(db: Database, account: string, now: Date) {
     pushesSentAt: pushes.map(({ at }) => at),
     // Since when its calendar has an address, which nothing can show again (ADR-0041 §2).
     calendarAddressSince: calendarAddress?.madeOn ?? null,
-    // The keys for its own tools, without the secret (ADR-0025 §2).
+    // The keys for its own tools, without the secret (ADR-0025 §2), and its connections with assistants,
+    // without what is behind them (ADR-0053, Consequences).
     accessKeys: await db
-      .select({ name: accessKeys.name, mayMark: accessKeys.mayMark, madeOn: accessKeys.madeOn })
+      .select({
+        name: accessKeys.name,
+        assistant: accessKeys.assistant,
+        mayMark: accessKeys.mayMark,
+        madeOn: accessKeys.madeOn,
+      })
       .from(accessKeys)
       .where(eq(accessKeys.accountId, account))
       .orderBy(asc(accessKeys.madeOn), asc(accessKeys.name)),

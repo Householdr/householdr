@@ -1,6 +1,6 @@
 import type { JobQueue } from '@householdr/application';
 import { managedTestAccount } from '@householdr/application/testing';
-import { accessKeysOf, assistants, giveTokens, type Session } from '@householdr/auth';
+import { accessKeysOf, assistants, endAccessKey, giveTokens, type Session } from '@householdr/auth';
 import {
   createTestAccount,
   giveTestAccessKey,
@@ -13,6 +13,9 @@ import { isActionFailure, isHttpError, isRedirect } from '@sveltejs/kit';
 import { createHash } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { allowingCookie } from '#lib/server/allowing.js';
+import { POST as mcp } from '../mcp/+server';
+import { POST as tokens } from '../oauth/token/+server';
+import { tokenRequest } from '#lib/server/token-request.js';
 import { actions, load } from './+page.server';
 
 // The page where someone allows an assistant (ADR-0053 §3): it maps the results of `auth` to pages,
@@ -192,6 +195,54 @@ describe('signing in first (ADR-0053 §3)', () => {
     expect(rows).toEqual([]);
     const { to } = await open({ search: '', jar });
     expect(to).toContain('/allow?');
+  });
+});
+
+describe('from the page to the tasks (ADR-0053)', () => {
+  /** What the assistant's server gets from one of our addresses. */
+  const asked = async (post: typeof tokens | typeof mcp, path: string, init: RequestInit) => {
+    const url = new URL(path, site);
+    const request = new Request(url, { method: 'POST', ...init });
+    const event = { request, url, locals: { flags: on } };
+    const response = await (post as (event: unknown) => Promise<Response>)(event);
+    return { status: response.status, text: await response.text() };
+  };
+  const token = async (fields: Record<string, string>) => {
+    const { status, text } = await asked(tokens, '/oauth/token', {
+      headers: { 'content-type': tokenRequest },
+      body: new URLSearchParams({ client_id: chatgpt.clientId, ...fields }).toString(),
+    });
+    return { status, body: JSON.parse(text) as Record<string, unknown> };
+  };
+  const tools = (key: unknown) =>
+    asked(mcp, '/mcp', {
+      headers: {
+        authorization: `Bearer ${String(key)}`,
+        'content-type': 'application/json',
+        accept: 'application/json, text/event-stream',
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }),
+    });
+
+  it('exchanges the code, asks with the token, renews it, and stops once it is ended', async () => {
+    const { session } = await someone();
+    const { to } = await allow({ session });
+    const code = new URL(to ?? '').searchParams.get('code') ?? '';
+    const first = await token({ grant_type: 'authorization_code', code, code_verifier: verifier });
+    expect(first).toMatchObject({ status: 200, body: { token_type: 'Bearer', expires_in: 3600 } });
+    const { status, text } = await tools(first.body.access_token);
+    expect(status).toBe(200);
+    expect(text).toContain('my_tasks');
+    expect(text).not.toContain('mark_done');
+    const renewal = { refresh_token: String(first.body.refresh_token) };
+    const next = await token({ grant_type: 'refresh_token', ...renewal });
+    expect((await tools(next.body.access_token)).status).toBe(200);
+    const [key] = await keysOf(session);
+    await endAccessKey(context, session, { key: key?.id });
+    expect((await tools(next.body.access_token)).status).toBe(401);
+    expect(
+      await token({ grant_type: 'refresh_token', refresh_token: String(next.body.refresh_token) }),
+    ).toEqual({ status: 400, body: { error: 'invalid_grant' } });
   });
 });
 

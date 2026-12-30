@@ -166,7 +166,7 @@ describe('making a key (ADR-0025 §2)', () => {
     const input = { name: 'One more', mayMark: false };
     expect(await makeAccessKey(context, session, input)).toEqual({ ok: false, error: 'too-many' });
     const [first] = (await accessKeysOf(context, session)) ?? [];
-    expect(await endAccessKey(context, session, { key: first?.id })).toEqual({ ok: true });
+    expect(await endAccessKey(context, session, { key: first?.id })).toMatchObject({ ok: true });
     expect(await makeAccessKey(context, session, input)).toMatchObject({ ok: true });
     // Those whose year is over don’t count.
     await madeAgo(id, { years: 1 });
@@ -192,7 +192,7 @@ describe('making a key (ADR-0025 §2)', () => {
       error: 'not-recent',
     });
     const [key] = (await accessKeysOf(context, session)) ?? [];
-    expect(await endAccessKey(context, session, { key: key?.id })).toEqual({ ok: true });
+    expect(await endAccessKey(context, session, { key: key?.id })).toMatchObject({ ok: true });
     expect(await works(secret)).toBe(false);
   });
 
@@ -303,7 +303,7 @@ describe('what ends a key (ADR-0025 §2)', () => {
     expect(await endAccessKey(context, other.session, { key: key?.id })).toEqual(notFound);
     expect(await endAccessKey(context, one.session, { key: 'none' })).toEqual(notFound);
     expect(await works(one.secret)).toBe(true);
-    expect(await endAccessKey(context, one.session, { key: key?.id })).toEqual({ ok: true });
+    expect(await endAccessKey(context, one.session, { key: key?.id })).toMatchObject({ ok: true });
     expect([await works(one.secret), await works(other.secret)]).toEqual([false, true]);
   });
 

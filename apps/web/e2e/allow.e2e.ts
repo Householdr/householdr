@@ -112,6 +112,11 @@ for (const javaScriptEnabled of [true, false]) {
       await page.goto('/security');
       const keys = page.getByRole('region', { name: 'Access keys' });
       await expect(keys.getByRole('listitem')).toContainText('ChatGPT');
+      await keys.getByRole('button', { name: 'End this connection' }).click();
+      await expect(keys.getByRole('status').first()).toHaveText(
+        'The connection has ended. End it in ChatGPT too.',
+      );
+      await expect(keys.getByRole('listitem')).toHaveCount(0);
     });
 
     test('someone doesn’t allow it, and it gets nothing', async ({ page, context, account }) => {

@@ -13,20 +13,32 @@
 
   /**
    * The access keys for someone's own tools, on the security page (ADR-0025 §2, §3): what each may do
-   * and until when, ending one, and making one, whose secret shows just this once.
+   * and until when, ending one, and making one, whose secret shows just this once. The connections with
+   * assistants that they allowed are among them (ADR-0053 §1).
    */
   let {
     keys,
     max,
+    allows,
     addresses,
     waitDays,
     confirm,
     locale,
     sent,
   }: {
-    keys: { id: string; name: string; mayMark: boolean; madeOn: string; until: string }[];
+    keys: {
+      id: string;
+      name: string;
+      /** Whether it is a connection with an assistant. */
+      connection: boolean;
+      mayMark: boolean;
+      madeOn: string;
+      until: string;
+    }[];
     /** How many an account can have. */
     max: number;
+    /** Whether some assistants can connect without a key (ADR-0053). */
+    allows: boolean;
     /** Where a tool sends its key: the MCP server (ADR-0026 §2), and the API (ADR-0025 §1). */
     addresses: { assistant: string; tool: string };
     /** While making one waits after a recovery with a code (ADR-0030 §2). */
@@ -39,6 +51,8 @@
       | {
           secret?: string;
           ended?: boolean;
+          /** The assistant whose connection ended, if it was one. */
+          connection?: string | null;
           problem?: 'invalid' | 'later';
           name?: string;
           mayMark?: boolean;
@@ -50,6 +64,21 @@
   const nameProblem = $derived(
     sent?.problem === 'invalid' ? m['access-keys.invalid']() : undefined,
   );
+  const endedStatus = $derived.by(() => {
+    if (!sent?.ended) return '';
+    return sent.connection
+      ? m['access-keys.connection-ended']({ assistant: sent.connection })
+      : m['access-keys.ended']();
+  });
+  const hasConnections = $derived(keys.some(({ connection }) => connection));
+
+  /** What a key or a connection may do. */
+  const does = ({ connection, mayMark }: (typeof keys)[number]) => {
+    if (connection) {
+      return mayMark ? m['access-keys.connection-marks']() : m['access-keys.connection-reads']();
+    }
+    return mayMark ? m['access-keys.marks']() : m['access-keys.reads']();
+  };
 </script>
 
 <Card as="section" aria-labelledby="access-keys">
@@ -64,7 +93,7 @@
       />
     {/if}
   {/key}
-  <p role="status" class="empty:hidden">{sent?.ended ? m['access-keys.ended']() : ''}</p>
+  <p role="status" class="empty:hidden">{endedStatus}</p>
   <p>{m['access-keys.intro']()}</p>
   <p>{m['access-keys.ends']()}</p>
 
@@ -99,6 +128,9 @@
         <dd class="font-medium wrap-break-word select-all">{addresses.tool}</dd>
       </div>
     </dl>
+    {#if allows}
+      <p>{m['access-keys.allows']()}</p>
+    {/if}
     <!-- In a new tab, as the key above shows only this once. -->
     <a
       href="https://github.com/Householdr/householdr/blob/main/docs/api.md"
@@ -116,7 +148,7 @@
         <li class="flex flex-col items-start gap-3 p-4">
           <div class="w-full wrap-break-word">
             <p id="key-{key.id}" class="font-medium">{key.name}</p>
-            <p>{key.mayMark ? m['access-keys.marks']() : m['access-keys.reads']()}</p>
+            <p>{does(key)}</p>
             <p class="text-sm text-muted-foreground">
               {m['access-keys.works']({
                 day: dayText(key.madeOn, locale),
@@ -127,7 +159,7 @@
           <form method="POST" action="?/endKey" use:enhance>
             <input type="hidden" name="key" value={key.id} />
             <Button type="submit" variant="outline" aria-describedby="key-{key.id}">
-              {m['access-keys.end']()}
+              {key.connection ? m['access-keys.connection-end']() : m['access-keys.end']()}
             </Button>
           </form>
         </li>
@@ -137,7 +169,11 @@
 
   <h3 class="font-semibold">{m['access-keys.make']()}</h3>
   {#if keys.length >= max}
-    <p>{m['access-keys.full']({ count: max })}</p>
+    <p>
+      {hasConnections
+        ? m['access-keys.full-connections']({ count: max })
+        : m['access-keys.full']({ count: max })}
+    </p>
   {:else if waitDays}
     <p>{m['recovery-wait.action']({ count: waitDays })}</p>
   {:else if confirm}

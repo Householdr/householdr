@@ -475,6 +475,10 @@ describe('the account in its export (ADR-0012 §6, clarification)', () => {
       ...{ accountId: id, secretHash: 'secret-key', madeOn: '2026-10-07' },
       ...{ name: 'Kitchen screen', mayMark: true },
     });
+    await db.insert(accessKeys).values({
+      ...{ accountId: id, name: 'ChatGPT', assistant: 'chatgpt', mayMark: false },
+      ...{ madeOn: '2026-10-07' },
+    });
     await db
       .insert(unsubscribeTokens)
       .values({ accountId: id, tokenHash: 'secret-unsubscribe', expiresAt: until });
@@ -550,7 +554,10 @@ describe('the account in its export (ADR-0012 §6, clarification)', () => {
       ],
       pushesSentAt: [then],
       calendarAddressSince: '2026-10-07',
-      accessKeys: [{ name: 'Kitchen screen', mayMark: true, madeOn: '2026-10-07' }],
+      accessKeys: [
+        { name: 'ChatGPT', assistant: 'chatgpt', mayMark: false, madeOn: '2026-10-07' },
+        { name: 'Kitchen screen', assistant: null, mayMark: true, madeOn: '2026-10-07' },
+      ],
       unsubscribeLinksUntil: [until.toISOString()],
     });
     expect(JSON.stringify(file)).not.toContain('secret');
