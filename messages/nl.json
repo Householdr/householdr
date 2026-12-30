@@ -3138,7 +3138,7 @@
   "access-keys.notice": "Een nieuwe toegangssleutel",
   "access-keys.notice-reads": "Er is een nieuwe toegangssleutel in je account: “{name}”. Hij kan je taken lezen.",
   "access-keys.notice-marks": "Er is een nieuwe toegangssleutel in je account: “{name}”. Hij kan je taken lezen, afvinken en dat ongedaan maken.",
-  "access-keys.notice-not-you": "Was jij het niet? Beëindig hem dan op de beveiligingspagina.",
+  "access-keys.notice-not-you": "Was jij het niet? Beëindig dit dan op de beveiligingspagina.",
   "access-keys.notice-link": "Naar je toegangssleutels",
   "access-keys.notice-seen": "Oké, gezien",
   "access-keys.notice-connection": "Een nieuwe verbinding",
