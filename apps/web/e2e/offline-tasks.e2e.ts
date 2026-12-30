@@ -1,14 +1,17 @@
+import { restingCookie } from '@householdr/auth';
 import type { BrowserContext, Page } from '@playwright/test';
 import {
   deviceOf,
   expect,
   expectAccessible,
   forceFlags,
+  openBarMenu,
   openSetting,
   signIn,
   signOut,
   test,
 } from './fixtures';
+import { toggleChoices, unfold } from './plan';
 
 // A device keeps someone's own tasks for when it has no connection, once they chose that (ADR-0050).
 
@@ -22,7 +25,7 @@ type Accounts = Parameters<Parameters<typeof test>[2]>[0]['accounts'];
 
 const setting = 'Keep my tasks on this device';
 const offline = 'You’re not connected';
-const offer = /^You can keep your own tasks on this device/;
+const offer = /You can keep your own tasks on this device/;
 const notSent = 'Not sent yet';
 /** A name that would be markup, were it not shown as text only. */
 const markup = '<img src=x onerror=alert(1)>Dishes';
@@ -238,25 +241,24 @@ test('signing out removes it, and asks first while something isn’t sent', asyn
   // The app can be opened, but what was ticked can't be sent.
   await page.route('**/kept-tasks', (route) => route.abort());
   await context.setOffline(false);
-  await page.goto('/account');
   const questions: string[] = [];
   page.once('dialog', async (dialog) => {
     questions.push(dialog.message());
     await dialog.dismiss();
   });
-  const signOutButton = page.getByRole('button', { name: 'Sign out', exact: true });
-  await page.getByRole('banner').getByRole('button').last().click();
-  await signOutButton.click();
+  const leave = async () => {
+    await page.goto('/account');
+    const bar = await openBarMenu(page);
+    await bar.getByRole('button', { name: 'Sign out', exact: true }).click();
+  };
+  await leave();
   await expect.poll(() => questions.length).toBe(1);
   expect(questions[0]).toContain('that aren’t sent yet');
   expect(await keys(page)).toEqual(ticked);
   await expect(page).toHaveURL('/account');
 
   page.once('dialog', (dialog) => dialog.accept());
-  if (!(await signOutButton.isVisible())) {
-    await page.getByRole('banner').getByRole('button').last().click();
-  }
-  await signOutButton.click();
+  await leave();
   await expect(page).toHaveURL(/\/sign-in/);
   expect(await keys(page)).toEqual([]);
 });
@@ -372,13 +374,15 @@ test('a copy of another release, or storage that is full or refused, does no har
   await expect(items(page).filter({ hasText: 'Dishes' })).toContainText('couldn’t keep that');
 
   // Of another form: nothing shows, until the app replaces it.
+  await open(page);
   for (const other of ['{"form":2,"copy":{"tasks":[]}}', 'not even JSON']) {
-    await page
-      .evaluate((value) => {
-        localStorage.setItem('householdr.tasks', value);
+    await expect(page.getByText(other === 'not even JSON' ? offer : /Your tasks as/)).toBeVisible();
+    await page.evaluate((value) => {
+      localStorage.setItem('householdr.tasks', value);
+      setTimeout(() => {
         location.reload();
-      }, other)
-      .catch(() => undefined);
+      });
+    }, other);
     await expect(page.getByText(offer)).toBeVisible();
     await expect(items(page)).toHaveCount(0);
   }
@@ -465,7 +469,10 @@ test('a task that someone else did meanwhile stays theirs, and the app says so',
     const other = await device.newPage();
     await signIn(other, alex, `/households/${id}`);
     await other.goto(`/households/${id}/plan`);
-    const item = other.getByRole('listitem').filter({ hasText: 'Dishes' }).first();
+    const week = other.getByRole('region', { name: /^This week: / });
+    await unfold(week.getByRole('region', { name: 'Robin' }));
+    const item = week.getByRole('listitem').filter({ hasText: 'Dishes' });
+    await toggleChoices(item);
     await item.getByText('Someone did it?').click();
     await item.getByRole('checkbox', { name: 'Robin' }).uncheck();
     await item.getByRole('checkbox', { name: 'Alex (you)' }).check();
@@ -479,4 +486,82 @@ test('a task that someone else did meanwhile stays theirs, and the app says so',
   await expect(page.getByText('Dishes is done already, by Alex.')).toBeVisible();
   await lose(page, context);
   await expect(items(page)).toHaveCount(1);
+});
+
+test('an answer still on its way when someone signs out stores nothing', async ({
+  page,
+  context,
+  accounts,
+  account,
+}, testInfo) => {
+  const id = await household(accounts, account.email, `${testInfo.testId}-alex@example.org`);
+  await signIn(page, account, `/households/${id}`);
+  await turnOn(page);
+  // Another tab asks for a new copy, and its answer waits.
+  const second = await context.newPage();
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  let answered = false;
+  await second.route('**/kept-tasks', async (route) => {
+    const response = await route.fetch();
+    await held;
+    await route.fulfill({ response });
+    answered = true;
+  });
+  await second.addInitScript(() => {
+    // Old enough for a new one.
+    const copy = JSON.parse(localStorage.getItem('householdr.tasks') ?? 'null') as object | null;
+    if (copy) localStorage.setItem('householdr.tasks', JSON.stringify({ ...copy, at: 1 }));
+  });
+  const asked = second.waitForRequest('**/kept-tasks');
+  await second.goto('/account');
+  await asked;
+  await signOut(page);
+  expect(await keys(page)).toEqual([]);
+  answer();
+  await expect.poll(() => answered).toBe(true);
+  await second.waitForTimeout(200);
+  expect(await keys(second)).toEqual([]);
+});
+
+test('a child in two households has each folded under its name, until a second child is on the device', async ({
+  page,
+  context,
+  baseURL,
+  accounts,
+  account,
+}, testInfo) => {
+  const kim = { email: `${testInfo.testId}-kim@example.org`, password: account.password };
+  await accounts.addSecondFactor(account.email);
+  await accounts.add(kim);
+  for (const [name, task] of [
+    ['Ash Lane', 'Dishes'],
+    ['Birch Road', 'Vacuum'],
+  ] as const) {
+    const id = await accounts.addHousehold(account.email, name);
+    await accounts.addMember(kim.email, id, 'Kim', 'child');
+    await accounts.setShare(id, account.email, 0);
+    await accounts.addTask(id, { name: task, duration: 20, frequency: 'weekly' });
+    await accounts.publishThisWeek(id);
+  }
+  await signIn(page, kim, '/');
+  await turnOn(page);
+  await lose(page, context);
+  await expect(page.getByText('Birch Road')).toBeVisible();
+  for (const task of ['Dishes', 'Vacuum']) await expect(box(page, task)).toBeHidden();
+  // With the keyboard, as any disclosure.
+  await page.locator('summary').filter({ hasText: 'Ash Lane' }).press('Enter');
+  await expect(box(page, 'Dishes')).toBeVisible();
+  await expect(box(page, 'Vacuum')).toBeHidden();
+  await expectAccessible(page, 'two households');
+
+  await context.setOffline(false);
+  // Any child left on the device: whose it is, only the server can read.
+  const url = (baseURL ?? '').replace(/^http:/, 'https:');
+  await context.addCookies([{ name: restingCookie, value: 'another-child', url, secure: true }]);
+  await page.goto('/account');
+  await expect.poll(() => keys(page)).toEqual([]);
+  await openSetting(page, setting);
+  await expect(page.getByText(/^Several children use this device/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Keep my tasks here' })).toHaveCount(0);
 });

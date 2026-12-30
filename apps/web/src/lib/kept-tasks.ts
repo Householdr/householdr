@@ -1,4 +1,7 @@
+import { refreshAll } from '$app/navigation';
 import { resolve } from '$app/paths';
+import { page } from '$app/state';
+import { limitWait } from '#lib/answer-limit.js';
 import { m } from '#lib/paraglide/messages.js';
 import {
   keptForm,
@@ -75,17 +78,24 @@ function removeCopy() {
   remove(keptKeys.copy);
 }
 
-const toSend = () =>
-  (storedTicked()?.ticked ?? []).filter(({ occurrence }) => !held.has(occurrence));
+/** What waits to be sent, of whoever this page is of. */
+const toSend = () => {
+  const stored = storedTicked();
+  if (!stored || stored.account !== here?.account) return [];
+  return stored.ticked.filter(({ occurrence }) => !held.has(occurrence));
+};
 
 /** The server's answer; `refused` for any that isn't a new copy, and null for none (ADR-0050 §3). */
 async function ask(account: string, ticked: Ticked[]) {
+  const asking = new AbortController();
+  const answered = limitWait(asking);
   try {
     const response = await fetch(resolve('/kept-tasks'), {
       method: 'POST',
       headers: { accept: 'application/json', 'content-type': 'application/json' },
       cache: 'no-store',
       redirect: 'manual',
+      signal: asking.signal,
       body: JSON.stringify({
         account,
         ticked: ticked.map(({ household, occurrence }) => ({ household, occurrence })),
@@ -100,6 +110,8 @@ async function ask(account: string, ticked: Ticked[]) {
     return (await response.json()) as { said: string[]; copy: KeptCopy | null };
   } catch {
     return null;
+  } finally {
+    answered();
   }
 }
 
@@ -115,7 +127,8 @@ async function exchange() {
   const sending = toSend().slice(0, mostAtOnce);
   const answer = await ask(account, sending);
   busy = false;
-  if (answer === null) return;
+  // Nor is it for whoever signed in meanwhile.
+  if (answer === null || here?.account !== account) return;
   if (answer === 'refused') {
     removeCopy();
     return;
@@ -128,7 +141,11 @@ async function exchange() {
       kept.ticked.filter(({ occurrence }) => !gone.has(occurrence)),
     );
   }
-  if (answer.said.length > 0) say(answer.said);
+  if (answer.said.length > 0) {
+    say(answer.said);
+    // Live updates load what they changed; without those, a page that shows it does so now.
+    if (page.data.live && !page.data.flags['live-updates']) void refreshAll();
+  }
   if (!answer.copy) removeCopy();
   // Not once it was removed meanwhile, here or on another page.
   else if (removed === before && storedCopy()?.account === account) {

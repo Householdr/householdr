@@ -80,9 +80,10 @@ async function send(
  * (ADR-0019 §7, clarification). They are only in the open page's memory: nothing is stored on the
  * device, and leaving the page or signing out forgets them, which it asks about first, as the browser
  * does before closing it, where it can. A page also forgets what waits when someone else signs in on
- * it. `household` is its id and `page` its data, as each load of it means that the server can be reached. Live updates load
- * the page only once they are sent, when it is free; it does so itself only while they are off. On a
- * device that keeps the reader's own tasks, what they tick of those is stored too (ADR-0050 §5).
+ * it. `household` is its id and `page` its data, as each load of it means that the server can be
+ * reached. Live updates load the page only once they are sent, when it is free; it does so itself only
+ * while they are off. On a device that keeps the reader's own tasks, what they tick of those is stored
+ * too (ADR-0050 §5).
  */
 export function useOfflineCompletions(
   page: () => {

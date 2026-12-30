@@ -256,8 +256,7 @@ export async function endSessions(
  * Starts putting another session in the place of `old`, in the browser that has it: the result does
  * so, given the new one. For the same account, push stays on on this device (ADR-0014 §7,
  * clarification), and so does keeping their tasks there (ADR-0050 §1); for another, both end with the
- * old session. An approval that a new device hasn't
- * collected yet ends with it either way (ADR-0010 §4). In two steps, since the library may end the
+ * old session. An approval that a new device hasn't collected yet ends with it either way (ADR-0010 §4). In two steps, since the library may end the
  * old session as it starts the new one. The account is held first, in the order of `holds.ts`, so
  * whatever ends all its sessions meanwhile, such as a reset, comes before or after.
  */

@@ -6,7 +6,7 @@
   let { said }: { said: string[] } = $props();
 </script>
 
-<div role="status" class="bottom-(--menu-height) mx-auto w-full max-w-lg px-4 roomy:sticky">
+<div aria-live="polite" class="bottom-(--menu-height) mx-auto w-full max-w-lg px-4 roomy:sticky">
   {#if said.length > 0}
     <div class="mb-4 flex flex-col gap-2 rounded-lg border bg-card p-4 text-sm shadow-lg">
       {#each said as line (line)}<p class="wrap-break-word">{line}</p>{/each}
