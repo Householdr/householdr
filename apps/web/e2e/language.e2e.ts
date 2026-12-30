@@ -209,7 +209,7 @@ test('an open plan comes in the language chosen in another tab, once it loads ag
     .click();
   await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Planning');
-  await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(1);
+  await expect(page.getByText(/^1 van \d gedaan$/)).toBeVisible();
 });
 
 test('an open plan stays as it is while the browser translates it', async ({
