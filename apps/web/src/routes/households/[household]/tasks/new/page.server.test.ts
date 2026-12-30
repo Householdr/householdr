@@ -1,4 +1,5 @@
 import { createHousehold, membership } from '@householdr/application';
+import { whileThey } from '@householdr/application/testing';
 import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
 import { isActionFailure, isHttpError } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -266,10 +267,12 @@ describe('the page to add a task (ADR-0049 §1, ADR-0001 §1)', () => {
 
   it('is forbidden to who can’t change tasks (ADR-0001 §2)', async () => {
     const head = await founded();
-    const profile = { ...head, member: { ...head.member, hasAccount: false } };
-    for (const membership of [asAdult(head), profile]) {
-      expect(await opened({ membership })).toBe(403);
-      expect(await add({ membership }, vacuum)).toBe(403);
+    for (const are of [{ role: 'adult' }, { hasAccount: false }] as const) {
+      const membership = { ...head, member: { ...head.member, ...are } };
+      await whileThey({ ...test.context, ...head }, are, async () => {
+        expect(await opened({ membership })).toBe(403);
+        expect(await add({ membership }, vacuum)).toBe(403);
+      });
     }
     expect(await listed(head)).toMatchObject({ tasks: [] });
   });
