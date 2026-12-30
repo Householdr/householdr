@@ -223,16 +223,12 @@ window.addEventListener('submit', (event) => {
  * theirs or isn't wanted any more, sends what waits, and has a new copy made. `saying` gets what became
  * of what was sent.
  */
-export function follow(now: TasksHere | null, saying: (said: string[]) => void) {
+export function follow(now: TasksHere, saying: (said: string[]) => void) {
   here = now;
   say = saying;
   const copy = storedCopy();
   const ticked = storedTicked();
-  if (!now?.keeps || copy?.account !== now.account) removeCopy();
-  if (!now) {
-    remove(keptKeys.ticked);
-    return;
-  }
+  if (!now.keeps || copy?.account !== now.account) removeCopy();
   if (now.account === null) {
     // Ids only, which wait for the same account to sign in, as long as they can still count.
     if (ticked) {

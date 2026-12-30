@@ -93,6 +93,7 @@ describe('a household’s page (ADR-0007 §1)', () => {
     const membership = await founded();
     expect(await opened({ membership })).toEqual({
       live: ['household'],
+      insights: false,
       name: 'Ash Lane',
       members: [
         {
@@ -170,17 +171,14 @@ describe('a household’s page (ADR-0007 §1)', () => {
     expect(await opened(locals)).toMatchObject({ mayStart: false, started: null });
   });
 
-  it('leads to the insights once released and started (ADR-0052 §1, CODE-20)', async () => {
+  it('leads to the insights once started (ADR-0052 §1)', async () => {
     const membership = await founded();
-    const flags = { insights: true };
-    expect(await opened({ flags, membership })).toMatchObject({ insights: false });
+    expect(await opened({ membership })).toMatchObject({ insights: false });
     // The clock reads 8 October 2026: before its first week, and in one.
     for (const week of ['2026-10-12', '2026-09-28']) {
       await startTestHousehold(test.context.db, membership.householdId, week);
-      expect(await opened({ flags, membership })).toMatchObject({ insights: true });
+      expect(await opened({ membership })).toMatchObject({ insights: true });
     }
-    const off = { ...flags, insights: false };
-    expect(await opened({ flags: off, membership })).toMatchObject({ insights: false });
   });
 
   it('leads a head with two factors to approval, once released, started and with a child (ADR-0006 §4)', async () => {

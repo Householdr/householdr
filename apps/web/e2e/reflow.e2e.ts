@@ -15,7 +15,6 @@ const flags = {
   'access-keys': true,
   'choose-language': true,
   french: true,
-  insights: true,
   'operator-figures': true,
 };
 

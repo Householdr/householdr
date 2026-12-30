@@ -57,20 +57,6 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
-  'offline-tasks': {
-    kind: 'release',
-    description:
-      'Someone’s own tasks of this week without a connection, on a device where they turned that on, and marking them done there (ADR-0050). While it is off, a device removes its copy when it next opens the app.',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
-  'task-list-import': {
-    kind: 'release',
-    description:
-      'A head pastes a list of tasks or chooses a file, checks it, and adds them all at once, with an undo (ADR-0051).',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
   'allow-assistants': {
     kind: 'release',
     description:
@@ -82,13 +68,6 @@ export const flags = {
     kind: 'release',
     description:
       'Reading the app in Dutch: choosing a language and country on the account page, or a language on the sign-in and sign-up pages, and pages in the account’s language or, before signing in, the browser’s (ADR-0016 §1, §2). On only for an instance that invites its households, as a trial, until no message needs review any more (§4, clarification).',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
-  insights: {
-    kind: 'release',
-    description:
-      'The page with how much time the household’s work takes, and how much of it got done (ADR-0052 §1).',
     owner: 'Jens',
     expires: '2027-03-31',
   },

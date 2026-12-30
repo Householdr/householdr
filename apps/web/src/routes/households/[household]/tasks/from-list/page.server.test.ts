@@ -10,8 +10,6 @@ import { actions, load } from './+page.server';
 // The page to bring in a list maps who may open it to a status, and its forms to their results (TEST-4),
 // against a real database (TEST-11).
 
-const flags = { 'task-list-import': true };
-
 let test: Awaited<ReturnType<typeof testSignInContext>>;
 vi.mock('#lib/server/auth.js', () => ({ authContext: () => Promise.resolve(test.context) }));
 beforeAll(async () => {
@@ -54,7 +52,7 @@ type Membership = Awaited<ReturnType<typeof founded>>;
 /** Opens the page, or gives the status it answers with. */
 const opened = async (locals: object) => {
   try {
-    return await load({ locals: { flags, ...locals } } as unknown as Parameters<typeof load>[0]);
+    return await load({ locals } as unknown as Parameters<typeof load>[0]);
   } catch (thrown) {
     if (isHttpError(thrown)) return thrown.status;
     throw thrown;
@@ -64,7 +62,7 @@ const opened = async (locals: object) => {
 /** The names of the household's tasks, as its list has them. */
 const listed = async (membership: Membership) => {
   const url = new URL('https://householdr.example.org/');
-  const locals = { membership, flags };
+  const locals = { membership };
   const event = { locals, url } as unknown as Parameters<typeof listPage>[0];
   return (await listPage(event)).tasks.map(({ name }) => name);
 };
@@ -81,7 +79,7 @@ const send = async (action: keyof typeof actions, locals: object, fields: Fields
     }
   }
   const request = new Request('https://householdr.example.org/', { method: 'POST', body });
-  const event = { locals: { flags, ...locals }, request };
+  const event = { locals, request };
   try {
     const result: unknown = await actions[action](
       event as unknown as Parameters<typeof actions.add>[0],
@@ -109,18 +107,16 @@ interface Added {
 }
 
 describe('the page to bring in a list (ADR-0051 §1)', () => {
-  it('is for a head, once it is released (ADR-0001 §2, CODE-20)', async () => {
+  it('is for a head (ADR-0001 §2)', async () => {
     const membership = await founded();
     expect(await opened({ membership })).toEqual({ household: 'Ash Lane' });
     expect(await opened({})).toBe(404);
-    const off = { membership, flags: { 'task-list-import': false } };
-    expect(await opened(off)).toBe(404);
     for (const [action, fields] of [
       ['read', { list }],
       ['add', rows],
       ['undo', { task: crypto.randomUUID() }],
     ] as const) {
-      expect(await send(action, off, fields)).toBe(404);
+      expect(await send(action, {}, fields)).toBe(404);
       await whileThey({ ...test.context, ...membership }, { role: 'adult' }, async (context) => {
         const { householdId, member } = context;
         expect(await opened({ membership: { householdId, member } })).toBe(403);

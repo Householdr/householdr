@@ -62,7 +62,7 @@ const opened = async (locals: object) => {
 const listed = async (membership: Membership) => {
   const url = new URL('https://householdr.example.org/');
   return await list({
-    locals: { membership, flags: { 'task-list-import': false } },
+    locals: { membership },
     url,
   } as unknown as Parameters<typeof list>[0]);
 };

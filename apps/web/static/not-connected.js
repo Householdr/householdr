@@ -1,5 +1,5 @@
 // @ts-check
-/* global caches, document, DOMParser, localStorage, navigator, window -- a script of the page's own */
+/* global caches, document, DOMParser, localStorage, window -- a script of the page's own */
 
 // The reader's own tasks on the page without a connection, on a device that keeps them (ADR-0050 §4).
 // This file is the same for everyone, and the service worker keeps it with the page. What it shows is
@@ -181,12 +181,9 @@ function show() {
   const opened = new Set(Array.from(section.querySelectorAll('details[open]'), ({ id }) => id));
   section.hidden = !stored;
   section.replaceChildren();
-  // The worker's address says whether tasks can be kept, as this page can't ask (CODE-20).
-  const scriptURL = navigator.serviceWorker.controller?.scriptURL;
-  const offered = Boolean(scriptURL && new URL(scriptURL).searchParams.has('tasks'));
   // This device keeps tasks but has none to show: too old, not here yet, or the clock is wrong.
   const keeps = read(copyKey) !== null;
-  offer.hidden = !offered || keeps;
+  offer.hidden = keeps;
   old.hidden = !keeps || Boolean(stored);
   const left = /** @type {StoredTicked | null} */ (read(tickedKey))?.ticked.length ?? 0;
   waiting.hidden = left === 0 || Boolean(stored);

@@ -45,26 +45,22 @@ describe('the layout data', () => {
       languages: ['en'],
       mayChangeChild: false,
       childrenStay: false,
-      tasksHere: null,
+      tasksHere: { account: null, keeps: false },
       newKeys: [],
       ...{ becomesOwn: null, becomesOwnNoMore: false },
     });
   });
 
   it('says whether this browser keeps the tasks of whoever is signed in (ADR-0050 §1)', async () => {
-    const released = { ...flags, 'offline-tasks': true };
     const keeping = { ...session, keepsTasks: true };
-    const said = async (of: typeof session | null, on = released, resting?: string) =>
-      (await loaded({ flags: on, session: of }, '/', resting)) as unknown;
+    const said = async (of: typeof session | null, resting?: string) =>
+      (await loaded({ flags, session: of }, '/', resting)) as unknown;
     const { accountId: account } = session;
     expect(await said(null)).toMatchObject({ tasksHere: { account: null, keeps: false } });
     expect(await said(session)).toMatchObject({ tasksHere: { account, keeps: false } });
     expect(await said(keeping)).toMatchObject({ tasksHere: { account, keeps: true } });
-    // Not while it isn't released, nor where several children use the device.
-    expect(await said(keeping, { ...flags, 'offline-tasks': false })).toMatchObject({
-      tasksHere: null,
-    });
-    expect(await said(keeping, released, 'children')).toMatchObject({
+    // Not where several children use the device.
+    expect(await said(keeping, 'children')).toMatchObject({
       tasksHere: { account, keeps: false },
     });
   });

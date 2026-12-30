@@ -30,11 +30,11 @@ export const sharedByChildren = (here: Here) => Boolean(browserOf(here).resting)
 const keepsHere = (here: Here) =>
   here.locals.session?.keepsTasks === true && !sharedByChildren(here);
 
-/** What the pages tell this browser about keeping tasks; null while it isn't released (CODE-20). */
-export const tasksHere = (here: Here): TasksHere | null =>
-  here.locals.flags['offline-tasks']
-    ? { account: here.locals.session?.accountId ?? null, keeps: keepsHere(here) }
-    : null;
+/** What the pages tell this browser about keeping tasks. */
+export const tasksHere = (here: Here): TasksHere => ({
+  account: here.locals.session?.accountId ?? null,
+  keeps: keepsHere(here),
+});
 
 /** When a task can be done, in words that are right on any later day. */
 function whenIn(task: KeptTask, timeZone: string, locale: string) {

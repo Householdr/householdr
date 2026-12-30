@@ -41,10 +41,9 @@ const sent = async (
   session: Session,
   {
     body = { account: session?.accountId, ticked: [] },
-    on = true,
     origin = site,
     resting,
-  }: { body?: unknown; on?: boolean; origin?: string; resting?: string } = {},
+  }: { body?: unknown; origin?: string; resting?: string } = {},
 ) => {
   const request = new Request(`${site}/kept-tasks`, {
     method: 'POST',
@@ -52,7 +51,7 @@ const sent = async (
     body: JSON.stringify(body),
   });
   const cookies = { get: (name: string) => (name === restingCookie ? resting : undefined) };
-  const locals = { flags: { 'offline-tasks': on }, session };
+  const locals = { flags: {}, session };
   const event = { cookies, locals, request, url: new URL(request.url) };
   try {
     return (await (await POST(event as unknown as Parameters<typeof POST>[0])).json()) as unknown;
@@ -76,9 +75,8 @@ describe('the copy of someone’s own tasks (ADR-0050)', () => {
     expect(shared).toEqual({ said: [], copy: null });
   });
 
-  it('is refused to anyone else, and while it isn’t released', async () => {
+  it('is refused to anyone else', async () => {
     const [robin, other] = [await signedIn(), await signedIn()];
-    expect(await sent(robin, { on: false })).toBe(404);
     expect(await sent(null)).toBe(401);
     expect(await sent(robin, { origin: 'https://elsewhere.example' })).toBe(403);
     // Someone else signed in since the page opened: the session decides whose it is.
