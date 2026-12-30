@@ -49,8 +49,11 @@ published plan:
 - **per area**, over those weeks: planned only;
 - **the tasks that take the most time**, over those weeks, up to ten: planned only.
 
-Planned and done share **one bar with two lines in it**, one above the other and on the same scale, so
-that their lengths compare. Each line has its name and its time in words.
+Planned and done share **one bar in two parts**. The whole bar is what was planned: first the part that
+is done, then the part that isn't. Both times stand beside it in words, and a legend names the two parts
+once. Every week fills its own bar, so the bars don't compare weeks by length; the times do. The bars of
+the areas and the tasks do compare by length. They have a colour of their own, as they say nothing about
+what was done.
 
 **Done** is the part of the planned work that is done, so it is never more than what was planned:
 
@@ -100,7 +103,8 @@ That was chosen knowingly on 30 December 2026, as an exception to SEC-14 (never 
 exposure) and PRIN-11, after the two kinder choices for a household of two were turned down (see
 Alternatives). A household wants to see whether its plan works, and every member may already see
 everyone's completions and history (ADR-0012 §3). To keep it from becoming a reproach, the page gives no
-judgement: no percentage, no colour for a good or a bad week, and no goal.
+judgement: no percentage, no colour for a good or a bad week, and no goal. "Not done" in the legend is
+a plain fact about the household's work, in a quiet grey.
 
 The plan page shows only this week and the next, so this page starts with the week the reader joined
 in: when their profile was added, which can be before they had an account and could open those plans.
