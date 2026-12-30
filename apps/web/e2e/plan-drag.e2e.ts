@@ -93,7 +93,7 @@ test.describe('a draft with Robin, a head, and Alex', () => {
 
     await holdOver(page, robins, listOf(page, 'Alex'));
     await page.mouse.up();
-    await expect(nextWeek(page).getByRole('status')).toHaveText('Vacuum is moved.');
+    await expect(nextWeek(page).getByRole('status')).toHaveText('“Vacuum” is moved.');
     await expect(robins).toHaveCount(0);
     const alexs = tasksOf(page, 'Alex');
     await expect(alexs).toContainText('A head gave it to Alex.');
@@ -167,7 +167,7 @@ test.describe('a draft with Robin, a head, and Alex', () => {
 
     await holdOver(page, tasksOf(page, 'Robin (you)').filter({ hasText: 'Vacuum' }), alexs);
     await page.mouse.up();
-    await expect(nextWeek(page).getByRole('status')).toHaveText('Vacuum is moved.');
+    await expect(nextWeek(page).getByRole('status')).toHaveText('“Vacuum” is moved.');
     // It opens for the task that takes the focus there (UI-7).
     await expect(tasksOf(page, 'Alex')).toHaveCount(2);
     const vacuum = tasksOf(page, 'Alex').filter({ hasText: 'Vacuum' });
@@ -196,8 +196,8 @@ test.describe('a draft with Robin, a head, and Alex', () => {
     const warning = page.getByRole('region', { name: 'Check who does it first' });
     await expect(warning).toContainText('Vacuum is set to never go to Alex.');
     await expect(warning).toBeFocused();
-    // It stays Robin's, and the form's choice still says so.
-    await expect(robins.getByRole('radio', { name: 'Robin (you)' })).toBeChecked();
+    // It stays Robin's, and nobody is chosen in its form.
+    await expect(robins.getByRole('radio', { name: 'Alex' })).not.toBeChecked();
     await robins.getByRole('button', { name: /^Move it to Alex anyway: Vacuum, / }).click();
     await expect(tasksOf(page, 'Alex')).toContainText('Vacuum');
   });

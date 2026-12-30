@@ -145,7 +145,9 @@ export function sentence(about: NotificationAbout, culture: string, most = Infin
           ? m['notifications.daily-overview-today-by'](alone, say)
           : m['notifications.daily-overview-today-first-by'](alone, say);
       }
-      const both = { count, later: later.count, day };
+      // Its own day is said once.
+      const by = later.said === 'today' ? m['notifications.end-of-the-day']({}, say) : day;
+      const both = { count, later: later.count, day: by };
       return later.all
         ? m['notifications.daily-overview-today-and-by'](both, say)
         : m['notifications.daily-overview-today-and-first-by'](both, say);

@@ -272,6 +272,9 @@ export const actions = {
         member,
       });
     }
+    if (result.error === 'already-theirs') {
+      return fail(409, { occurrence, assignment, problem: result.error });
+    }
     // Changed or gone in the meantime: the page then shows what there is.
     return fail(409, {
       occurrence,
