@@ -3152,6 +3152,8 @@
   "access-keys.full-connections": "Je hebt samen {count} sleutels en verbindingen, meer kan niet. Beëindig er een om een andere te maken.",
   "allow.page-title": "{assistant} toestaan · Householdr",
   "allow.title": "Mag {assistant} je taken zien?",
+  "allow.cannot-page-title": "Je kunt {assistant} nu niet verbinden · Householdr",
+  "allow.cannot-title": "Je kunt {assistant} nu niet verbinden",
   "allow.only-if": "Sta dit alleen toe als je dit net zelf in {assistant} gestart bent.",
   "allow.signed-in-as": "Je bent ingelogd als {account}",
   "allow.households": [
@@ -3164,30 +3166,25 @@
       }
     }
   ],
-  "allow.other-account": "Een ander account gebruiken",
-  "allow.gets": "{assistant}, van {company} in de Verenigde Staten, krijgt:",
-  "allow.gets-tasks": "de namen van je eigen taken en wanneer je ze kunt doen",
-  "allow.gets-household": [
-    {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
-      "match": {
-        "countPlural=one": "de naam van je huishouden",
-        "countPlural=other": "de namen van je huishoudens"
-      }
-    }
-  ],
-  "allow.not": "Die krijgt geen taken of namen van anderen, geen punten en geen saldo’s, en kan je account niet wijzigen.",
-  "allow.may-mark": "Die mag mijn taken ook afvinken, en dat ongedaan maken",
-  "allow.agree-company": "{company} kan deze taken lezen en mogelijk bewaren. Het zit in de Verenigde Staten, waar je gegevens misschien minder goed beschermd zijn. We hebben er geen contract mee.",
-  "allow.agree-assistants": "{assistant} handelt naar wat die leest, ook naar taaknamen die anderen in je huishouden typten. Die kan zich vergissen, dus kijk na wat die deed. In een werkaccount kan iedereen daar de verbinding misschien gebruiken.",
+  "allow.other-account": "Uitloggen en een ander account gebruiken",
+  "allow.already": "{assistant} is al verbonden. Sta je het opnieuw toe, dan vervangt dit die verbinding, ook wat {assistant} mag.",
+  "allow.gets": "Wat {assistant} krijgt",
+  "allow.gets-tasks": "de namen van je eigen taken van deze en volgende week, en wanneer je ze kunt doen",
+  "allow.gets-household": "de namen van je huishoudens",
+  "allow.gets-later": "Dat geldt voor elk huishouden waar je in zit, ook als je er later pas lid van wordt.",
+  "allow.not": "{assistant} krijgt geen taken van anderen, geen punten en geen saldo’s, en kan je account niet wijzigen. Maar in de naam van een taak van jou kan wel iemands naam staan.",
+  "allow.may-mark": "{assistant} mag mijn taken ook afvinken en dat ongedaan maken",
+  "allow.agree-title": "Waar je mee akkoord gaat",
+  "allow.agree-company": "{company} is het bedrijf achter {assistant}. Dat bedrijf kan deze taken lezen en mogelijk bewaren. Het zit in de Verenigde Staten, waar je gegevens misschien minder goed beschermd zijn. We hebben er geen contract mee.",
+  "allow.agree-assistants": "{assistant} handelt naar wat die leest, ook naar taaknamen die anderen in je huishouden typten. {assistant} kan zich vergissen, dus kijk na wat er gedaan is. In een werkaccount kan iedereen daar de verbinding misschien gebruiken.",
   "allow.agree-ends": "De verbinding werkt hoogstens een jaar. Je kunt die altijd beëindigen op je beveiligingspagina. Beëindig die ook in {assistant}, want als je dat alleen daar doet, horen wij dat misschien niet.",
-  "allow.agree": "Druk je op “Toestaan”, dan ga je hiermee akkoord. Je gaat daarna terug naar {address}.",
+  "allow.agree": "Sta je dit toe, met de knop of met een passkey, dan ga je hiermee akkoord. Je gaat daarna terug naar {address}.",
+  "allow.confirm": "Bevestig dat jij het bent",
   "allow.submit": "Toestaan",
   "allow.cancel": "Niet toestaan",
   "allow.failed": "{assistant} is niet verbonden",
   "allow.later": "Je hebt in korte tijd meerdere verbindingen of sleutels gemaakt. Probeer het later opnieuw.",
-  "allow.adults": "Alleen volwassenen kunnen {assistant} verbinden. Dit is het account van een kind.",
+  "allow.adults": "Alleen volwassenen kunnen {assistant} verbinden, en dit is het account van een kind.",
   "allow.full": "Je hebt {count} toegangssleutels en verbindingen, meer kan niet. Beëindig er eerst een en begin dan opnieuw in {assistant}.",
   "allow.full-link": "Bekijk ze op de beveiligingspagina",
   "allow.back": "Terug naar {assistant}",

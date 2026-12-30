@@ -94,7 +94,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page.getByText(`You are signed in as ${account.email}`)).toBeVisible();
       await expect(page.getByText('Your household: Ash Lane')).toBeVisible();
       await expect(page.getByText('You then go back to chatgpt.com.')).toBeVisible();
-      const box = page.getByLabel('It may also mark my tasks as done');
+      const box = page.getByLabel('ChatGPT may also mark my tasks as done');
       await expect(box).not.toBeChecked();
       if (javaScriptEnabled) {
         await expectAccessible(page);
@@ -115,8 +115,11 @@ for (const javaScriptEnabled of [true, false]) {
       await page.getByRole('button', { name: 'Allow', exact: true }).click();
       const request = await sent;
       if (javaScriptEnabled) await arrived(page);
-      // The page's policy lets the form lead there: only the site itself isn't found (§5).
-      else await expect.poll(() => request.failure()?.errorText).toBe('net::ERR_NAME_NOT_RESOLVED');
+      else {
+        // The page's policy lets the form lead there: only the site itself isn't found (§5).
+        await expect.poll(() => request.failure()?.errorText).toBe('net::ERR_NAME_NOT_RESOLVED');
+        await expect(page).toHaveURL('chrome-error://chromewebdata/');
+      }
       const { origin } = new URL(baseURL ?? '');
       expect(Object.fromEntries(new URL(request.url()).searchParams)).toEqual({
         code: expect.stringMatching(/^[\w-]{43}$/) as unknown as string,
@@ -155,7 +158,7 @@ for (const javaScriptEnabled of [true, false]) {
       await accounts.add(otherAccount);
       await signIn(page, account, '/');
       await page.goto(asking());
-      await page.getByRole('button', { name: 'Use another account' }).click();
+      await page.getByRole('button', { name: 'Sign out and use another account' }).click();
       await expect(page).toHaveURL('/sign-in?next=allow');
       await typeSignIn(page, otherAccount);
       await page.getByRole('button', { name: 'Sign in', exact: true }).click();
@@ -184,7 +187,7 @@ test('someone allows it with a passkey and the keyboard only', async ({
     throw new Error(`The keyboard doesn’t reach ${name}.`);
   };
   await expect(page.getByRole('button', { name: 'Use a passkey instead' })).toBeVisible();
-  await tabTo('Don’t allow');
+  await tabTo('Allow');
   await tabTo('Use a passkey instead');
   await page.keyboard.press('Enter');
   await arrived(page);
