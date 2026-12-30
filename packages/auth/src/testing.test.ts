@@ -3,7 +3,7 @@ import { recordingLogger, settableClock } from '@householdr/application/testing'
 import { connect } from '@householdr/db';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { serverDatabase, startTestQueue, testAccounts } from './testing';
+import { daytimeZone, serverDatabase, startTestQueue, testAccounts } from './testing';
 
 // What the end-to-end tests set up, beside a worker of their own (TEST-11).
 
@@ -46,4 +46,14 @@ it('no tick changes the plans of a test, also when it would, as on a Sunday afte
   const scheduled = rows.map(({ name }) => name);
   expect(scheduled).toContain('push-tick');
   expect(scheduled).not.toContain('plan-tick');
+});
+
+it('there is a time zone in which it is daytime at any hour of the year', () => {
+  const start = Temporal.Instant.from('2026-12-28T00:00:00Z');
+  const hours = Array.from({ length: 366 * 24 }, (_, i) => {
+    const now = start.add({ hours: i });
+    return now.toZonedDateTimeISO(daytimeZone(now)).hour;
+  });
+  expect(Math.min(...hours)).toBe(6);
+  expect(Math.max(...hours)).toBe(19);
 });

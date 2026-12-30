@@ -1,7 +1,8 @@
-import { comparisons, inHousehold, tasks } from '@householdr/db';
+import { comparisons, inHousehold, members, tasks } from '@householdr/db';
 import { can } from '@householdr/domain';
 import { and, eq, inArray } from 'drizzle-orm';
 import * as v from 'valibot';
+import { isCurrentMember } from '../households/former-members';
 import type { HouseholdContext } from '../households/membership';
 import { taskNameOf, type TaskName } from '../tasks/task-name';
 
@@ -47,6 +48,13 @@ export async function answerComparison(
   const easier = harder === first ? second : first;
   const { householdId } = context;
   return inHousehold(context.db, householdId, async (tx): Promise<AnswerComparisonResult> => {
+    // Held, so that nothing is kept of someone who leaves meanwhile, whose answers go (ADR-0012 §5).
+    const [member] = await tx
+      .select({ id: members.id })
+      .from(members)
+      .where(and(eq(members.id, self.id), isCurrentMember))
+      .for('no key update');
+    if (!member) return { ok: false, error: 'not-allowed' };
     // Row-level security hides every other household's tasks; removed ones aren't compared.
     const found = await tx
       .select({ id: tasks.id, name: tasks.name, template: tasks.template })

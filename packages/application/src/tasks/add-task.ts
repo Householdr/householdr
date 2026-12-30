@@ -1,8 +1,8 @@
 import { inHousehold, schedules, tasks } from '@householdr/db';
 import { can } from '@householdr/domain';
 import * as v from 'valibot';
+import { holdHousehold } from '../households/actor';
 import type { HouseholdContext } from '../households/membership';
-import { planningOf } from '../plans/planning';
 import { areasOf } from './areas';
 import { scheduleToShare } from './shared-schedules';
 import { storedSchedule } from './stored-schedule';
@@ -27,13 +27,12 @@ type AddTaskResult =
  * was last done, it is due on that day until it is first done (ADR-0004 §8).
  */
 export async function addTask(context: HouseholdContext, input: unknown): Promise<AddTaskResult> {
-  if (!can(context.member, { action: 'household.tasks' })) {
-    return { ok: false, error: 'not-allowed' };
-  }
   const { householdId } = context;
   return inHousehold(context.db, householdId, async (tx): Promise<AddTaskResult> => {
     // As removing a task locks it, so that the schedule this one joins stays (ADR-0004 §1).
-    const { calendar } = await planningOf(tx, { lock: true });
+    const { planning, actor } = await holdHousehold(tx, context);
+    if (!can(actor, { action: 'household.tasks' })) return { ok: false, error: 'not-allowed' };
+    const { calendar } = planning;
     const today = context.clock.now().toZonedDateTimeISO(calendar.timeZone).toPlainDate();
     // Without a day, it starts today.
     const sent = v.is(v.looseObject({ start: v.optional(v.undefined()) }), input)

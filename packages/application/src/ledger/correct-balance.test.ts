@@ -16,7 +16,7 @@ import { removeMember } from '../households/remove-member';
 import { draftPlan } from '../plans/draft-plan';
 import { publishPlan } from '../plans/publish-plan';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
-import { lockWaits } from '../testing';
+import { lockWaits, whileThey } from '../testing';
 import { householdBalances } from './balances';
 import { balanceToCorrect, correctBalance } from './correct-balance';
 import { settlePlanWeek } from './settle-plan-week';
@@ -190,18 +190,20 @@ describe('correctBalance (ADR-0002 §7)', () => {
   it('is refused to everyone but a head with two factors (TEST-4)', async () => {
     const h = await plannedHousehold(db);
     const { id, before } = await checked(h.head, filled(h.alex));
-    const as = (over: object) => ({ ...h.head, member: { ...h.head.member, ...over } });
     const refused = { ok: false, error: 'not-allowed' };
-    for (const context of [
-      h.adult,
-      as({ role: 'child' }),
-      as({ role: 'adult' }),
-      as({ twoFactor: false }),
-      as({ hasAccount: false }),
-    ]) {
+    const refuses = async (context: HouseholdContext) => {
       expect(await balanceToCorrect(context, { member: h.alex })).toEqual(refused);
       expect(await correctBalance(context, { ...filled(h.alex), id, before })).toEqual(refused);
       expect(await householdBalances(context)).not.toMatchObject({ mayCorrect: true });
+    };
+    await refuses(h.adult);
+    for (const are of [
+      { role: 'child' },
+      { role: 'adult' },
+      { twoFactor: false },
+      { hasAccount: false },
+    ] as const) {
+      await whileThey(h.head, are, refuses);
     }
     expect(await entries(h)).toEqual([]);
   });

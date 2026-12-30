@@ -1,4 +1,5 @@
 import { createHousehold, membership } from '@householdr/application';
+import { whileThey } from '@householdr/application/testing';
 import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
 import { isActionFailure, isHttpError } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -97,8 +98,10 @@ describe('the household settings page (ADR-0007 §2)', () => {
       ...head,
       membership: { ...head.membership, member: { ...head.membership.member, role: 'adult' } },
     };
-    expect(await opened(adult)).toBe(403);
-    expect(await saved(adult, { ...settings, version: '1' })).toBe(403);
+    await whileThey({ ...test.context, ...head.membership }, { role: 'adult' }, async () => {
+      expect(await opened(adult)).toBe(403);
+      expect(await saved(adult, { ...settings, version: '1' })).toBe(403);
+    });
   });
 
   it('saves a change, and says so', async () => {

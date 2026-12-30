@@ -1,5 +1,5 @@
 import { addTask, createHousehold, membership } from '@householdr/application';
-import { followTemplate } from '@householdr/application/testing';
+import { followTemplate, whileThey } from '@householdr/application/testing';
 import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
 import { isActionFailure, isHttpError } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -347,8 +347,10 @@ describe('a task’s page (ADR-0001 §2)', () => {
   it('is forbidden to anyone but a head with two factors (ADR-0001 §2)', async () => {
     const { membership, taskId } = await founded();
     const adult = { ...membership, member: { ...membership.member, role: 'adult' } };
-    expect(await opened({ membership: adult }, taskId)).toBe(403);
-    expect(await saved({ membership: adult }, taskId, { ...vacuum, version: '1' })).toBe(403);
+    await whileThey({ ...test.context, ...membership }, { role: 'adult' }, async () => {
+      expect(await opened({ membership: adult }, taskId)).toBe(403);
+      expect(await saved({ membership: adult }, taskId, { ...vacuum, version: '1' })).toBe(403);
+    });
   });
 
   it('is not found outside a household', async () => {

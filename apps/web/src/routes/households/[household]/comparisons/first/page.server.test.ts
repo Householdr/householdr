@@ -6,6 +6,7 @@ import {
   membership,
   removeTask,
 } from '@householdr/application';
+import { whileThey } from '@householdr/application/testing';
 import { createTestAccount, startTestHousehold, testSignInContext } from '@householdr/auth/testing';
 import { isActionFailure, isHttpError, isRedirect } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -257,14 +258,15 @@ describe('the first round of a child without an account (ADR-0007 §4, ADR-0010 
       ...locals,
       membership: { ...own, member: { ...own.member, role: 'adult' as const } },
     };
-    for (const [who, member, status] of [
-      [adult, mia, 403],
-      [locals, crypto.randomUUID(), 404],
-    ] as const) {
+    const refuses = async (who: typeof locals, member: string, status: number) => {
       expect(await handedOver(who, member)).toBe(status);
       expect(await played(who, member)).toBe(status);
       expect(await answered(who, member, tasks)).toBe(status);
-    }
-    expect(await shown(adult, mia)).toBe(403);
+    };
+    await whileThey({ ...test.context, ...own }, { role: 'adult' }, async () => {
+      await refuses(adult, mia, 403);
+      expect(await shown(adult, mia)).toBe(403);
+    });
+    await refuses(locals, crypto.randomUUID(), 404);
   });
 });

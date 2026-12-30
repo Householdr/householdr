@@ -1,4 +1,5 @@
 import { addAdult, createHousehold, membership } from '@householdr/application';
+import { whileThey } from '@householdr/application/testing';
 import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
 import { isActionFailure, isHttpError } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -112,7 +113,9 @@ describe('the shares page (ADR-0001 §4, ADR-0018 §4)', () => {
       mayChange: false,
     });
     const sam = await samIn(head);
-    expect(await changed(adult, { member: sam, percent: '50', version: '1' })).toBe(403);
+    await whileThey({ ...test.context, ...head.membership }, { role: 'adult' }, async () => {
+      expect(await changed(adult, { member: sam, percent: '50', version: '1' })).toBe(403);
+    });
     expect(await changed(head, { member: crypto.randomUUID(), percent: '50', version: '1' })).toBe(
       404,
     );
@@ -222,11 +225,15 @@ describe('temporary shares on the shares page (ADR-0001 §4, clarifications)', (
       membership: { ...head.membership, member: { ...head.membership.member, role: 'adult' } },
     };
     const days = { firstDay: ahead(7).toString(), lastDay: ahead(13).toString() };
-    expect(await added(adult, { member: sam, ...days, percent: '50' })).toBe(403);
+    await whileThey({ ...test.context, ...head.membership }, { role: 'adult' }, async () => {
+      expect(await added(adult, { member: sam, ...days, percent: '50' })).toBe(403);
+    });
     await added(head, { member: sam, ...days, percent: '50' });
     const page = await opened(head);
     const [planned] =
       (typeof page === 'object' ? page.shares.find(({ id }) => id === sam)?.temporary : []) ?? [];
-    expect(await removed(adult, { id: planned?.id ?? '' })).toBe(403);
+    await whileThey({ ...test.context, ...head.membership }, { role: 'adult' }, async () => {
+      expect(await removed(adult, { id: planned?.id ?? '' })).toBe(403);
+    });
   });
 });
