@@ -54,6 +54,24 @@ describe('reading any text (ADR-0051 §6)', () => {
     );
   });
 
+  it('leaves names with commas whole beside a line that says more', async () => {
+    const word = fc.constantFrom('sink', 'stove', 'inside and out', 'room 2', 'Kitchen: hall');
+    const name = fc.array(word, { minLength: 1, maxLength: 6 }).map((words) => words.join(', '));
+    await fc.assert(
+      fc.property(fc.array(name, { maxLength: 20 }), fc.nat(20), (list, at) => {
+        const lines = list.toSpliced(at, 0, 'Feed the cat, daily, 5 min');
+        const result = readTaskList(lines.join('\n'));
+        expect(result.ok && result.tasks).toMatchObject(
+          lines.map((line) =>
+            line.startsWith('Feed')
+              ? { name: 'Feed the cat', repeat: { read: 'daily' }, minutes: { read: 5 } }
+              : { name: line, repeat: undefined, minutes: undefined },
+          ),
+        );
+      }),
+    );
+  });
+
   it.each([
     ['quotes that never close', '";'.repeat(50_000)],
     ['doubled quotes', `"${'""'.repeat(49_999)}`],
@@ -68,6 +86,8 @@ describe('reading any text (ADR-0051 §6)', () => {
       `${'a\n'.repeat(25_000)}${separator.repeat(49_000)}x`,
     ]),
     ['as many lines and columns as fit', `${';'.repeat(980)}1\n`.repeat(100)],
+    ['parts that can be read', `a${',5 min'.repeat(16_000)}`],
+    ['as many lines and parts as fit', `a${',daily;5'.repeat(120)}\n`.repeat(100)],
     ['accents of two kinds', `a${'\u0301\u0323'.repeat(49_000)}`],
     ['one accent, then another', `a${'\u0301'.repeat(49_000)}${'\u0323'.repeat(49_000)}`],
   ])(
