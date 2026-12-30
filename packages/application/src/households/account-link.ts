@@ -9,6 +9,7 @@ import {
 import { eq, sql } from 'drizzle-orm';
 import { queueAccountEmail } from '../accounts/account-email';
 import { unlist } from '../notifications/reminders';
+import type { Planning } from '../plans/planning';
 import type { Clock } from '../ports';
 import { changeLog } from './change-log';
 import { dropHeadProposals } from './head-proposals';
@@ -16,6 +17,7 @@ import { dropHeadProposals } from './head-proposals';
 /** What ending an account's link to a profile needs. */
 interface Unlinking {
   householdId: string;
+  planning: Planning;
   clock: Clock;
   queue: JobQueue;
 }
@@ -28,15 +30,15 @@ interface Unlinking {
  * burdens learned from them, the notifications, and the exact completion times and the points of
  * each task, which are hidden from then on. The activity log shows it, once the household has
  * started, and the account gets a security e-mail (ADR-0014 §2). Its caller has decided that it may
- * end, and holds the member's row; this locks the household's, so its caller does that before.
+ * end, and holds the household, and then the member's row.
  */
 export async function endAccountLink(
   tx: Transaction,
-  { householdId, clock, queue }: Unlinking,
+  { householdId, planning, clock, queue }: Unlinking,
   { memberId, accountId, by }: { memberId: string; accountId: string; by: string | null },
 ) {
   if (by) {
-    const log = await changeLog(tx, { householdId, clock, member: { id: by } });
+    const log = changeLog(tx, { householdId, clock }, { planning, actor: { id: by } });
     await log('account.unlinked', memberId);
   }
   await releaseProfile(tx, clock, memberId);

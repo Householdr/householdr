@@ -20,7 +20,7 @@ import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
 import { viewPlan } from '../plans/view-plan';
 import { addTemplates } from '../tasks/add-templates';
 import { removeTask } from '../tasks/remove-task';
-import { lockWaits, recordingLogger, settableClock } from '../testing';
+import { lockWaits, recordingLogger, settableClock, whileThey } from '../testing';
 import { householdActivity } from './activity';
 import { correctProfile } from './correct-profile';
 import { viewHousehold } from './membership';
@@ -369,19 +369,16 @@ describe('startHousehold, once and by heads only (ADR-0007 §2, TEST-4)', () => 
 
   it('is for heads with two factors only', async () => {
     const h = await inSetup();
-    for (const member of [
-      h.adult.member,
-      { ...h.head.member, twoFactor: false },
-      { ...h.head.member, role: 'child' as const },
-      { ...h.head.member, hasAccount: false },
-    ]) {
-      expect(await startHousehold({ ...h.head, member }, { when: 'now' })).toEqual({
-        ok: false,
-        error: 'not-allowed',
-      });
-      expect(await startOptions({ ...h.head, member })).toEqual({
-        ok: false,
-        error: 'not-allowed',
+    for (const are of [
+      { role: 'adult' },
+      { twoFactor: false },
+      { role: 'child' },
+      { hasAccount: false },
+    ] as const) {
+      await whileThey(h.head, are, async (someone) => {
+        const refused = { ok: false, error: 'not-allowed' };
+        expect(await startHousehold(someone, { when: 'now' })).toEqual(refused);
+        expect(await startOptions(someone)).toEqual(refused);
       });
     }
     expect(await firstPlanWeek(h)).toBeNull();

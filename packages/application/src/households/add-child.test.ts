@@ -10,7 +10,7 @@ import {
 import { testDatabase } from '@householdr/db/testing';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { settableClock } from '../testing';
+import { settableClock, whileThey } from '../testing';
 import { addChild } from './add-child';
 import { createHousehold } from './create-household';
 import { membership, viewHousehold } from './membership';
@@ -283,12 +283,8 @@ describe('addChild (ADR-0007 §2, ADR-0010 §9)', () => {
     const withoutTwoFactor = await founded({ twoFactor: false });
     expect(await addChild(withoutTwoFactor, kim)).toEqual(notAllowed);
     const head = await founded();
-    for (const member of [
-      { ...head.member, role: 'adult' as const },
-      { ...head.member, role: 'child' as const },
-      { ...head.member, hasAccount: false },
-    ]) {
-      expect(await addChild({ ...head, member }, kim)).toEqual(notAllowed);
+    for (const are of [{ role: 'adult' }, { role: 'child' }, { hasAccount: false }] as const) {
+      expect(await whileThey(head, are, (someone) => addChild(someone, kim))).toEqual(notAllowed);
     }
     expect(await writtenIn(withoutTwoFactor.householdId)).toEqual(nothing);
     expect(await writtenIn(head.householdId)).toEqual(nothing);

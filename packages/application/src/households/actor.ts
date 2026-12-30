@@ -1,8 +1,7 @@
 import { members, type Transaction } from '@householdr/db';
 import type { Member } from '@householdr/domain';
 import { and, eq } from 'drizzle-orm';
-import { planningOf, type Planning } from '../plans/planning';
-import type { HouseholdContext } from './context';
+import { planningOf, type PlanContext, type Planning } from '../plans/planning';
 import { isCurrentMember } from './former-members';
 
 /**
@@ -22,12 +21,17 @@ async function actorNow(tx: Transaction, member: Member): Promise<Member> {
  * The first step of a use case that changes something in a household: holds the household until the
  * transaction ends, before any member's row, and then reads who acts. Nobody's role changes, and
  * nobody leaves, without holding it too, so what `can` says of `actor` is still so when the change is
- * written.
+ * written. The scheduler, which drafts and publishes plans too, stays who it is.
  */
 export async function holdHousehold(
   tx: Transaction,
-  { member }: Pick<HouseholdContext, 'member'>,
-): Promise<{ planning: Planning; actor: Member }> {
+  context: { member: Member },
+): Promise<{ planning: Planning; actor: Member }>;
+export async function holdHousehold(
+  tx: Transaction,
+  context: Pick<PlanContext, 'member'>,
+): Promise<{ planning: Planning; actor: PlanContext['member'] }>;
+export async function holdHousehold(tx: Transaction, { member }: Pick<PlanContext, 'member'>) {
   const planning = await planningOf(tx, { lock: true });
-  return { planning, actor: await actorNow(tx, member) };
+  return { planning, actor: member === 'scheduler' ? member : await actorNow(tx, member) };
 }

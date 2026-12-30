@@ -1,4 +1,5 @@
 import { addAdult, createHousehold, membership } from '@householdr/application';
+import { whileThey } from '@householdr/application/testing';
 import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
 import { isActionFailure, isHttpError } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -257,11 +258,13 @@ describe('the household away together (ADR-0005 §5)', () => {
     const adult = { ...head, member: { ...head.member, role: 'adult' } };
     const locals = { membership: adult };
     const days = { member: 'household', firstDay: '2026-12-24', lastDay: '2027-01-02' };
-    expect(await send('addAway', locals, days)).toBe(403);
-    expect(await opened(locals)).toMatchObject({ household: { mayManage: false } });
-    expect(
-      await send('removeAway', locals, { period: crypto.randomUUID(), member: 'household' }),
-    ).toBe(403);
+    await whileThey({ ...test.context, ...head }, { role: 'adult' }, async () => {
+      expect(await send('addAway', locals, days)).toBe(403);
+      expect(await opened(locals)).toMatchObject({ household: { mayManage: false } });
+      expect(
+        await send('removeAway', locals, { period: crypto.randomUUID(), member: 'household' }),
+      ).toBe(403);
+    });
   });
 });
 
@@ -312,7 +315,9 @@ describe('"I can\'t today" (ADR-0005 §3)', () => {
     ).toBe(404);
     const profile = { ...other.head, member: { ...other.head.member, hasAccount: false } };
     const day = { member: other.sam, lastDay: '2026-10-08' };
-    expect(await send('unavailable', { membership: profile }, day)).toBe(403);
-    expect(await send('available', { membership: profile }, day)).toBe(403);
+    await whileThey({ ...test.context, ...other.head }, { hasAccount: false }, async () => {
+      expect(await send('unavailable', { membership: profile }, day)).toBe(403);
+      expect(await send('available', { membership: profile }, day)).toBe(403);
+    });
   });
 });

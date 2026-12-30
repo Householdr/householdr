@@ -21,6 +21,7 @@ import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
 import { viewPlan } from '../plans/view-plan';
 import { completeOccurrence } from './complete-occurrence';
 import { undoCompletion } from './undo-completion';
+import { whileThey } from '../testing';
 
 // Completing the occurrences of this week's published plan, and undoing it (ADR-0006 §4), with
 // who did it at their own cost (ADR-0002 §1, §4), the activity log's "to whom" (ADR-0018 §5) and
@@ -393,11 +394,11 @@ describe('completeOccurrence (ADR-0006 §4)', () => {
       error: 'not-found',
     });
     // A profile without an account can't act for itself (ADR-0018 §4).
-    const profile = { ...h.head, member: { ...h.head.member, hasAccount: false } };
-    expect(await completeOccurrence(profile, { occurrence })).toEqual({
-      ok: false,
-      error: 'not-allowed',
-    });
+    expect(
+      await whileThey(h.head, { hasAccount: false }, (profile) =>
+        completeOccurrence(profile, { occurrence }),
+      ),
+    ).toEqual({ ok: false, error: 'not-allowed' });
     expect((await stored(h)).completions).toEqual([]);
   });
 

@@ -13,6 +13,7 @@ import { draftPlan } from './draft-plan';
 import { planningOf } from './planning';
 import { publishPlan } from './publish-plan';
 import { plannedHousehold, type PlannedHousehold } from './testing';
+import { whileThey } from '../testing';
 import { viewPlan } from './view-plan';
 
 // Drafting and publishing each week's plan (ADR-0006 §1–§2) from the household's tasks, members,
@@ -262,16 +263,12 @@ describe('draftPlan (ADR-0001 §7, ADR-0006 §2)', () => {
   it('is for heads with two factors and the scheduler only (ADR-0006 §2, TEST-4)', async () => {
     const h = await household();
     await chores(h);
-    for (const member of [
-      h.adult.member,
-      { ...h.head.member, twoFactor: false },
-      { ...h.head.member, role: 'child' as const },
-      { ...h.head.member, hasAccount: false },
-    ]) {
-      expect(await draftPlan({ ...h.head, member }, { week: week1 })).toEqual({
-        ok: false,
-        error: 'not-allowed',
-      });
+    const refused = { ok: false, error: 'not-allowed' };
+    expect(await draftPlan(h.adult, { week: week1 })).toEqual(refused);
+    for (const are of [{ twoFactor: false }, { role: 'child' }, { hasAccount: false }] as const) {
+      expect(
+        await whileThey(h.head, are, (someone) => draftPlan(someone, { week: week1 })),
+      ).toEqual(refused);
     }
     expect(await h.plan(week1)).toBeUndefined();
   });
