@@ -1,4 +1,5 @@
 import type { SubmitFunction } from '$app/forms';
+import { page } from '$app/state';
 
 /**
  * Signs out in place. Without a connection the page stays, and says that they are still signed in; a
@@ -26,6 +27,10 @@ export function useSignOut() {
     /** Whether the last attempt found no connection. */
     get unreached() {
       return unreached;
+    },
+    /** Whether that removed the tasks this browser kept all the same (ADR-0050 §3). */
+    get tasksGone() {
+      return unreached && page.data.tasksHere?.keeps === true;
     },
   };
 }

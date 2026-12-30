@@ -9323,6 +9323,122 @@
     "note": "Button on that page, a link to the same address. Written out in apps/web/static/not-connected.*.html: change it there too.",
     "needsReview": ["nl", "fr"]
   },
+  "not-connected.offer": {
+    "note": "On the page without a connection, on a device that doesn’t keep the reader’s tasks (ADR-0050 §4). The same words are in static/not-connected.*.html.",
+    "needsReview": ["nl", "fr"]
+  },
+  "not-connected.old": {
+    "note": "On the page without a connection, when the device has no copy that can be shown: too old, not made yet, or the clock is wrong (ADR-0050 §4). So it has to be true in each case. Written out in static/not-connected.*.html with the number of days in it: change it there too.",
+    "needsReview": ["nl", "fr"]
+  },
+  "not-connected.waiting": {
+    "note": "Under that, or where nobody is signed in any more, while tasks that were ticked aren’t sent. {count} is how many. Written out in static/not-connected.*.html: change it there too.",
+    "needsReview": ["nl", "fr"]
+  },
+  "kept.title": {
+    "note": "Row on the account page that opens to the choice to keep one’s own tasks in this browser, to see and mark them done without a connection (ADR-0050 §1). Off by default. Also the name of the setting.",
+    "needsReview": ["nl", "fr"]
+  },
+  "kept.on": {
+    "note": "Beside “Keep my tasks on this device”: it is on.",
+    "needsReview": ["nl", "fr"]
+  },
+  "kept.off": {
+    "note": "Beside “Keep my tasks on this device”: it is off.",
+    "needsReview": ["nl", "fr"]
+  },
+  "kept.what": {
+    "note": "First text above the button: what the browser keeps, and that nothing of others is in it (ADR-0050 §2).",
+    "needsReview": ["nl", "fr"]
+  },
+  "kept.who": {
+    "note": "Second text above the button. It must stay plain that someone with the browser open sees the tasks without signing in, also after signing out from another device (ADR-0050 §3).",
+    "needsReview": ["nl", "fr"]
+  },
+  "kept.how-long": {
+    "note": "Third text above the button. {count} is the number of days, counted from the last copy, also when the device was connected but the app stayed closed. It must not promise that the tasks are gone after that: they are only not shown (ADR-0050 §3).",
+    "needsReview": ["nl", "fr"]
+  },
+  "kept.shared": {
+    "note": "Instead of the button on a device where several children stay signed in (ADR-0050 §1).",
+    "needsReview": ["nl", "fr"]
+  },
+  "kept.no-script": {
+    "note": "On the account page, instead of the button that keeps one’s tasks, in a browser without JavaScript.",
+    "needsReview": ["nl", "fr"]
+  },
+  "kept.turn-on": {
+    "note": "Button that turns “Keep my tasks on this device” on.",
+    "needsReview": ["nl", "fr"]
+  },
+  "kept.turn-off": {
+    "note": "Button that turns “Keep my tasks on this device” off, which erases them from it.",
+    "needsReview": ["nl", "fr"]
+  },
+  "kept.turned-on": {
+    "note": "Status message after turning it on.",
+    "needsReview": ["nl", "fr"]
+  },
+  "kept.turned-off": {
+    "note": "Status message after turning it off.",
+    "needsReview": ["nl", "fr"]
+  },
+  "kept.as-of": {
+    "note": "Heading above the tasks on the page without a connection. {day} is such as “Wednesday 30 December” and {time} such as “18:20”: never “today”, as the page may be read days later.",
+    "needsReview": ["nl", "fr"]
+  },
+  "kept.until": {
+    "note": "When a task on the page without a connection can be done: any day of the week. {day} is the last one, such as “Sunday 3 January”.",
+    "needsReview": ["nl", "fr"]
+  },
+  "kept.hint": {
+    "note": "Above the tasks on the page without a connection: ticking one only counts once it was sent.",
+    "needsReview": ["nl", "fr"]
+  },
+  "kept.none": {
+    "note": "On the page without a connection, for a household where the reader has no task this week, also when there is no plan yet.",
+    "needsReview": ["nl", "fr"]
+  },
+  "kept.done": {
+    "note": "Beside a task on the page without a connection that the reader did already.",
+    "needsReview": ["nl", "fr"]
+  },
+  "kept.not-sent": {
+    "note": "Beside a task that was ticked on the page without a connection.",
+    "needsReview": ["nl", "fr"]
+  },
+  "kept.not-kept": {
+    "note": "Beside a task that was ticked on the page without a connection, when the browser refuses to store it, as when it is full.",
+    "needsReview": ["nl", "fr"]
+  },
+  "kept.gone": {
+    "note": "After connecting again: a task that was ticked without a connection can’t be found, for example as the reader isn’t in that household any more. Its name isn’t known.",
+    "needsReview": ["nl", "fr"]
+  },
+  "kept.not-yours": {
+    "note": "After connecting again: a task that was ticked without a connection went to someone else meanwhile, so it isn’t marked done (ADR-0050 §5). {task} is its name.",
+    "needsReview": ["nl", "fr"]
+  },
+  "kept.sign-out": {
+    "note": "Question before signing out while tasks that were ticked without a connection aren’t sent.",
+    "needsReview": ["nl", "fr"]
+  },
+  "kept.gone-here": {
+    "note": "Right after security.sign-out-unreached, on a device that kept someone’s own tasks: signing out removed those at once, though the person is still signed in (ADR-0050 §3).",
+    "needsReview": ["nl", "fr"]
+  },
+  "kept.waiting": {
+    "note": "With a task on the plan that the reader marked done without a connection, on a device that keeps their tasks, so the page may be closed (ADR-0050 §5). “plan.waiting” is for any other device.",
+    "needsReview": ["nl", "fr"]
+  },
+  "kept.waiting-status": {
+    "note": "Status message for the same, read out once. {task} is the task’s name.",
+    "needsReview": ["nl", "fr"]
+  },
+  "kept.security": {
+    "note": "On the security page, under the devices one can sign out from here (ADR-0050 §3).",
+    "needsReview": ["nl", "fr"]
+  },
   "account.culture-title": {
     "note": "Heading of the page where the account's language and country are chosen, and the row on the account page that leads there.",
     "needsReview": ["nl", "fr"]

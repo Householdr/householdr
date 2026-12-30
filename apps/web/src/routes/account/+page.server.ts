@@ -4,11 +4,13 @@ import {
   changeAccountName,
   dataExportOf,
   formerHouseholdsOf,
+  keptTaskDays,
 } from '@householdr/application';
-import { calendarAddressOf, signedInRecently } from '@householdr/auth';
+import { calendarAddressOf, keepTasksHere, signedInRecently } from '@householdr/auth';
 import { partsOf } from '@householdr/domain';
 import { error, fail, redirect } from '@sveltejs/kit';
 import { accessibilityStatement } from '#lib/server/accessibility-statement.js';
+import { sharedByChildren, tasksHere } from '#lib/server/kept-tasks.js';
 import { ownAccount } from '#lib/server/own-account.js';
 import { privacyPolicy } from '#lib/server/privacy-policy.js';
 import { recoveryWaitDays } from '#lib/server/recovery-wait.js';
@@ -61,6 +63,10 @@ export const load = (async ({ cookies, locals, url }) => {
     // Light or dark on this browser (ADR-0011 §3).
     theme: themeOf(cookies),
     themeSaved: url.searchParams.get('theme') === 'saved',
+    // Whether this browser keeps their tasks, and whether it can (ADR-0050 §1).
+    keepsTasks: tasksHere({ cookies, locals })?.keeps ?? null,
+    tasksDevice: { shared: sharedByChildren({ cookies, locals }), days: keptTaskDays },
+    tasksSaved: url.searchParams.get('tasks') === 'saved',
     waitDays: await recoveryWaitDays(locals),
     dataExport: await dataExport(locals),
     // Back from asking for a copy or downloading it, which didn't go through.
@@ -104,6 +110,15 @@ export const actions = {
     if (!theme) error(400);
     keepTheme(cookies, theme);
     redirect(303, '/account?theme=saved');
+  },
+  // Has this browser keep their own tasks, or not any more (ADR-0050 §1).
+  keepTasks: async ({ cookies, locals, request }) => {
+    const context = await ownAccount(locals);
+    if (!locals.flags['offline-tasks']) error(404);
+    const keep = (await request.formData()).get('keep') === 'on';
+    if (keep && sharedByChildren({ cookies, locals })) error(403);
+    await keepTasksHere(context, context.session, keep);
+    redirect(303, '/account?tasks=saved');
   },
   // Asks for a copy of the account's data (ADR-0012 §6), which the page then shows is being made.
   export: async ({ locals }) => {
