@@ -6,6 +6,7 @@ import {
   type Transaction,
 } from '@householdr/db';
 import { eq } from 'drizzle-orm';
+import { countFromNextMonth } from '../figures/figures-from';
 import type { Planning } from '../plans/planning';
 import { basisOf, type ShareRow } from '../shares/member-share';
 import { dropDeletedShares, keepDefaultShare } from '../shares/share-changes';
@@ -43,6 +44,8 @@ export async function emptyProfile(
   // An adult's record says nothing about its age. A head's stays a head's: when the last one left
   // tells since when a closed household's days stand still (`standsStillSince`).
   const role = row.role === 'child' ? 'adult' : row.role;
+  // What they did as a child counts in no figure (ADR-0052 §3).
+  if (row.role === 'child') await countFromNextMonth(tx, now);
   await tx
     .update(members)
     .set({ name: '', showsName: false, role, birthDate: null, version: nextVersion(members) })

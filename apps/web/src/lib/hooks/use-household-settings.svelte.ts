@@ -1,11 +1,15 @@
 import { countries, isCountry, timeZonesOf } from '@householdr/domain';
 import { countryName, languageName, timeZoneName } from '#lib/intl.js';
+import { m } from '#lib/paraglide/messages.js';
 
 /** The settings the form shows: the saved ones, or what was entered (UI-10). */
 interface Shown {
   country: string;
   timeZone: string;
 }
+
+/** What a form of the page led to, if any was sent. */
+type Sent = { saved?: boolean; helping?: boolean | undefined } | null | undefined;
 
 /**
  * The choices of the household's settings (ADR-0007 §2): every country by its name, the chosen
@@ -27,6 +31,9 @@ export function useHouseholdSettings(
     chosen.country = loaded;
     chosen.timeZone = loadedZone;
   });
+
+  /** What “Help improve Householdr” was switched to on this page, until the settings are saved. */
+  let helping = $state<boolean>();
 
   const collator = new Intl.Collator(locale);
   const countryOptions = countries
@@ -51,6 +58,16 @@ export function useHouseholdSettings(
     chooseCountry: (country: string) => {
       chosen.country = country;
       chosen.timeZone = isCountry(country) ? (timeZonesOf(country)[0] ?? '') : '';
+    },
+    /** What just changed, in words; nothing for a refusal, which the page shows by itself. */
+    status: (sent: Sent) => {
+      const switchedTo = helping ?? sent?.helping;
+      if (switchedTo === undefined) return sent?.saved ? m['settings.saved']() : '';
+      return switchedTo ? m['help-improve.switched-on']() : m['help-improve.switched-off']();
+    },
+    /** Says what the switch was set to, or nothing any more. */
+    switched: (on: boolean | undefined) => {
+      helping = on;
     },
     /** A country's name, in the reader's language. */
     countryName: (code: string) => countryName(code, locale),

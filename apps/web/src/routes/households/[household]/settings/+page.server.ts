@@ -1,5 +1,7 @@
 import {
   changeHouseholdSettings,
+  helpImprove,
+  helpsImprove,
   householdSettings,
   offeredLanguages,
   type ChangeType,
@@ -21,12 +23,16 @@ async function settingsContext(locals: App.Locals) {
 
 /** The household's settings, for a head to change (ADR-0007 §2). */
 export const load = (async ({ locals }) => {
-  const result = await householdSettings(await settingsContext(locals));
+  const context = await settingsContext(locals);
+  const result = await householdSettings(context);
   if (!result.ok) error(403);
+  // Null while its release flag is off (ADR-0052 §7, CODE-20).
+  const helps = locals.flags['operator-figures'] ? await helpsImprove(context) : null;
   // The languages a household can have (ADR-0016 §1, §2).
   return {
     settings: result.settings,
     languages: offeredLanguages(flagsOf(locals)),
+    helpsImprove: helps?.ok ? helps.on : null,
     live: ['household'] satisfies ChangeType[],
   };
 }) satisfies PageServerLoad;
@@ -55,5 +61,15 @@ export const actions = {
       values: { ...values, version: result.current.version },
       conflict: { current: result.current, changedBy: result.changedBy },
     });
+  },
+  // Whether the household counts in the operator's figures (ADR-0052 §5).
+  helpImprove: async ({ locals, request }) => {
+    if (!locals.flags['operator-figures']) error(404);
+    const context = await settingsContext(locals);
+    const wanted = (await request.formData()).get('on');
+    const on = wanted === 'yes' ? true : wanted === 'no' ? false : undefined;
+    const result = await helpImprove(context, { on });
+    if (!result.ok) error(result.error === 'not-allowed' ? 403 : 400);
+    return { helping: on };
   },
 } satisfies Actions;

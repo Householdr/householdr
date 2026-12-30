@@ -58,6 +58,7 @@ const on = {
   french: false,
   'task-list-import': false,
   insights: false,
+  'operator-figures': false,
 };
 let next = 0;
 

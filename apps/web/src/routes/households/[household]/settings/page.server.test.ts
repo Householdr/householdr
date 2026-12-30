@@ -67,6 +67,20 @@ const saved = async (locals: object, fields: Record<string, string>) => {
   }
 };
 
+const switched = async (locals: object, on: string) => {
+  const body = new FormData();
+  body.set('on', on);
+  const request = new Request('https://householdr.example.org/', { method: 'POST', body });
+  try {
+    return await actions.helpImprove({ locals, request } as unknown as Parameters<
+      typeof actions.helpImprove
+    >[0]);
+  } catch (thrown) {
+    if (isHttpError(thrown)) return thrown.status;
+    throw thrown;
+  }
+};
+
 const settings = { name: 'Ash Lane', country: 'BE', timeZone: 'Europe/Brussels', language: 'en' };
 
 describe('the household settings page (ADR-0007 §2)', () => {
@@ -75,6 +89,7 @@ describe('the household settings page (ADR-0007 §2)', () => {
       live: ['household'],
       settings: { ...settings, version: 1 },
       languages: ['en'],
+      helpsImprove: null,
     });
   });
 
@@ -132,6 +147,21 @@ describe('the household settings page (ADR-0007 §2)', () => {
         values: { ...settings, name: 'Cedar Row', version: 2 },
         conflict: { current: { ...settings, name: 'Birch Court', version: 2 }, changedBy: 'Robin' },
       },
+    });
+  });
+
+  it('switches “Help improve Householdr” while its flag is on (ADR-0052 §5, CODE-20)', async () => {
+    const off = await headOf();
+    const on = { ...off, flags: { ...off.flags, 'operator-figures': true } };
+    expect(await opened(on)).toMatchObject({ helpsImprove: true });
+    expect(await switched(on, 'no')).toEqual({ helping: false });
+    expect(await opened(on)).toMatchObject({ helpsImprove: false, settings: { version: 1 } });
+    expect(await switched(on, 'yes')).toEqual({ helping: true });
+    expect(await switched(on, 'maybe')).toBe(400);
+    expect(await switched(off, 'no')).toBe(404);
+    const member = { ...on.membership.member, role: 'adult' };
+    await whileThey({ ...test.context, ...on.membership }, { role: 'adult' }, async () => {
+      expect(await switched({ ...on, membership: { ...on.membership, member } }, 'no')).toBe(403);
     });
   });
 
