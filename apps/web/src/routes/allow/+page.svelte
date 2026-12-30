@@ -161,7 +161,7 @@
             {m['allow.may-mark'](who)}
           </label>
           <p id="allow-mark-help" class="text-sm text-muted-foreground">
-            {m['access-keys.may-mark-help']()}
+            {m['allow.may-mark-help'](who)}
           </p>
         </div>
         <!-- All of it before the buttons, as whoever allows it agrees to it (§3). -->

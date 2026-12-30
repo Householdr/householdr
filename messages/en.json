@@ -3165,6 +3165,7 @@
   "allow.gets-later": "That is for every household you’re in, also ones you join later.",
   "allow.not": "{assistant} doesn’t get other people’s tasks, points or balances, and it can’t change your account. But the name of one of your tasks can have someone’s name in it.",
   "allow.may-mark": "{assistant} may also mark my tasks as done and undo that",
+  "allow.may-mark-help": "Without this, {assistant} can only read them. With this, it also sees which ones you’ve done.",
   "allow.agree-title": "What you agree to",
   "allow.agree-company": "{company}, the American company behind {assistant}, can read these tasks and may store them. Your data can go to the United States and may be less well protected there than in Europe. We have no contract with {company}.",
   "allow.agree-assistants": "{assistant} acts on what it reads, also on task names that others in your household typed. It can get things wrong, so check what it did. In a work account, everyone there may be able to use the connection.",
