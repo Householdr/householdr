@@ -738,6 +738,7 @@
   "plan.by-day": "Uiterlijk {day}",
   "plan.by-end-of-today": "Uiterlijk vandaag",
   "plan.from-day": "Van {day}",
+  "plan.due-from": "Vanaf {day}",
   "plan.all-done": "Alles is gedaan voor deze week.",
   "plan.nothing-for-you": "Niets voor jou deze week.",
   "plan.none": "Er is nog geen planning om te tonen.",

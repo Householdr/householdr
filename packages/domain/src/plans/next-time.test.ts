@@ -116,6 +116,33 @@ describe('nextTime', () => {
     expect(next.closes).toEqual([]);
   });
 
+  it('gives way to none that is due before it, when several are taken back', () => {
+    // Monday's was done, and on the same day Wednesday's, Thursday's and Friday's, ahead.
+    const next = nextTime({
+      recurrence: everyDays(2, '2026-10-12', ['2026-10-12', '2026-10-15']),
+      away: [],
+      open: open('2026-10-14', '2026-10-16'),
+      plans: [plan(week1, '2026-10-12', '2026-10-14', '2026-10-15', '2026-10-16')],
+      takenBack: '2026-10-16',
+    });
+    expect(shown(next)).toEqual({ date: '2026-10-14', enters: [], leaves: ['2026-10-16'] });
+  });
+
+  it('is the first again once all are taken back, the last of them last', () => {
+    const next = nextTime({
+      recurrence: everyDays(2),
+      away: [],
+      open: open('2026-10-12', '2026-10-14', '2026-10-16'),
+      plans: [plan(week1, '2026-10-12', '2026-10-14', '2026-10-16')],
+      takenBack: '2026-10-16',
+    });
+    expect(shown(next)).toEqual({
+      ...{ date: '2026-10-12', enters: [] },
+      leaves: ['2026-10-14', '2026-10-16'],
+    });
+    expect(next.closes).toEqual([]);
+  });
+
   it('keeps the one taken back, whatever its interval is by now', () => {
     const next = nextTime({
       recurrence: everyDays(30, '2026-10-10'),

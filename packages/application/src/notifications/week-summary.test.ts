@@ -255,6 +255,17 @@ describe('the weekly summary (ADR-0014 §2, clarification)', () => {
     expect(tasks).toContainEqual({ task: { name: 'Parcel' }, day: day('2026-10-14') });
   });
 
+  it('says from which day one counted from when it was last done is due (ADR-0004 §8)', async () => {
+    const { h, context } = await household({ published: false });
+    await h.sinceLastDone('Laundry', 30, { count: 9, unit: 'days' }, '2026-10-15');
+    await h.sinceLastDone('Dust', 30, { count: 9, unit: 'days' }, week);
+    await plan(h);
+    goTo(h, '2026-10-09T07:30');
+    const tasks = (await morning(context, h.alex))?.summaries[0]?.tasks;
+    expect(tasks).toContainEqual({ task: { name: 'Laundry' }, day: day('2026-10-15') });
+    expect(tasks).toContainEqual({ task: { name: 'Dust' }, day: null });
+  });
+
   it('keeps the day of the one time of such a task that is theirs', async () => {
     const { h, context } = await household({ published: false });
     await h.task('Dishes', 10, 'daily', '2026-10-17');

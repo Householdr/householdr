@@ -738,6 +738,7 @@
   "plan.by-day": "By {day}",
   "plan.by-end-of-today": "By the end of today",
   "plan.from-day": "From {day}",
+  "plan.due-from": "From {day} on",
   "plan.all-done": "All done for this week.",
   "plan.nothing-for-you": "Nothing for you this week.",
   "plan.none": "There’s no plan to show yet.",

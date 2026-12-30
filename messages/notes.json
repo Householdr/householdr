@@ -2430,6 +2430,10 @@
     "note": "Under a task still open from an earlier day of this week, such as “Monday”: which day it was planned for. Not that it starts then.",
     "needsReview": ["nl"]
   },
+  "plan.due-from": {
+    "note": "For a task counted from when it was last done, in place of its day: from which day of the week it is due, such as “Saturday”. It can be done until the week ends, and before that day too.",
+    "needsReview": ["nl"]
+  },
   "plan.all-done": {
     "note": "Above the reader's own tasks once all of them are done, as a friendly word.",
     "needsReview": ["nl"]

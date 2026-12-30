@@ -34,7 +34,8 @@ export interface NextTime {
  * those after it, as it is when these are drafted: until it is done, it is carried over. The one
  * that was next until now gives way to it. An occurrence taken back is the next one itself, unless
  * the task was done again since, on its day or later: then the next stays as it is, and the one taken
- * back can be done until its week is over (ADR-0006 §2, clarification).
+ * back can be done until its week is over (ADR-0006 §2, clarification). Nor is it when the one the task
+ * is due on now is open and comes before it, as after several are taken back: then that one is.
  */
 export function nextTime({ recurrence, away, open, plans, takenBack }: NextTimeInput): NextTime {
   const { lastDone } = recurrence;
@@ -42,7 +43,13 @@ export function nextTime({ recurrence, away, open, plans, takenBack }: NextTimeI
   const isLater = ({ date }: { date: Temporal.PlainDate }) =>
     !lastDone || Temporal.PlainDate.compare(date, lastDone) > 0;
   const later = open.filter(isLater);
-  const date = later.find(({ id }) => id === takenBack)?.date ?? nextDate(recurrence, away);
+  const due = nextDate(recurrence, away);
+  const back = later.find(({ id }) => id === takenBack)?.date;
+  const isDueFirst =
+    back !== undefined &&
+    Temporal.PlainDate.compare(due, back) < 0 &&
+    later.some((o) => o.date.equals(due));
+  const date = isDueFirst ? due : (back ?? due);
   return {
     date,
     enters: plans

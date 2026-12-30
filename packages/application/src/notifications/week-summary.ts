@@ -11,7 +11,7 @@ import {
 import { emailTime, householdDate, isSummarised, type QuietHours } from '@householdr/domain';
 import { and, asc, eq, gt, inArray, isNotNull, isNull, min, ne, or, sql } from 'drizzle-orm';
 import { onlyMemberOf } from '../households/household-of-one';
-import { isForAnyDay, ownDaysIn } from '../plans/own-days';
+import { dueWithin, isForAnyDay, isSinceLastDone, ownDaysIn } from '../plans/own-days';
 import type { Flags } from '../ports';
 import { taskNameOf, type TaskName } from '../tasks/task-name';
 import type { PlanDays } from './about';
@@ -179,6 +179,7 @@ export async function takeSummaries(
       name: tasks.name,
       template: tasks.template,
       timing: tasks.timing,
+      sinceLastDone: isSinceLastDone,
       date: scheduleDate,
       start: assignments.windowStart,
       end: assignments.windowEnd,
@@ -218,6 +219,8 @@ export async function takeSummaries(
       const task = taskNameOf(row);
       const { id, date, timing, start: windowStart, end: windowEnd } = row;
       const occurrence = { task: id, date, timing, windowStart, windowEnd };
+      const due = dueWithin(row.sinceLastDone, Temporal.PlainDate.from(date), planned);
+      if (due) return { task, day: due };
       if (isForAnyDay(occurrence, planned, times.timeZone, daysOf)) return { task, day: null };
       return timing === 'fixed'
         ? { task, start: asInstant(windowStart), end: asInstant(windowEnd) }
