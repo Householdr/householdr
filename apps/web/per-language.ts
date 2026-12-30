@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { Adapter } from '@sveltejs/kit';
@@ -119,11 +120,21 @@ const server = createServer(handler).listen(0, '127.0.0.1', async () => {
   process.stdout.write((page.headers.get('link') ?? '') + (await page.text()), () => process.exit());
 });`;
 
-/** A page as the server built in `out` makes it, without any settings, and its preloads. */
+/**
+ * Settings a server can ask for before it starts. They lead nowhere: a page for whoever isn't signed in
+ * needs no database, and the secret is made anew for each check.
+ */
+const settings = () => ({
+  DATABASE_URL: 'postgres://localhost:1/none',
+  ORIGIN: 'http://localhost',
+  SESSION_SECRET: randomBytes(32).toString('hex'),
+});
+
+/** A page as the server built in `out` makes it, with those settings, and its preloads. */
 const builtPage = (out: string) =>
   execFileSync(process.execPath, ['--input-type=module', '--eval', asking], {
     cwd: out,
-    env: { NODE_ENV: 'production' },
+    env: { NODE_ENV: 'production', ...settings() },
     encoding: 'utf8',
     timeout: 60_000,
   });

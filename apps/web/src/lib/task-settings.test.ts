@@ -25,9 +25,12 @@ describe('whenBriefly', () => {
     ],
     [{ when: 'set', toTime: '' }, 'At set times, first on 28 November'],
     [{ start: '' }, 'Any time that week'],
-    // Their first times are the rules', the other task's, or all there is to say.
-    [{ frequency: 'advanced' }, 'Any time that week'],
-    [{ frequency: 'shared' }, 'Any time that week'],
+    // Each time is for its own day (ADR-0038 §1).
+    [{ frequency: 'daily' }, 'Any time that day, first on 28 November'],
+    // Their first times are the rules', the other task's, or all there is to say. They can come
+    // several times a week too.
+    [{ frequency: 'advanced' }, 'Without set times'],
+    [{ frequency: 'shared' }, 'Without set times'],
     [{ frequency: 'since-last-done', when: 'set' }, 'First on 28 November'],
     [{ frequency: 'since-last-done', start: '' }, ''],
   ])('says %j', (changed, said) => {

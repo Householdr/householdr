@@ -11,7 +11,7 @@ import { idleQueue, startTestQueue, testDatabase } from '@householdr/db/testing'
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { planningOf } from '../plans/planning';
-import { lockWaits, managedTestAccount, settableClock } from '../testing';
+import { lockWaits, managedTestAccount, settableClock, whileThey } from '../testing';
 import { addAdult } from './add-adult';
 import { createHousehold } from './create-household';
 import { endMembership } from './end-membership';
@@ -167,11 +167,9 @@ describe('revokeInvitation (ADR-0010 §5)', () => {
   it('stops the link working, for heads only', async () => {
     const { head, kim } = await household();
     const { token } = await linkFor(head, kim);
-    const adult = { ...head, member: { ...head.member, role: 'adult' as const } };
-    expect(await revokeInvitation(adult, { member: kim })).toEqual({
-      ok: false,
-      error: 'not-allowed',
-    });
+    expect(
+      await whileThey(head, { role: 'adult' }, (adult) => revokeInvitation(adult, { member: kim })),
+    ).toEqual({ ok: false, error: 'not-allowed' });
     expect(await openInvitation({ db, clock: head.clock }, token)).not.toBeNull();
     expect(await revokeInvitation(head, { member: kim })).toEqual({ ok: true });
     expect(await openInvitation({ db, clock: head.clock }, token)).toBeNull();

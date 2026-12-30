@@ -13,6 +13,7 @@ import { can, countries, timeZonesOf } from '@householdr/domain';
 import { desc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import * as v from 'valibot';
 import { offeredLanguages } from '../accounts/language';
+import { holdHousehold } from './actor';
 import { reportTooYoung } from '../accounts/take-over';
 import type { Flags } from '../ports';
 import { shownName } from './former-members';
@@ -129,9 +130,6 @@ export async function changeHouseholdSettings(
   context: HouseholdContext & { flags?: Flags },
   input: unknown,
 ): Promise<ChangeHouseholdSettingsResult> {
-  if (!can(context.member, { action: 'household.settings' })) {
-    return { ok: false, error: 'not-allowed' };
-  }
   const parsed = v.safeParse(changedSettings(context.flags), input);
   if (!parsed.success) {
     const keys = parsed.issues.map(({ path }) => path?.[0]?.key).filter(isField);
@@ -140,6 +138,10 @@ export async function changeHouseholdSettings(
   const wanted = parsed.output;
   const { householdId } = context;
   return inHousehold(context.db, householdId, async (tx) => {
+    const { actor } = await holdHousehold(tx, context);
+    if (!can(actor, { action: 'household.settings' })) {
+      return { ok: false as const, error: 'not-allowed' as const };
+    }
     const [current] = await tx
       .select({
         name: households.name,
@@ -148,8 +150,7 @@ export async function changeHouseholdSettings(
         language: households.language,
         version: households.version,
       })
-      .from(households)
-      .for('no key update');
+      .from(households);
     if (!current) throw new Error('The household of a member is gone.');
     const conflict = async () => ({
       ok: false as const,

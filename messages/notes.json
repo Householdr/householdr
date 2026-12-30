@@ -127,6 +127,10 @@
     "note": "Button at the end of every page that signs the member out on this device; also next to each other signed-in device, to sign that one out.",
     "needsReview": ["nl", "fr"]
   },
+  "security.sign-out-unreached": {
+    "note": "Alert under the button \"Sign out\" (security.sign-out), in the menu and on the security page, when the server couldn't be reached. It stays when the connection comes back, so it is in the past tense.",
+    "needsReview": ["nl", "fr"]
+  },
   "security.sign-out-child": {
     "note": "Beside the button that signs a child out of the device in hand.",
     "needsReview": ["nl", "fr"]
@@ -177,6 +181,10 @@
   },
   "security.added-today": {
     "note": "When a passkey was added less than a day ago.",
+    "needsReview": ["nl", "fr"]
+  },
+  "security.newest-passkey": {
+    "note": "Under when it was added, at the first of several passkeys: two added on the same day in the same browser read the same otherwise.",
     "needsReview": ["nl", "fr"]
   },
   "security.added-days": {
@@ -2367,10 +2375,6 @@
     "note": "Accessible name of the links in that menu: account, security, how it works and language.",
     "needsReview": ["nl", "fr"]
   },
-  "bar.language": {
-    "note": "In the top bar for someone not signed in, heard but not seen: before the name of the language the page is in, which opens the choice of another. With the colon, spaced as the language does.",
-    "needsReview": ["nl", "fr"]
-  },
   "breadcrumb.title": {
     "note": "Accessible name of the links above a page's title to the pages above it.",
     "needsReview": ["nl", "fr"]
@@ -2433,6 +2437,10 @@
   },
   "plan.from-day": {
     "note": "Under a task still open from an earlier day of this week, such as “Monday”: which day it was planned for. Not that it starts then.",
+    "needsReview": ["nl", "fr"]
+  },
+  "plan.due-from": {
+    "note": "For a task counted from when it was last done, in place of its day: from which day of the week it is due, such as “Saturday”. It can be done until the week ends, and before that day too.",
     "needsReview": ["nl", "fr"]
   },
   "plan.all-done": {
@@ -3307,6 +3315,10 @@
     "note": "A line of that list: a task without set times that belongs to a day, such as one that comes several times that week (ADR-0038), and that day. {task} is the task's name, as the household wrote it; {day} is a day, such as “Tuesday, 13 October”.",
     "needsReview": ["nl", "fr"]
   },
+  "email.summary.due-from": {
+    "note": "A line of that list: a task counted from when it was last done, and the day of that week from which it is due, as plan.due-from says on the plan. {task} is the task's name; {day} is a day, such as “Tuesday, 13 October”.",
+    "needsReview": ["nl", "fr"]
+  },
   "email.summary.any-day": {
     "note": "A line of that list: a task that can be done any day of that week, as plan.any-day-this-week says on the plan. {task} is the task's name.",
     "needsReview": ["nl", "fr"]
@@ -3784,7 +3796,7 @@
     "needsReview": ["nl", "fr"]
   },
   "remove.child": {
-    "note": "Shown when the member is a child: removing them doesn't touch their account, guardians or other households (ADR-0010 §10).",
+    "note": "Shown when the member is a child with an account: removing them doesn't touch their account, guardians or other households (ADR-0010 §10).",
     "needsReview": ["nl", "fr"]
   },
   "remove.logged": {
@@ -3917,6 +3929,14 @@
   },
   "tasks.when-week": {
     "note": "Choice: the task can be done any day of the plan week its date falls in.",
+    "needsReview": ["nl", "fr"]
+  },
+  "tasks.when-day": {
+    "note": "As tasks.when-week, for a task of every day: each time is for its own day.",
+    "needsReview": ["nl", "fr"]
+  },
+  "tasks.when-free": {
+    "note": "As tasks.when-week, for a task on an advanced schedule or on another task's dates, which can come several times a week.",
     "needsReview": ["nl", "fr"]
   },
   "tasks.when-set": {
@@ -4487,10 +4507,6 @@
     "note": "The morning e-mail's one-click unsubscribe link (ADR-0014 §6, clarification). It opens a page that asks before anything changes.",
     "needsReview": ["nl", "fr"]
   },
-  "email.link-in-text": {
-    "note": "In the plain-text part of every e-mail, for mail apps that show no HTML: a link's text, {text}, with the address on the next line. Only the punctuation differs by language.",
-    "needsReview": ["nl", "fr"]
-  },
   "unsubscribe.page-title": {
     "note": "Browser tab title of the unsubscribe page. Householdr is the product name.",
     "needsReview": ["nl", "fr"]
@@ -4665,6 +4681,10 @@
   },
   "ahead.time": {
     "note": "A choice in that list. {task} is the task's name, {day} the full date of its next time, such as “Wednesday 21 October 2026”.",
+    "needsReview": ["nl", "fr"]
+  },
+  "ahead.time-by": {
+    "note": "As ahead.time, for a task that can be done on any day of a longer time, such as once a month: {day} is the last of them.",
     "needsReview": ["nl", "fr"]
   },
   "ahead.which-hint": {
@@ -6347,6 +6367,10 @@
     "note": "Button after confirming it’s you, back to the page of own-calendar.title, to make its address.",
     "needsReview": ["nl", "fr"]
   },
+  "security.back-to-page": {
+    "note": "Button after confirming it's you, to the page of a household that asked for it, such as deleting a profile. It stands under what was confirmed, which says to go back (security.confirmed-…).",
+    "needsReview": ["nl", "fr"]
+  },
   "security.back-to-device": {
     "note": "Button back to approving the device.",
     "needsReview": ["nl", "fr"]
@@ -7600,7 +7624,7 @@
     "needsReview": ["nl", "fr"]
   },
   "home.deleted-on": {
-    "note": "Under a closed household’s name. {day} is a date with its weekday.",
+    "note": "Under a closed household’s name, during the 14 days in which it can be restored. {day} is a date with its weekday.",
     "needsReview": ["nl", "fr"]
   },
   "restore-household.page-title": {
@@ -9103,6 +9127,10 @@
     "note": "Heading above the form that makes a key.",
     "needsReview": ["nl", "fr"]
   },
+  "access-keys.confirm": {
+    "note": "On the security page, instead of the form that makes an access key, above the link remove.confirm-link, which leads further up the same page (ADR-0010 §6).",
+    "needsReview": ["nl", "fr"]
+  },
   "access-keys.agree-tools": {
     "note": "The first of three texts above the button that makes a key: what pressing it agrees to. Same meaning exactly, in every language.",
     "needsReview": ["nl", "fr"]
@@ -9325,6 +9353,14 @@
   },
   "account.former-count": {
     "note": "Second line of the row “Households you were in before” on the account page.",
+    "needsReview": ["nl", "fr"]
+  },
+  "bar.language": {
+    "note": "In the top bar for someone not signed in, heard but not seen: before the name of the language the page is in, which opens the choice of another. With the colon, spaced as the language does.",
+    "needsReview": ["nl", "fr"]
+  },
+  "email.link-in-text": {
+    "note": "In the plain-text part of every e-mail, for mail apps that show no HTML: a link's text, {text}, with the address on the next line. Only the punctuation differs by language.",
     "needsReview": ["nl", "fr"]
   }
 }

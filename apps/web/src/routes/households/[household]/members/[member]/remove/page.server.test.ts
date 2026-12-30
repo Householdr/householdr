@@ -1,4 +1,5 @@
 import { addAdult, createHousehold, membership } from '@householdr/application';
+import { whileThey } from '@householdr/application/testing';
 import { currentSession, signInWithPassword } from '@householdr/auth';
 import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
 import { isHttpError, isRedirect } from '@sveltejs/kit';
@@ -102,6 +103,7 @@ describe('removing a member (ADR-0005 §4, ADR-0018 §4)', () => {
       household: 'Ash Lane',
       name: 'Sam',
       role: 'adult',
+      hasAccount: false,
       confirm: false,
       logged: false,
     });
@@ -126,8 +128,10 @@ describe('removing a member (ADR-0005 §4, ADR-0018 §4)', () => {
     const { locals, householdId, sam } = await founded();
     const head = locals.membership.member;
     const adult = { ...locals, membership: { householdId, member: { ...head, role: 'adult' } } };
-    expect(await opened(adult, sam)).toBe(403);
-    expect(await remove(adult, householdId, sam)).toBe(403);
+    await whileThey({ ...test.context, ...locals.membership }, { role: 'adult' }, async () => {
+      expect(await opened(adult, sam)).toBe(403);
+      expect(await remove(adult, householdId, sam)).toBe(403);
+    });
     expect(await opened(locals, head.id)).toBe(403);
     expect(await opened(locals, crypto.randomUUID())).toBe(404);
   });

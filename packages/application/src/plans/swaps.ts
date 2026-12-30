@@ -14,6 +14,7 @@ import {
 import { can, householdDate, swapEffect, wholePoints, type Member } from '@householdr/domain';
 import { and, eq, getTableColumns, gt, inArray, or } from 'drizzle-orm';
 import * as v from 'valibot';
+import { holdHousehold } from '../households/actor';
 import { isCurrentMember } from '../households/former-members';
 import { childrenAnsweredFor, guardiansOf } from '../households/guardians';
 import type { HouseholdContext } from '../households/membership';
@@ -21,7 +22,6 @@ import { balancesOf } from '../ledger/balances';
 import { householdBurdens } from '../burdens/household-burdens';
 import { notify } from '../notifications/notify';
 import { rulesAgainst } from '../tasks/rules-against';
-import { planningOf } from './planning';
 
 const id = v.pipe(v.string(), v.uuid());
 
@@ -145,11 +145,12 @@ export async function proposeSwap(
   if (from === to) return { ok: false, error: 'invalid' };
   return inHousehold(context.db, context.householdId, async (tx): Promise<ProposeSwapResult> => {
     // Before reading who is still a member: a leave in progress ends first (`endMembership`).
-    const { calendar } = await planningOf(tx, { lock: true });
+    const { planning, actor } = await holdHousehold(tx, context);
+    const { calendar } = planning;
     const proposer = await memberOf(tx, from);
     const other = await memberOf(tx, to);
     if (!proposer || !other) return { ok: false, error: 'not-found' };
-    if (!can(context.member, { action: 'swaps.act', member: proposer })) {
+    if (!can(actor, { action: 'swaps.act', member: proposer })) {
       return { ok: false, error: 'not-allowed' };
     }
     const today = householdDate(context.clock.now(), calendar.timeZone);
@@ -247,16 +248,17 @@ export async function answerSwap(
   const { swap: swapId, accept } = parsed.output;
   return inHousehold(context.db, context.householdId, async (tx): Promise<AnswerSwapResult> => {
     // Before the swap and its members, as leaving locks them, so the two never deadlock.
-    const { calendar } = await planningOf(tx, { lock: true });
+    const { planning, actor } = await holdHousehold(tx, context);
+    const { calendar } = planning;
     const swap = await waitingSwap(tx, swapId);
     if (!swap) return { ok: false, error: 'not-found' };
     const answerer = await memberOf(tx, swap.toMember);
     const now = context.clock.now();
     const today = householdDate(now, calendar.timeZone);
-    const guarded = await childrenAnsweredFor(tx, context.member.id, today);
+    const guarded = await childrenAnsweredFor(tx, actor.id, today);
     if (
       !answerer ||
-      !can(context.member, {
+      !can(actor, {
         action: 'swaps.answer',
         member: answerer,
         guardian: guarded.has(answerer.id),
@@ -384,11 +386,11 @@ export async function withdrawSwap(
   const parsed = v.safeParse(withdrawInput, input);
   if (!parsed.success) return { ok: false, error: 'invalid' };
   return inHousehold(context.db, context.householdId, async (tx): Promise<WithdrawSwapResult> => {
-    await planningOf(tx, { lock: true });
+    const { actor } = await holdHousehold(tx, context);
     const swap = await waitingSwap(tx, parsed.output.swap);
     if (!swap) return { ok: false, error: 'not-found' };
     const proposer = await memberOf(tx, swap.fromMember);
-    if (!proposer || !can(context.member, { action: 'swaps.act', member: proposer })) {
+    if (!proposer || !can(actor, { action: 'swaps.act', member: proposer })) {
       return { ok: false, error: 'not-allowed' };
     }
     await tx

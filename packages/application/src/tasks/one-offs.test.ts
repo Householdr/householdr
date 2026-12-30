@@ -13,6 +13,7 @@ import { editOneOff } from './edit-one-off';
 import { listTasks } from './list-tasks';
 import { oneOffToEdit } from './one-off-to-edit';
 import { removeOneOff } from './remove-one-off';
+import { whileThey } from '../testing';
 
 // Members add one-off tasks, and change or remove those they added until they are done, heads any
 // (ADR-0004 §4, ADR-0006 §3, clarifications), with the activity log naming them (ADR-0018 §5,
@@ -172,11 +173,13 @@ describe('addOneOff (ADR-0004 §4, ADR-0006 §3)', () => {
 
   it('is for every member with an account, children included, and no profile without one', async () => {
     const h = await plannedHousehold(db);
-    const child = { ...h.adult, member: { ...h.adult.member, role: 'child' as const } };
-    expect(await addOneOff(child, shelf)).toMatchObject({ ok: true });
+    const add = (someone: HouseholdContext) => addOneOff(someone, shelf);
+    expect(await whileThey(h.adult, { role: 'child' }, add)).toMatchObject({ ok: true });
     expect(await addOneOff(h.head, shelf)).toMatchObject({ ok: true });
-    const profile = { ...h.adult, member: { ...h.adult.member, hasAccount: false } };
-    expect(await addOneOff(profile, shelf)).toEqual({ ok: false, error: 'not-allowed' });
+    expect(await whileThey(h.adult, { hasAccount: false }, add)).toEqual({
+      ok: false,
+      error: 'not-allowed',
+    });
   });
 
   it('takes a date from today up to a year, and a deadline from its date up to a year from today', async () => {
@@ -246,13 +249,12 @@ describe('editOneOff (ADR-0006 §3, clarification)', () => {
   it('is for whoever added it until it is done, and for heads with two factors always', async () => {
     const h = await plannedHousehold(db);
     const taskId = await added(h.adult);
-    const robinAsAdult = { ...h.head, member: { ...h.head.member, role: 'adult' as const } };
-    const withoutTwoFactors = { ...h.head, member: { ...h.head.member, twoFactor: false } };
-    for (const context of [robinAsAdult, withoutTwoFactors]) {
-      expect(await editOneOff(context, { ...shelf, taskId, version: 1, name: 'X' })).toEqual({
-        ok: false,
-        error: 'not-allowed',
-      });
+    for (const are of [{ role: 'adult' }, { twoFactor: false }] as const) {
+      expect(
+        await whileThey(h.head, are, (robin) =>
+          editOneOff(robin, { ...shelf, taskId, version: 1, name: 'X' }),
+        ),
+      ).toEqual({ ok: false, error: 'not-allowed' });
     }
     await done(h, taskId);
     expect(await editOneOff(h.adult, { ...shelf, taskId, version: 1, name: 'X' })).toEqual({
@@ -343,11 +345,11 @@ describe('removeOneOff (ADR-0006 §3, clarification)', () => {
   it('is for whoever added it until it is done, and for heads with two factors always', async () => {
     const h = await plannedHousehold(db);
     const taskId = await added(h.adult);
-    const robinAsAdult = { ...h.head, member: { ...h.head.member, role: 'adult' as const } };
-    expect(await removeOneOff(robinAsAdult, { taskId, version: 1 })).toEqual({
-      ok: false,
-      error: 'not-allowed',
-    });
+    expect(
+      await whileThey(h.head, { role: 'adult' }, (robin) =>
+        removeOneOff(robin, { taskId, version: 1 }),
+      ),
+    ).toEqual({ ok: false, error: 'not-allowed' });
     await done(h, taskId);
     expect(await removeOneOff(h.adult, { taskId, version: 1 })).toEqual({
       ok: false,

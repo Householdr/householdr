@@ -13,9 +13,10 @@ import * as v from 'valibot';
 import { asMember, profile } from '../availability/whose';
 import { notifyHeadRole } from '../notifications/notify';
 import { planningOf } from '../plans/planning';
+import { holdHousehold } from './actor';
 import type { HouseholdContext } from './context';
 import { isCurrentMember } from './former-members';
-import { becomeAdult, becomeHead, isHeadNow } from './head-proposals';
+import { becomeAdult, becomeHead } from './head-proposals';
 import { whom, type RemovingContext } from './remove-member';
 import { hasHeadPowers } from './sign-in-methods';
 
@@ -93,12 +94,10 @@ export async function proposeHead(
   const { householdId } = context;
   return inHousehold(context.db, householdId, async (tx): Promise<ProposeHeadResult> => {
     // Locked, as every change of who the heads are locks it.
-    await planningOf(tx, { lock: true });
+    const { actor } = await holdHousehold(tx, context);
     const row = await current(tx, parsed.output.member);
     if (!row) return { ok: false, error: 'not-found' };
-    const allowed = can(context.member, { action: 'member.promote', member: asMember(row) });
-    // Their own role as it is now: they may have stepped down a moment ago.
-    if (!allowed || !(await isHeadNow(tx, context.member.id))) {
+    if (!can(actor, { action: 'member.promote', member: asMember(row) })) {
       return { ok: false, error: 'not-allowed' };
     }
     if (!context.recentSignIn) return { ok: false, error: 'not-recent' };
@@ -141,15 +140,14 @@ export async function withdrawHeadProposal(
     context.db,
     context.householdId,
     async (tx): Promise<WithdrawHeadProposalResult> => {
-      await planningOf(tx, { lock: true });
+      const { actor } = await holdHousehold(tx, context);
       const [asked] = await tx
         .select(profile)
         .from(headProposals)
         .innerJoin(members, eq(members.id, headProposals.memberId))
         .where(eq(headProposals.id, parsed.output.proposal));
       if (!asked) return { ok: true };
-      const allowed = can(context.member, { action: 'member.promote', member: asMember(asked) });
-      if (!allowed || !(await isHeadNow(tx, context.member.id))) {
+      if (!can(actor, { action: 'member.promote', member: asMember(asked) })) {
         return { ok: false, error: 'not-allowed' };
       }
       await tx.delete(headProposals).where(eq(headProposals.id, parsed.output.proposal));

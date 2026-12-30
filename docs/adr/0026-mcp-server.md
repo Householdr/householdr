@@ -1,6 +1,8 @@
 # ADR-0026: An MCP server for AI assistants
 
-- **Status:** Accepted (2026-12-28, Jens)
+- **Status:** Accepted (2026-12-28, Jens); that `/mcp` publishes no OAuth metadata, and that an "Allow"
+  button would serve the API too (§2), are superseded by
+  [ADR-0053](0053-connect-an-assistant-with-allow.md)
 - **Date:** 2026-10-08, revised 2026-12-28
 - **Deciders:** Jens
 - **Related:** [ADR-0025](0025-public-api-and-connected-apps.md) (the API and access keys);

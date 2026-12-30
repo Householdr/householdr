@@ -11,7 +11,7 @@ import {
   setApproval,
   taskToEdit,
 } from '@householdr/application';
-import { followTemplate } from '@householdr/application/testing';
+import { followTemplate, whileThey } from '@householdr/application/testing';
 import { createTestAccount, startTestHousehold, testSignInContext } from '@householdr/auth/testing';
 import { isActionFailure, isHttpError } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -151,6 +151,7 @@ describe('a household’s plan page (ADR-0006 §2)', () => {
                 task: 'Vacuum',
                 date: '2026-10-14',
                 anyDay: true,
+                isDueLater: false,
                 forToday: false,
                 place: { in: 'later' },
                 over: false,
@@ -190,7 +191,9 @@ describe('a household’s plan page (ADR-0006 §2)', () => {
       nextWeek: { joinedSince: [{ id: added.memberId, name: 'Sam' }] },
     });
     const week = { week: '2026-10-12' };
-    expect(await redraft({ membership: asAdult(head) }, week)).toBe(403);
+    await whileThey({ ...test.context, ...head }, { role: 'adult' }, async () => {
+      expect(await redraft({ membership: asAdult(head) }, week)).toBe(403);
+    });
     expect(await redraft({ membership: head }, { week: 'next week' })).toBe(400);
     // Drafted again two hours later, after Sam joined.
     test.context.clock.advance({ hours: 2 });
@@ -282,7 +285,9 @@ describe('a household’s plan page (ADR-0006 §2)', () => {
       nextWeek: null,
       mayPublish: false,
     });
-    expect(await publish({ membership: adult }, { week: '2026-10-12', version: '1' })).toBe(403);
+    await whileThey({ ...test.context, ...head }, { role: 'adult' }, async () => {
+      expect(await publish({ membership: adult }, { week: '2026-10-12', version: '1' })).toBe(403);
+    });
     expect(await publish({ membership: head }, { week: '2026-10-12', version: '1' })).toEqual({
       week: '2026-10-12',
       published: true,
@@ -318,8 +323,12 @@ describe('a household’s plan page (ADR-0006 §2)', () => {
   it('is forbidden to a member who can’t view it', async () => {
     const { householdId, member } = await drafted();
     const profile = { householdId, member: { ...member, hasAccount: false } };
-    expect(await opened({ membership: profile })).toBe(403);
-    expect(await publish({ membership: profile }, { week: '2026-10-12', version: '1' })).toBe(403);
+    await whileThey({ ...test.context, householdId, member }, { hasAccount: false }, async () => {
+      expect(await opened({ membership: profile })).toBe(403);
+      expect(await publish({ membership: profile }, { week: '2026-10-12', version: '1' })).toBe(
+        403,
+      );
+    });
   });
 
   it('is not found outside a household', async () => {
@@ -474,7 +483,9 @@ describe('moving a task to someone else (ADR-0006 §2–§3)', () => {
       data: { occurrence: item.occurrence, assignment: item.id, problem: 'move-conflict' },
     });
     expect(await move({ membership }, { ...fields, member: 'Alex' })).toBe(400);
-    expect(await move({ membership: asAdult(membership) }, fields)).toBe(403);
+    await whileThey({ ...test.context, ...membership }, { role: 'adult' }, async () => {
+      expect(await move({ membership: asAdult(membership) }, fields)).toBe(403);
+    });
   });
 
   it('lets a head take a task of the draft away from everyone', async () => {
@@ -809,7 +820,9 @@ describe('marking a task done, and undoing it (ADR-0006 §4)', () => {
     const profile = {
       membership: { ...membership, member: { ...membership.member, hasAccount: false } },
     };
-    expect(await send('complete', profile, { occurrence })).toBe(403);
+    await whileThey({ ...test.context, ...membership }, { hasAccount: false }, async () => {
+      expect(await send('complete', profile, { occurrence })).toBe(403);
+    });
   });
 
   it('is not found outside a household', async () => {
