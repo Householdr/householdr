@@ -98,6 +98,8 @@
   );
   // Never closed by its being done, which someone else may do while it is read.
   const startsOpen = untrack(() => item.startsOpen);
+  // Beside its time, which may take another line, so only as the plan is opened, and then with its room.
+  const startsOver = untrack(() => item.over);
   // On its own, so that a load of the plan that changes nothing of it closes nothing.
   const asks = $derived(Boolean(item.complete?.problem ?? item.move?.warning));
   let opened = $derived(startsOpen || asks);
@@ -186,17 +188,17 @@
           />
         </summary>
         <div class="flex flex-col gap-1 pb-3">
-          {#if below.done || below.over}
+          {#if below.done}
             <div
               class={['flex flex-col gap-1 text-sm wrap-break-word text-muted-foreground', held]}
             >
               {@render detail()}
-              {#if below.done && below.loggedByOther}
+              {#if below.loggedByOther}
                 <p>{@render said(below.done)}</p>
-              {:else if below.done?.loggedBy}
+              {:else if below.done.loggedBy}
                 <p>{below.done.loggedBy}</p>
               {/if}
-              {#if (below.done?.waits || approved) && !item.mine}{@render waits()}{/if}
+              {#if (below.done.waits || approved) && !item.mine}{@render waits()}{/if}
             </div>
           {/if}
           {#if item.why && !whyInSight}
@@ -282,14 +284,14 @@
 <!-- What it says in one line. When it is stays under what takes its place, so that has as much room. -->
 {#snippet line()}
   <span class="grid *:col-start-1 *:row-start-1">
-    <span class={['min-h-5', (item.done || item.over) && 'invisible']}>{@render detail()}</span>
+    <span class={['min-h-5', item.done && 'invisible']}>
+      {@render detail(true)}
+    </span>
     {#if item.done && item.loggedByOther}
       <span class="text-foreground">{item.done.loggedBy}</span>
     {:else if item.done}
       <!-- As much room as what says who did it needs, which stands over it. -->
       <span class="invisible before:content-[attr(data-text)]" data-text={doneText}></span>
-    {:else if item.over}
-      <span class="text-foreground">{item.over}</span>
     {/if}
   </span>
 {/snippet}
@@ -304,7 +306,7 @@
   {/if}
 {/snippet}
 
-{#snippet detail()}
+{#snippet detail(saysOver = false)}
   <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
     {#if item.by}
       <span class="rounded-sm bg-accent px-1.5 text-accent-foreground">{item.by}</span>
@@ -315,6 +317,14 @@
     {/if}
     {#if item.when && item.points}<span aria-hidden="true">·</span>{/if}
     {#if item.points}<span>{item.points}</span>{/if}
+    {#if saysOver && startsOver}
+      {#if item.over}
+        <span class="text-foreground">{item.over}</span>
+      {:else}
+        <!-- Only its room, also when the task got more time. -->
+        <span class="invisible before:content-[attr(data-text)]" data-text={startsOver}></span>
+      {/if}
+    {/if}
   </span>
 {/snippet}
 
