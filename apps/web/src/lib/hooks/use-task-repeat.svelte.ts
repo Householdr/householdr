@@ -21,9 +21,10 @@ export function useTaskRepeat(
   onMount(() => {
     running = true;
   });
-  const counted = $derived((chosen ?? initial()) === 'since-last-done');
-  const advanced = $derived((chosen ?? initial()) === 'advanced');
-  const sharing = $derived((chosen ?? initial()) === 'shared');
+  const frequency = $derived(chosen ?? initial());
+  const counted = $derived(frequency === 'since-last-done');
+  const advanced = $derived(frequency === 'advanced');
+  const sharing = $derived(frequency === 'shared');
   const when = $derived(
     chosenWhen ?? (advanced && initial() !== 'advanced' ? 'set' : initialWhen()),
   );
@@ -33,6 +34,10 @@ export function useTaskRepeat(
     /** Whether the page runs scripts, so a field that doesn't apply can be hidden and left out. */
     get running() {
       return running;
+    },
+    /** How often it is done. */
+    get frequency() {
+      return frequency;
     },
     /** Whether the fields of a "since last done" task apply, rather than those of a frequency. */
     get counted() {

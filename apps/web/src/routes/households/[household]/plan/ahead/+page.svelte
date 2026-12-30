@@ -13,9 +13,11 @@
   const work = useWorkDone(
     () => data,
     () =>
-      data.tasks.map(({ id, name, date }) => ({
+      data.tasks.map(({ id, name, date, by }) => ({
         value: `${id}@${date}`,
-        label: m['ahead.time']({ task: name, day: fullDay(date, data.locale) }),
+        label: by
+          ? m['ahead.time-by']({ task: name, day: fullDay(by, data.locale) })
+          : m['ahead.time']({ task: name, day: fullDay(date, data.locale) }),
       })),
     () => form,
     { done: m['ahead.done'], gone: m['ahead.not-next'] },

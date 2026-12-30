@@ -337,4 +337,18 @@ describe('viewAhead (ADR-0002 §4, clarification)', () => {
       ['Windows', '2026-11-01'],
     ]);
   });
+
+  it('says the last day of one that no week has yet, as its date is only when it can begin', async () => {
+    const h = await household();
+    // Added once this week's plan was made. A month's window is in whole weeks (ADR-0004 §4).
+    await h.task('Fridge', 20, 'monthly', '2026-10-14');
+    await h.task('Dust', 20, 'weekly', '2026-10-14');
+    const seen = await viewAhead(h.adult);
+    if (!seen.ok) throw new Error(seen.error);
+    expect(seen.tasks.map(({ name, by }) => [name, by?.toString()])).toEqual([
+      ['Dust', undefined],
+      ['Fridge', '2026-11-08'],
+      ['Windows', '2026-11-29'],
+    ]);
+  });
 });

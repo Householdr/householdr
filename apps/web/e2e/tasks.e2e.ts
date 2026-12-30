@@ -305,6 +305,10 @@ test('a head adds a task at set times, which its page shows (ADR-0004 §4)', asy
   const times = form.getByRole('group', { name: 'Set times' });
   // Any time that week, until set times are chosen.
   await expect(form.getByRole('radio', { name: 'Any time that week' })).toBeChecked();
+  // Each time of a daily one is for its own day (ADR-0038 §1).
+  await form.getByLabel('How often').selectOption('daily');
+  await expect(form.getByRole('radio', { name: 'Any time that day' })).toBeChecked();
+  await form.getByLabel('How often').selectOption('weekly');
   await expect(times).toBeHidden();
   await form.getByLabel('What needs doing').fill('Put the bins out');
   await form.getByLabel('How long it takes, in minutes').fill('5');

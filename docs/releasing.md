@@ -9,7 +9,7 @@ How a release happens, and what to do when one fails
    keeps a release pull request open with the next version and the changelog, both taken from the
    Conventional Commit titles merged since the last release.
 2. Merging that pull request creates the tag `vX.Y.Z` and the GitHub release on its commit. The full
-   pipeline then runs on that commit: Bundle, Verify, E2E and Container, which builds the three images
+   pipeline then runs on that commit: Bundle, Verify, Unit, E2E and Container, which builds the three images
    and scans them.
 3. Only if all of that passes does `🚀 Publish: Images` push exactly the images Container scanned, as
    `X.Y.Z`, `X.Y` and the commit's SHA. `🧪 Test: Smoke` then starts them from the registry with the

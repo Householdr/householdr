@@ -165,3 +165,73 @@ test('comes and goes with the pages, without loading them anew', async ({
     await expect(menu, path).toHaveCount(0);
   }
 });
+
+for (const from of ['the menu', 'the page of a new device']) {
+  test(`without a connection, ${from} says that they are still signed in`, async ({
+    page,
+    context,
+    baseURL,
+    accounts,
+    account,
+  }) => {
+    await forceFlags(context, baseURL, flags);
+    await accounts.addSecondFactor(account.email);
+    const id = await accounts.addHousehold(account.email, 'Ash Lane');
+    const path = from === 'the menu' ? `/households/${id}` : '/signed-in';
+    await signIn(page, account, `/households/${id}`);
+    await page.goto(path);
+    if (from === 'the menu') await openBarMenu(page);
+    const button = page.getByRole('button', { name: 'Sign out', exact: true });
+    const said = page.getByRole('alert');
+
+    await context.setOffline(true);
+    for (let attempt = 1; attempt <= 2; attempt += 1) {
+      await button.click();
+      await expect(said).toHaveText(
+        'There was no connection, so you’re still signed in here. Sign out again once there is one.',
+      );
+      await expect(page).toHaveURL(path);
+      await expect(button).toBeFocused();
+    }
+    await expect(said).toBeInViewport({ ratio: 1 });
+    await expectAccessible(page, 'still signed in');
+
+    // Also where the menu is higher than the window (UI-16).
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
+    await button.click();
+    await expect(said).toBeInViewport({ ratio: 1 });
+
+    await context.setOffline(false);
+    await button.click();
+    await expect(page).toHaveURL('/sign-in');
+  });
+}
+
+test('a fault of the server while signing out is no lost connection', async ({
+  page,
+  context,
+  baseURL,
+  accounts,
+  account,
+}) => {
+  await forceFlags(context, baseURL, flags);
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await signIn(page, account, `/households/${id}`);
+  // The app's own answer, and one of what stands before it.
+  const json = JSON.stringify({ type: 'error', error: { message: 'Internal Error', status: 500 } });
+  for (const answer of [
+    { status: 500, contentType: 'application/json', body: json },
+    { status: 502, contentType: 'text/html', body: '<h1>Bad gateway</h1>' },
+  ]) {
+    await page.goto(`/households/${id}`);
+    await page.route('**/security?/signOut', (route) => route.fulfill(answer));
+    const bar = await openBarMenu(page);
+    await bar.getByRole('button', { name: 'Sign out', exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Something went wrong');
+    await expect(page.getByText('Try again in a moment.')).toBeVisible();
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    await page.unroute('**/security?/signOut');
+  }
+});
