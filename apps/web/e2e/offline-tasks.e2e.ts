@@ -660,7 +660,10 @@ test.describe('without JavaScript', () => {
     await signIn(page, account, '/');
     await page.goto('/account');
     await page.locator('summary').filter({ hasText: setting }).click();
-    await expect(page.getByText('Keeping your tasks needs JavaScript')).toBeVisible();
+    // Playwright's text locators skip what is inside <noscript> (TEST-3 exception).
+    await expect(
+      page.locator('noscript p', { hasText: 'Keeping your tasks needs JavaScript' }),
+    ).toBeVisible();
     await expect(page.getByRole('button', { name: 'Keep my tasks here' })).toHaveCount(0);
   });
 });
