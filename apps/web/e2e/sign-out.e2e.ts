@@ -147,7 +147,7 @@ test('a menu opened before the page’s scripts run stays open once they do', as
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   await signIn(page, account, `/households/${id}`);
   const scripts = Promise.withResolvers<undefined>();
-  await page.route(/\/_app\/immutable\/entry\/start\./, async (route) => {
+  await page.route(/\/_app\/immutable\/en\/entry\/start\./, async (route) => {
     await scripts.promise;
     await route.continue();
   });
