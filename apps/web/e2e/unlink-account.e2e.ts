@@ -112,8 +112,9 @@ test('after an old sign-in, the head confirms it’s them first', async ({
   await expect(page.getByRole('button', { name: 'Unlink this account' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Invite Alex again' })).toHaveCount(0);
   await expectAccessible(page, 'to confirm');
+  const unlinking = new URL(page.url()).pathname;
   await page.getByRole('link', { name: 'Confirm it’s you' }).click();
-  await expect(page).toHaveURL('/security?confirm=unlink-account');
+  await expect(page).toHaveURL(`/security?confirm=unlink-account&next=${unlinking}`);
   const confirm = page.getByRole('region', { name: 'Confirm it’s you' });
   await expect(confirm).toContainText('Unlinking a member’s account and inviting them again');
   await confirm.getByLabel('Password').fill(account.password);

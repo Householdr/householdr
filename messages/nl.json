@@ -59,6 +59,7 @@
     }
   ],
   "security.sign-out": "Uitloggen",
+  "security.sign-out-unreached": "Er was geen verbinding, dus je bent hier nog ingelogd. Log opnieuw uit zodra er weer verbinding is.",
   "security.sign-out-child": "Als je hier uitlogt, moet een ouder of voogd dit apparaat opnieuw goedkeuren, of heb je een passkey nodig.",
   "security.sign-out-adult": "Als je hier uitlogt, heb je een passkey nodig om weer in te loggen.",
   "security.children-stay": "Kinderen gebruiken dit apparaat ook. Log uit als je klaar bent. Zij blijven erop ingelogd.",
@@ -72,6 +73,7 @@
   "security.passkeys-shared": "Anderen gebruiken dit apparaat ook. Voeg een passkey toe die alleen jij kunt gebruiken, bijvoorbeeld op je eigen telefoon.",
   "security.no-passkeys": "Je hebt nog geen passkeys.",
   "security.added-today": "Toegevoegd in de afgelopen 24 uur",
+  "security.newest-passkey": "De nieuwste van je passkeys",
   "security.added-days": [
     {
       "declarations": ["input count", "local countPlural = count: plural"],
@@ -2239,6 +2241,7 @@
   "security.back-to-device": "Terug naar het nieuwe apparaat",
   "security.back-to-account": "Terug naar je account",
   "security.back-to-calendar": "Terug naar je agenda",
+  "security.back-to-page": "Terug naar die pagina",
   "household.propose-head": "{name} voorstellen als hoofd",
   "household.head-proposed": "Gevraagd om hoofd te worden. Het antwoord komt nog.",
   "household.head-proposed-steps-down": "Het hoofd dat dit vroeg, is geen hoofd meer zodra dit lid accepteert.",
@@ -3120,6 +3123,7 @@
   "access-keys.copy": "De sleutel kopiëren",
   "access-keys.copied": "De sleutel is gekopieerd.",
   "access-keys.make": "Een sleutel maken",
+  "access-keys.confirm": "Om een sleutel te maken, moet je in de laatste 10 minuten bevestigd hebben dat jij het bent. Doe dat eerst, daarna kun je hem hier maken.",
   "access-keys.agree-tools": "Wie deze sleutel heeft, kan je taken lezen. Kies je daar hieronder voor, dan kan die ze ook afvinken en dat ongedaan maken. De tool waarin je hem zet, en het bedrijf erachter, kunnen je taken lezen en mogelijk bewaren. Dat kan een AI-bedrijf zijn. Het kan buiten Europa zitten, zoals in de Verenigde Staten, waar je gegevens misschien minder goed beschermd zijn. We hebben er geen contract mee.",
   "access-keys.agree-assistants": "Een AI-assistent handelt naar wat die leest, ook naar taaknamen die anderen in je huishouden typten. Die kan zich vergissen, dus kijk na wat die deed. Gebruik een sleutel alleen in een tool van jezelf. In een werkaccount kan iedereen daar hem misschien gebruiken.",
   "access-keys.agree": "Druk je op de knop, dan ga je hiermee akkoord. Je kunt de sleutel hier altijd beëindigen.",
